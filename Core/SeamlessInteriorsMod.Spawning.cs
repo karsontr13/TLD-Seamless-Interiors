@@ -926,7 +926,8 @@ namespace SeamlessInteriors
                     // where the room is now. See TryCarryStrayToParkedRoom.
                     Vector3 at = t.position;
                     bool carried = hasFilter && !filter.Contains(at) && TryCarryStrayToParkedRoom(instance, t, filter, ref at);
-                    if (!instance.IsPositionInsideRaycastOnly(at, SeamlessInteriorInstance.ITEM_RAY_ORIGIN_LIFT)) continue;
+                    bool standsInParkedRoom = !carried && instance.IsPositionInParkedRoom(at, 0f);
+                    if (!standsInParkedRoom && !instance.IsPositionInsideRaycastOnly(at, SeamlessInteriorInstance.ITEM_RAY_ORIGIN_LIFT)) continue;
                     if (carried && !CarryStrayIntoParkedRoom(instance, t, at)) continue;   // a leaked copy: the purge's
 
                     // Named at normal level for the first few. Adoption is what physically
@@ -999,7 +1000,8 @@ namespace SeamlessInteriors
             // 2) Geometric volume test - does not rely on raycasts, so items on tables and
             //    shelves or near the ceiling are caught too. The volume is shrunk slightly
             //    so outdoor items in a doorway or against a wall are not swept in.
-            if (!instance.IsPositionInVolume(pos, -0.7f)) return false;
+            //    A parked room hangs alone above its building, so its whole box counts.
+            if (!instance.IsPositionInParkedRoom(pos, 0f) && !instance.IsPositionInVolume(pos, -0.7f)) return false;
 
             // 3) Already under this clone?
             if (t.IsChildOf(instance.MasterInterior.transform)) return false;

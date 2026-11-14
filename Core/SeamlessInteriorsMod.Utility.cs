@@ -179,9 +179,13 @@ namespace SeamlessInteriors
             return true;
         }
 
-        public static StrayVerdict ClassifyStray(SeamlessInteriorInstance instance, bool hasFilter, Bounds filter, Vector3 pos)
+        public static StrayVerdict ClassifyStray(SeamlessInteriorInstance instance, bool hasFilter, Bounds filter, Vector3 pos, Transform candidate)
         {
             if (hasFilter && !filter.Contains(pos)) return StrayVerdict.Outside;
+
+            // A parked room hangs alone above its building: what stands in its box belongs to the room.
+            if (instance.IsPositionInParkedRoom(pos, 0f))
+                return BelongsToAnotherInstance(instance, candidate) ? StrayVerdict.Outside : StrayVerdict.Inside;
 
             // Purely geometric volume test - needs no colliders, works while the clone
             // is switched off. The volume is shrunk slightly so outdoor items standing

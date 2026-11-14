@@ -317,7 +317,7 @@ namespace SeamlessInteriors
                 if (savedGuids.Contains(p.m_Guid)) continue;
 
                 Vector3 pos = p.transform.position;
-                StrayVerdict verdict = ClassifyStray(instance, hasFilter, filter, pos);
+                StrayVerdict verdict = ClassifyStray(instance, hasFilter, filter, pos, p.transform);
                 if (verdict == StrayVerdict.Outside) continue;
 
                 // NEVER touch objects on the player, in their hands, in their inventory or
@@ -1876,7 +1876,7 @@ namespace SeamlessInteriors
                 if (gear == null || gear.gameObject == null) continue;
 
                 Vector3 pos = gear.transform.position;
-                StrayVerdict verdict = ClassifyStray(instance, hasFilter, filter, pos);
+                StrayVerdict verdict = ClassifyStray(instance, hasFilter, filter, pos, gear.transform);
                 if (verdict == StrayVerdict.Outside) continue;
 
                 if (gear.transform.IsChildOf(masterT)) continue; // already saved above
