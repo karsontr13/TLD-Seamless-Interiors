@@ -318,9 +318,9 @@ namespace SeamlessInteriors
                         SaveStore.Delete(entryName);
                         moved++;
                     }
-                    catch (System.Exception ex)
+                    catch (System.Exception exception)
                     {
-                        ModLogger.Warning($"[SAVE-IDENTITY] '{entryName}' could not be quarantined: {ex.Message}");
+                        ModLogger.Warning($"[SAVE-IDENTITY] '{entryName}' could not be quarantined: {exception.Message}");
                     }
                 }
 

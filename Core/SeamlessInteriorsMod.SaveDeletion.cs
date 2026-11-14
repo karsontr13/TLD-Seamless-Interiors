@@ -217,7 +217,7 @@ namespace SeamlessInteriors
             // Old files already copied into ModData; ModData deletes its own file with the save.
             string importedFolder = Path.Combine(Path.Combine(dataDir, ImportedFilesFolderName), saveName);
             try { if (Directory.Exists(importedFolder)) { Directory.Delete(importedFolder, true); deleted++; } }
-            catch (System.Exception ex) { ModLogger.Warning($"[SAVE-DELETE] '{importedFolder}' could not be deleted: {ex.Message}"); }
+            catch (System.Exception exception) { ModLogger.Warning($"[SAVE-DELETE] '{importedFolder}' could not be deleted: {exception.Message}"); }
 
             bool prefsCleared = ClearSaveScopedPrefsIfAny(saveName);
 

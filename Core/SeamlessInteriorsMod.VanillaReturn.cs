@@ -146,9 +146,9 @@ namespace SeamlessInteriors
                 {
                     if (File.Exists(filePath)) File.Move(filePath, filePath + ".before_reinstall_" + stamp);
                 }
-                catch (System.Exception ex)
+                catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[UNINSTALL] {id}: file not set aside ({Path.GetFileName(filePath)}) - {ex.Message}");
+                    ModLogger.Warning($"[UNINSTALL] {id}: file not set aside ({Path.GetFileName(filePath)}) - {exception.Message}");
                 }
             }
 
@@ -184,9 +184,9 @@ namespace SeamlessInteriors
                     File.WriteAllText(GetExportFilePath(saveName, id, suffix) + ".before_reinstall_" + stamp, text);
                     SaveStore.Delete(entryName);
                 }
-                catch (System.Exception ex)
+                catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[UNINSTALL] {id}: entry not set aside ({entryName}) - {ex.Message}");
+                    ModLogger.Warning($"[UNINSTALL] {id}: entry not set aside ({entryName}) - {exception.Message}");
                 }
             }
         }
