@@ -57,7 +57,7 @@ namespace SeamlessInteriors
                         localTransformWritten = true;
 
                         if (s_DebugBounds)
-                            MelonLogger.Msg($"[SAVE-STATE] Oyuncu local pozisyon kaydedildi: {localPos} rot: {localRot.eulerAngles}");
+                            ModLogger.Info($"[SAVE-STATE] Player local position saved: {localPos} rot: {localRot.eulerAngles}");
                     }
                     break;
                 }
@@ -73,14 +73,14 @@ namespace SeamlessInteriors
                 UnityEngine.PlayerPrefs.DeleteKey(rotKey);
 
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[SAVE-STATE] Oyuncu disarida kaydetti, eski local pozisyon kaydi silindi.");
+                    ModLogger.Info("[SAVE-STATE] The player saved outside, the old local position record was deleted.");
             }
 
             UnityEngine.PlayerPrefs.SetString(insideKey, insideInstanceId);
             UnityEngine.PlayerPrefs.Save();
 
             if (s_DebugBounds)
-                MelonLogger.Msg($"[SAVE-STATE] Oyuncu kayit pozisyonu: {(string.IsNullOrEmpty(insideInstanceId) ? "DISARIDA" : insideInstanceId)}");
+                ModLogger.Info($"[SAVE-STATE] Player save position: {(string.IsNullOrEmpty(insideInstanceId) ? "DISARIDA" : insideInstanceId)}");
         }
 
         public static void ClearSavedPlayerInsideState()
@@ -174,14 +174,12 @@ namespace SeamlessInteriors
                 UnityEngine.PlayerPrefs.Save();
 
                 string was = string.IsNullOrEmpty(savedInsideId) ? "-" : savedInsideId;
-                MelonLogger.Warning($"[KAYIT-KONUM] '{saveName}': kayit dosyasi oyuncuyu {id} binasinin park edilmis odasina koyuyor (X {savePos.x:F1}, Z {savePos.z:F1}, binanin {savePos.y - best.FallbackPosition.y:F1} m ustu) ama modun kaydi '{was}' diyordu. Dosya gecerli: kayit duzeltildi.",
-                                    $"[SAVE-POSITION] '{saveName}': the save file puts the player in {id}'s parked room (X {savePos.x:F1}, Z {savePos.z:F1}, {savePos.y - best.FallbackPosition.y:F1} m over the building) but the mod's own record said '{(was == "-" ? "outside" : was)}'. The file wins: record repaired, the room will be built first and the player put back where the save had them.");
+                ModLogger.Warning($"[SAVE-POSITION] '{saveName}': the save file puts the player in {id}'s parked room (X {savePos.x:F1}, Z {savePos.z:F1}, {savePos.y - best.FallbackPosition.y:F1} m over the building) but the mod's own record said '{(was == "-" ? "outside" : was)}'. The file wins: record repaired, the room will be built first and the player put back where the save had them.");
                 return id;
             }
             catch (System.Exception e)
             {
-                MelonLogger.Warning($"[KAYIT-KONUM] Kayit konumu kontrol edilemedi: {e.Message}",
-                                    $"[SAVE-POSITION] The save's position could not be checked: {e.Message}");
+                ModLogger.Warning($"[SAVE-POSITION] The save's position could not be checked: {e.Message}");
                 return savedInsideId;
             }
         }
@@ -258,9 +256,9 @@ namespace SeamlessInteriors
                 string copy = path + ".okunamadi_" + System.DateTime.Now.ToString("yyyyMMdd_HHmmss");
                 string src = File.Exists(SaveFiles.PendingPath(path)) ? SaveFiles.PendingPath(path) : path;
                 File.Copy(src, copy, true);
-                MelonLogger.Warning($"[SAVE-GUARD] Okunamayan dosya saklandi: {copy}");
+                ModLogger.Warning($"[SAVE-GUARD] Unreadable file kept aside: {copy}");
             }
-            catch (System.Exception ex) { MelonLogger.Warning($"[SAVE-GUARD] Yedeklenemedi: {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[SAVE-GUARD] Could not back it up: {ex.Message}"); }
         }
 
         // Each building's data now lives in its own file, named after its instance id.
@@ -392,7 +390,7 @@ namespace SeamlessInteriors
             SaveSpawnedPlaceables(instance);
 
             if (s_DebugBounds)
-                MelonLogger.Msg($"[PLACEABLE-SAVE] {instance.Config.InteriorSceneBaseName}: {entries.Count} Placeable kaydedildi ({movedCount} tasinmis): {path}");
+                ModLogger.Info($"[PLACEABLE-SAVE] {instance.Config.InteriorSceneBaseName}: {entries.Count} Placeables saved ({movedCount} moved): {path}");
 
             // Reported at normal level, because this is the number that turns "my things
             // by the door disappeared" into a fact. Anything counted here was standing
@@ -400,7 +398,7 @@ namespace SeamlessInteriors
             // if that is wrong, the object is about to be pulled indoors and lost to the
             // outside world.
             if (movedCount > 0)
-                MelonLogger.Msg($"[PLACEABLE-SAVE] {instance.Config.ResolvedInstanceId}: klon disindan {movedCount} obje sahiplenildi.");
+                ModLogger.Info($"[PLACEABLE-SAVE] {instance.Config.ResolvedInstanceId}: {movedCount} objects from outside the clone were adopted.");
         }
 
         // ─────────────────────────────────────────────────────────────────
@@ -510,7 +508,7 @@ namespace SeamlessInteriors
                 catch (System.Exception ex)
                 {
                     if (s_DebugBounds)
-                        MelonLogger.Warning($"[SPAWN-PLACEABLE-SAVE] '{p.gameObject.name}' kaydedilemedi: {ex.Message}");
+                        ModLogger.Warning($"[SPAWN-PLACEABLE-SAVE] '{p.gameObject.name}' could not be saved: {ex.Message}");
                 }
             }
 
@@ -518,7 +516,7 @@ namespace SeamlessInteriors
             JsonWriteCache.Write(path, "[\n" + string.Join(",\n", entries) + "\n]");
 
             if (s_DebugBounds)
-                MelonLogger.Msg($"[SPAWN-PLACEABLE-SAVE] {instance.Config.ResolvedInstanceId}: {entries.Count} yerlestirilmis obje kaydedildi.");
+                ModLogger.Info($"[SPAWN-PLACEABLE-SAVE] {instance.Config.ResolvedInstanceId}: {entries.Count} placed objects saved.");
         }
 
         // A template decoration taken out and put back elsewhere exists twice with one guid: the
@@ -652,9 +650,7 @@ namespace SeamlessInteriors
             // and a silent shortfall here is indistinguishable from "my things vanished".
             // The carried count is part of that: those objects are not missing, they are
             // in the backpack, and saying so is what tells the two apart.
-            MelonLogger.Msg($"[SPAWN-PLACEABLE-LOAD] {instance.Config.ResolvedInstanceId}: " +
-                            $"{applied}/{elements.Count} yerlestirilmis obje geri yuklendi" +
-                            (carried > 0 ? $" ({carried} tanesi oyuncunun cantasinda, atlandi)." : "."));
+            ModLogger.Info($"[SPAWN-PLACEABLE-LOAD] {instance.Config.ResolvedInstanceId}: {applied}/{elements.Count} placed objects restored{(carried > 0 ? $" ({carried} in the player's backpack, skipped)." : ".")}");
 
             if (failedNames.Count > 0)
             {
@@ -662,9 +658,9 @@ namespace SeamlessInteriors
                 foreach (var n in failedNames)
                 {
                     if (shown++ >= 10) break;
-                    MelonLogger.Warning($"[SPAWN-PLACEABLE-LOAD] OLUSTURULAMADI: '{n}'");
+                    ModLogger.Warning($"[SPAWN-PLACEABLE-LOAD] COULD NOT CREATE: '{n}'");
                 }
-                MelonLogger.Warning($"[SPAWN-PLACEABLE-LOAD] {instance.Config.ResolvedInstanceId}: toplam {failedNames.Count} obje geri getirilemedi.");
+                ModLogger.Warning($"[SPAWN-PLACEABLE-LOAD] {instance.Config.ResolvedInstanceId}: {failedNames.Count} objects in total could not be restored.");
             }
 
             done?.Invoke(applied);
@@ -750,8 +746,7 @@ namespace SeamlessInteriors
             }
 
             if (repaired > 0)
-                MelonLogger.Msg($"[SPAWN-PLACEABLE-REPAIR] {instance.Config.ResolvedInstanceId}: " +
-                                $"{repaired} yerlestirilmis obje disaridan kapatilmis/gizlenmisti, geri acildi.");
+                ModLogger.Info($"[SPAWN-PLACEABLE-REPAIR] {instance.Config.ResolvedInstanceId}: {repaired} placed objects had been disabled/hidden from outside, re-enabled.");
 
             return repaired;
         }
@@ -793,8 +788,7 @@ namespace SeamlessInteriors
                 // outside the building.
                 if (!p.transform.IsChildOf(interiorT) && !IsUnderPlacementRoot(p.transform))
                 {
-                    MelonLogger.Msg($"[SPAWN-PLACEABLE] '{p.gameObject.name}' klon disindan alindi " +
-                                    $"(parent='{(p.transform.parent != null ? p.transform.parent.name : "ROOT")}').");
+                    ModLogger.Info($"[SPAWN-PLACEABLE] '{p.gameObject.name}' was taken from outside the clone (parent='{(p.transform.parent != null ? p.transform.parent.name : "ROOT")}').");
                 }
 
                 // NARROW ON PURPOSE: only refuse an object the player is actually holding.
@@ -833,7 +827,7 @@ namespace SeamlessInteriors
             catch (System.Exception ex)
             {
                 if (s_DebugBounds)
-                    MelonLogger.Warning($"[SPAWN-PLACEABLE] '{guid}' uygulanamadi: {ex.Message}");
+                    ModLogger.Warning($"[SPAWN-PLACEABLE] '{guid}' could not be applied: {ex.Message}");
                 return null;
             }
         }
@@ -857,7 +851,7 @@ namespace SeamlessInteriors
                     if (c != null) movedContainers.Add(c);
 
             if (s_DebugBounds)
-                MelonLogger.Msg($"[PLACEABLE-SAVE] MOVED obje: guid={p.m_Guid} parent={p.transform.parent?.name ?? "ROOT"} relPos={relPos}");
+                ModLogger.Info($"[PLACEABLE-SAVE] MOVED object: guid={p.m_Guid} parent={p.transform.parent?.name ?? "ROOT"} relPos={relPos}");
         }
 
         // Applies the saved placeable positions back onto the freshly built clone.
@@ -871,7 +865,7 @@ namespace SeamlessInteriors
             if (path == null || !SaveFiles.Exists(path))
             {
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[PLACEABLE-LOAD] {instance.Config.InteriorSceneBaseName} Save dosyasi bulunamadi, atlaniyor.");
+                    ModLogger.Info($"[PLACEABLE-LOAD] {instance.Config.InteriorSceneBaseName} save file not found, skipping.");
                 return;
             }
 
@@ -1007,7 +1001,7 @@ namespace SeamlessInteriors
                 {
                     changedCount++;
                     if (s_DebugBounds)
-                        MelonLogger.Msg($"[PLACEABLE-LOAD] CHANGED guid={p.m_Guid} dist={dist:F3} newWorldPos={targetWorldPos}");
+                        ModLogger.Info($"[PLACEABLE-LOAD] CHANGED guid={p.m_Guid} dist={dist:F3} newWorldPos={targetWorldPos}");
                 }
             }
 
@@ -1054,7 +1048,7 @@ namespace SeamlessInteriors
                     {
                         changedCount++;
                         if (s_DebugBounds)
-                            MelonLogger.Msg($"[PLACEABLE-LOAD] MOVED-RESTORED guid={p.m_Guid} dist={dist:F3} newWorldPos={targetWorldPos}");
+                            ModLogger.Info($"[PLACEABLE-LOAD] MOVED-RESTORED guid={p.m_Guid} dist={dist:F3} newWorldPos={targetWorldPos}");
                     }
                 }
             }
@@ -1065,12 +1059,10 @@ namespace SeamlessInteriors
                     s_UnclaimedMoves[kv.Key] = new KeyValuePair<SeamlessInteriorInstance, PlaceableEntry>(instance, kv.Value);
 
             if (protectedUnstable > 0)
-                MelonLogger.Msg($"[PLACEABLE-LOAD] {instance.Config.ResolvedInstanceId}: eski kayitta kimligi tutmayan {protectedUnstable} obje kapatilmadi.");
+                ModLogger.Info($"[PLACEABLE-LOAD] {instance.Config.ResolvedInstanceId}: {protectedUnstable} objects whose guid did not match an older save were kept switched on.");
 
             if (s_DebugBounds || protectedSpawned > 0 || carriedHidden > 0)
-                MelonLogger.Msg($"[PLACEABLE-LOAD] {instance.Config.InteriorSceneBaseName}: {restoredCount}/{guidToPosRot.Count} Placeable geri yuklendi " +
-                                $"({changedCount} degismis, {protectedSpawned} yerlestirilmis obje kapatilmaktan korundu, " +
-                                $"{carriedHidden} obje oyuncunun cantasinda oldugu icin gizlendi).");
+                ModLogger.Info($"[PLACEABLE-LOAD] {instance.Config.InteriorSceneBaseName}: {restoredCount}/{guidToPosRot.Count} Placeables restored ({changedCount} changed, {protectedSpawned} placed objects protected from being disabled, {carriedHidden} objects hidden because they are in the player's backpack).");
         }
 
         // Records of objects another building's room should hold, not found when that room was restored.
@@ -1110,7 +1102,7 @@ namespace SeamlessInteriors
                 SyncBoxSectors(target);
             }
 
-            MelonLogger.Msg($"[PLACEABLE-LOAD] {target.Config.ResolvedInstanceId}: '{p.gameObject.name}' was taken from another building and put down here; moved over.");
+            ModLogger.Info($"[PLACEABLE-LOAD] {target.Config.ResolvedInstanceId}: '{p.gameObject.name}' was taken from another building and put down here; moved over.");
         }
 
         private class PlaceableEntry
@@ -1260,12 +1252,11 @@ namespace SeamlessInteriors
                 yield return null;
 
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[FIRE-RESTORE] {waited:F2} sn beklendi, {registered} klon ates objesi " +
-                                    $"FireManager'a kaydedildi, ates datasi uygulaniyor.");
+                    ModLogger.Info($"[FIRE-RESTORE] Waited {waited:F2}s, {registered} clone fire objects registered with FireManager, applying fire data.");
 
                 // Diagnostics (verbose only, see SeamlessInteriorsMod.FireDiagnostics.cs).
-                DumpFireBlob(blob, "yukleme");
-                DumpFireState("yukleme-oncesi");
+                DumpFireBlob(blob, "load");
+                DumpFireState("before-load");
 
                 // ─── NO SECOND FireManager.Deserialize ───
                 //
@@ -1308,7 +1299,7 @@ namespace SeamlessInteriors
 
                 // The same fires, straight after. Compared with the dump above this says
                 // whether the restore actually reached them.
-                DumpFireState("yukleme-sonrasi");
+                DumpFireState("after-load");
 
                 // A pruned duplicate is a destroyed object, so the "keep the closed clones
                 // ticking" lists may be holding a reference to one.
@@ -1348,7 +1339,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[FIRE-DEDUP] Ates listesi okunamadi: {ex.Message}");
+                ModLogger.Warning($"[FIRE-DEDUP] The fire list could not be read: {ex.Message}");
                 return 0;
             }
 
@@ -1399,19 +1390,17 @@ namespace SeamlessInteriors
                         UnityEngine.Object.Destroy(dup.gameObject);
                         removed++;
 
-                        MelonLogger.Msg($"[FIRE-DEDUP] Kopya ates silindi: '{name}' parent={parent} " +
-                                        $"pos=({anchor.x:F2},{anchor.y:F2},{anchor.z:F2})");
+                        ModLogger.Info($"[FIRE-DEDUP] Duplicate fire deleted: '{name}' parent={parent} pos=({anchor.x:F2},{anchor.y:F2},{anchor.z:F2})");
                     }
                     catch (System.Exception ex)
                     {
-                        MelonLogger.Warning($"[FIRE-DEDUP] '{name}' silinemedi: {ex.Message}");
+                        ModLogger.Warning($"[FIRE-DEDUP] '{name}' could not be deleted: {ex.Message}");
                     }
                 }
             }
 
             if (removed > 0)
-                MelonLogger.Msg($"[FIRE-DEDUP] Ust uste binmis {removed} kopya ates temizlendi, " +
-                                $"FireManager'da {RealFires().Count} ates kaldi.");
+                ModLogger.Info($"[FIRE-DEDUP] {removed} overlapping duplicate fires cleaned up, {RealFires().Count} fires left in FireManager.");
 
             return removed;
         }
@@ -1472,7 +1461,7 @@ namespace SeamlessInteriors
             try { burning = ParseBurningFireRecords(blob); }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[FIRE-RESTORE] Ates kayitlari cozulemedi: {ex.Message}");
+                ModLogger.Warning($"[FIRE-RESTORE] Fire records could not be parsed: {ex.Message}");
                 return 0;
             }
 
@@ -1548,7 +1537,7 @@ namespace SeamlessInteriors
                     }
                     catch (System.Exception ex)
                     {
-                        MelonLogger.Warning($"[FIRE-RESTORE] '{fire.gameObject.name}' durumu uygulanamadi: {ex.Message}");
+                        ModLogger.Warning($"[FIRE-RESTORE] The state of '{fire.gameObject.name}' could not be applied: {ex.Message}");
                         continue;
                     }
 
@@ -1561,8 +1550,7 @@ namespace SeamlessInteriors
                         try { lit = fire.IsBurning(); } catch { }
                         try { life = fire.GetRemainingLifeTimeSeconds(); } catch { }
 
-                        MelonLogger.Msg($"[FIRE-RESTORE] '{fire.gameObject.name}' geri yakildi: " +
-                                        $"yaniyor={lit} kalanOmur={life:F1}sn pos=({pos.x:F2},{pos.y:F2},{pos.z:F2})");
+                        ModLogger.Info($"[FIRE-RESTORE] '{fire.gameObject.name}' relit: burning={lit} remainingLife={life:F1}s pos=({pos.x:F2},{pos.y:F2},{pos.z:F2})");
                     }
                 }
             }
@@ -1572,8 +1560,7 @@ namespace SeamlessInteriors
                     if (go != null) go.SetActive(false);
             }
 
-            MelonLogger.Msg($"[FIRE-RESTORE] Kapali binalardaki {restored} ates geri yuklendi " +
-                            $"({toOpen.Count} bina bunun icin bir karelik acildi).");
+            ModLogger.Info($"[FIRE-RESTORE] {restored} fires in closed buildings restored ({toOpen.Count} buildings were opened for one frame to do it).");
 
             return restored;
         }
@@ -1717,8 +1704,7 @@ namespace SeamlessInteriors
             }
 
             if (woken > 0 || dropped > 0)
-                MelonLogger.Msg($"[ATES-KAYIT] Kayit oncesi: {woken} uyanmamis ates hazirlandi, {dropped} gecersiz kayit listeden cikarildi.",
-                                $"[FIRE-SAVE] Before the save: {woken} fires that never woke up were prepared, {dropped} invalid entries taken off the list.");
+                ModLogger.Info($"[FIRE-SAVE] Before the save: {woken} fires that never woke up were prepared, {dropped} invalid entries taken off the list.");
         }
 
         // Marks the clone's containers as invalidated so the game's placement system does
@@ -1813,7 +1799,7 @@ namespace SeamlessInteriors
             catch (System.Exception ex)
             {
                 if (s_DebugBounds)
-                    MelonLogger.Warning($"[GEAR-SAVE] SerializeToString hatasi: {gearName} - {ex.Message}");
+                    ModLogger.Warning($"[GEAR-SAVE] SerializeToString error: {gearName} - {ex.Message}");
             }
 
             string entry = $"{{\"name\":\"{gearName}\",\"guid\":\"{guid}\",\"px\":{relPos.x:R},\"py\":{relPos.y:R},\"pz\":{relPos.z:R},\"rx\":{relRot.x:R},\"ry\":{relRot.y:R},\"rz\":{relRot.z:R},\"rw\":{relRot.w:R},\"sx\":{scl.x:R},\"sy\":{scl.y:R},\"sz\":{scl.z:R},\"a\":{(active ? "true" : "false")}";
@@ -1932,14 +1918,13 @@ namespace SeamlessInteriors
             // this building's file; on the next load they will be destroyed from the
             // world and respawned inside the building.
             if (extraCount > 0)
-                MelonLogger.Msg($"[GEAR-SAVE] {instance.Config.ResolvedInstanceId}: klon disindan {extraCount} esya sahiplenildi.");
+                ModLogger.Info($"[GEAR-SAVE] {instance.Config.ResolvedInstanceId}: {extraCount} items from outside the clone were adopted.");
 
             // Saved = items standing in the world. Skipped = container contents, items the
             // player took and eliminated loot candidates (see ShouldPersistGear).
             if (s_DebugBounds)
             {
-                MelonLogger.Msg($"[GEAR-TEST] {instance.Config.InteriorSceneBaseName}: {entries.Count} esya kaydedildi " +
-                                $"({extraCount} extra), {skippedCount} atlandi (konteyner/alinmis/elenmis): {path}");
+                ModLogger.Info($"[GEAR-TEST] {instance.Config.InteriorSceneBaseName}: {entries.Count} items saved ({extraCount} extra), {skippedCount} skipped (in a container/taken/filtered out): {path}");
 
                 foreach (var gear in allGear)
                 {
@@ -1947,13 +1932,13 @@ namespace SeamlessInteriors
 
                     if (ShouldPersistGear(gear, interiorT))
                     {
-                        MelonLogger.Msg($"[GEAR-TEST]   -> {gear.gameObject.name} pos={gear.transform.position}");
+                        ModLogger.Info($"[GEAR-TEST]   -> {gear.gameObject.name} pos={gear.transform.position}");
                     }
                     else
                     {
                         string parentName = gear.transform.parent != null ? gear.transform.parent.name : "ROOT";
                         bool inContainer = IsInsideContainer(gear.transform, interiorT);
-                        MelonLogger.Msg($"[GEAR-SKIP]   XX {gear.gameObject.name} parent={parentName} konteynerde={inContainer} acik={gear.gameObject.activeSelf}");
+                        ModLogger.Info($"[GEAR-SKIP]   XX {gear.gameObject.name} parent={parentName} inContainer={inContainer} active={gear.gameObject.activeSelf}");
                     }
                 }
             }
@@ -1968,7 +1953,7 @@ namespace SeamlessInteriors
             entries.Add(BuildGearEntryJson(gear, interiorT));
 
             if (s_DebugBounds)
-                MelonLogger.Msg($"[GEAR-SAVE] EXTRA obje: {gear.gameObject.name} parent={gear.transform.parent?.name ?? "ROOT"} posKey={posKey}");
+                ModLogger.Info($"[GEAR-SAVE] EXTRA object: {gear.gameObject.name} parent={gear.transform.parent?.name ?? "ROOT"} posKey={posKey}");
 
             return true;
         }
@@ -2149,8 +2134,7 @@ namespace SeamlessInteriors
                 else failed++;
             }
 
-            MelonLogger.Msg($"[GEAR-WARMUP] {wanted.Count} farkli prefab istendi: {loaded} yuklendi, {failed} basarisiz, " +
-                            $"{handles.Count - loaded - failed} hala bekliyor ({(Time.realtimeSinceStartup - (deadline - GEAR_WARMUP_TIMEOUT)) * 1000f:F0} ms).");
+            ModLogger.Info($"[GEAR-WARMUP] {wanted.Count} distinct prefabs requested: {loaded} loaded, {failed} failed, {handles.Count - loaded - failed} still pending ({(Time.realtimeSinceStartup - (deadline - GEAR_WARMUP_TIMEOUT)) * 1000f:F0} ms).");
         }
 
         // Upper bound on the warm-up wait. Anything still loading after this is simply
@@ -2174,7 +2158,7 @@ namespace SeamlessInteriors
             if (path == null || !SaveFiles.Exists(path))
             {
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[GEAR-RESTORE] {instance.Config.InteriorSceneBaseName} gear save dosyasi bulunamadi, atlaniyor.");
+                    ModLogger.Info($"[GEAR-RESTORE] {instance.Config.InteriorSceneBaseName} gear save file not found, skipping.");
                 yield break;
             }
 
@@ -2198,15 +2182,14 @@ namespace SeamlessInteriors
                 // unrecoverable, so that case keeps the old bail-out.
                 if (fileText.IndexOf(GEAR_ENTRY_MARKER, System.StringComparison.Ordinal) >= 0)
                 {
-                    MelonLogger.Warning($"[GEAR-RESTORE] {instance.Config.InteriorSceneBaseName}: gear dosyasi okunamadi " +
-                                        $"(kayit var gibi ama cozulemedi), esyalara dokunulmuyor.");
+                    ModLogger.Warning($"[GEAR-RESTORE] {instance.Config.InteriorSceneBaseName}: the gear file could not be read (a save appears to exist but could not be parsed), the items are being left alone.");
                     KeepUnreadableFile(path);
                     instance.GearSaveBlocked = true;
                     yield break;
                 }
 
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[GEAR-RESTORE] {instance.Config.InteriorSceneBaseName} kayitli gear yok, sablon lootu temizlenecek.");
+                    ModLogger.Info($"[GEAR-RESTORE] {instance.Config.InteriorSceneBaseName} has no saved gear, the template loot will be cleared.");
             }
 
             Transform interiorT = instance.MasterInterior.transform;
@@ -2225,7 +2208,7 @@ namespace SeamlessInteriors
                 ? savedEntries.RemoveAll(e => e != null && !e.active)
                 : 0;
             if (ghostCount > 0)
-                MelonLogger.Msg($"[GEAR-RESTORE] {instance.Config.InteriorSceneBaseName}: {ghostCount} kapali (hayalet) kayit atlandi — konteyner icerigi/alinmis esya/elenmis loot.");
+                ModLogger.Info($"[GEAR-RESTORE] {instance.Config.InteriorSceneBaseName}: {ghostCount} disabled (ghost) records skipped - container contents/taken items/filtered-out loot.");
 
             // NOTE: the cleanup below MUST run even when savedEntries ends up empty -
             // otherwise the raw loot from the scene template stays in place.
@@ -2284,7 +2267,7 @@ namespace SeamlessInteriors
             SceneScan.InvalidateVolatile();
 
             if (s_DebugBounds)
-                MelonLogger.Msg($"[GEAR-RESTORE] {instance.Config.InteriorSceneBaseName}: {deletedCount} mevcut gear silindi (dupelama onleme).");
+                ModLogger.Info($"[GEAR-RESTORE] {instance.Config.InteriorSceneBaseName}: {deletedCount} existing gear items deleted (duplicate prevention).");
 
             // ─── WARM THE ASSET CACHE FIRST ───
             //
@@ -2334,7 +2317,7 @@ namespace SeamlessInteriors
                 try { spawnedObj = SpawnGearRecord(instance, entry, interiorT, ref stateful); }
                 catch (System.Exception ex)
                 {
-                    MelonLogger.Warning($"[GEAR-RESTORE] '{entry.name}' olusturulamadi: {ex.Message}");
+                    ModLogger.Warning($"[GEAR-RESTORE] '{entry.name}' could not be created: {ex.Message}");
                 }
 
                 if (spawnedObj == null)
@@ -2352,7 +2335,7 @@ namespace SeamlessInteriors
             instance.OrphanGearEntries.Clear();
             instance.OrphanGearEntries.AddRange(unspawned);
 
-            MelonLogger.Msg($"[GEAR-RESTORE] {instance.Config.InteriorSceneBaseName}: {restoredCount} gear geri yuklendi ({statefulCount} durum verisiyle), {failedCount} olusturulamadi ve kayitta korundu (toplam kayit: {savedEntries.Count})");
+            ModLogger.Info($"[GEAR-RESTORE] {instance.Config.InteriorSceneBaseName}: {restoredCount} gear items restored ({statefulCount} with state data), {failedCount} could not be created and were kept in the save (total records: {savedEntries.Count})");
         }
 
         // One saved loose item back into the clone; null when it could not be created.
@@ -2386,7 +2369,7 @@ namespace SeamlessInteriors
                 }
                 catch (System.Exception ex)
                 {
-                    MelonLogger.Warning($"[GEAR-RESTORE] Durumlu spawn basarisiz ({cleanName}): {ex.Message} — duz spawn'a dusuluyor.");
+                    ModLogger.Warning($"[GEAR-RESTORE] Stateful spawn failed ({cleanName}): {ex.Message} - falling back to a plain spawn.");
                     spawned = null;
                 }
 
@@ -2420,7 +2403,7 @@ namespace SeamlessInteriors
                 if (prefab == null)
                 {
                     if (s_DebugBounds)
-                        MelonLogger.Msg($"[GEAR-RESTORE] PREFAB BULUNAMADI: {cleanName} (orijinal: {entry.name})");
+                        ModLogger.Info($"[GEAR-RESTORE] PREFAB NOT FOUND: {cleanName} (original: {entry.name})");
                     return null;
                 }
 
@@ -2444,8 +2427,7 @@ namespace SeamlessInteriors
             bool relocated = false;
             if (TryGetWorldFilterBounds(instance, out room) && worldPos.y < room.min.y - 10f && TryGetRoomEntryPoint(instance, out entryPoint))
             {
-                MelonLogger.Msg($"[GEAR-RESTORE] {instance.Config.ResolvedInstanceId}: '{entry.name}' odanin altina dusmus kaydedilmis (y {worldPos.y:F0}), kapinin yanina kondu.",
-                                $"[GEAR-RESTORE] {instance.Config.ResolvedInstanceId}: '{entry.name}' was saved after falling under the room (y {worldPos.y:F0}); put back by the door.");
+                ModLogger.Info($"[GEAR-RESTORE] {instance.Config.ResolvedInstanceId}: '{entry.name}' was saved after falling under the room (y {worldPos.y:F0}); put back by the door.");
                 worldPos = entryPoint;
                 relocated = true;
             }
@@ -2478,7 +2460,7 @@ namespace SeamlessInteriors
             }
 
             if (s_DebugBounds)
-                MelonLogger.Msg($"[GEAR-RESTORE] SPAWNED: {entry.name} worldPos={worldPos} durumlu={(!string.IsNullOrEmpty(entry.serialized))}");
+                ModLogger.Info($"[GEAR-RESTORE] SPAWNED: {entry.name} worldPos={worldPos} stateful={(!string.IsNullOrEmpty(entry.serialized))}");
             return spawned;
         }
 
@@ -2512,8 +2494,7 @@ namespace SeamlessInteriors
                 if (go != null && !TrySettleOnRoomFloor(instance, go)) continue;
                 instance.GearToSettle.RemoveAt(i);
                 if (go != null)
-                    MelonLogger.Msg($"[GEAR-RESTORE] {instance.Config.ResolvedInstanceId}: '{go.name}' odanin zeminine indirildi.",
-                                    $"[GEAR-RESTORE] {instance.Config.ResolvedInstanceId}: '{go.name}' lowered onto the room's floor.");
+                    ModLogger.Info($"[GEAR-RESTORE] {instance.Config.ResolvedInstanceId}: '{go.name}' lowered onto the room's floor.");
             }
         }
 
@@ -2597,7 +2578,7 @@ namespace SeamlessInteriors
                 catch (System.Exception ex)
                 {
                     if (s_DebugBounds)
-                        MelonLogger.Warning($"[CONTAINER-SAVE] Serialize hatasi: {matchKey} - {ex.Message}");
+                        ModLogger.Warning($"[CONTAINER-SAVE] Serialize error: {matchKey} - {ex.Message}");
                     continue;
                 }
 
@@ -2613,7 +2594,7 @@ namespace SeamlessInteriors
                             $"\"data\":\"{escapedData}\"}}");
 
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[CONTAINER-SAVE] Kaydedildi: {matchKey} dataLen={serialized.Length}");
+                    ModLogger.Info($"[CONTAINER-SAVE] Saved: {matchKey} dataLen={serialized.Length}");
             }
 
             entries.AddRange(instance.OrphanContainerEntries);
@@ -2621,7 +2602,7 @@ namespace SeamlessInteriors
             JsonWriteCache.Write(path, json);
 
             if (s_DebugBounds)
-                MelonLogger.Msg($"[CONTAINER-SAVE] {instance.Config.InteriorSceneBaseName}: {entries.Count} konteyner kaydedildi: {path}");
+                ModLogger.Info($"[CONTAINER-SAVE] {instance.Config.InteriorSceneBaseName}: {entries.Count} containers saved: {path}");
         }
 
         // Synchronous wrapper - see RestoreInactiveSceneGearItems for the rationale.
@@ -2723,7 +2704,7 @@ namespace SeamlessInteriors
             if (path == null || !SaveFiles.Exists(path))
             {
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[CONTAINER-LOAD] {instance.Config.InteriorSceneBaseName} konteyner save dosyasi bulunamadi, atlaniyor.");
+                    ModLogger.Info($"[CONTAINER-LOAD] {instance.Config.InteriorSceneBaseName} container save file not found, skipping.");
                 yield break;
             }
 
@@ -2733,7 +2714,7 @@ namespace SeamlessInteriors
             if (records.Count == 0 && containerText.IndexOf("\"data\":\"", System.StringComparison.Ordinal) >= 0)
             {
                 // Records are there but none parsed: keep the file instead of overwriting it.
-                MelonLogger.Warning($"[CONTAINER-LOAD] {instance.Config.InteriorSceneBaseName}: konteyner dosyasi okunamadi, korunuyor.");
+                ModLogger.Warning($"[CONTAINER-LOAD] {instance.Config.InteriorSceneBaseName}: the container file could not be read, it is kept untouched.");
                 KeepUnreadableFile(path);
                 instance.ContainerSaveBlocked = true;
                 yield break;
@@ -2741,7 +2722,7 @@ namespace SeamlessInteriors
             if (records.Count == 0)
             {
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[CONTAINER-LOAD] {instance.Config.InteriorSceneBaseName}: dosyada konteyner verisi yok.");
+                    ModLogger.Info($"[CONTAINER-LOAD] {instance.Config.InteriorSceneBaseName}: no container data in the file.");
                 yield break;
             }
 
@@ -2840,7 +2821,7 @@ namespace SeamlessInteriors
                     missed++;
                     instance.OrphanContainerEntries.Add(records[r].raw);
                     if (s_DebugBounds)
-                        MelonLogger.Msg($"[CONTAINER-LOAD] ESLESME YOK: key='{records[r].key}' isim='{records[r].name}' pos={records[r].position}");
+                        ModLogger.Info($"[CONTAINER-LOAD] NO MATCH: key='{records[r].key}' name='{records[r].name}' pos={records[r].position}");
                     continue;
                 }
 
@@ -2857,11 +2838,11 @@ namespace SeamlessInteriors
                     restoredCount++;
 
                     if (s_DebugBounds)
-                        MelonLogger.Msg($"[CONTAINER-LOAD] RESTORED: {keys[i]} loadedItems={loadedItems.Count}");
+                        ModLogger.Info($"[CONTAINER-LOAD] RESTORED: {keys[i]} loadedItems={loadedItems.Count}");
                 }
                 catch (System.Exception ex)
                 {
-                        MelonLogger.Warning($"[CONTAINER-LOAD] Deserialize hatasi: {keys[i]} - {ex.Message}");
+                        ModLogger.Warning($"[CONTAINER-LOAD] Deserialize error: {keys[i]} - {ex.Message}");
                     instance.OrphanContainerEntries.Add(records[r].raw);
                 }
 
@@ -2880,13 +2861,11 @@ namespace SeamlessInteriors
             }
 
             if (worstKey != null)
-                MelonLogger.Msg($"[PERF-KONTEYNER] {instance.Config.ResolvedInstanceId}: en pahali '{worstKey}' {worstItems} esya, {worstMs:F1} ms");
+                ModLogger.Info($"[PERF-CONTAINER] {instance.Config.ResolvedInstanceId}: most expensive '{worstKey}' {worstItems} items, {worstMs:F1} ms");
 
             if (missed > 0 || s_DebugBounds)
             {
-                MelonLogger.Msg($"[CONTAINER-LOAD] {instance.Config.InteriorSceneBaseName}: {restoredCount}/{records.Count} konteyner geri yuklendi " +
-                                $"(pozisyon={byPos}, eski anahtar={byKey}, isim={byName}), {missed} eslesmedi. " +
-                                $"Klonda {containers.Length} konteyner var.");
+                ModLogger.Info($"[CONTAINER-LOAD] {instance.Config.InteriorSceneBaseName}: {restoredCount}/{records.Count} containers restored (position={byPos}, old key={byKey}, name={byName}), {missed} did not match. The clone has {containers.Length} containers.");
             }
         }
 

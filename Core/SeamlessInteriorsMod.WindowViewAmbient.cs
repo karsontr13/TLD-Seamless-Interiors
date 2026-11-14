@@ -85,8 +85,7 @@ namespace SeamlessInteriors
             if (s_ViewAmbientFaulted) return;
             s_ViewAmbientFaulted = true;
             try { EndWindowViewAmbient(); } catch { }
-            MelonLogger.Warning("[PENCERE-ISIK] Pencere gorunumlerine dis ortam isigi verilemedi; oyun yeniden baslatilana kadar kapali: " + e.Message,
-                                "[WINDOW-AMBIENT] Giving the window views the outdoor ambient light failed and is switched off until the game is restarted: " + e.Message);
+            ModLogger.Warning($"[WINDOW-AMBIENT] Giving the window views the outdoor ambient light failed and is switched off until the game is restarted: {e.Message}");
         }
     }
 }

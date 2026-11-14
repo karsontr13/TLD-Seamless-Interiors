@@ -216,11 +216,11 @@ namespace SeamlessInteriors
                     }
                 }
                 if (split > 0 && s_DebugBounds)
-                    MelonLoader.MelonLogger.Msg($"[GARAJ-PENCERE] Dis kabukta {split} pencerenin yatay kaydi ayrildi.", $"[GARAGE-WINDOW] The transom of {split} windows split off on the shell.");
+                    ModLogger.Info($"[GARAGE-WINDOW] The transom of {split} windows split off on the shell.");
             }
             catch (System.Exception ex)
             {
-                MelonLoader.MelonLogger.Warning($"[GARAJ-PENCERE] Dis kabuk: {ex.Message}", $"[GARAGE-WINDOW] Shell: {ex.Message}");
+                ModLogger.Warning($"[GARAGE-WINDOW] Shell: {ex.Message}");
             }
         }
 

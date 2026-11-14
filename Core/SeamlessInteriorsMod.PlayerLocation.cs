@@ -44,10 +44,10 @@ namespace SeamlessInteriors
             {
                 if (t == null || t.name != pointName) continue;
                 pos = t.position;
-                MelonLogger.Msg($"[DONUS] {instance.Config.ResolvedInstanceId}: oyuncu klonda '{pointName}' noktasina yerlestiriliyor.");
+                ModLogger.Info($"[RETURN] {instance.Config.ResolvedInstanceId}: placing the player at point '{pointName}' in the room.");
                 return true;
             }
-            MelonLogger.Warning($"[DONUS] {instance.Config.ResolvedInstanceId}: klonda '{pointName}' bulunamadi.");
+            ModLogger.Warning($"[RETURN] {instance.Config.ResolvedInstanceId}: point '{pointName}' was not found in the room.");
             return false;
         }
 
@@ -73,7 +73,7 @@ namespace SeamlessInteriors
                     GameManager.GetPlayerManagerComponent().TeleportPlayer(EnsureAboveGround(arrival, instance), playerT.rotation);
                     MarkPlayerInside(instance, "maden donusu");
                     SyncExternalHiddenObjects();
-                    if (pass > 0) MelonLogger.Msg($"[DONUS] {instance.Config.ResolvedInstanceId}: oyuncu dusuyordu, tekrar yerlestirildi.");
+                    if (pass > 0) ModLogger.Info($"[RETURN] {instance.Config.ResolvedInstanceId}: the player was falling and was placed again.");
                 }
                 yield return new WaitForSeconds(0.5f);
             }
@@ -124,7 +124,7 @@ namespace SeamlessInteriors
             if (previous != instanceId)
             {
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[KONUM] Oyuncu iceride: {instanceId} (onceki: {previous ?? "disarida"}, sebep: {reason})");
+                    ModLogger.Info($"[LOCATION] The player is inside: {instanceId} (before: {previous ?? "disarida"}, reason: {reason})");
 
                 // Straight from one building into another (a farmhouse into its basement) is a
                 // departure AND an arrival.
@@ -145,7 +145,7 @@ namespace SeamlessInteriors
             if (previous != null)
             {
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[KONUM] Oyuncu disarida (onceki: {previous}, sebep: {reason})");
+                    ModLogger.Info($"[LOCATION] The player is outside (before: {previous}, reason: {reason})");
 
                 SeamlessInteriorsApi.RaisePlayerExitedInterior(previous);
             }
@@ -263,14 +263,14 @@ namespace SeamlessInteriors
                 if (++s_DoorlessExitConfirmations < DOORLESS_EXIT_CONFIRMATIONS) return;
                 s_DoorlessExitConfirmations = 0;
 
-                MarkPlayerOutside("bina yuklu bolgede degil");
+                MarkPlayerOutside("building is not in the loaded region");
                 SetAudioOcclusion(false);
 
                 // At the main menu the saved entry belongs to the save the player just left and must survive.
                 string activeScene = RealSceneName(UnityEngine.SceneManagement.SceneManager.GetActiveScene());
                 if (string.IsNullOrEmpty(activeScene) || activeScene.StartsWith("MainMenu", System.StringComparison.Ordinal)) return;
 
-                MelonLogger.Msg($"[KAPISIZ-CIKIS] {id}: bina yuklu bolgede degil, 'oyuncu iceride' durumu temizlendi.");
+                ModLogger.Info($"[DOORLESS-EXIT] {id}: the building is not in the loaded region, so the saved 'player is inside' state was cleared.");
                 ClearSavedPlayerInsideState();
                 return;
             }
@@ -292,11 +292,11 @@ namespace SeamlessInteriors
             if (++s_DoorlessExitConfirmations < DOORLESS_EXIT_CONFIRMATIONS) return;
             s_DoorlessExitConfirmations = 0;
 
-            MelonLogger.Msg($"[KAPISIZ-CIKIS] {id}: oyuncu kapi kullanmadan binanin disina cikmis (pos={playerPos}), ic mekan kapatiliyor.");
+            ModLogger.Info($"[DOORLESS-EXIT] {id}: the player has left the building without using a door (pos={playerPos}), closing the interior.");
 
             // Same as a door: the watchdog stands back for a moment and the post-load authority ends.
             NotifyPortalUsed();
-            ExitInteriorState(instance, "kapisiz cikis", true);
+            ExitInteriorState(instance, "exit without a door", true);
         }
 
         public static bool IsExteriorSceneLoaded(SeamlessInteriorInstance instance)

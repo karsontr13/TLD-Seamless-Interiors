@@ -60,13 +60,13 @@ namespace SeamlessInteriors
             if (s_Lines >= LIMIT) return;
 
             string name = "?";
-            try { name = c != null && c.gameObject != null ? c.gameObject.name : "(yok)"; }
+            try { name = c != null && c.gameObject != null ? c.gameObject.name : "(none)"; }
             catch { }
 
             if (!alwaysLog && !Interesting(name)) return;
 
             s_Lines++;
-            MelonLogger.Msg($"[KURULUM] {what} '{name}'");
+            ModLogger.Info($"[SETUP] {what} '{name}'");
         }
 
         public static void Reset() { s_Lines = 0; }
@@ -123,7 +123,7 @@ namespace SeamlessInteriors
     {
         public static void Prefix(Il2Cpp.SafeCracking __instance)
         {
-            InteractionSetupLog.Say("SafeCracking.Start GIRIS", __instance, true);
+            InteractionSetupLog.Say("SafeCracking.Start ENTER", __instance, true);
         }
 
         // Entry and exit are logged separately on purpose. A Start that is entered and
@@ -131,7 +131,7 @@ namespace SeamlessInteriors
         // half-built state the safe is showing, and which no getter can report.
         public static void Postfix(Il2Cpp.SafeCracking __instance)
         {
-            InteractionSetupLog.Say("SafeCracking.Start CIKIS", __instance, true);
+            InteractionSetupLog.Say("SafeCracking.Start EXIT", __instance, true);
         }
     }
 }

@@ -44,7 +44,7 @@ namespace SeamlessInteriors
                         set.Coeffs[i * 27 + c * 9 + k] = sh[c, k];
             }
             s_InteriorProbes[sceneName] = set;
-            MelonLogger.Msg($"[INTERIOR-PROBES] {sceneName}: {n} probes read.");
+            ModLogger.Info($"[INTERIOR-PROBES] {sceneName}: {n} probes read.");
         }
 
         // Does this room light its own objects from its baked probes (TickInteriorProbes)? Then the ambient
@@ -143,7 +143,7 @@ namespace SeamlessInteriors
                 try { ApplyInteriorProbe(inst, set, mt, r); }
                 catch (System.Exception ex)
                 {
-                    MelonLogger.Warning($"[INTERIOR-PROBES] {inst.Config.ResolvedInstanceId}: {ex.Message}");
+                    ModLogger.Warning($"[INTERIOR-PROBES] {inst.Config.ResolvedInstanceId}: {ex.Message}");
                     s_ProbeCursor = s_ProbeQueue.Length;
                     return;
                 }

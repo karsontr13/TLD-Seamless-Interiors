@@ -110,8 +110,7 @@ namespace SeamlessInteriors
             if (s_SaveIdentityCheckedFor == null && s_CurrentSaveTag == null) return;
 
             if (s_DebugBounds)
-                MelonLogger.Msg($"[KAYIT-KIMLIGI] Kimlik hafizasi sifirlandi ({why}) - " +
-                                $"onceki kayit '{s_SaveIdentityCheckedFor}'.");
+                ModLogger.Info($"[SAVE-IDENTITY] Identity memory reset ({why}) - the previous save was '{s_SaveIdentityCheckedFor}'.");
 
             s_SaveIdentityCheckedFor = null;
             s_CurrentSaveTag = null;
@@ -132,7 +131,7 @@ namespace SeamlessInteriors
             if (!IsSaveIdentityGuardEnabled)
             {
                 s_CurrentSaveTag = null;
-                MelonLogger.Msg("[KAYIT-KIMLIGI] Kapali (EnableSaveIdentityGuard=false) - bayat veri kontrolu yapilmiyor.");
+                ModLogger.Info("[SAVE-IDENTITY] Disabled (EnableSaveIdentityGuard=false) - the stale data check is not being performed.");
                 return;
             }
 
@@ -146,8 +145,7 @@ namespace SeamlessInteriors
 
             // What the slot actually told us, every time. This is the one line that says
             // why the decision below went the way it did.
-            MelonLogger.Msg($"[KAYIT-KIMLIGI] '{saveName}' slot sorgusu: {probe} " +
-                            $"(kayit={Shorten(slotTag)}, dosyalar={(haveFile ? Shorten(fileTag) : "(yok)")}).");
+            ModLogger.Info($"[SAVE-IDENTITY] '{saveName}' slot probe: {probe} (save={Shorten(slotTag)}, files={(haveFile ? Shorten(fileTag) : "(yok)")}).");
 
             // ── Never stamped before ──────────────────────────────────────────
             // Either a genuinely new save, or one played with a mod version from before
@@ -159,14 +157,11 @@ namespace SeamlessInteriors
 
                 if (HasAnyModDataFor(saveName))
                 {
-                    MelonLogger.Warning($"[KAYIT-KIMLIGI] '{saveName}' icin mod verisi var ama kimlik damgasi yok " +
-                                        $"(bu kontrolden onceki bir surumden kalmis). Bu yukleme dogrulanamiyor; " +
-                                        $"ic mekanlar bu kayda ait gorunmuyorsa Tools\\ResetInteriorLoot.ps1 ile " +
-                                        $"'{saveName}' verisini sifirlayin. Bir sonraki kayittan itibaren otomatik korunacak.");
+                    ModLogger.Warning($"[SAVE-IDENTITY] '{saveName}' has mod data but no identity stamp (left by a version before this check). This load cannot be verified; if the interiors do not look like they belong to this save, reset the data of '{saveName}' with Tools\\ResetInteriorLoot.ps1. It is protected automatically from the next save on.");
                 }
                 else if (s_DebugBounds)
                 {
-                    MelonLogger.Msg($"[KAYIT-KIMLIGI] '{saveName}' ilk kez damgalanacak (tag={s_CurrentSaveTag}).");
+                    ModLogger.Info($"[SAVE-IDENTITY] '{saveName}' will be stamped for the first time (tag={s_CurrentSaveTag}).");
                 }
                 return;
             }
@@ -191,28 +186,24 @@ namespace SeamlessInteriors
                 // The slot's storage IS readable and our key is genuinely not in it. The
                 // save was replaced by one made without the mod - which is exactly what
                 // happens when the slot name is recycled by a new game.
-                reason = "oyunun kayit dosyasinda mod damgasi yok";
+                reason = "the game's save file has no mod stamp";
             }
             else if (probe == SlotTagProbe.Tagged && slotTag != fileTag)
             {
                 // Both sides are stamped and they disagree: two different playthroughs.
-                reason = $"damgalar farkli (kayit={Shorten(slotTag)}, dosyalar={Shorten(fileTag)})";
+                reason = $"stamps differ (save={Shorten(slotTag)}, files={Shorten(fileTag)})";
             }
             else if (probe == SlotTagProbe.Stamped)
             {
                 // The key is in the slot but its value could not be decoded. The save is
                 // one the mod has stamped, so there is nothing to act on.
-                MelonLogger.Msg($"[KAYIT-KIMLIGI] '{saveName}': kayit dosyasinda damga var ama degeri okunamadi - " +
-                                $"dogrulanmis sayiliyor (dosyalar={Shorten(fileTag)}).");
+                ModLogger.Info($"[SAVE-IDENTITY] '{saveName}': the save file carries a stamp but its value could not be read - treated as verified (files={Shorten(fileTag)}).");
             }
             else if (probe == SlotTagProbe.Unreadable)
             {
                 // We cannot see the slot's storage at all right now, so nothing can be
                 // proven either way. Leaving the data alone is the only safe answer.
-                MelonLogger.Warning($"[KAYIT-KIMLIGI] '{saveName}': oyunun kayit slotu bu anda okunamiyor, " +
-                                    $"kimlik dogrulanamadi - veriye DOKUNULMUYOR (dosyalar={Shorten(fileTag)}). " +
-                                    $"Bu yuklemede bayat veri korumasi devre disi; ic mekanlar bu kayda ait " +
-                                    $"gorunmuyorsa Tools\\ResetInteriorLoot.ps1 ile '{saveName}' verisini sifirlayin.");
+                ModLogger.Warning($"[SAVE-IDENTITY] '{saveName}': the game's save slot cannot be read right now, identity not verified - the data is NOT TOUCHED (files={Shorten(fileTag)}). The stale-data guard is off for this load; if the interiors do not look like they belong to this save, reset the data of '{saveName}' with Tools\\ResetInteriorLoot.ps1.");
             }
 
             if (reason == null)
@@ -224,21 +215,17 @@ namespace SeamlessInteriors
                 // log when interiors look ahead of the world.
                 if (hoursNow > 0f && fileHours > 0f && hoursNow + 0.5f < fileHours)
                 {
-                    MelonLogger.Warning($"[KAYIT-KIMLIGI] '{saveName}': oynanan sure geriye gitti " +
-                                        $"({fileHours:F2}h -> {hoursNow:F2}h). Ayni oyunun daha eski bir kaydi " +
-                                        $"yuklenmis olabilir; ic mekanlar dunyadan ileride olabilir.");
+                    ModLogger.Warning($"[SAVE-IDENTITY] '{saveName}': the played time went backwards ({fileHours:F2}h -> {hoursNow:F2}h). An older save of the same game may have been loaded; the interiors may be ahead of the world.");
                 }
                 else if (s_DebugBounds)
                 {
-                    MelonLogger.Msg($"[KAYIT-KIMLIGI] '{saveName}' dogrulandi (tag={Shorten(fileTag)}).");
+                    ModLogger.Info($"[SAVE-IDENTITY] '{saveName}' verified (tag={Shorten(fileTag)}).");
                 }
                 return;
             }
 
             // ── Mismatch: the files belong to another game ───────────────────
-            MelonLogger.Warning($"[KAYIT-KIMLIGI] '{saveName}' icin BASKA BIR OYUNA ait mod verisi bulundu - {reason}. " +
-                                $"Oyun silinen kayitlarin slot adini yeniden kullanir, bu yuzden eski ic mekan " +
-                                $"duzeni yeni oyuna karisabiliyordu. Veriler karantinaya aliniyor.");
+            ModLogger.Warning($"[SAVE-IDENTITY] Mod data belonging to ANOTHER GAME was found for '{saveName}' - {reason}. The game reuses the slot names of deleted saves, which is how an old interior layout could bleed into a new game. The data is being quarantined.");
 
             QuarantineSaveData(saveName, reason);
 
@@ -277,8 +264,7 @@ namespace SeamlessInteriors
             if (!SlotBelongsToSave(slot, saveName))
             {
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[KAYIT-KIMLIGI] Damga atlandi: yazilan slot '{DescribeSlot(slot)}' " +
-                                    $"guncel kayit '{saveName}' degil.");
+                    ModLogger.Info($"[SAVE-IDENTITY] Stamp skipped: the slot written '{DescribeSlot(slot)}' is not the current save '{saveName}'.");
                 return;
             }
 
@@ -297,7 +283,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[KAYIT-KIMLIGI] Damga kayit dosyasina yazilamadi: {ex.Message}");
+                ModLogger.Warning($"[SAVE-IDENTITY] The stamp could not be written to the save file: {ex.Message}");
                 return;
             }
 
@@ -306,7 +292,7 @@ namespace SeamlessInteriors
             // have, and the next load would read that as "another game's data".
             if (!stamped)
             {
-                MelonLogger.Warning("[KAYIT-KIMLIGI] Oyun damgayi kabul etmedi, kimlik dosyasi yazilmiyor.");
+                ModLogger.Warning("[SAVE-IDENTITY] The game did not accept the stamp, the identity file is not being written.");
                 return;
             }
 
@@ -339,25 +325,25 @@ namespace SeamlessInteriors
                     }
                     catch (System.Exception ex)
                     {
-                        MelonLogger.Warning($"[KAYIT-KIMLIGI] '{name}' tasinamadi: {ex.Message}");
+                        ModLogger.Warning($"[SAVE-IDENTITY] '{name}' could not be moved: {ex.Message}");
                     }
                     JsonWriteCache.Forget(path);
                 }
 
                 File.WriteAllText(Path.Combine(targetDir, "_NEDEN.txt"),
-                    $"Kayit: {saveName}\r\nTarih: {System.DateTime.Now}\r\nSebep: {reason}\r\n\r\n" +
-                    "Bu dosyalar bu slot adini daha once kullanan BASKA bir oyuna ait gorunuyordu.\r\n" +
-                    "Yanlis bir tespit oldugunu dusunuyorsaniz dosyalari SeamlessInteriorsData klasorune geri tasiyin.\r\n");
+                    $"Save: {saveName}\r\nDate: {System.DateTime.Now}\r\nReason: {reason}\r\n\r\n" +
+                    "These files looked like they belonged to ANOTHER game that used this slot name before.\r\n" +
+                    "If you think this was a mistake, move the files back into the SeamlessInteriorsData folder.\r\n");
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Error($"[KAYIT-KIMLIGI] Karantina klasoru hazirlanamadi: {ex.Message}");
+                ModLogger.Error($"[SAVE-IDENTITY] The quarantine folder could not be prepared: {ex.Message}");
             }
 
             ClearSaveScopedPrefs(saveName);
             ResetInstanceStateAfterQuarantine();
 
-            MelonLogger.Msg($"[KAYIT-KIMLIGI] {moved} dosya karantinaya alindi: {targetDir}");
+            ModLogger.Info($"[SAVE-IDENTITY] {moved} files quarantined: {targetDir}");
         }
 
         // The loot locks and the "player was inside" record live in PlayerPrefs and are
@@ -452,7 +438,7 @@ namespace SeamlessInteriors
             catch (System.Exception ex)
             {
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[KAYIT-KIMLIGI] Slot anahtari sorgulanamadi ({key}): {ex.Message}");
+                    ModLogger.Info($"[SAVE-IDENTITY] The slot key could not be queried ({key}): {ex.Message}");
             }
 
             return SlotKeyListContains(saveName, key);
@@ -488,7 +474,7 @@ namespace SeamlessInteriors
             catch (System.Exception ex)
             {
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[KAYIT-KIMLIGI] Slot anahtar listesi okunamadi ({key}): {ex.Message}");
+                    ModLogger.Info($"[SAVE-IDENTITY] The slot key list could not be read ({key}): {ex.Message}");
             }
 
             return false;
@@ -509,8 +495,7 @@ namespace SeamlessInteriors
             catch (System.Exception ex)
             {
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[KAYIT-KIMLIGI] Slot damgasi okunamadi (ham): {ex.Message}",
-                                    $"[SAVE-IDENTITY] The slot stamp could not be read (raw): {ex.Message}");
+                    ModLogger.Info($"[SAVE-IDENTITY] The slot stamp could not be read (raw): {ex.Message}");
             }
 
             try
@@ -522,7 +507,7 @@ namespace SeamlessInteriors
             catch (System.Exception ex)
             {
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[KAYIT-KIMLIGI] Slot damgasi okunamadi (string): {ex.Message}");
+                    ModLogger.Info($"[SAVE-IDENTITY] The slot stamp could not be read (string): {ex.Message}");
             }
 
             return null;
@@ -576,7 +561,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[KAYIT-KIMLIGI] Kimlik dosyasi okunamadi: {ex.Message}");
+                ModLogger.Warning($"[SAVE-IDENTITY] The identity file could not be read: {ex.Message}");
                 return false;
             }
         }
@@ -591,7 +576,7 @@ namespace SeamlessInteriors
                           "\"saved\":\"" + System.DateTime.Now.ToString("s") + "\"}";
 
             try { JsonWriteCache.WriteAtomic(path, json); }
-            catch (System.Exception ex) { MelonLogger.Warning($"[KAYIT-KIMLIGI] Kimlik dosyasi yazilamadi: {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[SAVE-IDENTITY] The identity file could not be written: {ex.Message}"); }
 
             JsonWriteCache.Forget(path);
         }
@@ -656,7 +641,7 @@ namespace SeamlessInteriors
 
         private static string Shorten(string tag)
         {
-            if (string.IsNullOrEmpty(tag)) return "(yok)";
+            if (string.IsNullOrEmpty(tag)) return "(none)";
             return tag.Length <= 8 ? tag : tag.Substring(0, 8);
         }
 

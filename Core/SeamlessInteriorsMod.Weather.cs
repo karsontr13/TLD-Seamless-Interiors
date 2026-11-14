@@ -79,19 +79,14 @@ namespace SeamlessInteriors
                                             out meshesUsed, out meshesSkipped))
             {
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[KILL-BOUNDS] {instance.Config.ResolvedInstanceId}: prefab extent " +
-                                    $"{localBounds.size.x:F1} x {localBounds.size.y:F1} x {localBounds.size.z:F1} " +
-                                    $"from {meshesUsed} meshes ({meshesSkipped} skipped); " +
-                                    $"floor-plan approximation was " +
-                                    $"{fallbackLocalBounds.size.x:F1} x {fallbackLocalBounds.size.y:F1} x {fallbackLocalBounds.size.z:F1}");
+                    ModLogger.Info($"[KILL-BOUNDS] {instance.Config.ResolvedInstanceId}: prefab extent {localBounds.size.x:F1} x {localBounds.size.y:F1} x {localBounds.size.z:F1} from {meshesUsed} meshes ({meshesSkipped} skipped); floor-plan approximation was {fallbackLocalBounds.size.x:F1} x {fallbackLocalBounds.size.y:F1} x {fallbackLocalBounds.size.z:F1}");
             }
             else
             {
                 // No meshes at all is not a case worth inventing a number for; fall back to
                 // what the caller measured rather than leaving the building uncovered.
                 localBounds = fallbackLocalBounds;
-                MelonLogger.Warning($"[KILL-BOUNDS] {instance.Config.ResolvedInstanceId}: no usable meshes, " +
-                                    "falling back to the floor-plan bounds for the kill volumes.");
+                ModLogger.Warning($"[KILL-BOUNDS] {instance.Config.ResolvedInstanceId}: no usable meshes, falling back to the floor-plan bounds for the kill volumes.");
             }
 
             // Two families with different reach, as the base game does it. Previously one
@@ -277,8 +272,7 @@ namespace SeamlessInteriors
             // Restart and STORE THE RETURNED ID (the step the old code skipped).
             wind.m_WindLoopAudioInstance = wind.PlayProceduralWindAudio();
 
-            MelonLogger.Msg($"[WIND-RESTART:{tag}] loop id {before} -> {wind.m_WindLoopAudioInstance}, " +
-                            $"forceStopped={wind.m_WindAudioForceStopped}, occl=({DescribeAudioOcclusion()})");
+            ModLogger.Info($"[WIND-RESTART:{tag}] loop id {before} -> {wind.m_WindLoopAudioInstance}, forceStopped={wind.m_WindAudioForceStopped}, occl=({DescribeAudioOcclusion()})");
         }
 
         public static IEnumerator RestoreWindAudioAfterLoad()
@@ -289,11 +283,11 @@ namespace SeamlessInteriors
             var winds = UnityEngine.Object.FindObjectsOfType<Il2Cpp.Wind>();
             if (winds == null || winds.Length == 0)
             {
-                MelonLogger.Msg("[WIND-RESTORE] Sahnede Wind bulunamadi.");
+                ModLogger.Info("[WIND-RESTORE] No Wind found in the scene.");
                 yield break;
             }
 
-            MelonLogger.Msg($"[WIND-RESTORE] {winds.Length} Wind bulundu, insideClone={s_IsPlayerInsideClone}, occl=({DescribeAudioOcclusion()})");
+            ModLogger.Info($"[WIND-RESTORE] {winds.Length} Wind components found, insideClone={s_IsPlayerInsideClone}, occl=({DescribeAudioOcclusion()})");
 
             // ONLY RESTART A LOOP THAT IS ACTUALLY DEAD.
             //
@@ -313,8 +307,7 @@ namespace SeamlessInteriors
                     continue;
                 }
 
-                MelonLogger.Msg($"[WIND-RESTORE] Calisan dongu korundu, id={w.m_WindLoopAudioInstance}.",
-                                $"[WIND-RESTORE] The running loop was left alone, id={w.m_WindLoopAudioInstance}.");
+                ModLogger.Info($"[WIND-RESTORE] The running loop was left alone, id={w.m_WindLoopAudioInstance}.");
             }
 
             // Then put the loop where the player's current inside/outside state says it belongs.
@@ -330,9 +323,7 @@ namespace SeamlessInteriors
                 yield return new WaitForSeconds(2f);
                 var w0 = UnityEngine.Object.FindObjectOfType<Il2Cpp.Wind>();
                 if (w0 == null) continue;
-                MelonLogger.Msg($"[WIND-WATCH t+{(i + 1) * 2}s] id={w0.m_WindLoopAudioInstance} " +
-                                $"forceStopped={w0.m_WindAudioForceStopped} occluded={w0.m_PlayerOccluded} " +
-                                $"mph={w0.GetSpeedMPH():F1} occl=({DescribeAudioOcclusion()})");
+                ModLogger.Info($"[WIND-WATCH t+{(i + 1) * 2}s] id={w0.m_WindLoopAudioInstance} forceStopped={w0.m_WindAudioForceStopped} occluded={w0.m_PlayerOccluded} mph={w0.GetSpeedMPH():F1} occl=({DescribeAudioOcclusion()})");
             }
         }
 
@@ -376,19 +367,18 @@ namespace SeamlessInteriors
                     playerInside = true;
                     MarkPlayerInside(savedInstance, "ruzgar duzeltmesi");
                     SetAudioOcclusion(true);
-                    if (s_DebugBounds) MelonLogger.Msg($"[WIND-POST-RUN] Flag false ama oyuncu gercekten {savedId} icinde, duzeltildi.");
+                    if (s_DebugBounds) ModLogger.Info($"[WIND-POST-RUN] The flag was false but the player really is inside {savedId}, corrected.");
                 }
                 else if (!string.IsNullOrEmpty(savedId) && s_DebugBounds)
                 {
-                    MelonLogger.Msg($"[WIND-POST-RUN] Kayit '{savedId}' diyor ama oyuncu orada degil - " +
-                                    $"bayat kayit, flag'e dokunulmadi.");
+                    ModLogger.Info($"[WIND-POST-RUN] The save says '{savedId}' but the player is not there - stale save, the flag was left alone.");
                 }
             }
 
             // Outdoors: DO NOT touch wind, the game's own system is in charge.
             if (!playerInside)
             {
-                if (s_DebugBounds) MelonLogger.Msg("[WIND-POST-RUN] Oyuncu disarida, wind'e dokunulmadi.");
+                if (s_DebugBounds) ModLogger.Info("[WIND-POST-RUN] The player is outside, the wind was left alone.");
                 yield break;
             }
 
@@ -397,8 +387,7 @@ namespace SeamlessInteriors
             // MakeWindLoopFollowThePlayer (SeamlessInteriorsMod.RoomSound.cs).
             ApplyOutdoorWindForInsideState(true, "post-run");
 
-            if (s_DebugBounds) MelonLogger.Msg($"[WIND-POST-RUN] Oyuncu icerde, dis ruzgar sesi ic mekan kuralina gore ayarlandi, id={wind.m_WindLoopAudioInstance}",
-                                               $"[WIND-POST-RUN] The player is inside; the outdoor wind loop was set by the indoor rule, id={wind.m_WindLoopAudioInstance}");
+            if (s_DebugBounds) ModLogger.Info($"[WIND-POST-RUN] The player is inside; the outdoor wind loop was set by the indoor rule, id={wind.m_WindLoopAudioInstance}");
         }
     }
 }

@@ -53,7 +53,7 @@ namespace SeamlessInteriors
                     var copy = ReadableCopyFromGpu(frameMf.sharedMesh, renderer != null ? renderer.sharedMaterials.Length : 1);
                     if (copy == null)
                     {
-                        MelonLogger.Warning("[SALON-PENCERE] Cerceve GPU'dan kopyalanamadi.", "[HALL-WINDOW] The frame could not be copied from the GPU.");
+                        ModLogger.Warning("[HALL-WINDOW] The frame could not be copied from the GPU.");
                         return;
                     }
                     frameMf.sharedMesh = copy;
@@ -93,11 +93,11 @@ namespace SeamlessInteriors
                 glassMf.sharedMesh.vertices = glassLocal;
                 glassMf.sharedMesh.RecalculateBounds();
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[SALON-PENCERE] {hall.Count} pencere duzeltildi, {moved} nokta.", $"[HALL-WINDOW] {hall.Count} windows squared, {moved} points moved.");
+                    ModLogger.Info($"[HALL-WINDOW] {hall.Count} windows squared, {moved} points moved.");
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[SALON-PENCERE] Duzeltilemedi: {ex.Message}", $"[HALL-WINDOW] Could not square the windows: {ex.Message}");
+                ModLogger.Warning($"[HALL-WINDOW] Could not square the windows: {ex.Message}");
             }
         }
 
@@ -173,11 +173,11 @@ namespace SeamlessInteriors
                         }
                 }
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[SALON-PENCERE] Dis kabukta {big.Count + narrow.Count} pencere duzeltildi, {moved} nokta.", $"[HALL-WINDOW] {big.Count + narrow.Count} windows squared on the shell, {moved} points moved.");
+                    ModLogger.Info($"[HALL-WINDOW] {big.Count + narrow.Count} windows squared on the shell, {moved} points moved.");
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[SALON-PENCERE] Dis kabuk duzeltilemedi: {ex.Message}", $"[HALL-WINDOW] Could not square the shell's windows: {ex.Message}");
+                ModLogger.Warning($"[HALL-WINDOW] Could not square the shell's windows: {ex.Message}");
             }
         }
 

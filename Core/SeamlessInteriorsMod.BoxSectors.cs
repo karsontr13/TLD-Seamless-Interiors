@@ -40,14 +40,12 @@ namespace SeamlessInteriors
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[SEKTOR] {instance.Config.ResolvedInstanceId}: {ex.Message}",
-                                    $"[SECTOR] {instance.Config.ResolvedInstanceId}: {ex.Message}");
+                ModLogger.Warning($"[SECTOR] {instance.Config.ResolvedInstanceId}: {ex.Message}");
                 return;
             }
 
             if (s_DebugBounds)
-                MelonLogger.Msg($"[SEKTOR] {instance.Config.ResolvedInstanceId}: {filed} dekorasyon durdugu odanin sektorune yeniden kaydedildi.",
-                                $"[SECTOR] {instance.Config.ResolvedInstanceId}: {filed} decorations filed again under the sector they stand in.");
+                ModLogger.Info($"[SECTOR] {instance.Config.ResolvedInstanceId}: {filed} decorations filed again under the sector they stand in.");
         }
 
         // Out of every sector, then into the one it touches; a switched-off piece is only taken out.

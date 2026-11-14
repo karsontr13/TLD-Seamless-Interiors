@@ -37,7 +37,7 @@ namespace SeamlessInteriors
                 {
                     SaveFiles.Delete(jsonPath);
                     if (s_DebugBounds)
-                        MelonLogger.Msg($"[NEW GAME] Eski Placeable JSON silindi: {jsonPath}");
+                        ModLogger.Info($"[NEW GAME] Old Placeable JSON deleted: {jsonPath}");
                 }
 
                 string gearJsonPath = GetInactiveSceneGearSavePath(instance);
@@ -45,7 +45,7 @@ namespace SeamlessInteriors
                 {
                     SaveFiles.Delete(gearJsonPath);
                     if (s_DebugBounds)
-                        MelonLogger.Msg($"[NEW GAME] Eski Gear JSON silindi: {gearJsonPath}");
+                        ModLogger.Info($"[NEW GAME] Old Gear JSON deleted: {gearJsonPath}");
                 }
 
                 string containerJsonPath = GetContainerSavePath(instance);
@@ -53,7 +53,7 @@ namespace SeamlessInteriors
                 {
                     SaveFiles.Delete(containerJsonPath);
                     if (s_DebugBounds)
-                        MelonLogger.Msg($"[NEW GAME] Eski Container JSON silindi: {containerJsonPath}");
+                        ModLogger.Info($"[NEW GAME] Old Container JSON deleted: {containerJsonPath}");
                 }
 
                 string statePath = GetInteractiveStateSavePath(instance);
@@ -61,7 +61,7 @@ namespace SeamlessInteriors
                 {
                     SaveFiles.Delete(statePath);
                     if (s_DebugBounds)
-                        MelonLogger.Msg($"[NEW GAME] Eski Etkilesim Durumu JSON silindi: {statePath}");
+                        ModLogger.Info($"[NEW GAME] Old interaction state JSON deleted: {statePath}");
                 }
 
                 string junkPath = GetJunkStateSavePath(instance);
@@ -69,7 +69,7 @@ namespace SeamlessInteriors
                 {
                     SaveFiles.Delete(junkPath);
                     if (s_DebugBounds)
-                        MelonLogger.Msg($"[NEW GAME] Eski Cop (junk) durumu JSON silindi: {junkPath}");
+                        ModLogger.Info($"[NEW GAME] Old junk state JSON deleted: {junkPath}");
                 }
                 instance.JunkCleared = false;
 
@@ -79,7 +79,7 @@ namespace SeamlessInteriors
                 ClearLegacyImportFiles(instance);
 
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[NEW GAME DETECTED] {instance.Config.InteriorSceneBaseName} loot lock resetlendi! Eşyalar doğacak.");
+                    ModLogger.Info($"[NEW GAME DETECTED] {instance.Config.InteriorSceneBaseName} loot lock reset! Items will spawn.");
             }
         }
 
@@ -145,8 +145,7 @@ namespace SeamlessInteriors
             {
                 // Never demoted to a debug-only line: this is the state that used to eat a
                 // building's loot, and it is worth seeing in an ordinary log.
-                MelonLogger.Msg($"[LOOT-LOCK] {instance.Config.ResolvedInstanceId}: kayitli icerik dosyasi yok, " +
-                                $"'loot uretildi' bayragi yok sayiliyor - sablon lootu korunup yeniden elenecek.");
+                ModLogger.Info($"[LOOT-LOCK] {instance.Config.ResolvedInstanceId}: there is no saved content file, so the 'loot generated' flag is being ignored - the template loot will be kept and filtered again.");
             }
 
             if (isAlreadyGenerated)
@@ -167,7 +166,7 @@ namespace SeamlessInteriors
                         deletedRogueCount++;
                     }
                 }
-                if (s_DebugBounds) MelonLogger.Msg($"[Rogue-Cleanup] {instance.Config.ResolvedInstanceId}: Force cleared {deletedRogueCount} rogue objects.");
+                if (s_DebugBounds) ModLogger.Info($"[Rogue-Cleanup] {instance.Config.ResolvedInstanceId}: Force cleared {deletedRogueCount} rogue objects.");
             }
             else
             {
@@ -301,11 +300,7 @@ namespace SeamlessInteriors
 
             int after = CountActiveGear(instance.MasterInterior);
 
-            MelonLogger.Msg($"[LOOT-ROLL] {instance.Config.ResolvedInstanceId} (mod={GetCurrentModeName()}): " +
-                            $"{allRSO.Length} RandomSpawnObject'in {rolled} tanesi elendi. " +
-                            $"Aday={candidateTotal} (elemeden once kapali={preInactiveTotal}), " +
-                            $"zorlugun istedigi={quotaTotal}. Dogma sansi: {spawnRolled} esyadan {spawnRemoved} tanesi elendi. " +
-                            $"Acik esya: {before} -> {after}.");
+            ModLogger.Info($"[LOOT-ROLL] {instance.Config.ResolvedInstanceId} (mode={GetCurrentModeName()}): {rolled} of {allRSO.Length} RandomSpawnObjects were filtered out. Candidates={candidateTotal} (disabled before filtering={preInactiveTotal}), difficulty quota={quotaTotal}. Spawn chance: {spawnRemoved} of {spawnRolled} items filtered out. Enabled items: {before} -> {after}.");
 
             // The loot really has been generated now: only NOW write the flag.
             string currentSaveName = SaveGameSystem.m_CurrentSaveName;
@@ -365,8 +360,7 @@ namespace SeamlessInteriors
                 }
                 catch (System.Exception ex)
                 {
-                    MelonLogger.Warning($"[LOOT-ROLL] {instance.Config.ResolvedInstanceId}: '{gear.gameObject.name}' " +
-                                        $"dogma sansi atilamadi: {ex.Message}");
+                    ModLogger.Warning($"[LOOT-ROLL] {instance.Config.ResolvedInstanceId}: the spawn chance for '{gear.gameObject.name}' could not be rolled: {ex.Message}");
                     continue;
                 }
 
@@ -490,7 +484,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[LOOT-ROLL] Eleme basarisiz: {ex.Message}");
+                ModLogger.Warning($"[LOOT-ROLL] Filtering failed: {ex.Message}");
                 return false;
             }
         }
@@ -536,7 +530,7 @@ namespace SeamlessInteriors
                     count++;
                 }
             }
-            if (s_DebugBounds && count > 0) MelonLogger.Msg($"[L&F-CLEANUP] Destroyed {count} InaccessibleGear boxes.");
+            if (s_DebugBounds && count > 0) ModLogger.Info($"[L&F-CLEANUP] Destroyed {count} InaccessibleGear boxes.");
         }
 
         // Gives every item in a clone a stable, unique id derived from the building and
@@ -741,12 +735,11 @@ namespace SeamlessInteriors
                 // furniture the player set down outside the building.
                 if (IsUnderPlacementRoot(p.transform))
                 {
-                    MelonLogger.Msg($"[ORPHAN-CLEANUP] '{p.gameObject.name}' korundu - oyunun yerlestirme kokunun altinda.");
+                    ModLogger.Info($"[ORPHAN-CLEANUP] '{p.gameObject.name}' preserved - it is under the game's own placement root.");
                     continue;
                 }
 
-                MelonLogger.Warning($"[ORPHAN-CLEANUP] '{p.gameObject.name}' yok edildi " +
-                                    $"(sahne='{sceneName}', parent='{(p.transform.parent != null ? p.transform.parent.name : "ROOT")}').");
+                ModLogger.Warning($"[ORPHAN-CLEANUP] '{p.gameObject.name}' destroyed (scene='{sceneName}', parent='{(p.transform.parent != null ? p.transform.parent.name : "ROOT")}').");
 
                 UnityEngine.Object.Destroy(p.gameObject);
             }
@@ -938,7 +931,7 @@ namespace SeamlessInteriors
                     // something the player left by the door goes missing, this line is
                     // where it went.
                     if (adopted < 10)
-                        MelonLogger.Msg($"[ADOPT] {instance.Config.ResolvedInstanceId}: '{t.gameObject.name}' klon sahneye baglandi.");
+                        ModLogger.Info($"[ADOPT] {instance.Config.ResolvedInstanceId}: '{t.gameObject.name}' was attached to the clone scene.");
 
                     t.SetParent(interiorT, true);
                     FreezeGearPhysics(t.GetComponent<Il2Cpp.GearItem>());
@@ -963,7 +956,7 @@ namespace SeamlessInteriors
             if (p == null || string.IsNullOrEmpty(p.m_Guid)) return;
             if (!instance.SpawnedPlaceableGuids.Add(p.m_Guid)) return;
             if (p.gameObject.activeSelf) instance.SpawnedShouldBeActive.Add(p.m_Guid);
-            MelonLogger.Msg($"[ADOPT] {instance.Config.ResolvedInstanceId}: '{p.gameObject.name}' oyuncunun objesi olarak kaydedilecek.");
+            ModLogger.Info($"[ADOPT] {instance.Config.ResolvedInstanceId}: '{p.gameObject.name}' will be saved as the player's own object.");
         }
 
         private const float OPEN_ROOM_KEEP_MARGIN = 0.5f;
@@ -1052,7 +1045,7 @@ namespace SeamlessInteriors
                 SetInteriorItemsVisibleCore(instance, visible);
 
                 if (!visible && !quick && PerfProbe.On)
-                    MelonLogger.Msg($"[PERF-CIKIS] {instance.Config.ResolvedInstanceId}: tam sahne aramasi");
+                    ModLogger.Info($"[PERF-EXIT] {instance.Config.ResolvedInstanceId}: full scene search");
             }
             finally
             {
@@ -1113,8 +1106,7 @@ namespace SeamlessInteriors
             SceneScan.SetLocal(gear.ToArray(), placeables.ToArray());
 
             if (PerfProbe.On)
-                MelonLogger.Msg($"[PERF-CIKIS] {instance.Config.ResolvedInstanceId}: hizli arama {count} collider, " +
-                                $"{gear.Count} esya, {placeables.Count} mobilya ({(System.Diagnostics.Stopwatch.GetTimestamp() - perf) * 1000.0 / System.Diagnostics.Stopwatch.Frequency:F1} ms)");
+                ModLogger.Info($"[PERF-EXIT] {instance.Config.ResolvedInstanceId}: quick search {count} colliders, {gear.Count} items, {placeables.Count} furniture ({(System.Diagnostics.Stopwatch.GetTimestamp() - perf) * 1000.0 / System.Diagnostics.Stopwatch.Frequency:F1} ms)");
             return true;
         }
 

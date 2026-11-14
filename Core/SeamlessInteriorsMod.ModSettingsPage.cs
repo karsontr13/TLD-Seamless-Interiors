@@ -39,15 +39,13 @@ namespace SeamlessInteriors
         {
             if (!IsModSettingsLoaded())
             {
-                MelonLogger.Msg("[AYARLAR] ModSettings yuklu degil; ayarlar MelonPreferences.cfg dosyasinda.",
-                                "[SETTINGS] ModSettings is not installed; the settings stay in MelonPreferences.cfg.");
+                ModLogger.Info("[SETTINGS] ModSettings is not installed; the settings stay in MelonPreferences.cfg.");
                 return;
             }
             try { RegisterSettingsPage(); }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[AYARLAR] Ayar sayfasi kurulamadi: {ex.Message}",
-                                    $"[SETTINGS] The settings page could not be added: {ex.Message}");
+                ModLogger.Warning($"[SETTINGS] The settings page could not be added: {ex.Message}");
             }
         }
 
@@ -58,8 +56,7 @@ namespace SeamlessInteriors
             page.CopyFromPreferences();
             page.AddToModSettings("Seamless Interiors");
             s_SettingsPage = page;
-            MelonLogger.Msg("[AYARLAR] Ayar sayfasi eklendi (Secenekler > Mod Ayarlari).",
-                            "[SETTINGS] Settings page added (Options > Mod Settings).");
+            ModLogger.Info("[SETTINGS] Settings page added (Options > Mod Settings).");
         }
 
         private static object s_SettingsPage;
@@ -255,7 +252,7 @@ namespace SeamlessInteriors
                 Set(s_PrefEnablePerfProbe, PerformanceReport);
 
                 MelonPreferences.Save();
-                MelonLogger.Msg("[AYARLAR] Ayar sayfasindan kaydedildi.", "[SETTINGS] Saved from the settings page.");
+                ModLogger.Info("[SETTINGS] Saved from the settings page.");
 
                 // A one-off action, not a setting: it runs once and the switch goes back.
                 if (PrepareForUninstall)

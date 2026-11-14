@@ -178,8 +178,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[KALDIRMA] {f.Id}: sahne bilgileri okunamadi - {ex.Message}",
-                                    $"[UNINSTALL] {f.Id}: scene facts could not be read - {ex.Message}");
+                ModLogger.Warning($"[UNINSTALL] {f.Id}: scene facts could not be read - {ex.Message}");
                 return;
             }
             instance.VanillaFacts = f;
@@ -228,7 +227,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[KALDIRMA] {f.Id}: dizin yazilamadi - {ex.Message}", $"[UNINSTALL] {f.Id}: index not written - {ex.Message}");
+                ModLogger.Warning($"[UNINSTALL] {f.Id}: index not written - {ex.Message}");
             }
         }
 
@@ -301,7 +300,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[KALDIRMA] Moddaki dizin okunamadi: {ex.Message}", $"[UNINSTALL] The index shipped with the mod could not be read: {ex.Message}");
+                ModLogger.Warning($"[UNINSTALL] The index shipped with the mod could not be read: {ex.Message}");
             }
             return s_ShippedFacts;
         }

@@ -402,8 +402,7 @@ namespace SeamlessInteriors
             b.WallBuiltPaired = b.PairedCount; b.WallBuiltCount = n;
             b.WallBuiltAcross = OutsideInWallSameAcross; b.WallBuiltAlong = OutsideInWallSameAlong; b.WallBuiltPlane = WallSamePlane; b.WallBuiltSorted = WallGroupingSorted;
             b.WallBuiltHand = OutsideInHandGroups;
-            MelonLogger.Msg($"[DUVAR-KAMERA-ICERI] {b.InstanceId}: {grouped} duvar kamerasi, {alone} tek pencere kendi kamerasiyla. Gruplar: {report}",
-                            $"[WALL-CAMERA-IN] {b.InstanceId}: views into the room from outside: {grouped} wall cameras for grouped panes, {alone} panes alone on their own camera ({handMade} by hand from the building's row; allowance {OutsideInWallSameAcross * 100f:F1} cm sideways, {OutsideInWallSameAlong * 100f:F1} cm along, plane {WallSamePlane * 100f:F1} cm, {(WallGroupingSorted ? "sorted" : "by index")}; {(OutsideInWallMode == 0 ? "plane cameras" : "screen-aligned cameras, cut at the glass " + (OutsideInWallCutAtGlass ? "on" : "off"))}). Groups (pane numbers): {report}");
+            ModLogger.Info($"[WALL-CAMERA-IN] {b.InstanceId}: views into the room from outside: {grouped} wall cameras for grouped panes, {alone} panes alone on their own camera ({handMade} by hand from the building's row; allowance {OutsideInWallSameAcross * 100f:F1} cm sideways, {OutsideInWallSameAlong * 100f:F1} cm along, plane {WallSamePlane * 100f:F1} cm, {(WallGroupingSorted ? "sorted" : "by index")}; {(OutsideInWallMode == 0 ? "plane cameras" : "screen-aligned cameras, cut at the glass " + (OutsideInWallCutAtGlass ? "on" : "off"))}). Groups (pane numbers): {report}");
         }
 
         private static void DestroyOutsideInWall(OutsideInBuilding b)
@@ -606,8 +605,7 @@ namespace SeamlessInteriors
             }
             if (copy == null)
             {
-                MelonLogger.Msg($"[DUVAR-KAMERA-ICERI] {b.InstanceId}: '{hand.NearestCopyOf}' odada bulunamadi; cerceveler gizlenmeyecek.",
-                                $"[WALL-CAMERA-IN] {b.InstanceId}: the room piece '{hand.NearestCopyOf}' was not found, so its frames will not be hidden.");
+                ModLogger.Info($"[WALL-CAMERA-IN] {b.InstanceId}: the room piece '{hand.NearestCopyOf}' was not found, so its frames will not be hidden.");
                 return;
             }
 
@@ -633,8 +631,7 @@ namespace SeamlessInteriors
                 }
             }
             if (slots.Count > 0 && b.HiddenPaneMaterial != null) { group.ClearOn = copy; group.ClearSlots = slots.ToArray(); }
-            MelonLogger.Msg($"[DUVAR-KAMERA-ICERI] {b.InstanceId}: el yapimi grup ({string.Join(",", group.Members)}): en yakin kopya {copy.gameObject.name}, {children} parca gizli, {(group.ClearOn != null ? slots.Count : 0)} malzeme saydam.",
-                            $"[WALL-CAMERA-IN] {b.InstanceId}: hand-made group ({string.Join(",", group.Members)}): nearest copy {copy.gameObject.name}, {children} of its pieces switched off and {(group.ClearOn != null ? slots.Count : 0)} of its materials drawn clear while it renders{(slots.Count > 0 && b.HiddenPaneMaterial == null ? " (NOT cleared: the transparent material is missing)" : "")}.");
+            ModLogger.Info($"[WALL-CAMERA-IN] {b.InstanceId}: hand-made group ({string.Join(",", group.Members)}): nearest copy {copy.gameObject.name}, {children} of its pieces switched off and {(group.ClearOn != null ? slots.Count : 0)} of its materials drawn clear while it renders{(slots.Count > 0 && b.HiddenPaneMaterial == null ? " (NOT cleared: the transparent material is missing)" : "")}.");
         }
 
         // Draws ClearOn with its ClearSlots transparent; returns what to put back, or null.
@@ -774,7 +771,7 @@ namespace SeamlessInteriors
                 s_OutsideInWallFaulted = true;
                 for (int i = 0; i < s_OutsideInWallShown.Count; i++) if (s_OutsideInWallShown[i] != null) s_OutsideInWallShown[i].enabled = false;
                 s_OutsideInWallShown.Clear();
-                MelonLogger.Warning("[WALL-CAMERA-IN] The wall cameras for the views into rooms failed and are off until the game is restarted; those windows show the dark backing: " + e);
+                ModLogger.Warning($"[WALL-CAMERA-IN] The wall cameras for the views into rooms failed and are off until the game is restarted; those windows show the dark backing: {e}");
             }
             finally { BindOutsideIn(bound); }
         }

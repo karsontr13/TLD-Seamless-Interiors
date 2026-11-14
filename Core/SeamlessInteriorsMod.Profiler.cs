@@ -48,27 +48,27 @@ namespace SeamlessInteriors
 
             private static readonly string[] s_SectionNames =
             {
-                "isik-sahibi", "diger-tick", "kapali-zaman", "dis-efekt", "kapisiz-cikis",
-                "bayrak", "arazi-deligi", "late-update",
-                "bekci-gorunurluk", "bekci-onarim", "bekci-supurme", "ilk-senkron", "baglam",
-                "kayit", "kapi-gecisi",
-                "giris-dolum", "giris-acma", "giris-renderer", "giris-collider", "giris-gizleme",
-                "giris-esya", "giris-konum", "cikis-esya", "cikis-ses", "cikis-kapatma", "cikis-sahiplenme", "cikis-kopya",
-                "kayit-esya", "kayit-mobilya", "kayit-konteyner", "kayit-durum", "kayit-cop",
-                "mod-yukleme", "mod-ilk-kurulum",
-                "ortu-ic", "ortu-dis", "ortu-buz", "ortu-kar", "ortu-kurulum", "ortu-silme", "ortu-isik"
+                "light-guard", "frame-ticks", "closed-time", "exterior-fx", "doorless-exit",
+                "flag-guard", "terrain-hole", "late-update",
+                "watchdog-visibility", "watchdog-repair", "watchdog-sweep", "initial-sync", "place-context",
+                "save", "door-portal",
+                "enter-hydrate", "enter-activate", "enter-renderers", "enter-colliders", "enter-hide-sync",
+                "enter-items", "enter-mark-inside", "exit-items", "exit-audio", "exit-deactivate", "exit-adopt", "exit-purge",
+                "save-items", "save-furniture", "save-containers", "save-state", "save-junk",
+                "mod-load", "mod-first-build",
+                "cover-inside", "cover-outside", "cover-frost", "cover-snow", "cover-build", "cover-clean", "cover-light"
             };
 
             private static readonly string[] s_HitNames =
             {
-                "isik-yamasi", "safehouse-hud", "dekor-icinde", "yerlestirme-kontrol", "ortu-buz-dolum", "ortu-kar-kurulum"
+                "light-owner-lookup", "safehouse-hud", "decoration-inside", "placement-checks", "cover-frost-fill", "cover-snow-build"
             };
 
             private static readonly string[] s_ScanNames =
             {
-                "sahne-esya", "sahne-mobilya", "sahne-guid", "sahne-konteyner", "sahne-renderer",
-                "klon-esya", "klon-mobilya", "klon-renderer", "klon-collider", "klon-bilesen",
-                "gorunum-yigin", "gorunum-filtre", "kok-gorunum"
+                "scene-items", "scene-furniture", "scene-guids", "scene-containers", "scene-renderers",
+                "clone-items", "clone-furniture", "clone-renderers", "clone-colliders", "clone-components",
+                "view-caller", "view-filter", "root-view"
             };
 
             private const float REPORT_SECONDS = 5f;
@@ -157,7 +157,7 @@ namespace SeamlessInteriors
 
                 internal void Log(string tag, string id, string extra = null)
                 {
-                    MelonLogger.Msg(string.Format(CultureInfo.InvariantCulture,
+                    ModLogger.Info(string.Format(CultureInfo.InvariantCulture,
                         "[{0}] {1}: mesgul {2:F1} ms, en uzun blok {3:F1} ms{4}{5}",
                         tag, id, m_Busy, m_Worst, m_Line.Length == 0 ? "" : " |" + m_Line,
                         extra == null ? "" : " | " + extra));
@@ -179,7 +179,7 @@ namespace SeamlessInteriors
                     sb.Append(' ').Append(s_SectionNames[i]).Append('=')
                       .Append((d * 1000.0 / Stopwatch.Frequency).ToString("F1", CultureInfo.InvariantCulture));
                 }
-                MelonLogger.Msg(string.Format(CultureInfo.InvariantCulture, "[PERF-KAPI] {0:F1} ms |{1}", total, sb));
+                ModLogger.Info(string.Format(CultureInfo.InvariantCulture, "[PERF-DOOR] {0:F1} ms |{1}", total, sb));
             }
 
             internal static void Count(Hit hit)
@@ -230,7 +230,7 @@ namespace SeamlessInteriors
 
                 if (fromHotkey)
                 {
-                    s_LightingModeMessage = On ? "Performans olcumu ACIK (5 sn'de bir loga yazar)" : "Performans olcumu KAPALI";
+                    s_LightingModeMessage = On ? "Performance report ON (written to the log every 5 s)" : "Performance report OFF";
                     s_LightingModeMessageTimer = 3f;
 
                     if (s_PrefEnablePerfProbe != null && s_PrefEnablePerfProbe.Value != On)
@@ -240,7 +240,7 @@ namespace SeamlessInteriors
                     }
                 }
 
-                MelonLogger.Msg("[PERF] Olcum " + (On ? "ACIK" : "KAPALI") + " (Shift+F6)");
+                ModLogger.Info($"[PERF] Report {(On ? "ON" : "OFF")} (Shift+F6)");
             }
 
             // First thing in OnUpdate, once per frame.
@@ -323,7 +323,7 @@ namespace SeamlessInteriors
                 }
 
                 float fps = s_Frames / s_FrameSeconds;
-                string place = PlayerInteriorId ?? "disarida";
+                string place = PlayerInteriorId ?? "outside";
                 int gc0 = GC.CollectionCount(0) - s_Gc0;
                 int gc1 = GC.CollectionCount(1) - s_Gc1;
                 int gc2 = GC.CollectionCount(2) - s_Gc2;
@@ -335,11 +335,11 @@ namespace SeamlessInteriors
                 double otherKb = s_BytesOther / 1024.0 / s_Frames;
                 long heapMb = GC.GetTotalMemory(false) / 1048576;
 
-                MelonLogger.Msg(FormattableString.Invariant(
+                ModLogger.Info(FormattableString.Invariant(
                     $"[PERF] {place} | fps {fps:F1} (en kotu kare {s_WorstFrame * 1000f:F1} ms) | SI {totalMs:F3} ms/kare:{sections} | cagri/kare:{hits} | collider-borc {debt} | gc {gc0}/{gc1}/{gc2}"));
 
-                MelonLogger.Msg(FormattableString.Invariant(
-                    $"[PERF-BELLEK] kare basina {selfKb + otherKb:F0} KB ayriliyor: SI {selfKb:F0} KB, digerleri {otherKb:F0} KB | heap {heapMb} MB"));
+                ModLogger.Info(FormattableString.Invariant(
+                    $"[PERF-MEMORY] {selfKb + otherKb:F0} KB allocated per frame: SI {selfKb:F0} KB, others {otherKb:F0} KB | heap {heapMb} MB"));
 
                 LogScans(msPerTick);
 
@@ -379,8 +379,8 @@ namespace SeamlessInteriors
                 if (line.Length == 0) return;
 
                 double msPerSecond = scanMs / windowSeconds;
-                MelonLogger.Msg(FormattableString.Invariant(
-                    $"[PERF-TARAMA] {windowSeconds:F1} sn icinde toplam {scanMs:F1} ms (saniyede {msPerSecond:F1} ms):{line}"));
+                ModLogger.Info(FormattableString.Invariant(
+                    $"[PERF-SCAN] {scanMs:F1} ms in total over {windowSeconds:F1} s ({msPerSecond:F1} ms per second):{line}"));
             }
 
             private static void ResetWindow()
@@ -442,8 +442,8 @@ namespace SeamlessInteriors
                     float detail = terrain != null ? terrain.detailObjectDistance : -1f;
                     float pixelError = terrain != null ? terrain.heightmapPixelError : -1f;
 
-                    MelonLogger.Msg(FormattableString.Invariant(
-                        $"[PERF-SAHNE] renderer={renderers} (acik {openBuildings} binada {openRenderers}) yanan isik={litLights} (golgeli {shadowLights}; binalarda yanan {openLit}, golgeli {openShadow.Count}) parcacik={particles} | kamera uzak={far:F0} | arazi agac={trees:F0} detay={detail:F0} pikselHata={pixelError:F1} | golge={QualitySettings.shadowDistance:F0}m lodBias={QualitySettings.lodBias:F2} pikselIsik={QualitySettings.pixelLightCount}"));
+                    ModLogger.Info(FormattableString.Invariant(
+                        $"[PERF-SCENE] renderers={renderers} ({openRenderers} in {openBuildings} open buildings) lit lights={litLights} (shadowed {shadowLights}; lit in buildings {openLit}, shadowed {openShadow.Count}) particles={particles} | camera far={far:F0} | terrain trees={trees:F0} detail={detail:F0} pixelError={pixelError:F1} | shadows={QualitySettings.shadowDistance:F0}m lodBias={QualitySettings.lodBias:F2} pixelLights={QualitySettings.pixelLightCount}"));
 
                     LogBuildingContents();
 
@@ -452,13 +452,13 @@ namespace SeamlessInteriors
                     {
                         Light light = openShadow[i];
                         Transform parent = light.transform.parent;
-                        MelonLogger.Msg(FormattableString.Invariant(
-                            $"[PERF-ISIK] '{light.gameObject.name}' (ust: {(parent != null ? parent.name : "-")}) tip={light.type} menzil={light.range:F1} parlaklik={light.intensity:F2} golge={light.shadows} mod={light.renderMode}"));
+                        ModLogger.Info(FormattableString.Invariant(
+                            $"[PERF-LIGHT] '{light.gameObject.name}' (parent: {(parent != null ? parent.name : "-")}) type={light.type} range={light.range:F1} intensity={light.intensity:F2} shadows={light.shadows} mode={light.renderMode}"));
                     }
                 }
                 catch (Exception ex)
                 {
-                    MelonLogger.Warning("[PERF-SAHNE] Sahne sayimi yapilamadi: " + ex.Message);
+                    ModLogger.Warning($"[PERF-SCENE] The scene count could not be taken: {ex.Message}");
                 }
             }
 
@@ -485,14 +485,14 @@ namespace SeamlessInteriors
                     totalGear += gear;
                     totalPlaceables += placeables;
 
-                    string state = master.activeInHierarchy ? "ACIK" : (instance.InteriorPersisted ? "park" : "kapali");
+                    string state = master.activeInHierarchy ? "ON" : (instance.InteriorPersisted ? "parked" : "off");
                     string content = instance.ContentHydrated ? "dolu" : "bos";
-                    MelonLogger.Msg(FormattableString.Invariant(
-                        $"[PERF-BINA] {instance.Config.ResolvedInstanceId} ({state}) esya={gear} mobilya={placeables} renderer={renderers} collider={colliders} icerik={content}"));
+                    ModLogger.Info(FormattableString.Invariant(
+                        $"[PERF-BUILDING] {instance.Config.ResolvedInstanceId} ({state}) items={gear} furniture={placeables} renderers={renderers} colliders={colliders} content={content}"));
                 }
 
-                MelonLogger.Msg(FormattableString.Invariant(
-                    $"[PERF-BINA] Toplam {ActiveInteriors.Count} bina: {totalGear} esya, {totalPlaceables} mobilya (bir tam klon taramasinin gezdigi nesne sayisi)."));
+                ModLogger.Info(FormattableString.Invariant(
+                    $"[PERF-BUILDING] {ActiveInteriors.Count} buildings in total: {totalGear} items, {totalPlaceables} furniture (the objects one full clone scan walks)."));
             }
 
             private static bool IsLit(Light light)

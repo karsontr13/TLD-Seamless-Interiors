@@ -85,7 +85,7 @@ namespace SeamlessInteriors
             s_HydrationQueue.Add(instance);
 
             if (s_DebugBounds)
-                MelonLogger.Msg($"[HYDRATE] {instance.Config.ResolvedInstanceId}: siraya alindi (kuyruk={s_HydrationQueue.Count}).");
+                ModLogger.Info($"[HYDRATE] {instance.Config.ResolvedInstanceId}: queued (queue={s_HydrationQueue.Count}).");
 
             if (!s_HydrationPumpRunning)
             {
@@ -160,7 +160,7 @@ namespace SeamlessInteriors
                 if (running == null) return;   // nothing to drain; do not spin
 
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[HYDRATE] {instance.Config.ResolvedInstanceId}: arka plandaki dolum devralindi ({reason}).");
+                    ModLogger.Info($"[HYDRATE] {instance.Config.ResolvedInstanceId}: took over the background fill ({reason}).");
 
                 var takeover = PerfProbe.Trace.Start();
                 takeover?.Begin();
@@ -175,14 +175,14 @@ namespace SeamlessInteriors
             s_HydrationQueue.Remove(instance);
 
             if (s_DebugBounds)
-                MelonLogger.Msg($"[HYDRATE] {instance.Config.ResolvedInstanceId}: aninda dolduruluyor ({reason}).");
+                ModLogger.Info($"[HYDRATE] {instance.Config.ResolvedInstanceId}: filling immediately ({reason}).");
 
             IEnumerator routine = HydrateRoutine(instance, false);
             instance.HydrationRoutine = routine;
             var trace = PerfProbe.Trace.Start();
             trace?.Begin();
             while (routine.MoveNext()) { }
-            trace?.End("aninda");
+            trace?.End("immediate");
             trace?.Log("PERF-DOLUM", instance.Config.ResolvedInstanceId, reason);
         }
 
@@ -223,12 +223,12 @@ namespace SeamlessInteriors
             // which of the scene's saved copies belongs to it while its siblings are
             // still unprobed, so it deliberately left the question open. By now every
             // sibling has been through Run(), so asking again can resolve it.
-            HydrateStep(instance, "0/7 eski kayit yoklamasi");
+            HydrateStep(instance, "0/7 legacy save check");
             if (instance.LegacyImport == LegacyImportState.Unknown)
                 GuardedCall(() => ProbeLegacySave(instance, true), id, "yoklama");
 
             // Objects other mods made placeable after the clone was built: before anything moves.
-            GuardedCall(() => StabilizeRuntimeGuids(instance), id, "sabit kimlik");
+            GuardedCall(() => StabilizeRuntimeGuids(instance), id, "stable ids");
             GuardedCall(() => ModExceptions.ApplySafehouseCustomizationPlusMoves(instance), id, "SC+ tasima");
 
             // ─── 1. One-time import of the player's pre-mod history ───
@@ -237,10 +237,10 @@ namespace SeamlessInteriors
             // pick them up exactly as they would for a save that always had the mod.
             bool importedNow = false;
 
-            HydrateStep(instance, "1/7 mod oncesi kayit aktarimi");
+            HydrateStep(instance, "1/7 pre-mod save import");
             if (IsLegacyImportPending(instance))
             {
-                IEnumerator legacy = Guarded(TranscodeLegacySaveRoutine(instance), id, "aktarim");
+                IEnumerator legacy = Guarded(TranscodeLegacySaveRoutine(instance), id, "import");
                 while (legacy.MoveNext())
                 {
                     if (spread) yield return legacy.Current;
@@ -266,10 +266,10 @@ namespace SeamlessInteriors
             // Skipped straight after an import, which already had to create this
             // furniture before it could match up the containers built into it. Repeating
             // it would re-process several hundred objects for nothing.
-            HydrateStep(instance, "2/7 oyuncunun yerlestirdigi mobilya");
+            HydrateStep(instance, "2/7 furniture placed by the player");
             if (!importedNow)
             {
-                IEnumerator spawned = Guarded(RestoreSpawnedPlaceablesRoutine(instance, spread, null), id, "mobilya", () => instance.PlaceableSaveBlocked = true);
+                IEnumerator spawned = Guarded(RestoreSpawnedPlaceablesRoutine(instance, spread, null), id, "furniture", () => instance.PlaceableSaveBlocked = true);
                 while (spawned.MoveNext())
                 {
                     if (spread) yield return spawned.Current;
@@ -279,8 +279,8 @@ namespace SeamlessInteriors
             if (instance.MasterInterior == null) { instance.HydrationInProgress = false; instance.HydrationRoutine = null; yield break; }
 
             // ─── 3. Scene furniture the player moved ───
-            HydrateStep(instance, "3/7 tasinmis sahne mobilyasi");
-            GuardedCall(() => RestorePlaceablePositions(instance), id, "tasinmis mobilya", () => instance.PlaceableSaveBlocked = true);
+            HydrateStep(instance, "3/7 moved scene furniture");
+            GuardedCall(() => RestorePlaceablePositions(instance), id, "moved furniture", () => instance.PlaceableSaveBlocked = true);
             instance.BoxSectorsSynced = false;
             if (spread) yield return null;
             tPlace = Time.realtimeSinceStartup - stepStart; stepStart = Time.realtimeSinceStartup;
@@ -288,8 +288,8 @@ namespace SeamlessInteriors
             if (instance.MasterInterior == null) { instance.HydrationInProgress = false; instance.HydrationRoutine = null; yield break; }
 
             // ─── 4. Loose items (the expensive one) ───
-            HydrateStep(instance, "4/7 yerdeki esyalar");
-            IEnumerator gear = Guarded(RestoreInactiveSceneGearItemsRoutine(instance, spread), id, "esya", () => instance.GearSaveBlocked = true);
+            HydrateStep(instance, "4/7 items on the floor");
+            IEnumerator gear = Guarded(RestoreInactiveSceneGearItemsRoutine(instance, spread), id, "items", () => instance.GearSaveBlocked = true);
             while (gear.MoveNext())
             {
                 if (spread) yield return gear.Current;
@@ -299,8 +299,8 @@ namespace SeamlessInteriors
             if (instance.MasterInterior == null) { instance.HydrationInProgress = false; instance.HydrationRoutine = null; yield break; }
 
             // ─── 5. Container contents ───
-            HydrateStep(instance, "5/7 konteyner icerikleri");
-            IEnumerator containers = Guarded(RestoreContainerDataRoutine(instance, spread), id, "konteyner", () => instance.ContainerSaveBlocked = true);
+            HydrateStep(instance, "5/7 container contents");
+            IEnumerator containers = Guarded(RestoreContainerDataRoutine(instance, spread), id, "containers", () => instance.ContainerSaveBlocked = true);
             while (containers.MoveNext())
             {
                 if (spread) yield return containers.Current;
@@ -310,8 +310,8 @@ namespace SeamlessInteriors
             if (instance.MasterInterior == null) { instance.HydrationInProgress = false; instance.HydrationRoutine = null; yield break; }
 
             // ─── 6. Broken / harvested / opened objects, and cleared junk ───
-            HydrateStep(instance, "6/7 kirik/hasat edilmis objeler ve cop durumu");
-            GuardedCall(() => RestoreInteractiveState(instance), id, "durum");
+            HydrateStep(instance, "6/7 broken or harvested objects and junk state");
+            GuardedCall(() => RestoreInteractiveState(instance), id, "state");
             GuardedCall(() => RestoreJunkState(instance), id, "cop");
             tState = Time.realtimeSinceStartup - stepStart; stepStart = Time.realtimeSinceStartup;
             offAfterState = CountInactivePlaceables(instance);
@@ -345,7 +345,7 @@ namespace SeamlessInteriors
             // genuinely needed, so it still runs.
             if (instance.MasterInterior.activeSelf)
             {
-                HydrateStep(instance, "7/7 gorunurluk ve colliderlar");
+                HydrateStep(instance, "7/7 visibility and colliders");
                 GuardedCall(() => SetInteriorItemsVisible(instance, true), id, "gorunurluk");
                 GuardedCall(() => RestoreInteriorItemColliders(instance), id, "collider");
             }
@@ -354,13 +354,9 @@ namespace SeamlessInteriors
             int offEnd = CountInactivePlaceables(instance);
 
             float ms = (Time.realtimeSinceStartup - startedAt) * 1000f;
-            MelonLogger.Msg($"[HYDRATE] {id}: icerik yuklendi ({(spread ? "yayilmis" : "aninda")}, {ms:F0} ms) | " +
-                            $"aktarim={tImport * 1000f:F0} mobilya={tPlace * 1000f:F0} esya={tGear * 1000f:F0} " +
-                            $"konteyner={tContainers * 1000f:F0} durum={tState * 1000f:F0} gorunum={tVisual * 1000f:F0} ms");
+            ModLogger.Info($"[HYDRATE] {id}: content loaded ({(spread ? "spread" : "immediate")}, {ms:F0} ms) | import={tImport * 1000f:F0} furniture={tPlace * 1000f:F0} items={tGear * 1000f:F0} containers={tContainers * 1000f:F0} state={tState * 1000f:F0} visibility={tVisual * 1000f:F0} ms");
 
-            MelonLogger.Msg($"[HYDRATE] {id}: kapali placeable sayisi adim adim - " +
-                            $"basta={offStart} mobilyadan sonra={offAfterPlace} esyadan sonra={offAfterGear} " +
-                            $"konteynerden sonra={offAfterContainers} durumdan sonra={offAfterState} sonda={offEnd}");
+            ModLogger.Info($"[HYDRATE] {id}: disabled placeable count step by step - start={offStart} after furniture={offAfterPlace} after gear={offAfterGear} after containers={offAfterContainers} after state={offAfterState} end={offEnd}");
         }
 
         // ─────────────────────────────────────────────────────────────────────
@@ -381,7 +377,7 @@ namespace SeamlessInteriors
         {
             s_HydrateStepNow = step;
             if (!s_DebugBounds) return;
-            MelonLogger.Msg($"[HYDRATE-ADIM] {instance.Config.ResolvedInstanceId}: {step}");
+            ModLogger.Info($"[HYDRATE-STEP] {instance.Config.ResolvedInstanceId}: {step}");
         }
 
         // A step that throws used to leave the building stuck "hydrating" and never saved again.
@@ -398,7 +394,7 @@ namespace SeamlessInteriors
                 }
                 catch (System.Exception ex)
                 {
-                    MelonLogger.Error($"[HYDRATE] {id}: '{step}' adimi hata verdi, dosyasi korunuyor: {ex}");
+                    ModLogger.Error($"[HYDRATE] {id}: step '{step}' failed, its save file is kept untouched: {ex}");
                     onError?.Invoke();
                     yield break;
                 }
@@ -411,7 +407,7 @@ namespace SeamlessInteriors
             try { action(); }
             catch (System.Exception ex)
             {
-                MelonLogger.Error($"[HYDRATE] {id}: '{step}' adimi hata verdi: {ex}");
+                ModLogger.Error($"[HYDRATE] {id}: step '{step}' failed: {ex}");
                 onError?.Invoke();
             }
         }

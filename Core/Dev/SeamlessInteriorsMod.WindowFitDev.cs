@@ -242,8 +242,7 @@ namespace SeamlessInteriors
                 s_WindowFitsArmed = false;
                 s_WindowFitsLive.Clear();
                 s_OutsideInRebuildAsked = true;
-                MelonLogger.Msg("[PENCERE-AYARI] Elle ayarlanmis satirlar yururlukten kaldirildi; her pencere yine DLL'in olctugu gibi.",
-                                "[WINDOW-FIT] The hand-set rows were taken out of force; every window is as the DLL measured it again.");
+                ModLogger.Info("[WINDOW-FIT] The hand-set rows were taken out of force; every window is as the DLL measured it again.");
                 return "hand-set rows OFF: every window is as the DLL measured it";
             }
 
@@ -282,8 +281,7 @@ namespace SeamlessInteriors
 
             string summary = applied + " hand-set rows in force, " + refused + " refused"
                            + (unchecked_ > 0 ? ", " + unchecked_ + " could not be checked (written before the stamp, or their building is not set up here)" : "");
-            MelonLogger.Msg("[PENCERE-AYARI] " + summary + ". " + report,
-                            "[WINDOW-FIT] " + summary + ". " + report);
+            ModLogger.Info($"[WINDOW-FIT] {summary}. {report}");
             return summary;
         }
 
@@ -316,7 +314,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception e)
             {
-                MelonLogger.Warning("[WINDOW-FIT] The hand-set windows could not be written to their file: " + e.Message);
+                ModLogger.Warning($"[WINDOW-FIT] The hand-set windows could not be written to their file: {e.Message}");
             }
         }
 
@@ -372,12 +370,11 @@ namespace SeamlessInteriors
                     for (int i = 0; i < indices.Count; i++) { if (i > 0) waiting.Append(","); waiting.Append(indices[i]); }
                     waiting.Append("; ");
                 }
-                MelonLogger.Msg($"[PENCERE-AYARI] Elle ayarlanmis {read} satir okundu ama HICBIRI YURURLUKTE DEGIL: {waiting}. Uygulamak icin WindowFitDev.Arm().",
-                                $"[WINDOW-FIT] {read} hand-set rows were read and NONE OF THEM IS IN FORCE: {waiting}. Call WindowFitDev.Arm() to apply them; until then every window is as the DLL measured it.");
+                ModLogger.Info($"[WINDOW-FIT] {read} hand-set rows were read and NONE OF THEM IS IN FORCE: {waiting}. Call WindowFitDev.Arm() to apply them; until then every window is as the DLL measured it.");
             }
             catch (System.Exception e)
             {
-                MelonLogger.Warning("[WINDOW-FIT] The hand-set windows file could not be read, so it is ignored: " + e.Message);
+                ModLogger.Warning($"[WINDOW-FIT] The hand-set windows file could not be read, so it is ignored: {e.Message}");
             }
         }
 
@@ -668,7 +665,7 @@ namespace SeamlessInteriors
                 text.AppendLine("                }");
                 text.AppendLine("            },");
                 if (rows == 0) return building.InstanceId + ": no window of this building is set by hand";
-                MelonLogger.Msg("[WINDOW-FIT] Rows for Fits in s_BuildingWindowOverrides:\n" + text);
+                ModLogger.Info($"[WINDOW-FIT] Rows for Fits in s_BuildingWindowOverrides:\n{text}");
                 return text.ToString();
             }
 
@@ -746,7 +743,7 @@ namespace SeamlessInteriors
             catch (System.Exception e)
             {
                 s_Failed = true;
-                MelonLogger.Error("[WINDOW-FIT] The tuning rig threw and has stopped for this session: " + e);
+                ModLogger.Error($"[WINDOW-FIT] The tuning rig threw and has stopped for this session: {e}");
             }
         }
     }

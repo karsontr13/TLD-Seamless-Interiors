@@ -45,7 +45,7 @@ namespace SeamlessInteriors
             try
             {
                 IntPtr slot = FindIcallSlot();
-                if (slot == IntPtr.Zero) throw new InvalidOperationException("FindObjectsOfType'in motor adresi bulunamadi (oyun surumu degismis olabilir).");
+                if (slot == IntPtr.Zero) throw new InvalidOperationException("The engine address of FindObjectsOfType was not found (the game version may have changed).");
 
                 IntPtr original = *(IntPtr*)slot;
                 if (original == IntPtr.Zero) original = IL2CPP.il2cpp_resolve_icall(FIND_ICALL);
@@ -54,11 +54,11 @@ namespace SeamlessInteriors
                 s_FindOriginal = Marshal.GetDelegateForFunctionPointer<FindObjectsIcall>(original);
                 s_FindView = FindObjectsView;
                 *(IntPtr*)slot = Marshal.GetFunctionPointerForDelegate(s_FindView);
-                MelonLogger.Msg("[NESNE-GORUNUMU] Kuruldu: modlar FindObjectsOfType ile yalnizca bulunduklari yerin nesnelerini buluyor.");
+                ModLogger.Info("[OBJECT-VIEW] Installed: mods searching with FindObjectsOfType find only the objects of the place the player is in, as in the vanilla game.");
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning("[NESNE-GORUNUMU] Kurulamadi: " + (ex.InnerException ?? ex).Message);
+                ModLogger.Warning($"[OBJECT-VIEW] Could not be installed: {((ex.InnerException ?? ex).Message)}");
             }
         }
 
@@ -103,7 +103,7 @@ namespace SeamlessInteriors
             catch (Exception ex)
             {
                 s_ObjectViewFailed = true;
-                MelonLogger.Warning("[NESNE-GORUNUMU] Kapatildi, modlar tum nesneleri buluyor: " + ex.Message);
+                ModLogger.Warning($"[OBJECT-VIEW] Switched off, mods now find every object: {ex.Message}");
                 return found;
             }
             finally
@@ -153,9 +153,9 @@ namespace SeamlessInteriors
             {
                 s_ReportedObjectView = true;
                 s_ObjectViewLogs++;
-                string where = building != null ? building + " icinde" : "disarida";
+                string where = building != null ? "inside " + building : "outside";
                 string typeName = new Il2CppSystem.Type(type).Name;
-                MelonLogger.Msg($"[NESNE-GORUNUMU] {caller} {where} {typeName} aradi: {count} nesneden {kept.Count} tanesi gosterildi.");
+                ModLogger.Info($"[OBJECT-VIEW] {caller} {where} searched {typeName}: {kept.Count} of {count} objects shown.");
             }
 
             var view = new Il2CppReferenceArray<UnityEngine.Object>(kept.Count);

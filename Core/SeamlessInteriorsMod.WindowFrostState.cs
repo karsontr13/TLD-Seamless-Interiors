@@ -196,8 +196,7 @@ namespace SeamlessInteriors
             catch (System.Exception ex)
             {
                 // Unreadable is treated as absent: no bonus, as before this existed.
-                MelonLogger.Warning($"[PENCERE-BUZ] Hava dosyasi okunamadi: {ex.Message}",
-                                    $"[WINDOW-FROST] The heavy weather file could not be read: {ex.Message}");
+                ModLogger.Warning($"[WINDOW-FROST] The heavy weather file could not be read: {ex.Message}");
             }
         }
 
@@ -251,16 +250,14 @@ namespace SeamlessInteriors
                 if (rate != s_WindowFrostWeatherRate)
                 {
                     s_WindowFrostWeatherRate = rate;
-                    MelonLogger.Msg($"[PENCERE-BUZ] Hava: {stage}. Buz {rate:0.#} kat hizla donuyor (eklenen toplam {s_WindowFrostBonusHours:F1} saat).",
-                                    $"[WINDOW-FROST] Weather: {stage}. Frost returns at {rate:0.#}x ({s_WindowFrostBonusHours:F1} hours added by heavy weather so far).");
+                    ModLogger.Info($"[WINDOW-FROST] Weather: {stage}. Frost returns at {rate:0.#}x ({s_WindowFrostBonusHours:F1} hours added by heavy weather so far).");
                 }
             }
             catch (System.Exception ex)
             {
                 // Retire on the first failure rather than throw every second; the windows keep working.
                 s_WindowFrostWeatherFailed = true;
-                MelonLogger.Warning($"[PENCERE-BUZ] Hava kontrolu kapatildi: {ex.Message}",
-                                    $"[WINDOW-FROST] The weather check turned off after an error: {ex.Message}");
+                ModLogger.Warning($"[WINDOW-FROST] The weather check turned off after an error: {ex.Message}");
             }
         }
 
@@ -307,8 +304,7 @@ namespace SeamlessInteriors
 
             building[window] = false;
             at.Remove(window);
-            MelonLogger.Msg($"[PENCERE-BUZ] {instanceId}: {(roomWindow ? "oda" : "bina")} penceresi {window} yeniden buzlandi ({now - hour:F1} saat temiz kaldi).",
-                            $"[WINDOW-FROST] {instanceId}: {(roomWindow ? "room" : "building")} window {window} frosted over again after {now - hour:F1} hours clean.");
+            ModLogger.Info($"[WINDOW-FROST] {instanceId}: {(roomWindow ? "room" : "building")} window {window} frosted over again after {now - hour:F1} hours clean.");
             return true;
         }
 
@@ -399,8 +395,7 @@ namespace SeamlessInteriors
             {
                 // Retire on the first failure rather than throw every second; the windows keep working.
                 s_WindowFrostFireFailed = true;
-                MelonLogger.Warning($"[PENCERE-BUZ] Ates kontrolu kapatildi: {ex.Message}",
-                                    $"[WINDOW-FROST] The fire check turned off after an error: {ex.Message}");
+                ModLogger.Warning($"[WINDOW-FROST] The fire check turned off after an error: {ex.Message}");
             }
         }
 
@@ -444,8 +439,7 @@ namespace SeamlessInteriors
             if (burning != fires.Burning)
             {
                 fires.Burning = burning;
-                MelonLogger.Msg($"[PENCERE-BUZ] {instanceId}: " + (burning ? "ates yaniyor, temiz pencerelerin suresi sifirda tutuluyor." : "ates sondu, temiz pencerelerin suresi isliyor."),
-                                $"[WINDOW-FROST] {instanceId}: " + (burning ? "a fire is burning, cleaned windows are held at zero hours." : "the fire is out, cleaned windows are counting again."));
+                ModLogger.Info($"[WINDOW-FROST] {instanceId}: {((burning ? "a fire is burning, cleaned windows are held at zero hours." : "the fire is out, cleaned windows are counting again."))}");
             }
             return burning;
         }
@@ -470,8 +464,7 @@ namespace SeamlessInteriors
             {
                 // Retire on the first failure rather than throw every second; the windows keep working.
                 s_WindowFrostReturnFailed = true;
-                MelonLogger.Warning($"[PENCERE-BUZ] Oda kontrolu kapatildi: {ex.Message}",
-                                    $"[WINDOW-FROST] The check for the room the player is in turned off after an error: {ex.Message}");
+                ModLogger.Warning($"[WINDOW-FROST] The check for the room the player is in turned off after an error: {ex.Message}");
             }
         }
 
@@ -711,15 +704,13 @@ namespace SeamlessInteriors
                 if (open.Count > 0) s_RoomWindowOpen[instanceId] = new HashSet<int>(open.Keys);
 
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[PENCERE-LOAD] {instanceId}: {building.Count} pencerenin, {room.Count} yalniz oda penceresinin durumu okundu.",
-                                    $"[WINDOW-LOAD] {instanceId}: state of {building.Count} windows and {room.Count} room-only windows read from the save.");
+                    ModLogger.Info($"[WINDOW-LOAD] {instanceId}: state of {building.Count} windows and {room.Count} room-only windows read from the save.");
             }
             catch (System.Exception ex)
             {
                 // Unreadable is treated as absent: every window falls back to the default, which is
                 // how the building looked before this feature existed.
-                MelonLogger.Warning($"[PENCERE-LOAD] {instanceId} durum dosyasi okunamadi: {ex.Message}",
-                                    $"[WINDOW-LOAD] {instanceId}: window state file could not be read: {ex.Message}");
+                ModLogger.Warning($"[WINDOW-LOAD] {instanceId}: window state file could not be read: {ex.Message}");
             }
         }
 
@@ -786,8 +777,7 @@ namespace SeamlessInteriors
             try { SaveWindowFrostBonus(); }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[PENCERE-SAVE] Hava dosyasi yazilamadi: {ex.Message}",
-                                    $"[WINDOW-SAVE] The heavy weather file could not be written: {ex.Message}");
+                ModLogger.Warning($"[WINDOW-SAVE] The heavy weather file could not be written: {ex.Message}");
             }
 
             foreach (string instanceId in s_WindowStateLoaded)
@@ -795,8 +785,7 @@ namespace SeamlessInteriors
                 try { SaveWindowState(instanceId); }
                 catch (System.Exception ex)
                 {
-                    MelonLogger.Warning($"[PENCERE-SAVE] {instanceId} yazilamadi: {ex.Message}",
-                                        $"[WINDOW-SAVE] {instanceId}: window state could not be written: {ex.Message}");
+                    ModLogger.Warning($"[WINDOW-SAVE] {instanceId}: window state could not be written: {ex.Message}");
                 }
             }
         }
@@ -853,8 +842,7 @@ namespace SeamlessInteriors
             JsonWriteCache.Write(path, json);
 
             if (s_DebugBounds)
-                MelonLogger.Msg($"[PENCERE-SAVE] {instanceId}: temiz={cleanedList.Count} buzlu={frostedList.Count} yalniz oda temiz={roomCleanedList.Count} buzlu={roomFrostedList.Count}",
-                                $"[WINDOW-SAVE] {instanceId}: cleaned={cleanedList.Count} frosted={frostedList.Count} room-only cleaned={roomCleanedList.Count} frosted={roomFrostedList.Count}");
+                ModLogger.Info($"[WINDOW-SAVE] {instanceId}: cleaned={cleanedList.Count} frosted={frostedList.Count} room-only cleaned={roomCleanedList.Count} frosted={roomFrostedList.Count}");
         }
     }
 }

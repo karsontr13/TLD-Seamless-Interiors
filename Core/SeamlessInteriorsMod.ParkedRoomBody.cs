@@ -81,8 +81,7 @@ namespace SeamlessInteriors
                     body.slopeLimit = slope;
                     // Once per change of state, not per tick: the second pass finds nothing moved.
                     if (indoors != s_ParkedRoomBodyInForce)
-                        MelonLogger.Msg($"[PARK-GOVDE] Oyuncu govdesi {(indoors ? "ic mekan" : "dis mekan")} olcusune alindi: genislik {oldRadius * 200f:F0} -> {radius * 200f:F0} cm, egim siniri {oldSlope:F0} -> {slope:F0} derece.",
-                                        $"[PARKED-BODY] The player's body was set to the game's {(indoors ? "indoor" : "outdoor")} size: width {oldRadius * 200f:F0} -> {radius * 200f:F0} cm, slope limit {oldSlope:F0} -> {slope:F0} degrees.");
+                        ModLogger.Info($"[PARKED-BODY] The player's body was set to the game's {(indoors ? "indoor" : "outdoor")} size: width {oldRadius * 200f:F0} -> {radius * 200f:F0} cm, slope limit {oldSlope:F0} -> {slope:F0} degrees.");
                 }
 
                 vp_FPSCamera eye = GameManager.GetVpFPSCamera();
@@ -94,8 +93,7 @@ namespace SeamlessInteriors
                     if (Mathf.Abs(nearNow - nearFrom) < 0.0005f && Mathf.Abs(nearNow - nearTo) > 0.0005f)
                     {
                         eye.SetNearPlaneOverride(nearTo);
-                        MelonLogger.Msg($"[PARK-GOVDE] Kamera yakin kesme duzlemi {nearFrom:F2} -> {nearTo:F2} m.",
-                                        $"[PARKED-BODY] The camera's near clip was set to the game's {(indoors ? "indoor" : "outdoor")} value: {nearFrom:F2} -> {nearTo:F2} m.");
+                        ModLogger.Info($"[PARKED-BODY] The camera's near clip was set to the game's {(indoors ? "indoor" : "outdoor")} value: {nearFrom:F2} -> {nearTo:F2} m.");
                     }
                 }
 
@@ -104,7 +102,7 @@ namespace SeamlessInteriors
             catch (System.Exception e)
             {
                 s_ParkedRoomBodyFaulted = true;
-                MelonLogger.Warning("[PARKED-BODY] The player's indoor body could not be set, and will not be tried again this session: " + e.Message);
+                ModLogger.Warning($"[PARKED-BODY] The player's indoor body could not be set, and will not be tried again this session: {e.Message}");
             }
         }
     }

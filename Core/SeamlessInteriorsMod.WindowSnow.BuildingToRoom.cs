@@ -160,10 +160,10 @@ namespace SeamlessInteriors
             int i = s_GlassSnowQueue[s_GlassSnowQueue.Count - 1];
             s_GlassSnowQueue.RemoveAt(s_GlassSnowQueue.Count - 1);
             try { BuildGlassSnow(i); }
-            catch (System.Exception e) { MelonLogger.Warning("[GLASS-SNOW] Window " + i + " was skipped: " + e.Message); }
+            catch (System.Exception e) { ModLogger.Warning($"[GLASS-SNOW] Window {i} was skipped: {e.Message}"); }
 
             if (s_GlassSnowQueue.Count == 0 && (s_GlassSnowFills > 0 || s_GlassSnowDrifts > 0))
-                MelonLogger.Msg($"[GLASS-SNOW] {s_GlassSnowFor}: snow against the glass on {s_GlassSnowFills} window(s), a drift's back side on {s_GlassSnowDrifts}, of {s_WindowPortalOpenings.Count}.");
+                ModLogger.Info($"[GLASS-SNOW] {s_GlassSnowFor}: snow against the glass on {s_GlassSnowFills} window(s), a drift's back side on {s_GlassSnowDrifts}, of {s_WindowPortalOpenings.Count}.");
         }
 
         private static void TeardownGlassSnow()

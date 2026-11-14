@@ -25,17 +25,15 @@ namespace SeamlessInteriors
 
                 if (!SeamlessInteriorsMod.TryGetSafeOutdoorPoint(room, here, out Vector3 safe))
                 {
-                    MelonLogger.Warning($"[KAYIT-GUVENLI] {room.Config.ResolvedInstanceId}: kapi onu noktasi bulunamadi, kayit odanin konumuyla yazildi.",
-                                        $"[SAFE-SAVE] {room.Config.ResolvedInstanceId}: no door point found, the save keeps the room's position.");
+                    ModLogger.Warning($"[SAFE-SAVE] {room.Config.ResolvedInstanceId}: no door point found, the save keeps the room's position.");
                     return;
                 }
 
                 __state = here;
                 playerT.position = safe;
-                MelonLogger.Msg($"[KAYIT-GUVENLI] {room.Config.ResolvedInstanceId}: oyunun kaydina kapi onu yazildi ({safe.x:F1}, {safe.y:F1}, {safe.z:F1}); mod oyuncuyu odaya geri koyar.",
-                                $"[SAFE-SAVE] {room.Config.ResolvedInstanceId}: the game's save holds the door point ({safe.x:F1}, {safe.y:F1}, {safe.z:F1}); SI puts the player back in the room.");
+                ModLogger.Info($"[SAFE-SAVE] {room.Config.ResolvedInstanceId}: the game's save holds the door point ({safe.x:F1}, {safe.y:F1}, {safe.z:F1}); SI puts the player back in the room.");
             }
-            catch (System.Exception ex) { MelonLogger.Warning($"[KAYIT-GUVENLI] Prefix hatasi: {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[SAFE-SAVE] Prefix error: {ex.Message}"); }
         }
 
         public static void Postfix(Vector3? __state)
@@ -46,7 +44,7 @@ namespace SeamlessInteriors
                 Transform playerT = GameManager.GetPlayerTransform();
                 if (playerT != null) playerT.position = __state.Value;
             }
-            catch (System.Exception ex) { MelonLogger.Warning($"[KAYIT-GUVENLI] Postfix hatasi: {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[SAFE-SAVE] Postfix error: {ex.Message}"); }
         }
     }
 

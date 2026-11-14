@@ -355,7 +355,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception e)
             {
-                MelonLogger.Warning($"[OUTSIDE-IN] The frost sheet could not be copied for its contrast and is used as painted: {e.Message}");
+                ModLogger.Warning($"[OUTSIDE-IN] The frost sheet could not be copied for its contrast and is used as painted: {e.Message}");
                 return source;
             }
         }
@@ -775,18 +775,9 @@ namespace SeamlessInteriors
                         double beforeCapsMs = borrowTimer.Elapsed.TotalMilliseconds;
                         if (s_OutsideInBorrowed) BuildOutsideInBarCaps();
                         double capsMs = borrowTimer.Elapsed.TotalMilliseconds - beforeCapsMs;
-                        s_OutsideInLastBorrowLaps += SeamlessInteriorsLog.English
-                            ? $", read room lighting {ambientMs:F1}, fit window bars {capsMs:F1}"
-                            : $", ortam isigi {ambientMs:F1}, pencere citasi {capsMs:F1}";
+                        s_OutsideInLastBorrowLaps += $", read room lighting {ambientMs:F1}, fit window bars {capsMs:F1}";
                         if (s_OutsideInBorrowed && s_DebugBounds)
-                            MelonLogger.Msg($"[DIS-ICE] {instance.Config.ResolvedInstanceId}: oda acildi ({building.ShellDistance:F0} m), " +
-                                            $"{s_OutsideInRelayered.Count} ic mekan renderer katman {s_OI.Layer}'e tasindi. " +
-                                            $"Sure: {borrowTimer.Elapsed.TotalMilliseconds:F1} ms ({s_OutsideInLastBorrowLaps}). Acik tutulan oda: {CountOutsideInHeldRooms()}. " +
-                                            $"Goz X {eye.x:F0}, Z {eye.z:F0}.",
-                                            $"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: room switched ON so it can be seen through the windows (building is {building.ShellDistance:F0} m away), " +
-                                            $"{s_OutsideInRelayered.Count} objects moved to the hidden layer only the window cameras draw. " +
-                                            $"Took {borrowTimer.Elapsed.TotalMilliseconds:F1} ms ({s_OutsideInLastBorrowLaps}). Rooms now switched on: {CountOutsideInHeldRooms()}. " +
-                                            $"Player at X {eye.x:F0}, Z {eye.z:F0}.");
+                            ModLogger.Info($"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: room switched ON so it can be seen through the windows (building is {building.ShellDistance:F0} m away), {s_OutsideInRelayered.Count} objects moved to the hidden layer only the window cameras draw. Took {borrowTimer.Elapsed.TotalMilliseconds:F1} ms ({s_OutsideInLastBorrowLaps}). Rooms now switched on: {CountOutsideInHeldRooms()}. Player at X {eye.x:F0}, Z {eye.z:F0}.");
                     }
                 }
                 else if (!wantPortals && s_OutsideInBorrowed)
@@ -795,12 +786,7 @@ namespace SeamlessInteriors
                     ReturnInteriorFromOutsideIn();
                     bool mayBeInside = s_DebugBounds && PlayerMayBeInsideForOutsideIn(instance, eye);
                     if (s_DebugBounds)
-                        MelonLogger.Msg($"[DIS-ICE] {instance.Config.ResolvedInstanceId}: oda geri verildi ({building.ShellDistance:F0} m), " +
-                                        $"pencere giydirmesi yerinde. Sure: {returnTimer.Elapsed.TotalMilliseconds:F1} ms ({s_OutsideInLastReturnLaps}). Acik tutulan oda: {CountOutsideInHeldRooms()}. " +
-                                        $"Goz X {eye.x:F0}, Z {eye.z:F0}; menzil {OutsideInPortalRange:F0} m, iceride olabilir: {mayBeInside}.",
-                                        $"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: room switched OFF (building is {building.ShellDistance:F0} m away), " +
-                                        $"its window frost and snow stay in place. Took {returnTimer.Elapsed.TotalMilliseconds:F1} ms ({s_OutsideInLastReturnLaps}). Rooms now switched on: {CountOutsideInHeldRooms()}. " +
-                                        $"Player at X {eye.x:F0}, Z {eye.z:F0}; window cameras work out to {OutsideInPortalRange:F0} m; player could be inside this room: {mayBeInside}.");
+                        ModLogger.Info($"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: room switched OFF (building is {building.ShellDistance:F0} m away), its window frost and snow stay in place. Took {returnTimer.Elapsed.TotalMilliseconds:F1} ms ({s_OutsideInLastReturnLaps}). Rooms now switched on: {CountOutsideInHeldRooms()}. Player at X {eye.x:F0}, Z {eye.z:F0}; window cameras work out to {OutsideInPortalRange:F0} m; player could be inside this room: {mayBeInside}.");
                 }
 
                 // RE-ASSERT EVERY FRAME, because setup is not the only thing that touches this.
@@ -1036,8 +1022,7 @@ namespace SeamlessInteriors
             Quaternion shellTilt;
             float shellTiltDegrees;
             if (TryGetShellTilt(instance, out shellTilt, out shellTiltDegrees))
-                MelonLogger.Msg($"[DIS-ICE] {id}: bina {shellTiltDegrees:F2} derece egik duruyor; pencereleri binanin kendi egimiyle kuruluyor, oda tarafi duz kaliyor.",
-                                $"[OUTSIDE-IN] {id}: the building stands tipped {shellTiltDegrees:F2} degrees; its windows are set up in the building's own tilted frame and the room's side stays upright.");
+                ModLogger.Info($"[OUTSIDE-IN] {id}: the building stands tipped {shellTiltDegrees:F2} degrees; its windows are set up in the building's own tilted frame and the room's side stays upright.");
 
             double lapTilt = lapTimer.Elapsed.TotalMilliseconds;
             var pairSizes = new System.Text.StringBuilder(); int pairSizesLarger = 0;
@@ -1130,12 +1115,10 @@ namespace SeamlessInteriors
             SquareHallShell(instance, s_OutsideInApertures, s_OI.ApertureRoomWindow, allRoomOpenings);
             SplitGarageShellTransoms(instance, s_OutsideInApertures, s_OI.ApertureRoomWindow, allRoomOpenings);
             double lapApertures = lapTimer.Elapsed.TotalMilliseconds;
-            MelonLogger.Msg($"[DIS-ICE] {id}: kurulumun turlari, ms: kabuk pencereleri {lapShellWindows:F1}, oda aciklilari {(lapRoomOpenings - lapShellWindows):F1}, merkezler {(lapCenters - lapRoomOpenings):F1}, eslestirme {(lapPairing - lapCenters):F1}, egim {(lapTilt - lapPairing):F1}, pencere dongusu {(lapApertures - lapTilt):F1}; {spots.Length} bina penceresi, {interiorOpenings.Count} oda acikligi.",
-                            $"[OUTSIDE-IN] {id}: setup laps, ms: building windows {lapShellWindows:F1}, room openings {(lapRoomOpenings - lapShellWindows):F1}, centers {(lapCenters - lapRoomOpenings):F1}, pairing {(lapPairing - lapCenters):F1}, tilt {(lapTilt - lapPairing):F1}, window loop {(lapApertures - lapTilt):F1}; {spots.Length} building windows, {interiorOpenings.Count} room openings.");
+            ModLogger.Info($"[OUTSIDE-IN] {id}: setup laps, ms: building windows {lapShellWindows:F1}, room openings {(lapRoomOpenings - lapShellWindows):F1}, centers {(lapCenters - lapRoomOpenings):F1}, pairing {(lapPairing - lapCenters):F1}, tilt {(lapTilt - lapPairing):F1}, window loop {(lapApertures - lapTilt):F1}; {spots.Length} building windows, {interiorOpenings.Count} room openings.");
 
             if (s_DebugBounds && pairSizes.Length > 0)
-                MelonLogger.Msg($"[DIS-ICE] {id}: her pencere cifti, oda acikligi -> bina cami, m (! = cam odanin acikligindan buyuk, {pairSizesLarger} adet): {pairSizes}",
-                                $"[OUTSIDE-IN] {id}: each window pair, room opening -> building pane, width x height in m (! = the pane is LARGER than the room's opening, so it shows past the opening's edges; {pairSizesLarger} of them): {pairSizes}");
+                ModLogger.Info($"[OUTSIDE-IN] {id}: each window pair, room opening -> building pane, width x height in m (! = the pane is LARGER than the room's opening, so it shows past the opening's edges; {pairSizesLarger} of them): {pairSizes}");
 
             s_OutsideInInstance = instance;
             s_OutsideInInstanceId = id;
@@ -1169,16 +1152,12 @@ namespace SeamlessInteriors
             for (int i = 0; i < s_OutsideInApertureDrifts.Count; i++)
                 if (s_OutsideInApertureDrifts[i] != null) driftSlabs += s_OutsideInApertureDrifts[i].Count;
 
-            MelonLogger.Msg($"[DIS-ICE] {id}: kurulum adim adim, ms: pencere ayarlari {msFits:F1}, gorunumler {(msViews - msFits):F1}, kirag {(msFrost - msViews):F1}, niş {(msRecess - msFrost):F1}, fonksiyonun tamami {lapTimer.Elapsed.TotalMilliseconds:F1}; {s_OutsideInApertures.Count} pencere, {driftSlabs} kar dilimi kopyalandi.",
-                            $"[OUTSIDE-IN] {id}: setup step by step, ms: window fits {msFits:F1}, views {(msViews - msFits):F1}, frost {(msFrost - msViews):F1}, recess {(msRecess - msFrost):F1}, whole function {lapTimer.Elapsed.TotalMilliseconds:F1}; {s_OutsideInApertures.Count} windows, {driftSlabs} snow slabs copied.");
+            ModLogger.Info($"[OUTSIDE-IN] {id}: setup step by step, ms: window fits {msFits:F1}, views {(msViews - msFits):F1}, frost {(msFrost - msViews):F1}, recess {(msRecess - msFrost):F1}, whole function {lapTimer.Elapsed.TotalMilliseconds:F1}; {s_OutsideInApertures.Count} windows, {driftSlabs} snow slabs copied.");
             s_OutsideInAppliedRecess = -1f;     // force ApplyOutsideInRecess on the next tick
             // Always said when NOTHING paired, which is a building with no view through any window;
             // otherwise only with Verbose Logging on (F7).
             if (s_DebugBounds || paired == 0)
-                MelonLogger.Msg($"[DIS-ICE] {id} ({shellName}): {s_OutsideInApertures.Count} kabuk penceresi, " +
-                                $"{paired} tanesi ic mekan esiyle eslestirildi, {pretend} tanesi odada penceresi olmadan gosteriliyor, pencereler giydirildi.",
-                                $"[OUTSIDE-IN] {id} ({shellName}): {s_OutsideInApertures.Count} windows on the outside of the building, " +
-                                $"{paired} matched to a window of the room, {pretend} more shown with no window in the room behind them; frost and snow set up on them.");
+                ModLogger.Info($"[OUTSIDE-IN] {id} ({shellName}): {s_OutsideInApertures.Count} windows on the outside of the building, {paired} matched to a window of the room, {pretend} more shown with no window in the room behind them; frost and snow set up on them.");
             return true;
         }
 
@@ -1210,8 +1189,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception e)
             {
-                MelonLogger.Warning($"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: oyunun kaydindan gelen kopya esyalar temizlenemedi: {e.Message}",
-                                    $"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: could not clean up the copies of this room's items that the game's save left at the building: {e.Message}");
+                ModLogger.Warning($"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: could not clean up the copies of this room's items that the game's save left at the building: {e.Message}");
             }
             finally { SceneScan.End(); }
         }
@@ -1229,7 +1207,7 @@ namespace SeamlessInteriors
             // not yet the real one. The fill is forced here too, before anything is drawn.
             // LAPS, because "switching a room on" is 48 to 76 ms and which part of it is not known.
             var lap = System.Diagnostics.Stopwatch.StartNew();
-            EnsureHydratedNow(instance, "disaridan iceri bakis");
+            EnsureHydratedNow(instance, "view in from outside");
             PurgeLeakedCopiesOncePerRoom(instance);
             double hydrateMs = lap.Elapsed.TotalMilliseconds;
 
@@ -1262,9 +1240,7 @@ namespace SeamlessInteriors
 
             DisableInteriorCollisionForOutsideIn(interior);
             double collisionMs = lap.Elapsed.TotalMilliseconds - hydrateMs - activateMs - lootMs - relayerMs;
-            s_OutsideInLastBorrowLaps = SeamlessInteriorsLog.English
-                ? $"ms per step: fill room contents {hydrateMs:F1}, switch on {activateMs:F1}, show items {lootMs:F1}, move to hidden layer {relayerMs:F1}, turn collision off {collisionMs:F1}"
-                : $"dolum {hydrateMs:F1}, SetActive {activateMs:F1}, esyalar {lootMs:F1}, katman {relayerMs:F1}, carpisma {collisionMs:F1}";
+            s_OutsideInLastBorrowLaps = $"ms per step: fill room contents {hydrateMs:F1}, switch on {activateMs:F1}, show items {lootMs:F1}, move to hidden layer {relayerMs:F1}, turn collision off {collisionMs:F1}";
 
             // The main camera's mask is edited once, by the first room held, and given back by the
             // last one returned: the saved value must be the game's, never an already edited one.
@@ -1392,7 +1368,7 @@ namespace SeamlessInteriors
                 try { manager.ForceAllActive(); }
                 catch (System.Exception e)
                 {
-                    MelonLogger.Warning($"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: could not switch on the room's sectors: {e.Message}");
+                    ModLogger.Warning($"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: could not switch on the room's sectors: {e.Message}");
                 }
             }
         }
@@ -1495,7 +1471,7 @@ namespace SeamlessInteriors
             catch (System.Exception e)
             {
                 s_OutsideInLateFaulted = true;
-                MelonLogger.Warning("[OUTSIDE-IN] Drawing the views after the player's camera has moved failed; they are drawn from the mod's tick again until the game is restarted: " + e);
+                ModLogger.Warning($"[OUTSIDE-IN] Drawing the views after the player's camera has moved failed; they are drawn from the mod's tick again until the game is restarted: {e}");
             }
         }
 
@@ -2503,12 +2479,10 @@ namespace SeamlessInteriors
                 s_OutsideInApertures[a] = pane;
             }
             if (fits.Length > 0 && s_DebugBounds)
-                MelonLogger.Msg($"[DIS-ICE] {id}: her goruntunun odadaki pencereye oturmasi icin olcegi, yuzde, en x boy (su an yuzde {OutsideInViewFit * 100f:F0} uygulaniyor): {fits}",
-                                $"[OUTSIDE-IN] {id}: what each view would be scaled by for the room's window to fill the building's, percent across x up (the lever stands at {OutsideInViewFit * 100f:F0}% of that), and @ how many cm INSIDE the room's glass the view starts (negative = outside it; cut mode {OutsideInCutMode}: 0 as found, 1 at the room frame's outer face, 2 behind the frame): {fits}");
+                ModLogger.Info($"[OUTSIDE-IN] {id}: what each view would be scaled by for the room's window to fill the building's, percent across x up (the lever stands at {OutsideInViewFit * 100f:F0}% of that), and @ how many cm INSIDE the room's glass the view starts (negative = outside it; cut mode {OutsideInCutMode}: 0 as found, 1 at the room frame's outer face, 2 behind the frame): {fits}");
 
             if (doubles.Length > 0 && s_DebugBounds)
-                MelonLogger.Msg($"[DIS-ICE] {id}: cift pencereler tek bir goruntuyu paylasiyor (pencere+komsusu): {doubles}. Odada tek genis pencere, disarida iki cam ve aralarinda bir direk.",
-                                $"[OUTSIDE-IN] {id}: double windows share one view (window+its neighbor): {doubles}. One wide window in the room, two panes and a post between them outside.");
+                ModLogger.Info($"[OUTSIDE-IN] {id}: double windows share one view (window+its neighbor): {doubles}. One wide window in the room, two panes and a post between them outside.");
         }
 
         // ─── THE FROST OVERLAYS ───
@@ -2594,8 +2568,7 @@ namespace SeamlessInteriors
                         s_OutsideInBuildingFrostOffset = frostOffset;
                     }
                     if (s_DebugBounds)
-                        MelonLogger.Msg($"[DIS-ICE] {instance.Config.ResolvedInstanceId}: odanin buzlu cami yok; buz, binanin kendi cam dokusunun saydam halinden alindi ('{best.name}', doku '{frostTexture.name}').",
-                                        $"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: the room has no frosted glass of its own; the frost is taken from the see-through variant of the building's own pane sheet ('{best.name}', texture '{frostTexture.name}').");
+                        ModLogger.Info($"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: the room has no frosted glass of its own; the frost is taken from the see-through variant of the building's own pane sheet ('{best.name}', texture '{frostTexture.name}').");
                 }
             }
 
@@ -2801,8 +2774,7 @@ namespace SeamlessInteriors
             }
 
             if (s_PrefVerboseLogging != null && s_PrefVerboseLogging.Value)
-                MelonLogger.Msg($"[DIS-ICE] {built} pencereye buz kaplamasi kuruldu ({triangles.Length / 3} cam ucgeninden).",
-                                $"[OUTSIDE-IN] Frost overlay built on {built} windows (from {triangles.Length / 3} glass triangles).");
+                ModLogger.Info($"[OUTSIDE-IN] Frost overlay built on {built} windows (from {triangles.Length / 3} glass triangles).");
         }
 
         // THE OUTSIDE OF A WINDOW WEARS THE FROST ITS OWN ROOM WINDOW WEARS INSIDE, where the building
@@ -2993,8 +2965,7 @@ namespace SeamlessInteriors
             if (borrowed.Length > 0 && s_PrefVerboseLogging != null && s_PrefVerboseLogging.Value)
             {
                 string id = instance.Config.ResolvedInstanceId;
-                MelonLogger.Msg($"[DIS-ICE] {id}: su pencereler baska bir pencerenin buz duzenini giyiyor (pencere<-kaynak): {borrowed}. Kaynak, odadaki pencerenin buz resmini tasiyan ayni boydaki camdir.",
-                                $"[OUTSIDE-IN] {id}: these windows wear another window's frost layout (window<-source): {borrowed}. The source is the pane of like size that carries the same frost picture as the room's window does inside.");
+                ModLogger.Info($"[OUTSIDE-IN] {id}: these windows wear another window's frost layout (window<-source): {borrowed}. The source is the pane of like size that carries the same frost picture as the room's window does inside.");
             }
         }
 
@@ -3382,8 +3353,7 @@ namespace SeamlessInteriors
             }
 
             if (liftedCount > 0 && s_DebugBounds)
-                MelonLogger.Msg($"[DIS-ICE] {instance.Config.ResolvedInstanceId}: {liftedCount} pencerenin kari cercevesinin kendi aginin icindeydi, oradan alinip disariya kuruldu ({liftedBarCount} tanesinde orta citanin ustunde de kar var).",
-                                $"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: {liftedCount} windows' snow was part of the frame's own mesh in the room and was lifted out of it and set on the outside ({liftedBarCount} of them with snow on the center bar too).");
+                ModLogger.Info($"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: {liftedCount} windows' snow was part of the frame's own mesh in the room and was lifted out of it and set on the outside ({liftedBarCount} of them with snow on the center bar too).");
         }
 
         // ─── THE BAR CAPS ───
@@ -3578,8 +3548,7 @@ namespace SeamlessInteriors
             string id = s_OutsideInInstance.Config.ResolvedInstanceId;
             if (frames == null || frames.sharedMesh == null || !frames.sharedMesh.isReadable)
             {
-                MelonLogger.Warning($"[DIS-ICE] {id}: odanin pencere cerceveleri '{byHand.RoomFramesHiddenFromOutside}' {(frames == null ? "bulunamadi" : "okunamiyor")}; cerceveler disaridan gorunmeye devam edecek.",
-                                    $"[OUTSIDE-IN] {id}: the room's window frames '{byHand.RoomFramesHiddenFromOutside}' {(frames == null ? "were not found" : "cannot be read")}; they stay in the view from outside.");
+                ModLogger.Warning($"[OUTSIDE-IN] {id}: the room's window frames '{byHand.RoomFramesHiddenFromOutside}' {(frames == null ? "were not found" : "cannot be read")}; they stay in the view from outside.");
                 return;
             }
             if (s_OutsideInResizedFrames.Contains(frames)) return;
@@ -3635,8 +3604,7 @@ namespace SeamlessInteriors
             s_OutsideInResizedFrameOriginals.Add(original);
 
             if (s_DebugBounds)
-                MelonLogger.Msg($"[DIS-ICE] {id}: odanin pencere cerceveleri disaridan gorunmuyor: {windows} pencerenin cevresinde {hidden} ucgen gizlendi, {kept} ucgen kaldi. Iceri girince oyunun kendi mesh'i geri gelir.",
-                                $"[OUTSIDE-IN] {id}: the room's own window frames are left out of the view from outside: {hidden} triangles hidden round {windows} windows, {kept} kept. The game's own mesh comes back on the way in.");
+                ModLogger.Info($"[OUTSIDE-IN] {id}: the room's own window frames are left out of the view from outside: {hidden} triangles hidden round {windows} windows, {kept} kept. The game's own mesh comes back on the way in.");
         }
 
         // Moves every frame vertex standing at the bar's top or underside height to the shell bar's.
@@ -3882,8 +3850,7 @@ namespace SeamlessInteriors
             if (degrees < SHELL_TILT_WORTH_HAVING_DEGREES) { degrees = 0f; return false; }
             if (degrees > SHELL_TILT_BELIEVABLE_DEGREES)
             {
-                MelonLogger.Warning($"[DIS-ICE] {instance.Config.ResolvedInstanceId}: duvar aginin kendi 'yukari'si dunyaninkinden {degrees:F1} derece uzakta; bu bir egim degil, yok sayildi.",
-                                    $"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: the wall mesh's own 'up' is {degrees:F1} degrees from the world's; that is not a tilt (the asset was made lying down), ignored.");
+                ModLogger.Warning($"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: the wall mesh's own 'up' is {degrees:F1} degrees from the world's; that is not a tilt (the asset was made lying down), ignored.");
                 degrees = 0f;
                 return false;
             }
@@ -4201,8 +4168,7 @@ namespace SeamlessInteriors
             split.SetTriangles(leftAlone.ToArray(), last);
 
             if (s_PrefVerboseLogging != null && s_PrefVerboseLogging.Value)
-                MelonLogger.Msg($"[DIS-ICE] {mesh.name}: {leftAlone.Count / 3} cam ucgeni oldugu gibi birakildi, {viewed.Count / 3} gizlendi.",
-                                $"[OUTSIDE-IN] {mesh.name}: {leftAlone.Count / 3} glass triangles of windows left alone stay as the building has them, {viewed.Count / 3} hidden.");
+                ModLogger.Info($"[OUTSIDE-IN] {mesh.name}: {leftAlone.Count / 3} glass triangles of windows left alone stay as the building has them, {viewed.Count / 3} hidden.");
             return split;
         }
 
@@ -4222,7 +4188,7 @@ namespace SeamlessInteriors
                     }
                     renderer.sharedMaterials = s_OutsideInPaneSavedMaterials[i];
                 }
-                catch (System.Exception e) { MelonLogger.Warning($"[DIS-ICE] Kabuk cami geri yuklenemedi: {e.Message}", $"[OUTSIDE-IN] A building's painted window pane could not be restored: {e.Message}"); }
+                catch (System.Exception e) { ModLogger.Warning($"[OUTSIDE-IN] A building's painted window pane could not be restored: {e.Message}"); }
             }
             for (int i = 0; i < s_OI.PaneSplitMeshes.Count; i++)
                 if (s_OI.PaneSplitMeshes[i] != null) Object.Destroy(s_OI.PaneSplitMeshes[i]);
@@ -4289,7 +4255,7 @@ namespace SeamlessInteriors
                 int room = row.PairedRoomWindows[s];
                 if (room >= roomWindows)
                 {
-                    MelonLogger.Warning($"[OUTSIDE-IN] {id}: the hand pairing gives window {s} room window {room}, but the room has {roomWindows}; left as the automatic pairing had it.");
+                    ModLogger.Warning($"[OUTSIDE-IN] {id}: the hand pairing gives window {s} room window {room}, but the room has {roomWindows}; left as the automatic pairing had it.");
                     continue;
                 }
                 if (room >= 0) for (int other = 0; other < shellToRoom.Length; other++) if (shellToRoom[other] == room) shellToRoom[other] = -1;
@@ -4316,7 +4282,7 @@ namespace SeamlessInteriors
             var source = filter.sharedMesh;
             if (!source.isReadable)
             {
-                MelonLogger.Warning($"[OUTSIDE-IN] {copy.name}: the room's snow mesh '{source.name}' cannot be read, so its bar snow is left on.");
+                ModLogger.Warning($"[OUTSIDE-IN] {copy.name}: the room's snow mesh '{source.name}' cannot be read, so its bar snow is left on.");
                 return;
             }
 
@@ -4376,7 +4342,7 @@ namespace SeamlessInteriors
                 }
                 if (source == null)
                 {
-                    MelonLogger.Warning($"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: no '{want.SourceObject}' within 1 m of window {want.FromWindow}'s top, so window {want.ToWindow} gets no copy of it.");
+                    ModLogger.Warning($"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: no '{want.SourceObject}' within 1 m of window {want.FromWindow}'s top, so window {want.ToWindow} gets no copy of it.");
                     continue;
                 }
 
@@ -4391,8 +4357,7 @@ namespace SeamlessInteriors
                 copy.transform.position = to.BaseCenter + to.Right * (want.AcrossCm / 100f) + to.Up * (want.UpCm / 100f) + to.Outward * (want.OutCm / 100f);
                 MatchCopiedDriftFade(copy, parts, want.SourceObject);
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[DIS-ICE] {instance.Config.ResolvedInstanceId}: oyunun '{source.name}' kari {want.FromWindow}. pencerenin ustunden {want.ToWindow}. pencerenin ustune kopyalandi.",
-                                    $"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: the game's '{source.name}' over window {want.FromWindow} copied over window {want.ToWindow}.");
+                    ModLogger.Info($"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: the game's '{source.name}' over window {want.FromWindow} copied over window {want.ToWindow}.");
             }
         }
 
@@ -4677,15 +4642,12 @@ namespace SeamlessInteriors
                 {
                     SyncExternalHiddenObjects();
                     if (s_DebugBounds)
-                        MelonLogger.Msg($"[OUTSIDE-IN] {s_OutsideInInstance.Config.ResolvedInstanceId}: oyuncu baska bir binaya girdi, oda kapatildi ({lap.Elapsed.TotalMilliseconds - layersMs - collidersMs:F1} ms).",
-                                        $"[OUTSIDE-IN] {s_OutsideInInstance.Config.ResolvedInstanceId}: room switched OFF at the door because the player walked into a different building (took {lap.Elapsed.TotalMilliseconds - layersMs - collidersMs:F1} ms).");
+                        ModLogger.Info($"[OUTSIDE-IN] {s_OutsideInInstance.Config.ResolvedInstanceId}: room switched OFF at the door because the player walked into a different building (took {lap.Elapsed.TotalMilliseconds - layersMs - collidersMs:F1} ms).");
                 }
             }
             s_OutsideInActivatedClone = false;
             double hideMs = lap.Elapsed.TotalMilliseconds - layersMs - collidersMs;
-            s_OutsideInLastReturnLaps = SeamlessInteriorsLog.English
-                ? $"ms per step: restore layers {layersMs:F1}, turn collision back on {collidersMs:F1}, switch off {hideMs:F1}"
-                : $"katman {layersMs:F1}, carpisma {collidersMs:F1}, kapatma {hideMs:F1}";
+            s_OutsideInLastReturnLaps = $"ms per step: restore layers {layersMs:F1}, turn collision back on {collidersMs:F1}, switch off {hideMs:F1}";
 
             if (lastHeldRoom) { DestroyOutsideInSlots(); DestroyOutsideInFadeMaterials(); }
             DestroyOutsideInBarCaps();

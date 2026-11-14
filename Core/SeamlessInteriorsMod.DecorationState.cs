@@ -32,7 +32,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[DECOR-STATE] '{go.name}' durumu kaydedilemedi: {ex.Message}");
+                ModLogger.Warning($"[DECOR-STATE] '{go.name}' state could not be saved: {ex.Message}");
             }
             return extra;
         }
@@ -71,12 +71,12 @@ namespace SeamlessInteriors
 
                 curing.DeserializeCuringStorage(state);
                 int count = state.m_CuringItems != null ? state.m_CuringItems.Count : 0;
-                MelonLogger.Msg($"[DECOR-STATE] '{go.name}' kur kutusu geri yuklendi ({count} esya).");
+                ModLogger.Info($"[DECOR-STATE] '{go.name}' curing box restored ({count} items).");
                 return true;
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[DECOR-STATE] '{go.name}' kur kutusu geri yuklenemedi: {ex.Message}");
+                ModLogger.Warning($"[DECOR-STATE] '{go.name}' curing box could not be restored: {ex.Message}");
                 return false;
             }
         }
@@ -99,7 +99,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[DECOR-STATE] '{go.name}' fotograf geri yuklenemedi: {ex.Message}");
+                ModLogger.Warning($"[DECOR-STATE] '{go.name}' photo could not be restored: {ex.Message}");
                 return false;
             }
         }

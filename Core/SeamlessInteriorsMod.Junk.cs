@@ -186,8 +186,7 @@ namespace SeamlessInteriors
             jm.m_ClearedJunk = instance.JunkCleared;
 
             if (s_DebugBounds)
-                MelonLogger.Msg($"[JUNK] {instance.Config.ResolvedInstanceId}: duzenleme modu, cop bayragi klonun durumuna cekildi " +
-                                $"(klon={instance.JunkCleared}, bolge={s_RegionJunkCleared}).");
+                ModLogger.Info($"[JUNK] {instance.Config.ResolvedInstanceId}: customizing mode, the junk flag was set to the clone's own state (clone={instance.JunkCleared}, region={s_RegionJunkCleared}).");
         }
 
         // Also called on a region change: the next scene's restore has to find the
@@ -299,13 +298,11 @@ namespace SeamlessInteriors
                 // Marks the building, and hides anything the game's pass did not reach.
                 clearedHere += ClearJunkInInstance(target);
 
-                MelonLogger.Msg($"[JUNK] {target.Config.ResolvedInstanceId}: copler temizlendi ({clearedHere} obje). " +
-                                $"Oyunun temizligi baska yerlerden {switchedBack} copu da kapatmisti, geri acildi.");
+                ModLogger.Info($"[JUNK] {target.Config.ResolvedInstanceId}: junk cleared ({clearedHere} objects). The game's own clear had also disabled {switchedBack} junk objects elsewhere; they were re-enabled.");
             }
             else if (switchedBack > 0)
             {
-                MelonLogger.Msg($"[JUNK] Oyunun cop temizligi klonlardaki {switchedBack} copu da kapatmisti, geri acildi " +
-                                $"(klonun copu klonun kendi kaydina bagli).");
+                ModLogger.Info($"[JUNK] The game's junk clear had also disabled {switchedBack} junk objects inside clones; they were re-enabled (a clone's junk belongs to the clone's own save).");
             }
         }
 
@@ -329,7 +326,7 @@ namespace SeamlessInteriors
             JsonWriteCache.Write(path, $"{{\"cleared\":{(instance.JunkCleared ? "true" : "false")}}}");
 
             if (s_DebugBounds)
-                MelonLogger.Msg($"[JUNK-SAVE] {instance.Config.ResolvedInstanceId}: cleared={instance.JunkCleared}");
+                ModLogger.Info($"[JUNK-SAVE] {instance.Config.ResolvedInstanceId}: cleared={instance.JunkCleared}");
         }
 
         public static void RestoreJunkState(SeamlessInteriorInstance instance)
@@ -347,7 +344,7 @@ namespace SeamlessInteriors
                 }
                 catch (System.Exception ex)
                 {
-                    MelonLogger.Warning($"[JUNK-LOAD] {instance.Config.ResolvedInstanceId} durum dosyasi okunamadi: {ex.Message}");
+                    ModLogger.Warning($"[JUNK-LOAD] {instance.Config.ResolvedInstanceId} state file could not be read: {ex.Message}");
                     return;
                 }
             }
@@ -356,13 +353,13 @@ namespace SeamlessInteriors
             {
                 int closed = ClearJunkInInstance(instance);
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[JUNK-LOAD] {instance.Config.ResolvedInstanceId}: kayit 'temizlendi' diyor, {closed} cop kapatildi.");
+                    ModLogger.Info($"[JUNK-LOAD] {instance.Config.ResolvedInstanceId}: the save says 'cleared', {closed} junk objects disabled.");
             }
             else
             {
                 int opened = RestoreJunkInInstance(instance);
                 if (s_DebugBounds && opened > 0)
-                    MelonLogger.Msg($"[JUNK-LOAD] {instance.Config.ResolvedInstanceId}: kayit 'temizlenmedi' diyor, {opened} cop geri acildi.");
+                    ModLogger.Info($"[JUNK-LOAD] {instance.Config.ResolvedInstanceId}: the save says 'not cleared', {opened} junk objects re-enabled.");
             }
 
             // The player may be customizing in this very building right now (a persisted

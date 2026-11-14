@@ -167,7 +167,7 @@ namespace SeamlessInteriors
             {
                 s_WindowSashesFailed = true;
                 try { TeardownWindowSashes(); } catch { }
-                MelonLogger.Warning($"[PENCERE-KANAT] Kapatildi: {ex.Message}", $"[WINDOW-SASH] Turned off after an error: {ex.Message}");
+                ModLogger.Warning($"[WINDOW-SASH] Turned off after an error: {ex.Message}");
             }
         }
 
@@ -187,22 +187,19 @@ namespace SeamlessInteriors
                     var hinged = BuildHallSashes(s_WindowPortalOpenings[i], i, out why);
                     if (hinged != null) s_WindowSashes.AddRange(hinged);
                     if (why != null)
-                        MelonLogger.Warning($"[PENCERE-KANAT] {s_WindowPortalInstanceId}: oda penceresi {i} kanatsiz kaldi: {why}",
-                                            $"[WINDOW-SASH] {s_WindowPortalInstanceId}: room window {i} got no sash: {why}");
+                        ModLogger.Warning($"[WINDOW-SASH] {s_WindowPortalInstanceId}: room window {i} got no sash: {why}");
                     continue;
                 }
                 var sash = BuildSash(s_WindowPortalOpenings[i], i, true, out why);
                 if (sash == null)
                 {
-                    MelonLogger.Warning($"[PENCERE-KANAT] {s_WindowPortalInstanceId}: oda penceresi {i} kanatsiz kaldi: {why}",
-                                        $"[WINDOW-SASH] {s_WindowPortalInstanceId}: room window {i} got no sash: {why}");
+                    ModLogger.Warning($"[WINDOW-SASH] {s_WindowPortalInstanceId}: room window {i} got no sash: {why}");
                     continue;
                 }
                 s_WindowSashes.Add(sash);
             }
             if (s_DebugBounds)
-                MelonLogger.Msg($"[PENCERE-KANAT] {s_WindowPortalInstanceId}: {s_WindowSashes.Count} acilir pencere.",
-                                $"[WINDOW-SASH] {s_WindowPortalInstanceId}: {s_WindowSashes.Count} openable windows.");
+                ModLogger.Info($"[WINDOW-SASH] {s_WindowPortalInstanceId}: {s_WindowSashes.Count} openable windows.");
         }
 
         // The frame: the window's widest mesh that is not glass, frost or snow and is not deeper than a frame.
@@ -1274,8 +1271,7 @@ namespace SeamlessInteriors
             bool open = !IsRoomWindowOpen(s_WindowPortalInstanceId, opening);
             SetRoomWindowOpen(s_WindowPortalInstanceId, opening, open);
             try { if (soundAt != null) GameAudioManager.PlaySound(open ? "Play_SndMechDoorWoodOpen1" : "Play_SndMechDoorWoodClose1", soundAt); } catch { }
-            MelonLogger.Msg($"[PENCERE-KANAT] {s_WindowPortalInstanceId}: oda penceresi {opening} " + (open ? "acildi." : "kapandi."),
-                            $"[WINDOW-SASH] {s_WindowPortalInstanceId}: room window {opening} " + (open ? "opened." : "closed."));
+            ModLogger.Info($"[WINDOW-SASH] {s_WindowPortalInstanceId}: room window {opening} {((open ? "opened." : "closed."))}");
         }
 
         // ─── AN OPEN WINDOW SEEN FROM OUTSIDE ───
@@ -1375,7 +1371,7 @@ namespace SeamlessInteriors
             {
                 s_OutsideOpenFailed = true;
                 try { TeardownOutsideSashes(); } catch { }
-                MelonLogger.Warning($"[PENCERE-KANAT] Disaridan acik pencere kapatildi: {ex.Message}", $"[WINDOW-SASH] Open windows seen from outside turned off after an error: {ex.Message}");
+                ModLogger.Warning($"[WINDOW-SASH] Open windows seen from outside turned off after an error: {ex.Message}");
             }
         }
 
@@ -1458,8 +1454,7 @@ namespace SeamlessInteriors
                 {
                     kept.RetryAt = Time.realtimeSinceStartup + OUTSIDE_SASH_RETRY_SECONDS;
                     if (s_DebugBounds)
-                        MelonLogger.Msg($"[PENCERE-KANAT] {instanceId}: disaridan oda penceresi {roomWindow} kanatsiz: {why}",
-                                        $"[WINDOW-SASH] {instanceId}: room window {roomWindow} seen from outside got no sash: {why}");
+                        ModLogger.Info($"[WINDOW-SASH] {instanceId}: room window {roomWindow} seen from outside got no sash: {why}");
                 }
             }
             if (kept.Sash == null || kept.Sash.Go == null) return false;

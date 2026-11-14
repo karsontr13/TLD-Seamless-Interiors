@@ -19,7 +19,7 @@ namespace SeamlessInteriors
                     SeamlessInteriorsMod.RecordSiDiskSave(name);
                 }
             }
-            catch (System.Exception ex) { MelonLogger.Warning($"[SAVE-COMMIT] Commit hatasi: {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[SAVE-COMMIT] Commit error: {ex.Message}"); }
         }
     }
 
@@ -33,11 +33,11 @@ namespace SeamlessInteriors
             try
             {
                 if (string.IsNullOrEmpty(name)) return;
-                MelonLogger.Msg($"[SAVE-COMMIT] RestoreGame '{name}'.");
+                ModLogger.Info($"[SAVE-COMMIT] RestoreGame '{name}'.");
                 SaveFiles.Discard(name);
                 SeamlessInteriorsMod.CheckPlayedWithoutSi(name);
             }
-            catch (System.Exception ex) { MelonLogger.Warning($"[SAVE-COMMIT] Discard hatasi: {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[SAVE-COMMIT] Discard error: {ex.Message}"); }
         }
     }
 }

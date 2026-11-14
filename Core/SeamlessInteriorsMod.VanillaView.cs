@@ -83,7 +83,7 @@ namespace SeamlessInteriors
                 ForgetSpaceOnPlayer(s_EnteredSpace);
                 // Its interior unloads for mods (SeamlessInteriorsMod.SceneLoadReplay.cs).
                 UnloadBuildingForMods();
-                if (s_DebugBounds) MelonLogger.Msg($"[VANILLA-ALAN] {s_EnteredSpaceId}: ic mekan alanindan cikildi.");
+                if (s_DebugBounds) ModLogger.Info($"[VANILLA-SPACE] {s_EnteredSpaceId}: the player left the game's indoor space.");
                 s_EnteredSpace = null;
                 s_EnteredSpaceId = null;
             }
@@ -138,25 +138,25 @@ namespace SeamlessInteriors
             string withoutFires = weather.m_CurrentTemperatureWithoutHeatSources.ToString("F1", inv);
             string felt = weather.GetCurrentTemperature().ToString("F1", inv);
             bool indoorEnvironment = weather.IsIndoorEnvironment();
-            string modScene = "icSahne=" + weather.IsIndoorScene() + " sahne=" + (GameManager.m_ActiveScene ?? "?")
-                              + " aktifSahne=" + UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+            string modScene = "indoorScene=" + weather.IsIndoorScene() + " scene=" + (GameManager.m_ActiveScene ?? "?")
+                              + " activeScene=" + UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
             // Fires as mods see them, then the full list.
             var realFires = RealFires();
-            modScene += " ates=" + (FireManager.m_Fires?.Count ?? -1) + "/" + (realFires?.Count ?? -1);
+            modScene += " fires=" + (FireManager.m_Fires?.Count ?? -1) + "/" + (realFires?.Count ?? -1);
 
             IndoorSpaceTrigger current = pm.m_IndoorSpaceTrigger;
-            string space = current != null ? current.gameObject.name : "yok";
+            string space = current != null ? current.gameObject.name : "none";
             ObjectGuid spaceGuid = current != null ? current.GetComponent<ObjectGuid>() : null;
-            if (spaceGuid != null) space += "[" + (spaceGuid.PDID ?? "pdid yok") + "]";
+            if (spaceGuid != null) space += "[" + (spaceGuid.PDID ?? "no pdid") + "]";
             int spaces = pm.m_IndoorSpaceTriggers != null ? pm.m_IndoorSpaceTriggers.Count : 0;
 
-            screenText = $"taban {baseTemp.ToString("F1", inv)} C | ic deger {indoor.ToString("F1", inv)} C (taban {extra})\n" +
-                         $"ates haric {withoutFires} C | anlik {felt} C\n" +
-                         $"alan {space} | icOrtam {indoorEnvironment} | {modScene}";
-            return $"bina={PlayerInteriorId ?? "disarida"} alan={space}({spaces}) icOrtam={indoorEnvironment} {modScene} | " +
-                   $"taban={baseTemp.ToString("F1", inv)} ic deger={indoor.ToString("F1", inv)} (tabana ek {extra}) " +
-                   $"ates haric={withoutFires} anlik={felt} | " +
-                   $"kar={weather.m_CurrentBlizzardDegreesDrop.ToString("F1", inv)} ruzgar={weather.m_CurrentWindChill.ToString("F1", inv)}";
+            screenText = $"base {baseTemp.ToString("F1", inv)} C | indoor value {indoor.ToString("F1", inv)} C (base {extra})\n" +
+                         $"without fires {withoutFires} C | felt now {felt} C\n" +
+                         $"space {space} | indoorEnvironment {indoorEnvironment} | {modScene}";
+            return $"building={PlayerInteriorId ?? "outside"} space={space}({spaces}) indoorEnvironment={indoorEnvironment} {modScene} | " +
+                   $"base={baseTemp.ToString("F1", inv)} indoorValue={indoor.ToString("F1", inv)} (added to base {extra}) " +
+                   $"withoutFires={withoutFires} felt={felt} | " +
+                   $"blizzard={weather.m_CurrentBlizzardDegreesDrop.ToString("F1", inv)} windChill={weather.m_CurrentWindChill.ToString("F1", inv)}";
         }
 
         // With verbose logging on, a line every 15 game minutes inside a building, so a time skip leaves a curve.
@@ -177,7 +177,7 @@ namespace SeamlessInteriors
 
             string screenText;
             string line = DescribeIndoorState(out screenText);
-            if (line != null) MelonLogger.Msg("[ISI] " + line);
+            if (line != null) ModLogger.Info($"[HEAT] {line}");
         }
 
         // Trigger events SI did not send while the player is in one of its buildings.
@@ -191,8 +191,7 @@ namespace SeamlessInteriors
             string otherName = other != null ? other.gameObject.name : "?";
             string otherTag = other != null ? other.gameObject.tag : "?";
             string last = s_ForeignTriggerLogs == FOREIGN_TRIGGER_LOG_LIMIT ? "; sonrakiler yazilmayacak" : "";
-            MelonLogger.Msg($"[VANILLA-ALAN] {s_EnteredSpaceId} icindeyken baska tetikleyici {(entering ? "girisi" : "cikisi")}: " +
-                            $"'{triggerName}' <- '{otherName}' (etiket {otherTag}){last}");
+            ModLogger.Info($"[VANILLA-SPACE] While inside {s_EnteredSpaceId}, another trigger {(entering ? "entered" : "exited")}: '{triggerName}' <- '{otherName}' (tag {otherTag}){last}");
         }
 
         private static Collider GetPlayerCollider()
@@ -212,11 +211,11 @@ namespace SeamlessInteriors
                 if (!s_ReportedFirstSpace)
                 {
                     s_ReportedFirstSpace = true;
-                    MelonLogger.Msg($"[VANILLA-ALAN] {id}: oyuncu oyunun kendi ic mekan alanina girdi.");
+                    ModLogger.Info($"[VANILLA-SPACE] {id}: the player entered the game's own indoor space.");
                 }
                 else if (s_DebugBounds)
                 {
-                    MelonLogger.Msg($"[VANILLA-ALAN] {id}: ic mekan alanina girildi.");
+                    ModLogger.Info($"[VANILLA-SPACE] {id}: the player entered the indoor space.");
                 }
                 return;
             }
@@ -225,7 +224,7 @@ namespace SeamlessInteriors
             {
                 s_WarnedSpaceRefused = true;
                 GameObject player = GameManager.GetPlayerObject();
-                MelonLogger.Warning($"[VANILLA-ALAN] {id}: oyun alani kabul etmedi (oyuncu etiketi '{(player != null ? player.tag : "?")}'), elle ayarlandi.");
+                ModLogger.Warning($"[VANILLA-SPACE] {id}: the game did not accept the indoor space (player tag '{(player != null ? player.tag : "?")}'), so it was set by hand.");
             }
 
             var list = pm.m_IndoorSpaceTriggers;
@@ -347,7 +346,7 @@ namespace SeamlessInteriors
             s_Instance = this;
             int wrapped = RefreshSceneEventShield();
             if (!s_ShieldFailed)
-                MelonLogger.Msg($"[SAHNE-KALKANI] Kuruldu: {wrapped} sahne olayi aboneligi sablon sahnelerden korunuyor.");
+                ModLogger.Info($"[SCENE-SHIELD] Installed: {wrapped} mod subscriptions to scene events will not be told about template scenes.");
         }
 
         // Also catches subscribers added after start-up; only a reference compare when nothing changed.
@@ -356,14 +355,14 @@ namespace SeamlessInteriors
             if (s_ShieldFailed || s_Instance == null) return 0;
             try
             {
-                return WrapSceneSubscribers(MelonEvents.OnSceneWasLoaded, 0, "yuklendi")
-                     + WrapSceneSubscribers(MelonEvents.OnSceneWasInitialized, 1, "hazir")
-                     + WrapSceneSubscribers(MelonEvents.OnSceneWasUnloaded, 2, "kaldirildi");
+                return WrapSceneSubscribers(MelonEvents.OnSceneWasLoaded, 0, "loaded")
+                     + WrapSceneSubscribers(MelonEvents.OnSceneWasInitialized, 1, "initialized")
+                     + WrapSceneSubscribers(MelonEvents.OnSceneWasUnloaded, 2, "unloaded");
             }
             catch (Exception ex)
             {
                 s_ShieldFailed = true;
-                MelonLogger.Warning("[SAHNE-KALKANI] Kurulamadi, sablon sahneler diger modlara duyurulacak: " + ex.Message);
+                ModLogger.Warning($"[SCENE-SHIELD] Could not be installed, so other mods will be told about template scenes: {ex.Message}");
                 return 0;
             }
         }
@@ -427,11 +426,11 @@ namespace SeamlessInteriors
             if (!s_ReportedShield)
             {
                 s_ReportedShield = true;
-                MelonLogger.Msg($"[SAHNE-KALKANI] '{sceneName}' sablon sahnesi diger modlara duyurulmadi ({eventName}); sonrakiler sessiz.");
+                ModLogger.Info($"[SCENE-SHIELD] Other mods were not told that the template scene '{sceneName}' {eventName}; later ones are logged only with verbose logging on.");
             }
             else if (s_DebugBounds)
             {
-                MelonLogger.Msg($"[SAHNE-KALKANI] '{sceneName}' {eventName}: yalnizca SI'ya iletildi.");
+                ModLogger.Info($"[SCENE-SHIELD] Template scene '{sceneName}' {eventName}: only SI was told.");
             }
             return true;
         }
@@ -475,7 +474,7 @@ namespace SeamlessInteriors
             ConstructorInfo hookCtor = GetHookConstructor();
             if (hookCtor == null)
             {
-                MelonLogger.Warning("[SAHNE-GORUNUMU] Kurulamadi: MonoMod bulunamadi.");
+                ModLogger.Warning("[SCENE-VIEW] Could not be installed: MonoMod was not found.");
                 return;
             }
 
@@ -483,7 +482,7 @@ namespace SeamlessInteriors
             {
                 MethodInfo indoorScene = typeof(Weather).GetMethod("IsIndoorScene", BindingFlags.Public | BindingFlags.Instance, null, Type.EmptyTypes, null);
                 MethodInfo activeScene = PropertyAccessor(typeof(GameManager), "m_ActiveScene", BindingFlags.Static, false);
-                if (indoorScene == null || activeScene == null) throw new MissingMethodException("Weather.IsIndoorScene ya da GameManager.m_ActiveScene bulunamadi.");
+                if (indoorScene == null || activeScene == null) throw new MissingMethodException("Weather.IsIndoorScene or GameManager.m_ActiveScene not found.");
 
                 s_IndoorSceneHook = HookWith(hookCtor, indoorScene, nameof(IsIndoorSceneView));
                 s_ActiveSceneHook = HookWith(hookCtor, activeScene, nameof(ActiveSceneView));
@@ -497,15 +496,15 @@ namespace SeamlessInteriors
                 }
                 catch (Exception ex)
                 {
-                    sceneNameNote = " Scene.name kancasi kurulamadi: " + (ex.InnerException ?? ex).Message;
+                    sceneNameNote = " The Scene.name hook could not be set up: " + (ex.InnerException ?? ex).Message;
                 }
 
-                string covered = s_SceneNameHook != null ? "IsIndoorScene, m_ActiveScene ve Scene.name" : "IsIndoorScene ve m_ActiveScene";
-                MelonLogger.Msg($"[SAHNE-GORUNUMU] Kuruldu: bina icinde modlar {covered} icin ic sahneyi goruyor.{sceneNameNote}");
+                string covered = s_SceneNameHook != null ? "IsIndoorScene, m_ActiveScene and Scene.name" : "IsIndoorScene and m_ActiveScene";
+                ModLogger.Info($"[SCENE-VIEW] Installed: inside a building, mods asking {covered} get the interior scene.{sceneNameNote}");
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning("[SAHNE-GORUNUMU] Kurulamadi: " + (ex.InnerException ?? ex).Message);
+                ModLogger.Warning($"[SCENE-VIEW] Could not be installed: {((ex.InnerException ?? ex).Message)}");
             }
 
             InstallWorldView(hookCtor);
@@ -524,7 +523,7 @@ namespace SeamlessInteriors
         private static object HookWith(ConstructorInfo hookCtor, MethodBase target, string replacement)
         {
             MethodInfo method = typeof(SeamlessInteriorsMod).GetMethod(replacement, BindingFlags.NonPublic | BindingFlags.Static);
-            if (target == null || method == null) throw new MissingMethodException(replacement + " icin hedef bulunamadi.");
+            if (target == null || method == null) throw new MissingMethodException(replacement + ": target not found.");
             return hookCtor.Invoke(new object[] { target, method });
         }
 
@@ -546,11 +545,11 @@ namespace SeamlessInteriors
             if (!s_ReportedSceneView)
             {
                 s_ReportedSceneView = true;
-                MelonLogger.Msg($"[SAHNE-GORUNUMU] {instance.Config.ResolvedInstanceId}: modlar ic sahne '{s_ViewInteriorScene}' goruyor.");
+                ModLogger.Info($"[SCENE-VIEW] {instance.Config.ResolvedInstanceId}: mods see the interior scene '{s_ViewInteriorScene}'.");
             }
             else if (s_DebugBounds)
             {
-                MelonLogger.Msg($"[SAHNE-GORUNUMU] {instance.Config.ResolvedInstanceId}: ic sahne '{s_ViewInteriorScene}'.");
+                ModLogger.Info($"[SCENE-VIEW] {instance.Config.ResolvedInstanceId}: interior scene '{s_ViewInteriorScene}'.");
             }
         }
 
@@ -659,11 +658,11 @@ namespace SeamlessInteriors
                 s_FiresHook = HookWith(hookCtor, PropertyAccessor(typeof(FireManager), "m_Fires", BindingFlags.Static, false), nameof(FiresView));
                 s_WoodStovesHook = HookWith(hookCtor, PropertyAccessor(typeof(FireManager), "m_WoodStoves", BindingFlags.Static, false), nameof(WoodStovesView));
                 s_CampfiresHook = HookWith(hookCtor, PropertyAccessor(typeof(FireManager), "m_Campfires", BindingFlags.Static, false), nameof(CampfiresView));
-                MelonLogger.Msg("[DUNYA-GORUNUMU] Kuruldu: modlar FireManager listelerinde yalnizca bulunduklari yerin ateslerini goruyor.");
+                ModLogger.Info("[WORLD-VIEW] Installed: in FireManager's fire lists, mods see only the fires of the place the player is in, as in the vanilla game.");
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning("[DUNYA-GORUNUMU] Kurulamadi: " + (ex.InnerException ?? ex).Message);
+                ModLogger.Warning($"[WORLD-VIEW] Could not be installed: {((ex.InnerException ?? ex).Message)}");
             }
         }
 
@@ -736,7 +735,7 @@ namespace SeamlessInteriors
                 catch (Exception ex)
                 {
                     s_WorldViewFailed = true;
-                    MelonLogger.Warning("[DUNYA-GORUNUMU] Kapatildi, modlar tam listeyi goruyor: " + ex.Message);
+                    ModLogger.Warning($"[WORLD-VIEW] Switched off, mods now see the full list: {ex.Message}");
                     return real;
                 }
             }
@@ -764,11 +763,11 @@ namespace SeamlessInteriors
                 s_SaveGameHook = HookWith(hookCtor, saveGame, nameof(SaveGameGuard));
                 s_LoadSceneHook = HookWith(hookCtor, loadScene, nameof(LoadSceneGuard));
                 s_SaveFilenameHook = HookWith(hookCtor, setFilename, nameof(SaveFilenameGuard));
-                MelonLogger.Msg("[KAYIT-ADI] Kuruldu: modlarin kayda verdigi ic sahne adlari yuklu bolgenin adina cevriliyor.");
+                ModLogger.Info("[SAVE-NAME] Installed: when a mod hands an interior scene's name to the save, the loaded region's name is written instead.");
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning("[KAYIT-ADI] Kurulamadi: " + (ex.InnerException ?? ex).Message);
+                ModLogger.Warning($"[SAVE-NAME] Could not be installed: {((ex.InnerException ?? ex).Message)}");
             }
         }
 
@@ -802,7 +801,7 @@ namespace SeamlessInteriors
 
             s_ModLoadScene = sceneName;
             s_ModLoadTime = Time.realtimeSinceStartup;
-            MelonLogger.Msg($"[MOD-GECIS] Bir mod {s_EnteredSpaceId} icindeyken '{sceneName}' sahnesini yukletti.");
+            ModLogger.Info($"[MOD-TRANSITION] A mod loaded the scene '{sceneName}' while the player was inside {s_EnteredSpaceId}.");
         }
 
         // A load a mod asked for while the player was inside, still on its way.
@@ -838,7 +837,7 @@ namespace SeamlessInteriors
                     if (s_SaveNameLogs < SAVE_NAME_LOG_LIMIT)
                     {
                         s_SaveNameLogs++;
-                        MelonLogger.Msg($"[KAYIT-ADI] {where}: bir mod '{name}' verdi, yuklu sahne '{loaded}' yazildi.");
+                        ModLogger.Info($"[SAVE-NAME] {where}: a mod gave '{name}'; the loaded scene '{loaded}' was written instead.");
                     }
                     return loaded;
                 }

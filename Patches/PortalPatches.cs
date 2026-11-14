@@ -17,7 +17,7 @@ namespace SeamlessInteriors
         public static bool Prefix()
         {
             if (!SeamlessInteriorsMod.ArrivalProtected) return true;
-            MelonLogger.Msg("[DONUS] klona varis sirasindaki dusus hasari engellendi.");
+            ModLogger.Info("[RETURN] Fall damage on arriving in the room was blocked.");
             return false;
         }
     }
@@ -254,11 +254,11 @@ namespace SeamlessInteriors
                     SeamlessInteriorsMod.SaveAllPlaceablePositions();
                     SeamlessInteriorsMod.SaveAllContainerData();
                     if (SeamlessInteriorsMod.s_DebugBounds)
-                        MelonLogger.Msg("[PORTAL-SAVE] Orijinal ic mekana gecis oncesi Placeable pozisyonlari ve konteyner verileri kaydedildi.");
+                        ModLogger.Info("[PORTAL-SAVE] Placeable positions and container data were saved before the transition into the original interior.");
                 }
                 catch (System.Exception ex)
                 {
-                    MelonLogger.Warning($"[PORTAL-SAVE] Hata: {ex.Message}");
+                    ModLogger.Warning($"[PORTAL-SAVE] Error: {ex.Message}");
                 }
                 finally
                 {
@@ -272,13 +272,13 @@ namespace SeamlessInteriors
             if (!matchedInstance.RunCompleted)
             {
                 if (SeamlessInteriorsMod.s_DebugBounds)
-                    MelonLogger.Msg($"[PORTAL-BLOCK] {matchedInstance.Config.ResolvedInstanceId} henuz hazir degil, gecis engellendi.");
+                    ModLogger.Info($"[PORTAL-BLOCK] {matchedInstance.Config.ResolvedInstanceId} is not ready yet, the transition was blocked.");
                 return false; // neither load the original scene nor teleport; just block
             }
 
             if (SeamlessInteriorsMod.s_DebugBounds)
             {
-                MelonLogger.Msg($"[DEBUG-PORTAL] Door: {__instance.gameObject.name} | Instance: {matchedInstance.Config.ResolvedInstanceId} | targetScene={__instance.m_SceneToLoad}");
+                ModLogger.Info($"[DEBUG-PORTAL] Door: {__instance.gameObject.name} | Instance: {matchedInstance.Config.ResolvedInstanceId} | targetScene={__instance.m_SceneToLoad}");
             }
 
             // Through black first, when asked for: this call only starts the fade, and the door
@@ -304,7 +304,7 @@ namespace SeamlessInteriors
                 // door is the point of no return: one frame later they are inside and
                 // looking at the room, so this call blocks until the room is real.
                 long perf = SeamlessInteriorsMod.PerfProbe.Begin();
-                SeamlessInteriorsMod.EnsureHydratedNow(matchedInstance, "kapidan giris");
+                SeamlessInteriorsMod.EnsureHydratedNow(matchedInstance, "entered by the door");
                 SeamlessInteriorsMod.PerfProbe.End(SeamlessInteriorsMod.PerfProbe.Section.PortalHydrate, perf);
 
                 if (matchedInstance.MasterInterior != null)
@@ -360,7 +360,7 @@ namespace SeamlessInteriors
 
                 perf = SeamlessInteriorsMod.PerfProbe.Begin();
                 SeamlessInteriorsMod.SetAudioOcclusion(true);
-                SeamlessInteriorsMod.MarkPlayerInside(matchedInstance, "kapidan giris");
+                SeamlessInteriorsMod.MarkPlayerInside(matchedInstance, "entered by the door");
 
                 Vector3 spawnPos = GetDoorEntryPosition(matchedInstance, __instance);
                 spawnPos = SnapToGround(spawnPos);
@@ -400,7 +400,7 @@ namespace SeamlessInteriors
                 // collide with the still-active clone scene colliders up in the air and
                 // fling the player upwards (the "spawned in mid-air" bug).
                 // The door-less exit runs the very same sequence (PlayerLocation.cs).
-                SeamlessInteriorsMod.ExitInteriorState(matchedInstance, "kapidan cikis", true);
+                SeamlessInteriorsMod.ExitInteriorState(matchedInstance, "exited by the door", true);
 
                 // Ground is resolved and the teleport performed LAST, so the outside
                 // world's ground is the reference.
@@ -480,7 +480,7 @@ namespace SeamlessInteriors
                 if (closestDoor != null && minDistance < 15.0f)
                 {
                     if (SeamlessInteriorsMod.s_DebugBounds)
-                        MelonLogger.Msg($"[DEBUG-DOOR] GIRIS BASARILI - Tiklanan Obj: {door.gameObject.name}, Eslesen Kapi: {closestDoor.DoorName}, Mesafe: {minDistance}");
+                        ModLogger.Info($"[DEBUG-DOOR] ENTRY OK - clicked object: {door.gameObject.name}, matched door: {closestDoor.DoorName}, distance: {minDistance}");
 
                     // The CONFIG coordinates only are carried to the parked room. They were
                     // authored against a clone standing on its shell, so a parked clone has
@@ -531,7 +531,7 @@ namespace SeamlessInteriors
                     {
                         spawnPos.y -= yDelta;
                         if (SeamlessInteriorsMod.s_DebugBounds)
-                            MelonLogger.Msg($"[PORTAL-FIX] Dısarı cıkıs Y ekseni otomatik duzeltildi. Cıkarılan Yükseklik: {yDelta}");
+                            ModLogger.Info($"[PORTAL-FIX] The exit Y axis was corrected automatically. Height removed: {yDelta}");
                     }
                 }
             }
@@ -576,7 +576,7 @@ namespace SeamlessInteriors
                 if (closestDoor != null && minDistance < 15.0f)
                 {
                     if (SeamlessInteriorsMod.s_DebugBounds)
-                        MelonLogger.Msg($"[DEBUG-DOOR] CIKIS BASARILI - Tiklanan Obj: {door.gameObject.name}, Eslesen Kapi: {closestDoor.DoorName}, Mesafe: {minDistance}");
+                        ModLogger.Info($"[DEBUG-DOOR] EXIT OK - clicked object: {door.gameObject.name}, matched door: {closestDoor.DoorName}, distance: {minDistance}");
 
                     return closestDoor.ExitPosition;
                 }
@@ -735,8 +735,7 @@ namespace SeamlessInteriors
             string regionPoint = pick.ResolvedInstanceId == s_LeftThroughInstance ? s_LeftThroughRegionPoint : null;
             if (string.IsNullOrEmpty(regionPoint)) regionPoint = PlayerPrefs.GetString("SI_RegionPoint_" + pick.ResolvedInstanceId, "");
             if (!string.IsNullOrEmpty(regionPoint)) door.m_ExitPointName = regionPoint;
-            MelonLogger.Msg($"[DONUS] '{here}' -> '{target}' kapisi {pick.ExteriorSceneName} bolgesine yonlendirildi, " +
-                            $"varis: {pick.ResolvedInstanceId} / {SeamlessInteriorsMod.s_PendingArrivalPoint}, bolge noktasi {door.m_ExitPointName}");
+            ModLogger.Info($"[RETURN] The door '{here}' -> '{target}' was pointed at region {pick.ExteriorSceneName}, arriving at: {pick.ResolvedInstanceId} / {SeamlessInteriorsMod.s_PendingArrivalPoint}, region point {door.m_ExitPointName}");
             return true;
         }
 
@@ -845,14 +844,14 @@ namespace SeamlessInteriors
         {
             bool dark = true;
             try { CameraFade.FadeOut(DOOR_FADE_OUT_SECONDS, 0f, null); }
-            catch (System.Exception ex) { dark = false; MelonLogger.Warning($"[DOOR-FADE] The fade to black failed, the door is used without it: {ex.Message}"); }
+            catch (System.Exception ex) { dark = false; ModLogger.Warning($"[DOOR-FADE] The fade to black failed, the door is used without it: {ex.Message}"); }
 
             float until = Time.realtimeSinceStartup + DOOR_FADE_OUT_SECONDS;
             while (dark && Time.realtimeSinceStartup < until) yield return null;
 
             s_DoorFadeThrough = true;
             try { if (door != null) door.PerformInteraction(); }
-            catch (System.Exception ex) { MelonLogger.Warning($"[DOOR-FADE] The door failed behind the fade: {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[DOOR-FADE] The door failed behind the fade: {ex.Message}"); }
             finally { s_DoorFadeThrough = false; }
 
             until = Time.realtimeSinceStartup + DOOR_FADE_HOLD_SECONDS;
@@ -861,7 +860,7 @@ namespace SeamlessInteriors
             try { CameraFade.FadeIn(DOOR_FADE_IN_SECONDS, 0f, null); }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[DOOR-FADE] The fade back failed, the screen is cleared at once: {ex.Message}");
+                ModLogger.Warning($"[DOOR-FADE] The fade back failed, the screen is cleared at once: {ex.Message}");
                 try { CameraFade.FadeIn(0f, 0f, null); } catch { }
             }
             s_DoorFadeBusy = false;
@@ -905,12 +904,12 @@ namespace SeamlessInteriors
                     if (!targetInstance.RunCompleted)
                     {
                         if (SeamlessInteriorsMod.s_DebugBounds)
-                            MelonLogger.Msg($"[SUB-LINK-BLOCK] {link.TargetInstanceId} henuz hazir degil.");
+                            ModLogger.Info($"[SUB-LINK-BLOCK] {link.TargetInstanceId} is not ready yet.");
                         return false;
                     }
 
                     if (SeamlessInteriorsMod.s_DebugBounds)
-                        MelonLogger.Msg($"[SUB-LINK] PARENT→CHILD: {instance.Config.ResolvedInstanceId} → {link.TargetInstanceId} (door={door.gameObject.name}, m_SceneToLoad={sceneToLoad})");
+                        ModLogger.Info($"[SUB-LINK] PARENT→CHILD: {instance.Config.ResolvedInstanceId} → {link.TargetInstanceId} (door={door.gameObject.name}, m_SceneToLoad={sceneToLoad})");
 
                     if (DeferDoorForFade(door)) return false;
 
@@ -920,7 +919,7 @@ namespace SeamlessInteriors
 
                     // Same point of no return as the ordinary entry door: the child scene
                     // (a basement, an upper floor) has to be filled before it is shown.
-                    SeamlessInteriorsMod.EnsureHydratedNow(targetInstance, "alt-mekan gecisi");
+                    SeamlessInteriorsMod.EnsureHydratedNow(targetInstance, "sub-space transition");
 
                     // Activate the child and force all of its renderers on.
                     if (targetInstance.MasterInterior != null)
@@ -952,7 +951,7 @@ namespace SeamlessInteriors
                     SeamlessInteriorsMod.ApplyParticleKillers(targetInstance, true);
 
                     SeamlessInteriorsMod.SetAudioOcclusion(true);
-                    SeamlessInteriorsMod.MarkPlayerInside(targetInstance, "alt-mekan gecisi");
+                    SeamlessInteriorsMod.MarkPlayerInside(targetInstance, "sub-space transition");
 
                     return false;
                 }
@@ -983,7 +982,7 @@ namespace SeamlessInteriors
                     if (!isDoorInChild) continue;
 
                     if (SeamlessInteriorsMod.s_DebugBounds)
-                        MelonLogger.Msg($"[SUB-LINK] CHILD→PARENT: {link.TargetInstanceId} → {parentInstance.Config.ResolvedInstanceId} (door={door.gameObject.name}, m_SceneToLoad={sceneToLoad})");
+                        ModLogger.Info($"[SUB-LINK] CHILD→PARENT: {link.TargetInstanceId} → {parentInstance.Config.ResolvedInstanceId} (door={door.gameObject.name}, m_SceneToLoad={sceneToLoad})");
 
                     if (DeferDoorForFade(door)) return false;
 
@@ -994,7 +993,7 @@ namespace SeamlessInteriors
                     // Coming back up: the parent may have been closed long enough that it
                     // was never filled (or was torn down and rebuilt), so make sure of it
                     // before it is shown again.
-                    SeamlessInteriorsMod.EnsureHydratedNow(parentInstance, "alt-mekandan geri donus");
+                    SeamlessInteriorsMod.EnsureHydratedNow(parentInstance, "return from sub-space");
 
                     // Activate the parent and force all of its renderers on.
                     if (parentInstance.MasterInterior != null)
@@ -1028,7 +1027,7 @@ namespace SeamlessInteriors
                     SeamlessInteriorsMod.ApplyParticleKillers(parentInstance, true);
 
                     SeamlessInteriorsMod.SetAudioOcclusion(true);
-                    SeamlessInteriorsMod.MarkPlayerInside(parentInstance, "alt-mekandan geri donus");
+                    SeamlessInteriorsMod.MarkPlayerInside(parentInstance, "return from sub-space");
 
                     return false;
                 }

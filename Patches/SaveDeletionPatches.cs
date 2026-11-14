@@ -24,8 +24,8 @@ namespace SeamlessInteriors
     {
         public static void Postfix(string __0)
         {
-            try { SeamlessInteriorsMod.OnGameDeletedSave(__0, "oyun kayit dosyalarini sildi"); }
-            catch (System.Exception ex) { MelonLogger.Warning($"[KAYIT-SILME] Hata: {ex.Message}"); }
+            try { SeamlessInteriorsMod.OnGameDeletedSave(__0, "the game deleted the save files"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[SAVE-DELETE] Error: {ex.Message}"); }
         }
     }
 
@@ -48,7 +48,7 @@ namespace SeamlessInteriors
             catch (System.Exception ex)
             {
                 if (SeamlessInteriorsMod.s_DebugBounds)
-                    MelonLogger.Msg($"[KAYIT-SILME] Silinen slotun adi okunamadi: {ex.Message}");
+                    ModLogger.Info($"[SAVE-DELETE] The name of the deleted slot could not be read: {ex.Message}");
             }
         }
 
@@ -57,8 +57,8 @@ namespace SeamlessInteriors
             string name = s_DeletedSaveName;
             s_DeletedSaveName = null;
 
-            try { SeamlessInteriorsMod.OnGameDeletedSave(name, "oyuncu kayit slotunu sildi"); }
-            catch (System.Exception ex) { MelonLogger.Warning($"[KAYIT-SILME] Hata: {ex.Message}"); }
+            try { SeamlessInteriorsMod.OnGameDeletedSave(name, "the player deleted the save slot"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[SAVE-DELETE] Error: {ex.Message}"); }
         }
     }
 
@@ -72,8 +72,8 @@ namespace SeamlessInteriors
     {
         public static void Postfix()
         {
-            try { SeamlessInteriorsMod.SweepDeletedSaveData("kayit listesi yenilendi", false); }
-            catch (System.Exception ex) { MelonLogger.Warning($"[KAYIT-SILME] Hata: {ex.Message}"); }
+            try { SeamlessInteriorsMod.SweepDeletedSaveData("save list refreshed", false); }
+            catch (System.Exception ex) { ModLogger.Warning($"[SAVE-DELETE] Error: {ex.Message}"); }
         }
     }
 }

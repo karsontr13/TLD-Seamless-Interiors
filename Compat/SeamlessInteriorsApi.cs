@@ -195,12 +195,12 @@ namespace SeamlessInteriors
 
         internal static void RaisePlayerEnteredInterior(string interiorId)
         {
-            Raise(PlayerEnteredInterior, interiorId, "giris");
+            Raise(PlayerEnteredInterior, interiorId, "entered");
         }
 
         internal static void RaisePlayerExitedInterior(string interiorId)
         {
-            Raise(PlayerExitedInterior, interiorId, "cikis");
+            Raise(PlayerExitedInterior, interiorId, "exited");
         }
 
         private static void Raise(Action<string> handlers, string interiorId, string what)
@@ -216,7 +216,7 @@ namespace SeamlessInteriors
                 catch (Exception ex)
                 {
                     string who = d.Method.DeclaringType != null ? d.Method.DeclaringType.Name + "." + d.Method.Name : d.Method.Name;
-                    MelonLogger.Warning($"[API] {interiorId} {what} olayinin dinleyicisi hata verdi ({who}): {ex}");
+                    ModLogger.Warning($"[API] {interiorId}: a listener to the '{what}' event threw an error ({who}): {ex}");
                 }
             }
         }

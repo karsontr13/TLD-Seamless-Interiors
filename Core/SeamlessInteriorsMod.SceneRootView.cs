@@ -51,7 +51,7 @@ namespace SeamlessInteriors
                 MethodInfo loaded = PropertyAccessor(typeof(SceneManager), "loadedSceneCount", BindingFlags.Static, false);
                 if (loaded != null) s_RootViewHooks.Add(HookWith(hookCtor, loaded, nameof(LoadedSceneCountView)));
 
-                MelonLogger.Msg("[KOK-GORUNUMU] Kuruldu: modlar yuklu sahneleri ve kok nesnelerini vanilla oyundaki gibi goruyor.");
+                ModLogger.Info("[SCENE-ROOT-VIEW] Installed: mods see the loaded scenes and their top-level objects as in the vanilla game.");
             }
             catch (Exception ex)
             {
@@ -62,7 +62,7 @@ namespace SeamlessInteriors
                 }
                 s_RootViewHooks.Clear();
                 s_RootViewFailed = true;
-                MelonLogger.Warning("[KOK-GORUNUMU] Kurulamadi: " + (ex.InnerException ?? ex).Message);
+                ModLogger.Warning($"[SCENE-ROOT-VIEW] Could not be installed: {((ex.InnerException ?? ex).Message)}");
             }
         }
 
@@ -177,14 +177,14 @@ namespace SeamlessInteriors
                 if (!s_ReportedRootView)
                 {
                     s_ReportedRootView = true;
-                    MelonLogger.Msg($"[KOK-GORUNUMU] {caller} yuklu sahneleri taradi; {(RootViewBuilding() ?? "bolge")} goruntusu verildi.");
+                    ModLogger.Info($"[SCENE-ROOT-VIEW] {caller} looked through the loaded scenes and was shown {(RootViewBuilding() ?? "bolge")}, as inside it in the vanilla game.");
                 }
                 return true;
             }
             catch (Exception ex)
             {
                 s_RootViewFailed = true;
-                MelonLogger.Warning("[KOK-GORUNUMU] Kapatildi, modlar gercek sahneleri goruyor: " + ex.Message);
+                ModLogger.Warning($"[SCENE-ROOT-VIEW] Switched off, mods now see the real scenes: {ex.Message}");
                 return false;
             }
         }

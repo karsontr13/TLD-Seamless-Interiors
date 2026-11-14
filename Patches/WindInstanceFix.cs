@@ -31,7 +31,7 @@ namespace SeamlessInteriors
             __instance.m_WindAudioForceStopped = false;
 
             if (SeamlessInteriorsMod.s_DebugBounds)
-                MelonLogger.Msg($"[WIND-FIX-PRE] Wind.Start oncesi ForceStopped=false yapildi, playerInside={playerInside}");
+                ModLogger.Info($"[WIND-FIX-PRE] ForceStopped was set to false before Wind.Start, playerInside={playerInside}");
         }
 
         public static void Postfix(Il2Cpp.Wind __instance)
@@ -71,7 +71,7 @@ namespace SeamlessInteriors
             {
                 // Outdoors the vanilla behaviour is already correct.
                 if (SeamlessInteriorsMod.s_DebugBounds)
-                    MelonLogger.Msg("[WIND-FIX] Oyuncu disarida, wind'e dokunulmadi.");
+                    ModLogger.Info("[WIND-FIX] The player is outside, the wind was left alone.");
                 yield break;
             }
 
@@ -81,8 +81,7 @@ namespace SeamlessInteriors
             SeamlessInteriorsMod.ApplyOutdoorWindForInsideState(true, "wind-start-postfix");
 
             if (SeamlessInteriorsMod.s_DebugBounds)
-                MelonLogger.Msg($"[WIND-FIX] Oyuncu icerde, dis ruzgar sesi ic mekan kuralina gore ayarlandi, id={wind.m_WindLoopAudioInstance}",
-                                $"[WIND-FIX] The player is inside; the outdoor wind loop was set by the indoor rule, id={wind.m_WindLoopAudioInstance}");
+                ModLogger.Info($"[WIND-FIX] The player is inside; the outdoor wind loop was set by the indoor rule, id={wind.m_WindLoopAudioInstance}");
         }
     }
 }

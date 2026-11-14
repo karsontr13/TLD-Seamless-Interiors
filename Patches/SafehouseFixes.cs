@@ -40,7 +40,7 @@ namespace SeamlessInteriors
         public static void Prefix()
         {
             try { SeamlessInteriorsMod.OnStartCustomizing(); }
-            catch (System.Exception ex) { MelonLogger.Warning($"[JUNK] StartCustomizing prefix hatasi: {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[JUNK] StartCustomizing prefix error: {ex.Message}"); }
         }
     }
 
@@ -55,13 +55,13 @@ namespace SeamlessInteriors
         public static void Prefix()
         {
             try { SeamlessInteriorsMod.BeforeGameClearJunk(); }
-            catch (System.Exception ex) { MelonLogger.Warning($"[JUNK] ClearJunk prefix hatasi: {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[JUNK] ClearJunk prefix error: {ex.Message}"); }
         }
 
         public static void Postfix()
         {
             try { SeamlessInteriorsMod.AfterGameClearJunk(); }
-            catch (System.Exception ex) { MelonLogger.Warning($"[JUNK] ClearJunk postfix hatasi: {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[JUNK] ClearJunk postfix error: {ex.Message}"); }
         }
     }
 
@@ -73,13 +73,13 @@ namespace SeamlessInteriors
         public static void Prefix()
         {
             try { SeamlessInteriorsMod.BeforeSceneSave(); }
-            catch (System.Exception ex) { MelonLogger.Warning($"[JUNK] SaveSceneData prefix hatasi: {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[JUNK] SaveSceneData prefix error: {ex.Message}"); }
         }
 
         public static void Postfix()
         {
             try { SeamlessInteriorsMod.AfterSceneSave(); }
-            catch (System.Exception ex) { MelonLogger.Warning($"[JUNK] SaveSceneData postfix hatasi: {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[JUNK] SaveSceneData postfix error: {ex.Message}"); }
         }
     }
 
@@ -91,7 +91,7 @@ namespace SeamlessInteriors
         public static void Postfix(Il2CppSystem.Collections.Generic.List<Renderer> renderers)
         {
             try { SeamlessInteriorsMod.ReapplyInteriorProbes(renderers); }
-            catch (System.Exception ex) { MelonLogger.Warning($"[INTERIOR-PROBES] ApplyPropertyBlockToRenderers postfix: {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[INTERIOR-PROBES] ApplyPropertyBlockToRenderers postfix: {ex.Message}"); }
         }
     }
 
@@ -101,7 +101,7 @@ namespace SeamlessInteriors
         public static void Postfix()
         {
             try { SeamlessInteriorsMod.ReapplyAllInteriorProbes(); }
-            catch (System.Exception ex) { MelonLogger.Warning($"[INTERIOR-PROBES] StartCustomizing postfix: {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[INTERIOR-PROBES] StartCustomizing postfix: {ex.Message}"); }
         }
     }
 
@@ -111,7 +111,7 @@ namespace SeamlessInteriors
         public static void Postfix()
         {
             try { SeamlessInteriorsMod.ReapplyAllInteriorProbes(); }
-            catch (System.Exception ex) { MelonLogger.Warning($"[INTERIOR-PROBES] StopCustomizing postfix: {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[INTERIOR-PROBES] StopCustomizing postfix: {ex.Message}"); }
         }
     }
 
@@ -121,7 +121,7 @@ namespace SeamlessInteriors
         public static void Postfix(Il2CppSystem.Collections.Generic.List<Renderer> renderers)
         {
             try { SeamlessInteriorsMod.ReapplyInteriorProbes(renderers); }
-            catch (System.Exception ex) { MelonLogger.Warning($"[INTERIOR-PROBES] DisableOutlinePropertyBlock postfix: {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[INTERIOR-PROBES] DisableOutlinePropertyBlock postfix: {ex.Message}"); }
         }
     }
 

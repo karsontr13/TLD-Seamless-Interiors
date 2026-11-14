@@ -81,7 +81,7 @@ namespace SeamlessInteriors
                     {
                         instance.ParkedFires.Clear();
                         instance.ParkedFireSecondsLeft.Clear();
-                        MelonLogger.Warning($"[KAPALI-ZAMAN] {instance.Config.ResolvedInstanceId} park halindeyken isitilamadi: {ex.Message}");
+                        ModLogger.Warning($"[CLOSED-TIME] {instance.Config.ResolvedInstanceId}: its fires' heat could not be kept going while the building is parked: {ex.Message}");
                     }
                     continue;
                 }
@@ -127,7 +127,7 @@ namespace SeamlessInteriors
                     instance.ClosedTimeCacheDirty = false;
                     instance.ClosedTimeNextRescan = Time.time + CLOSED_INTERIOR_RESCAN_INTERVAL;
 
-                    MelonLogger.Warning($"[KAPALI-ZAMAN] {instance.Config.ResolvedInstanceId} icin zaman ilerletilemedi: {ex.Message}");
+                    ModLogger.Warning($"[CLOSED-TIME] Time could not be advanced for {instance.Config.ResolvedInstanceId}: {ex.Message}");
                 }
             }
         }
@@ -183,8 +183,7 @@ namespace SeamlessInteriors
 
             if (s_DebugBounds && instance.ParkedFires.Count > 0)
             {
-                MelonLogger.Msg($"[KAPALI-ZAMAN] {instance.Config.ResolvedInstanceId}: park halinde {instance.ParkedFires.Count} " +
-                                $"ates isitmaya devam ediyor.");
+                ModLogger.Info($"[CLOSED-TIME] {instance.Config.ResolvedInstanceId}: {instance.ParkedFires.Count} fires keep heating the building while it is parked.");
             }
         }
 
@@ -249,10 +248,7 @@ namespace SeamlessInteriors
                                   || instance.ClosedLamps.Count > 0 || instance.ClosedTorches.Count > 0
                                   || instance.ClosedFlares.Count > 0 || instance.ClosedEvolveItems.Count > 0))
             {
-                MelonLogger.Msg($"[KAPALI-ZAMAN] {instance.Config.ResolvedInstanceId}: " +
-                                $"{instance.ClosedFires.Count} ates, {instance.ClosedCookingPots.Count} tencere, " +
-                                $"{instance.ClosedLamps.Count} lamba, {instance.ClosedTorches.Count} mesale, " +
-                                $"{instance.ClosedFlares.Count} fisek, {instance.ClosedEvolveItems.Count} kurutma takip ediliyor.");
+                ModLogger.Info($"[CLOSED-TIME] {instance.Config.ResolvedInstanceId}: tracking {instance.ClosedFires.Count} fires, {instance.ClosedCookingPots.Count} cooking pots, {instance.ClosedLamps.Count} lamps, {instance.ClosedTorches.Count} torches, {instance.ClosedFlares.Count} flares and {instance.ClosedEvolveItems.Count} curing items.");
             }
         }
 

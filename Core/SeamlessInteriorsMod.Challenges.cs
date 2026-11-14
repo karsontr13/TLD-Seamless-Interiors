@@ -74,7 +74,7 @@ namespace SeamlessInteriors
             action.m_StockpiledGearDict = new Il2CppSystem.Collections.Generic.Dictionary<string, float>();
             action.AddGearItemsToDict(array);
             parameter.value = (string)serialize.Invoke(null, new object[] { action.m_StockpiledGearDict });
-            ReportChallengeOnce("Whiteout", instance.Config.InteriorSceneBaseName, kept.Count + " esya");
+            ReportChallengeOnce("Whiteout", instance.Config.InteriorSceneBaseName, kept.Count + " items");
         }
 
         // Container contents and water supplies of the building's own containers.
@@ -115,7 +115,7 @@ namespace SeamlessInteriors
                 s_SerializeObject = type.GetMethod("SerializeObject", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(Il2CppSystem.Object) }, null);
                 break;
             }
-            if (s_SerializeObject == null) MelonLogger.Warning("[CHALLENGE] SerializationUtils.SerializeObject bulunamadi; Whiteout sayimi yapilamiyor.");
+            if (s_SerializeObject == null) ModLogger.Warning("[CHALLENGE] SerializationUtils.SerializeObject not found; the Whiteout count cannot be made.");
             return s_SerializeObject;
         }
 
@@ -123,7 +123,7 @@ namespace SeamlessInteriors
         {
             if (s_ReportedChallenge && !s_DebugBounds) return;
             s_ReportedChallenge = true;
-            MelonLogger.Msg($"[CHALLENGE] {challenge}: SI binasi '{scene}' -> {(string.IsNullOrEmpty(result) ? "(listede yok)" : result)}");
+            ModLogger.Info($"[CHALLENGE] {challenge}: SI building '{scene}' -> {(string.IsNullOrEmpty(result) ? "(not listed)" : result)}");
         }
     }
 
@@ -133,7 +133,7 @@ namespace SeamlessInteriors
         private static void Postfix(Action_NomadRequirements __instance, ref string __result)
         {
             try { SeamlessInteriorsMod.NomadSceneKey(__instance, ref __result); }
-            catch (Exception ex) { MelonLogger.Warning("[CHALLENGE] Nomad: " + ex.Message); }
+            catch (Exception ex) { ModLogger.Warning($"[CHALLENGE] Nomad: {ex.Message}"); }
         }
     }
 
@@ -143,7 +143,7 @@ namespace SeamlessInteriors
         private static void Prefix(Action_WhiteoutGearRequirements __instance)
         {
             try { SeamlessInteriorsMod.WhiteoutStockpile(__instance); }
-            catch (Exception ex) { MelonLogger.Warning("[CHALLENGE] Whiteout: " + ex.Message); }
+            catch (Exception ex) { ModLogger.Warning($"[CHALLENGE] Whiteout: {ex.Message}"); }
         }
     }
 }

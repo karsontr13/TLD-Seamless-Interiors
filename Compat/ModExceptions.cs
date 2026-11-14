@@ -13,7 +13,7 @@ namespace SeamlessInteriors
     // Everything else other mods see comes from the vanilla view (SeamlessInteriorsMod.VanillaView.cs).
     internal static class ModExceptions
     {
-        private const string TAG = "[ISTISNA]";
+        private const string TAG = "[MOD-EXCEPTION]";
 
         // Major Miseries shelters the hangar's lower level from the aurora by the player's height in
         // the AFHangar scene; inside the clone that scene's coordinates are the clone's local ones.
@@ -45,7 +45,7 @@ namespace SeamlessInteriors
             if (s_SCPlusMelon == null) return;
 
             s_SCPlusAssembly = s_SCPlusMelon.GetType().Assembly;
-            MelonLogger.Msg($"{TAG} Safehouse Customization+ {s_SCPlusMelon.Info.Version}: bina sobalari ve buyuk esyalar tasinabilir yapilacak.");
+            ModLogger.Info($"[MOD-EXCEPTION] Safehouse Customization+ {s_SCPlusMelon.Info.Version}: stoves and big objects in buildings will be made movable.");
         }
 
         // SC+'s own scene pass, through its public MelonMod callback, so it keeps working when SC+ renames its internals.
@@ -66,7 +66,7 @@ namespace SeamlessInteriors
 
             int made = CountDecorations(roots) - before;
             if (made > 0)
-                MelonLogger.Msg($"{TAG} Safehouse Customization+: '{name}' icinde {made} esya tasinabilir yapildi.");
+                ModLogger.Info($"[MOD-EXCEPTION] Safehouse Customization+: {made} objects in '{name}' were made movable.");
         }
 
         private static int CountDecorations(GameObject[] roots)
@@ -122,7 +122,7 @@ namespace SeamlessInteriors
                 }
 
                 if (hidden + moved > 0)
-                    MelonLogger.Msg($"{TAG} Safehouse Customization+: {instance.Config.ResolvedInstanceId} icinde tasinmis {hidden} esyanin asli kapatildi, {moved} esya yerine konuldu.");
+                    ModLogger.Info($"[MOD-EXCEPTION] Safehouse Customization+: in {instance.Config.ResolvedInstanceId} the originals of {hidden} moved objects were switched off, {moved} objects were put in their place.");
             }
             catch (Exception ex)
             {
@@ -141,7 +141,7 @@ namespace SeamlessInteriors
             {
                 if (!ResolveSCPlusData()) return;
                 if (s_SCPlusSave == null) s_SCPlusSave = s_SCPlusData.GetType().GetMethod("Save", new[] { typeof(string), typeof(string) });
-                if (s_SCPlusSave == null) throw new MissingMemberException("Safehouse Customization+ kayit yazma uyesi bulunamadi.");
+                if (s_SCPlusSave == null) throw new MissingMemberException("Safehouse Customization+ save write member not found.");
 
                 var regions = new HashSet<string>();
                 foreach (var room in rooms) regions.Add(room.Region);
@@ -171,8 +171,7 @@ namespace SeamlessInteriors
                         string key = s_SCPlusTag + "_" + kv.Key;
                         BackUpSCPlusKey(saveName, key);
                         s_SCPlusSave.Invoke(s_SCPlusData, new object[] { "[" + string.Join(",", kv.Value) + "]", key });
-                        MelonLogger.Msg($"[KALDIRMA] Safehouse Customization+: {kv.Value.Count} tasinmis obje '{kv.Key}' sahnesine aktarildi.",
-                                        $"[UNINSTALL] Safehouse Customization+: {kv.Value.Count} moved objects written for '{kv.Key}'.");
+                        ModLogger.Info($"[UNINSTALL] Safehouse Customization+: {kv.Value.Count} moved objects written for '{kv.Key}'.");
                     }
 
                     // Left in the region's list, SC+ would make a copy of each one in the region.
@@ -182,7 +181,7 @@ namespace SeamlessInteriors
             }
             catch (Exception ex)
             {
-                ReportOnce("Safehouse Customization+ aktarimi", ex);
+                ReportOnce("Safehouse Customization+ handover", ex);
             }
         }
 
@@ -195,7 +194,7 @@ namespace SeamlessInteriors
             {
                 if (!ResolveSCPlusData()) return;
                 if (s_SCPlusSave == null) s_SCPlusSave = s_SCPlusData.GetType().GetMethod("Save", new[] { typeof(string), typeof(string) });
-                if (s_SCPlusSave == null) throw new MissingMemberException("Safehouse Customization+ kayit yazma uyesi bulunamadi.");
+                if (s_SCPlusSave == null) throw new MissingMemberException("Safehouse Customization+ save write member not found.");
 
                 var perRegion = new Dictionary<string, List<string>>();
                 foreach (var room in rooms)
@@ -217,8 +216,7 @@ namespace SeamlessInteriors
                     List<string> list;
                     if (!perRegion.TryGetValue(f.Region, out list)) perRegion[f.Region] = list = new List<string>();
                     list.AddRange(back);
-                    MelonLogger.Msg($"[KALDIRMA] Safehouse Customization+: '{room.Value}' sahnesindeki {back.Count} tasinmis obje bolgeye geri alindi.",
-                                    $"[UNINSTALL] Safehouse Customization+: {back.Count} moved objects of '{room.Value}' returned to the region.");
+                    ModLogger.Info($"[UNINSTALL] Safehouse Customization+: {back.Count} moved objects of '{room.Value}' returned to the region.");
                 }
 
                 foreach (var kv in perRegion)
@@ -233,7 +231,7 @@ namespace SeamlessInteriors
             }
             catch (Exception ex)
             {
-                ReportOnce("Safehouse Customization+ geri alma", ex);
+                ReportOnce("Safehouse Customization+ undo", ex);
             }
         }
 
@@ -405,7 +403,7 @@ namespace SeamlessInteriors
             }
             catch (Exception ex)
             {
-                ReportOnce("Safehouse Customization+ gorunum", ex);
+                ReportOnce("Safehouse Customization+ view", ex);
             }
         }
 
@@ -452,7 +450,7 @@ namespace SeamlessInteriors
             s_SCPlusDefinitions = assembly.GetType("SCPlus.CarryableData")?.GetField("carryablePrefabDefinition", statics)?.GetValue(null) as IDictionary;
             MethodInfo load = s_SCPlusData?.GetType().GetMethod("Load", new[] { typeof(string) });
             if (load == null || s_SCPlusTag == null || s_SCPlusSanitize == null || s_SCPlusDefinitions == null)
-                throw new MissingMemberException("Safehouse Customization+ kayit uyeleri bulunamadi (surum degismis olabilir).");
+                throw new MissingMemberException("Safehouse Customization+ save members not found (the version may have changed).");
             s_SCPlusLoad = load;
             return true;
         }
@@ -553,14 +551,14 @@ namespace SeamlessInteriors
             {
                 Type aurora = assembly.GetType("MajorMiseries.Managers.AuroraInfluenceManager");
                 MethodInfo zone = aurora?.GetMethod("IsPlayerInAFHangarShelterZone", BindingFlags.NonPublic | BindingFlags.Static, null, Type.EmptyTypes, null);
-                if (zone == null) throw new MissingMethodException("AuroraInfluenceManager.IsPlayerInAFHangarShelterZone bulunamadi.");
+                if (zone == null) throw new MissingMethodException("AuroraInfluenceManager.IsPlayerInAFHangarShelterZone not found.");
 
                 harmony.Patch(zone, prefix: OwnMethod(nameof(HangarShelterPrefix)));
-                MelonLogger.Msg($"{TAG} Major Miseries: hangarin alt kati bina koordinatiyla olculuyor.");
+                ModLogger.Info("[MOD-EXCEPTION] Major Miseries: whether the player is on the hangar's sheltered lower floor is now judged by their height inside the building.");
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"{TAG} Major Miseries hangar istisnasi kurulamadi: {(ex.InnerException ?? ex).Message}");
+                ModLogger.Warning($"[MOD-EXCEPTION] The special handling for the Major Miseries hangar could not be set up: {(ex.InnerException ?? ex).Message}");
             }
         }
 
@@ -575,18 +573,18 @@ namespace SeamlessInteriors
                 MethodInfo gameplayScene = StaticMethod(assembly, "WeatherOverhaul.Weather.CustomWeatherStageRuntime", "IsGameplayWeatherSceneActive");
                 MethodInfo auroraAuthority = StaticMethod(assembly, "WeatherOverhaul.Weather.VanillaAuroraAuthority", "HasLoadedRegionAuthority");
                 if (capture == null || gameplayScene == null || auroraAuthority == null)
-                    throw new MissingMemberException("Weather Overhaul'un beklenen uyeleri bulunamadi (surum degismis olabilir).");
+                    throw new MissingMemberException("Weather Overhaul's expected members not found (the version may have changed).");
 
                 SeamlessInteriorsMod.EnsureIndoorEnvironmentHook();
                 harmony.Patch(capture, prefix: OwnMethod(nameof(SkyViewEnter)), finalizer: OwnMethod(nameof(SkyViewExit)));
                 harmony.Patch(gameplayScene, prefix: OwnMethod(nameof(RegionViewEnter)), finalizer: OwnMethod(nameof(RegionViewExit)));
                 harmony.Patch(auroraAuthority, prefix: OwnMethod(nameof(RegionViewEnter)), finalizer: OwnMethod(nameof(RegionViewExit)));
                 s_WeatherOverhaul = assembly;
-                MelonLogger.Msg($"{TAG} Weather Overhaul: bina icinde de bolgenin acik havasini goruyor; islanma ve sicaklik icerideki gibi.");
+                ModLogger.Info("[MOD-EXCEPTION] Weather Overhaul: it still sees the region's open sky from inside a building; getting wet and temperature still work as indoors.");
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"{TAG} Weather Overhaul istisnasi kurulamadi: {(ex.InnerException ?? ex).Message}");
+                ModLogger.Warning($"[MOD-EXCEPTION] The special handling for Weather Overhaul could not be set up: {(ex.InnerException ?? ex).Message}");
             }
         }
 
@@ -608,7 +606,7 @@ namespace SeamlessInteriors
                 if (!s_ReportedHangar)
                 {
                     s_ReportedHangar = true;
-                    MelonLogger.Msg($"{TAG} Hangar siginagi bina koordinatiyla olculdu: {(__result ? "alt kat, korunuyor" : "ust kat")} (bir kez yazilir).");
+                    ModLogger.Info($"[MOD-EXCEPTION] Hangar shelter measured in building coordinates: {(__result ? "lower floor, sheltered" : "upper floor")} (logged once).");
                 }
                 return false;
             }
@@ -634,7 +632,7 @@ namespace SeamlessInteriors
             if (!s_ReportedWeather && SeamlessInteriorsMod.PlayerInteriorId != null)
             {
                 s_ReportedWeather = true;
-                MelonLogger.Msg($"{TAG} Weather Overhaul bina icinde bolgenin acik havasini goruyor (bir kez yazilir).");
+                ModLogger.Info("[MOD-EXCEPTION] Weather Overhaul is seeing the region's open sky from inside the building (logged once).");
             }
         }
 
@@ -696,7 +694,7 @@ namespace SeamlessInteriors
         private static void ReportOnce(string where, Exception ex)
         {
             if (!s_ReportedErrors.Add(where)) return;
-            MelonLogger.Warning($"{TAG} {where} istisnasi hata verdi (bir kez yazilir): {ex.Message}");
+            ModLogger.Warning($"[MOD-EXCEPTION] The {where} special handling threw an error (logged once): {ex.Message}");
         }
     }
 }

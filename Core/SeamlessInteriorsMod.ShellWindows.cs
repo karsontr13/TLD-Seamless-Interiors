@@ -100,8 +100,7 @@ namespace SeamlessInteriors
             var all = new WindowSpot[spots.Length + extra.Length];
             System.Array.Copy(spots, all, spots.Length);
             System.Array.Copy(extra, 0, all, spots.Length, extra.Length);
-            MelonLogger.Msg($"[PENCERE-OLCUM] {shellName}: tablodaki ek bina camindan {extra.Length} pencere eklendi, numaralari {spots.Length} ve sonrasi; toplam {all.Length}.",
-                            $"[WINDOW-MEASURE] {shellName}: {extra.Length} window(s) added from the row's extra building glass, numbered from {spots.Length}; {all.Length} in all.");
+            ModLogger.Info($"[WINDOW-MEASURE] {shellName}: {extra.Length} window(s) added from the row's extra building glass, numbered from {spots.Length}; {all.Length} in all.");
             return all;
         }
 
@@ -210,8 +209,7 @@ namespace SeamlessInteriors
 
             if (mesh == null)
             {
-                MelonLogger.Warning($"[PENCERE-OLCUM] {shellName}: okunabilir cam alt-mesh yok (okunamayan: {unreadable}) - bu binaya pencere verilmedi.",
-                                    $"[WINDOW-MEASURE] {shellName}: no readable glass in the building's mesh (unreadable: {unreadable}) - this building gets no window views.");
+                ModLogger.Warning($"[WINDOW-MEASURE] {shellName}: no readable glass in the building's mesh (unreadable: {unreadable}) - this building gets no window views.");
                 return new WindowSpot[0];
             }
 
@@ -324,25 +322,16 @@ namespace SeamlessInteriors
             s_NotRectangularShellWindows[shellName] = notRectangular;
             s_ShellWindowOutlines[shellName] = outlines;
             if (odd.Length > 0)
-                MelonLogger.Msg($"[PENCERE-OLCUM] {shellName}: dikdortgen olmayan pencereler, goruntu camin kendi seklinde: {odd}.",
-                                $"[WINDOW-MEASURE] {shellName}: windows that are not rectangles, their views cut to the glass's own outline (share of their rectangle the outline covers): {odd}.");
+                ModLogger.Info($"[WINDOW-MEASURE] {shellName}: windows that are not rectangles, their views cut to the glass's own outline (share of their rectangle the outline covers): {odd}.");
             int roomWindows = -1;
             try { roomWindows = FindInteriorWindowOpenings(instance).Count; } catch { }
-            string verdict = result.Length == 0 ? "HIC PENCERE BULUNAMADI"
-                           : roomWindows < 0 ? "oda pencereleri sayilamadi"
-                           : roomWindows == result.Length ? "oda ile ayni sayida"
-                           : $"ODA ILE FARKLI (oda {roomWindows})";
-            string line = $"[PENCERE-OLCUM] {shellName}: kabuk meshinden {result.Length} pencere olculdu ({triangles.Length / 3} cam ucgeni, '{meshT.gameObject.name}'), {verdict}.";
-            if (SeamlessInteriorsLog.English)
-            {
-                verdict = result.Length == 0 ? "NO WINDOWS FOUND"
-                        : roomWindows < 0 ? "the room's windows could not be counted"
-                        : roomWindows == result.Length ? "same count as the room"
-                        : $"DIFFERENT FROM THE ROOM (the room has {roomWindows})";
-                line = $"[WINDOW-MEASURE] {shellName}: measured {result.Length} windows from the building's mesh ({triangles.Length / 3} glass triangles, '{meshT.gameObject.name}'), {verdict}.";
-            }
-            if (result.Length == 0 || (roomWindows >= 0 && roomWindows != result.Length)) MelonLogger.Warning(line);
-            else MelonLogger.Msg(line);
+            string verdict = result.Length == 0 ? "NO WINDOWS FOUND"
+                           : roomWindows < 0 ? "the room's windows could not be counted"
+                           : roomWindows == result.Length ? "same count as the room"
+                           : $"DIFFERENT FROM THE ROOM (the room has {roomWindows})";
+            string message = $"[WINDOW-MEASURE] {shellName}: measured {result.Length} windows from the building's mesh ({triangles.Length / 3} glass triangles, '{meshT.gameObject.name}'), {verdict}.";
+            if (result.Length == 0 || (roomWindows >= 0 && roomWindows != result.Length)) ModLogger.Warning(message);
+            else ModLogger.Info(message);
 
             return result;
         }
@@ -456,10 +445,9 @@ namespace SeamlessInteriors
             s_MeasuredShellWindows[shellName] = spots.ToArray();
             int roomWindows = -1;
             try { roomWindows = FindInteriorWindowOpenings(instance).Count; } catch { }
-            string tr = $"[PENCERE-OLCUM] {shellName}: cami cok nesneye yayilmis bina, tabloda adi gecen {owners.Count} nesneden {spots.Count} pencere olculdu ({glassTriangles} cam ucgeni, okunamayan {unreadable}); oda {roomWindows}.";
-            string en = $"[WINDOW-MEASURE] {shellName}: a building with its glass on many objects, measured {spots.Count} windows from the {owners.Count} objects the table names ({glassTriangles} glass triangles, unreadable {unreadable}); the room has {roomWindows}.";
-            if (spots.Count == 0 || (roomWindows >= 0 && roomWindows != spots.Count)) MelonLogger.Warning(tr, en);
-            else MelonLogger.Msg(tr, en);
+            string message = $"[WINDOW-MEASURE] {shellName}: a building with its glass on many objects, measured {spots.Count} windows from the {owners.Count} objects the table names ({glassTriangles} glass triangles, unreadable {unreadable}); the room has {roomWindows}.";
+            if (spots.Count == 0 || (roomWindows >= 0 && roomWindows != spots.Count)) ModLogger.Warning(message);
+            else ModLogger.Info(message);
 
             return spots.ToArray();
         }

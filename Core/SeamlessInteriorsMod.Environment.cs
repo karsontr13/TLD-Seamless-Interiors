@@ -94,7 +94,7 @@ namespace SeamlessInteriors
 
             // After the load window, so the scans are fresh and the variant groups are settled.
             RevalidateExteriorShells();
-            FixPlaceableManagerSerializeInventoryPatch.PruneCloneEntries("yukleme sonu");
+            FixPlaceableManagerSerializeInventoryPatch.PruneCloneEntries("end of load");
             PurgeSavedCopiesOfUnopenedRooms();
             PrewarmWindowCovers();
             DestroyPristineTemplates();
@@ -105,7 +105,7 @@ namespace SeamlessInteriors
                 s_ScreenHeldBlack = false;
                 HideLoadingOverlay();
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[SCREEN-RELEASE] Tum instance'lar hazir, ekran aciliyor.");
+                    ModLogger.Info("[SCREEN-RELEASE] All instances ready, opening the screen.");
 
                 CameraFade.FadeIn(0.5f, 0f, null);
                 MelonCoroutines.Start(FinishPendingArrival());
@@ -116,7 +116,7 @@ namespace SeamlessInteriors
             MelonCoroutines.Start(RestoreWindAudioAfterLoad());
 
             if (s_DebugBounds)
-                MelonLogger.Msg($"[BATCH-ENV] Tum instance'lar icin toplu ortam duzeltmesi tamamlandi.");
+                ModLogger.Info("[BATCH-ENV] Batch environment fix completed for all instances.");
         }
 
         // Loads the three interior scene variants (base / SANDBOX / DLC01) and merges
@@ -145,7 +145,7 @@ namespace SeamlessInteriors
                     UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(instance.MasterInterior, exteriorScene);
 
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[CLONE] {instance.Config.ResolvedInstanceId}: Template '{baseName}' kopyalandı (Instantiate).");
+                    ModLogger.Info($"[CLONE] {instance.Config.ResolvedInstanceId}: template '{baseName}' copied (Instantiate).");
 
                 yield break;
             }
@@ -177,7 +177,7 @@ namespace SeamlessInteriors
 
             // The interior's baked probes, read before anything is moved (dark mode lights items with them).
             try { CaptureInteriorProbes(baseName, s_InteriorMain); }
-            catch (System.Exception ex) { MelonLogger.Warning($"[INTERIOR-PROBES] {baseName}: {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[INTERIOR-PROBES] {baseName}: {ex.Message}"); }
 
             // BOTH MODES merge the interior lightmaps into the outdoor array, keeping the outdoor
             // ones intact; outdoor mode only stops the renderers using them, so F8 can switch live.
@@ -375,7 +375,7 @@ namespace SeamlessInteriors
 
             if (SeamlessInteriorsMod.s_DebugBounds)
             {
-                MelonLogger.Msg($"[AUTO-HIDE] {instance.Config.InteriorSceneBaseName} için {instance.ResolvedExternalHiddenObjects.Count} adet obje gizlenecek.");
+                ModLogger.Info($"[AUTO-HIDE] {instance.ResolvedExternalHiddenObjects.Count} objects will be hidden for {instance.Config.InteriorSceneBaseName}.");
             }
         }
 
@@ -448,7 +448,7 @@ namespace SeamlessInteriors
             foreach (var go in revive)
             {
                 go.SetActive(true);
-                MelonLogger.Msg($"[PLACED-FIX] {instance.Config.ResolvedInstanceId}: '{go.name}' kapali kalmisti, geri acildi.");
+                ModLogger.Info($"[PLACED-FIX] {instance.Config.ResolvedInstanceId}: '{go.name}' had been left switched off; switched back on.");
             }
         }
 
@@ -560,7 +560,7 @@ namespace SeamlessInteriors
             }
 
             if (s_DebugBounds)
-                MelonLogger.Msg($"[DARK-LIGHT] '{container.name}' bosaltildi (silinmedi) — InteriorLightingManager referansi korundu.");
+                ModLogger.Info($"[DARK-LIGHT] '{container.name}' emptied (not deleted) - the InteriorLightingManager reference was preserved.");
         }
 
         private static bool EnableLightingManagerHierarchy(Behaviour manager, Transform masterRoot, SeamlessInteriorInstance record = null)
@@ -605,8 +605,7 @@ namespace SeamlessInteriors
                 {
                     activated++;
                     if (s_DebugBounds)
-                        MelonLogger.Msg($"[DARK-LIGHT] {instance.Config.ResolvedInstanceId}: " +
-                                        $"InteriorLightingManager '{m.gameObject.name}' aktif edildi.");
+                        ModLogger.Info($"[DARK-LIGHT] {instance.Config.ResolvedInstanceId}: InteriorLightingManager '{m.gameObject.name}' activated.");
                 }
             }
 
@@ -617,14 +616,12 @@ namespace SeamlessInteriors
                 {
                     activated++;
                     if (s_DebugBounds)
-                        MelonLogger.Msg($"[DARK-LIGHT] {instance.Config.ResolvedInstanceId}: " +
-                                        $"DarkLightingManager '{m.gameObject.name}' aktif edildi.");
+                        ModLogger.Info($"[DARK-LIGHT] {instance.Config.ResolvedInstanceId}: DarkLightingManager '{m.gameObject.name}' activated.");
                 }
             }
 
             if (s_DebugBounds && activated == 0)
-                MelonLogger.Msg($"[DARK-LIGHT] {instance.Config.ResolvedInstanceId}: " +
-                                $"acilmasi gereken kapali isik yoneticisi bulunamadi (hepsi zaten acikti).");
+                ModLogger.Info($"[DARK-LIGHT] {instance.Config.ResolvedInstanceId}: no disabled lighting manager needed enabling (they were all on already).");
 
             // The managers must be bound to the clone's own ambient object - see
             // BindLightingManagersToOwnAmbient. (It is retried when ownership is taken:
@@ -665,7 +662,7 @@ namespace SeamlessInteriors
             if (instance == null || instance.MasterInterior == null) return false;
 
             try { RefreshDarkLightPositions(instance); }
-            catch (System.Exception ex) { MelonLogger.Warning($"[LIGHT-BIND] {instance.Config.ResolvedInstanceId}: {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[LIGHT-BIND] {instance.Config.ResolvedInstanceId}: {ex.Message}"); }
 
             Transform masterT = instance.MasterInterior.transform;
 
@@ -726,10 +723,7 @@ namespace SeamlessInteriors
 
             if (s_DebugBounds)
             {
-                MelonLogger.Msg($"[LIGHT-BIND] {instance.Config.ResolvedInstanceId}: " +
-                                $"yonetici={managers} (calisan={running}, acilan={reactivated}), " +
-                                $"klon disina bagli={orphanBindings}, yeniden baglanan={rebound}, " +
-                                $"klon ambient objesi={(own != null ? own.gameObject.name : "YOK")}");
+                ModLogger.Info($"[LIGHT-BIND] {instance.Config.ResolvedInstanceId}: managers={managers} (running={running}, reactivated={reactivated}), bound outside the clone={orphanBindings}, rebound={rebound}, clone ambient object={(own != null ? own.gameObject.name : "YOK")}");
             }
 
             return own != null;
@@ -929,8 +923,7 @@ namespace SeamlessInteriors
             }
 
             if (keptForLightingManagers > 0)
-                MelonLogger.Msg($"[LIGHT-KEEP] {instance.Config.ResolvedInstanceId}: silinecekler listesindeki {keptForLightingManagers} obje silinmedi, kapatildi (odanin isik yoneticisi onlari kullaniyor).",
-                                $"[LIGHT-KEEP] {instance.Config.ResolvedInstanceId}: {keptForLightingManagers} objects on the destroy list were switched off instead, because the room's lighting manager uses them.");
+                ModLogger.Info($"[LIGHT-KEEP] {instance.Config.ResolvedInstanceId}: {keptForLightingManagers} objects on the destroy list were switched off instead, because the room's lighting manager uses them.");
 
             // --- SHADER AND REFLECTION FIXES ---
 
@@ -1021,8 +1014,7 @@ namespace SeamlessInteriors
             }
             if (collideOnlyHidden > 0)
             {
-                MelonLogger.Msg($"[CLONE-HIDE] {instance.Config.ResolvedInstanceId}: gorunmesi amaclanmayan {collideOnlyHidden} carpisma yardimcisinin gorunumu kapatildi (ic mekan sahnesinin kamerasi da onlari cizmez).",
-                                $"[CLONE-HIDE] {instance.Config.ResolvedInstanceId}: {collideOnlyHidden} collision helpers that were never meant to be seen were hidden, which is what an interior scene's own camera does with them.");
+                ModLogger.Info($"[CLONE-HIDE] {instance.Config.ResolvedInstanceId}: {collideOnlyHidden} collision helpers that were never meant to be seen were hidden, which is what an interior scene's own camera does with them.");
             }
             // ---------------------------------
 
@@ -1071,14 +1063,14 @@ namespace SeamlessInteriors
                 targetPos = instance.Config.FallbackPosition;
                 targetPos.y += instance.Config.YOffset;
 
-                if (s_DebugBounds) MelonLogger.Msg($"[DEBUG-SHELL] {instance.Config.InteriorSceneBaseName} için Fallback/Exact pozisyon kullanılıyor: {targetPos}");
+                if (s_DebugBounds) ModLogger.Info($"[DEBUG-SHELL] Using the Fallback/Exact position for {instance.Config.InteriorSceneBaseName}: {targetPos}");
             }
             else
             {
                 targetPos = instance.ExteriorShell.transform.position;
                 targetPos.y += instance.Config.YOffset;
 
-                if (s_DebugBounds) MelonLogger.Msg($"[DEBUG-SHELL] {instance.Config.InteriorSceneBaseName} ExteriorShell bulundu. Target: {targetPos}");
+                if (s_DebugBounds) ModLogger.Info($"[DEBUG-SHELL] {instance.Config.InteriorSceneBaseName} ExteriorShell found. Target: {targetPos}");
             }
 
             // Parked buildings stand away from their shell rather than on it. Applied last
@@ -1298,8 +1290,7 @@ namespace SeamlessInteriors
                 }
 
                 if (failed > 0)
-                    MelonLoader.MelonLogger.Warning($"[ELEKTROLIZOR] {instance.Config.ResolvedInstanceId}: {failed} elektrolizor hazirlanamadi, " +
-                                                    $"aurora sistemine kaydedilmedi. Ilk hata: {firstError}");
+                    ModLogger.Warning($"[ELECTROLIZER] {instance.Config.ResolvedInstanceId}: {failed} electrolizers could not be prepared and were not registered with the aurora system. First error: {firstError}");
             }
         }
 
@@ -1327,8 +1318,7 @@ namespace SeamlessInteriors
                         Il2CppInterop.Runtime.Il2CppClassPointerStore<Il2CppTLD.ModularElectrolizer.AuroraModularElectrolizer>.NativeClassPtr,
                         "Initialize", 0);
                     if (s_ElectrolizerInitialize == System.IntPtr.Zero)
-                        MelonLoader.MelonLogger.Warning("[ELEKTROLIZOR] AuroraModularElectrolizer.Initialize bulunamadi; " +
-                                                        "baslatilmamis klon elektrolizorleri aurora sistemine kaydedilmeyecek.");
+                        ModLogger.Warning("[ELECTROLIZER] AuroraModularElectrolizer.Initialize was not found; electrolizers in cloned buildings that were never started will not be registered with the aurora system.");
                 }
 
                 if (s_ElectrolizerInitialize == System.IntPtr.Zero) return;
@@ -1713,7 +1703,7 @@ namespace SeamlessInteriors
             try
             {
                 foreach (var inst in ActiveInteriors.Values)
-                    RevalidateExteriorShell(inst, "yukleme sonu");
+                    RevalidateExteriorShell(inst, "end of load");
             }
             finally
             {
@@ -1772,8 +1762,7 @@ namespace SeamlessInteriors
             {
                 // Burned in this save: no shell, as if it had never matched. Undo the mod's hiding of the old one.
                 if (!old.activeSelf) old.SetActive(true);
-                MelonLogger.Msg($"[SHELL-MATCH] {instance.Config.ResolvedInstanceId}: shell kapali varyant grubundaydi " +
-                                $"('{old.transform.parent.name}'), bu kayitta bina yok - shell birakildi ({reason}).");
+                ModLogger.Info($"[SHELL-MATCH] {instance.Config.ResolvedInstanceId}: the shell was in a switched-off variant group ('{old.transform.parent.name}'), this save has no building there - the shell was let go ({reason}).");
                 return true;
             }
 
@@ -1798,8 +1787,7 @@ namespace SeamlessInteriors
             }
             SyncExternalHiddenObjects();
 
-            MelonLogger.Msg($"[SHELL-MATCH] {instance.Config.ResolvedInstanceId}: shell kapali varyant grubundaydi " +
-                            $"('{old.transform.parent.name}'), '{found.transform.parent.name}' ile degistirildi ({reason}).");
+            ModLogger.Info($"[SHELL-MATCH] {instance.Config.ResolvedInstanceId}: the shell was in a switched-off variant group ('{old.transform.parent.name}'), replaced with the one in '{found.transform.parent.name}' ({reason}).");
             return true;
         }
 
@@ -1808,7 +1796,7 @@ namespace SeamlessInteriors
         {
             if (instance == null || !IsShellInDisabledVariant(instance.ExteriorShell)) return;
             SceneObjectIndex.Invalidate();
-            try { RevalidateExteriorShell(instance, "kapidan giris"); }
+            try { RevalidateExteriorShell(instance, "entered by the door"); }
             finally { SceneObjectIndex.Invalidate(); }
         }
 
@@ -1906,9 +1894,9 @@ namespace SeamlessInteriors
             }
 
             if (s_DebugBounds && best != null)
-                MelonLogger.Msg($"[SHELL-MATCH] '{shellPrefabName}' -> '{best.name}' pos={best.transform.position} dist={bestDist:F1} (fallback={fallbackPosition})");
+                ModLogger.Info($"[SHELL-MATCH] '{shellPrefabName}' -> '{best.name}' pos={best.transform.position} dist={bestDist:F1} (fallback={fallbackPosition})");
             else if (s_DebugBounds)
-                MelonLogger.Msg($"[SHELL-MATCH] '{shellPrefabName}': {SHELL_MATCH_MAX_DISTANCE}m icinde aktif shell yok (fallback={fallbackPosition}) - bu kayitta bina yok/yanmis olabilir.");
+                ModLogger.Info($"[SHELL-MATCH] '{shellPrefabName}': no active shell within {SHELL_MATCH_MAX_DISTANCE}m (fallback={fallbackPosition}) - this save may have no building there, or it burned down.");
 
             return best;
         }

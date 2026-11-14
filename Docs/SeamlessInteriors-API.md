@@ -187,7 +187,7 @@ run again.
 - Spawns from the first-fill hook are building content and are saved with the building.
 - Supported patch parameters: `__instance`, the original's parameters by name or `__0`…, `__state`,
   `__runOriginal`, `__originalMethod`, `__args`, `__result`. A patch asking for anything else is skipped
-  (log: `[BINA-YUKLEME]`).
+  (log: `[BUILDING-LOAD]`).
 - `OnSceneWasLoaded` / `OnSceneWasInitialized` are **not** replayed: many mods treat them as a full scene
   change, and the region never unloads.
 
@@ -323,13 +323,13 @@ MelonLoader log with SI's verbose logging on (F7).
 |---|---|
 | `[SAHNE-GORUNUMU]` | The scene view: which interior scene mods are being shown. |
 | `[KOK-GORUNUMU]` | The loaded scenes and root objects mods are being shown. |
-| `[NESNE-GORUNUMU]` | A `FindObjectsOfType` search a mod made, and how much of it was shown. |
-| `[BINA-YUKLEME]` | A building's interior loaded or unloaded for mods; which patches ran, what they created. |
+| `[OBJECT-VIEW]` | A `FindObjectsOfType` search a mod made, and how much of it was shown. |
+| `[BUILDING-LOAD]` | A building's interior loaded or unloaded for mods; which patches ran, what they created. |
 | `[DUNYA-GORUNUMU]` | The fire lists mods are being shown. |
 | `[SAHNE-KALKANI]` | A clone template scene load that was kept away from other mods. |
-| `[KAYIT-ADI]` | A mod handed an interior scene name back to the game; the region's name was written. |
+| `[SAVE-NAME]` | A mod handed an interior scene name back to the game; the region's name was written. |
 | `[MOD-GECIS]` | A mod loaded a scene while the player was inside a building. |
-| `[VANILLA-ALAN]` | The player entered / left the game's own indoor space of a building. |
+| `[VANILLA-SPACE]` | The player entered / left the game's own indoor space of a building. |
 | `[KONUM]` | Player entered / left a building (verbose logging). |
 | `[KAPISIZ-CIKIS]` | Player left a building without a door; SI closed it. |
 | `[API]` | An event handler of another mod threw. |

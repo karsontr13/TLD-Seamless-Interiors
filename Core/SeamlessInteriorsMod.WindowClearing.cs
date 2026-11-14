@@ -165,8 +165,7 @@ namespace SeamlessInteriors
                 // Retire on the first failure rather than throw every frame; the windows keep working.
                 s_CleanTargetsFailed = true;
                 try { DestroyCleanTargets(); } catch { }
-                MelonLogger.Warning($"[PENCERE-TEMIZLE] Kapatildi: {ex.Message}",
-                                    $"[WINDOW-CLEAN] Turned off after an error: {ex.Message}");
+                ModLogger.Warning($"[WINDOW-CLEAN] Turned off after an error: {ex.Message}");
             }
         }
 
@@ -318,8 +317,7 @@ namespace SeamlessInteriors
             }
 
             if (s_DebugBounds)
-                MelonLogger.Msg($"[PENCERE-TEMIZLE] {s_CleanTargetsKey}: {s_CleanTargets.Count} hedef.",
-                                $"[WINDOW-CLEAN] {s_CleanTargetsKey}: {s_CleanTargets.Count} clean-window targets.");
+                ModLogger.Info($"[WINDOW-CLEAN] {s_CleanTargetsKey}: {s_CleanTargets.Count} clean-window targets.");
         }
 
         // The farmhouse's collider runs flat over its windows 10 cm out from the glass, and the target behind
@@ -451,8 +449,7 @@ namespace SeamlessInteriors
             catch (System.Exception ex)
             {
                 // The hold works without its sound.
-                MelonLogger.Warning($"[PENCERE-TEMIZLE] Ses calinamadi: {ex.Message}",
-                                    $"[WINDOW-CLEAN] The cleaning sound could not play: {ex.Message}");
+                ModLogger.Warning($"[WINDOW-CLEAN] The cleaning sound could not play: {ex.Message}");
             }
         }
 
@@ -520,13 +517,11 @@ namespace SeamlessInteriors
                     s_LightingModeMessageTimer = 2.5f;
                 }
 
-                MelonLogger.Msg($"[PENCERE-TEMIZLE] {id}: {(target.Inside ? "oda" : "bina")} penceresi {target.Index} elle temizlendi.",
-                                $"[WINDOW-CLEAN] {id}: {(target.Inside ? "room" : "building")} window {target.Index} cleaned by hand.");
+                ModLogger.Info($"[WINDOW-CLEAN] {id}: {(target.Inside ? "room" : "building")} window {target.Index} cleaned by hand.");
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[PENCERE-TEMIZLE] Temizlenemedi: {ex.Message}",
-                                    $"[WINDOW-CLEAN] The window could not be cleaned: {ex.Message}");
+                ModLogger.Warning($"[WINDOW-CLEAN] The window could not be cleaned: {ex.Message}");
             }
         }
 

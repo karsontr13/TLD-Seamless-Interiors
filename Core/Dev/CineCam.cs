@@ -211,7 +211,7 @@ namespace SeamlessInteriors
             s_RecTex = null;
             LastRecordDir = s_RecDir;
             s_Hold = Keys[Keys.Count - 1];
-            MelonLogger.Msg("[CINECAM] Recorded " + RecordedFrames + " frames to " + s_RecDir);
+            ModLogger.Info($"[CINECAM] Recorded {RecordedFrames} frames to {s_RecDir}");
         }
 
         public static void Stop()
@@ -256,7 +256,7 @@ namespace SeamlessInteriors
                     s_Subtitles.Enable(false);
                 }
             }
-            catch (Exception e) { MelonLogger.Warning("[CINECAM] Breath/subtitle hide failed: " + e.Message); }
+            catch (Exception e) { ModLogger.Warning($"[CINECAM] Breath/subtitle hide failed: {e.Message}"); }
         }
 
         private static int s_PoseFrame = -1;
@@ -463,16 +463,16 @@ namespace SeamlessInteriors
                     s_SetHud.Invoke(null, new[] { Enum.Parse(enumType, n) });
                     return before;
                 }
-                MelonLogger.Warning("[CINECAM] HUD modes: " + string.Join(", ", Enum.GetNames(enumType)));
+                ModLogger.Warning($"[CINECAM] HUD modes: {string.Join(", ", Enum.GetNames(enumType))}");
             }
-            catch (Exception e) { MelonLogger.Warning("[CINECAM] HUD hide failed: " + e.Message); }
+            catch (Exception e) { ModLogger.Warning($"[CINECAM] HUD hide failed: {e.Message}"); }
             return null;
         }
 
         private static void SetHudMode(object mode)
         {
             try { if (ResolveHud()) s_SetHud.Invoke(null, new[] { mode }); }
-            catch (Exception e) { MelonLogger.Warning("[CINECAM] HUD restore failed: " + e.Message); }
+            catch (Exception e) { ModLogger.Warning($"[CINECAM] HUD restore failed: {e.Message}"); }
         }
     }
 
@@ -489,7 +489,7 @@ namespace SeamlessInteriors
             catch (Exception e)
             {
                 s_Failed = true;
-                MelonLogger.Error("[CINECAM] Pre-portal pose threw and stopped for this session: " + e);
+                ModLogger.Error($"[CINECAM] Pre-portal pose threw and stopped for this session: {e}");
             }
         }
     }
@@ -509,7 +509,7 @@ namespace SeamlessInteriors
         private static void Prefix()
         {
             try { CineCam.Apply(); }
-            catch (Exception e) { MelonLogger.Error("[CINECAM] Pre-snow pose threw: " + e.Message); }
+            catch (Exception e) { ModLogger.Error($"[CINECAM] Pre-snow pose threw: {e.Message}"); }
         }
     }
 
@@ -520,7 +520,7 @@ namespace SeamlessInteriors
         private static void Prefix()
         {
             try { CineCam.Apply(); }
-            catch (Exception e) { MelonLogger.Error("[CINECAM] Pre-update pose threw: " + e.Message); }
+            catch (Exception e) { ModLogger.Error($"[CINECAM] Pre-update pose threw: {e.Message}"); }
         }
     }
 
@@ -538,7 +538,7 @@ namespace SeamlessInteriors
             catch (Exception e)
             {
                 s_Failed = true;
-                MelonLogger.Error("[CINECAM] Threw and stopped for this session: " + e);
+                ModLogger.Error($"[CINECAM] Threw and stopped for this session: {e}");
             }
         }
     }

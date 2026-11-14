@@ -994,12 +994,10 @@ namespace SeamlessInteriors
                     if (m == null || m.name.IndexOf("Snow", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
                     if (IsBuildingSurfaceSnow(m))
                     {
-                        MelonLogger.Msg($"[WINDOW] {renderer.gameObject.name}: '{m.name}' bina yuzeyi, cerceve kari degil; gizlenmedi.",
-                                        $"[WINDOW] {renderer.gameObject.name}: '{m.name}' is a building surface, not frame snow; left drawn.");
+                        ModLogger.Info($"[WINDOW] {renderer.gameObject.name}: '{m.name}' is a building surface, not frame snow; left drawn.");
                         continue;
                     }
-                    MelonLogger.Msg($"[WINDOW] {renderer.gameObject.name}: '{m.name}' cerceve kari olarak gizlendi.",
-                                    $"[WINDOW] {renderer.gameObject.name}: '{m.name}' hidden as snow modelled into the frame.");
+                    ModLogger.Info($"[WINDOW] {renderer.gameObject.name}: '{m.name}' hidden as snow modelled into the frame.");
                     if (s_FrameSnowHiddenMaterial == null)
                     {
                         Shader shader = Shader.Find(OUTSIDE_IN_FROST_SHADER);
@@ -1370,7 +1368,7 @@ namespace SeamlessInteriors
                     if (layer.Error != null) throw new System.Exception(layer.Error);
                     layer.Shown = true;
                     UpdateCoverLayer(i, true);
-                    MelonLogger.Msg($"[PENCERE-ORTU] Pencere {i} hazir: {layer.PrepareMs} ms (arka planda)", $"[WINDOW-COVER] Window {i} prepared in {layer.PrepareMs} ms (background)");
+                    ModLogger.Info($"[WINDOW-COVER] Window {i} prepared in {layer.PrepareMs} ms (background)");
                     return;
                 }
 
@@ -1398,7 +1396,7 @@ namespace SeamlessInteriors
             {
                 s_CoverFailedIn = s_WindowPortalInstanceId ?? "";
                 try { TeardownWindowCoverLayers(); } catch { }
-                MelonLogger.Warning($"[PENCERE-ORTU] Kapatildi: {ex.Message}", $"[WINDOW-COVER] Turned off after an error: {ex.Message}");
+                ModLogger.Warning($"[WINDOW-COVER] Turned off after an error: {ex.Message}");
             }
         }
 
@@ -1525,7 +1523,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[WINDOW-COVER] prewarm: {ex.Message}");
+                ModLogger.Warning($"[WINDOW-COVER] prewarm: {ex.Message}");
             }
         }
     }

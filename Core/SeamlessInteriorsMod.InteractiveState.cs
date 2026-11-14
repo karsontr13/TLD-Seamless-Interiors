@@ -86,7 +86,7 @@ namespace SeamlessInteriors
                 catch (System.Exception ex)
                 {
                     if (s_DebugBounds)
-                        MelonLogger.Warning($"[STATE-SAVE] Serialize hatasi: {typeTag} '{c.gameObject.name}' - {ex.Message}");
+                        ModLogger.Warning($"[STATE-SAVE] Serialize error: {typeTag} '{c.gameObject.name}' - {ex.Message}");
                     continue;
                 }
 
@@ -101,7 +101,7 @@ namespace SeamlessInteriors
                 if (!usedKeys.Add(uniqueKey))
                 {
                     if (s_DebugBounds)
-                        MelonLogger.Warning($"[STATE-SAVE] ATLANDI (belirsiz kimlik): {uniqueKey}");
+                        ModLogger.Warning($"[STATE-SAVE] SKIPPED (ambiguous identity): {uniqueKey}");
                     continue;
                 }
 
@@ -307,7 +307,7 @@ namespace SeamlessInteriors
             JsonWriteCache.Write(path, json);
 
             if (s_DebugBounds)
-                MelonLogger.Msg($"[STATE-SAVE] {instance.Config.ResolvedInstanceId}: BreakDown={nBreak} Harvestable={nHarv} Smashable={nSmash} OpenClose={nOpen} Lock={nLock} (toplam {entries.Count})");
+                ModLogger.Info($"[STATE-SAVE] {instance.Config.ResolvedInstanceId}: BreakDown={nBreak} Harvestable={nHarv} Smashable={nSmash} OpenClose={nOpen} Lock={nLock} ({entries.Count} total)");
         }
 
         public static void RestoreInteractiveState(SeamlessInteriorInstance instance)
@@ -318,7 +318,7 @@ namespace SeamlessInteriors
             if (path == null || !SaveFiles.Exists(path))
             {
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[STATE-LOAD] {instance.Config.ResolvedInstanceId} durum dosyasi yok, atlaniyor.");
+                    ModLogger.Info($"[STATE-LOAD] {instance.Config.ResolvedInstanceId} has no state file, skipping.");
                 return;
             }
 
@@ -326,7 +326,7 @@ namespace SeamlessInteriors
             if (keyToData.Count == 0)
             {
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[STATE-LOAD] {instance.Config.ResolvedInstanceId}: dosyada durum verisi yok.");
+                    ModLogger.Info($"[STATE-LOAD] {instance.Config.ResolvedInstanceId}: no state data in the file.");
                 return;
             }
 
@@ -341,7 +341,7 @@ namespace SeamlessInteriors
             restored += ApplyStates<Il2Cpp.BrokenDecorationInteraction>(instance, TAG_BROKENDECO, keyToData, usedKeys, ref missed);
             restored += ApplyStates<Il2Cpp.WaterSource>(instance, TAG_WATERSOURCE, keyToData, usedKeys, ref missed);
 
-            MelonLogger.Msg($"[STATE-LOAD] {instance.Config.ResolvedInstanceId}: {restored}/{keyToData.Count} durum geri yuklendi ({missed} eslesmedi).");
+            ModLogger.Info($"[STATE-LOAD] {instance.Config.ResolvedInstanceId}: {restored}/{keyToData.Count} states restored ({missed} did not match).");
         }
 
         private static int ApplyStates<T>(SeamlessInteriorInstance instance, string typeTag,
@@ -369,7 +369,7 @@ namespace SeamlessInteriors
                 if (!usedKeys.Add(uniqueKey))
                 {
                     if (s_DebugBounds)
-                        MelonLogger.Warning($"[STATE-LOAD] ATLANDI (belirsiz kimlik): {uniqueKey}");
+                        ModLogger.Warning($"[STATE-LOAD] SKIPPED (ambiguous identity): {uniqueKey}");
                     continue;
                 }
 
@@ -377,7 +377,7 @@ namespace SeamlessInteriors
                 {
                     missed++;
                     if (s_DebugBounds)
-                        MelonLogger.Msg($"[STATE-LOAD] ESLESME YOK: {uniqueKey}");
+                        ModLogger.Info($"[STATE-LOAD] NO MATCH: {uniqueKey}");
                     continue;
                 }
 
@@ -389,7 +389,7 @@ namespace SeamlessInteriors
                 catch (System.Exception ex)
                 {
                     if (s_DebugBounds)
-                        MelonLogger.Warning($"[STATE-LOAD] Deserialize hatasi: {uniqueKey} - {ex.Message}");
+                        ModLogger.Warning($"[STATE-LOAD] Deserialize error: {uniqueKey} - {ex.Message}");
                 }
             }
 

@@ -41,7 +41,7 @@ namespace SeamlessInteriors
                 try { Il2CppTLD.PDID.PdidTable.RuntimeAddOrReplace(og, guid); }
                 catch (System.Exception ex)
                 {
-                    MelonLogger.Warning($"[STABLE-GUID] {instance.Config.ResolvedInstanceId}: '{p.gameObject.name}' kimligi degistirilemedi: {ex.Message}");
+                    ModLogger.Warning($"[STABLE-GUID] {instance.Config.ResolvedInstanceId}: could not change the guid of '{p.gameObject.name}': {ex.Message}");
                     continue;
                 }
                 p.m_Guid = guid;
@@ -49,11 +49,11 @@ namespace SeamlessInteriors
                 changed++;
 
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[STABLE-GUID] {instance.Config.ResolvedInstanceId}: '{p.gameObject.name}' {old} -> {guid}");
+                    ModLogger.Info($"[STABLE-GUID] {instance.Config.ResolvedInstanceId}: '{p.gameObject.name}' {old} -> {guid}");
             }
 
             if (changed > 0)
-                MelonLogger.Msg($"[STABLE-GUID] {instance.Config.ResolvedInstanceId}: calisirken verilmis {changed} kimlik sabit kimlikle degistirildi.");
+                ModLogger.Info($"[STABLE-GUID] {instance.Config.ResolvedInstanceId}: {changed} guids handed out at runtime were replaced with stable ones.");
             return changed;
         }
 

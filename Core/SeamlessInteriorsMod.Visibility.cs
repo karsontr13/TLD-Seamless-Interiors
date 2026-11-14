@@ -13,7 +13,7 @@ namespace SeamlessInteriors
         private void InitializeVisibilityAndWatchdog(SeamlessInteriorInstance instance)
         {
             try { ReviveHiddenPlacedDecorations(instance); }
-            catch (System.Exception ex) { MelonLogger.Warning($"[PLACED-FIX] {instance.Config.ResolvedInstanceId}: {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[PLACED-FIX] {instance.Config.ResolvedInstanceId}: {ex.Message}"); }
 
             // Prefer the real player position; fall back to the transform-less path
             // when the player has not been placed in the world yet.
@@ -200,7 +200,7 @@ namespace SeamlessInteriors
                 // The player is about to be looking at the inside of this building, so
                 // its contents cannot wait for the prefetch queue. Normally a no-op:
                 // entering through a door already forced it (see PortalPatches).
-                EnsureHydratedNow(instance, "gorunurluk senkronu: oyuncu iceride");
+                EnsureHydratedNow(instance, "visibility sync: player inside");
 
                 instance.MasterInterior.SetActive(true);
                 if (instance.ExteriorShell != null) instance.ExteriorShell.SetActive(false);
@@ -476,7 +476,7 @@ namespace SeamlessInteriors
                             {
                                 // Takes the player's inside state along only when the player is
                                 // recorded in THIS building (see ExitInteriorState).
-                                ExitInteriorState(instance, "watchdog: bina cok uzakta", false);
+                                ExitInteriorState(instance, "watchdog: building too far away", false);
                             }
                         }
                         else if (dist > WATCHDOG_NEAR_DISTANCE)
@@ -524,8 +524,7 @@ namespace SeamlessInteriors
                                         // Something did break: go back to the shortest interval.
                                         interactivityRepairInterval = INTERACTIVITY_REPAIR_INTERVAL;
                                         quietRepairs = 0;
-                                        MelonLogger.Msg($"[ETKILESIM-ONARIM] {instance.Config.ResolvedInstanceId}: " +
-                                                        $"{fixedColliders} kapali esya collider'i geri acildi.");
+                                        ModLogger.Info($"[INTERACTION-REPAIR] {instance.Config.ResolvedInstanceId}: {fixedColliders} disabled item colliders were re-enabled.");
                                     }
                                     else
                                     {
@@ -557,9 +556,9 @@ namespace SeamlessInteriors
                                         && !OutsideInHoldsCloneOpen(instance))
                                     {
                                         outsideConfirmations = 0;
-                                        MelonLogger.Msg($"[WATCHDOG] {instance.Config.ResolvedInstanceId}: oyuncu disarida ama klon sahne acik kalmis, kapatiliyor.");
+                                        ModLogger.Info($"[WATCHDOG] {instance.Config.ResolvedInstanceId}: the player is outside but the clone scene was left open, closing it.");
 
-                                        ExitInteriorState(instance, "watchdog: oyuncu disarida", false);
+                                        ExitInteriorState(instance, "watchdog: player outside", false);
                                     }
                                 }
                             }
@@ -725,7 +724,7 @@ namespace SeamlessInteriors
                 s_QuietStraySweeps = 0;
 
                 if (adopted > 0)
-                    MelonLogger.Msg($"[STRAY-SWEEP] {adopted} sahipsiz obje klon sahnelere alindi ve gizlendi.");
+                    ModLogger.Info($"[STRAY-SWEEP] {adopted} objects that belonged to no building were moved into the clone scenes and hidden.");
             }
             else if (++s_QuietStraySweeps >= STRAY_SWEEP_QUIET_LIMIT)
             {
@@ -795,7 +794,7 @@ namespace SeamlessInteriors
             RepairSpawnedPlaceables(instance);
 
             if (s_DebugBounds)
-                MelonLogger.Msg($"[SAVE-LOAD-FIX] {instance.Config.InteriorSceneBaseName} isInside={isInside} | pos={playerT.position}");
+                ModLogger.Info($"[SAVE-LOAD-FIX] {instance.Config.InteriorSceneBaseName} isInside={isInside} | pos={playerT.position}");
 
             // Shell and interior must be exact opposites of each other.
             // ...unless the building is PARKED, where the shell stays on with the player inside so the
@@ -809,7 +808,7 @@ namespace SeamlessInteriors
             if (shellActiveWrong || interiorActiveWrong)
             {
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[SAVE-LOAD-FIX] {instance.Config.InteriorSceneBaseName} Yanlis gorunum tespit edildi, duzeltiliyor.");
+                    ModLogger.Info($"[SAVE-LOAD-FIX] {instance.Config.InteriorSceneBaseName} wrong visibility detected, correcting.");
                 ApplyInitialSyncState(instance, playerT.position);
             }
 
@@ -836,7 +835,7 @@ namespace SeamlessInteriors
                     GameManager.GetPlayerManagerComponent().TeleportPlayer(restoredWorldPos, restoredWorldRot);
 
                     if (s_DebugBounds)
-                        MelonLogger.Msg($"[SAVE-LOAD-FIX] Kaydedilmis local pozisyon ile duzeltildi: {restoredWorldPos} (yukari: {heightDiff:F2}m)");
+                        ModLogger.Info($"[SAVE-LOAD-FIX] Corrected using the saved local position: {restoredWorldPos} (up: {heightDiff:F2}m)");
                 }
                 else
                 {
@@ -848,7 +847,7 @@ namespace SeamlessInteriors
                     {
                         playerT.position = correctedPos;
                         if (s_DebugBounds)
-                            MelonLogger.Msg($"[SAVE-LOAD-FIX] Oyuncu Y duzeltildi (raycast fallback): {playerT.position} (yukari: {heightDiff:F2}m)");
+                            ModLogger.Info($"[SAVE-LOAD-FIX] Player Y corrected (raycast fallback): {playerT.position} (up: {heightDiff:F2}m)");
                     }
                 }
             }

@@ -64,8 +64,7 @@ namespace SeamlessInteriors
             s_RoomShadowHooked = true;
 
             if (s_DebugBounds)
-                MelonLogger.Msg($"[PARK-GOLGE] {instance.Config.ResolvedInstanceId}: odanin {s_RoomShadowCasters.Count} golge dusuren nesnesi ve {s_RoomShadowStandIns.Count} golge vekili pencere kameralari cizerken susturulacak.",
-                                $"[ROOM-SHADOW] {instance.Config.ResolvedInstanceId}: the room's {s_RoomShadowCasters.Count} shadow-casting objects and {s_RoomShadowStandIns.Count} shadow-only stand-ins are silenced while a window camera draws, so the parked room's shadow does not show on the ground outside.");
+                ModLogger.Info($"[ROOM-SHADOW] {instance.Config.ResolvedInstanceId}: the room's {s_RoomShadowCasters.Count} shadow-casting objects and {s_RoomShadowStandIns.Count} shadow-only stand-ins are silenced while a window camera draws, so the parked room's shadow does not show on the ground outside.");
         }
 
         private static void EndHidingParkedRoomShadow()
@@ -150,7 +149,7 @@ namespace SeamlessInteriors
             try { s_SetShadowCastingNative = Il2CppInterop.Runtime.IL2CPP.ResolveICall<RendererIntSetter>("UnityEngine.Renderer::set_shadowCastingMode"); } catch { s_SetShadowCastingNative = null; }
             try { s_SetRendererEnabledNative = Il2CppInterop.Runtime.IL2CPP.ResolveICall<RendererBoolSetter>("UnityEngine.Renderer::set_enabled"); } catch { s_SetRendererEnabledNative = null; }
             if (s_DebugBounds)
-                MelonLogger.Msg($"[ROOM-SHADOW] Direct engine switches: shadow casting {(s_SetShadowCastingNative != null ? "found" : "not found, setter used")}, renderer on/off {(s_SetRendererEnabledNative != null ? "found" : "not found, setter used")}.");
+                ModLogger.Info($"[ROOM-SHADOW] Direct engine switches: shadow casting {(s_SetShadowCastingNative != null ? "found" : "not found, setter used")}, renderer on/off {(s_SetRendererEnabledNative != null ? "found" : "not found, setter used")}.");
         }
 
         // A Unity object's "!= null" is a call into the game too, and left about 30 bytes of garbage each:
@@ -197,7 +196,7 @@ namespace SeamlessInteriors
             if (s_RoomShadowFaulted) return;
             s_RoomShadowFaulted = true;
             try { EndHidingParkedRoomShadow(); } catch { }
-            MelonLogger.Warning("[ROOM-SHADOW] Hiding the parked room's shadow failed and is switched off until the game is restarted: " + e.Message);
+            ModLogger.Warning($"[ROOM-SHADOW] Hiding the parked room's shadow failed and is switched off until the game is restarted: {e.Message}");
         }
     }
 }

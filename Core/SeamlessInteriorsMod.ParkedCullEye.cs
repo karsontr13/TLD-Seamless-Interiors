@@ -145,8 +145,7 @@ namespace SeamlessInteriors
                 s_ParkedCullEyeCamera.ResetCullingMatrix();
 
                 if (s_PrefVerboseLogging != null && s_PrefVerboseLogging.Value)
-                    MelonLogger.Msg($"[PARK-GOZ] Agac ve kaya ayiklamasi icin yer seviyesinde vekil goz kuruldu, park mesafesi {s_ParkedCullEyeOffset.magnitude:F0} m.",
-                                    $"[PARK-EYE] Player is inside a room kept {s_ParkedCullEyeOffset.magnitude:F0} m above its building: a stand-in viewpoint was set up at ground level so trees and rocks show correctly in the view out of the windows.");
+                    ModLogger.Info($"[PARK-EYE] Player is inside a room kept {s_ParkedCullEyeOffset.magnitude:F0} m above its building: a stand-in viewpoint was set up at ground level so trees and rocks show correctly in the view out of the windows.");
             }
 
             SyncParkedCullEye(main);
@@ -230,8 +229,7 @@ namespace SeamlessInteriors
                 }
                 catch (System.Exception e)
                 {
-                    MelonLogger.Warning($"[PARK-GOZ] Bir ornegin kamerasi geri yuklenemedi: {e.Message}",
-                                        $"[PARK-EYE] One object's camera could not be restored: {e.Message}");
+                    ModLogger.Warning($"[PARK-EYE] One object's camera could not be restored: {e.Message}");
                 }
             }
 
@@ -243,8 +241,7 @@ namespace SeamlessInteriors
             s_ParkedCullEyeObject = null;
 
             if (eye != null && s_PrefVerboseLogging != null && s_PrefVerboseLogging.Value)
-                MelonLogger.Msg("[PARK-GOZ] Vekil goz kaldirildi, ayiklama yeniden oyuncunun kamerasindan.",
-                                "[PARK-EYE] Stand-in viewpoint removed; the game decides what to draw from the player's own camera again.");
+                ModLogger.Info("[PARK-EYE] Stand-in viewpoint removed; the game decides what to draw from the player's own camera again.");
         }
     }
 }

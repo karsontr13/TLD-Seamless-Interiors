@@ -63,7 +63,7 @@ namespace SeamlessInteriors
             {
                 s_OpenAirFailed = true;
                 try { ResetOpenWindowAir(); } catch { }
-                MelonLogger.Warning($"[ACIK-PENCERE] Kapatildi: {ex.Message}", $"[OPEN-WINDOW] Turned off after an error: {ex.Message}");
+                ModLogger.Warning($"[OPEN-WINDOW] Turned off after an error: {ex.Message}");
             }
         }
 

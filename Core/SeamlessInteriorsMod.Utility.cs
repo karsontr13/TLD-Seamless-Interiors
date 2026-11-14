@@ -436,8 +436,7 @@ namespace SeamlessInteriors
         private static void DisableTerrainHole(string key, string reason)
         {
             s_TerrainHoleFailed.Add(key);
-            MelonLoader.MelonLogger.Warning($"[ARAZI-DELIGI] {key}: arazi yuksekligi okunamadi/yazilamadi ({reason}). " +
-                                            "Bu bina icin arazi deligi bu oturumda kapatildi.");
+            ModLogger.Warning($"[TERRAIN-HOLE] {key}: the terrain height could not be read or written ({reason}). The hole in the ground for this building is switched off for the rest of this session.");
         }
 
         private static void SetTerrainHoleStateCore(SeamlessInteriorInstance instance, string key, bool makeHole)
@@ -647,7 +646,7 @@ namespace SeamlessInteriors
                 cached = Il2CppInterop.Runtime.IL2CPP.il2cpp_class_get_method_from_name(
                     Il2CppInterop.Runtime.Il2CppClassPointerStore<TerrainData>.NativeClassPtr, name, argCount);
                 if (cached == System.IntPtr.Zero)
-                    throw new System.InvalidOperationException("TerrainData." + name + " bulunamadi");
+                    throw new System.InvalidOperationException("TerrainData." + name + " not found");
             }
             return cached;
         }

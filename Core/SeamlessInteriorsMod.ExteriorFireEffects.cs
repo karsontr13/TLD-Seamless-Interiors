@@ -306,7 +306,7 @@ namespace SeamlessInteriors
                 {
                     // Every frame from here on would throw the same way: stop this building only.
                     fx.Failed = true;
-                    MelonLogger.Warning($"[DIS-EFEKT] {instance.Config.ResolvedInstanceId}: dis efektler durduruldu: {ex.Message}");
+                    ModLogger.Warning($"[EXT-FX] {instance.Config.ResolvedInstanceId}: exterior effects stopped: {ex.Message}");
                     try { ClearWindowGlow(fx); } catch { }
                 }
             }
@@ -352,7 +352,7 @@ namespace SeamlessInteriors
             catch (System.Exception ex)
             {
                 fx.Failed = true;
-                MelonLogger.Warning($"[DIS-EFEKT] {id}: baca ve pencere taramasi basarisiz: {ex.Message}");
+                ModLogger.Warning($"[EXT-FX] {id}: chimney and window scan failed: {ex.Message}");
             }
 
             return fx;
@@ -385,9 +385,7 @@ namespace SeamlessInteriors
             if (fx.Fires.Count > 0 && !fx.SummaryLogged)
             {
                 fx.SummaryLogged = true;
-                MelonLogger.Msg($"[DIS-EFEKT] {id}: {fx.Fires.Count} ates, {fx.Chimneys.Count} baca " +
-                                $"({viaGuid} ates kendi bacasina, {viaDistance} ates en yakin bacaya bagli), " +
-                                $"{fx.Windows.Count} pencere cami slotu, {fx.GroundLights.Count} zemin isigi.");
+                ModLogger.Info($"[EXT-FX] {id}: {fx.Fires.Count} fires, {fx.Chimneys.Count} chimneys ({viaGuid} fires to their own chimney, {viaDistance} fires bound to the nearest chimney), {fx.Windows.Count} window glass slots, {fx.GroundLights.Count} ground lights.");
             }
         }
 
@@ -410,7 +408,7 @@ namespace SeamlessInteriors
                     // lookup ran before the region had registered its chimneys.
                     if (cached >= 0) fx.ChimneyByGuid[guid] = cached;
                     else if (s_DebugBounds)
-                        MelonLogger.Msg($"[BACA] {id}: '{guid}' bacasi bu binanin kabugunda yok, en yakin baca kullaniliyor.");
+                        ModLogger.Info($"[CHIMNEY] {id}: chimney '{guid}' is not on this building's shell, using the nearest chimney.");
                 }
 
                 if (cached >= 0)
@@ -545,7 +543,7 @@ namespace SeamlessInteriors
                     if (!material.HasProperty(s_GlowColorId) || !material.HasProperty(s_GlowEmissiveStrengthId))
                     {
                         if (s_DebugBounds)
-                            MelonLogger.Msg($"[PENCERE] {id}: '{name}' camda renk/emisyon ozelligi yok, atlandi.");
+                            ModLogger.Info($"[WINDOW] {id}: '{name}' glass has no color/emission property, skipped.");
                         continue;
                     }
 
@@ -858,7 +856,7 @@ namespace SeamlessInteriors
 
                 s_LightingModeMessage = "Dis efekt onizlemesi kapandi";
                 s_LightingModeMessageTimer = 3f;
-                MelonLogger.Msg($"[DIS-EFEKT] Onizleme kapatildi ({previous.Config.ResolvedInstanceId}).");
+                ModLogger.Info($"[EXT-FX] Preview turned off ({previous.Config.ResolvedInstanceId}).");
                 return;
             }
 
@@ -885,7 +883,7 @@ namespace SeamlessInteriors
 
             if (nearest == null)
             {
-                s_LightingModeMessage = "Yakinda dis kabugu olan bir bina yok";
+                s_LightingModeMessage = "No building with an exterior shell nearby";
                 s_LightingModeMessageTimer = 3f;
                 return;
             }
@@ -896,7 +894,7 @@ namespace SeamlessInteriors
             s_ExteriorFxPreview = nearest;
             s_NextExteriorFxTick = 0f; // apply on the next frame, not up to a second later
 
-            s_LightingModeMessage = $"Dis efekt onizlemesi: {nearest.Config.ResolvedInstanceId}\n(baca, pencere ve zemin isigi zorla acik, loga bak)";
+            s_LightingModeMessage = $"Exterior effect preview: {nearest.Config.ResolvedInstanceId}\n(chimney, window and ground glow forced on, see the log)";
             s_LightingModeMessageTimer = 4f;
         }
 
@@ -906,29 +904,25 @@ namespace SeamlessInteriors
 
             if (fx.Failed || fx.Shell == null)
             {
-                MelonLogger.Msg($"[DIS-EFEKT] {id} teshis: tarama basarisiz, bu binada dis efektler kapali.");
+                ModLogger.Info($"[EXT-FX] {id} diagnosis: scan failed, exterior effects are off for this building.");
                 return;
             }
 
-            MelonLogger.Msg($"[DIS-EFEKT] {id} teshis: kabuk='{fx.Shell.name}' acik={fx.Shell.activeInHierarchy} " +
-                            $"gece={ComputeNightFactor():F2} duman={IsChimneySmokeEnabled} parilti={IsWindowGlowEnabled} " +
-                            $"zemin={IsWindowGroundGlowEnabled} titreme={IsWindowGlowFlickerEnabled} " +
-                            $"guc={WindowGlowStrength:F2}/{WindowGroundGlowStrength:F2}");
+            ModLogger.Info($"[EXT-FX] {id} diagnosis: shell='{fx.Shell.name}' active={fx.Shell.activeInHierarchy} night={ComputeNightFactor():F2} smoke={IsChimneySmokeEnabled} glow={IsWindowGlowEnabled} ground={IsWindowGroundGlowEnabled} flicker={IsWindowGlowFlickerEnabled} strength={WindowGlowStrength:F2}/{WindowGroundGlowStrength:F2}");
 
             for (int c = 0; c < fx.Chimneys.Count; c++)
             {
                 Il2Cpp.Chimney chimney = fx.Chimneys[c];
                 if (chimney == null)
                 {
-                    MelonLogger.Msg($"[DIS-EFEKT]   baca {c}: artik yok");
+                    ModLogger.Info($"[EXT-FX]   chimney {c}: gone now");
                     continue;
                 }
 
                 Vector3 p = ChimneySmokePosition(chimney);
-                MelonLogger.Msg($"[DIS-EFEKT]   baca {c}: '{chimney.name}' duman=({p.x:F1}, {p.y:F1}, {p.z:F1}) " +
-                                $"kalan={chimney.m_LifetimeGameMinutes:F1} dk");
+                ModLogger.Info($"[EXT-FX]   chimney {c}: '{chimney.name}' smoke=({p.x:F1}, {p.y:F1}, {p.z:F1}) remaining={chimney.m_LifetimeGameMinutes:F1} min");
             }
-            if (fx.Chimneys.Count == 0) MelonLogger.Msg("[DIS-EFEKT]   bu kabukta baca yok");
+            if (fx.Chimneys.Count == 0) ModLogger.Info("[EXT-FX]   no chimney on this shell");
 
             for (int i = 0; i < fx.Fires.Count; i++)
             {
@@ -936,21 +930,17 @@ namespace SeamlessInteriors
                 if (fire == null) continue;
 
                 int c = fx.FireChimney[i];
-                MelonLogger.Msg($"[DIS-EFEKT]   ates {i}: '{fire.transform.parent?.name}' guid='{fire.m_ChimneyGuid}' " +
-                                $"yaniyor={IsFireStillAlive(fire)} kalan={fire.GetRemainingLifeTimeSeconds() / 60f:F1} dk " +
-                                $"-> {(c >= 0 ? "baca " + c : "baca yok")}");
+                ModLogger.Info($"[EXT-FX]   fire {i}: '{fire.transform.parent?.name}' guid='{fire.m_ChimneyGuid}' burning={IsFireStillAlive(fire)} remaining={fire.GetRemainingLifeTimeSeconds() / 60f:F1} min -> {(c >= 0 ? "baca " + c : "baca yok")}");
             }
-            if (fx.Fires.Count == 0) MelonLogger.Msg("[DIS-EFEKT]   klonda ates yok");
+            if (fx.Fires.Count == 0) ModLogger.Info("[EXT-FX]   no fire in the clone");
 
             foreach (WindowGlassSlot slot in fx.Windows)
             {
-                string owner = slot.Renderer != null ? slot.Renderer.name : "(yok)";
+                string owner = slot.Renderer != null ? slot.Renderer.name : "(none)";
                 Color b = slot.BaseColor;
-                MelonLogger.Msg($"[DIS-EFEKT]   pencere: '{owner}' slot {slot.MaterialIndex} '{slot.MaterialName}' " +
-                                $"renk=({b.r:F2}, {b.g:F2}, {b.b:F2}) emisyon={slot.BaseEmissive:F2} " +
-                                $"emisyonDokusu={(slot.EmissiveTexture != null ? "eklendi" : "materyalde var")}");
+                ModLogger.Info($"[EXT-FX]   window: '{owner}' slot {slot.MaterialIndex} '{slot.MaterialName}' color=({b.r:F2}, {b.g:F2}, {b.b:F2}) emission={slot.BaseEmissive:F2} emissionTexture={(slot.EmissiveTexture != null ? "eklendi" : "materyalde var")}");
             }
-            if (fx.Windows.Count == 0) MelonLogger.Msg("[DIS-EFEKT]   pencere cami slotu bulunamadi");
+            if (fx.Windows.Count == 0) ModLogger.Info("[EXT-FX]   no window glass slot found");
 
             for (int i = 0; i < fx.GroundLights.Count; i++)
             {
@@ -958,9 +948,9 @@ namespace SeamlessInteriors
                 if (light == null) continue;
 
                 Vector3 p = light.transform.position;
-                MelonLogger.Msg($"[DIS-EFEKT]   zemin isigi {i}: konum=({p.x:F1}, {p.y:F1}, {p.z:F1}) agirlik={fx.GroundLightWeights[i]:F2}");
+                ModLogger.Info($"[EXT-FX]   ground light {i}: position=({p.x:F1}, {p.y:F1}, {p.z:F1}) weight={fx.GroundLightWeights[i]:F2}");
             }
-            if (fx.GroundLights.Count == 0) MelonLogger.Msg("[DIS-EFEKT]   bu kabuk icin pencere konumu yok, zemin isigi eklenmedi");
+            if (fx.GroundLights.Count == 0) ModLogger.Info("[EXT-FX]   no window position for this shell, no ground light added");
         }
     }
 }

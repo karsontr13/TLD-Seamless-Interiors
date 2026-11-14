@@ -237,7 +237,7 @@ namespace SeamlessInteriors
             if (shader == null)
             {
                 s_WindowFogFailed = true;
-                MelonLogger.Warning("[WINDOW-FOG] The player's fog shader was not found; window views have no fog.");
+                ModLogger.Warning("[WINDOW-FOG] The player's fog shader was not found; window views have no fog.");
                 return false;
             }
 
@@ -252,7 +252,7 @@ namespace SeamlessInteriors
             s_WindowFogTriangle.bounds = new Bounds(Vector3.zero, Vector3.one * 1e6f);
             s_WindowFogTriangle.hideFlags |= HideFlags.DontUnloadUnusedAsset;
 
-            MelonLogger.Msg($"[WINDOW-FOG] Window views fog like the player's view: deferred, then '{shader.name}'.");
+            ModLogger.Info($"[WINDOW-FOG] Window views fog like the player's view: deferred, then '{shader.name}'.");
             return true;
         }
     }

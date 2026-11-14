@@ -39,7 +39,7 @@ namespace SeamlessInteriors
             internal ModLoadRecord(string buildingId) { BuildingId = buildingId; }
         }
 
-        private const string LOAD_TAG = "[BINA-YUKLEME]";
+        private const string LOAD_TAG = "[BUILDING-LOAD]";
         private const string MOD_VISIT_CONTENT = "SI_ModVisitContent";
 
         // During a building load: the region's roots before it. Newer ones are the building's, at scene coordinates
@@ -84,7 +84,7 @@ namespace SeamlessInteriors
         private static ReplayTarget Target(string label, Type type, string name, Type[] parameters)
         {
             MethodInfo method = AccessTools.Method(type, name, parameters);
-            if (method == null) MelonLogger.Warning($"{LOAD_TAG} {label} bulunamadi; bu kanca modlara tekrarlanmayacak.");
+            if (method == null) ModLogger.Warning($"[BUILDING-LOAD] {label} was not found; mods' patches on it will not be run when a building loads.");
             return method != null ? new ReplayTarget(label, method) : null;
         }
 
@@ -101,11 +101,10 @@ namespace SeamlessInteriors
 
             if (entry.Count == 0 && content.Count == 0)
             {
-                MelonLogger.Msg($"{LOAD_TAG} Kuruldu: sahne yukleme kancalarina yama yapan baska mod yok.");
+                ModLogger.Info("[BUILDING-LOAD] Installed: no other mod patches the scene load hooks.");
                 return;
             }
-            MelonLogger.Msg($"{LOAD_TAG} Kuruldu: bina girisinde {(entry.Count > 0 ? string.Join(", ", entry) : "hicbiri")}; " +
-                            $"bina ilk kez kurulurken {(content.Count > 0 ? string.Join(", ", content) : "hicbiri")} calisacak.");
+            ModLogger.Info($"[BUILDING-LOAD] Installed: {(entry.Count > 0 ? string.Join(", ", entry) : "hicbiri")} will run when a building is entered; {(content.Count > 0 ? string.Join(", ", content) : "hicbiri")} will run when a building is set up for the first time.");
         }
 
         private static void DescribeForeignPatches(ReplayTarget target, List<string> into)
@@ -145,10 +144,10 @@ namespace SeamlessInteriors
                             out ran, out created, out sceneLocal);
             PerfProbe.End(PerfProbe.Section.ModLoad, perf);
 
-            string line = $"{LOAD_TAG} {record.BuildingId}: ic sahne modlar icin yuklendi - {ran} yama calisti, {created} nesne eklendi " +
-                          $"({sceneLocal} tanesi sahne koordinatinda), {record.ActiveBefore.Count} nesnenin gorunurlugu degisti.";
-            if (!s_ReportedFirstLoad) { s_ReportedFirstLoad = true; MelonLogger.Msg(line); }
-            else if (s_DebugBounds) MelonLogger.Msg(line);
+            string line = $"{LOAD_TAG} {record.BuildingId}: interior scene loaded for mods - {ran} patches ran, {created} objects added " +
+                          $"({sceneLocal} of them in scene coordinates), {record.ActiveBefore.Count} objects changed visibility.";
+            if (!s_ReportedFirstLoad) { s_ReportedFirstLoad = true; ModLogger.Info(line); }
+            else if (s_DebugBounds) ModLogger.Info(line);
         }
 
         // Every frame: a load that waited for the view runs once the player is still in that building and the view is on.
@@ -190,8 +189,7 @@ namespace SeamlessInteriors
             }
 
             if (s_DebugBounds)
-                MelonLogger.Msg($"{LOAD_TAG} {record.BuildingId}: ic sahne modlar icin kaldirildi - {record.Created.Count} nesne silindi, " +
-                                $"{record.ActiveBefore.Count} nesne eski haline dondu.");
+                ModLogger.Info($"[BUILDING-LOAD] {record.BuildingId}: the interior scene was unloaded for mods - {record.Created.Count} objects were deleted, {record.ActiveBefore.Count} objects were put back as they were.");
         }
 
         // A scene change destroyed whatever the record points at.
@@ -242,10 +240,10 @@ namespace SeamlessInteriors
             if (created > 0) GenerateDeterministicPDIDs(instance.MasterInterior, instance.Config.ResolvedInstanceId);
             PerfProbe.End(PerfProbe.Section.ModFirstBuild, perf);
 
-            string line = $"{LOAD_TAG} {instance.Config.ResolvedInstanceId}: ilk kurulumda modlar icin yuklendi - {ran} yama calisti, " +
-                          $"{created} nesne binaya eklendi ({sceneLocal} tanesi sahne koordinatinda).";
-            if (!s_ReportedFirstContent) { s_ReportedFirstContent = true; MelonLogger.Msg(line); }
-            else if (s_DebugBounds) MelonLogger.Msg(line);
+            string line = $"{LOAD_TAG} {instance.Config.ResolvedInstanceId}: loaded for mods at first build - {ran} patches ran, " +
+                          $"{created} objects added to the building ({sceneLocal} of them in scene coordinates).";
+            if (!s_ReportedFirstContent) { s_ReportedFirstContent = true; ModLogger.Info(line); }
+            else if (s_DebugBounds) ModLogger.Info(line);
         }
 
         // ─── The load itself ───
@@ -428,7 +426,7 @@ namespace SeamlessInteriors
                 }
                 catch (Exception ex)
                 {
-                    ReportPatchProblem(method, target, "calisirken hata: " + (ex.InnerException ?? ex).Message);
+                    ReportPatchProblem(method, target, "error while running: " + (ex.InnerException ?? ex).Message);
                 }
                 ReadBackPatchArguments(method, parameters, values, states, ref runOriginal);
             }
@@ -505,7 +503,7 @@ namespace SeamlessInteriors
             if (s_ReportedPatchProblems.Add(method))
             {
                 string owner = method.DeclaringType != null ? method.DeclaringType.Assembly.GetName().Name + " " + method.DeclaringType.FullName : "?";
-                MelonLogger.Warning($"{LOAD_TAG} {owner}.{method.Name} ({target.Label}) {what}; bu yama tekrarlarda atlanabilir.");
+                ModLogger.Warning($"[BUILDING-LOAD] {owner}.{method.Name} ({target.Label}) {what}; this patch may be skipped when a building loads.");
             }
             return false;
         }
@@ -530,8 +528,7 @@ namespace SeamlessInteriors
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"{LOAD_TAG} Gorunurluk kaydi kurulamadi; modlarin kapattigi nesneler cikista geri acilmayacak: " +
-                                    (ex.InnerException ?? ex).Message);
+                ModLogger.Warning($"[BUILDING-LOAD] The visibility recorder could not be installed; objects that mods switch off will not be switched back on when the player leaves: {((ex.InnerException ?? ex).Message)}");
             }
         }
 

@@ -111,8 +111,7 @@ namespace SeamlessInteriors
                 // The game is rewriting the slot it is playing (a migration, a rename).
                 // Deleting this save's files here would throw away the interiors of the
                 // playthrough that is running.
-                MelonLogger.Warning($"[KAYIT-SILME] '{saveName}' su anda oynanan kayit - " +
-                                    $"mod verisine DOKUNULMADI ({why}).");
+                ModLogger.Warning($"[SAVE-DELETE] '{saveName}' is the save currently being played - the mod data was NOT TOUCHED ({why}).");
                 return;
             }
 
@@ -145,8 +144,7 @@ namespace SeamlessInteriors
             if (!SlotListReadable())
             {
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[KAYIT-SILME] Oyunun kayit listesi okunamiyor ({why}) - " +
-                                    $"{names.Count} kayit adi kontrol edilmedi.");
+                    ModLogger.Info($"[SAVE-DELETE] The game's save list cannot be read ({why}) - {names.Count} save names were not checked.");
                 return;
             }
 
@@ -165,13 +163,12 @@ namespace SeamlessInteriors
                 if (s_MissingOnce.Add(name))
                 {
                     if (s_DebugBounds)
-                        MelonLogger.Msg($"[KAYIT-SILME] '{name}' kayit listesinde gorunmuyor - " +
-                                        $"ikinci bir kontrol bekleniyor ({why}).");
+                        ModLogger.Info($"[SAVE-DELETE] '{name}' does not appear in the save list - waiting for a second check ({why}).");
                     continue;
                 }
 
                 s_MissingOnce.Remove(name);
-                DeleteModDataFor(name, why + " - kayit artik yok");
+                DeleteModDataFor(name, why + " - the save no longer exists");
             }
         }
 
@@ -184,7 +181,7 @@ namespace SeamlessInteriors
             try { dataDir = ModPaths.DataDir(); }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[KAYIT-SILME] Veri klasorune ulasilamadi: {ex.Message}");
+                ModLogger.Warning($"[SAVE-DELETE] The data folder could not be reached: {ex.Message}");
                 return 0;
             }
 
@@ -196,7 +193,7 @@ namespace SeamlessInteriors
             try { paths = Directory.GetFiles(dataDir); }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[KAYIT-SILME] Veri klasoru listelenemedi: {ex.Message}");
+                ModLogger.Warning($"[SAVE-DELETE] The data folder could not be listed: {ex.Message}");
                 return 0;
             }
 
@@ -213,7 +210,7 @@ namespace SeamlessInteriors
                 }
                 catch (System.Exception ex)
                 {
-                    MelonLogger.Warning($"[KAYIT-SILME] '{name}' silinemedi: {ex.Message}");
+                    ModLogger.Warning($"[SAVE-DELETE] '{name}' could not be deleted: {ex.Message}");
                     continue;
                 }
                 finally
@@ -230,16 +227,15 @@ namespace SeamlessInteriors
 
             // A memo decided for a save that no longer exists must not answer for the next
             // game handed the same name.
-            if (s_SaveIdentityCheckedFor == saveName) ForgetSaveIdentity("kayit silindi");
+            if (s_SaveIdentityCheckedFor == saveName) ForgetSaveIdentity("save deleted");
 
             if (deleted > 0 || prefsCleared)
             {
-                MelonLogger.Msg($"[KAYIT-SILME] '{saveName}' icin mod verisi kaldirildi ({why}): " +
-                                $"{deleted} dosya{(prefsCleared ? " + loot bayraklari" : "")}.");
+                ModLogger.Info($"[SAVE-DELETE] Mod data for '{saveName}' was removed ({why}): {deleted} files{(prefsCleared ? " + loot bayraklari" : "")}.");
             }
             else if (s_DebugBounds)
             {
-                MelonLogger.Msg($"[KAYIT-SILME] '{saveName}' icin kaldirilacak mod verisi yoktu ({why}).");
+                ModLogger.Info($"[SAVE-DELETE] There was no mod data to remove for '{saveName}' ({why}).");
             }
 
             return deleted;
@@ -269,7 +265,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[KAYIT-SILME] PlayerPrefs sorgulanamadi: {ex.Message}");
+                ModLogger.Warning($"[SAVE-DELETE] PlayerPrefs could not be queried: {ex.Message}");
                 return false;
             }
 
@@ -313,14 +309,14 @@ namespace SeamlessInteriors
             try { if (SaveGameSlots.HasSaveSlot(saveName)) return true; }
             catch (System.Exception ex)
             {
-                if (s_DebugBounds) MelonLogger.Msg($"[KAYIT-SILME] HasSaveSlot('{saveName}') sorulamadi: {ex.Message}");
+                if (s_DebugBounds) ModLogger.Info($"[SAVE-DELETE] HasSaveSlot('{saveName}') could not be queried: {ex.Message}");
                 return true;
             }
 
             try { if (SaveGameSlots.SaveExists(saveName)) return true; }
             catch (System.Exception ex)
             {
-                if (s_DebugBounds) MelonLogger.Msg($"[KAYIT-SILME] SaveExists('{saveName}') sorulamadi: {ex.Message}");
+                if (s_DebugBounds) ModLogger.Info($"[SAVE-DELETE] SaveExists('{saveName}') could not be queried: {ex.Message}");
                 return true;
             }
 
@@ -351,7 +347,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception ex)
             {
-                if (s_DebugBounds) MelonLogger.Msg($"[KAYIT-SILME] Kayit listesi sorulamadi: {ex.Message}");
+                if (s_DebugBounds) ModLogger.Info($"[SAVE-DELETE] The save list could not be queried: {ex.Message}");
                 return false;
             }
         }

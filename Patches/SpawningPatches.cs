@@ -161,7 +161,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[PLACEABLE-SAVE] Hata: {ex.Message}");
+                ModLogger.Warning($"[PLACEABLE-SAVE] Error: {ex.Message}");
             }
             finally
             {
@@ -180,7 +180,7 @@ namespace SeamlessInteriors
         public static void Postfix(Il2Cpp.SlotData __0)
         {
             try { SeamlessInteriorsMod.WriteVanillaExportIfArmed(__0); }
-            catch (System.Exception ex) { MelonLogger.Warning($"[KALDIRMA] Hata: {ex.Message}", $"[UNINSTALL] Error: {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[UNINSTALL] Error: {ex.Message}"); }
         }
     }
 
@@ -243,7 +243,7 @@ namespace SeamlessInteriors
             // for fire data - so nothing the game meant to restore is lost.
             s_Deferred.Add(new DeferredCall { Method = __originalMethod, Args = __args });
 
-            MelonLogger.Warning($"[GEAR-DEFER] GearManager.Deserialize ic mekan sahnesi yuklenirken engellendi, sahne yuklenince tekrar calistirilacak. ({__originalMethod?.Name})");
+            ModLogger.Warning($"[GEAR-DEFER] GearManager.Deserialize was blocked while an interior scene was loading; it will run again once the scene has loaded. ({__originalMethod?.Name})");
             return false;
         }
 
@@ -271,11 +271,11 @@ namespace SeamlessInteriors
                 try
                 {
                     call.Method.Invoke(null, call.Args);
-                    MelonLogger.Msg($"[GEAR-DEFER] Ertelenen GearManager.Deserialize calistirildi. ({call.Method.Name})");
+                    ModLogger.Info($"[GEAR-DEFER] The deferred GearManager.Deserialize was executed. ({call.Method.Name})");
                 }
                 catch (System.Exception ex)
                 {
-                    MelonLogger.Warning($"[GEAR-DEFER] Ertelenen cagri basarisiz: {ex.Message}");
+                    ModLogger.Warning($"[GEAR-DEFER] The deferred call failed: {ex.Message}");
                 }
             }
         }
@@ -286,8 +286,7 @@ namespace SeamlessInteriors
         {
             if (s_Deferred.Count == 0) return;
 
-            MelonLogger.Warning($"[GEAR-DEFER] Bolge degisiyor, calistirilamamis {s_Deferred.Count} ertelenmis " +
-                                $"GearManager.Deserialize cagrisi atildi.");
+            ModLogger.Warning($"[GEAR-DEFER] The region is changing, {s_Deferred.Count} deferred GearManager.Deserialize calls that never ran were dropped.");
             s_Deferred.Clear();
         }
     }
@@ -336,7 +335,7 @@ namespace SeamlessInteriors
     {
         public static void Prefix(string debugInfo)
         {
-            MelonLogger.Error($"[SAVE-FAILED] Oyun kayit hatasi verdi! debugInfo: {debugInfo}");
+            ModLogger.Error($"[SAVE-FAILED] The game reported a save error! debugInfo: {debugInfo}");
         }
     }
 
@@ -399,15 +398,15 @@ namespace SeamlessInteriors
                 foreach (var key in toRemove)
                 {
                     dict.Remove(key);
-                    MelonLogger.Warning($"[PLACEABLE-FIX] SerializeInventory oncesi olu/silinmis referans temizlendi: {key}");
+                    ModLogger.Warning($"[PLACEABLE-FIX] A dead/deleted reference was cleaned up before SerializeInventory: {key}");
                 }
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[PLACEABLE-FIX] Hata: {ex.Message}");
+                ModLogger.Warning($"[PLACEABLE-FIX] Error: {ex.Message}");
             }
 
-            PruneCloneEntries("kayit oncesi");
+            PruneCloneEntries("before save");
         }
 
         // Active/Inactive entries whose object lives in a clone can only have leaked in (template copies
@@ -435,11 +434,11 @@ namespace SeamlessInteriors
                 foreach (var key in toRemove) dict.Remove(key);
 
                 if (toRemove.Count > 0)
-                    MelonLogger.Msg($"[PLACEABLE-FIX] {toRemove.Count} klon placeable kaydi oyunun yerlestirme listesinden cikarildi ({where}).");
+                    ModLogger.Info($"[PLACEABLE-FIX] {toRemove.Count} room placeable entries were taken off the game's placement list ({where}).");
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[PLACEABLE-FIX] Klon kaydi temizligi: {ex.Message}");
+                ModLogger.Warning($"[PLACEABLE-FIX] Cleaning up the room entries failed: {ex.Message}");
             }
         }
     }

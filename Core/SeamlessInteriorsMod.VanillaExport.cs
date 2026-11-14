@@ -51,7 +51,7 @@ namespace SeamlessInteriors
             try { GameManager.TriggerSurvivalSaveAndDisplayHUDMessage(); }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[KALDIRMA] Kayit baslatilamadi: {ex.Message}", $"[UNINSTALL] Could not start the save: {ex.Message}");
+                ModLogger.Warning($"[UNINSTALL] Could not start the save: {ex.Message}");
             }
         }
 
@@ -98,7 +98,7 @@ namespace SeamlessInteriors
                         int n;
                         missing.TryGetValue(cfg.ExteriorSceneName, out n);
                         missing[cfg.ExteriorSceneName] = n + 1;
-                        MelonLogger.Warning($"[KALDIRMA] {id}: bu bina icin dizin yok, atlandi.", $"[UNINSTALL] {id}: no index for this building, skipped.");
+                        ModLogger.Warning($"[UNINSTALL] {id}: no index for this building, skipped.");
                         continue;
                     }
                     // The door of the town layout this save has (Milton's random houses).
@@ -107,15 +107,14 @@ namespace SeamlessInteriors
                     string key = facts.KeyFor(regionSave.Choices, regionSave.Doors, out absent, out guessed);
                     if (absent)
                     {
-                        MelonLogger.Msg($"[KALDIRMA] {id}: bu kayittaki yerlesimde bu ev yok, atlandi.", $"[UNINSTALL] {id}: not part of this save's town layout, skipped.");
+                        ModLogger.Info($"[UNINSTALL] {id}: not part of this save's town layout, skipped.");
                         continue;
                     }
                     if (guessed && key != null && key != facts.Scene)
-                        MelonLogger.Warning($"[KALDIRMA] {id}: kapinin bu kayittaki kimligi bulunamadi, dizindeki kullanildi ({key}).",
-                                            $"[UNINSTALL] {id}: the door's id in this save was not found, the index's is used ({key}).");
+                        ModLogger.Warning($"[UNINSTALL] {id}: the door's id in this save was not found, the index's is used ({key}).");
                     if (string.IsNullOrEmpty(key) || !usedKeys.Add(key))
                     {
-                        MelonLogger.Warning($"[KALDIRMA] {id}: '{key}' anahtari baska binada, atlandi.", $"[UNINSTALL] {id}: key '{key}' already used, skipped.");
+                        ModLogger.Warning($"[UNINSTALL] {id}: key '{key}' already used, skipped.");
                         failed++;
                         continue;
                     }
@@ -126,7 +125,7 @@ namespace SeamlessInteriors
                     var fmt = Utils.DeserializeObject<SceneSaveGameFormat>(json);
                     if (fmt == null || string.IsNullOrEmpty(fmt.m_GearManagerSerialized))
                     {
-                        MelonLogger.Warning($"[KALDIRMA] {id}: sahne kaydi kurulamadi, atlandi.", $"[UNINSTALL] {id}: scene record could not be built, skipped.");
+                        ModLogger.Warning($"[UNINSTALL] {id}: scene record could not be built, skipped.");
                         failed++;
                         continue;
                     }
@@ -134,19 +133,19 @@ namespace SeamlessInteriors
                     BackUpVanillaKey(saveName, id, key);
                     if (!SaveGameSlots.SaveDataToSlot(slot, key, fmt))
                     {
-                        MelonLogger.Warning($"[KALDIRMA] {id}: oyun '{key}' kaydini kabul etmedi.", $"[UNINSTALL] {id}: the game refused the record '{key}'.");
+                        ModLogger.Warning($"[UNINSTALL] {id}: the game refused the record '{key}'.");
                         failed++;
                         continue;
                     }
 
                     try { File.WriteAllText(GetExportFilePath(saveName, id, "_vanilla_export.json"), json); } catch { }
-                    MelonLogger.Msg($"[KALDIRMA] {id} -> '{key}': {summary}", $"[UNINSTALL] {id} -> '{key}': {summary}");
+                    ModLogger.Info($"[UNINSTALL] {id} -> '{key}': {summary}");
                     exported.Add(facts);
                     written++;
                 }
                 catch (System.Exception ex)
                 {
-                    MelonLogger.Warning($"[KALDIRMA] {id}: hata - {ex.Message}", $"[UNINSTALL] {id}: error - {ex.Message}");
+                    ModLogger.Warning($"[UNINSTALL] {id}: error - {ex.Message}");
                     failed++;
                 }
             }
@@ -168,7 +167,7 @@ namespace SeamlessInteriors
                 foreach (var kv in missing) parts.Add($"{kv.Key} ({kv.Value})");
                 msg.Append(" Not prepared, enter these regions once and repeat: ").Append(string.Join(", ", parts)).Append('.');
             }
-            MelonLogger.Msg($"[KALDIRMA] {written} bina yazildi, {failed} hata, {missing.Count} bolgede dizin yok.", "[UNINSTALL] " + msg);
+            ModLogger.Info($"[UNINSTALL] {msg}");
             ShowExportMessage(msg.ToString());
         }
 
@@ -226,12 +225,11 @@ namespace SeamlessInteriors
 
                     fmt.m_ContainerManagerSerialized = Utils.SerializeObject(list);
                     if (SaveGameSlots.SaveDataToSlot(slot, region, fmt))
-                        MelonLogger.Msg($"[KALDIRMA] {region}: bolge kaydindan {removedNames.Count} klon konteyneri cikarildi ({string.Join(", ", removedNames)}).",
-                                        $"[UNINSTALL] {region}: {removedNames.Count} clone containers taken out of the region's record ({string.Join(", ", removedNames)}).");
+                        ModLogger.Info($"[UNINSTALL] {region}: {removedNames.Count} clone containers taken out of the region's record ({string.Join(", ", removedNames)}).");
                 }
                 catch (System.Exception ex)
                 {
-                    MelonLogger.Warning($"[KALDIRMA] {region}: bolge kaydi temizlenemedi - {ex.Message}", $"[UNINSTALL] {region}: region record not cleaned - {ex.Message}");
+                    ModLogger.Warning($"[UNINSTALL] {region}: region record not cleaned - {ex.Message}");
                 }
             }
         }
@@ -661,7 +659,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[KALDIRMA] {region}: bolge kaydi okunamadi - {ex.Message}", $"[UNINSTALL] {region}: region record could not be read - {ex.Message}");
+                ModLogger.Warning($"[UNINSTALL] {region}: region record could not be read - {ex.Message}");
             }
             return result;
         }
@@ -706,7 +704,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[KALDIRMA] {region}: ates kayitlari okunamadi - {ex.Message}", $"[UNINSTALL] {region}: fire records could not be read - {ex.Message}");
+                ModLogger.Warning($"[UNINSTALL] {region}: fire records could not be read - {ex.Message}");
             }
             return result;
         }

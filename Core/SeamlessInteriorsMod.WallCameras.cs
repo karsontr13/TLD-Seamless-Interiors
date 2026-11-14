@@ -267,12 +267,12 @@ namespace SeamlessInteriors
                 System.Runtime.InteropServices.Marshal.Copy(probe, 0, uv.Pointer + 4 * System.IntPtr.Size, probe.Length);
                 bool ok = uv[0] == new Vector2(0.25f, 0.5f) && uv[last] == new Vector2(0.75f, 1f);
                 uv[0] = Vector2.zero; uv[last] = Vector2.zero;
-                if (!ok) MelonLogger.Warning("[WALL-CAMERA] The fast texture coordinate copy read back wrong; using the slow one.");
+                if (!ok) ModLogger.Warning("[WALL-CAMERA] The fast texture coordinate copy read back wrong; using the slow one.");
                 return ok;
             }
             catch (System.Exception e)
             {
-                MelonLogger.Warning("[WALL-CAMERA] The fast texture coordinate copy failed; using the slow one: " + e.Message);
+                ModLogger.Warning($"[WALL-CAMERA] The fast texture coordinate copy failed; using the slow one: {e.Message}");
                 return false;
             }
         }
@@ -390,8 +390,7 @@ namespace SeamlessInteriors
                 report.Append(g + 1).Append(": ").Append(string.Join(",", group.Members)).Append($" ({spread * 100f:F1}{(group.Hand ? ", by hand" : "")}{(group.SidewaysCm != 0f ? $", slid {group.SidewaysCm:F0} cm" : "")}); ");
             }
             int alone = 0; foreach (var group in s_WallGroups) if (group.Members.Count == 1) alone++;
-            MelonLogger.Msg($"[DUVAR-KAMERA] {id}: {s_WindowPortalOpenings.Count} pencere, {s_WallGroups.Count - alone} duvar kamerasi, {alone} tek pencere kendi kamerasiyla. Grup: pencereler (ortalamadan en buyuk fark, cm): {report}",
-                            $"[WALL-CAMERA] {id}: {s_WindowPortalOpenings.Count} windows: {s_WallGroups.Count - alone} wall cameras for grouped windows, {alone} windows alone on their own per-window camera ({handMade} by hand from the building's row; allowance {WALL_SAME_OFFSET_ACROSS * 100f:F0} cm sideways, {WALL_SAME_OFFSET_ALONG * 100f:F0} cm along, plane {WallSamePlane * 100f:F1} cm, {(WallGroupingSorted ? "sorted" : "by index")}). Group: windows (furthest from the group's mean offset, cm): {report}");
+            ModLogger.Info($"[WALL-CAMERA] {id}: {s_WindowPortalOpenings.Count} windows: {s_WallGroups.Count - alone} wall cameras for grouped windows, {alone} windows alone on their own per-window camera ({handMade} by hand from the building's row; allowance {WALL_SAME_OFFSET_ACROSS * 100f:F0} cm sideways, {WALL_SAME_OFFSET_ALONG * 100f:F0} cm along, plane {WallSamePlane * 100f:F1} cm, {(WallGroupingSorted ? "sorted" : "by index")}). Group: windows (furthest from the group's mean offset, cm): {report}");
 
             s_WallSlotGroup = new int[s_WindowPortalSlotCount];
             for (int k = 0; k < s_WallSlotGroup.Length; k++) s_WallSlotGroup[k] = -1;
@@ -501,7 +500,7 @@ namespace SeamlessInteriors
             {
                 s_WallCamerasFaulted = true;
                 try { StopWallCameras(); } catch { }
-                MelonLogger.Warning("[WALL-CAMERA] The wall cameras failed and are off until the game is restarted; the windows show the painted pane: " + e);
+                ModLogger.Warning($"[WALL-CAMERA] The wall cameras failed and are off until the game is restarted; the windows show the painted pane: {e}");
             }
         }
 
@@ -867,7 +866,7 @@ namespace SeamlessInteriors
             if (s_WallCamerasFaulted) return;
             s_WallCamerasFaulted = true;
             try { StopWallCameras(); UnhookWallShell(); } catch { }
-            MelonLogger.Warning("[WALL-CAMERA] Keeping the building out of the wall cameras failed; the wall cameras are off until the game is restarted: " + e.Message);
+            ModLogger.Warning($"[WALL-CAMERA] Keeping the building out of the wall cameras failed; the wall cameras are off until the game is restarted: {e.Message}");
         }
 
         private static void UnhookWallShell()

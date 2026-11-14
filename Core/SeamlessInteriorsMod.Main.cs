@@ -8,6 +8,7 @@ using UnityEngine;
 [assembly: MelonGame("Hinterland", "TheLongDark")]
 // The in-game settings page needs ModSettings; without it the mod runs on its preferences file alone.
 [assembly: MelonOptionalDependencies("ModSettings")]
+[assembly: MelonAdditionalDependencies("ComplexLogger")]
 
 namespace SeamlessInteriors
 {
@@ -417,9 +418,6 @@ namespace SeamlessInteriors
             s_PrefOutsideInPortalRange = s_PrefCategory.CreateEntry<float>(
                 "WindowInteriorRangeMeters", 100f, "Interior Visible Through Windows Within",
                 "From outside, how near a building must be, in meters, before its windows show the real room. Past this, and 5 m more once showing, a window keeps its shape, frost and drift and shows dark glass.");
-            SeamlessInteriorsLog.s_PrefLogLanguage = s_PrefCategory.CreateEntry<string>(
-                "LogLanguage", "auto", "Log Language",
-                "The language of this mod's lines in the MelonLoader log: auto, tr or en. auto is Turkish on a computer set to Turkish and English everywhere else.");
             s_PrefOutsideInMaxHeldRooms = s_PrefCategory.CreateEntry<int>(
                 "WindowInteriorRoomsHeld", 3, "Rooms Kept Ready For Windows",
                 "From outside, how many nearby buildings keep their rooms switched on at once so their windows can show them, 1 to 6. Buildings standing close together stop trading places as you walk between them. Lower it on a slow machine; 1 is one building at a time.");
@@ -483,24 +481,21 @@ namespace SeamlessInteriors
             // never appear in the file at all.
             MelonPreferences.Save();
 
-            MelonLogger.Msg($"[SETTINGS] Log dili: {(SeamlessInteriorsLog.English ? "English" : "Turkce")} (LogLanguage tercihi: auto, tr, en). Ceviri tablosu: {SeamlessInteriorsLog.RuleCount} kural.",
-                            $"[SETTINGS] Log language: {(SeamlessInteriorsLog.English ? "English" : "Turkish")} (preference LogLanguage: auto, tr, en). Translation table: {SeamlessInteriorsLog.RuleCount} rules.");
-            MelonLogger.Msg($"[SETTINGS] Interior Lighting Mode: {(IsDarkAtmosphereMode ? "Dark Atmosphere" : "Outdoor Lighting")}");
-            MelonLogger.Msg($"[SETTINGS] Initial Loot Roll: {(IsInitialLootRollEnabled ? "ON" : "OFF")}");
-            MelonLogger.Msg($"[SETTINGS] Gear Save Filter: {(IsGearSaveFilterEnabled ? "ON" : "OFF")}");
-            MelonLogger.Msg($"[SETTINGS] Legacy Save Import: {(IsLegacySaveImportEnabled ? "ON" : "OFF")} (F6 teshis)");
-            MelonLogger.Msg($"[SETTINGS] Save Identity Guard: {(IsSaveIdentityGuardEnabled ? "ON" : "OFF")}");
-            MelonLogger.Msg($"[SETTINGS] Delete Data With Save: {(IsDeleteDataWithSaveEnabled ? "ON" : "OFF")}");
-            MelonLogger.Msg($"[SETTINGS] Lazy Interior Content: {(IsLazyContentEnabled ? "ON" : "OFF")}");
-            MelonLogger.Msg($"[SETTINGS] Apply Removed Objects: {(IsLegacyRemovedHandlingEnabled ? "ON" : "OFF")}");
-            MelonLogger.Msg($"[SETTINGS] Chimney Smoke: {(IsChimneySmokeEnabled ? "ON" : "OFF")}");
-            MelonLogger.Msg($"[SETTINGS] Window Glow: {(IsWindowGlowEnabled ? "ON" : "OFF")} " +
-                            $"(flicker {(IsWindowGlowFlickerEnabled ? "ON" : "OFF")}, strength {WindowGlowStrength:F2}) (Shift+F9 onizleme)");
-            MelonLogger.Msg($"[SETTINGS] Window Ground Glow: {(IsWindowGroundGlowEnabled ? "ON" : "OFF")} (strength {WindowGroundGlowStrength:F2})");
-            MelonLogger.Msg($"[SETTINGS] Verbose Logging: {(s_DebugBounds ? "ON" : "OFF")} (F7)");
-            MelonLogger.Msg($"[SETTINGS] Fast Door Transitions: {(IsFastInteriorToggleEnabled ? "ON" : "OFF")}");
-            MelonLogger.Msg($"[SETTINGS] Fade Doors Through Black: {(IsDoorFadeEnabled ? "ON" : "OFF")}");
-            MelonLogger.Msg($"[SETTINGS] Performance Report: {(PerfProbe.On ? "ON" : "OFF")} (Shift+F6)");
+            ModLogger.Info($"[SETTINGS] Interior Lighting Mode: {(IsDarkAtmosphereMode ? "Dark Atmosphere" : "Outdoor Lighting")}");
+            ModLogger.Info($"[SETTINGS] Initial Loot Roll: {(IsInitialLootRollEnabled ? "ON" : "OFF")}");
+            ModLogger.Info($"[SETTINGS] Gear Save Filter: {(IsGearSaveFilterEnabled ? "ON" : "OFF")}");
+            ModLogger.Info($"[SETTINGS] Legacy Save Import: {(IsLegacySaveImportEnabled ? "ON" : "OFF")} (F6 diagnostics)");
+            ModLogger.Info($"[SETTINGS] Save Identity Guard: {(IsSaveIdentityGuardEnabled ? "ON" : "OFF")}");
+            ModLogger.Info($"[SETTINGS] Delete Data With Save: {(IsDeleteDataWithSaveEnabled ? "ON" : "OFF")}");
+            ModLogger.Info($"[SETTINGS] Lazy Interior Content: {(IsLazyContentEnabled ? "ON" : "OFF")}");
+            ModLogger.Info($"[SETTINGS] Apply Removed Objects: {(IsLegacyRemovedHandlingEnabled ? "ON" : "OFF")}");
+            ModLogger.Info($"[SETTINGS] Chimney Smoke: {(IsChimneySmokeEnabled ? "ON" : "OFF")}");
+            ModLogger.Info($"[SETTINGS] Window Glow: {(IsWindowGlowEnabled ? "ON" : "OFF")} (flicker {(IsWindowGlowFlickerEnabled ? "ON" : "OFF")}, strength {WindowGlowStrength:F2}) (Shift+F9 preview)");
+            ModLogger.Info($"[SETTINGS] Window Ground Glow: {(IsWindowGroundGlowEnabled ? "ON" : "OFF")} (strength {WindowGroundGlowStrength:F2})");
+            ModLogger.Info($"[SETTINGS] Verbose Logging: {(s_DebugBounds ? "ON" : "OFF")} (F7)");
+            ModLogger.Info($"[SETTINGS] Fast Door Transitions: {(IsFastInteriorToggleEnabled ? "ON" : "OFF")}");
+            ModLogger.Info($"[SETTINGS] Fade Doors Through Black: {(IsDoorFadeEnabled ? "ON" : "OFF")}");
+            ModLogger.Info($"[SETTINGS] Performance Report: {(PerfProbe.On ? "ON" : "OFF")} (Shift+F6)");
         }
 
         // Runs once every mod has been initialised, before any gameplay code of those mods has
@@ -594,7 +589,7 @@ namespace SeamlessInteriors
                 s_LightingModeMessage = $"Interior Lighting: {modeName}";
                 s_LightingModeMessageTimer = 4f;
 
-                MelonLogger.Msg($"[SETTINGS] Interior Lighting Mode changed to: {modeName}");
+                ModLogger.Info($"[SETTINGS] Interior Lighting Mode changed to: {modeName}");
                 RefreshSettingsPage();
             }
 
@@ -612,7 +607,7 @@ namespace SeamlessInteriors
 
                 s_LightingModeMessage = $"Verbose Logging: {(s_DebugBounds ? "ON" : "OFF")}";
                 s_LightingModeMessageTimer = 3f;
-                MelonLogger.Msg($"[SETTINGS] Verbose Logging: {(s_DebugBounds ? "ON" : "OFF")}");
+                ModLogger.Info($"[SETTINGS] Verbose Logging: {(s_DebugBounds ? "ON" : "OFF")}");
                 RefreshSettingsPage();
             }
 
@@ -628,9 +623,9 @@ namespace SeamlessInteriors
                 else
                 {
                     try { DumpLegacySaveDiagnostics(); }
-                    catch (System.Exception ex) { MelonLogger.Warning($"[LEGACY-TESHIS] Hata: {ex}"); }
+                    catch (System.Exception ex) { ModLogger.Warning($"[LEGACY-DIAG] Error: {ex}"); }
 
-                    s_LightingModeMessage = "Eski kayit teshisi log'a yazildi";
+                    s_LightingModeMessage = "Legacy save diagnosis written to the log";
                     s_LightingModeMessageTimer = 3f;
                 }
             }
@@ -648,12 +643,12 @@ namespace SeamlessInteriors
                 if (shift)
                 {
                     try { ToggleExteriorFxPreview(); }
-                    catch (System.Exception ex) { MelonLogger.Warning($"[DIS-EFEKT] Onizleme hatasi: {ex}"); }
+                    catch (System.Exception ex) { ModLogger.Warning($"[EXT-FX] Preview error: {ex}"); }
                 }
                 else
                 {
                     try { DiagnoseInteractivity(); }
-                    catch (System.Exception ex) { MelonLogger.Warning($"[TESHIS] Hata: {ex}"); }
+                    catch (System.Exception ex) { ModLogger.Warning($"[DIAG] Error: {ex}"); }
                 }
             }
 
@@ -672,23 +667,23 @@ namespace SeamlessInteriors
                         string logLine = DescribeIndoorState(out screenText);
                         if (logLine != null)
                         {
-                            MelonLogger.Msg($"[ISI] (Shift+F10) {logLine}");
+                            ModLogger.Info($"[HEAT] (Shift+F10) {logLine}");
                             s_LightingModeMessage = screenText;
                         }
                         else
                         {
-                            s_LightingModeMessage = "Sicaklik bilgisi henuz hazir degil";
+                            s_LightingModeMessage = "Temperature information is not ready yet";
                         }
                         s_LightingModeMessageTimer = 8f;
                     }
                     else
                     {
                         int repaired = RepairInteractivityForPlayerInstance(true);
-                        s_LightingModeMessage = $"Etkilesim onarimi: {repaired} collider geri acildi";
+                        s_LightingModeMessage = $"Interaction repair: {repaired} colliders switched back on";
                         s_LightingModeMessageTimer = 4f;
                     }
                 }
-                catch (System.Exception ex) { MelonLogger.Warning($"[F10] Hata: {ex}"); }
+                catch (System.Exception ex) { ModLogger.Warning($"[F10] Error: {ex}"); }
             }
 
             // Tick down the on-screen notification timer.
@@ -1004,7 +999,7 @@ namespace SeamlessInteriors
 
             if (instance != null && instance.IsPositionInParkedRoom(pos, 0f))
             {
-                MelonLogger.Warning($"[LOAD-STATE] {instance.Config.ResolvedInstanceId}: kayit 'disarida' diyor ama oyuncu park edilmis odanin icinde duruyor - konuma uyuluyor.");
+                ModLogger.Warning($"[LOAD-STATE] {instance.Config.ResolvedInstanceId}: the save says 'outside' but the player is standing in the parked room - going by where the player is.");
                 return true;
             }
             return false;
@@ -1032,7 +1027,7 @@ namespace SeamlessInteriors
             // The save says the player was NOT inside this building. Do not trust the
             // doorway bounds false positive - the save file is right.
             if (geometric && s_DebugBounds)
-                MelonLogger.Msg($"[LOAD-STATE] {instance.Config.ResolvedInstanceId}: geometri 'iceride' dedi ama kayit 'disarida' diyor, kayda uyuluyor.");
+                ModLogger.Info($"[LOAD-STATE] {instance.Config.ResolvedInstanceId}: the geometry said 'inside' but the save says 'outside', following the save.");
 
             return false;
         }
@@ -1088,8 +1083,7 @@ namespace SeamlessInteriors
                     return true;
 
                 s_SceneLoadLock = false;
-                MelonLogger.Warning($"[SAHNE-KILIDI] Ic mekan sahne yukleme kilidi {SCENE_LOAD_LOCK_MAX_SECONDS:F0} " +
-                                    $"saniyeden uzun suredir acik kalmis (yarida kesilmis bir yukleme), zorla birakildi.");
+                ModLogger.Warning($"[SCENE-LOCK] The interior scene load lock has been held for more than {SCENE_LOAD_LOCK_MAX_SECONDS:F0} seconds (an interrupted load), force released.");
                 return false;
             }
         }
@@ -1167,7 +1161,7 @@ namespace SeamlessInteriors
 
             if (!looksLikeNewGame && s_DebugBounds && tod != null && tod.GetHoursPlayedNotPaused() < 0.05f)
             {
-                MelonLogger.Msg($"[NEW GAME] Temizleme ATLANDI (scene={sceneName}, supported={isSupportedExteriorScene}, restore={restoreInProgress}).");
+                ModLogger.Info($"[NEW GAME] Cleanup SKIPPED (scene={sceneName}, supported={isSupportedExteriorScene}, restore={restoreInProgress}).");
             }
 
             if (looksLikeNewGame)
@@ -1176,7 +1170,7 @@ namespace SeamlessInteriors
                 // leave the old clone-scene point in PlayerPrefs and teleport the player there.
                 ClearSavedPlayerInsideState();
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[NEW GAME] Onceki save'den kalan PlayerInside bilgisi temizlendi.");
+                    ModLogger.Info("[NEW GAME] PlayerInside data left over from a previous save was cleared.");
             }
 
             // Find out which clone scene the player saved in (for the early activation).
@@ -1186,8 +1180,7 @@ namespace SeamlessInteriors
             // it puts the player somewhere itself, so the saved state must not pull them back in.
             if (TakeModSceneLoad(sceneName) && !string.IsNullOrEmpty(savedInsideId))
             {
-                MelonLogger.Msg($"[MOD-GECIS] {savedInsideId} icin kayitli 'oyuncu iceride' bilgisi kullanilmadi: " +
-                                $"oyuncuyu sahneyi yukleten mod yerlestiriyor.");
+                ModLogger.Info($"[MOD-TRANSITION] The saved 'player is inside {savedInsideId}' state was not used: the mod that loaded the scene decides where the player goes.");
                 ClearSavedPlayerInsideState();
                 savedInsideId = "";
             }
@@ -1215,8 +1208,7 @@ namespace SeamlessInteriors
             if (isSupportedExteriorScene && !string.IsNullOrEmpty(savedInsideId)
                 && !SceneOwnsInstanceId(sceneName, savedInsideId))
             {
-                MelonLogger.Msg($"[BAYAT-KAYIT] Kayitli 'oyuncu iceride' bilgisi ({savedInsideId}) bu bolgeye " +
-                                $"({sceneName}) ait degil - baska bir save'den kalmis, temizlendi.");
+                ModLogger.Info($"[STALE-SAVE] The saved 'player inside' entry ({savedInsideId}) does not belong to this region ({sceneName}) - left over from another save, cleared.");
                 ClearSavedPlayerInsideState();
                 savedInsideId = "";
             }
@@ -1247,7 +1239,7 @@ namespace SeamlessInteriors
                 MarkPlayerInside(savedInsideId, "erken bayrak: icerde kaydedilmis");
                 SetAudioOcclusion(true);
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[EARLY-FLAG] Oyuncu icerde kaydetti ({savedInsideId}), flag'ler erken set edildi.");
+                    ModLogger.Info($"[EARLY-FLAG] The player saved inside ({savedInsideId}), flags were set early.");
             }
 
             // Count how many instances this scene will load - needed for the screen blackout.
@@ -1270,7 +1262,7 @@ namespace SeamlessInteriors
                 CameraFade.FadeOut(0f, 0f, null);
                 ShowLoadingOverlay();
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[SCREEN-HOLD] Ekran karartildi, {expectedInstanceCount} instance yuklenecek.");
+                    ModLogger.Info($"[SCREEN-HOLD] Screen blacked out, {expectedInstanceCount} instances will load.");
 
                 // Safety: force the screen open if the mod is not done within 60 seconds.
                 MelonCoroutines.Start(ScreenHoldFailsafe());
@@ -1298,7 +1290,7 @@ namespace SeamlessInteriors
                     {
                         instance.MasterInterior.SetActive(true);
                         if (s_DebugBounds)
-                            MelonLogger.Msg($"[EARLY-ACTIVATE] Persist akisi: {key} erken aktif edildi (oyuncu icerde kaydetti).");
+                            ModLogger.Info($"[EARLY-ACTIVATE] Persist flow: {key} activated early (the player saved inside).");
                         MelonCoroutines.Start(ReattachPersistedInterior(instance, true));
                     }
                     else if (!instance.RunCompleted)
@@ -1406,7 +1398,7 @@ namespace SeamlessInteriors
                 MelonCoroutines.Start(FinishPendingArrival());
 
                 if (s_DebugBounds)
-                    MelonLogger.Msg("[SCREEN-RELEASE] Persist akisi: klonlar geri baglandi, ekran aciliyor.");
+                    ModLogger.Info("[SCREEN-RELEASE] Persist flow: clones reattached, opening the screen.");
             }
         }
 
@@ -1422,7 +1414,7 @@ namespace SeamlessInteriors
 
             if (s_ScreenHeldBlack)
             {
-                MelonLogger.Warning($"[SCREEN-FAILSAFE] 60 saniye doldu, ekran zorla aciliyor!");
+                ModLogger.Warning("[SCREEN-FAILSAFE] 60 seconds elapsed, force-opening the screen!");
                 s_ScreenHeldBlack = false;
                 HideLoadingOverlay();
                 CameraFade.FadeIn(0.5f, 0f, null);
@@ -1506,11 +1498,11 @@ namespace SeamlessInteriors
             string savedIdOnUnload = IsModSceneLoadPending() ? "" : GetSavedPlayerInsideInstanceId();
             if (string.IsNullOrEmpty(savedIdOnUnload))
             {
-                MarkPlayerOutside("sahne kaldirildi: " + sceneName);
+                MarkPlayerOutside("scene unloaded: " + sceneName);
             }
             else if (s_DebugBounds)
             {
-                MelonLogger.Msg($"[UNLOAD] Oyuncu icerde kaydetti ({savedIdOnUnload}), s_IsPlayerInsideClone korundu.");
+                ModLogger.Info($"[UNLOAD] The player saved inside ({savedIdOnUnload}), s_IsPlayerInsideClone was preserved.");
             }
 
             s_CachedUniStorm = null;
@@ -1529,7 +1521,7 @@ namespace SeamlessInteriors
                         instance.InteriorPersisted = true;
 
                         if (s_DebugBounds)
-                            MelonLogger.Msg($"[PERSIST] {instance.Config.InteriorSceneBaseName} DontDestroyOnLoad'a tasindi.");
+                            ModLogger.Info($"[PERSIST] {instance.Config.InteriorSceneBaseName} moved to DontDestroyOnLoad.");
 
                         // Scene-bound references are dead; only the clone itself survives.
                         instance.ExteriorShell = null;
@@ -1632,7 +1624,7 @@ namespace SeamlessInteriors
                 if (playerManager != null && playerT != null)
                 {
                     playerManager.TeleportPlayer(instance.Config.FallbackPosition, playerT.rotation);
-                    MelonLogger.Msg($"[PARK] {instance.Config.ResolvedInstanceId}: player held at the shell until the parked clone is built.");
+                    ModLogger.Info($"[PARK] {instance.Config.ResolvedInstanceId}: player held at the shell until the parked clone is built.");
                 }
             }
 
@@ -1647,7 +1639,7 @@ namespace SeamlessInteriors
             Il2Cpp.CameraFade.FadeOut(0f, 0f, null);
 
             if (s_DebugBounds)
-                MelonLogger.Msg($"[FADE] {instance.Config.ResolvedInstanceId}: Ekran karartildi, klon sahne yukleniyor...");
+                ModLogger.Info($"[FADE] {instance.Config.ResolvedInstanceId}: screen blacked out, loading the clone scene...");
 
             // Wait for Run() to complete.
             float maxWait = 30f;
@@ -1669,11 +1661,11 @@ namespace SeamlessInteriors
                 Il2Cpp.CameraFade.FadeIn(0.5f, 0f, null);
 
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[FADE] {instance.Config.ResolvedInstanceId}: Klon sahne hazir, ekran aciliyor.");
+                    ModLogger.Info($"[FADE] {instance.Config.ResolvedInstanceId}: clone scene ready, opening the screen.");
             }
             else if (s_DebugBounds)
             {
-                MelonLogger.Msg($"[FADE] {instance.Config.ResolvedInstanceId}: Klon sahne hazir ama diger instance'lar bekleniyor, ekran acilmadi.");
+                ModLogger.Info($"[FADE] {instance.Config.ResolvedInstanceId}: clone scene ready but other instances are still pending, the screen was not opened.");
             }
         }
 
@@ -1761,7 +1753,7 @@ namespace SeamlessInteriors
             // this is a no-op. It only bites when the player left the region without ever
             // going near this building and is now being put straight back inside it.
             if (playerSavedInside)
-                EnsureHydratedNow(instance, "persist + oyuncu icerde kaydetmis");
+                EnsureHydratedNow(instance, "persisted + player saved inside");
 
             InitializeVisibilityAndWatchdog(instance);
 
@@ -1803,7 +1795,7 @@ namespace SeamlessInteriors
 
                         GameManager.GetPlayerManagerComponent().TeleportPlayer(restoredWorldPos, restoredWorldRot);
                         if (s_DebugBounds)
-                            MelonLogger.Msg($"[PERSIST-FIX] Kaydedilmis local pozisyon ile duzeltildi: {restoredWorldPos}");
+                            ModLogger.Info($"[PERSIST-FIX] Corrected using the saved local position: {restoredWorldPos}");
                     }
                     else
                     {
@@ -1813,14 +1805,14 @@ namespace SeamlessInteriors
                         {
                             playerTFix.position = correctedPos;
                             if (s_DebugBounds)
-                                MelonLogger.Msg($"[PERSIST-FIX] Oyuncu Y duzeltildi (fallback): {correctedPos}");
+                                ModLogger.Info($"[PERSIST-FIX] Player Y corrected (fallback): {correctedPos}");
                         }
                     }
                 }
             }
 
             if (s_DebugBounds)
-                MelonLogger.Msg($"[PERSIST] Klon interior {instance.Config.ExteriorSceneName}'a geri baglandi: {instance.Config.InteriorSceneBaseName}");
+                ModLogger.Info($"[PERSIST] Clone interior reattached to {instance.Config.ExteriorSceneName}: {instance.Config.InteriorSceneBaseName}");
         }
 
         // The full clone pipeline for one building: load the interior scene, clone it,
@@ -1839,7 +1831,7 @@ namespace SeamlessInteriors
             EnsureSaveIdentity();
 
             CheckNewGameLootLock(instance);
-            trace?.End("kimlik");
+            trace?.End("identity");
 
             // Wait for the scene load lock: if another coroutine is loading the same scene,
             // let it finish and store the template first.
@@ -1854,7 +1846,7 @@ namespace SeamlessInteriors
             TakeSceneLoadLock();
             yield return LoadInteriorScenes(instance);
             s_SceneLoadLock = false;
-            if (trace != null) trace.Add("sahne-yukleme(duvar)", (Time.realtimeSinceStartup - sceneWait) * 1000.0);
+            if (trace != null) trace.Add("scene-load(wall-clock)", (Time.realtimeSinceStartup - sceneWait) * 1000.0);
             trace?.Begin();
 
             // If the game tried to restore the region's loose gear while that scene was
@@ -1902,7 +1894,7 @@ namespace SeamlessInteriors
                             safeRot = instance.MasterInterior.transform.rotation * savedLocalRot.Value;
 
                         if (s_DebugBounds)
-                            MelonLogger.Msg($"[EARLY-ACTIVATE] Kaydedilmis local pozisyon kullanildi: local={savedLocalPos.Value} -> world={safePos}");
+                            ModLogger.Info($"[EARLY-ACTIVATE] Used the saved local position: local={savedLocalPos.Value} -> world={safePos}");
                     }
                     // PRIORITY 1b: no record of where in the room, but the save's own position stands
                     // in this parked room (see RepairInsideRecordFromSavePosition). Parking is
@@ -1915,8 +1907,7 @@ namespace SeamlessInteriors
                         var pmSaved = GameManager.GetPlayerManagerComponent();
                         if (pmSaved != null) safeRot = pmSaved.m_SaveGameRotation;
 
-                        MelonLogger.Msg($"[EARLY-ACTIVATE] {instanceId}: oyuncu kayit dosyasinin konumuna geri kondu (X {safePos.x:F1}, Z {safePos.z:F1}).",
-                                        $"[EARLY-ACTIVATE] {instanceId}: player put back at the save file's own position in the room (X {safePos.x:F1}, Z {safePos.z:F1}).");
+                        ModLogger.Info($"[EARLY-ACTIVATE] {instanceId}: player put back at the save file's own position in the room (X {safePos.x:F1}, Z {safePos.z:F1}).");
                     }
                     // PRIORITY 2: the EntrySpawnPosition fallback
                     else if (instance.Config.EntrySpawnPosition != Vector3.zero)
@@ -1933,12 +1924,12 @@ namespace SeamlessInteriors
                 }
 
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[EARLY-ACTIVATE] Run akisi: {instance.Config.ResolvedInstanceId} erken aktif edildi, oyuncu iceri spawn edildi.");
+                    ModLogger.Info($"[EARLY-ACTIVATE] Run flow: {instance.Config.ResolvedInstanceId} activated early, the player was spawned inside.");
             }
 
             trace?.Begin();
             HandleInitialPlaceables(instance);
-            trace?.End("ilk-mobilya");
+            trace?.End("first-furniture");
             if (!playerSavedInside)
                 yield return new WaitForSeconds(0.5f);
             else
@@ -1960,7 +1951,7 @@ namespace SeamlessInteriors
                 UnityEngine.PlayerPrefs.Save();
             }
 
-            trace?.End("eski-kayit");
+            trace?.End("legacy-save");
 
             // The template's own ids, while it still has them (VanillaIndex.cs).
             CaptureVanillaFacts(instance);
@@ -1972,7 +1963,7 @@ namespace SeamlessInteriors
             trace?.Begin();
             DisableInteriorContainerSerialization(instance.MasterInterior);
             RestoreSceneSaveData(instance);
-            trace?.End("kayit-geri");
+            trace?.End("save-restore");
             yield return null;
 
             // Nothing saved for this building yet: its interior loads for mods as on a first visit, before the
@@ -1980,7 +1971,7 @@ namespace SeamlessInteriors
             trace?.Begin();
             if (!HasPersistedLootRecord(instance))
                 LoadBuildingContentForMods(instance);
-            trace?.End("modlara-icerik");
+            trace?.End("content-for-mods");
             trace?.Begin();
 
             // Activate the scene invisibly (so container Awake fires) with the renderers
@@ -2036,7 +2027,7 @@ namespace SeamlessInteriors
                         }
                     }
                     if (s_DebugBounds)
-                        MelonLogger.Msg($"[RSO-CLEANUP] {instance.Config.InteriorSceneBaseName}: {rsoCount} RSO component SetActive oncesi yok edildi.");
+                        ModLogger.Info($"[RSO-CLEANUP] {instance.Config.InteriorSceneBaseName}: {rsoCount} RSO components destroyed before SetActive.");
                 }
 
                 foreach (var r in InteriorScan.Renderers(instance.MasterInterior))
@@ -2045,7 +2036,7 @@ namespace SeamlessInteriors
                 instance.MasterInterior.SetActive(true);
 
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[GEAR-INIT] {instance.Config.InteriorSceneBaseName} gorunmez olarak aktif edildi (container Awake tetikleme).");
+                    ModLogger.Info($"[GEAR-INIT] {instance.Config.InteriorSceneBaseName} activated invisibly (to trigger container Awake).");
             }
             // Template loot with live physics would fall once the room's colliders go off.
             FreezeGearPhysicsIn(instance.MasterInterior);
@@ -2087,14 +2078,14 @@ namespace SeamlessInteriors
                 // (see SeamlessInteriorsMod.Interactivity.cs).
                 RestoreInteriorItemColliders(instance);
             }
-            trace?.End("isik-hava-cevre");
+            trace?.End("light-weather-environment");
             trace?.Begin();
 
             // Otherwise the renderers stay off - they come up in the batched
             // UpdateGlobalEnvironment call.
             instance.IsCloningRoutineActive = false;
             instance.RunCompleted = true;
-            GuardedCall(() => ClaimWaitingMoves(instance), instance.Config.ResolvedInstanceId, "tasinmis nesne devri");
+            GuardedCall(() => ClaimWaitingMoves(instance), instance.Config.ResolvedInstanceId, "moved object handover");
             UpdateVanillaFacts(instance);
 
             // Check whether all instances are ready; if so, run the batched environment fix.
@@ -2136,7 +2127,7 @@ namespace SeamlessInteriors
             }
             else
             {
-                EnsureHydratedNow(instance, playerSavedInside ? "oyuncu icerde kaydetmis" : "tembel yukleme kapali");
+                EnsureHydratedNow(instance, playerSavedInside ? "player saved inside" : "lazy loading off");
             }
 
             trace?.End("doldurma-istegi");
@@ -2149,8 +2140,8 @@ namespace SeamlessInteriors
             if (trace != null)
             {
                 trace.End("gorunurluk-bekci");
-                trace.Log("PERF-YUKLEME", instance.Config.ResolvedInstanceId,
-                    $"esya={InteriorScan.Gear(instance.MasterInterior).Length} mobilya={InteriorScan.Placeables(instance.MasterInterior).Length} icerde={playerSavedInside}");
+                trace.Log("PERF-LOAD", instance.Config.ResolvedInstanceId,
+                    $"items={InteriorScan.Gear(instance.MasterInterior).Length} furniture={InteriorScan.Placeables(instance.MasterInterior).Length} inside={playerSavedInside}");
             }
         }
 

@@ -295,8 +295,7 @@ namespace SeamlessInteriors
             }
 
             if (s_DebugBounds)
-                MelonLogger.Msg($"[WINDOW] {glassRenderer.gameObject.name}: bukuk tek bir cam, {facings.Count} ayri pencere olarak olculdu.",
-                                $"[WINDOW] {glassRenderer.gameObject.name}: one bent piece of glass, measured as {facings.Count} separate windows, one for each way it faces.");
+                ModLogger.Info($"[WINDOW] {glassRenderer.gameObject.name}: one bent piece of glass, measured as {facings.Count} separate windows, one for each way it faces.");
             return true;
         }
 
@@ -479,8 +478,7 @@ namespace SeamlessInteriors
             }
 
             if (s_DebugBounds)
-                MelonLogger.Msg($"[WINDOW-WALL] {label}: {openings.Count - from} pencere, ayni duzlemde olanlar {groupOfPlane.Count} duvar grubuna ayrildi.",
-                                $"[WINDOW-WALL] {label}: {openings.Count - from} windows, sorted into {groupOfPlane.Count} wall groups by the plane they stand on.");
+                ModLogger.Info($"[WINDOW-WALL] {label}: {openings.Count - from} windows, sorted into {groupOfPlane.Count} wall groups by the plane they stand on.");
         }
 
         // ─── THE THIRD KIND OF ROOM GLASS: EVERY PANE ITS OWN OBJECT, ALL UNDER ONE PARENT ───
@@ -759,8 +757,7 @@ namespace SeamlessInteriors
                         && !TurningFacesTheRoomMiddle(all, paneMiddle, outwardSide, ref roomMiddle, ref roomMiddleRead))
                     {
                         outwardSide = -outwardSide;
-                        MelonLogger.Msg($"[WINDOW] {s_ScanBuildingId}: '{(lead.Source != null ? lead.Source.gameObject.name : "?")}' camin disi odanin ortasina bakiyordu ('{backdrop.gameObject.name}' camin oda tarafinda); cevrildi.",
-                                        $"[WINDOW] {s_ScanBuildingId}: a pane of '{(lead.Source != null ? lead.Source.gameObject.name : "?")}' had its outside toward the middle of the room, because '{backdrop.gameObject.name}' stands on the room side of the glass; turned to face out.");
+                        ModLogger.Info($"[WINDOW] {s_ScanBuildingId}: a pane of '{(lead.Source != null ? lead.Source.gameObject.name : "?")}' had its outside toward the middle of the room, because '{backdrop.gameObject.name}' stands on the room side of the glass; turned to face out.");
                     }
                 }
                 AddGlassPieceOpening(list, lead, lo, hi, bottom, top, depth, outwardSide, backdrop, result);
@@ -798,28 +795,22 @@ namespace SeamlessInteriors
                     Vector3 away = fromMiddle > 0f ? p.Lead.Normal : -p.Lead.Normal;
                     AddGlassPieceOpening(list, p.Lead, p.Lo, p.Hi, p.Bottom, p.Top, p.Depth, away, null, result);
                     added++;
-                    MelonLogger.Msg($"[WINDOW] {s_ScanBuildingId}: '{name}' arkasinda manzara olmadan pencere sayildi (oda penceresi {result.Count - 1}), yonu odanin ortasindan disari.",
-                                    $"[WINDOW] {s_ScanBuildingId}: '{name}' taken as a window with no backdrop, by the building's row (room window {result.Count - 1}); its outside is the side facing away from the middle of the room's glass ({fromMiddle:F1} m).");
+                    ModLogger.Info($"[WINDOW] {s_ScanBuildingId}: '{name}' taken as a window with no backdrop, by the building's row (room window {result.Count - 1}); its outside is the side facing away from the middle of the room's glass ({fromMiddle:F1} m).");
                     continue;
                 }
                 if (nearest < 0)
                 {
-                    MelonLogger.Warning($"[WINDOW] {s_ScanBuildingId}: '{name}' arkasinda manzara yok ve ayni duvarda yonunu verecek pencere yok; atlandi.",
-                                        $"[WINDOW] {s_ScanBuildingId}: '{name}' is named as a window with no backdrop, but no window in the same wall says which side is outside; left out.");
+                    ModLogger.Warning($"[WINDOW] {s_ScanBuildingId}: '{name}' is named as a window with no backdrop, but no window in the same wall says which side is outside; left out.");
                     continue;
                 }
                 Vector3 outward = Vector3.Dot(result[nearest].Outward, p.Lead.Normal) > 0f ? p.Lead.Normal : -p.Lead.Normal;
                 AddGlassPieceOpening(list, p.Lead, p.Lo, p.Hi, p.Bottom, p.Top, p.Depth, outward, null, result);
                 added++;
-                MelonLogger.Msg($"[WINDOW] {s_ScanBuildingId}: '{name}' arkasinda manzara olmadan pencere sayildi (oda penceresi {result.Count - 1}), yonu oda penceresi {nearest}'den.",
-                                $"[WINDOW] {s_ScanBuildingId}: '{name}' taken as a window with no backdrop, by the building's row (room window {result.Count - 1}); its outside is the side room window {nearest}'s faces.");
+                ModLogger.Info($"[WINDOW] {s_ScanBuildingId}: '{name}' taken as a window with no backdrop, by the building's row (room window {result.Count - 1}); its outside is the side room window {nearest}'s faces.");
             }
 
             if (s_DebugBounds)
-                MelonLogger.Msg(joinStacked
-                                    ? $"[WINDOW] {label}: tek ebeveyn altinda {list.Count} ayri cam, {added} pencere ({notWindows} tanesinin arkasinda manzara yok, atlandi)."
-                                    : $"[WINDOW] {label}: tek cam nesnesinde {list.Count} parca, {added} pencere ({notWindows} tanesinin arkasinda manzara yok, atlandi).",
-                                joinStacked
+                ModLogger.Info(joinStacked
                                     ? $"[WINDOW] {label}: {list.Count} separate panes of glass under one parent, measured as {added} windows ({notWindows} more with no painted outside behind them were left alone as not windows)."
                                     : $"[WINDOW] {label}: one glass object holding {list.Count} pieces of glass, measured as {added} windows ({notWindows} more with no painted outside behind them were left alone as not windows).");
             return added;
@@ -933,8 +924,7 @@ namespace SeamlessInteriors
                 if (list[k].Group == group && list[k].Source != null && !names.Contains(list[k].Source.gameObject.name)) names.Add(list[k].Source.gameObject.name);
             string joined = string.Join(" + ", names);
             if (!s_NotedGlassWithoutBackdrop.Add((s_ScanBuildingId ?? "?") + "|" + joined)) return;
-            MelonLogger.Msg($"[WINDOW-NO-BACKDROP] {s_ScanBuildingId}: '{joined}' pencere cami ama arkasinda manzara yok; pencere sayilmadi.",
-                            $"[WINDOW-NO-BACKDROP] {s_ScanBuildingId}: window glass '{joined}' has no painted outside behind it, so it is not taken as a window. A building row can name it (RoomWindowsWithoutBackdrop).");
+            ModLogger.Info($"[WINDOW-NO-BACKDROP] {s_ScanBuildingId}: window glass '{joined}' has no painted outside behind it, so it is not taken as a window. A building row can name it (RoomWindowsWithoutBackdrop).");
         }
 
         private static int RootOf(int[] parent, int i)
@@ -990,8 +980,7 @@ namespace SeamlessInteriors
                 odd += (odd.Length > 0 ? ", " : "") + i + " (" + (AreaOf(hull) / (boxWidth * boxHeight) * 100f).ToString("F0") + "%)";
             }
             if (odd.Length > 0)
-                MelonLogger.Msg($"[WINDOW] {id}: dikdortgen olmayan oda pencereleri, goruntu camin kendi seklinde: {odd}.",
-                                $"[WINDOW] {id}: room windows that are not rectangles, their views cut to the glass's own outline (share of their rectangle): {odd}.");
+                ModLogger.Info($"[WINDOW] {id}: room windows that are not rectangles, their views cut to the glass's own outline (share of their rectangle): {odd}.");
         }
 
         // The room windows a row names as views out only (BuildingWindowOverride.RoomGlassViewOutOnly), marked
@@ -1018,11 +1007,9 @@ namespace SeamlessInteriors
                 o.ViewOutOnly = true; openings[i] = o; marked++;
             }
             if (strips > 0)
-                MelonLogger.Msg($"[WINDOW] {instance.Config.InstanceId}: yalnizca disari bakan camdan {strips} dar serit pencere sayilmadi.",
-                                $"[WINDOW] {instance.Config.InstanceId}: {strips} narrow strips of the views-out-only glass were left out; they are not windows.");
+                ModLogger.Info($"[WINDOW] {instance.Config.InstanceId}: {strips} narrow strips of the views-out-only glass were left out; they are not windows.");
             if (marked > 0)
-                MelonLogger.Msg($"[WINDOW] {instance.Config.InstanceId}: {marked} oda penceresi yalnizca iceriden disari bakiyor (binanin satiri); bina pencereleriyle eslestirilmez.",
-                                $"[WINDOW] {instance.Config.InstanceId}: {marked} room windows are views out only, by the building's row; they are never paired with a building window.");
+                ModLogger.Info($"[WINDOW] {instance.Config.InstanceId}: {marked} room windows are views out only, by the building's row; they are never paired with a building window.");
         }
 
         // The room's windows that may be paired with the building's: all but the views out only.
@@ -1208,8 +1195,7 @@ namespace SeamlessInteriors
                     // into the room renders the world backwards and looks like a rendering bug
                     // rather than a placement one.
                     if (s_DebugBounds)
-                        MelonLogger.Msg($"[WINDOW] {paneRoot.name}: yon belirlenemedi (kar ve arka plan yok), atlandi.",
-                                        $"[WINDOW] {paneRoot.name}: could not tell which way it faces (no snow and no backdrop), skipped.");
+                        ModLogger.Info($"[WINDOW] {paneRoot.name}: could not tell which way it faces (no snow and no backdrop), skipped.");
                     continue;
                 }
 
@@ -1256,9 +1242,7 @@ namespace SeamlessInteriors
                 if (clampedIn && clampedOut)
                 {
                     chosen = target;
-                    MelonLogger.Warning($"[WINDOW] {paneRoot.name}: kar ve cerceve sinirlari cakisiyor, " +
-                                        "sabit mesafeye donuldu.",
-                                        $"[WINDOW] {paneRoot.name}: the snow and the frame overlap, fell back to the fixed distance.");
+                    ModLogger.Warning($"[WINDOW] {paneRoot.name}: the snow and the frame overlap, fell back to the fixed distance.");
                 }
 
                 var opening = new InteriorWindowOpening();
@@ -1321,8 +1305,7 @@ namespace SeamlessInteriors
 
                 if (Mathf.Abs(opening.Outward.y) > 0.3f || opening.Width > WINDOW_LARGEST || opening.Height > WINDOW_LARGEST)
                 {
-                    MelonLogger.Warning($"[WINDOW] {paneRoot.name}: pencere degil, atlandi ({opening.Width:F1} x {opening.Height:F1} m, disari yonunun dikey bileseni {opening.Outward.y:F2}).",
-                                        $"[WINDOW] {paneRoot.name}: not a window, skipped ({opening.Width:F1} x {opening.Height:F1} m, its outward pointing {opening.Outward.y:F2} up or down).");
+                    ModLogger.Warning($"[WINDOW] {paneRoot.name}: not a window, skipped ({opening.Width:F1} x {opening.Height:F1} m, its outward pointing {opening.Outward.y:F2} up or down).");
                     continue;
                 }
 
@@ -1341,10 +1324,7 @@ namespace SeamlessInteriors
             {
                 int clamped = 0;
                 foreach (var o in result) if (o.ClampedIn || o.ClampedOut) clamped++;
-                MelonLogger.Msg($"[WINDOW] {instance.Config.ResolvedInstanceId}: {result.Count} pencere acikligi, " +
-                                $"{clamped} tanesi sabit mesafeden kaydirildi.",
-                                $"[WINDOW] {instance.Config.ResolvedInstanceId}: {result.Count} window openings in the room, " +
-                                $"{clamped} moved off the fixed distance.");
+                ModLogger.Info($"[WINDOW] {instance.Config.ResolvedInstanceId}: {result.Count} window openings in the room, {clamped} moved off the fixed distance.");
             }
 
             return result;
@@ -1429,8 +1409,7 @@ namespace SeamlessInteriors
                 }
             }
             if (added > 0)
-                MelonLogger.Msg($"[WINDOW] {id}: satirdaki {added} pencere cami, cercevesiyle ayni nesnenin alt-mesh'inden olculdu.",
-                                $"[WINDOW] {id}: {added} window(s) the row names measured from the glass slot they share with their frame.");
+                ModLogger.Info($"[WINDOW] {id}: {added} window(s) the row names measured from the glass slot they share with their frame.");
         }
 
         // A glass submesh can hold several windows and roof lights (the maintenance shed: two garage-door
@@ -1621,7 +1600,7 @@ namespace SeamlessInteriors
                 var row = rows[i];
                 if (row == null || row.LikeRoomWindow < 0 || row.LikeRoomWindow >= found || row.TopCm <= row.BottomCm)
                 {
-                    MelonLogger.Warning($"[WINDOW] {id}: elle acilan pencere {i} gecersiz, atlandi.", $"[WINDOW] {id}: hand-set room opening {i} is not valid, skipped.");
+                    ModLogger.Warning($"[WINDOW] {id}: hand-set room opening {i} is not valid, skipped.");
                     continue;
                 }
                 var like = result[row.LikeRoomWindow];
@@ -1705,8 +1684,7 @@ namespace SeamlessInteriors
                 }
                 if (members == 0) continue;
                 Vector3 spread = hi - lo;
-                MelonLogger.Msg($"[PENCERE-DUVAR] {shellName}: duvar grubu {g}, {members} pencere; odadan binaya kaymanin grup ortalamasindan farki (saga / yukari / disari, cm) {each}en buyuk fark {spread.x:F1} / {spread.y:F1} / {spread.z:F1} cm.",
-                                $"[WINDOW-WALL] {shellName}: wall group {g}, {members} windows; how far each window's offset from the room to the building is from the group's mean, across / up / outward in cm: {each}they differ by at most {spread.x:F1} / {spread.y:F1} / {spread.z:F1} cm.");
+                ModLogger.Info($"[WINDOW-WALL] {shellName}: wall group {g}, {members} windows; how far each window's offset from the room to the building is from the group's mean, across / up / outward in cm: {each}they differ by at most {spread.x:F1} / {spread.y:F1} / {spread.z:F1} cm.");
             }
         }
 
@@ -1735,8 +1713,7 @@ namespace SeamlessInteriors
             WindowSpot[] spots;
             if (!TryGetShellWindows(instance, out spots))
             {
-                MelonLogger.Warning($"[PENCERE] {sheet.PaneRoot.name}: pencereleri binadan alinacakti ama binanin pencereleri olculemedi; atlandi.",
-                                    $"[WINDOW] {sheet.PaneRoot.name}: its windows were to be taken from the building's, and the building's could not be measured; skipped.");
+                ModLogger.Warning($"[WINDOW] {sheet.PaneRoot.name}: its windows were to be taken from the building's, and the building's could not be measured; skipped.");
                 return true;
             }
 
@@ -1773,8 +1750,7 @@ namespace SeamlessInteriors
                 added++;
             }
 
-            MelonLogger.Msg($"[PENCERE-DUVAR] {sheet.PaneRoot.name}: binanin {spots.Length} penceresinden {added} tanesi bu cama tasindi.",
-                            $"[WINDOW-WALL] {sheet.PaneRoot.name}: {added} of the building's {spots.Length} windows were carried into this sheet of glass.");
+            ModLogger.Info($"[WINDOW-WALL] {sheet.PaneRoot.name}: {added} of the building's {spots.Length} windows were carried into this sheet of glass.");
             return true;
         }
 
@@ -1811,8 +1787,7 @@ namespace SeamlessInteriors
             float width = row.WindowWidthCm * 0.01f;
             if (row.Windows < 2 || width < 0.15f || width * row.Windows > band.Width || band.Height > WINDOW_LARGEST || Mathf.Abs(band.Outward.y) > 0.3f)
             {
-                MelonLogger.Warning($"[WINDOW] {band.PaneRoot.name}: tablodaki serit ({row.Windows} x {row.WindowWidthCm:F0} cm) {band.Width:F2} x {band.Height:F2} m'lik cama uymuyor, atlandi.",
-                                    $"[WINDOW] {band.PaneRoot.name}: the table's band ({row.Windows} windows of {row.WindowWidthCm:F0} cm) does not fit glass of {band.Width:F2} x {band.Height:F2} m, its outward pointing {band.Outward.y:F2} up or down; skipped.");
+                ModLogger.Warning($"[WINDOW] {band.PaneRoot.name}: the table's band ({row.Windows} windows of {row.WindowWidthCm:F0} cm) does not fit glass of {band.Width:F2} x {band.Height:F2} m, its outward pointing {band.Outward.y:F2} up or down; skipped.");
                 return true;        // named in the table and wrong: no windows, never one 24 m picture
             }
 
@@ -1922,10 +1897,8 @@ namespace SeamlessInteriors
                 result.Add(strip);
             }
 
-            string framesTr = framesFound ? $", pencereler odanin {row.Windows} cercevesinin ustune" : $", odada {frameAcross.Count} cerceve bulundu ({row.Windows} gerekliydi), esit araliklarla kesildi";
             string framesEn = framesFound ? $", the windows placed on the room's {row.Windows} frames" : $", {frameAcross.Count} frames found in the room ({row.Windows} needed), so cut evenly";
-            MelonLogger.Msg($"[PENCERE-DUVAR] {band.PaneRoot.name}: {band.Width:F2} x {band.Height:F2} m'lik cam seridi tabloya gore {row.Windows} pencereye bolundu ({row.WindowWidthCm:F0} cm, araligi {pitch * 100f:F1} cm), duvar grubu {wallGroups}{(flipped ? ", odanin ortasindan disari bakacak sekilde cevrildi" : "")}{framesTr}.",
-                            $"[WINDOW-WALL] {band.PaneRoot.name}: a band of glass {band.Width:F2} x {band.Height:F2} m was cut into {row.Windows} windows by the table ({row.WindowWidthCm:F0} cm wide, {pitch * 100f:F1} cm from one to the next), wall group {wallGroups}{(flipped ? ", turned to face away from the room's middle" : "")}{framesEn}.");
+            ModLogger.Info($"[WINDOW-WALL] {band.PaneRoot.name}: a band of glass {band.Width:F2} x {band.Height:F2} m was cut into {row.Windows} windows by the table ({row.WindowWidthCm:F0} cm wide, {pitch * 100f:F1} cm from one to the next), wall group {wallGroups}{(flipped ? ", turned to face away from the room's middle" : "")}{framesEn}.");
             return true;
         }
 
@@ -2064,8 +2037,7 @@ namespace SeamlessInteriors
                     if (width < NO_GLASS_SMALLEST_HOLE || height < NO_GLASS_SMALLEST_HOLE || width > NO_GLASS_WIDEST || height > NO_GLASS_TALLEST
                         || width > 2f * reachAlong + 0.5f || height > 2f * reachUp + 0.5f)
                     {
-                        MelonLogger.Warning($"[WINDOW] {id}: camsiz acikligin olcusu anlamsiz ({width * 100f:F0} x {height * 100f:F0} cm), atlandi.",
-                                            $"[WINDOW] {id}: an opening with no glass measured {width * 100f:F0} x {height * 100f:F0} cm, which no hole in a wall is; skipped.");
+                        ModLogger.Warning($"[WINDOW] {id}: an opening with no glass measured {width * 100f:F0} x {height * 100f:F0} cm, which no hole in a wall is; skipped.");
                         continue;
                     }
 
@@ -2090,8 +2062,7 @@ namespace SeamlessInteriors
                     result.Add(opening);
 
                     if (s_DebugBounds)
-                        MelonLogger.Msg($"[WINDOW] {id}: camsiz bir aciklik pencere olarak okundu, {width * 100f:F0} x {height * 100f:F0} cm ('{sheet.gameObject.name}' boyali parcasinin onundeki duvar deligi).",
-                                        $"[WINDOW] {id}: an opening with no glass read as a window, {width * 100f:F0} x {height * 100f:F0} cm (the hole in the wall in front of a piece of the painted outside '{sheet.gameObject.name}').");
+                        ModLogger.Info($"[WINDOW] {id}: an opening with no glass read as a window, {width * 100f:F0} x {height * 100f:F0} cm (the hole in the wall in front of a piece of the painted outside '{sheet.gameObject.name}').");
                 }
             }
         }

@@ -90,8 +90,8 @@ namespace SeamlessInteriors
             }
             if (trace != null)
             {
-                trace.Add("olcum", tMeasure); trace.Add("buz", tFrost); trace.Add("kar", tBank);
-                trace.Log("PERF-ORTU-DIS", s_OutsideInInstanceId, (shellRead ? (shellTriangles != null ? shellTriangles.Length / 3 : 0) + " ucgen olculdu, " : "olculer hazirdi, ") + s_OutsideInApertures.Count + " pencere");
+                trace.Add("measure", tMeasure); trace.Add("frost", tFrost); trace.Add("snow", tBank);
+                trace.Log("PERF-COVER-OUTSIDE", s_OutsideInInstanceId, (shellRead ? (shellTriangles != null ? shellTriangles.Length / 3 : 0) + " triangles measured, " : "measurements were ready, ") + s_OutsideInApertures.Count + " windows");
             }
         }
 
@@ -309,7 +309,7 @@ namespace SeamlessInteriors
                 if (layer == null || layer.Shown || !layer.Ready) continue;
                 if (layer.Error != null)
                 {
-                    MelonLogger.Warning($"[DIS-ORTU] {s_OutsideInInstanceId} pencere {a}: {layer.Error}", $"[OUTSIDE-COVER] {s_OutsideInInstanceId} window {a}: {layer.Error}");
+                    ModLogger.Warning($"[OUTSIDE-COVER] {s_OutsideInInstanceId} window {a}: {layer.Error}");
                     DestroyCoverLayer(layer);
                     covers[a] = null;
                     continue;

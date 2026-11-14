@@ -37,7 +37,7 @@ namespace SeamlessInteriors
             // leave the loop running.
             ApplyOutdoorWindForInsideState(occlude, occlude ? "enter" : "exit");
             try { MakeWindLoopFollowThePlayer(occlude); }
-            catch (System.Exception e) { MelonLogger.Msg($"[ROOM-SOUND] ruzgar dongusu: {e.Message}", $"[ROOM-SOUND] wind loop: {e.Message}"); }
+            catch (System.Exception e) { ModLogger.Info($"[ROOM-SOUND] wind loop: {e.Message}"); }
             // The room's own sounds and the outdoor pause follow on the next frame, not up to a
             // second later: on the way out the room must not be heard outdoors.
             s_NextRoomSoundCheckTime = 0f;
@@ -83,8 +83,7 @@ namespace SeamlessInteriors
             if (want != 0) gam.EnterOcclusionTrigger(OcclusionLevelOf(want));
             s_InsideOcclusionEntered = want;
             s_IsGlobalAudioOccluded = want != 0;
-            MelonLogger.Msg($"[ROOM-SOUND] Dis sesler icin oyunun kendi bogma seviyesi: {want} (0 yok, 1 hafif, 2 orta, 3 agir).",
-                            $"[ROOM-SOUND] The game's own muffling of the outdoors is now at level {want} (0 none, 1 mild, 2 medium, 3 heavy).");
+            ModLogger.Info($"[ROOM-SOUND] The game's own muffling of the outdoors is now at level {want} (0 none, 1 mild, 2 medium, 3 heavy).");
         }
 
         // WHAT DOES THE ROOM ITSELF SOUND LIKE?
@@ -110,8 +109,7 @@ namespace SeamlessInteriors
                 var envs = UnityEngine.Object.FindObjectsOfType<Il2Cpp.AkEnvironment>();
                 if (envs == null || envs.Length == 0)
                 {
-                    MelonLogger.Msg($"[ROOM-SOUND:{tag}] Sahnede hic AkEnvironment yok.",
-                                    $"[ROOM-SOUND:{tag}] There is no AkEnvironment in the scene at all.");
+                    ModLogger.Info($"[ROOM-SOUND:{tag}] There is no AkEnvironment in the scene at all.");
                     return;
                 }
 
@@ -131,13 +129,11 @@ namespace SeamlessInteriors
 
                 if (nearest == null) return;
 
-                MelonLogger.Msg($"[ROOM-SOUND:{tag}] En yakin yanki bolgesi '{nearest.gameObject.name}', {best:F1} m, oyuncu icinde={inside}. Sahnedeki toplam: {envs.Length}.",
-                                $"[ROOM-SOUND:{tag}] Nearest reverb zone '{nearest.gameObject.name}', {best:F1} m away, player inside it={inside}. Total in the scene: {envs.Length}.");
+                ModLogger.Info($"[ROOM-SOUND:{tag}] Nearest reverb zone '{nearest.gameObject.name}', {best:F1} m away, player inside it={inside}. Total in the scene: {envs.Length}.");
             }
             catch (System.Exception e)
             {
-                MelonLogger.Msg($"[ROOM-SOUND:{tag}] okunamadi: {e.Message}",
-                                $"[ROOM-SOUND:{tag}] could not be read: {e.Message}");
+                ModLogger.Info($"[ROOM-SOUND:{tag}] could not be read: {e.Message}");
             }
         }
 
@@ -173,8 +169,7 @@ namespace SeamlessInteriors
                 wind.m_WindLoopAudioInstance = wind.PlayProceduralWindAudio();
 
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[WIND-INDOOR:{tag}] Ruzgar sesi dongusu yoktu, yeniden baslatildi (id {wind.m_WindLoopAudioInstance}).",
-                                    $"[WIND-INDOOR:{tag}] There was no wind loop; it was started again (id {wind.m_WindLoopAudioInstance}).");
+                    ModLogger.Info($"[WIND-INDOOR:{tag}] There was no wind loop; it was started again (id {wind.m_WindLoopAudioInstance}).");
             }
         }
 
@@ -196,7 +191,7 @@ namespace SeamlessInteriors
             var gam = GameAudioManager.Instance;
             if (gam == null)
             {
-                if (s_DebugBounds) MelonLogger.Msg($"[AUDIO-RESET:{tag}] GameAudioManager null, sayac sifirlanamadi.");
+                if (s_DebugBounds) ModLogger.Info($"[AUDIO-RESET:{tag}] GameAudioManager is null, counters could not be reset.");
                 return;
             }
 
@@ -206,7 +201,7 @@ namespace SeamlessInteriors
 
             if (heavy == 0 && medium == 0 && mild == 0)
             {
-                if (s_DebugBounds) MelonLogger.Msg($"[AUDIO-RESET:{tag}] Sayaclar zaten 0, level={gam.m_CurrentAudioOcclusionLevel}");
+                if (s_DebugBounds) ModLogger.Info($"[AUDIO-RESET:{tag}] Counters are already 0, level={gam.m_CurrentAudioOcclusionLevel}");
                 return;
             }
 
@@ -215,7 +210,7 @@ namespace SeamlessInteriors
             gam.m_InsideMildOcclusionTriggerCount = 0;
             gam.UpdateAudioOcclusion();
 
-            MelonLogger.Msg($"[AUDIO-RESET:{tag}] Occlusion sayaclari sifirlandi (heavy={heavy}, medium={medium}, mild={mild}) -> level={gam.m_CurrentAudioOcclusionLevel}");
+            ModLogger.Info($"[AUDIO-RESET:{tag}] Occlusion counters reset (heavy={heavy}, medium={medium}, mild={mild}) -> level={gam.m_CurrentAudioOcclusionLevel}");
         }
 
         // Diagnostics: describes the occlusion counters and the current level.
@@ -239,7 +234,7 @@ namespace SeamlessInteriors
 
             if (GameAudioManager.Instance == null)
             {
-                if (s_DebugBounds) MelonLogger.Msg("[AUDIO] GameAudioManager 10s sonra hala null, occlusion uygulanamadi.");
+                if (s_DebugBounds) ModLogger.Info("[AUDIO] GameAudioManager still null after 10s, occlusion could not be applied.");
                 yield break;
             }
 
@@ -276,7 +271,7 @@ namespace SeamlessInteriors
             MelonCoroutines.Start(PlayDoorCloseDelayed(playerObj, camObj, audioObj));
 
             if (s_DebugBounds)
-                MelonLogger.Msg("[AUDIO] Kapi acilma sesi calindi, kapanma sesi gecikmeli calinacak.");
+                ModLogger.Info("[AUDIO] Door opening sound played, the closing sound will follow after a delay.");
         }
 
         private static IEnumerator PlayDoorCloseDelayed(GameObject playerObj, GameObject camObj, GameObject audioObj)
@@ -298,7 +293,7 @@ namespace SeamlessInteriors
             }
 
             if (s_DebugBounds)
-                MelonLogger.Msg("[AUDIO] Kapi kapanma sesi calindi.");
+                ModLogger.Info("[AUDIO] Door closing sound played.");
         }
     }
 }

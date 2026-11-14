@@ -81,8 +81,7 @@ namespace SeamlessInteriors
             catch (System.Exception e)
             {
                 // A developer display must never take the frame down with it: switch it off.
-                MelonLogger.Warning($"[KILLER-DISPLAY] Oldurucu gosterimi kapatildi: {e.Message}",
-                                    $"[KILLER-DISPLAY] Snow killer display switched off after an error: {e.Message}");
+                ModLogger.Warning($"[KILLER-DISPLAY] Snow killer display switched off after an error: {e.Message}");
                 s_PrefShowSnowKillers.Value = false;
                 ClearSnowKillerDisplay();
             }

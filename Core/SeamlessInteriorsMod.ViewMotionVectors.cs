@@ -320,7 +320,7 @@ namespace SeamlessInteriors
             if (s_ViewMotionFaulted) return;
             s_ViewMotionFaulted = true;
             try { TeardownViewMotion(); } catch { }
-            MelonLogger.Warning("[VIEW-MOTION] Telling the antialiasing how the views move failed and is off until the game is restarted; with TAA the views smear as they did before: " + e);
+            ModLogger.Warning($"[VIEW-MOTION] Telling the antialiasing how the views move failed and is off until the game is restarted; with TAA the views smear as they did before: {e}");
         }
 
         internal static void TeardownViewMotion()

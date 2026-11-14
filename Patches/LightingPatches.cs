@@ -106,7 +106,7 @@ namespace SeamlessInteriors
                 s_HasExteriorAmbient = true;
 
                 if (SeamlessInteriorsMod.s_DebugBounds)
-                    MelonLogger.Msg($"[LIGHT-OWNER] {next.Config.ResolvedInstanceId} global aydinlatmanin sahibi oldu.");
+                    ModLogger.Info($"[LIGHT-OWNER] {next.Config.ResolvedInstanceId} took ownership of the global lighting.");
             }
             else if (next == null)
             {
@@ -116,14 +116,12 @@ namespace SeamlessInteriors
                 Il2Cpp.LightingManager.SetLightingStrengthDefault();
 
                 if (SeamlessInteriorsMod.s_DebugBounds)
-                    MelonLogger.Msg($"[LIGHT-OWNER] Sahiplik birakildi ({(prev != null ? prev.Config.ResolvedInstanceId : "?")}), " +
-                                    $"dis dunya ambient'i geri yuklendi.");
+                    ModLogger.Info($"[LIGHT-OWNER] Ownership released ({(prev != null ? prev.Config.ResolvedInstanceId : "?")}), the outside-world ambient was restored.");
             }
             else if (SeamlessInteriorsMod.s_DebugBounds)
             {
                 // Interior to interior (e.g. the basement door). The outdoor backup is kept.
-                MelonLogger.Msg($"[LIGHT-OWNER] Sahiplik devredildi: " +
-                                $"{(prev != null ? prev.Config.ResolvedInstanceId : "?")} -> {next.Config.ResolvedInstanceId}");
+                ModLogger.Info($"[LIGHT-OWNER] Ownership handed over: {(prev != null ? prev.Config.ResolvedInstanceId : "?")} -> {next.Config.ResolvedInstanceId}");
             }
 
             // Ownership taken: bind the managers to the clone's OWN ambient object.
@@ -152,8 +150,7 @@ namespace SeamlessInteriors
                     s_HasOwnerAmbient = true;
 
                     if (SeamlessInteriorsMod.s_DebugBounds)
-                        MelonLogger.Msg($"[LIGHT-OWNER] {next.Config.ResolvedInstanceId}: " +
-                                        $"onceki ziyaretten kalan ic mekan ambient'i geri uygulandi.");
+                        ModLogger.Info($"[LIGHT-OWNER] {next.Config.ResolvedInstanceId}: the interior ambient left over from the previous visit was reapplied.");
                 }
             }
 
@@ -162,7 +159,7 @@ namespace SeamlessInteriors
             // screen, so ownership is never established and the interior stays bright.
             // In that case the outdoor ambient is darkened and applied by us.
             if (next != null && s_OwnerAmbientOrphan && !s_HasOwnerAmbient)
-                ApplyDarkFallbackAmbient(next, "klon sahnede TodAmbientLight yok");
+                ApplyDarkFallbackAmbient(next, "no TodAmbientLight in the clone scene");
         }
 
         private static void MaybeApplyLateFallback()
@@ -193,8 +190,7 @@ namespace SeamlessInteriors
             if (!s_LateFallbackLogged)
             {
                 s_LateFallbackLogged = true;
-                MelonLogger.Warning($"[LIGHT-OWNER] {instance.Config.ResolvedInstanceId}: {reason}, " +
-                                    $"dis ambient x{FALLBACK_DARK_FACTOR} ile karartildi (son care).");
+                ModLogger.Warning($"[LIGHT-OWNER] {instance.Config.ResolvedInstanceId}: {reason}, the outside ambient was darkened by x{FALLBACK_DARK_FACTOR} (last resort).");
             }
         }
 
@@ -307,8 +303,7 @@ namespace SeamlessInteriors
             // Diagnostics (F7): the moment the owner's ambient is first established. If
             // this line never appears, the interior's lighting manager is not writing ambient.
             if (firstWrite && SeamlessInteriorsMod.s_DebugBounds)
-                MelonLogger.Msg($"[LIGHT-OWNER] {s_Owner.Config.ResolvedInstanceId}: ic mekan ambient'i kuruldu " +
-                                $"(mode={s_OwnerAmbient.Mode}, light={s_OwnerAmbient.Light}) — dis dunya yazari artik engelleniyor.");
+                ModLogger.Info($"[LIGHT-OWNER] {s_Owner.Config.ResolvedInstanceId}: the interior ambient was installed (mode={s_OwnerAmbient.Mode}, light={s_OwnerAmbient.Light}) - the outside-world writer is now blocked.");
         }
 
         // ─── The outdoor ambient, for the cameras that look out of the room's windows ───
@@ -556,8 +551,7 @@ namespace SeamlessInteriors
             if (component == null) return;
             if (!s_LoggedInstanceIds.Add(component.GetInstanceID())) return;
 
-            MelonLogger.Msg($"[LIGHT-BLOCK] {instance.Config.ResolvedInstanceId}: " +
-                            $"'{component.name}' {what} engellendi (sahip degil).");
+            ModLogger.Info($"[LIGHT-BLOCK] {instance.Config.ResolvedInstanceId}: '{component.name}' {what} blocked (not the owner).");
         }
 
         private struct AmbientState

@@ -77,8 +77,7 @@ namespace SeamlessInteriors
             s_RegisteredIndoorInstanceId = wanted.Config.ResolvedInstanceId;
 
             if (s_DebugBounds)
-                MelonLogger.Msg($"[INDOOR-STATE] {s_RegisteredIndoorInstanceId}: ic mekan tetigi kaydedildi " +
-                                $"(count={playerManager.IndoorSpaceTriggerCount}).");
+                ModLogger.Info($"[INDOOR-STATE] {s_RegisteredIndoorInstanceId}: the indoor space trigger was registered (count={playerManager.IndoorSpaceTriggerCount}).");
         }
 
         // Hands the registration back. Safe to call when nothing is registered.
@@ -96,8 +95,7 @@ namespace SeamlessInteriors
                 playerManager.ExitIndoorSpaceTrigger(s_RegisteredIndoorTrigger);
 
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[INDOOR-STATE] {releasedId}: ic mekan tetigi birakildi " +
-                                    $"(count={playerManager.IndoorSpaceTriggerCount}).");
+                    ModLogger.Info($"[INDOOR-STATE] {releasedId}: the indoor space trigger was released (count={playerManager.IndoorSpaceTriggerCount}).");
             }
             else
             {
@@ -106,8 +104,7 @@ namespace SeamlessInteriors
                 // registration on the next tick, so reaching here means a path that skipped
                 // that. Worth a warning rather than silence: the stale entry is left inside
                 // PlayerManager's list and the player may stay "indoors" until the next load.
-                MelonLogger.Warning($"[INDOOR-STATE] {releasedId}: tetigi kayitliyken klon yok edildi - " +
-                                    "kayit birakilamadi.");
+                ModLogger.Warning($"[INDOOR-STATE] {releasedId}: the clone was destroyed while its trigger was still registered - the registration could not be released.");
             }
 
             s_RegisteredIndoorTrigger = null;

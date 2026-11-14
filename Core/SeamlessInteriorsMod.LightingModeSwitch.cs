@@ -63,11 +63,11 @@ namespace SeamlessInteriors
                 if (instance == null || !instance.RunCompleted || instance.MasterInterior == null) continue;
                 if (instance.AppliedDarkMode == dark) continue;
                 try { ApplyLightingMode(instance, dark); switched++; }
-                catch (System.Exception ex) { MelonLogger.Warning($"[LIGHT-MODE] {instance.Config.ResolvedInstanceId}: {ex.Message}"); }
+                catch (System.Exception ex) { ModLogger.Warning($"[LIGHT-MODE] {instance.Config.ResolvedInstanceId}: {ex.Message}"); }
             }
 
             if (switched > 0)
-                MelonLogger.Msg($"[LIGHT-MODE] {(dark ? "Dark Atmosphere" : "Outdoor Lighting")} {switched} binaya hemen uygulandi.");
+                ModLogger.Info($"[LIGHT-MODE] {(dark ? "Dark Atmosphere" : "Outdoor Lighting")} applied at once to {switched} buildings.");
         }
 
         // The clone's own ambient, as the room was authored. In outdoor mode one that sits in a

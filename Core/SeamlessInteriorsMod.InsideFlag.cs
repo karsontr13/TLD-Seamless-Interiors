@@ -169,7 +169,7 @@ namespace SeamlessInteriors
                     if (!s_InsideFlagParkedWarned)
                     {
                         s_InsideFlagParkedWarned = true;
-                        MelonLogger.Warning($"[ICERIDE-FLAG] {instance.Config.ResolvedInstanceId}: hicbir klon acik degil ama oyuncu park edilmis ic mekanin hacminde duruyor - bayrak ve kayit OLDUGU GIBI birakildi. Ic mekan oyuncunun etrafinda kapanmis; asil hata o.");
+                        ModLogger.Warning($"[INSIDE-FLAG] {instance.Config.ResolvedInstanceId}: no clone is open, but the player is standing inside the parked interior's space - the flag and the save were left AS THEY ARE. The interior was closed around the player; that is the real bug.");
                     }
                     return;
                 }
@@ -187,8 +187,7 @@ namespace SeamlessInteriors
             // it goes too. The player is outside; that is what the save should say.
             ClearSavedPlayerInsideState();
 
-            MelonLogger.Msg("[ICERIDE-FLAG] Hicbir klon sahne acik degilken 'oyuncu iceride' " +
-                            "bayragi acik kalmisti - temizlendi (ruzgar korumasi ve ic mekan sicakligi normale dondu).");
+            ModLogger.Info("[INSIDE-FLAG] The 'player inside' flag was left on while no clone scene was open - cleared (wind shelter and indoor temperature are back to normal).");
         }
     }
 }

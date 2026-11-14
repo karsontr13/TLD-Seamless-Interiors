@@ -99,7 +99,7 @@ namespace SeamlessInteriors
                 RenderSettings.fog = false;
                 s_SheetFogOff = true;
             }
-            catch (System.Exception e) { MelonLogger.Warning("[PARK-FOG] The window sheets' fog could not be switched off: " + e.Message); }
+            catch (System.Exception e) { ModLogger.Warning($"[PARK-FOG] The window sheets' fog could not be switched off: {e.Message}"); }
         }
 
         private static void OnSheetFogPostRender(Camera camera)
@@ -114,7 +114,7 @@ namespace SeamlessInteriors
                 RenderSettings.fog = s_SheetFogWas;
                 s_SheetFogOff = false;
             }
-            catch (System.Exception e) { s_SheetFogOff = false; MelonLogger.Warning("[PARK-FOG] The fog could not be switched back on after the player's camera: " + e.Message); }
+            catch (System.Exception e) { s_SheetFogOff = false; ModLogger.Warning($"[PARK-FOG] The fog could not be switched back on after the player's camera: {e.Message}"); }
         }
 
         // ─── THE SNOW IS BORN AT THE GROUND, NOT IN THE ROOM ───
@@ -286,8 +286,7 @@ namespace SeamlessInteriors
             try { layer.fog.enabled = s_ParkedFogSavedEnabled; }
             catch (System.Exception e)
             {
-                MelonLogger.Warning($"[PARK-SIS] Kamera sisi geri acilamadi: {e.Message}",
-                                    $"[PARK-FOG] The camera's fog could not be switched back on: {e.Message}");
+                ModLogger.Warning($"[PARK-FOG] The camera's fog could not be switched back on: {e.Message}");
             }
         }
     }

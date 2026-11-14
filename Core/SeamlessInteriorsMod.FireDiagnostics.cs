@@ -56,10 +56,10 @@ namespace SeamlessInteriors
                             if (all[i] == null) managerDead++;
                     }
                 }
-                catch (System.Exception ex) { sb.Append($"(m_Fires okunamadi: {ex.Message}) "); }
+                catch (System.Exception ex) { sb.Append($"(m_Fires could not be read: {ex.Message}) "); }
 
-                sb.Append($"FireManager.m_Fires={managerTotal} (olu={managerDead})");
-                MelonLogger.Msg(sb.ToString());
+                sb.Append($"FireManager.m_Fires={managerTotal} (dead={managerDead})");
+                ModLogger.Info(sb.ToString());
 
                 foreach (var instance in ActiveInteriors.Values)
                 {
@@ -69,13 +69,13 @@ namespace SeamlessInteriors
                     foreach (var fire in fires)
                     {
                         if (fire == null || fire.gameObject == null) continue;
-                        MelonLogger.Msg("[FIRE-DIAG:" + phase + "]   " + DescribeFire(instance, fire));
+                        ModLogger.Info($"[FIRE-DIAG:{phase}]   {DescribeFire(instance, fire)}");
                     }
                 }
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[FIRE-DIAG:{phase}] Dokum basarisiz: {ex.Message}");
+                ModLogger.Warning($"[FIRE-DIAG:{phase}] Dump failed: {ex.Message}");
             }
         }
 
@@ -83,7 +83,7 @@ namespace SeamlessInteriors
         {
             string id = instance.Config.ResolvedInstanceId;
             string name = "?";
-            string guid = "(yok)";
+            string guid = "(none)";
             string burning = "?", life = "?", elapsed = "?", state = "?", registered = "?";
             string activeSelf = "?", parent = "?";
 
@@ -111,7 +111,7 @@ namespace SeamlessInteriors
 
             return $"{id} '{name}' parent={parent} pos=({pos.x:F2},{pos.y:F2},{pos.z:F2}) " +
                    $"guid={guid} yaniyor={burning} kalanOmur={life}sn elapsed={elapsed} " +
-                   $"durum={state} kayitli={registered} acik={activeSelf}";
+                   $"state={state} registered={registered} active={activeSelf}";
         }
 
         // The blob itself, so the records can be read against the dump above: does a record
@@ -134,11 +134,11 @@ namespace SeamlessInteriors
                 string path = Path.Combine(ModPaths.DataDir(), FIRE_DUMP_PREFIX + tag + ".txt");
 
                 File.WriteAllText(path, blob);
-                MelonLogger.Msg($"[FIRE-DIAG] Ates datasi dosyaya yazildi ({blob.Length} karakter): {path}");
+                ModLogger.Info($"[FIRE-DIAG] Fire data written to file ({blob.Length} characters): {path}");
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[FIRE-DIAG] Ates datasi yazilamadi: {ex.Message}");
+                ModLogger.Warning($"[FIRE-DIAG] Fire data could not be written: {ex.Message}");
             }
         }
 
@@ -164,18 +164,18 @@ namespace SeamlessInteriors
                     try { File.Delete(path); removed++; }
                     catch (System.Exception ex)
                     {
-                        MelonLogger.Warning($"[FIRE-DIAG] Eski dokum '{Path.GetFileName(path)}' silinemedi: {ex.Message}");
+                        ModLogger.Warning($"[FIRE-DIAG] Old dump '{Path.GetFileName(path)}' could not be deleted: {ex.Message}");
                     }
                 }
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[FIRE-DIAG] Eski dokumler temizlenemedi: {ex.Message}");
+                ModLogger.Warning($"[FIRE-DIAG] Old dumps could not be cleaned up: {ex.Message}");
                 return;
             }
 
             if (removed > 0)
-                MelonLogger.Msg($"[FIRE-DIAG] {removed} eski ates dokumu temizlendi.");
+                ModLogger.Info($"[FIRE-DIAG] {removed} old fire dumps cleaned up.");
         }
     }
 }

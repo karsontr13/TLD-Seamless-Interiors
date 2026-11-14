@@ -142,8 +142,7 @@ namespace SeamlessInteriors
                 instance.LegacySourceId = reimportKey;
                 instance.LegacyRawBlob = reimportRaw;
                 instance.LegacyImport = LegacyImportState.Pending;
-                MelonLogger.Msg($"[KALDIRMA] {instance.Config.ResolvedInstanceId}: modsuz donemin kaydi '{reimportKey}' geri alinacak.",
-                                $"[UNINSTALL] {instance.Config.ResolvedInstanceId}: reading back the game's record '{reimportKey}' from the time without the mod.");
+                ModLogger.Info($"[UNINSTALL] {instance.Config.ResolvedInstanceId}: reading back the game's record '{reimportKey}' from the time without the mod.");
                 return;
             }
 
@@ -172,9 +171,7 @@ namespace SeamlessInteriors
             if (IsBrandNewGame())
             {
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[LEGACY] {instance.Config.ResolvedInstanceId}: oyun henuz yeni " +
-                                    $"(<0.05sa), devralinacak gecmis yok - karar diske YAZILMIYOR, " +
-                                    $"sonraki bolge yuklemesinde yeniden sorulacak.");
+                    ModLogger.Info($"[LEGACY] {instance.Config.ResolvedInstanceId}: the game is still new (<0.05h), there is no history to inherit - the decision is NOT written to disk and will be asked again on the next region load.");
                 return;
             }
 
@@ -198,24 +195,20 @@ namespace SeamlessInteriors
 
                 if (ambiguous)
                 {
-                    MelonLogger.Warning($"[LEGACY] {instance.Config.ResolvedInstanceId}: " +
-                                        $"'{instance.Config.InteriorSceneBaseName}' sahnesini birden fazla bina paylasiyor ve bu bina " +
-                                        $"hicbir kayit anahtarina baglanamadi. Yanlis binaya veri aktarmamak icin ATLANIYOR. " +
-                                        $"(F6 ile kayittaki anahtarlari listeleyip config'e LegacySceneKeyOverride yazabilirsiniz.)");
+                    ModLogger.Warning($"[LEGACY] {instance.Config.ResolvedInstanceId}: more than one building shares the '{instance.Config.InteriorSceneBaseName}' scene and this building could not be bound to any save key. SKIPPING so data is not imported into the wrong building. (Press F6 to list the keys in the save, then set LegacySceneKeyOverride in the config.)");
                     WriteLegacyMarker(instance, "ambiguous", null, 0, 0, 0, 0);
                     return;
                 }
 
                 WriteLegacyMarker(instance, "never-visited", null, 0, 0, 0, 0);
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[LEGACY] {instance.Config.ResolvedInstanceId}: eski kayitta bu bina yok (hic girilmemis), normal ilk loot akisi calisacak.");
+                    ModLogger.Info($"[LEGACY] {instance.Config.ResolvedInstanceId}: this building is not in the old save (never entered), the normal first loot flow will run.");
                 return;
             }
 
             instance.LegacyImport = LegacyImportState.Pending;
 
-            MelonLogger.Msg($"[LEGACY] {instance.Config.ResolvedInstanceId}: eski (mod oncesi) kayit verisi bulundu " +
-                            $"(kaynak={instance.LegacySource}, id={instance.LegacySourceId}). Oyuncu yaklastiginda aktarilacak.");
+            ModLogger.Info($"[LEGACY] {instance.Config.ResolvedInstanceId}: old (pre-mod) save data found (source={instance.LegacySource}, id={instance.LegacySourceId}). It will be imported when the player comes near.");
         }
 
         public static bool IsLegacyImportPending(SeamlessInteriorInstance instance)
@@ -266,22 +259,19 @@ namespace SeamlessInteriors
 
             if (result == "new-game" && !IsBrandNewGame())
             {
-                MelonLogger.Msg($"[LEGACY] {instance.Config.ResolvedInstanceId}: 'yeni oyun' isareti bulundu " +
-                                $"ama oyun artik yeni degil - isaret siliniyor, eski kayit yeniden kontrol edilecek.");
+                ModLogger.Info($"[LEGACY] {instance.Config.ResolvedInstanceId}: a 'new game' marker was found but the game is no longer new - deleting the marker, the old save will be checked again.");
                 return false;
             }
 
             // Older builds gave up on shared scenes too early; asked again while the mod owns no data here.
             if (result == "ambiguous" && !SaveFiles.Exists(GetInactiveSceneGearSavePath(instance)))
             {
-                MelonLogger.Msg($"[LEGACY] {instance.Config.ResolvedInstanceId}: 'belirsiz' isareti yeniden kontrol ediliyor.",
-                                $"[LEGACY] {instance.Config.ResolvedInstanceId}: an old 'ambiguous' verdict is checked again.");
+                ModLogger.Info($"[LEGACY] {instance.Config.ResolvedInstanceId}: an old 'ambiguous' verdict is checked again.");
                 return false;
             }
 
             if (s_DebugBounds)
-                MelonLogger.Msg($"[LEGACY] {instance.Config.ResolvedInstanceId}: karar zaten verilmis " +
-                                $"(isaret='{result ?? "?"}'), aktarim atlaniyor.");
+                ModLogger.Info($"[LEGACY] {instance.Config.ResolvedInstanceId}: the decision has already been made (marker='{result ?? "?"}'), skipping the import.");
             return true;
         }
 
@@ -299,15 +289,15 @@ namespace SeamlessInteriors
         private static string DescribeLegacyMarker(SeamlessInteriorInstance instance)
         {
             string path = GetLegacyMarkerPath(instance);
-            if (path == null) return "(yol yok)";
+            if (path == null) return "(no path)";
 
             try
             {
-                if (!SaveFiles.Exists(path)) return "(yok)";
+                if (!SaveFiles.Exists(path)) return "(none)";
                 return $"'{ReadLegacyMarkerResult(path) ?? "?"}' " +
                        $"({File.GetLastWriteTime(path):yyyy-MM-dd HH:mm:ss})";
             }
-            catch { return "(okunamadi)"; }
+            catch { return "(unreadable)"; }
         }
 
         // ─────────────────────────────────────────────────────────────────────
@@ -376,8 +366,7 @@ namespace SeamlessInteriors
             string leftover = FindLastUnclaimedInstancedKey(instance, baseName);
             if (leftover != null && TryLoadSlotString(saveName, leftover, false, out raw))
             {
-                MelonLogger.Msg($"[LEGACY] {instance.Config.ResolvedInstanceId}: kapi GUID'i bulunamadi, " +
-                                $"geriye kalan tek anahtar '{leftover}' eslendi.");
+                ModLogger.Info($"[LEGACY] {instance.Config.ResolvedInstanceId}: door GUID not found, matched the one remaining key '{leftover}'.");
                 instance.LegacySource = LegacySourceKind.Name;
                 instance.LegacySourceId = leftover;
                 instance.LegacyRawBlob = raw;
@@ -591,7 +580,7 @@ namespace SeamlessInteriors
             catch (System.Exception ex)
             {
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[LEGACY] Slot okuma (string) basarisiz: id={id} byGuid={byGuid} - {ex.Message}");
+                    ModLogger.Info($"[LEGACY] Slot read (string) failed: id={id} byGuid={byGuid} - {ex.Message}");
             }
 
             // Fallback: the entry is stored as the object, not as text.
@@ -611,7 +600,7 @@ namespace SeamlessInteriors
             catch (System.Exception ex)
             {
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[LEGACY] Slot okuma (obje) basarisiz: id={id} byGuid={byGuid} - {ex.Message}");
+                    ModLogger.Info($"[LEGACY] Slot read (object) failed: id={id} byGuid={byGuid} - {ex.Message}");
             }
 
             return false;
@@ -667,11 +656,11 @@ namespace SeamlessInteriors
             string raw = null;
             bool read = false;
             try { read = TryReadLegacyBlob(instance, out raw); }
-            catch (System.Exception ex) { MelonLogger.Warning($"[LEGACY] {id}: kayit okunamadi - {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[LEGACY] {id}: the save could not be read - {ex.Message}"); }
 
             if (!read || string.IsNullOrEmpty(raw))
             {
-                FailLegacyImport(instance, "read-failed", "veri bulunmustu ama okunamadi");
+                FailLegacyImport(instance, "read-failed", "data was found but could not be read");
                 yield break;
             }
 
@@ -684,14 +673,14 @@ namespace SeamlessInteriors
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[LEGACY] {id}: yedek yazilamadi - {ex.Message}");
+                ModLogger.Warning($"[LEGACY] {id}: backup could not be written - {ex.Message}");
             }
 
             yield return null;
 
             SceneSaveGameFormat fmt = null;
             try { fmt = Utils.DeserializeObject<SceneSaveGameFormat>(raw); }
-            catch (System.Exception ex) { MelonLogger.Warning($"[LEGACY] {id}: SceneSaveGameFormat cozulemedi - {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[LEGACY] {id}: SceneSaveGameFormat could not be parsed - {ex.Message}"); }
 
             if (fmt == null)
             {
@@ -735,42 +724,41 @@ namespace SeamlessInteriors
             // Create the player's own furniture right now, for the same reason: a crafted
             // container has to EXIST before the container pass can find it.
             try { RestoreSpawnedPlaceables(instance); }
-            catch (System.Exception ex) { MelonLogger.Warning($"[LEGACY] {id}: yerlestirilmis obje olusturma hatasi - {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[LEGACY] {id}: placed-object creation error - {ex.Message}"); }
 
             // Curing box contents and framed photos sit in their own lists of the old save.
             try { TranscodeDecorationStates(instance, fmt); }
-            catch (System.Exception ex) { MelonLogger.Warning($"[LEGACY] {id}: kur kutusu/fotograf aktarimi hatasi - {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[LEGACY] {id}: curing box/photo transfer error - {ex.Message}"); }
             yield return null;
 
             // ─── 2. Container contents ───
             try { containerCount = TranscodeContainers(instance, fmt); }
-            catch (System.Exception ex) { MelonLogger.Warning($"[LEGACY] {id}: konteyner aktarimi hatasi - {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[LEGACY] {id}: container import error - {ex.Message}"); }
             yield return null;
 
             // ─── 3. Loose gear ───
             try { gearCount = TranscodeGear(instance, fmt); }
-            catch (System.Exception ex) { MelonLogger.Warning($"[LEGACY] {id}: esya aktarimi hatasi - {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[LEGACY] {id}: gear import error - {ex.Message}"); }
             yield return null;
 
             // ─── 4. Broken / harvested / opened objects ───
             try { stateCount = TranscodeInteractiveStates(instance, fmt); }
-            catch (System.Exception ex) { MelonLogger.Warning($"[LEGACY] {id}: etkilesim durumu aktarimi hatasi - {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[LEGACY] {id}: interaction state import error - {ex.Message}"); }
             yield return null;
 
             // ─── 5. Safehouse "clear junk" flag ───
             try { TranscodeJunk(instance, fmt); }
-            catch (System.Exception ex) { MelonLogger.Warning($"[LEGACY] {id}: cop durumu aktarimi hatasi - {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[LEGACY] {id}: junk state import error - {ex.Message}"); }
 
             // ─── 6. Fires still burning in the old save ───
             try { TranscodeFires(instance, fmt); }
-            catch (System.Exception ex) { MelonLogger.Warning($"[LEGACY] {id}: ates aktarimi hatasi - {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[LEGACY] {id}: fire import error - {ex.Message}"); }
 
             WriteLegacyMarker(instance, "imported", instance.LegacySourceId,
                               gearCount, containerCount, stateCount, placeableCount);
             instance.LegacyImport = LegacyImportState.Done;
 
-            MelonLogger.Msg($"[LEGACY] {id}: eski kayit aktarildi - {gearCount} esya, {containerCount} konteyner, " +
-                            $"{stateCount} etkilesim durumu, {placeableCount} yerlestirilmis obje.");
+            ModLogger.Info($"[LEGACY] {id}: old save imported - {gearCount} items, {containerCount} containers, {stateCount} interaction states, {placeableCount} placed objects.");
         }
 
         // The import was promised but could not be delivered.
@@ -787,10 +775,8 @@ namespace SeamlessInteriors
         {
             string id = instance.Config.ResolvedInstanceId;
 
-            MelonLogger.Warning($"[LEGACY] {id}: {why}. Aktarim iptal edildi.");
-            MelonLogger.Warning($"[LEGACY] {id}: bu bina bu oturumda fazla loot ile gorunebilir; " +
-                                $"bir sonraki bolge yuklemesinde normal loot akisina donecek. " +
-                                $"Yeniden denemek icin SeamlessInteriorsData icindeki '*_{id}_legacy.json' dosyasini silin.");
+            ModLogger.Warning($"[LEGACY] {id}: {why}. Import canceled.");
+            ModLogger.Warning($"[LEGACY] {id}: this building may show too much loot this session; it will return to the normal loot flow on the next region load. To try again, delete the '*_{id}_legacy.json' file inside SeamlessInteriorsData.");
 
             string saveName = SaveGameSystem.m_CurrentSaveName;
             if (!string.IsNullOrEmpty(saveName))
@@ -844,7 +830,7 @@ namespace SeamlessInteriors
             catch (System.Exception ex)
             {
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[LEGACY-RSO] {instance.Config.ResolvedInstanceId}: liste cozulemedi - {ex.Message}");
+                    ModLogger.Info($"[LEGACY-RSO] {instance.Config.ResolvedInstanceId}: the list could not be parsed - {ex.Message}");
                 return 0;
             }
 
@@ -908,8 +894,7 @@ namespace SeamlessInteriors
                 }
             }
 
-            MelonLogger.Msg($"[LEGACY-RSO] {instance.Config.ResolvedInstanceId}: {spawners} filtre, {candidates} aday - " +
-                            $"{kept} acik birakildi, {disabled} kapatildi (kayitta {chosenNames.Count} secilmis obje).");
+            ModLogger.Info($"[LEGACY-RSO] {instance.Config.ResolvedInstanceId}: {spawners} filters, {candidates} candidates - {kept} left enabled, {disabled} disabled ({chosenNames.Count} chosen objects in the save).");
 
             return kept;
         }
@@ -958,7 +943,7 @@ namespace SeamlessInteriors
             try { list = Utils.DeserializeObject<GearSaveList>(blob); }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[LEGACY-GEAR] GearSaveList cozulemedi: {ex.Message}");
+                ModLogger.Warning($"[LEGACY-GEAR] GearSaveList could not be parsed: {ex.Message}");
                 return 0;
             }
 
@@ -1042,7 +1027,7 @@ namespace SeamlessInteriors
             try { list = Utils.DeserializeObject<ContainerSaveList>(blob); }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[LEGACY-CONTAINER] ContainerSaveList cozulemedi: {ex.Message}");
+                ModLogger.Warning($"[LEGACY-CONTAINER] ContainerSaveList could not be parsed: {ex.Message}");
                 return 0;
             }
 
@@ -1159,11 +1144,10 @@ namespace SeamlessInteriors
                         }
 
                         string near = (nearest >= 0)
-                            ? $"en yakin klon konteyneri='{names[nearest]}' mesafe={Mathf.Sqrt(nearestSqr):F2}m guid='{guids[nearest] ?? "-"}'"
-                            : "klonda hic konteyner yok";
+                            ? $"nearest clone container='{names[nearest]}' distance={Mathf.Sqrt(nearestSqr):F2}m guid='{guids[nearest] ?? "-"}'"
+                            : "the clone has no containers";
 
-                        MelonLogger.Msg($"[LEGACY-CONTAINER] ESLESMEDI prefab='{csd.m_PrefabName}' guid='{csd.m_Guid}' " +
-                                        $"pos={csd.m_Position} | {near}");
+                        ModLogger.Info($"[LEGACY-CONTAINER] NO MATCH prefab='{csd.m_PrefabName}' guid='{csd.m_Guid}' pos={csd.m_Position} | {near}");
                     }
 
                     missed++;
@@ -1181,9 +1165,7 @@ namespace SeamlessInteriors
             }
 
             int matched = byGuid + byPos + byName;
-            MelonLogger.Msg($"[LEGACY-CONTAINER] {instance.Config.ResolvedInstanceId}: {matched}/{list.m_SerializedContainers.Count} konteyner eslesti " +
-                            $"(guid={byGuid}, pozisyon={byPos}, isim={byName}), {missed} eslesmedi. " +
-                            $"Klonda {containers.Length} konteyner var.");
+            ModLogger.Info($"[LEGACY-CONTAINER] {instance.Config.ResolvedInstanceId}: {matched}/{list.m_SerializedContainers.Count} containers matched (guid={byGuid}, position={byPos}, name={byName}), {missed} did not match. The clone has {containers.Length} containers.");
 
             // When most of them missed, the numbers alone cannot say why. Showing what
             // the clone actually holds next to what the save expected is what turns
@@ -1194,7 +1176,7 @@ namespace SeamlessInteriors
                 for (int i = 0; i < containers.Length && shown < CONTAINER_MISS_SAMPLES; i++)
                 {
                     if (keys[i] == null) continue;
-                    MelonLogger.Msg($"[LEGACY-CONTAINER] KLONDA: '{names[i]}' local={localPositions[i]} guid='{guids[i] ?? "-"}'");
+                    ModLogger.Info($"[LEGACY-CONTAINER] IN CLONE: '{names[i]}' local={localPositions[i]} guid='{guids[i] ?? "-"}'");
                     shown++;
                 }
             }
@@ -1288,7 +1270,7 @@ namespace SeamlessInteriors
                     // choice: an ambiguous entry applied to the wrong object is worse
                     // than a missing one (BuildStateKey makes the same trade-off).
                     if (s_DebugBounds)
-                        MelonLogger.Msg($"[LEGACY-STATE] {typeTag}: guid'siz kayit atlandi.");
+                        ModLogger.Info($"[LEGACY-STATE] {typeTag}: record without a guid skipped.");
                     continue;
                 }
 
@@ -1315,7 +1297,7 @@ namespace SeamlessInteriors
 
             int lit = RestoreCloneFireStates(fmt.m_FireManagerSerialized, instance);
             if (lit > 0)
-                MelonLogger.Msg($"[LEGACY] {instance.Config.ResolvedInstanceId}: eski kayitta yanan {lit} ates aktarildi.");
+                ModLogger.Info($"[LEGACY] {instance.Config.ResolvedInstanceId}: {lit} fires still burning in the old save were carried over.");
         }
 
         // ─── 4. Junk ───────────────────────────────────────────────────────────
@@ -1441,7 +1423,7 @@ namespace SeamlessInteriors
                             removedCount++;
 
                             if (s_DebugBounds)
-                                MelonLogger.Msg($"[LEGACY-PLACEABLE] KALDIRILDI: '{target.gameObject.name}' guid={info.m_Guid}");
+                                ModLogger.Info($"[LEGACY-PLACEABLE] REMOVED: '{target.gameObject.name}' guid={info.m_Guid}");
                         }
                         else
                         {
@@ -1489,7 +1471,7 @@ namespace SeamlessInteriors
                 catch (System.Exception ex)
                 {
                     if (s_DebugBounds)
-                        MelonLogger.Msg($"[LEGACY-PLACEABLE] '{info.m_Guid}' uygulanamadi: {ex.Message}");
+                        ModLogger.Info($"[LEGACY-PLACEABLE] '{info.m_Guid}' could not be applied: {ex.Message}");
                 }
 
                 if (FrameBudget.Exceeded())
@@ -1505,9 +1487,7 @@ namespace SeamlessInteriors
             if (spawnPath != null)
                 JsonWriteCache.Write(spawnPath, "[\n" + string.Join(",\n", spawnEntries) + "\n]");
 
-            MelonLogger.Msg($"[LEGACY-PLACEABLE] {instance.Config.ResolvedInstanceId}: {movedCount} tasinmis, " +
-                            $"{spawnCount} oyuncunun koydugu, {removedCount} kaldirilmis (klonda kapatildi), " +
-                            $"{missingRemovals} kaldirilmis ama klonda yok (toplam kayit {list.Count}).");
+            ModLogger.Info($"[LEGACY-PLACEABLE] {instance.Config.ResolvedInstanceId}: {movedCount} moved, {spawnCount} placed by the player, {removedCount} removed (disabled in the clone), {missingRemovals} removed but not present in the clone (total records {list.Count}).");
 
             // WHAT THE SAVE ACTUALLY HANDED OVER.
             //
@@ -1516,10 +1496,7 @@ namespace SeamlessInteriors
             // matched a guid in the clone, or the save carried no transforms in the
             // first place (every record a bare Removed tombstone). Only the second is
             // normal, and only this breakdown says which one happened.
-            MelonLogger.Msg($"[LEGACY-PLACEABLE] {instance.Config.ResolvedInstanceId}: kayit dokumu - " +
-                            $"Active={stActive} Removed={stRemoved} OnPlayer={stOnPlayer} " +
-                            $"Inactive={stInactive} Unregistered={stUnregistered} " +
-                            $"| konum tasiyan kayit={withPayload}, klonda guid'i bulunan={guidHits}.");
+            ModLogger.Info($"[LEGACY-PLACEABLE] {instance.Config.ResolvedInstanceId}: record dump - Active={stActive} Removed={stRemoved} OnPlayer={stOnPlayer} Inactive={stInactive} Unregistered={stUnregistered} | records carrying a position={withPayload}, guid found in the clone={guidHits}.");
 
             // A save with records but no transforms among them is the signature of one
             // specific regression: something refusing the game's own
@@ -1527,10 +1504,7 @@ namespace SeamlessInteriors
             // the save kept every "picked up" and lost every "put down".
             // (see PreventPlaceableAutoRegisterPatch / IsInteriorLoadedAsCloneTemplate)
             if (withPayload == 0 && list.Count > 0)
-                MelonLogger.Warning($"[LEGACY-PLACEABLE] {instance.Config.ResolvedInstanceId}: eski kayittaki " +
-                                    $"yerlesim listesi {list.Count} kayit iceriyor ama hicbirinde konum yok " +
-                                    $"(hepsi 'kaldirildi'). Orijinal sahnedeki yerlestirmeler oyunun kaydina " +
-                                    $"hic yazilmamis - mobilya konumlari aktarilamaz.");
+                ModLogger.Warning($"[LEGACY-PLACEABLE] {instance.Config.ResolvedInstanceId}: the placement list in the old save holds {list.Count} records but none of them carries a position (all 'removed'). The placements in the original scene were never written to the game's save - furniture positions cannot be imported.");
 
             if (onDone != null) onDone(applied);
         }
@@ -1548,7 +1522,7 @@ namespace SeamlessInteriors
                 $"\"gear\":{gear},\"containers\":{containers},\"states\":{states},\"placeables\":{placeables}}}";
 
             try { JsonWriteCache.Write(path, json); }
-            catch (System.Exception ex) { MelonLogger.Warning($"[LEGACY] Marker yazilamadi: {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[LEGACY] Marker could not be written: {ex.Message}"); }
 
             JsonWriteCache.Forget(path);
         }
@@ -1685,25 +1659,25 @@ namespace SeamlessInteriors
         public static void DumpLegacySaveDiagnostics()
         {
             string saveName = SaveGameSystem.m_CurrentSaveName;
-            MelonLogger.Msg($"[LEGACY-TESHIS] ───── Aktif kayit: '{saveName}' ─────");
+            ModLogger.Info($"[LEGACY-DIAG] ───── Active save: '{saveName}' ─────");
 
             try
             {
                 var keys = SaveGameSlots.GetSceneKeysForCurrentSaveSlot();
                 if (keys == null)
                 {
-                    MelonLogger.Msg("[LEGACY-TESHIS] Sahne anahtari listesi alinamadi (null).");
+                    ModLogger.Info("[LEGACY-DIAG] The scene key list could not be obtained (null).");
                 }
                 else
                 {
-                    MelonLogger.Msg($"[LEGACY-TESHIS] Kayitta {keys.Count} sahne anahtari var:");
+                    ModLogger.Info($"[LEGACY-DIAG] The save holds {keys.Count} scene keys:");
                     for (int i = 0; i < keys.Count; i++)
-                        MelonLogger.Msg($"[LEGACY-TESHIS]   [{i}] {keys[i]}");
+                        ModLogger.Info($"[LEGACY-DIAG]   [{i}] {keys[i]}");
                 }
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[LEGACY-TESHIS] Sahne anahtarlari okunamadi: {ex.Message}");
+                ModLogger.Warning($"[LEGACY-DIAG] Scene keys could not be read: {ex.Message}");
             }
 
             foreach (var instance in ActiveInteriors.Values)
@@ -1719,11 +1693,7 @@ namespace SeamlessInteriors
                 // line whether the building was never visited, was already imported, or
                 // was silenced by a leftover marker from a deleted playthrough. The
                 // marker file holds the actual reason, so it is printed with it.
-                MelonLogger.Msg($"[LEGACY-TESHIS] {instance.Config.ResolvedInstanceId}: " +
-                                $"sahne='{instance.Config.InteriorSceneBaseName}' " +
-                                $"durum={instance.LegacyImport} kaynak={instance.LegacySource} " +
-                                $"id='{instance.LegacySourceId ?? "-"}' kapiGUID='{doorGuid ?? "-"}' " +
-                                $"hidrate={instance.ContentHydrated} isaret={DescribeLegacyMarker(instance)}");
+                ModLogger.Info($"[LEGACY-DIAG] {instance.Config.ResolvedInstanceId}: scene='{instance.Config.InteriorSceneBaseName}' state={instance.LegacyImport} source={instance.LegacySource} id='{instance.LegacySourceId ?? "-"}' doorGUID='{doorGuid ?? "-"}' hydrated={instance.ContentHydrated} marker={DescribeLegacyMarker(instance)}");
             }
 
             DumpCarriedWeightDiagnostics();
@@ -1743,7 +1713,7 @@ namespace SeamlessInteriors
                 var inv = GameManager.GetInventoryComponent();
                 if (inv == null)
                 {
-                    MelonLogger.Msg("[AGIRLIK-TESHIS] Inventory bulunamadi.");
+                    ModLogger.Info("[WEIGHT-DIAG] Inventory not found.");
                     return;
                 }
 
@@ -1752,12 +1722,11 @@ namespace SeamlessInteriors
                 float extra = inv.GetExtraWeightKG().m_Units / 1e9f;
                 float overrided = inv.m_OverridedWeight.m_Units / 1e9f;
 
-                MelonLogger.Msg($"[AGIRLIK-TESHIS] toplam={total:F2}kg dekorasyon={decoration:F2}kg ekstra={extra:F2}kg " +
-                                $"| zorlamaOverride={inv.m_ForceOverrideWeight} overrideDegeri={overrided:F2}kg");
+                ModLogger.Info($"[WEIGHT-DIAG] total={total:F2}kg decoration={decoration:F2}kg extra={extra:F2}kg | forceOverride={inv.m_ForceOverrideWeight} overrideValue={overrided:F2}kg");
 
                 if (inv.m_ForceOverrideWeight)
                 {
-                    MelonLogger.Warning("[AGIRLIK-TESHIS] Agirlik override'i ACIK - HUD gercek yuku degil sabit bir degeri gosteriyor.");
+                    ModLogger.Warning("[WEIGHT-DIAG] The weight override is ON - the HUD is showing a fixed value, not the real load.");
                 }
 
                 // How many of the player's carried decorations the placement registry
@@ -1773,11 +1742,11 @@ namespace SeamlessInteriors
                             onPlayer++;
                     }
                 }
-                MelonLogger.Msg($"[AGIRLIK-TESHIS] Oyuncunun uzerindeki kayitli yerlestirilebilir esya: {onPlayer}");
+                ModLogger.Info($"[WEIGHT-DIAG] Recorded placeable items carried by the player: {onPlayer}");
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[AGIRLIK-TESHIS] Okunamadi: {ex.Message}");
+                ModLogger.Warning($"[WEIGHT-DIAG] Could not be read: {ex.Message}");
             }
         }
 
@@ -1791,7 +1760,7 @@ namespace SeamlessInteriors
             var instance = GetInstancePlayerIsIn();
             if (instance == null || instance.MasterInterior == null)
             {
-                MelonLogger.Msg("[OLCEK-TESHIS] Oyuncu bir klon sahnenin icinde degil, tarama atlandi.");
+                ModLogger.Info("[SCALE-DIAG] The player is not inside a clone scene, scan skipped.");
                 return;
             }
 
@@ -1821,12 +1790,11 @@ namespace SeamlessInteriors
                 if (odd <= 15)
                 {
                     string parent = gear.transform.parent != null ? gear.transform.parent.name : "ROOT";
-                    MelonLogger.Msg($"[OLCEK-TESHIS] '{gear.gameObject.name}' local={gear.transform.localScale} " +
-                                    $"world={s} parent='{parent}'");
+                    ModLogger.Info($"[SCALE-DIAG] '{gear.gameObject.name}' local={gear.transform.localScale} world={s} parent='{parent}'");
                 }
             }
 
-            MelonLogger.Msg($"[OLCEK-TESHIS] {instance.Config.ResolvedInstanceId}: {checked_} esya tarandi, {odd} tanesinin olcegi bozuk.");
+            ModLogger.Info($"[SCALE-DIAG] {instance.Config.ResolvedInstanceId}: {checked_} items scanned, {odd} of them have a broken scale.");
 
             DumpMissingObjectDiagnostics(instance);
         }
@@ -1907,22 +1875,18 @@ namespace SeamlessInteriors
 
                 string why;
                 if (instance.LegacyRemovedGuids.Contains(guid))
-                    why = "eski kayit 'kaldirilmis' dedigi icin ithalat kapatti";
+                    why = "switched off by the import because the old save says 'removed'";
                 else if (spawned)
-                    why = "OYUNCUNUN KOYDUGU OBJE - kapali olmamali";
+                    why = "OBJECT PLACED BY THE PLAYER - should not be off";
                 else if (brokenDown)
-                    why = "oyuncu parcalamis (BreakDown), dogru";
+                    why = "broken down by the player (BreakDown), correct";
                 else
                     why = "sablon objesi, kapatani bilmiyoruz";
 
-                MelonLogger.Msg($"[KAYIP-TESHIS] {(isOff ? "KAPALI  " : "GORUNMEZ")} '{p.gameObject.name}' " +
-                                $"renderer={enabledRenderers}/{renderers} guid={guid} | {why}");
+                ModLogger.Info($"[MISSING-DIAG] {(isOff ? "KAPALI  " : "GORUNMEZ")} '{p.gameObject.name}' renderer={enabledRenderers}/{renderers} guid={guid} | {why}");
             }
 
-            MelonLogger.Msg($"[KAYIP-TESHIS] {instance.Config.ResolvedInstanceId}: {inactive} kapali " +
-                            $"({offSpawned} oyuncunun koydugu, {offBrokenDown} parcalanmis, {offTemplate} sebebi bilinmeyen sablon), " +
-                            $"{invisible} acik ama renderer'i kapali, {fine} saglam. " +
-                            $"(ithalatin kapattigi: {instance.LegacyRemovedGuids.Count}, kayitli yerlestirilmis: {instance.SpawnedPlaceableGuids.Count})");
+            ModLogger.Info($"[MISSING-DIAG] {instance.Config.ResolvedInstanceId}: {inactive} disabled ({offSpawned} placed by the player, {offBrokenDown} broken down, {offTemplate} template objects with an unknown reason), {invisible} enabled but with the renderer off, {fine} fine. (disabled by the import: {instance.LegacyRemovedGuids.Count}, recorded as placed: {instance.SpawnedPlaceableGuids.Count})");
 
             // The outside world's objects that poke into this building.
             int hideList = instance.ResolvedExternalHiddenObjects != null ? instance.ResolvedExternalHiddenObjects.Count : 0;
@@ -1933,8 +1897,7 @@ namespace SeamlessInteriors
                     if (go != null && go.activeSelf) stillVisible++;
             }
 
-            MelonLogger.Msg($"[KAYIP-TESHIS] Dis dunya gizleme listesi: {hideList} obje, bunlardan {stillVisible} tanesi hala acik " +
-                            $"(klon acik={instance.MasterInterior.activeSelf}).");
+            ModLogger.Info($"[MISSING-DIAG] Outside-world hide list: {hideList} objects, {stillVisible} of them are still enabled (clone open={instance.MasterInterior.activeSelf}).");
         }
     }
 }

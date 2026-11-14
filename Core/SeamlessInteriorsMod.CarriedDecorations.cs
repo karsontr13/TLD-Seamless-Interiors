@@ -95,7 +95,7 @@ namespace SeamlessInteriors
             catch (System.Exception ex)
             {
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[TASINAN-DEKOR] Yerlestirme kaydi okunamadi: {ex.Message}");
+                    ModLogger.Info($"[CARRIED-DECOR] Placement record could not be read: {ex.Message}");
             }
         }
 
@@ -232,7 +232,7 @@ namespace SeamlessInteriors
             catch (System.Exception ex)
             {
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[TASINAN-DEKOR] Kontrol basarisiz: {ex.Message}");
+                    ModLogger.Info($"[CARRIED-DECOR] Check failed: {ex.Message}");
                 return;
             }
 
@@ -246,12 +246,12 @@ namespace SeamlessInteriors
                 try { go.SetActive(false); }
                 catch (System.Exception ex)
                 {
-                    MelonLogger.Warning($"[TASINAN-DEKOR] '{go.name}' gizlenemedi: {ex.Message}");
+                    ModLogger.Warning($"[CARRIED-DECOR] '{go.name}' could not be hidden: {ex.Message}");
                     continue;
                 }
 
                 if (s_CarriedDecorationsHidden < CARRIED_DECORATION_LOG_LIMIT)
-                    MelonLogger.Msg($"[TASINAN-DEKOR] '{go.name}' cantada oldugu halde dunyada duruyordu, gizlendi.");
+                    ModLogger.Info($"[CARRIED-DECOR] '{go.name}' was standing in the world even though it is in the backpack, hidden.");
 
                 s_CarriedDecorationsHidden++;
             }

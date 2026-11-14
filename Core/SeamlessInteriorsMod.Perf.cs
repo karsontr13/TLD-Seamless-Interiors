@@ -419,9 +419,9 @@ namespace SeamlessInteriors
                     else System.IO.File.Move(pending, final);
                     n++;
                 }
-                catch (System.Exception ex) { MelonLoader.MelonLogger.Warning($"[SAVE-COMMIT] {pending}: {ex.Message}"); }
+                catch (System.Exception ex) { ModLogger.Warning($"[SAVE-COMMIT] {pending}: {ex.Message}"); }
             }
-            if (n > 0) MelonLoader.MelonLogger.Msg($"[SAVE-COMMIT] {saveName}: {n} dosya oyunun disk kaydiyla birlikte kalici yapildi.");
+            if (n > 0) ModLogger.Info($"[SAVE-COMMIT] {saveName}: {n} files made permanent together with the game's disk save.");
             return n;
         }
 
@@ -432,10 +432,10 @@ namespace SeamlessInteriors
             foreach (string pending in Staged(saveName))
             {
                 try { System.IO.File.Delete(pending); n++; }
-                catch (System.Exception ex) { MelonLoader.MelonLogger.Warning($"[SAVE-COMMIT] {pending}: {ex.Message}"); }
+                catch (System.Exception ex) { ModLogger.Warning($"[SAVE-COMMIT] {pending}: {ex.Message}"); }
             }
             JsonWriteCache.Reset();
-            if (n > 0) MelonLoader.MelonLogger.Msg($"[SAVE-COMMIT] {saveName}: diske kaydedilmemis {n} dosya atildi (oyun da son disk kaydindan yukleniyor).");
+            if (n > 0) ModLogger.Info($"[SAVE-COMMIT] {saveName}: {n} files never saved to disk were discarded (the game is loading its last disk save too).");
             return n;
         }
 

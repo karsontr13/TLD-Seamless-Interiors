@@ -137,7 +137,7 @@ namespace SeamlessInteriors
             var instance = GetInstancePlayerIsIn();
             if (instance == null)
             {
-                if (verbose) MelonLogger.Msg("[ETKILESIM-ONARIM] Oyuncu bir klon sahnenin icinde degil.");
+                if (verbose) ModLogger.Info("[INTERACTION-REPAIR] The player is not inside a clone scene.");
                 return 0;
             }
 
@@ -145,8 +145,7 @@ namespace SeamlessInteriors
 
             if (repaired > 0 || verbose)
             {
-                MelonLogger.Msg($"[ETKILESIM-ONARIM] {instance.Config.ResolvedInstanceId}: " +
-                                $"{repaired} kapali collider geri acildi.");
+                ModLogger.Info($"[INTERACTION-REPAIR] {instance.Config.ResolvedInstanceId}: {repaired} disabled colliders re-enabled.");
             }
 
             return repaired;
@@ -164,19 +163,19 @@ namespace SeamlessInteriors
 
         public static void DiagnoseInteractivity()
         {
-            MelonLogger.Msg("──────── [TESHIS] Esya etkilesimi ────────");
+            ModLogger.Info("──────── [DIAG] Item interaction ────────");
 
             Transform playerT = GameManager.GetPlayerTransform();
             if (playerT == null)
             {
-                MelonLogger.Msg("[TESHIS] Oyuncu bulunamadi.");
+                ModLogger.Info("[DIAG] Player not found.");
                 return;
             }
 
             var instance = GetInstancePlayerIsIn();
-            MelonLogger.Msg(instance == null
-                ? "[TESHIS] Oyuncu HICBIR klon sahnenin icinde gorunmuyor."
-                : $"[TESHIS] Bulunulan klon: {instance.Config.ResolvedInstanceId}");
+            ModLogger.Info(instance == null
+                ? "[DIAG] The player is not inside ANY clone scene."
+                : $"[DIAG] Current clone: {instance.Config.ResolvedInstanceId}");
 
             DescribePlayerInteractionState();
             CensusSafes();
@@ -185,7 +184,7 @@ namespace SeamlessInteriors
             if (instance != null)
                 DiagnoseNearbyItems(instance, playerT.position);
 
-            MelonLogger.Msg("──────── [TESHIS] son ────────");
+            ModLogger.Info("──────── [DIAG] end ────────");
         }
 
         // ─────────────────────────────────────────────────────────────────
@@ -207,7 +206,7 @@ namespace SeamlessInteriors
             var pm = GameManager.GetPlayerManagerComponent();
             if (pm == null)
             {
-                MelonLogger.Msg("[TESHIS] PlayerManager yok.");
+                ModLogger.Info("[DIAG] No PlayerManager.");
                 return;
             }
 
@@ -230,12 +229,9 @@ namespace SeamlessInteriors
                     catch { }
                 }
             }
-            catch (System.Exception ex) { active = "HATA(" + ex.GetType().Name + ")"; }
+            catch (System.Exception ex) { active = "ERROR(" + ex.GetType().Name + ")"; }
 
-            MelonLogger.Msg($"[TESHIS] Oyuncu: aktifEtkilesim={active} " +
-                            $"nisangahaYakin={Ask(() => pm.IsInteractionNearCrosshair.ToString())} " +
-                            $"kontrolModu={Ask(() => pm.GetControlMode().ToString())} " +
-                            $"yerlestirilenObje={Ask(() => pm.m_ObjectToPlace == null ? "yok" : pm.m_ObjectToPlace.name)}");
+            ModLogger.Info($"[DIAG] Player: activeInteraction={active} nearCrosshair={Ask(() => pm.IsInteractionNearCrosshair.ToString())} controlMode={Ask(() => pm.GetControlMode().ToString())} objectToPlace={Ask(() => pm.m_ObjectToPlace == null ? "yok" : pm.m_ObjectToPlace.name)}");
 
             // The mod forces InCustomizableSafehouse to true inside every clone so that
             // decorating works there at all. If that is what is putting the crosshair on
@@ -243,14 +239,13 @@ namespace SeamlessInteriors
             try
             {
                 var sm = GameManager.GetSafehouseManager();
-                MelonLogger.Msg(sm == null
-                    ? "[TESHIS] SafehouseManager yok."
-                    : $"[TESHIS] Safehouse: duzenlenebilir={Ask(() => sm.InCustomizableSafehouse().ToString())} " +
-                      $"duzenlemeModu={Ask(() => sm.IsCustomizing().ToString())}");
+                ModLogger.Info(sm == null
+                    ? "[DIAG] No SafehouseManager."
+                    : $"[DIAG] Safehouse: customizable={Ask(() => sm.InCustomizableSafehouse().ToString())} customizing={Ask(() => sm.IsCustomizing().ToString())}");
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Msg($"[TESHIS] Safehouse durumu okunamadi: {ex.Message}");
+                ModLogger.Info($"[DIAG] Safehouse state could not be read: {ex.Message}");
             }
         }
 
@@ -285,7 +280,7 @@ namespace SeamlessInteriors
                 var safes = UnityEngine.Object.FindObjectsOfType<Il2Cpp.SafeCracking>(true);
                 int count = safes == null ? 0 : safes.Length;
 
-                MelonLogger.Msg($"[TESHIS] Sahnedeki SafeCracking sayisi: {count}");
+                ModLogger.Info($"[DIAG] SafeCracking count in the scene: {count}");
                 if (safes == null) return;
 
                 foreach (var s in safes)
@@ -294,7 +289,7 @@ namespace SeamlessInteriors
 
                     GameObject go = s.gameObject;
 
-                    string owner = "(klon disi)";
+                    string owner = "(not in a clone)";
                     try
                     {
                         var inst = FindInstanceOwning(go.transform);
@@ -313,17 +308,12 @@ namespace SeamlessInteriors
                     Vector3 p = Vector3.zero;
                     try { p = go.transform.position; } catch { }
 
-                    MelonLogger.Msg($"[TESHIS]   kasa '{go.name}' sahip={owner} " +
-                                    $"aktif={Ask(() => go.activeInHierarchy.ToString())} " +
-                                    $"kilitli={locked} " +
-                                    $"pos=({p.x:F2},{p.y:F2},{p.z:F2}) " +
-                                    $"parent={Ask(() => go.transform.parent != null ? go.transform.parent.name : "ROOT")} " +
-                                    $"sahne={Ask(() => go.scene.name)}");
+                    ModLogger.Info($"[DIAG]   safe '{go.name}' owner={owner} active={Ask(() => go.activeInHierarchy.ToString())} locked={locked} pos=({p.x:F2},{p.y:F2},{p.z:F2}) parent={Ask(() => go.transform.parent != null ? go.transform.parent.name : "ROOT")} scene={Ask(() => go.scene.name)}");
                 }
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Msg($"[TESHIS] Kasa sayimi basarisiz: {ex.Message}");
+                ModLogger.Info($"[DIAG] Safe census failed: {ex.Message}");
             }
         }
 
@@ -332,7 +322,7 @@ namespace SeamlessInteriors
             var cam = GameManager.GetMainCamera();
             if (cam == null)
             {
-                MelonLogger.Msg("[TESHIS] Ana kamera bulunamadi, nisangah testi atlandi.");
+                ModLogger.Info("[DIAG] Main camera not found, crosshair test skipped.");
                 return;
             }
 
@@ -341,8 +331,7 @@ namespace SeamlessInteriors
 
             if (hits == null || hits.Length == 0)
             {
-                MelonLogger.Msg($"[TESHIS] Nisangahin onunde {DIAG_RADIUS}m icinde HICBIR collider yok. " +
-                                "(Bakilan esyanin collider'i kapali olabilir — asagidaki listeye bak.)");
+                ModLogger.Info($"[DIAG] NO collider within {DIAG_RADIUS}m in front of the crosshair. (The collider of the item you are looking at may be disabled - see the list below.)");
                 return;
             }
 
@@ -351,7 +340,7 @@ namespace SeamlessInteriors
             foreach (var h in hits) sorted.Add(h);
             sorted.Sort(delegate (RaycastHit a, RaycastHit b) { return a.distance.CompareTo(b.distance); });
 
-            MelonLogger.Msg($"[TESHIS] Nisangah isini {sorted.Count} collider'a carpti (yakindan uzaga):");
+            ModLogger.Info($"[DIAG] The crosshair ray hit {sorted.Count} colliders (near to far):");
             for (int i = 0; i < sorted.Count; i++)
             {
                 var col = sorted[i].collider;
@@ -361,10 +350,7 @@ namespace SeamlessInteriors
                 bool hasGear = go.GetComponentInParent<Il2Cpp.GearItem>() != null;
                 bool hasPlaceable = go.GetComponentInParent<Il2CppTLD.Placement.Placeable>() != null;
 
-                MelonLogger.Msg($"[TESHIS]   {i + 1}. {go.name} d={sorted[i].distance:F2}m " +
-                                $"layer={LayerMask.LayerToName(go.layer)}({go.layer}) " +
-                                $"trigger={col.isTrigger} gear={hasGear} placeable={hasPlaceable} " +
-                                $"parent={(go.transform.parent != null ? go.transform.parent.name : "ROOT")}");
+                ModLogger.Info($"[DIAG]   {i + 1}. {go.name} d={sorted[i].distance:F2}m layer={LayerMask.LayerToName(go.layer)}({go.layer}) trigger={col.isTrigger} gear={hasGear} placeable={hasPlaceable} parent={(go.transform.parent != null ? go.transform.parent.name : "ROOT")}");
 
                 if (i < DIAG_INTERACTION_HITS) DescribeInteractionState(go);
             }
@@ -398,14 +384,14 @@ namespace SeamlessInteriors
             {
                 var g = go.GetComponentInParent<Il2Cpp.ObjectGuid>();
                 if (g != null)
-                    MelonLogger.Msg($"[TESHIS]      kimlik: guid={Safe(ModGuid(g))} pdid={Safe(g.PDID)}");
+                    ModLogger.Info($"[DIAG]      identity: guid={Safe(ModGuid(g))} pdid={Safe(g.PDID)}");
             }
-            catch (System.Exception ex) { MelonLogger.Msg($"[TESHIS]      kimlik okunamadi: {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Info($"[DIAG]      identity could not be read: {ex.Message}"); }
 
             // ── Container ─────────────────────────────────────────────────
             Il2Cpp.Container container = null;
             try { container = go.GetComponentInParent<Il2Cpp.Container>(); }
-            catch (System.Exception ex) { MelonLogger.Msg($"[TESHIS]      Container aranamadi: {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Info($"[DIAG]      Container lookup failed: {ex.Message}"); }
 
             if (container != null)
             {
@@ -421,14 +407,7 @@ namespace SeamlessInteriors
                 DescribeHoverIcons(container.gameObject);
                 DescribeXPModeGate(container.gameObject);
 
-                MelonLogger.Msg($"[TESHIS]      Container '{container.gameObject.name}' " +
-                                $"bilesenAcik={Ask(() => container.enabled.ToString())} " +
-                                $"aktif={Ask(() => container.gameObject.activeInHierarchy.ToString())} " +
-                                $"kilitli={Ask(() => container.IsLocked().ToString())} " +
-                                $"kasaKilitli={Ask(() => container.IsSafeLocked().ToString())} " +
-                                $"aslaAcilamaz={Ask(() => container.CanNeverBeOpened().ToString())} " +
-                                $"kasaVar={Ask(() => (container.GetSafe() != null).ToString())} " +
-                                $"kayittaPasif={Ask(() => container.m_MarkedInactiveInSaveData.ToString())}");
+                ModLogger.Info($"[DIAG]      Container '{container.gameObject.name}' componentEnabled={Ask(() => container.enabled.ToString())} active={Ask(() => container.gameObject.activeInHierarchy.ToString())} locked={Ask(() => container.IsLocked().ToString())} safeLocked={Ask(() => container.IsSafeLocked().ToString())} canNeverBeOpened={Ask(() => container.CanNeverBeOpened().ToString())} hasSafe={Ask(() => (container.GetSafe() != null).ToString())} inactiveInSave={Ask(() => container.m_MarkedInactiveInSaveData.ToString())}");
             }
 
             // ── SafeCracking ──────────────────────────────────────────────
@@ -442,24 +421,7 @@ namespace SeamlessInteriors
                 // clone never got through those is the shape of failure this is looking
                 // for: the component is there, the object is there, and every question
                 // about its state comes back empty.
-                MelonLogger.Msg($"[TESHIS]      SafeCracking '{safe.gameObject.name}' " +
-                                $"bilesenAcik={Ask(() => safe.enabled.ToString())} " +
-                                $"aktif={Ask(() => safe.gameObject.activeInHierarchy.ToString())} " +
-                                $"kirilmis={Ask(() => safe.m_Cracked.ToString())} " +
-                                $"acik={Ask(() => safe.IsOpen().ToString())} " +
-                                $"zorluk={Ask(() => safe.m_Difficulty.ToString())} " +
-                                $"tumblerSayisi={Ask(() => safe.m_NumTumblers.ToString())} " +
-                                $"tumblerlar={Ask(() => (safe.m_Tumblers == null ? "NULL" : safe.m_Tumblers.Length.ToString()))} " +
-                                $"kadran={Ask(() => (safe.m_DialObject == null ? "NULL" : "var"))} " +
-                                $"openClose={Ask(() => (safe.m_OpenClose == null ? "NULL" : "var"))} " +
-                                $"panelRef={Ask(() => (safe.m_SafeCracking == null ? "NULL" : "var"))} " +
-                                $"sifre={Ask(() => (safe.m_Combination == null ? "NULL" : safe.m_Combination.Length.ToString()))} " +
-                                // An empty combination on a safe that is SUPPOSED to roll one
-                                // says its setup never finished - which is the first thing to
-                                // suspect if the typed CanInteract below comes back false.
-                                $"sifreUretilir={Ask(() => safe.m_RollCombination.ToString())} " +
-                                $"kadranTik={Ask(() => safe.m_NumTicksOnDial.ToString())} " +
-                                $"tamburSirasi={Ask(() => safe.m_CurrentTumblerIndex.ToString())}");
+                ModLogger.Info($"[DIAG]      SafeCracking '{safe.gameObject.name}' componentEnabled={Ask(() => safe.enabled.ToString())} active={Ask(() => safe.gameObject.activeInHierarchy.ToString())} cracked={Ask(() => safe.m_Cracked.ToString())} open={Ask(() => safe.IsOpen().ToString())} difficulty={Ask(() => safe.m_Difficulty.ToString())} tumblerCount={Ask(() => safe.m_NumTumblers.ToString())} tumblers={Ask(() => (safe.m_Tumblers == null ? "NULL" : safe.m_Tumblers.Length.ToString()))} dial={Ask(() => (safe.m_DialObject == null ? "NULL" : "set"))} openClose={Ask(() => (safe.m_OpenClose == null ? "NULL" : "set"))} panelRef={Ask(() => (safe.m_SafeCracking == null ? "NULL" : "set"))} combination={Ask(() => (safe.m_Combination == null ? "NULL" : safe.m_Combination.Length.ToString()))} rollsCombination={Ask(() => safe.m_RollCombination.ToString())} dialTicks={Ask(() => safe.m_NumTicksOnDial.ToString())} tumblerIndex={Ask(() => safe.m_CurrentTumblerIndex.ToString())}");
             }
 
             // ── The interactions themselves ───────────────────────────────
@@ -468,7 +430,7 @@ namespace SeamlessInteriors
                 var interactions = go.GetComponentsInParent<Il2CppTLD.Interactions.BaseInteraction>(true);
                 if (interactions == null || interactions.Length == 0)
                 {
-                    MelonLogger.Msg("[TESHIS]      Etkilesim bileseni YOK (bu obje zaten tiklanabilir degil).");
+                    ModLogger.Info("[DIAG]      NO interaction component (this object is not clickable in the first place).");
                     return;
                 }
 
@@ -507,18 +469,12 @@ namespace SeamlessInteriors
                         ownActive = Ask(() => ci.IsActive.ToString());
                     }
 
-                    MelonLogger.Msg($"[TESHIS]      {typeName} '{Ask(() => it.gameObject.name)}' " +
-                                    $"bilesenAcik={Ask(() => it.enabled.ToString())} " +
-                                    $"[taban] IsEnabled={Ask(() => it.IsEnabled.ToString())} " +
-                                    $"CanInteract={Ask(() => it.CanInteract.ToString())} " +
-                                    $"| [kendi] IsEnabled={ownEnabled} CanInteract={ownCan} IsActive={ownActive} " +
-                                    $"| metin='{Ask(() => it.HoverText)}' " +
-                                    $"hesaplananMetin='{computed}' eylemMetni='{actionText}'");
+                    ModLogger.Info($"[DIAG]      {typeName} '{Ask(() => it.gameObject.name)}' componentEnabled={Ask(() => it.enabled.ToString())} [base] IsEnabled={Ask(() => it.IsEnabled.ToString())} CanInteract={Ask(() => it.CanInteract.ToString())} | [own] IsEnabled={ownEnabled} CanInteract={ownCan} IsActive={ownActive} | text='{Ask(() => it.HoverText)}' computedText='{computed}' actionText='{actionText}'");
                 }
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Msg($"[TESHIS]      Etkilesim bilesenleri okunamadi: {ex.Message}");
+                ModLogger.Info($"[DIAG]      Interaction components could not be read: {ex.Message}");
             }
         }
 
@@ -544,18 +500,18 @@ namespace SeamlessInteriors
                     try
                     {
                         var b = c.TryCast<Behaviour>();
-                        if (b != null && !b.enabled) n += "(kapali)";
+                        if (b != null && !b.enabled) n += "(disabled)";
                     }
                     catch { }
 
                     names.Add(n);
                 }
 
-                MelonLogger.Msg($"[TESHIS]      bilesenler ({names.Count}): {string.Join(", ", names.ToArray())}");
+                ModLogger.Info($"[DIAG]      components ({names.Count}): {string.Join(", ", names.ToArray())}");
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Msg($"[TESHIS]      bilesen listesi okunamadi: {ex.Message}");
+                ModLogger.Info($"[DIAG]      component list could not be read: {ex.Message}");
             }
         }
 
@@ -579,14 +535,14 @@ namespace SeamlessInteriors
 
                     string t = "?";
                     try { t = c.GetIl2CppType().Name; } catch { }
-                    parts.Add($"{t}(acik={Ask(() => c.enabled.ToString())},trigger={Ask(() => c.isTrigger.ToString())})");
+                    parts.Add($"{t}(enabled={Ask(() => c.enabled.ToString())},trigger={Ask(() => c.isTrigger.ToString())})");
                 }
 
-                MelonLogger.Msg($"[TESHIS]      collider'lar: {string.Join(", ", parts.ToArray())}");
+                ModLogger.Info($"[DIAG]      colliders: {string.Join(", ", parts.ToArray())}");
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Msg($"[TESHIS]      collider listesi okunamadi: {ex.Message}");
+                ModLogger.Info($"[DIAG]      collider list could not be read: {ex.Message}");
             }
         }
 
@@ -602,25 +558,25 @@ namespace SeamlessInteriors
                 var h = go.GetComponent<Il2Cpp.HoverIconsToShow>();
                 if (h == null)
                 {
-                    MelonLogger.Msg("[TESHIS]      HoverIconsToShow YOK.");
+                    ModLogger.Info("[DIAG]      NO HoverIconsToShow.");
                     return;
                 }
 
                 var icons = h.m_HoverIcons;
                 if (icons == null || icons.Length == 0)
                 {
-                    MelonLogger.Msg("[TESHIS]      HoverIconsToShow: ikon listesi BOS.");
+                    ModLogger.Info("[DIAG]      HoverIconsToShow: icon list is EMPTY.");
                     return;
                 }
 
                 var names = new List<string>();
                 for (int i = 0; i < icons.Length; i++) names.Add(icons[i].ToString());
 
-                MelonLogger.Msg($"[TESHIS]      HoverIconsToShow ({icons.Length}): {string.Join(", ", names.ToArray())}");
+                ModLogger.Info($"[DIAG]      HoverIconsToShow ({icons.Length}): {string.Join(", ", names.ToArray())}");
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Msg($"[TESHIS]      HoverIconsToShow okunamadi: {ex.Message}");
+                ModLogger.Info($"[DIAG]      HoverIconsToShow could not be read: {ex.Message}");
             }
         }
 
@@ -649,11 +605,11 @@ namespace SeamlessInteriors
                 var gate = go.GetComponent<Il2Cpp.DisableObjectForXPMode>();
                 if (gate == null)
                 {
-                    MelonLogger.Msg($"[TESHIS]      XP modu={mode}, DisableObjectForXPMode YOK.");
+                    ModLogger.Info($"[DIAG]      XP mode={mode}, no DisableObjectForXPMode.");
                     return;
                 }
 
-                string modes = "(okunamadi)";
+                string modes = "(unreadable)";
                 try
                 {
                     var list = gate.m_XPModesToDisable;
@@ -667,15 +623,11 @@ namespace SeamlessInteriors
                 }
                 catch { }
 
-                MelonLogger.Msg($"[TESHIS]      XP modu={mode} | DisableObjectForXPMode " +
-                                $"bilesenAcik={Ask(() => gate.enabled.ToString())} " +
-                                $"buModaKapatilmali={Ask(() => gate.ShouldDisableForCurrentMode().ToString())} " +
-                                $"kapatilacakModlar={modes} " +
-                                $"storyAyri={Ask(() => gate.m_HandleStoryModesSeparately.ToString())}");
+                ModLogger.Info($"[DIAG]      XP mode={mode} | DisableObjectForXPMode componentEnabled={Ask(() => gate.enabled.ToString())} shouldDisableForThisMode={Ask(() => gate.ShouldDisableForCurrentMode().ToString())} modesToDisable={modes} storySeparate={Ask(() => gate.m_HandleStoryModesSeparately.ToString())}");
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Msg($"[TESHIS]      XP modu kapisi okunamadi: {ex.Message}");
+                ModLogger.Info($"[DIAG]      XP mode gate could not be read: {ex.Message}");
             }
         }
 
@@ -687,12 +639,12 @@ namespace SeamlessInteriors
                 string v = read();
                 return string.IsNullOrEmpty(v) ? "(bos)" : v;
             }
-            catch (System.Exception ex) { return "HATA(" + ex.GetType().Name + ")"; }
+            catch (System.Exception ex) { return "ERROR(" + ex.GetType().Name + ")"; }
         }
 
         private static string Safe(string s)
         {
-            return string.IsNullOrEmpty(s) ? "(yok)" : s;
+            return string.IsNullOrEmpty(s) ? "(none)" : s;
         }
 
         private static void DiagnoseNearbyItems(SeamlessInteriorInstance instance, Vector3 playerPos)
@@ -729,23 +681,20 @@ namespace SeamlessInteriors
                 bool broken = visible && !touchable;
                 if (broken) brokenCount++;
 
-                string placeableState = "yok";
+                string placeableState = "none";
                 var p = go.GetComponent<Il2CppTLD.Placement.Placeable>();
                 if (p != null)
                 {
                     try { placeableState = Il2CppTLD.Placement.PlaceableManager.GetPlacementState(p).ToString(); }
-                    catch { placeableState = "okunamadi"; }
+                    catch { placeableState = "unreadable"; }
                     if (p.m_Invalidated) placeableState += " (invalidated)";
                 }
 
-                MelonLogger.Msg($"[TESHIS]   {(broken ? ">>> COLLIDER KAPALI <<< " : "")}{go.name} " +
-                                $"aktif={go.activeInHierarchy} collider={colOn}/{colTotal} renderer={rendOn}/{rendTotal} " +
-                                $"layer={LayerMask.LayerToName(go.layer)}({go.layer}) " +
-                                $"gearComp={gear.enabled} placeable={placeableState}");
+                ModLogger.Info($"[DIAG]   {(broken ? ">>> COLLIDER KAPALI <<< " : "")}{go.name} active={go.activeInHierarchy} collider={colOn}/{colTotal} renderer={rendOn}/{rendTotal} layer={LayerMask.LayerToName(go.layer)}({go.layer}) gearComp={gear.enabled} placeable={placeableState}");
             }
 
-            MelonLogger.Msg($"[TESHIS] {DIAG_RADIUS}m icinde {total} esya var, {brokenCount} tanesi GORUNUYOR AMA COLLIDER'I KAPALI.");
-            MelonLogger.Msg("[TESHIS] F10 = bu klondaki kapali collider'lari aninda onar.");
+            ModLogger.Info($"[DIAG] There are {total} items within {DIAG_RADIUS}m, {brokenCount} of them are VISIBLE BUT THEIR COLLIDER IS DISABLED.");
+            ModLogger.Info("[DIAG] F10 = instantly repair the disabled colliders in this clone.");
         }
     }
 }

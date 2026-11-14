@@ -76,8 +76,7 @@ namespace SeamlessInteriors
                 instance.MasterInterior.transform.rotation = Quaternion.AngleAxis(byHand.RoomTurnDegrees, Vector3.up) * instance.MasterInterior.transform.rotation;
                 instance.ParkedYawCorrection = byHand.RoomTurnDegrees;
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[ODA-DONUS] {instance.Config.ResolvedInstanceId}: oda kabuga elle verilen {byHand.RoomTurnDegrees:F1} derece donduruldu.",
-                                    $"[ROOM-TURN] {instance.Config.ResolvedInstanceId}: room turned {byHand.RoomTurnDegrees:F1} degrees to match its building, as set by hand for this building.");
+                    ModLogger.Info($"[ROOM-TURN] {instance.Config.ResolvedInstanceId}: room turned {byHand.RoomTurnDegrees:F1} degrees to match its building, as set by hand for this building.");
                 return;
             }
 
@@ -153,10 +152,7 @@ namespace SeamlessInteriors
             int needed = Mathf.Max(2, Mathf.Min(openings.Count, spots.Length) - 1);
             if (bestMatched < needed)
             {
-                MelonLogger.Warning($"[ODA-DONUS] {id}: oda kabuga DONDURULMEDI. En iyi aci {bestYaw:F1} derece yalnizca " +
-                                    $"{bestMatched} pencere eslestirdi (gereken {needed}; oda {openings.Count}, kabuk {spots.Length}).",
-                                    $"[ROOM-TURN] {id}: room NOT turned to match its building. The best angle, {bestYaw:F1} degrees, lined up only " +
-                                    $"{bestMatched} windows (needed {needed}; the room has {openings.Count}, the building {spots.Length}).");
+                ModLogger.Warning($"[ROOM-TURN] {id}: room NOT turned to match its building. The best angle, {bestYaw:F1} degrees, lined up only {bestMatched} windows (needed {needed}; the room has {openings.Count}, the building {spots.Length}).");
                 return;
             }
 
@@ -166,10 +162,7 @@ namespace SeamlessInteriors
             // The refusal above is always logged. A turn that went through is routine, and is said
             // only with Verbose Logging on (F7).
             if (s_DebugBounds)
-                MelonLogger.Msg($"[ODA-DONUS] {id}: oda kabuga {bestYaw:F1} derece donduruldu, {bestMatched} pencere eslesti " +
-                                $"(oda {openings.Count}, kabuk {spots.Length}), ortalama sapma {Mathf.Sqrt(bestMeanSqr):F2} m, transformlar {transformYaw:F1} diyor.",
-                                $"[ROOM-TURN] {id}: room turned {bestYaw:F1} degrees to match its building, {bestMatched} windows lined up " +
-                                $"(the room has {openings.Count}, the building {spots.Length}), on average {Mathf.Sqrt(bestMeanSqr):F2} m from their twins; comparing the two objects' rotations alone would give {transformYaw:F1} degrees.");
+                ModLogger.Info($"[ROOM-TURN] {id}: room turned {bestYaw:F1} degrees to match its building, {bestMatched} windows lined up (the room has {openings.Count}, the building {spots.Length}), on average {Mathf.Sqrt(bestMeanSqr):F2} m from their twins; comparing the two objects' rotations alone would give {transformYaw:F1} degrees.");
         }
 
         // How well a proposed yaw lands the room's windows on the shell's. cost is the mean squared
@@ -319,8 +312,7 @@ namespace SeamlessInteriors
 
             stray.rotation = Quaternion.AngleAxis(instance.ParkedYawCorrection, Vector3.up) * stray.rotation;
             stray.position = at;
-            MelonLogger.Msg($"[ADOPT] {instance.Config.ResolvedInstanceId}: '{stray.gameObject.name}' binanin oldugu yerde kalmisti, park edilmis odaya tasindi.",
-                            $"[ADOPT] {instance.Config.ResolvedInstanceId}: '{stray.gameObject.name}' was lying where the room used to stand, at the building; carried up into the room.");
+            ModLogger.Info($"[ADOPT] {instance.Config.ResolvedInstanceId}: '{stray.gameObject.name}' was lying where the room used to stand, at the building; carried up into the room.");
             return true;
         }
     }

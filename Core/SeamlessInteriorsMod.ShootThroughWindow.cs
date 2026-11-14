@@ -210,7 +210,7 @@ namespace SeamlessInteriors
 
                 bt.position = hit + WindowCrossingShift(best);
                 bullet.Range = Mathf.Max(bullet.Range - t, 1f);
-                MelonLogger.Msg($"[ATIS] Mermi {best} numarali acik pencereden disari: {bt.position}", $"[SHOT] Bullet sent out through open window {best}: {bt.position}");
+                ModLogger.Info($"[SHOT] Bullet sent out through open window {best}: {bt.position}");
 
                 // The game's own fright at a hit judges the shooter by where the player stands, far off
                 // in the parked room, and never comes. A ray cannot tell which animal the game will strike
@@ -227,7 +227,7 @@ namespace SeamlessInteriors
             catch (System.Exception ex)
             {
                 s_ShotThroughFailed = true;
-                MelonLogger.Warning($"[ATIS] Kapatildi: {ex.Message}", $"[SHOT] Turned off after an error: {ex.Message}");
+                ModLogger.Warning($"[SHOT] Turned off after an error: {ex.Message}");
             }
         }
 
@@ -252,7 +252,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[ATIS] Atis sesi: {ex.Message}", $"[SHOT] Shot sound: {ex.Message}");
+                ModLogger.Warning($"[SHOT] Shot sound: {ex.Message}");
             }
         }
 
@@ -264,13 +264,13 @@ namespace SeamlessInteriors
             foreach (var kv in s_ShotHp)
                 if (kv.Key != null && kv.Key.m_CurrentHP < kv.Value - 0.01f) { ai = kv.Key; break; }
             s_ShotHp.Clear();
-            if (ai == null) { MelonLogger.Msg("[ATIS] Hicbir hayvanin cani dusmedi.", "[SHOT] No animal lost health."); return; }
+            if (ai == null) { ModLogger.Info("[SHOT] No animal lost health."); return; }
             try
             {
                 var before = ai.GetAiMode();
                 if (before == AiMode.Dead || before == AiMode.Flee || before == AiMode.Struggle)
                 {
-                    MelonLogger.Msg($"[ATIS] {ai.name} vuruldu ({before}).", $"[SHOT] {ai.name} struck ({before}).");
+                    ModLogger.Info($"[SHOT] {ai.name} struck ({before}).");
                     return;
                 }
                 ai.MaybeFleeOrAttackFromProjectileHit(s_ShotSource);
@@ -281,11 +281,11 @@ namespace SeamlessInteriors
                     ai.SetFleeReason(BaseAi.AiFleeReason.Default);
                     ai.SetAiMode(AiMode.Flee);
                 }
-                MelonLogger.Msg($"[ATIS] {ai.name} vuruldu: {before} -> {after} -> {ai.GetAiMode()}", $"[SHOT] {ai.name} struck: {before} -> {after} -> {ai.GetAiMode()}");
+                ModLogger.Info($"[SHOT] {ai.name} struck: {before} -> {after} -> {ai.GetAiMode()}");
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[ATIS] Hayvan tepkisi: {ex.Message}", $"[SHOT] Animal reaction: {ex.Message}");
+                ModLogger.Warning($"[SHOT] Animal reaction: {ex.Message}");
             }
         }
 
@@ -344,7 +344,7 @@ namespace SeamlessInteriors
                     projectile.transform.position = inRoom;
                     // Swept from inside the room, or the sweep would cross the room's wall over the window.
                     if (arrow != null) arrow.m_LastPosition = inRoom;
-                    MelonLogger.Msg($"[ATIS] {projectile.name} disaridan {roomWindow} numarali oda penceresinden iceri.", $"[SHOT] {projectile.name} carried in from outside through room window {roomWindow}.");
+                    ModLogger.Info($"[SHOT] {projectile.name} carried in from outside through room window {roomWindow}.");
                     return true;
                 }
 
@@ -358,13 +358,13 @@ namespace SeamlessInteriors
                     var pts = arrow.m_LinePoints;
                     if (pts != null) for (int i = 0; i < pts.Length; i++) pts[i] = pts[i] + shift;
                 }
-                MelonLogger.Msg($"[ATIS] {projectile.name} {best} numarali acik pencereden disari.", $"[SHOT] {projectile.name} carried out through open window {best}.");
+                ModLogger.Info($"[SHOT] {projectile.name} carried out through open window {best}.");
                 return true;
             }
             catch (System.Exception ex)
             {
                 s_ShotThroughFailed = true;
-                MelonLogger.Warning($"[ATIS] Kapatildi: {ex.Message}", $"[SHOT] Turned off after an error: {ex.Message}");
+                ModLogger.Warning($"[SHOT] Turned off after an error: {ex.Message}");
                 return false;
             }
         }
@@ -438,7 +438,7 @@ namespace SeamlessInteriors
                 s_ShotThroughFailed = true;
                 foreach (var c in s_ShotGlassOff) if (c != null) c.enabled = true;
                 s_ShotGlassOff.Clear();
-                MelonLogger.Warning($"[ATIS] Kapatildi: {ex.Message}", $"[SHOT] Turned off after an error: {ex.Message}");
+                ModLogger.Warning($"[SHOT] Turned off after an error: {ex.Message}");
             }
         }
 

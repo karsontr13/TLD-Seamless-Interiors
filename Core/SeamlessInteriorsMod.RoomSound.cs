@@ -126,8 +126,7 @@ namespace SeamlessInteriors
             {
                 // Sound must never take the game down with it; say so once a minute at most.
                 s_NextRoomSoundCheckTime = Time.unscaledTime + 60f;
-                MelonLogger.Msg($"[ROOM-SOUND] denetim basarisiz: {e.Message}",
-                                $"[ROOM-SOUND] the check failed: {e.Message}");
+                ModLogger.Info($"[ROOM-SOUND] the check failed: {e.Message}");
             }
         }
 
@@ -231,8 +230,7 @@ namespace SeamlessInteriors
             }
 
             if (putBack > 0 || s_FarSourceObjects.Count > 0)
-                MelonLogger.Msg($"[ROOM-SOUND] Uzaga tasinan dis ses kaynaklari: {putBack} tanesi normale donduruldu, {s_FarSourceObjects.Count} tanesi {scaleNow:F2} olcegiyle kisildi (ruzgar payi {share:F2}, tam deger {s_FarSourceScaleInside:F2}).",
-                                $"[ROOM-SOUND] Far-carrying outdoor sources: {putBack} put back to normal, {s_FarSourceObjects.Count} given distance scale {scaleNow:F2} (wind share {share:F2} of the full {s_FarSourceScaleInside:F2}; 1.00 means untouched).");
+                ModLogger.Info($"[ROOM-SOUND] Far-carrying outdoor sources: {putBack} put back to normal, {s_FarSourceObjects.Count} given distance scale {scaleNow:F2} (wind share {share:F2} of the full {s_FarSourceScaleInside:F2}; 1.00 means untouched).");
         }
 
         // SOUND WHEN THIS MOD'S BLACK LOADING SCREEN LIFTS
@@ -290,8 +288,7 @@ namespace SeamlessInteriors
                     s_SoundHeldForBlackScreen = false;
                     s_SoundLetGoAt = Time.unscaledTime;
                     AkSoundEngine.SetRTPCValue("GLOBALVOLUME", s_SoundLevelAfterBlackScreen, null, Mathf.Max(0, s_SoundAfterBlackScreenMs));
-                    MelonLogger.Msg($"[ROOM-SOUND] Siyah yukleme ekrani kalkti; ses {s_SoundAfterBlackScreenMs} ms icinde {s_SoundLevelAfterBlackScreen:F0} seviyesine geri geliyor (ekran kararmadan once okunan: {s_SoundLevelFoundBeforeBlackScreen:F0}).",
-                                    $"[ROOM-SOUND] The black loading screen lifted; sound comes back to level {s_SoundLevelAfterBlackScreen:F0} over {s_SoundAfterBlackScreenMs} ms (read before the screen went black: {s_SoundLevelFoundBeforeBlackScreen:F0}).");
+                    ModLogger.Info($"[ROOM-SOUND] The black loading screen lifted; sound comes back to level {s_SoundLevelAfterBlackScreen:F0} over {s_SoundAfterBlackScreenMs} ms (read before the screen went black: {s_SoundLevelFoundBeforeBlackScreen:F0}).");
                 }
             }
             catch (System.Exception e)
@@ -300,8 +297,7 @@ namespace SeamlessInteriors
                 s_SoundHoldFailed = true;
                 s_SoundHeldForBlackScreen = false;
                 try { AkSoundEngine.SetRTPCValue("GLOBALVOLUME", s_SoundLevelAfterBlackScreen); } catch { }
-                MelonLogger.Msg($"[ROOM-SOUND] yukleme ekrani ses gecisi basarisiz, bu oturumda bir daha denenmeyecek: {e.Message}",
-                                $"[ROOM-SOUND] the sound fade after the loading screen failed and will not be tried again this session: {e.Message}");
+                ModLogger.Info($"[ROOM-SOUND] the sound fade after the loading screen failed and will not be tried again this session: {e.Message}");
             }
         }
 
@@ -340,8 +336,7 @@ namespace SeamlessInteriors
                 int back = s_AnimalSoundObjects.Count;
                 PutAnimalSoundsBack();
                 s_AnimalsQuietened = false;
-                MelonLogger.Msg($"[ROOM-SOUND] Hayvan sesleri: {back} ses nesnesi normale donduruldu.",
-                                $"[ROOM-SOUND] Animal sounds: {back} sound objects put back to normal.");
+                ModLogger.Info($"[ROOM-SOUND] Animal sounds: {back} sound objects put back to normal.");
                 return;
             }
 
@@ -376,8 +371,7 @@ namespace SeamlessInteriors
             if (!s_AnimalsQuietened)
             {
                 s_AnimalsQuietened = true;
-                MelonLogger.Msg($"[ROOM-SOUND] Hayvan sesleri: {s_AnimalSoundObjects.Count - before} ses nesnesi {scaleNow:F2} olcegiyle kisildi (ruzgar payi {s_AnimalShareApplied:F2}, tam deger {s_AnimalScaleInside:F2}); iceride kalindikca yeni gelenler de kisilir.",
-                                $"[ROOM-SOUND] Animal sounds: {s_AnimalSoundObjects.Count - before} sound objects given distance scale {scaleNow:F2} (wind share {s_AnimalShareApplied:F2} of the full {s_AnimalScaleInside:F2}; 1.00 means untouched); newcomers follow while inside.");
+                ModLogger.Info($"[ROOM-SOUND] Animal sounds: {s_AnimalSoundObjects.Count - before} sound objects given distance scale {scaleNow:F2} (wind share {s_AnimalShareApplied:F2} of the full {s_AnimalScaleInside:F2}; 1.00 means untouched); newcomers follow while inside.");
             }
         }
 
@@ -423,8 +417,7 @@ namespace SeamlessInteriors
 
             s_SoundStateCorrections++;
             if (s_SoundStateCorrections <= 5 || s_DebugBounds)
-                MelonLogger.Msg($"[ROOM-SOUND] {region}: ses motoru bir ic mekani gosteriyordu (Scene {scene}, InteriorStates {interior}); bolgenin kendi degerleri geri verildi (Scene {s_RegionSceneState}). Duzeltme {s_SoundStateCorrections}.",
-                                $"[ROOM-SOUND] {region}: the sound engine was set for an interior (Scene {scene}, InteriorStates {interior}); the region's own values were put back (Scene {s_RegionSceneState}). Correction {s_SoundStateCorrections}.");
+                ModLogger.Info($"[ROOM-SOUND] {region}: the sound engine was set for an interior (Scene {scene}, InteriorStates {interior}); the region's own values were put back (Scene {s_RegionSceneState}). Correction {s_SoundStateCorrections}.");
         }
 
         // The Scene value the region's own AkState sets when it starts: not None, fired on Start,
@@ -469,8 +462,7 @@ namespace SeamlessInteriors
 
             if (distinct == 1)
             {
-                MelonLogger.Msg($"[ROOM-SOUND] {region}: bolgenin kendi Scene ses durumu bulundu ({found}).",
-                                $"[ROOM-SOUND] {region}: found the region's own Scene sound state ({found}).");
+                ModLogger.Info($"[ROOM-SOUND] {region}: found the region's own Scene sound state ({found}).");
                 return found;
             }
 
@@ -479,14 +471,12 @@ namespace SeamlessInteriors
             // the region, and both states read None outdoors.
             if (distinct == 0 && s_RegionSceneStateSearches >= 3)
             {
-                MelonLogger.Msg($"[ROOM-SOUND] {region}: bolgenin kendi Scene ses durumu yok; deger None olarak tutulacak.",
-                                $"[ROOM-SOUND] {region}: the region has no Scene sound state of its own; None is kept in force.");
+                ModLogger.Info($"[ROOM-SOUND] {region}: the region has no Scene sound state of its own; None is kept in force.");
                 return Il2CppAK.STATES.SCENE.STATE.NONE;
             }
 
             if (distinct > 1 && s_RegionSceneStateSearches >= 3)
-                MelonLogger.Msg($"[ROOM-SOUND] {region}: bolgenin kendi Scene ses durumu secilemedi ({distinct} aday); ses durumlarina dokunulmuyor.",
-                                $"[ROOM-SOUND] {region}: could not pick out the region's own Scene sound state ({distinct} candidates); the sound states are left alone.");
+                ModLogger.Info($"[ROOM-SOUND] {region}: could not pick out the region's own Scene sound state ({distinct} candidates); the sound states are left alone.");
             return 0;
         }
 
@@ -534,8 +524,7 @@ namespace SeamlessInteriors
                 if (indoor == 0)
                 {
                     s_WindLoopFailures++;
-                    MelonLogger.Msg($"[ROOM-SOUND] Ic mekan ruzgar dongusu baslatilamadi ({(emitter == null ? "ses nesnesi bulunamadi" : "olay calmadi")}). Deneme {s_WindLoopFailures}.",
-                                    $"[ROOM-SOUND] The indoor wind loop could not be started ({(emitter == null ? "the sound object was not found" : "the event did not play")}). Try {s_WindLoopFailures}.");
+                    ModLogger.Info($"[ROOM-SOUND] The indoor wind loop could not be started ({(emitter == null ? "the sound object was not found" : "the event did not play")}). Try {s_WindLoopFailures}.");
                     return;
                 }
 
@@ -554,8 +543,7 @@ namespace SeamlessInteriors
 
                 wind.m_WindLoopAudioInstance = indoor;
                 wind.m_WindAudioForceStopped = false;
-                MelonLogger.Msg($"[ROOM-SOUND] Oyuncu iceride: ic mekan ruzgar dongusu baslatildi (id {indoor}), dis mekan dongusu {(s_PausedOutdoorWindId == id && id != 0 ? "duraklatildi" : "yoktu")} (id {id}).",
-                                $"[ROOM-SOUND] The player is inside: the indoor wind loop was started (id {indoor}); the outdoor loop {(s_PausedOutdoorWindId == id && id != 0 ? "was paused" : "was not there")} (id {id}).");
+                ModLogger.Info($"[ROOM-SOUND] The player is inside: the indoor wind loop was started (id {indoor}); the outdoor loop {(s_PausedOutdoorWindId == id && id != 0 ? "was paused" : "was not there")} (id {id}).");
                 return;
             }
 
@@ -571,8 +559,7 @@ namespace SeamlessInteriors
                     ResumeSound(paused, s_OutdoorWindPauses);
                     wind.m_WindLoopAudioInstance = paused;
                     wind.m_WindAudioForceStopped = false;
-                    MelonLogger.Msg($"[ROOM-SOUND] Oyuncu disarida: ic mekan ruzgar dongusu durduruldu (id {id}), dis mekan dongusu kaldigi yerden devam ediyor (id {paused}).",
-                                    $"[ROOM-SOUND] The player is outside: the indoor wind loop was stopped (id {id}) and the outdoor loop carries on from where it was paused (id {paused}).");
+                    ModLogger.Info($"[ROOM-SOUND] The player is outside: the indoor wind loop was stopped (id {id}) and the outdoor loop carries on from where it was paused (id {paused}).");
                 }
                 else
                 {
@@ -708,8 +695,7 @@ namespace SeamlessInteriors
             {
                 float ms = (Time.realtimeSinceStartup - began) * 1000f;
                 string room = wanted != null ? wanted.Config.ResolvedInstanceId : "-";
-                MelonLogger.Msg($"[ROOM-SOUND] oda sesleri: icerideki oda {room}; {broughtIn} ses kaynagi yerine getirildi, {sentAway} tanesi uzaga gonderildi ({count} kayit, {ms:F1} ms).",
-                                $"[ROOM-SOUND] room sounds: occupied room {room}; {broughtIn} sound trackers put at their objects, {sentAway} sent away ({count} trackers looked at, {ms:F1} ms).");
+                ModLogger.Info($"[ROOM-SOUND] room sounds: occupied room {room}; {broughtIn} sound trackers put at their objects, {sentAway} sent away ({count} trackers looked at, {ms:F1} ms).");
             }
         }
 
@@ -731,8 +717,7 @@ namespace SeamlessInteriors
                 stopped++;
             }
             if (stopped > 0)
-                MelonLogger.Msg($"[ROOM-SOUND] {room.Config.ResolvedInstanceId}: odadan cikildi, odanin muzigi {s_RoomMusicFadeOutMs} ms icinde durduruluyor ({stopped}).",
-                                $"[ROOM-SOUND] {room.Config.ResolvedInstanceId}: the player left the room; its music fades out over {s_RoomMusicFadeOutMs} ms ({stopped}).");
+                ModLogger.Info($"[ROOM-SOUND] {room.Config.ResolvedInstanceId}: the player left the room; its music fades out over {s_RoomMusicFadeOutMs} ms ({stopped}).");
         }
 
         // ─── THE OUTDOORS IS NOT HEARD IN A ROOM ───
@@ -817,8 +802,7 @@ namespace SeamlessInteriors
             }
 
             if (pausedNow > 0)
-                MelonLogger.Msg($"[ROOM-SOUND] {(room != null ? room.Config.ResolvedInstanceId : "oda henuz yok")}: disaridaki {pausedNow} ses duraklatildi (toplam {s_PausedOutdoorSounds.Count}).",
-                                $"[ROOM-SOUND] {(room != null ? room.Config.ResolvedInstanceId : "room not built yet")}: paused {pausedNow} outdoor sounds ({s_PausedOutdoorSounds.Count} in all).");
+                ModLogger.Info($"[ROOM-SOUND] {(room != null ? room.Config.ResolvedInstanceId : "room not built yet")}: paused {pausedNow} outdoor sounds ({s_PausedOutdoorSounds.Count} in all).");
         }
 
         private static void LetOutdoorSoundsBackIn()
@@ -828,8 +812,7 @@ namespace SeamlessInteriors
             for (int i = 0; i < s_PausedOutdoorSounds.Count; i++)
                 ResumeSound(s_PausedOutdoorSounds[i], s_OutdoorSoundPauses);
 
-            MelonLogger.Msg($"[ROOM-SOUND] Oyuncu disarida: duraklatilan {s_PausedOutdoorSounds.Count} dis ses devam ediyor.",
-                            $"[ROOM-SOUND] The player is outside: the {s_PausedOutdoorSounds.Count} paused outdoor sounds carry on.");
+            ModLogger.Info($"[ROOM-SOUND] The player is outside: the {s_PausedOutdoorSounds.Count} paused outdoor sounds carry on.");
 
             s_PausedOutdoorSounds.Clear();
             s_PausedOutdoorSoundSet.Clear();
@@ -925,15 +908,13 @@ namespace SeamlessInteriors
                 if (s_PausedOutdoorSounds.Count > 0) s_OutdoorSoundPauses++;
 
                 if (again > 0 && resumedNow)
-                    MelonLogger.Msg($"[ROOM-SOUND] Oyun sesi devam ettirdi; {again} ses yeniden duraklatildi, 0.25 ve 1 saniye sonra bir daha duraklatilacak.",
-                                    $"[ROOM-SOUND] The game resumed its audio; {again} sounds were paused again, and will be paused twice more, 0.25 and 1 second from now.");
+                    ModLogger.Info($"[ROOM-SOUND] The game resumed its audio; {again} sounds were paused again, and will be paused twice more, 0.25 and 1 second from now.");
             }
             catch (System.Exception e)
             {
                 // Runs every frame, so one failure ends it for the session rather than filling the log.
                 s_GameAudioWatchFailed = true;
-                MelonLogger.Msg($"[ROOM-SOUND] yeniden duraklatma basarisiz, bu oturumda bir daha denenmeyecek: {e.Message}",
-                                $"[ROOM-SOUND] pausing again failed and will not be tried again this session: {e.Message}");
+                ModLogger.Info($"[ROOM-SOUND] pausing again failed and will not be tried again this session: {e.Message}");
             }
         }
 

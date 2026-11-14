@@ -63,7 +63,7 @@ namespace SeamlessInteriors
             try { File.WriteAllText(GetVanillaStatePath(saveName), sb.ToString()); }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[KALDIRMA] Durum dosyasi yazilamadi: {ex.Message}", $"[UNINSTALL] State file not written: {ex.Message}");
+                ModLogger.Warning($"[UNINSTALL] State file not written: {ex.Message}");
             }
         }
 
@@ -103,8 +103,7 @@ namespace SeamlessInteriors
             long ticks = SlotTicks(saveName);
             if (ticks == 0 || ticks == s.Seen) return;
 
-            MelonLogger.Msg($"[KALDIRMA] '{saveName}' moddan sonra modsuz oynanmis (kayit zamani degismis): {s.Exported.Count} bina oyunun kaydindan geri alinacak.",
-                            $"[UNINSTALL] '{saveName}' was played without the mod since its export: {s.Exported.Count} buildings will be read back from the game's records.");
+            ModLogger.Info($"[UNINSTALL] '{saveName}' was played without the mod since its export: {s.Exported.Count} buildings will be read back from the game's records.");
 
             string stamp = System.DateTime.Now.ToString("yyyyMMdd_HHmmss");
             var returned = new List<KeyValuePair<string, string>>();
@@ -143,8 +142,7 @@ namespace SeamlessInteriors
                     }
                     catch (System.Exception ex)
                     {
-                        MelonLogger.Warning($"[KALDIRMA] {id}: dosya kenara alinamadi ({Path.GetFileName(p)}) - {ex.Message}",
-                                            $"[UNINSTALL] {id}: file not set aside ({Path.GetFileName(p)}) - {ex.Message}");
+                        ModLogger.Warning($"[UNINSTALL] {id}: file not set aside ({Path.GetFileName(p)}) - {ex.Message}");
                     }
                 }
                 JsonWriteCache.Forget(path);

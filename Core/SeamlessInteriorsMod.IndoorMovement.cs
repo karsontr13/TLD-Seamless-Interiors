@@ -45,8 +45,7 @@ namespace SeamlessInteriors
             if (!s_ReportedIndoorCapsule || s_DebugBounds)
             {
                 s_ReportedIndoorCapsule = true;
-                MelonLogger.Msg($"[IC-HAREKET] Oyuncu kapsulu {(inside ? "ic mekan" : "dis mekan")} degerlerinde: " +
-                                $"yaricap {radius}, egim limiti {slope}");
+                ModLogger.Info($"[INDOOR-MOVEMENT] Player capsule set to {(inside ? "indoor" : "outdoor")} values: radius {radius}, slope limit {slope}");
             }
         }
 

@@ -22,7 +22,7 @@ namespace SeamlessInteriors
                 s_StolenFireData = text;
 
                 if (SeamlessInteriorsMod.s_DebugBounds)
-                    MelonLogger.Msg($"[FIRE-STEAL] Ates datasi basariyla kopyalandi ({text.Length} karakter).");
+                    ModLogger.Info($"[FIRE-STEAL] Fire data copied successfully ({text.Length} characters).");
             }
         }
     }
@@ -40,15 +40,15 @@ namespace SeamlessInteriors
         public static void Prefix()
         {
             try { SeamlessInteriorsMod.PrepareFiresForSave(); }
-            catch (System.Exception ex) { MelonLogger.Warning($"[ATES-KAYIT] Hata: {ex.Message}", $"[FIRE-SAVE] Error: {ex.Message}"); }
+            catch (System.Exception ex) { ModLogger.Warning($"[FIRE-SAVE] Error: {ex.Message}"); }
         }
 
         public static void Postfix(string __result)
         {
             if (!SeamlessInteriorsMod.s_DebugBounds) return;
 
-            SeamlessInteriorsMod.DumpFireState("kayit-ani");
-            SeamlessInteriorsMod.DumpFireBlob(__result, "kayit");
+            SeamlessInteriorsMod.DumpFireState("at-save");
+            SeamlessInteriorsMod.DumpFireBlob(__result, "save");
         }
     }
 

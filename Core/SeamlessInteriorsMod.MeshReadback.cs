@@ -120,8 +120,7 @@ namespace SeamlessInteriors
                 if ((min - bounds.min).sqrMagnitude > READBACK_BOUNDS_TOLERANCE_SQR
                  || (max - bounds.max).sqrMagnitude > READBACK_BOUNDS_TOLERANCE_SQR)
                 {
-                    MelonLogger.Msg($"[MESH-READ] '{mesh.name}': GPU'dan okunan koseler mesh.bounds ile ortusmuyor, okuma reddedildi.",
-                                    $"[MESH-READ] '{mesh.name}': the corners read from the GPU do not match mesh.bounds, so the read was refused.");
+                    ModLogger.Info($"[MESH-READ] '{mesh.name}': the corners read from the GPU do not match mesh.bounds, so the read was refused.");
                     return false;
                 }
 
@@ -147,14 +146,12 @@ namespace SeamlessInteriors
                 triangles = tris;
 
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[MESH-READ] '{mesh.name}': GPU'dan {vertexCount} kose, {indexCount / 3} ucgen okundu.",
-                                    $"[MESH-READ] '{mesh.name}': {vertexCount} corners and {indexCount / 3} triangles were read from the GPU.");
+                    ModLogger.Info($"[MESH-READ] '{mesh.name}': {vertexCount} corners and {indexCount / 3} triangles were read from the GPU.");
                 return true;
             }
             catch (System.Exception e)
             {
-                MelonLogger.Msg($"[MESH-READ] '{(mesh != null ? mesh.name : "null")}' GPU'dan okunamadi: {e.Message}",
-                                $"[MESH-READ] '{(mesh != null ? mesh.name : "null")}' could not be read from the GPU: {e.Message}");
+                ModLogger.Info($"[MESH-READ] '{(mesh != null ? mesh.name : "null")}' could not be read from the GPU: {e.Message}");
                 return false;
             }
             finally
@@ -254,7 +251,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception e)
             {
-                MelonLogger.Msg($"[MESH-READ] '{mesh.name}' kopyalanamadi: {e.Message}", $"[MESH-READ] '{mesh.name}' could not be copied: {e.Message}");
+                ModLogger.Info($"[MESH-READ] '{mesh.name}' could not be copied: {e.Message}");
                 return null;
             }
             finally

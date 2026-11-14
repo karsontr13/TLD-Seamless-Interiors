@@ -96,12 +96,11 @@ namespace SeamlessInteriors
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[GEAR-PHYSICS] {ex.Message}");
+                ModLogger.Warning($"[GEAR-PHYSICS] {ex.Message}");
             }
 
             if (names.Count > 0)
-                MelonLogger.Msg($"[GEAR-PHYSICS] Oyunun kaydindan fizigi acik gelen {names.Count} esya yerinde donduruldu: {string.Join(", ", names)}",
-                                $"[GEAR-PHYSICS] {names.Count} items the game's save restored with live physics were frozen in place: {string.Join(", ", names)}");
+                ModLogger.Info($"[GEAR-PHYSICS] {names.Count} items the game's save restored with live physics were frozen in place: {string.Join(", ", names)}");
         }
 
         public static int PurgeLeakedCloneGearDuplicates(SeamlessInteriorInstance instance)
@@ -306,8 +305,7 @@ namespace SeamlessInteriors
                 // Named for the first few, like [ADOPT] is: this line destroys objects, so
                 // when an item goes missing it has to be possible to see it happen.
                 if (purged < 10)
-                    MelonLogger.Msg($"[GEAR-LEAK] {instance.Config.ResolvedInstanceId}: " +
-                                    $"'{gear.gameObject.name}' kopyasi silindi (klonun kendi esyasi, oyunun kaydindan geri gelmis).");
+                    ModLogger.Info($"[GEAR-LEAK] {instance.Config.ResolvedInstanceId}: duplicate of '{gear.gameObject.name}' deleted (the clone's own item, came back from the game's save).");
 
                 UnityEngine.Object.DestroyImmediate(gear.gameObject);
                 purged++;
@@ -321,8 +319,7 @@ namespace SeamlessInteriors
 
                 // Reported at normal level: this line DESTROYS objects, so when an item
                 // goes missing it has to be possible to see that it happened here.
-                MelonLogger.Msg($"[GEAR-LEAK] {instance.Config.ResolvedInstanceId}: oyunun kendi kaydindan gelen " +
-                                $"{purged} kopya esya temizlendi (klonun disinda kalmis kopyalar).");
+                ModLogger.Info($"[GEAR-LEAK] {instance.Config.ResolvedInstanceId}: {purged} duplicate items from the game's own save cleaned up (copies left outside the clone).");
             }
 
             return purged;
@@ -387,21 +384,19 @@ namespace SeamlessInteriors
                                     || HasOwnedCopyNear(cells, CleanGearName(gear.gameObject.name), pos, sqrRadius);
                         if (!copy) continue;
                         if (purged < 10)
-                            MelonLogger.Msg($"[GEAR-LEAK] {instance.Config.ResolvedInstanceId}: '{gear.gameObject.name}' eski kayit kopyasi silindi (oda henuz acilmadi).",
-                                            $"[GEAR-LEAK] {instance.Config.ResolvedInstanceId}: '{gear.gameObject.name}' old save copy removed (room not opened yet).");
+                            ModLogger.Info($"[GEAR-LEAK] {instance.Config.ResolvedInstanceId}: '{gear.gameObject.name}' old save copy removed (room not opened yet).");
                         UnityEngine.Object.DestroyImmediate(gear.gameObject);
                         loose.RemoveAt(i);
                         purged++;
                     }
                     if (purged > 0)
-                        MelonLogger.Msg($"[GEAR-LEAK] {instance.Config.ResolvedInstanceId}: oyunun kaydindan {purged} eski kopya temizlendi.",
-                                        $"[GEAR-LEAK] {instance.Config.ResolvedInstanceId}: {purged} old copies from the game's save removed.");
+                        ModLogger.Info($"[GEAR-LEAK] {instance.Config.ResolvedInstanceId}: {purged} old copies from the game's save removed.");
                     total += purged;
                 }
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[GEAR-LEAK] {ex.Message}");
+                ModLogger.Warning($"[GEAR-LEAK] {ex.Message}");
             }
             if (total > 0) SceneScan.InvalidateVolatile();
             return total;
@@ -517,7 +512,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[GEAR-SAVE] {ex.Message}");
+                ModLogger.Warning($"[GEAR-SAVE] {ex.Message}");
                 PutCloneGearBack();
             }
         }
@@ -537,7 +532,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[GEAR-SAVE] {ex.Message}");
+                ModLogger.Warning($"[GEAR-SAVE] {ex.Message}");
             }
             s_GearKeptFromGameSave.Clear();
         }
@@ -566,15 +561,14 @@ namespace SeamlessInteriors
                     // is now shorter, so restart it from the beginning.
                     Il2Cpp.GearManager.m_CurrentIndex = 0;
 
-                    MelonLogger.Warning($"[GEAR-FIX] GearManager.m_Gear icinde {removed} olu kayit vardi, " +
-                                        $"kayit yazilmadan once temizlendi.");
+                    ModLogger.Warning($"[GEAR-FIX] GearManager.m_Gear held {removed} dead entries, cleaned up before the save was written.");
                 }
 
                 return removed;
             }
             catch (System.Exception ex)
             {
-                MelonLogger.Warning($"[GEAR-FIX] m_Gear temizligi hatasi: {ex.Message}");
+                ModLogger.Warning($"[GEAR-FIX] m_Gear cleanup error: {ex.Message}");
                 return 0;
             }
         }

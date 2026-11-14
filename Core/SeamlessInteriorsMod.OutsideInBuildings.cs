@@ -244,10 +244,7 @@ namespace SeamlessInteriors
                     if (droppedId != null) s_OutsideInRetriesLeft.Remove(droppedId);
 
                     if (s_DebugBounds)
-                        MelonLogger.Msg($"[DIS-ICE] {droppedId}: giydirme kaldirildi ({(alive ? $"{droppedAt:F0} m" : "bina artik yok")}, {dropTimer.Elapsed.TotalMilliseconds:F1} ms). " +
-                                        $"Giydirilmis bina: {s_OutsideInBuildings.Count}.",
-                                        $"[OUTSIDE-IN] {droppedId}: window frost and snow taken down ({(alive ? $"building is {droppedAt:F0} m away" : "the building no longer exists")}, took {dropTimer.Elapsed.TotalMilliseconds:F1} ms). " +
-                                        $"Buildings still set up: {s_OutsideInBuildings.Count}.");
+                        ModLogger.Info($"[OUTSIDE-IN] {droppedId}: window frost and snow taken down ({(alive ? $"building is {droppedAt:F0} m away" : "the building no longer exists")}, took {dropTimer.Elapsed.TotalMilliseconds:F1} ms). Buildings still set up: {s_OutsideInBuildings.Count}.");
                 }
             }
 
@@ -289,10 +286,7 @@ namespace SeamlessInteriors
             {
                 s_OutsideInBuildings.Add(fresh);
                 if (s_DebugBounds)
-                    MelonLogger.Msg($"[DIS-ICE] {nextId}: giydirildi ({fresh.ShellDistance:F0} m, {timer.Elapsed.TotalMilliseconds:F1} ms). " +
-                                    $"Giydirilmis bina: {s_OutsideInBuildings.Count}.",
-                                    $"[OUTSIDE-IN] {nextId}: window frost and snow set up (building is {fresh.ShellDistance:F0} m away, took {timer.Elapsed.TotalMilliseconds:F1} ms). " +
-                                    $"Buildings set up so far: {s_OutsideInBuildings.Count}.");
+                    ModLogger.Info($"[OUTSIDE-IN] {nextId}: window frost and snow set up (building is {fresh.ShellDistance:F0} m away, took {timer.Elapsed.TotalMilliseconds:F1} ms). Buildings set up so far: {s_OutsideInBuildings.Count}.");
             }
             else
             {
@@ -422,15 +416,7 @@ namespace SeamlessInteriors
 
             float fps = 1f / Mathf.Max(Time.smoothDeltaTime, 0.0001f);
             float meanCameras = (float)s_OutsideInCostCameras / s_OutsideInCostFrames;
-            MelonLogger.Msg($"[DIS-ICE] maliyet: {s_OutsideInCostFrames} karede ortalama {s_OutsideInCostSum / s_OutsideInCostFrames:F2} ms, " +
-                            $"en kotu {s_OutsideInCostWorst:F1} ms; giydirilmis {s_OutsideInBuildings.Count}, acik oda {held}, " +
-                            $"ortalama kamera {meanCameras:F1}, {fps:F0} fps. Tum oyun: 25 ms ustu {s_OutsideInCostSlowFrames} kare, 50 ms ustu {s_OutsideInCostVerySlowFrames}, " +
-                            $"en uzun {s_OutsideInCostLongestFrame:F0} ms; icerik dolumu surerken {s_OutsideInCostFillFrames} kare.",
-                            $"[OUTSIDE-IN] cost: window portals took {s_OutsideInCostSum / s_OutsideInCostFrames:F2} ms per frame on average over {s_OutsideInCostFrames} frames, " +
-                            $"worst single frame {s_OutsideInCostWorst:F1} ms; buildings with window frost and snow set up: {s_OutsideInBuildings.Count}, rooms switched on: {held}, " +
-                            $"window cameras drawing: {meanCameras:F1} on average; game running at {fps:F0} fps. " +
-                            $"WHOLE GAME in the same period: {s_OutsideInCostSlowFrames} frames over 25 ms, {s_OutsideInCostVerySlowFrames} over 50 ms, longest {s_OutsideInCostLongestFrame:F0} ms; " +
-                            $"room contents were being filled during {s_OutsideInCostFillFrames} of the frames.");
+            ModLogger.Info($"[OUTSIDE-IN] cost: window portals took {s_OutsideInCostSum / s_OutsideInCostFrames:F2} ms per frame on average over {s_OutsideInCostFrames} frames, worst single frame {s_OutsideInCostWorst:F1} ms; buildings with window frost and snow set up: {s_OutsideInBuildings.Count}, rooms switched on: {held}, window cameras drawing: {meanCameras:F1} on average; game running at {fps:F0} fps. WHOLE GAME in the same period: {s_OutsideInCostSlowFrames} frames over 25 ms, {s_OutsideInCostVerySlowFrames} over 50 ms, longest {s_OutsideInCostLongestFrame:F0} ms; room contents were being filled during {s_OutsideInCostFillFrames} of the frames.");
 
             s_OutsideInCostSum = 0; s_OutsideInCostWorst = 0; s_OutsideInCostFrames = 0; s_OutsideInCostCameras = 0;
             s_OutsideInCostSlowFrames = 0; s_OutsideInCostVerySlowFrames = 0; s_OutsideInCostFillFrames = 0; s_OutsideInCostLongestFrame = 0f;

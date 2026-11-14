@@ -106,7 +106,7 @@ namespace SeamlessInteriors
                         }
                         catch (Exception ex)
                         {
-                            MelonLogger.Warning($"[BAGLAM] {type.FullName} atlandi: {(ex.InnerException ?? ex).Message}");
+                            ModLogger.Warning($"[PLACE-CONTEXT] {type.FullName} was skipped: {(ex.InnerException ?? ex).Message}");
                         }
                     }
                 }
@@ -114,14 +114,14 @@ namespace SeamlessInteriors
                 if (names.Count == 0)
                 if (s_ModComponentKinds.Count == 0)
                 {
-                    MelonLogger.Msg("[BAGLAM] Nesnelere bilesen ekleyen mod yok; kurulmadi.");
+                    ModLogger.Info("[PLACE-CONTEXT] No mod adds components to objects; not installed.");
                     return;
                 }
 
                 if (names.Count > 0)
                 {
                     ConstructorInfo hookCtor = GetHookConstructor();
-                    if (hookCtor == null) throw new InvalidOperationException("MonoMod bulunamadi.");
+                    if (hookCtor == null) throw new InvalidOperationException("MonoMod not found.");
                     EnsureIndoorEnvironmentHook();
                     s_TemperatureHook = HookWith(hookCtor, typeof(Weather).GetMethod("GetCurrentTemperature", BindingFlags.Public | BindingFlags.Instance, null, Type.EmptyTypes, null), nameof(TemperatureInPlace));
                     s_TemperatureNoHeatHook = HookWith(hookCtor, typeof(Weather).GetMethod("GetCurrentTemperatureWithoutHeatSources", BindingFlags.Public | BindingFlags.Instance, null, Type.EmptyTypes, null), nameof(TemperatureInPlace));
@@ -130,12 +130,11 @@ namespace SeamlessInteriors
                 }
 
                 s_PlaceContextInstalled = true;
-                MelonLogger.Msg($"[BAGLAM] Kuruldu: {(names.Count > 0 ? string.Join(", ", names) : "hicbiri")} oyuncunun olmadigi yerde o yerin baglamiyla calisiyor; " +
-                                $"{ownershipOnly} tur daha yalnizca nesnenin moda ait oldugunu isaretliyor.");
+                ModLogger.Info($"[PLACE-CONTEXT] Installed: {(names.Count > 0 ? string.Join(", ", names) : "hicbiri")} run in places the player is not in, with that place's own indoor state, scene and temperature; {ownershipOnly} more types only mark an object as belonging to a mod.");
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning("[BAGLAM] Kurulamadi: " + (ex.InnerException ?? ex).Message);
+                ModLogger.Warning($"[PLACE-CONTEXT] Could not be installed: {((ex.InnerException ?? ex).Message)}");
             }
         }
 
@@ -188,7 +187,7 @@ namespace SeamlessInteriors
         {
             if (s_IndoorEnvironmentHook != null) return;
             ConstructorInfo hookCtor = GetHookConstructor();
-            if (hookCtor == null) throw new InvalidOperationException("MonoMod bulunamadi.");
+            if (hookCtor == null) throw new InvalidOperationException("MonoMod not found.");
             s_IndoorEnvironmentHook = HookWith(hookCtor, typeof(Weather).GetMethod("IsIndoorEnvironment", BindingFlags.Public | BindingFlags.Instance, null, Type.EmptyTypes, null), nameof(IndoorEnvironmentInPlace));
         }
 
@@ -244,7 +243,7 @@ namespace SeamlessInteriors
                 s_ContextPlace = place;
                 s_PlaceChangedAt = Time.time;
                 for (int i = 0; i < s_ModComponents.Count; i++) VisitModComponent(s_ModComponents[i], place, false);
-                if (!first && s_DebugBounds) MelonLogger.Msg($"[BAGLAM] Oyuncunun yeri: {(place == REGION_PLACE ? region : place)}; {s_ModComponents.Count} mod bileseni yeniden yerlestirildi.");
+                if (!first && s_DebugBounds) ModLogger.Info($"[PLACE-CONTEXT] The player is now in {(place == REGION_PLACE ? region : place)}; {s_ModComponents.Count} mod components were updated for the new place.");
             }
 
             int count = s_ModComponents.Count;
@@ -412,7 +411,7 @@ namespace SeamlessInteriors
             {
                 if (++entry.Kind.Errors >= PLACE_TYPE_ERROR_LIMIT) ReleaseModComponentKind(entry.Kind);
                 if (entry.Kind.Errors == 1 || entry.Kind.Failed)
-                    MelonLogger.Warning($"[BAGLAM] {entry.Kind.Name} calistirilirken hata{(entry.Kind.Failed ? " (tur birakildi, oyun calistiracak)" : "")}: {(ex.InnerException ?? ex).Message}");
+                    ModLogger.Warning($"[PLACE-CONTEXT] Error while running {entry.Kind.Name}{(entry.Kind.Failed ? " (kind dropped, the game will run it)" : "")}: {(ex.InnerException ?? ex).Message}");
             }
             finally
             {
