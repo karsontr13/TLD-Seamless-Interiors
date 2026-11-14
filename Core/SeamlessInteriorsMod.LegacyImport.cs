@@ -828,7 +828,7 @@ namespace SeamlessInteriors
             if (chosenNames.Count == 0) return 0;
 
             Transform interiorTransform = instance.MasterInterior.transform;
-            float sqrTolerance = RSO_MATCH_RADIUS * RSO_MATCH_RADIUS;
+            float squaredTolerance = RSO_MATCH_RADIUS * RSO_MATCH_RADIUS;
 
             int spawners = 0, candidates = 0, kept = 0, disabled = 0;
 
@@ -853,7 +853,7 @@ namespace SeamlessInteriors
                     for (int chosenIndex = 0; chosenIndex < chosenNames.Count; chosenIndex++)
                     {
                         if (!string.Equals(chosenNames[chosenIndex], name, System.StringComparison.Ordinal)) continue;
-                        if ((chosenPositions[chosenIndex] - localPosition).sqrMagnitude > sqrTolerance) continue;
+                        if ((chosenPositions[chosenIndex] - localPosition).sqrMagnitude > squaredTolerance) continue;
                         wasChosen = true;
                         break;
                     }
@@ -1034,8 +1034,8 @@ namespace SeamlessInteriors
                 keys[index] = $"{cname}###{otherIndex}";
                 localPositions[index] = interiorTransform.InverseTransformPoint(container.transform.position);
 
-                var guidComp = container.GetComponent<ObjectGuid>();
-                string guid = (guidComp != null) ? ModGuid(guidComp) : null;
+                var guidComponent = container.GetComponent<ObjectGuid>();
+                string guid = (guidComponent != null) ? ModGuid(guidComponent) : null;
                 // CloneContainerGuidFixPatch appends "_CLONE" so the clone's containers
                 // do not mirror the originals; strip it back off for matching.
                 if (!string.IsNullOrEmpty(guid) && guid.EndsWith("_CLONE"))
@@ -1075,12 +1075,12 @@ namespace SeamlessInteriors
                 //    so this is an almost exact comparison.
                 if (target < 0)
                 {
-                    float bestSqr = CONTAINER_MATCH_RADIUS * CONTAINER_MATCH_RADIUS;
+                    float bestSquaredDistance = CONTAINER_MATCH_RADIUS * CONTAINER_MATCH_RADIUS;
                     for (int innerIndex = 0; innerIndex < containers.Length; innerIndex++)
                     {
                         if (claimed[innerIndex] || keys[innerIndex] == null) continue;
-                        float sqr = (localPositions[innerIndex] - csd.m_Position).sqrMagnitude;
-                        if (sqr < bestSqr) { bestSqr = sqr; target = innerIndex; }
+                        float squaredDistance = (localPositions[innerIndex] - csd.m_Position).sqrMagnitude;
+                        if (squaredDistance < bestSquaredDistance) { bestSquaredDistance = squaredDistance; target = innerIndex; }
                     }
                     if (target >= 0) byPosition++;
                 }
@@ -1091,14 +1091,14 @@ namespace SeamlessInteriors
                 if (target < 0 && !string.IsNullOrEmpty(csd.m_PrefabName))
                 {
                     string wanted = CleanGearName(csd.m_PrefabName);
-                    float bestSqr = CONTAINER_NAME_MATCH_RADIUS * CONTAINER_NAME_MATCH_RADIUS;
+                    float bestSquaredDistance = CONTAINER_NAME_MATCH_RADIUS * CONTAINER_NAME_MATCH_RADIUS;
                     for (int innerIndex = 0; innerIndex < containers.Length; innerIndex++)
                     {
                         if (claimed[innerIndex] || keys[innerIndex] == null) continue;
                         if (!string.Equals(names[innerIndex], wanted, System.StringComparison.Ordinal)) continue;
 
-                        float sqr = (localPositions[innerIndex] - csd.m_Position).sqrMagnitude;
-                        if (sqr < bestSqr) { bestSqr = sqr; target = innerIndex; }
+                        float squaredDistance = (localPositions[innerIndex] - csd.m_Position).sqrMagnitude;
+                        if (squaredDistance < bestSquaredDistance) { bestSquaredDistance = squaredDistance; target = innerIndex; }
                     }
                     if (target >= 0) byName++;
                 }
@@ -1112,16 +1112,16 @@ namespace SeamlessInteriors
                     if (missed < CONTAINER_MISS_SAMPLES)
                     {
                         int nearest = -1;
-                        float nearestSqr = float.MaxValue;
+                        float nearestSquaredDistance = float.MaxValue;
                         for (int innerIndex = 0; innerIndex < containers.Length; innerIndex++)
                         {
                             if (keys[innerIndex] == null) continue;
-                            float sqr = (localPositions[innerIndex] - csd.m_Position).sqrMagnitude;
-                            if (sqr < nearestSqr) { nearestSqr = sqr; nearest = innerIndex; }
+                            float squaredDistance = (localPositions[innerIndex] - csd.m_Position).sqrMagnitude;
+                            if (squaredDistance < nearestSquaredDistance) { nearestSquaredDistance = squaredDistance; nearest = innerIndex; }
                         }
 
                         string near = (nearest >= 0)
-                            ? $"nearest clone container='{names[nearest]}' distance={Mathf.Sqrt(nearestSqr):F2}m guid='{guids[nearest] ?? "-"}'"
+                            ? $"nearest clone container='{names[nearest]}' distance={Mathf.Sqrt(nearestSquaredDistance):F2}m guid='{guids[nearest] ?? "-"}'"
                             : "the clone has no containers";
 
                         ModLogger.Info($"[LEGACY-CONTAINER] NO MATCH prefab='{csd.m_PrefabName}' guid='{csd.m_Guid}' pos={csd.m_Position} | {near}");
@@ -1337,7 +1337,7 @@ namespace SeamlessInteriors
             int movedCount = 0, spawnCount = 0, removedCount = 0, missingRemovals = 0;
 
             // Census of what the vanilla list contains, for the breakdown logged below.
-            int stActive = 0, stRemoved = 0, stOnPlayer = 0, stInactive = 0, stUnregistered = 0;
+            int activeStateCount = 0, removedStateCount = 0, onPlayerStateCount = 0, inactiveStateCount = 0, unregisteredStateCount = 0;
             int withPayload = 0, guidHits = 0;
 
 
@@ -1368,11 +1368,11 @@ namespace SeamlessInteriors
                     // Census only - no behaviour depends on these.
                     switch (state)
                     {
-                        case Il2CppTLD.Placement.PlacementState.Active: stActive++; break;
-                        case Il2CppTLD.Placement.PlacementState.Removed: stRemoved++; break;
-                        case Il2CppTLD.Placement.PlacementState.OnPlayer: stOnPlayer++; break;
-                        case Il2CppTLD.Placement.PlacementState.Inactive: stInactive++; break;
-                        case Il2CppTLD.Placement.PlacementState.Unregistered: stUnregistered++; break;
+                        case Il2CppTLD.Placement.PlacementState.Active: activeStateCount++; break;
+                        case Il2CppTLD.Placement.PlacementState.Removed: removedStateCount++; break;
+                        case Il2CppTLD.Placement.PlacementState.OnPlayer: onPlayerStateCount++; break;
+                        case Il2CppTLD.Placement.PlacementState.Inactive: inactiveStateCount++; break;
+                        case Il2CppTLD.Placement.PlacementState.Unregistered: unregisteredStateCount++; break;
                     }
                     if (info.m_Serialized != null) withPayload++;
                     if (inClone) guidHits++;
@@ -1473,7 +1473,7 @@ namespace SeamlessInteriors
             // matched a guid in the clone, or the save carried no transforms in the
             // first place (every record a bare Removed tombstone). Only the second is
             // normal, and only this breakdown says which one happened.
-            ModLogger.Info($"[LEGACY-PLACEABLE] {instance.Config.ResolvedInstanceId}: record dump - Active={stActive} Removed={stRemoved} OnPlayer={stOnPlayer} Inactive={stInactive} Unregistered={stUnregistered} | records carrying a position={withPayload}, guid found in the clone={guidHits}.");
+            ModLogger.Info($"[LEGACY-PLACEABLE] {instance.Config.ResolvedInstanceId}: record dump - Active={activeStateCount} Removed={removedStateCount} OnPlayer={onPlayerStateCount} Inactive={inactiveStateCount} Unregistered={unregisteredStateCount} | records carrying a position={withPayload}, guid found in the clone={guidHits}.");
 
             // A save with records but no transforms among them is the signature of one
             // specific regression: something refusing the game's own

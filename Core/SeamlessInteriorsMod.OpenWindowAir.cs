@@ -205,9 +205,9 @@ namespace SeamlessInteriors
                 var baseAi = animals[animalIndex];
                 if (!IsAliveDirect(baseAi)) continue;
                 // An animal's calls play on its sound child (Audio_WildlifeWolf), not on itself.
-                foreach (var akGameGameObject in baseAi.GetComponentsInChildren<AkGameObj>(true))
+                foreach (var wwiseGameObject in baseAi.GetComponentsInChildren<AkGameObj>(true))
                 {
-                    var gameObject = akGameGameObject.gameObject;
+                    var gameObject = wwiseGameObject.gameObject;
                     if (s_WindowEarEmitters.Contains(gameObject)) continue;
                     AkSoundEngine.AddListener(gameObject, s_WindowEar);
                     s_WindowEarEmitters.Add(gameObject);

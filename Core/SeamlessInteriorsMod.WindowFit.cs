@@ -31,13 +31,13 @@ namespace SeamlessInteriors
 
         public WindowFit(int window, float portalRight, float portalUp, float portalWidth, float portalHeight,
                          float frostRight, float frostUp, float frostWidth, float frostHeight, int frostSource,
-                         float viewStartCm = float.NaN, float roomRightCm = 0f, float roomUpCm = 0f,
+                         float viewStartCentimeters = float.NaN, float roomRightCentimeters = 0f, float roomUpCentimeters = 0f,
                          float roomTallerPercent = 0f, float roomWiderPercent = 0f)
         {
-            RoomRightCm = roomRightCm; RoomUpCm = roomUpCm;
+            RoomRightCm = roomRightCentimeters; RoomUpCm = roomUpCentimeters;
             RoomTallerPercent = roomTallerPercent; RoomWiderPercent = roomWiderPercent;
-            HasViewStart = !float.IsNaN(viewStartCm);
-            ViewStartCm = HasViewStart ? viewStartCm : 0f;
+            HasViewStart = !float.IsNaN(viewStartCentimeters);
+            ViewStartCm = HasViewStart ? viewStartCentimeters : 0f;
             Window = window;
             PortalRight = portalRight; PortalUp = portalUp; PortalWidth = portalWidth; PortalHeight = portalHeight;
             FrostRight = frostRight; FrostUp = frostUp; FrostWidth = frostWidth; FrostHeight = frostHeight;

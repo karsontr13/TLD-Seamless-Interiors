@@ -827,10 +827,10 @@ namespace SeamlessInteriors
 
         private static float FxLerp(float startValue, float endValue, float blendFactor) { return startValue + (endValue - startValue) * blendFactor; }
 
-        private static float FxMoveTowards(float current, float target, float maxDelta)
+        private static float FxMoveTowards(float current, float target, float maximumDelta)
         {
-            if (current < target) return current + maxDelta >= target ? target : current + maxDelta;
-            return current - maxDelta <= target ? target : current - maxDelta;
+            if (current < target) return current + maximumDelta >= target ? target : current + maximumDelta;
+            return current - maximumDelta <= target ? target : current - maximumDelta;
         }
 
         // ─── SHIFT+F9: PREVIEW ───

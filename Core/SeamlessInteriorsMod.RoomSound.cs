@@ -774,10 +774,10 @@ namespace SeamlessInteriors
 
             for (int index = 0; index < known.Length; index++)
             {
-                var akGameGameObject = known[index];
-                if (akGameGameObject == null) continue;
+                var wwiseGameObject = known[index];
+                if (wwiseGameObject == null) continue;
 
-                GameObject gameObject = akGameGameObject.gameObject;
+                GameObject gameObject = wwiseGameObject.gameObject;
                 if (!gameObject.activeInHierarchy) continue;
 
                 var scene = gameObject.scene;

@@ -302,19 +302,19 @@ namespace SeamlessInteriors
         private static void QuarantineSaveData(string saveName, string reason)
         {
             string stamp = System.DateTime.Now.ToString("yyyyMMdd_HHmmss");
-            string targetDir = Path.Combine(Path.Combine(ModPaths.DataDir(), STALE_DATA_DIR_NAME), saveName + "_" + stamp);
+            string targetDirectory = Path.Combine(Path.Combine(ModPaths.DataDir(), STALE_DATA_DIR_NAME), saveName + "_" + stamp);
 
             int moved = 0;
             try
             {
-                Directory.CreateDirectory(targetDir);
+                Directory.CreateDirectory(targetDirectory);
 
                 foreach (string entryName in SaveStore.ListEntries())
                 {
                     if (entryName == LegacyDataImportedEntry) continue;
                     try
                     {
-                        File.WriteAllText(Path.Combine(targetDir, entryName), SaveStore.Read(entryName));
+                        File.WriteAllText(Path.Combine(targetDirectory, entryName), SaveStore.Read(entryName));
                         SaveStore.Delete(entryName);
                         moved++;
                     }
@@ -324,7 +324,7 @@ namespace SeamlessInteriors
                     }
                 }
 
-                File.WriteAllText(Path.Combine(targetDir, "_REASON.txt"),
+                File.WriteAllText(Path.Combine(targetDirectory, "_REASON.txt"),
                     $"Save: {saveName}\r\nDate: {System.DateTime.Now}\r\nReason: {reason}\r\n\r\n" +
                     "This data looked like it belonged to ANOTHER game that used this slot name before.\r\n");
             }
@@ -335,7 +335,7 @@ namespace SeamlessInteriors
 
             ResetInstanceStateAfterQuarantine();
 
-            ModLogger.Info($"[SAVE-IDENTITY] {moved} entries quarantined: {targetDir}");
+            ModLogger.Info($"[SAVE-IDENTITY] {moved} entries quarantined: {targetDirectory}");
         }
 
         // PlayerPrefs records of older versions, addressed by save name.

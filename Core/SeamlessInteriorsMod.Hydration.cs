@@ -204,7 +204,7 @@ namespace SeamlessInteriors
             // magnitude between buildings. s_StepStart is reset before each step and
             // read after it.
             float stepStart = startedAt;
-            float tImport = 0f, tPlace = 0f, tGear = 0f, tContainers = 0f, tState = 0f, tVisual = 0f;
+            float importMilliseconds = 0f, placeMilliseconds = 0f, gearMilliseconds = 0f, containersMilliseconds = 0f, stateMilliseconds = 0f, visualMilliseconds = 0f;
 
             // How many placeables are switched off, sampled after each step.
             //
@@ -255,7 +255,7 @@ namespace SeamlessInteriors
                 importedNow = true;
             }
 
-            tImport = Time.realtimeSinceStartup - stepStart; stepStart = Time.realtimeSinceStartup;
+            importMilliseconds = Time.realtimeSinceStartup - stepStart; stepStart = Time.realtimeSinceStartup;
 
             // ─── 2. Furniture the player put down ───
             //
@@ -283,7 +283,7 @@ namespace SeamlessInteriors
             GuardedCall(() => RestorePlaceablePositions(instance), id, "moved furniture", () => instance.PlaceableSaveBlocked = true);
             instance.BoxSectorsSynced = false;
             if (spread) yield return null;
-            tPlace = Time.realtimeSinceStartup - stepStart; stepStart = Time.realtimeSinceStartup;
+            placeMilliseconds = Time.realtimeSinceStartup - stepStart; stepStart = Time.realtimeSinceStartup;
             offAfterPlace = CountInactivePlaceables(instance);
             if (instance.MasterInterior == null) { instance.HydrationInProgress = false; instance.HydrationRoutine = null; yield break; }
 
@@ -294,7 +294,7 @@ namespace SeamlessInteriors
             {
                 if (spread) yield return gear.Current;
             }
-            tGear = Time.realtimeSinceStartup - stepStart; stepStart = Time.realtimeSinceStartup;
+            gearMilliseconds = Time.realtimeSinceStartup - stepStart; stepStart = Time.realtimeSinceStartup;
             offAfterGear = CountInactivePlaceables(instance);
             if (instance.MasterInterior == null) { instance.HydrationInProgress = false; instance.HydrationRoutine = null; yield break; }
 
@@ -305,7 +305,7 @@ namespace SeamlessInteriors
             {
                 if (spread) yield return containers.Current;
             }
-            tContainers = Time.realtimeSinceStartup - stepStart; stepStart = Time.realtimeSinceStartup;
+            containersMilliseconds = Time.realtimeSinceStartup - stepStart; stepStart = Time.realtimeSinceStartup;
             offAfterContainers = CountInactivePlaceables(instance);
             if (instance.MasterInterior == null) { instance.HydrationInProgress = false; instance.HydrationRoutine = null; yield break; }
 
@@ -313,7 +313,7 @@ namespace SeamlessInteriors
             HydrateStep(instance, "6/7 broken or harvested objects and junk state");
             GuardedCall(() => RestoreInteractiveState(instance), id, "state");
             GuardedCall(() => RestoreJunkState(instance), id, "cop");
-            tState = Time.realtimeSinceStartup - stepStart; stepStart = Time.realtimeSinceStartup;
+            stateMilliseconds = Time.realtimeSinceStartup - stepStart; stepStart = Time.realtimeSinceStartup;
             offAfterState = CountInactivePlaceables(instance);
 
             instance.ContentHydrated = true;
@@ -349,12 +349,12 @@ namespace SeamlessInteriors
                 GuardedCall(() => SetInteriorItemsVisible(instance, true), id, "gorunurluk");
                 GuardedCall(() => RestoreInteriorItemColliders(instance), id, "collider");
             }
-            tVisual = Time.realtimeSinceStartup - stepStart;
+            visualMilliseconds = Time.realtimeSinceStartup - stepStart;
 
             int offEnd = CountInactivePlaceables(instance);
 
             float milliseconds = (Time.realtimeSinceStartup - startedAt) * 1000f;
-            ModLogger.Info($"[HYDRATE] {id}: content loaded ({(spread ? "spread" : "immediate")}, {milliseconds:F0} ms) | import={tImport * 1000f:F0} furniture={tPlace * 1000f:F0} items={tGear * 1000f:F0} containers={tContainers * 1000f:F0} state={tState * 1000f:F0} visibility={tVisual * 1000f:F0} ms");
+            ModLogger.Info($"[HYDRATE] {id}: content loaded ({(spread ? "spread" : "immediate")}, {milliseconds:F0} ms) | import={importMilliseconds * 1000f:F0} furniture={placeMilliseconds * 1000f:F0} items={gearMilliseconds * 1000f:F0} containers={containersMilliseconds * 1000f:F0} state={stateMilliseconds * 1000f:F0} visibility={visualMilliseconds * 1000f:F0} ms");
 
             ModLogger.Info($"[HYDRATE] {id}: disabled placeable count step by step - start={offStart} after furniture={offAfterPlace} after gear={offAfterGear} after containers={offAfterContainers} after state={offAfterState} end={offEnd}");
         }

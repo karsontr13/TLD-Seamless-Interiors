@@ -372,11 +372,11 @@ namespace SeamlessInteriors
         }
 
         // Which candidates the region's own save picked: RandomSpawnObject id -> picked object names.
-        public static Dictionary<string, HashSet<string>> ReadVariantChoices(string rsoBlob)
+        public static Dictionary<string, HashSet<string>> ReadVariantChoices(string randomSpawnObjectBlob)
         {
             var result = new Dictionary<string, HashSet<string>>();
-            if (string.IsNullOrEmpty(rsoBlob)) return result;
-            var list = Utils.DeserializeObject<RandomSpawnObjectSaveList>(rsoBlob);
+            if (string.IsNullOrEmpty(randomSpawnObjectBlob)) return result;
+            var list = Utils.DeserializeObject<RandomSpawnObjectSaveList>(randomSpawnObjectBlob);
             if (list == null || list.m_SaveDataList == null) return result;
             foreach (var saveData in list.m_SaveDataList)
             {

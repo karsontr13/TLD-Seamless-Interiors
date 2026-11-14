@@ -318,19 +318,19 @@ namespace SeamlessInteriors
         private static string BuildVanillaSceneJson(string saveName, string id, VanillaRoomFacts facts,
                                                     Dictionary<string, string> regionFires, out string summary)
         {
-            int nGear, nCont, nPlace, nRemoved, nState, nFire;
+            int gearCount, containerCount, placeableCount, removedCount, stateCount, fireCount;
 
             var placeRecords = ReadPlaceableRecords(id + "_placeables.json");
             var spawnRecords = ReadSpawnRecords(id + "_spawn_placeables.json");
 
-            string gear = BuildExportGear(id + "_inactive_scene_gear.json", out nGear);
-            string containers = BuildExportContainers(id + "_containers.json", facts, placeRecords, spawnRecords, out nCont);
+            string gear = BuildExportGear(id + "_inactive_scene_gear.json", out gearCount);
+            string containers = BuildExportContainers(id + "_containers.json", facts, placeRecords, spawnRecords, out containerCount);
             string curing, photos;
-            string placements = BuildExportPlacements(facts, placeRecords, spawnRecords, out nPlace, out nRemoved, out curing, out photos);
+            string placements = BuildExportPlacements(facts, placeRecords, spawnRecords, out placeableCount, out removedCount, out curing, out photos);
             string breakDowns, harvestables, openClosers, brokenDecor;
-            nState = BuildExportStates(id + "_interactive_v2.json", facts,
+            stateCount = BuildExportStates(id + "_interactive_v2.json", facts,
                                        out breakDowns, out harvestables, out openClosers, out brokenDecor);
-            string fires = BuildExportFires(facts, regionFires, out nFire);
+            string fires = BuildExportFires(facts, regionFires, out fireCount);
             bool junkCleared = ReadJunkCleared(id + "_junk.json");
 
             float hours = 0f;
@@ -390,8 +390,8 @@ namespace SeamlessInteriors
             builder.Append(",\"m_JunkManagedSerialized\":{\"m_ClearedJunk\":").Append(junkCleared ? "true" : "false").Append('}');
             builder.Append('}');
 
-            summary = $"{nGear} gear ({facts.SceneIds.Count} scene ids), {nCont} containers, {nPlace} placed/moved, " +
-                      $"{nRemoved} removed, {nState} states, {nFire} fires";
+            summary = $"{gearCount} gear ({facts.SceneIds.Count} scene ids), {containerCount} containers, {placeableCount} placed/moved, " +
+                      $"{removedCount} removed, {stateCount} states, {fireCount} fires";
             return builder.ToString();
         }
 
@@ -475,7 +475,7 @@ namespace SeamlessInteriors
                 else where.Add(containerFact.Position);
             }
             var claimed = new bool[facts.Containers.Count];
-            float radiusSqr = CONTAINER_RESTORE_RADIUS * CONTAINER_RESTORE_RADIUS;
+            float squaredRadius = CONTAINER_RESTORE_RADIUS * CONTAINER_RESTORE_RADIUS;
 
             var items = new List<string>();
             if (SaveStore.Exists(entryName))
@@ -485,12 +485,12 @@ namespace SeamlessInteriors
                     if (!rec.hasPosition || string.IsNullOrEmpty(rec.data)) continue;
 
                     int best = -1;
-                    float bestSqr = radiusSqr;
+                    float bestSquaredDistance = squaredRadius;
                     for (int innerIndex = 0; innerIndex < where.Count; innerIndex++)
                     {
                         if (claimed[innerIndex]) continue;
-                        float sqr = (where[innerIndex] - rec.position).sqrMagnitude;
-                        if (sqr <= bestSqr) { bestSqr = sqr; best = innerIndex; }
+                        float squaredDistance = (where[innerIndex] - rec.position).sqrMagnitude;
+                        if (squaredDistance <= bestSquaredDistance) { bestSquaredDistance = squaredDistance; best = innerIndex; }
                     }
 
                     string guid = null, name = rec.name;
@@ -504,7 +504,7 @@ namespace SeamlessInteriors
                     {
                         // A crafted container is re-created with its furniture's id.
                         foreach (var spawnRecord in spawnRecords)
-                            if (spawnRecord.HasPosition && (spawnRecord.Position - rec.position).sqrMagnitude <= radiusSqr) { guid = spawnRecord.Guid; break; }
+                            if (spawnRecord.HasPosition && (spawnRecord.Position - rec.position).sqrMagnitude <= squaredRadius) { guid = spawnRecord.Guid; break; }
                     }
 
                     string data = SetTopVector(rec.data, "m_Position", Vec(rec.position));

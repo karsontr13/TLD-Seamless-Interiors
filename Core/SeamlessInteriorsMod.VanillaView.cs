@@ -132,9 +132,9 @@ namespace SeamlessInteriors
             if (weather == null || timeOfDay == null || emm == null || playerManager == null) return null;
 
             var inv = System.Globalization.CultureInfo.InvariantCulture;
-            float baseTemp = weather.m_BaseTemperature - emm.GetOutdoorTempDropCelcius(timeOfDay.GetDayNumber());
+            float baseTemperature = weather.m_BaseTemperature - emm.GetOutdoorTempDropCelcius(timeOfDay.GetDayNumber());
             float indoor = weather.m_IndoorTemperatureCelsius;
-            string extra = (indoor - baseTemp).ToString("+0.0;-0.0;0.0", inv);
+            string extra = (indoor - baseTemperature).ToString("+0.0;-0.0;0.0", inv);
             string withoutFires = weather.m_CurrentTemperatureWithoutHeatSources.ToString("F1", inv);
             string felt = weather.GetCurrentTemperature().ToString("F1", inv);
             bool indoorEnvironment = weather.IsIndoorEnvironment();
@@ -150,11 +150,11 @@ namespace SeamlessInteriors
             if (spaceGuid != null) space += "[" + (spaceGuid.PDID ?? "no pdid") + "]";
             int spaces = playerManager.m_IndoorSpaceTriggers != null ? playerManager.m_IndoorSpaceTriggers.Count : 0;
 
-            screenText = $"base {baseTemp.ToString("F1", inv)} C | indoor value {indoor.ToString("F1", inv)} C (base {extra})\n" +
+            screenText = $"base {baseTemperature.ToString("F1", inv)} C | indoor value {indoor.ToString("F1", inv)} C (base {extra})\n" +
                          $"without fires {withoutFires} C | felt now {felt} C\n" +
                          $"space {space} | indoorEnvironment {indoorEnvironment} | {modScene}";
             return $"building={PlayerInteriorId ?? "outside"} space={space}({spaces}) indoorEnvironment={indoorEnvironment} {modScene} | " +
-                   $"base={baseTemp.ToString("F1", inv)} indoorValue={indoor.ToString("F1", inv)} (added to base {extra}) " +
+                   $"base={baseTemperature.ToString("F1", inv)} indoorValue={indoor.ToString("F1", inv)} (added to base {extra}) " +
                    $"withoutFires={withoutFires} felt={felt} | " +
                    $"blizzard={weather.m_CurrentBlizzardDegreesDrop.ToString("F1", inv)} windChill={weather.m_CurrentWindChill.ToString("F1", inv)}";
         }

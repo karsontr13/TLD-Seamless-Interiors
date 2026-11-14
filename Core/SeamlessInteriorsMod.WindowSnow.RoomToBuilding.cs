@@ -84,7 +84,7 @@ namespace SeamlessInteriors
 
             // Only the snow's own corners, in the room's window frame (across, up, out of the building).
             var indexOf = new Dictionary<int, int>();
-            var room = new List<Vector3>(); var roomNormals = new List<Vector3>(); var outUvs = new List<Vector2>();
+            var room = new List<Vector3>(); var roomNormals = new List<Vector3>(); var outTextureCoordinates = new List<Vector2>();
             var triangles = new int[snowTriangles.Length];
             for (int innerIndex = 0; innerIndex < snowTriangles.Length; innerIndex++)
             {
@@ -96,7 +96,7 @@ namespace SeamlessInteriors
                     room.Add(new Vector3(Vector3.Dot(roomPoint, roomRight), Vector3.Dot(roomPoint, roomUp), Vector3.Dot(roomPoint, roomOut)));
                     Vector3 roomNormal = normals != null && normals.Length == vertices.Length ? frameTransform.TransformDirection(normals[old]) : roomUp;
                     roomNormals.Add(new Vector3(Vector3.Dot(roomNormal, roomRight), Vector3.Dot(roomNormal, roomUp), Vector3.Dot(roomNormal, roomOut)));
-                    outUvs.Add(uvs != null && uvs.Length == vertices.Length ? uvs[old] : Vector2.zero);
+                    outTextureCoordinates.Add(uvs != null && uvs.Length == vertices.Length ? uvs[old] : Vector2.zero);
                 }
                 triangles[innerIndex] = index;
             }
@@ -110,18 +110,18 @@ namespace SeamlessInteriors
                 if (heights[index] - heights[index - 1] > gap) { gap = heights[index] - heights[index - 1]; upperFrom = heights[index] - 0.001f; }
 
             // Each part's extents in the room.
-            float acrossLo = float.MaxValue, acrossHi = float.MinValue;
-            float sillLo = float.MaxValue, sillFront = float.MinValue;              // the sill part's bottom, and its face nearest the glass's far side once mirrored
-            float barLo = float.MaxValue, barHi = float.MinValue, barBack = float.MaxValue, barFrontRoom = float.MinValue;
+            float acrossLowest = float.MaxValue, acrossHighest = float.MinValue;
+            float sillLowest = float.MaxValue, sillFront = float.MinValue;              // the sill part's bottom, and its face nearest the glass's far side once mirrored
+            float barLowest = float.MaxValue, barHighest = float.MinValue, barBack = float.MaxValue, barFrontRoom = float.MinValue;
             for (int index = 0; index < room.Count; index++)
             {
                 Vector3 roomPoint = room[index]; float outside = -roomPoint.z;      // mirrored through the glass
-                acrossLo = Mathf.Min(acrossLo, roomPoint.x); acrossHi = Mathf.Max(acrossHi, roomPoint.x);
-                if (roomPoint.y >= upperFrom) { barLo = Mathf.Min(barLo, roomPoint.y); barHi = Mathf.Max(barHi, roomPoint.y); barBack = Mathf.Min(barBack, outside); barFrontRoom = Mathf.Max(barFrontRoom, outside); }
-                else { sillLo = Mathf.Min(sillLo, roomPoint.y); sillFront = Mathf.Max(sillFront, outside); }
+                acrossLowest = Mathf.Min(acrossLowest, roomPoint.x); acrossHighest = Mathf.Max(acrossHighest, roomPoint.x);
+                if (roomPoint.y >= upperFrom) { barLowest = Mathf.Min(barLowest, roomPoint.y); barHighest = Mathf.Max(barHighest, roomPoint.y); barBack = Mathf.Min(barBack, outside); barFrontRoom = Mathf.Max(barFrontRoom, outside); }
+                else { sillLowest = Mathf.Min(sillLowest, roomPoint.y); sillFront = Mathf.Max(sillFront, outside); }
             }
-            if (acrossHi - acrossLo < 0.01f || sillLo == float.MaxValue) return null;
-            bool roomHasBarPart = barLo != float.MaxValue;
+            if (acrossHighest - acrossLowest < 0.01f || sillLowest == float.MaxValue) return null;
+            bool roomHasBarPart = barLowest != float.MaxValue;
 
             // The room's bar top: the highest long, up-looking face of the frame's own wood that lies
             // inside the snow wrapping it.
@@ -137,9 +137,9 @@ namespace SeamlessInteriors
                     Vector3 faceNormal = Vector3.Cross(secondPoint - firstPoint, thirdPoint - firstPoint);
                     if (faceNormal.sqrMagnitude < 1e-10f || Vector3.Dot(faceNormal.normalized, roomUp) < 0.7f) continue;
                     float longest = Mathf.Max((firstPoint - secondPoint).magnitude, Mathf.Max((secondPoint - thirdPoint).magnitude, (firstPoint - thirdPoint).magnitude));
-                    if (longest < (acrossHi - acrossLo) * 0.5f) continue;
+                    if (longest < (acrossHighest - acrossLowest) * 0.5f) continue;
                     float height = Vector3.Dot(firstPoint + secondPoint + thirdPoint, roomUp) / 3f;
-                    if (height < barLo || height > barHi) continue;
+                    if (height < barLowest || height > barHighest) continue;
                     if (height > roomBarTop) roomBarTop = height;
                 }
             }
@@ -191,8 +191,8 @@ namespace SeamlessInteriors
                 coverRight = s_OI.FrostRects[apertureIndex].y - slideRight;
             }
             float widthWanted = (coverRight - coverLeft) + 2f * (OUTSIDE_IN_DRIFT_PAST_GLASS + Mathf.Max(OutsideInDriftOverlap, 0f));
-            float scaleAcross = widthWanted / (acrossHi - acrossLo);
-            float acrossMiddleRoom = (acrossLo + acrossHi) * 0.5f, acrossMiddleShell = (coverLeft + coverRight) * 0.5f;
+            float scaleAcross = widthWanted / (acrossHighest - acrossLowest);
+            float acrossMiddleRoom = (acrossLowest + acrossHighest) * 0.5f, acrossMiddleShell = (coverLeft + coverRight) * 0.5f;
 
             Vector2 interiorSize = s_OutsideInApertureInteriorSize[apertureIndex];
             // By the pane AS MEASURED: the snow is fitted to the building's frame, which a picture set
@@ -242,7 +242,7 @@ namespace SeamlessInteriors
                 }
                 else
                 {
-                    up = glass.z + sillRise + (roomPoint.y - sillLo) * scaleUp;
+                    up = glass.z + sillRise + (roomPoint.y - sillLowest) * scaleUp;
                     depth = outside + sillSlide;
                 }
                 world[index] = pane.Center + pane.Right * across + pane.Up * up + pane.Outward * depth;
@@ -265,7 +265,7 @@ namespace SeamlessInteriors
             mesh.name = "SeamlessInteriors_LiftedWindowSnowMesh";
             mesh.vertices = world;
             mesh.normals = worldNormals;
-            mesh.uv = outUvs.ToArray();
+            mesh.uv = outTextureCoordinates.ToArray();
             mesh.triangles = kept.ToArray();
             mesh.RecalculateBounds();
 

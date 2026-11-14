@@ -66,7 +66,7 @@ namespace SeamlessInteriors
 
             // The glass's two panes, stacked: the upper one, inside the frame's reveal and above the transom.
             Vector3 glassCenter = opening.GlassCenter, rightDirection = opening.Right, upDirection = opening.Up, outwardDirection = opening.Outward;
-            float halfW = opening.GlassWidth * 0.5f, halfH = opening.GlassHeight * 0.5f;
+            float halfWidth = opening.GlassWidth * 0.5f, halfHeight = opening.GlassHeight * 0.5f;
             var glassWorld = WorldVerts(glassMeshFilter);
             int[] glassTris = SharedGlassBaseTriangles(OriginalGlassMesh(glassMeshFilter.sharedMesh));
             float seam = float.MaxValue, minimumRight = float.MaxValue, maximumRight = float.MinValue, maximumUp = float.MinValue;
@@ -78,15 +78,15 @@ namespace SeamlessInteriors
                 {
                     Vector3 cornerOffset = glassWorld[glassTris[triangleStart + deepIndex]] - glassCenter;
                     float rightCoordinate = Vector3.Dot(cornerOffset, rightDirection), upCoordinate = Vector3.Dot(cornerOffset, upDirection);
-                    own = Mathf.Abs(Vector3.Dot(cornerOffset, outwardDirection)) < 0.03f && Mathf.Abs(rightCoordinate) < halfW + 0.05f && Mathf.Abs(upCoordinate) < halfH + 0.05f;
+                    own = Mathf.Abs(Vector3.Dot(cornerOffset, outwardDirection)) < 0.03f && Mathf.Abs(rightCoordinate) < halfWidth + 0.05f && Mathf.Abs(upCoordinate) < halfHeight + 0.05f;
                     triangleMinimumRight = Mathf.Min(triangleMinimumRight, rightCoordinate); triangleMaximumRight = Mathf.Max(triangleMaximumRight, rightCoordinate); triangleMinimumUp = Mathf.Min(triangleMinimumUp, upCoordinate); triangleMaximumUp = Mathf.Max(triangleMaximumUp, upCoordinate);
                 }
                 if (!own) continue;
                 minimumRight = Mathf.Min(minimumRight, triangleMinimumRight); maximumRight = Mathf.Max(maximumRight, triangleMaximumRight); maximumUp = Mathf.Max(maximumUp, triangleMaximumUp);
                 // The upper pane's triangles reach the top; their lowest point is the seam.
-                if (triangleMaximumUp > halfH * 0.5f) seam = Mathf.Min(seam, triangleMinimumUp);
+                if (triangleMaximumUp > halfHeight * 0.5f) seam = Mathf.Min(seam, triangleMinimumUp);
             }
-            if (seam == float.MaxValue || seam < -halfH * 0.9f) { why = "its panes could not be read"; return null; }
+            if (seam == float.MaxValue || seam < -halfHeight * 0.9f) { why = "its panes could not be read"; return null; }
 
             Vector4 reveal;
             if (FindRoomFrame(opening, glassMeshFilter, out reveal) != frameMeshFilter) reveal = new Vector4(minimumRight, maximumRight, seam, maximumUp);
@@ -96,15 +96,15 @@ namespace SeamlessInteriors
             {
                 Vector3 cornerOffset = framePoint - glassCenter;
                 float rightCoordinate = Vector3.Dot(cornerOffset, rightDirection), upCoordinate = Vector3.Dot(cornerOffset, upDirection), outwardCoordinate = Vector3.Dot(cornerOffset, outwardDirection);
-                if (Mathf.Abs(rightCoordinate) < halfW * 0.8f && Mathf.Abs(upCoordinate - seam) < 0.06f && outwardCoordinate > -0.06f && outwardCoordinate < 0.03f) transomTop = Mathf.Max(transomTop, upCoordinate);
+                if (Mathf.Abs(rightCoordinate) < halfWidth * 0.8f && Mathf.Abs(upCoordinate - seam) < 0.06f && outwardCoordinate > -0.06f && outwardCoordinate < 0.03f) transomTop = Mathf.Max(transomTop, upCoordinate);
             }
             var pane = new Vector4(Mathf.Max(minimumRight, reveal.x), Mathf.Min(maximumRight, reveal.y), transomTop, Mathf.Min(maximumUp, reveal.w));
             // Textured from the casing's flat front 9 cm out from the jamb: nearer, its chamfer streaked the bars.
             var sash = BuildHingedSash(opening, index, index, new List<Vector4> { pane }, true, false, glassMeshFilter, frameMeshFilter,
-                                       pane.x - 0.11f, pane.y, -halfH, SINGLE_CASEMENT_BAR, RADAR_BAR_SPAN);
+                                       pane.x - 0.11f, pane.y, -halfHeight, SINGLE_CASEMENT_BAR, RADAR_BAR_SPAN);
             if (sash == null) { why = "no sash could be built"; return null; }
             // The bars wear the frame's own material round this window, not its first one.
-            var material = FrameMaterialNear(frameMeshFilter, glassCenter, rightDirection, upDirection, outwardDirection, halfW, halfH);
+            var material = FrameMaterialNear(frameMeshFilter, glassCenter, rightDirection, upDirection, outwardDirection, halfWidth, halfHeight);
             if (material != null) SetSashMaterial(sash, material);
             return new List<WindowSash> { sash };
         }
@@ -122,7 +122,7 @@ namespace SeamlessInteriors
         }
 
         // The material of the submesh with the most triangles round the window.
-        private static Material FrameMaterialNear(MeshFilter frameMeshFilter, Vector3 center, Vector3 rightDirection, Vector3 upDirection, Vector3 outwardDirection, float halfW, float halfH)
+        private static Material FrameMaterialNear(MeshFilter frameMeshFilter, Vector3 center, Vector3 rightDirection, Vector3 upDirection, Vector3 outwardDirection, float halfWidth, float halfHeight)
         {
             var renderer = frameMeshFilter.GetComponent<MeshRenderer>();
             if (renderer == null) return null;
@@ -135,7 +135,7 @@ namespace SeamlessInteriors
                 foreach (int index in frameMeshFilter.sharedMesh.GetTriangles(subMeshIndex))
                 {
                     Vector3 cornerOffset = world[index] - center;
-                    if (Mathf.Abs(Vector3.Dot(cornerOffset, rightDirection)) < halfW + 0.15f && Mathf.Abs(Vector3.Dot(cornerOffset, upDirection)) < halfH + 0.15f && Mathf.Abs(Vector3.Dot(cornerOffset, outwardDirection)) < 0.15f) count++;
+                    if (Mathf.Abs(Vector3.Dot(cornerOffset, rightDirection)) < halfWidth + 0.15f && Mathf.Abs(Vector3.Dot(cornerOffset, upDirection)) < halfHeight + 0.15f && Mathf.Abs(Vector3.Dot(cornerOffset, outwardDirection)) < 0.15f) count++;
                 }
                 if (count > bestCount) { bestCount = count; best = subMeshIndex; }
             }
@@ -148,7 +148,7 @@ namespace SeamlessInteriors
         {
             reveal = Vector4.zero;
             Vector3 glassCenter = opening.GlassCenter, rightDirection = opening.Right, upDirection = opening.Up, outwardDirection = opening.Outward;
-            float halfW = opening.GlassWidth * 0.5f, halfH = opening.GlassHeight * 0.5f;
+            float halfWidth = opening.GlassWidth * 0.5f, halfHeight = opening.GlassHeight * 0.5f;
             MeshFilter best = null;
             int bestCount = 0;
             Vector4 bestReveal = Vector4.zero;
@@ -159,7 +159,7 @@ namespace SeamlessInteriors
                 if (renderer == null || !meshFilter.gameObject.activeInHierarchy) continue;
                 string meshName = meshFilter.name;
                 if (meshName.Contains("Glass") || meshName.Contains("Frost") || meshName.Contains("Snow") || meshName.Contains("Glow") || meshName.Contains("Shadow")) continue;
-                if (!renderer.bounds.Intersects(new Bounds(glassCenter, new Vector3(halfW + halfH, halfW + halfH, halfW + halfH) * 2f))) continue;
+                if (!renderer.bounds.Intersects(new Bounds(glassCenter, new Vector3(halfWidth + halfHeight, halfWidth + halfHeight, halfWidth + halfHeight) * 2f))) continue;
                 var world = WorldVerts(meshFilter);
                 int count = 0;
                 float left = float.MinValue, right = float.MaxValue, bottom = float.MinValue, top = float.MaxValue;
@@ -167,18 +167,18 @@ namespace SeamlessInteriors
                 {
                     Vector3 cornerOffset = worldPoint - glassCenter;
                     float rightCoordinate = Vector3.Dot(cornerOffset, rightDirection), upCoordinate = Vector3.Dot(cornerOffset, upDirection), outwardCoordinate = Vector3.Dot(cornerOffset, outwardDirection);
-                    if (Mathf.Abs(rightCoordinate) > halfW + SINGLE_FRAME_REACH || Mathf.Abs(upCoordinate) > halfH + SINGLE_FRAME_REACH || outwardCoordinate < -SINGLE_FRAME_DEPTH || outwardCoordinate > 0.02f) continue;
+                    if (Mathf.Abs(rightCoordinate) > halfWidth + SINGLE_FRAME_REACH || Mathf.Abs(upCoordinate) > halfHeight + SINGLE_FRAME_REACH || outwardCoordinate < -SINGLE_FRAME_DEPTH || outwardCoordinate > 0.02f) continue;
                     count++;
                     // The reveal: the innermost edges, beyond the middle half of the glass on each side.
-                    if (Mathf.Abs(upCoordinate) < halfH)
+                    if (Mathf.Abs(upCoordinate) < halfHeight)
                     {
-                        if (rightCoordinate < -halfW * 0.5f) left = Mathf.Max(left, rightCoordinate);
-                        if (rightCoordinate > halfW * 0.5f) right = Mathf.Min(right, rightCoordinate);
+                        if (rightCoordinate < -halfWidth * 0.5f) left = Mathf.Max(left, rightCoordinate);
+                        if (rightCoordinate > halfWidth * 0.5f) right = Mathf.Min(right, rightCoordinate);
                     }
-                    if (Mathf.Abs(rightCoordinate) < halfW)
+                    if (Mathf.Abs(rightCoordinate) < halfWidth)
                     {
-                        if (upCoordinate < -halfH * 0.5f) bottom = Mathf.Max(bottom, upCoordinate);
-                        if (upCoordinate > halfH * 0.5f) top = Mathf.Min(top, upCoordinate);
+                        if (upCoordinate < -halfHeight * 0.5f) bottom = Mathf.Max(bottom, upCoordinate);
+                        if (upCoordinate > halfHeight * 0.5f) top = Mathf.Min(top, upCoordinate);
                     }
                 }
                 if (count <= bestCount || left == float.MinValue || right == float.MaxValue || bottom == float.MinValue || top == float.MaxValue) continue;

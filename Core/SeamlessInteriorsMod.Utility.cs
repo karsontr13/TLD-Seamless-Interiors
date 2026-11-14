@@ -165,17 +165,17 @@ namespace SeamlessInteriors
             if (instance == null || instance.InteriorTrigger == null) return false;
 
             Transform transform = instance.InteriorTrigger.transform;
-            Vector3 wCenter = transform.TransformPoint(instance.InteriorTrigger.center);
+            Vector3 worldCenter = transform.TransformPoint(instance.InteriorTrigger.center);
 
             // Apply the transform's scale by hand: the collider size is local.
             Vector3 lossyScale = transform.lossyScale;
             Vector3 size = instance.InteriorTrigger.size;
-            Vector3 wSize = new Vector3(
+            Vector3 worldSize = new Vector3(
                 size.x * Mathf.Abs(lossyScale.x),
                 size.y * Mathf.Abs(lossyScale.y),
                 size.z * Mathf.Abs(lossyScale.z)) * margin;
 
-            bounds = new Bounds(wCenter, wSize);
+            bounds = new Bounds(worldCenter, worldSize);
             return true;
         }
 
@@ -212,9 +212,9 @@ namespace SeamlessInteriors
 
             // Start well above the position and cast downwards.
             Vector3 rayOrigin = new Vector3(position.x, position.y + 5.0f, position.z);
-            float maxDistance = 10.0f;
+            float maximumDistance = 10.0f;
 
-            int hitCount = RayScan.Cast(rayOrigin, Vector3.down, maxDistance,
+            int hitCount = RayScan.Cast(rayOrigin, Vector3.down, maximumDistance,
                                         Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
 
             Transform masterTransform = instance.MasterInterior.transform;
@@ -536,16 +536,16 @@ namespace SeamlessInteriors
                 else return; // unreachable: IsTerrainHoleWanted already filtered this out
 
                 // World bounds -> normalized terrain coords -> heightmap indices.
-                float normalizedXMin = (targetBounds.min.x - terrainPosition.x) / terrainData.size.x;
-                float normalizedZMin = (targetBounds.min.z - terrainPosition.z) / terrainData.size.z;
-                float normalizedXMax = (targetBounds.max.x - terrainPosition.x) / terrainData.size.x;
-                float normalizedZMax = (targetBounds.max.z - terrainPosition.z) / terrainData.size.z;
+                float normalizedXMinimum = (targetBounds.min.x - terrainPosition.x) / terrainData.size.x;
+                float normalizedZMinimum = (targetBounds.min.z - terrainPosition.z) / terrainData.size.z;
+                float normalizedXMaximum = (targetBounds.max.x - terrainPosition.x) / terrainData.size.x;
+                float normalizedZMaximum = (targetBounds.max.z - terrainPosition.z) / terrainData.size.z;
 
-                xBase = Mathf.RoundToInt(normalizedXMin * (terrainData.heightmapResolution - 1));
-                yBase = Mathf.RoundToInt(normalizedZMin * (terrainData.heightmapResolution - 1));
+                xBase = Mathf.RoundToInt(normalizedXMinimum * (terrainData.heightmapResolution - 1));
+                yBase = Mathf.RoundToInt(normalizedZMinimum * (terrainData.heightmapResolution - 1));
 
-                width = Mathf.RoundToInt((normalizedXMax - normalizedXMin) * (terrainData.heightmapResolution - 1));
-                height = Mathf.RoundToInt((normalizedZMax - normalizedZMin) * (terrainData.heightmapResolution - 1));
+                width = Mathf.RoundToInt((normalizedXMaximum - normalizedXMinimum) * (terrainData.heightmapResolution - 1));
+                height = Mathf.RoundToInt((normalizedZMaximum - normalizedZMinimum) * (terrainData.heightmapResolution - 1));
 
                 // Keep the rect inside the heightmap.
                 xBase = Mathf.Clamp(xBase, 0, terrainData.heightmapResolution - 1);

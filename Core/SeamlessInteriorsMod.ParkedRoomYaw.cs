@@ -106,7 +106,7 @@ namespace SeamlessInteriors
 
             int bestMatched = 0;
             bool bestAgrees = false;
-            float bestMeanSqr = float.MaxValue;
+            float bestMeanSquaredDistance = float.MaxValue;
             float bestYaw = 0f;
             var tried = new List<float>();
 
@@ -135,13 +135,13 @@ namespace SeamlessInteriors
                     if (!better && matched == bestMatched)
                     {
                         if (agrees != bestAgrees) better = agrees;
-                        else better = cost < bestMeanSqr;
+                        else better = cost < bestMeanSquaredDistance;
                     }
                     if (better)
                     {
                         bestMatched = matched;
                         bestAgrees = agrees;
-                        bestMeanSqr = cost;
+                        bestMeanSquaredDistance = cost;
                         bestYaw = yaw + refine;
                     }
                 }
@@ -162,7 +162,7 @@ namespace SeamlessInteriors
             // The refusal above is always logged. A turn that went through is routine, and is said
             // only with Verbose Logging on (F7).
             if (s_DebugBounds)
-                ModLogger.Info($"[ROOM-TURN] {id}: room turned {bestYaw:F1} degrees to match its building, {bestMatched} windows lined up (the room has {openings.Count}, the building {spots.Length}), on average {Mathf.Sqrt(bestMeanSqr):F2} m from their twins; comparing the two objects' rotations alone would give {transformYaw:F1} degrees.");
+                ModLogger.Info($"[ROOM-TURN] {id}: room turned {bestYaw:F1} degrees to match its building, {bestMatched} windows lined up (the room has {openings.Count}, the building {spots.Length}), on average {Mathf.Sqrt(bestMeanSquaredDistance):F2} m from their twins; comparing the two objects' rotations alone would give {transformYaw:F1} degrees.");
         }
 
         // How well a proposed yaw lands the room's windows on the shell's. cost is the mean squared
@@ -179,7 +179,7 @@ namespace SeamlessInteriors
 
             Quaternion turn = Quaternion.AngleAxis(yaw, Vector3.up);
             var taken = new bool[shellCenters.Length];
-            float sumSqr = 0f;
+            float sumOfSquares = 0f;
             float sumAngle = 0f;
 
             for (int index = 0; index < openings.Count; index++)
@@ -190,26 +190,26 @@ namespace SeamlessInteriors
                 Vector3 normal = turn * roomNormals[index];
 
                 int best = -1;
-                float bestSqr = PARKED_YAW_MATCH_DISTANCE * PARKED_YAW_MATCH_DISTANCE;
+                float bestSquaredDistance = PARKED_YAW_MATCH_DISTANCE * PARKED_YAW_MATCH_DISTANCE;
                 for (int spotIndex = 0; spotIndex < shellCenters.Length; spotIndex++)
                 {
                     if (taken[spotIndex]) continue;
                     if (Vector3.Dot(normal, shellNormals[spotIndex]) < PARKED_YAW_MATCH_DOT) continue;
                     float deltaX = center.x - shellCenters[spotIndex].x;
                     float deltaZ = center.z - shellCenters[spotIndex].z;
-                    float sqr = deltaX * deltaX + deltaZ * deltaZ;
-                    if (sqr < bestSqr) { bestSqr = sqr; best = spotIndex; }
+                    float squaredDistance = deltaX * deltaX + deltaZ * deltaZ;
+                    if (squaredDistance < bestSquaredDistance) { bestSquaredDistance = squaredDistance; best = spotIndex; }
                 }
                 if (best < 0) continue;
 
                 taken[best] = true;
                 matched++;
-                sumSqr += bestSqr;
+                sumOfSquares += bestSquaredDistance;
                 sumAngle += Vector3.SignedAngle(normal, shellNormals[best], Vector3.up);
             }
 
             if (matched == 0) return;
-            cost = sumSqr / matched;
+            cost = sumOfSquares / matched;
             refine = sumAngle / matched;
         }
 
@@ -291,11 +291,11 @@ namespace SeamlessInteriors
 
         private static bool RoomOwnsTwinAt(SeamlessInteriorInstance instance, string cleanName, Vector3 at)
         {
-            float sqrRadius = LEAKED_GEAR_MATCH_RADIUS * LEAKED_GEAR_MATCH_RADIUS;
+            float squaredRadius = LEAKED_GEAR_MATCH_RADIUS * LEAKED_GEAR_MATCH_RADIUS;
             foreach (var owned in instance.MasterInterior.GetComponentsInChildren<Il2Cpp.GearItem>(true))
             {
                 if (owned == null || owned.gameObject == null) continue;
-                if ((owned.transform.position - at).sqrMagnitude > sqrRadius) continue;
+                if ((owned.transform.position - at).sqrMagnitude > squaredRadius) continue;
                 if (CleanGearName(owned.gameObject.name) == cleanName) return true;
             }
             return false;

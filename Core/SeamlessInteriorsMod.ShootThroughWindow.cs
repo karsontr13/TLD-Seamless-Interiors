@@ -330,14 +330,14 @@ namespace SeamlessInteriors
 
                 // From its last place to three steps (frames, for a thrown thing) and a hand ahead.
                 Vector3 to = NoGarbageMath.AddScaled(NoGarbageMath.AddScaled(current, velocity, System.Math.Max(Time.fixedDeltaTime, Time.deltaTime) * 3f), NoGarbageMath.Normalized(velocity), 0.5f);
-                Vector3 seg = NoGarbageMath.Sub(to, from);
-                float length = NoGarbageMath.Length(seg);
+                Vector3 segment = NoGarbageMath.Sub(to, from);
+                float length = NoGarbageMath.Length(segment);
                 if (length < 0.01f) return false;
-                Vector3 segDir = new Vector3(seg.x / length, seg.y / length, seg.z / length);
-                int best = FindOpenWindowCrossing(from, segDir, length, out float distanceAlongRay, out Vector3 hit);
+                Vector3 segmentDirection = new Vector3(segment.x / length, segment.y / length, segment.z / length);
+                int best = FindOpenWindowCrossing(from, segmentDirection, length, out float distanceAlongRay, out Vector3 hit);
                 if (best < 0)
                 {
-                    if (!FindOutsideOpenWindowCrossing(from, segDir, length, out Vector3 inRoom, out int roomWindow, out OutsideInBuilding room)) return false;
+                    if (!FindOutsideOpenWindowCrossing(from, segmentDirection, length, out Vector3 inRoom, out int roomWindow, out OutsideInBuilding room)) return false;
                     HoldRoomSolidFor(room, rigidbody);
                     Vector3 inShift = inRoom - current;
                     rigidbody.position += inShift;

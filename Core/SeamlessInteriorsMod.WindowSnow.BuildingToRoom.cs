@@ -109,9 +109,9 @@ namespace SeamlessInteriors
 
                 Mesh mesh = filter.sharedMesh;
                 Material[] materials = meshRenderer.sharedMaterials;
-                Vector3[] meshVertices = mesh.vertices; Vector3[] meshNormals = mesh.normals; Vector2[] meshUvs = mesh.uv;
-                bool hasN = meshNormals != null && meshNormals.Length == meshVertices.Length, hasUv = meshUvs != null && meshUvs.Length == meshVertices.Length;
-                Matrix4x4 l2w = meshRenderer.transform.localToWorldMatrix;
+                Vector3[] meshVertices = mesh.vertices; Vector3[] meshNormals = mesh.normals; Vector2[] meshTextureCoordinates = mesh.uv;
+                bool hasNormals = meshNormals != null && meshNormals.Length == meshVertices.Length, hasTextureCoordinates = meshTextureCoordinates != null && meshTextureCoordinates.Length == meshVertices.Length;
+                Matrix4x4 localToWorld = meshRenderer.transform.localToWorldMatrix;
                 for (int subMeshIndex = 0; subMeshIndex < mesh.subMeshCount && subMeshIndex < materials.Length; subMeshIndex++)
                 {
                     if (materials[subMeshIndex] == null || materials[subMeshIndex].name.IndexOf("Snow", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
@@ -129,15 +129,15 @@ namespace SeamlessInteriors
                     for (int deepIndex = 0; deepIndex < count; deepIndex++)
                     {
                         int firstIndex = triangleIndices[deepIndex * 3], secondIndex = triangleIndices[deepIndex * 3 + 1], thirdIndex = triangleIndices[deepIndex * 3 + 2];
-                        glassSnowSource.A[deepIndex] = l2w.MultiplyPoint3x4(meshVertices[firstIndex]); glassSnowSource.B[deepIndex] = l2w.MultiplyPoint3x4(meshVertices[secondIndex]); glassSnowSource.C[deepIndex] = l2w.MultiplyPoint3x4(meshVertices[thirdIndex]);
-                        glassSnowSource.NA[deepIndex] = hasN ? l2w.MultiplyVector(meshNormals[firstIndex]).normalized : Vector3.up;
-                        glassSnowSource.NB[deepIndex] = hasN ? l2w.MultiplyVector(meshNormals[secondIndex]).normalized : Vector3.up;
-                        glassSnowSource.NC[deepIndex] = hasN ? l2w.MultiplyVector(meshNormals[thirdIndex]).normalized : Vector3.up;
-                        if (hasUv)
+                        glassSnowSource.A[deepIndex] = localToWorld.MultiplyPoint3x4(meshVertices[firstIndex]); glassSnowSource.B[deepIndex] = localToWorld.MultiplyPoint3x4(meshVertices[secondIndex]); glassSnowSource.C[deepIndex] = localToWorld.MultiplyPoint3x4(meshVertices[thirdIndex]);
+                        glassSnowSource.NA[deepIndex] = hasNormals ? localToWorld.MultiplyVector(meshNormals[firstIndex]).normalized : Vector3.up;
+                        glassSnowSource.NB[deepIndex] = hasNormals ? localToWorld.MultiplyVector(meshNormals[secondIndex]).normalized : Vector3.up;
+                        glassSnowSource.NC[deepIndex] = hasNormals ? localToWorld.MultiplyVector(meshNormals[thirdIndex]).normalized : Vector3.up;
+                        if (hasTextureCoordinates)
                         {
-                            glassSnowSource.UA[deepIndex] = meshUvs[firstIndex]; glassSnowSource.UB[deepIndex] = meshUvs[secondIndex]; glassSnowSource.UC[deepIndex] = meshUvs[thirdIndex];
+                            glassSnowSource.UA[deepIndex] = meshTextureCoordinates[firstIndex]; glassSnowSource.UB[deepIndex] = meshTextureCoordinates[secondIndex]; glassSnowSource.UC[deepIndex] = meshTextureCoordinates[thirdIndex];
                             float edge = (glassSnowSource.B[deepIndex] - glassSnowSource.A[deepIndex]).magnitude;
-                            if (edge > 0.05f && densities.Count < 400) densities.Add((meshUvs[secondIndex] - meshUvs[firstIndex]).magnitude / edge);
+                            if (edge > 0.05f && densities.Count < 400) densities.Add((meshTextureCoordinates[secondIndex] - meshTextureCoordinates[firstIndex]).magnitude / edge);
                         }
                     }
                     densities.Sort();
@@ -257,12 +257,12 @@ namespace SeamlessInteriors
             mesh.RecalculateBounds();
             return true;
 
-            void AddMirrored(Vector3 point, Vector3 normal, Vector2 uvCoordinate)
+            void AddMirrored(Vector3 point, Vector3 normal, Vector2 textureCoordinate)
             {
                 float depth = Vector3.Dot(point - glassCorner, outward);
                 vertices.Add(point - outward * depth + outward * DriftDistanceOutside(depth, viewStartsOutside) + toRoomGlass);
                 normals.Add(normal - outward * (2f * Vector3.Dot(normal, outward)));
-                uvs.Add(uvCoordinate);
+                uvs.Add(textureCoordinate);
             }
         }
 
@@ -305,12 +305,12 @@ namespace SeamlessInteriors
                     Mesh original = filter.sharedMesh;
                     Mesh flat = Object.Instantiate(original);
                     Vector3[] localVertices = flat.vertices;
-                    Matrix4x4 l2w = meshRenderer.transform.localToWorldMatrix, w2l = meshRenderer.transform.worldToLocalMatrix;
+                    Matrix4x4 localToWorld = meshRenderer.transform.localToWorldMatrix, worldToLocal = meshRenderer.transform.worldToLocalMatrix;
                     for (int deepIndex = 0; deepIndex < localVertices.Length; deepIndex++)
                     {
-                        Vector3 worldPoint = l2w.MultiplyPoint3x4(localVertices[deepIndex]);
+                        Vector3 worldPoint = localToWorld.MultiplyPoint3x4(localVertices[deepIndex]);
                         float depth = Vector3.Dot(opening.GlassCenter - worldPoint, opening.Outward);   // into the room from the glass
-                        localVertices[deepIndex] = w2l.MultiplyPoint3x4(worldPoint + opening.Outward * (depth + DriftDistanceOutside(depth, viewStartsOutside)));
+                        localVertices[deepIndex] = worldToLocal.MultiplyPoint3x4(worldPoint + opening.Outward * (depth + DriftDistanceOutside(depth, viewStartsOutside)));
                     }
                     flat.vertices = localVertices;
                     flat.RecalculateBounds();

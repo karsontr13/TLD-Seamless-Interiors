@@ -116,14 +116,14 @@ namespace SeamlessInteriors
                 Il2Cpp.AkEnvironment nearest = null;
                 float best = float.MaxValue;
                 bool inside = false;
-                foreach (var akEnvironment in envs)
+                foreach (var wwiseEnvironment in envs)
                 {
-                    if (akEnvironment == null) continue;
-                    float distanceToEnvironment = Vector3.Distance(akEnvironment.transform.position, position);
+                    if (wwiseEnvironment == null) continue;
+                    float distanceToEnvironment = Vector3.Distance(wwiseEnvironment.transform.position, position);
                     if (distanceToEnvironment >= best) continue;
                     best = distanceToEnvironment;
-                    nearest = akEnvironment;
-                    var collider = akEnvironment.GetComponent<Collider>();
+                    nearest = wwiseEnvironment;
+                    var collider = wwiseEnvironment.GetComponent<Collider>();
                     inside = collider != null && collider.bounds.Contains(position);
                 }
 

@@ -1020,10 +1020,10 @@ namespace SeamlessInteriors
 
         // One neutral fit per window in [first, last] that only sets where its view from outside starts:
         // sizes 0 (as measured), frost 0 (as built), FrostSource -1 (the mod decides), no room slide.
-        private static WindowFit[] ViewStartsFor(int first, int last, float viewStartCm)
+        private static WindowFit[] ViewStartsFor(int first, int last, float viewStartCentimeters)
         {
             var fits = new WindowFit[last - first + 1];
-            for (int windowIndex = first; windowIndex <= last; windowIndex++) fits[windowIndex - first] = new WindowFit(windowIndex, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, -1, viewStartCm);
+            for (int windowIndex = first; windowIndex <= last; windowIndex++) fits[windowIndex - first] = new WindowFit(windowIndex, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, -1, viewStartCentimeters);
             return fits;
         }
 

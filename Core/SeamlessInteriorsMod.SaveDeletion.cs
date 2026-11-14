@@ -177,8 +177,8 @@ namespace SeamlessInteriors
         // ─────────────────────────────────────────────────────────────────────
         private static int DeleteModDataFor(string saveName, string why)
         {
-            string dataDir;
-            try { dataDir = ModPaths.DataDir(); }
+            string dataDirectory;
+            try { dataDirectory = ModPaths.DataDir(); }
             catch (System.Exception exception)
             {
                 ModLogger.Warning($"[SAVE-DELETE] The data folder could not be reached: {exception.Message}");
@@ -190,7 +190,7 @@ namespace SeamlessInteriors
             string prefix = saveName + "_";
 
             string[] paths;
-            try { paths = Directory.GetFiles(dataDir); }
+            try { paths = Directory.GetFiles(dataDirectory); }
             catch (System.Exception exception)
             {
                 ModLogger.Warning($"[SAVE-DELETE] The data folder could not be listed: {exception.Message}");
@@ -215,7 +215,7 @@ namespace SeamlessInteriors
             }
 
             // Old files already copied into ModData; ModData deletes its own file with the save.
-            string importedFolder = Path.Combine(Path.Combine(dataDir, ImportedFilesFolderName), saveName);
+            string importedFolder = Path.Combine(Path.Combine(dataDirectory, ImportedFilesFolderName), saveName);
             try { if (Directory.Exists(importedFolder)) { Directory.Delete(importedFolder, true); deleted++; } }
             catch (System.Exception exception) { ModLogger.Warning($"[SAVE-DELETE] '{importedFolder}' could not be deleted: {exception.Message}"); }
 
@@ -355,11 +355,11 @@ namespace SeamlessInteriors
         {
             var names = new List<string>();
 
-            string dataDir;
-            try { dataDir = ModPaths.DataDir(); } catch { return names; }
+            string dataDirectory;
+            try { dataDirectory = ModPaths.DataDir(); } catch { return names; }
 
             string[] paths;
-            try { paths = Directory.GetFiles(dataDir); } catch { return names; }
+            try { paths = Directory.GetFiles(dataDirectory); } catch { return names; }
 
             foreach (string path in paths)
             {

@@ -120,7 +120,7 @@ namespace SeamlessInteriors
             Bounds filter;
             bool hasFilter = TryGetWorldFilterBounds(instance, out filter, 1.6f);
 
-            float sqrRadius = LEAKED_GEAR_MATCH_RADIUS * LEAKED_GEAR_MATCH_RADIUS;
+            float squaredRadius = LEAKED_GEAR_MATCH_RADIUS * LEAKED_GEAR_MATCH_RADIUS;
 
             // LOOSE CANDIDATES FIRST. Copies only come back with a load, so on nearly every
             // door there are none and the clone's own index below is never built.
@@ -281,17 +281,17 @@ namespace SeamlessInteriors
                     isCopy = ownedIds.TryGetValue(gear.m_InstanceID, out ownedName)
                              && ownedName == CleanGearName(gear.gameObject.name);
                 }
-                else if (HasOwnedCopyNear(ownedCells, CleanGearName(gear.gameObject.name), position, sqrRadius))
+                else if (HasOwnedCopyNear(ownedCells, CleanGearName(gear.gameObject.name), position, squaredRadius))
                 {
                     isCopy = true;
                 }
-                else if (judgedAsLifted && HasOwnedCopyNear(ownedOffCells, CleanGearName(gear.gameObject.name), position, sqrRadius))
+                else if (judgedAsLifted && HasOwnedCopyNear(ownedOffCells, CleanGearName(gear.gameObject.name), position, squaredRadius))
                 {
                     isCopy = true;
                 }
                 else if (leakCandidate.HasOldPos
-                         && (HasOwnedCopyNear(ownedCells, CleanGearName(gear.gameObject.name), leakCandidate.OldPos, sqrRadius)
-                             || HasOwnedCopyNear(ownedOffCells, CleanGearName(gear.gameObject.name), leakCandidate.OldPos, sqrRadius)))
+                         && (HasOwnedCopyNear(ownedCells, CleanGearName(gear.gameObject.name), leakCandidate.OldPos, squaredRadius)
+                             || HasOwnedCopyNear(ownedOffCells, CleanGearName(gear.gameObject.name), leakCandidate.OldPos, squaredRadius)))
                 {
                     isCopy = true;
                 }
@@ -346,7 +346,7 @@ namespace SeamlessInteriors
                 }
                 if (loose.Count == 0) return 0;
 
-                float sqrRadius = LEAKED_GEAR_MATCH_RADIUS * LEAKED_GEAR_MATCH_RADIUS;
+                float squaredRadius = LEAKED_GEAR_MATCH_RADIUS * LEAKED_GEAR_MATCH_RADIUS;
                 foreach (var instance in ActiveInteriors.Values)
                 {
                     if (instance == null || instance.MasterInterior == null || !instance.RunCompleted || instance.ContentHydrated) continue;
@@ -381,7 +381,7 @@ namespace SeamlessInteriors
                         if (!filter.Contains(position)) continue;
                         var guid = gear.GetComponent<Il2Cpp.ObjectGuid>();
                         bool copy = (!string.IsNullOrEmpty(ModGuid(guid)) && guids.Contains(ModGuid(guid)))
-                                    || HasOwnedCopyNear(cells, CleanGearName(gear.gameObject.name), position, sqrRadius);
+                                    || HasOwnedCopyNear(cells, CleanGearName(gear.gameObject.name), position, squaredRadius);
                         if (!copy) continue;
                         if (purged < 10)
                             ModLogger.Info($"[GEAR-LEAK] {instance.Config.ResolvedInstanceId}: '{gear.gameObject.name}' old save copy removed (room not opened yet).");
@@ -448,7 +448,7 @@ namespace SeamlessInteriors
 
         // 3x3x3 cell neighbourhood, because a match can sit just across a cell border.
         private static bool HasOwnedCopyNear(Dictionary<long, List<DedupEntry>> cells,
-                                             string name, Vector3 position, float sqrRadius)
+                                             string name, Vector3 position, float squaredRadius)
         {
             int cellX = Mathf.FloorToInt(position.x / LEAKED_GEAR_MATCH_RADIUS);
             int cellY = Mathf.FloorToInt(position.y / LEAKED_GEAR_MATCH_RADIUS);
@@ -464,7 +464,7 @@ namespace SeamlessInteriors
                         foreach (var dedupEntry in bucket)
                         {
                             if (dedupEntry.name != name) continue;
-                            if ((dedupEntry.pos - position).sqrMagnitude <= sqrRadius) return true;
+                            if ((dedupEntry.pos - position).sqrMagnitude <= squaredRadius) return true;
                         }
                     }
 

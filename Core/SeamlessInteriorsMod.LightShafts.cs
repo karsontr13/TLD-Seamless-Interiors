@@ -128,7 +128,7 @@ namespace SeamlessInteriors
                 SeamlessInteriorInstance instance;
                 if (room == null || !ActiveInteriors.TryGetValue(room, out instance) || instance == null || instance.MasterInterior == null) return;
                 foreach (var lightShaftGimble in instance.MasterInterior.GetComponentsInChildren<LightShaftGimble>(true)) AddRoomShaft(lightShaftGimble);
-                foreach (var lightShaftTod in instance.MasterInterior.GetComponentsInChildren<LightShaftTod>(true)) AddRoomShaft(lightShaftTod);
+                foreach (var lightShaftTimeOfDay in instance.MasterInterior.GetComponentsInChildren<LightShaftTod>(true)) AddRoomShaft(lightShaftTimeOfDay);
             }
             if (room == null) return;
 
@@ -151,11 +151,11 @@ namespace SeamlessInteriors
         {
             if (shaft == null) return;
             Vector3 at = shaft.transform.position;
-            int best = -1; float bestSqr = float.MaxValue;
+            int best = -1; float bestSquaredDistance = float.MaxValue;
             for (int windowIndex = 0; windowIndex < s_WindowPortalOpenings.Count; windowIndex++)
             {
-                float sqr = (s_WindowPortalOpenings[windowIndex].GlassCenter - at).sqrMagnitude;
-                if (sqr < bestSqr) { bestSqr = sqr; best = windowIndex; }
+                float squaredDistance = (s_WindowPortalOpenings[windowIndex].GlassCenter - at).sqrMagnitude;
+                if (squaredDistance < bestSquaredDistance) { bestSquaredDistance = squaredDistance; best = windowIndex; }
             }
             s_RoomShafts.Add(shaft);
             s_RoomShaftWindow.Add(best);

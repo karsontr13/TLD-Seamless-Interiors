@@ -51,7 +51,7 @@ namespace SeamlessInteriors
             var world = WorldVerts(glassMeshFilter);
             var triangles = SharedGlassBaseTriangles(mesh);
             Vector3 glassCenter = opening.GlassCenter, rightDirection = opening.Right, upDirection = opening.Up, outwardDirection = opening.Outward;
-            float halfW = opening.GlassWidth * 0.5f + 0.05f, halfH = opening.GlassHeight * 0.5f + 0.05f;
+            float halfWidth = opening.GlassWidth * 0.5f + 0.05f, halfHeight = opening.GlassHeight * 0.5f + 0.05f;
             var rectangles = new List<Vector4>();
             for (int triangleStart = 0; triangleStart + 2 < triangles.Length; triangleStart += 3)
             {
@@ -61,7 +61,7 @@ namespace SeamlessInteriors
                 {
                     Vector3 cornerOffset = world[triangles[triangleStart + deepIndex]] - glassCenter;
                     float rightCoordinate = Vector3.Dot(cornerOffset, rightDirection), upCoordinate = Vector3.Dot(cornerOffset, upDirection);
-                    if (Mathf.Abs(Vector3.Dot(cornerOffset, outwardDirection)) > 0.03f || Mathf.Abs(rightCoordinate) > halfW || Mathf.Abs(upCoordinate) > halfH) { own = false; break; }
+                    if (Mathf.Abs(Vector3.Dot(cornerOffset, outwardDirection)) > 0.03f || Mathf.Abs(rightCoordinate) > halfWidth || Mathf.Abs(upCoordinate) > halfHeight) { own = false; break; }
                     minimumRight = Mathf.Min(minimumRight, rightCoordinate); maximumRight = Mathf.Max(maximumRight, rightCoordinate); minimumUp = Mathf.Min(minimumUp, upCoordinate); maximumUp = Mathf.Max(maximumUp, upCoordinate);
                 }
                 if (!own) continue;
@@ -228,7 +228,7 @@ namespace SeamlessInteriors
         {
             var mesh = meshFilter.sharedMesh;
             var world = WorldVerts(meshFilter);
-            float halfW = otherAperture.Width * 0.5f + 0.02f;
+            float halfWidth = otherAperture.Width * 0.5f + 0.02f;
             var taken = new Dictionary<int, List<int>>();
             var kept = new Dictionary<int, List<int>>();
             for (int subMeshIndex = 0; subMeshIndex < mesh.subMeshCount; subMeshIndex++)
@@ -243,7 +243,7 @@ namespace SeamlessInteriors
                     {
                         Vector3 cornerOffset = world[triangles[triangleStart + deepIndex]] - otherAperture.Center;
                         float rightCoordinate = Vector3.Dot(cornerOffset, otherAperture.Right), upCoordinate = Vector3.Dot(cornerOffset, otherAperture.Up), outwardCoordinate = Vector3.Dot(cornerOffset, otherAperture.Outward);
-                        inside = Mathf.Abs(rightCoordinate) < halfW && Mathf.Abs(upCoordinate) < GARAGE_SHELL_TRANSOM_BAND && outwardCoordinate > -0.01f && outwardCoordinate < GARAGE_SHELL_TRANSOM_OUT;
+                        inside = Mathf.Abs(rightCoordinate) < halfWidth && Mathf.Abs(upCoordinate) < GARAGE_SHELL_TRANSOM_BAND && outwardCoordinate > -0.01f && outwardCoordinate < GARAGE_SHELL_TRANSOM_OUT;
                     }
                     var to = inside ? mine : rest;
                     to.Add(triangles[triangleStart]); to.Add(triangles[triangleStart + 1]); to.Add(triangles[triangleStart + 2]);

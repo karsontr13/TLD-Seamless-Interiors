@@ -298,20 +298,20 @@ namespace SeamlessInteriors
                     return;
                 }
 
-                double msPerTick = 1000.0 / Stopwatch.Frequency;
-                double totalMs = 0.0;
+                double millisecondsPerTick = 1000.0 / Stopwatch.Frequency;
+                double totalMilliseconds = 0.0;
                 var sections = new StringBuilder();
                 for (int index = 0; index < (int)Section.Count; index++)
                 {
-                    double milliseconds = s_Ticks[index] * msPerTick / s_Frames;
-                    double maxMs = s_MaxTicks[index] * msPerTick;
+                    double milliseconds = s_Ticks[index] * millisecondsPerTick / s_Frames;
+                    double maximumMilliseconds = s_MaxTicks[index] * millisecondsPerTick;
 
                     // The door steps are already inside kapi-gecisi; counting them again would inflate the total.
-                    if (index < (int)Section.PortalHydrate) totalMs += milliseconds;
-                    if (milliseconds < 0.005 && maxMs < MAX_REPORT_MS) continue;
+                    if (index < (int)Section.PortalHydrate) totalMilliseconds += milliseconds;
+                    if (milliseconds < 0.005 && maximumMilliseconds < MAX_REPORT_MS) continue;
 
                     sections.Append(' ').Append(s_SectionNames[index]).Append('=').Append(milliseconds.ToString("F3", CultureInfo.InvariantCulture));
-                    if (maxMs >= MAX_REPORT_MS) sections.Append("(max ").Append(maxMs.ToString("F0", CultureInfo.InvariantCulture)).Append(')');
+                    if (maximumMilliseconds >= MAX_REPORT_MS) sections.Append("(max ").Append(maximumMilliseconds.ToString("F0", CultureInfo.InvariantCulture)).Append(')');
                 }
 
                 var hits = new StringBuilder();
@@ -336,14 +336,14 @@ namespace SeamlessInteriors
                 long heapMb = GC.GetTotalMemory(false) / 1048576;
 
                 ModLogger.Info(FormattableString.Invariant(
-                    $"[PERF] {place} | fps {fps:F1} (en kotu kare {s_WorstFrame * 1000f:F1} ms) | SI {totalMs:F3} ms/kare:{sections} | cagri/kare:{hits} | collider-borc {debt} | gc {generationZeroCollections}/{generationOneCollections}/{generationTwoCollections}"));
+                    $"[PERF] {place} | fps {fps:F1} (en kotu kare {s_WorstFrame * 1000f:F1} ms) | SI {totalMilliseconds:F3} ms/kare:{sections} | cagri/kare:{hits} | collider-borc {debt} | gc {generationZeroCollections}/{generationOneCollections}/{generationTwoCollections}"));
 
                 ModLogger.Info(FormattableString.Invariant(
                     $"[PERF-MEMORY] {selfKb + otherKb:F0} KB allocated per frame: SI {selfKb:F0} KB, others {otherKb:F0} KB | heap {heapMb} MB"));
 
-                LogScans(msPerTick);
+                LogScans(millisecondsPerTick);
 
-                s_LightingModeMessage = FormattableString.Invariant($"FPS {fps:F0} | SI {totalMs:F2} ms/kare | {place}");
+                s_LightingModeMessage = FormattableString.Invariant($"FPS {fps:F0} | SI {totalMilliseconds:F2} ms/kare | {place}");
                 s_LightingModeMessageTimer = 3f;
 
                 ResetWindow();
@@ -353,34 +353,34 @@ namespace SeamlessInteriors
             // "name = total ms (calls x average object count, worst single call)":
             // the cost that grows with how full a base is lives here, not in the
             // per-frame sections.
-            private static void LogScans(double msPerTick)
+            private static void LogScans(double millisecondsPerTick)
             {
                 double windowSeconds = Time.realtimeSinceStartup - s_WindowStart;
                 if (windowSeconds <= 0.0) windowSeconds = REPORT_SECONDS;
 
-                double scanMs = 0.0;
+                double scanMilliseconds = 0.0;
                 var line = new StringBuilder();
                 for (int index = 0; index < (int)Scan.Count; index++)
                 {
                     if (s_ScanCalls[index] == 0) continue;
 
-                    double milliseconds = s_ScanTicks[index] * msPerTick;
-                    double maxMs = s_ScanMaxTicks[index] * msPerTick;
-                    double avgObjects = (double)s_ScanObjects[index] / s_ScanCalls[index];
-                    scanMs += milliseconds;
+                    double milliseconds = s_ScanTicks[index] * millisecondsPerTick;
+                    double maximumMilliseconds = s_ScanMaxTicks[index] * millisecondsPerTick;
+                    double averageObjects = (double)s_ScanObjects[index] / s_ScanCalls[index];
+                    scanMilliseconds += milliseconds;
 
                     line.Append(' ').Append(s_ScanNames[index]).Append('=')
                         .Append(milliseconds.ToString("F1", CultureInfo.InvariantCulture)).Append("ms(")
                         .Append(s_ScanCalls[index].ToString(CultureInfo.InvariantCulture)).Append('x')
-                        .Append(avgObjects.ToString("F0", CultureInfo.InvariantCulture)).Append(", en kotu ")
-                        .Append(maxMs.ToString("F1", CultureInfo.InvariantCulture)).Append("ms)");
+                        .Append(averageObjects.ToString("F0", CultureInfo.InvariantCulture)).Append(", en kotu ")
+                        .Append(maximumMilliseconds.ToString("F1", CultureInfo.InvariantCulture)).Append("ms)");
                 }
 
                 if (line.Length == 0) return;
 
-                double msPerSecond = scanMs / windowSeconds;
+                double millisecondsPerSecond = scanMilliseconds / windowSeconds;
                 ModLogger.Info(FormattableString.Invariant(
-                    $"[PERF-SCAN] {scanMs:F1} ms in total over {windowSeconds:F1} s ({msPerSecond:F1} ms per second):{line}"));
+                    $"[PERF-SCAN] {scanMilliseconds:F1} ms in total over {windowSeconds:F1} s ({millisecondsPerSecond:F1} ms per second):{line}"));
             }
 
             private static void ResetWindow()

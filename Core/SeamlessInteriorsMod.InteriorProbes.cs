@@ -94,13 +94,13 @@ namespace SeamlessInteriors
         // The shader-side layout Unity itself writes for a probe (vectors, no struct arrays).
         private static void WriteShVectors(MaterialPropertyBlock propertyBlock, float[] coefficients)
         {
-            int[] bandAPropertyIds = { s_SHAr, s_SHAg, s_SHAb };
-            int[] bandBPropertyIds = { s_SHBr, s_SHBg, s_SHBb };
+            int[] firstBandPropertyIds = { s_SHAr, s_SHAg, s_SHAb };
+            int[] secondBandPropertyIds = { s_SHBr, s_SHBg, s_SHBb };
             for (int channel = 0; channel < 3; channel++)
             {
                 int offset = channel * 9;
-                propertyBlock.SetVector(bandAPropertyIds[channel], new Vector4(coefficients[offset + 3], coefficients[offset + 1], coefficients[offset + 2], coefficients[offset + 0] - coefficients[offset + 6]));
-                propertyBlock.SetVector(bandBPropertyIds[channel], new Vector4(coefficients[offset + 4], coefficients[offset + 5], coefficients[offset + 6] * 3f, coefficients[offset + 7]));
+                propertyBlock.SetVector(firstBandPropertyIds[channel], new Vector4(coefficients[offset + 3], coefficients[offset + 1], coefficients[offset + 2], coefficients[offset + 0] - coefficients[offset + 6]));
+                propertyBlock.SetVector(secondBandPropertyIds[channel], new Vector4(coefficients[offset + 4], coefficients[offset + 5], coefficients[offset + 6] * 3f, coefficients[offset + 7]));
             }
             propertyBlock.SetVector(s_SHC, new Vector4(coefficients[8], coefficients[17], coefficients[26], 1f));
             propertyBlock.SetVector(s_ProbesOcclusion, Vector4.one);

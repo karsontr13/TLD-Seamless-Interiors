@@ -34,7 +34,7 @@ namespace SeamlessInteriors
             var trace = PerfProbe.Trace.Start();
             // The shell is read only when a window has not been measured yet this session.
             Vector3[] shellWorld = null; int[] shellTriangles = null; bool shellRead = false;
-            double tMeasure = 0, tFrost = 0, tBank = 0; long stageStartTimestamp;
+            double measureMilliseconds = 0, frostMilliseconds = 0, bankMilliseconds = 0; long stageStartTimestamp;
             for (int apertureIndex = 0; apertureIndex < s_OutsideInApertures.Count; apertureIndex++)
             {
                 s_OI.Covers.Add(null);
@@ -56,7 +56,7 @@ namespace SeamlessInteriors
                 stageStartTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
                 if (!MakeCoverFrost(layer, "SeamlessInteriors_OutsideFrost_" + apertureIndex, frostCenter, across, pane.Up, pane.Outward,
                                     width, height, WINDOW_VIEW_FADE_RENDER_QUEUE + 10)) continue;
-                tFrost += CoverMs(stageStartTimestamp); stageStartTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
+                frostMilliseconds += CoverMs(stageStartTimestamp); stageStartTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
 
                 string shapeKey = s_OutsideInInstanceId + ":" + apertureIndex + ":" + glass.x.ToString("F3") + "," + glass.y.ToString("F3") + "," + glass.z.ToString("F3") + "," + glass.w.ToString("F3");
                 OutsideCoverShape shape;
@@ -81,16 +81,16 @@ namespace SeamlessInteriors
                 // The quad is the glass's own rectangle here, so the cut is the fraction itself.
                 if (CleansLowerThirdOnly(s_OutsideInInstanceId, apertureIndex)) layer.CleanTop = CLEAN_REACH_FRACTION;
                 var opening = apertureIndex < s_OI.ApertureOpenings.Count ? s_OI.ApertureOpenings[apertureIndex] : default(InteriorWindowOpening);
-                tMeasure += CoverMs(stageStartTimestamp); stageStartTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
+                measureMilliseconds += CoverMs(stageStartTimestamp); stageStartTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
                 MakeCoverBank(layer, CoverBankMaterial(opening), "SeamlessInteriors_OutsideSnow_" + apertureIndex);
                 // Built one a frame from TickOutsideCovers: all at once they stalled the dressing.
-                tBank += CoverMs(stageStartTimestamp);
+                bankMilliseconds += CoverMs(stageStartTimestamp);
                 StartCoverTables(layer, width / height);
                 s_OI.Covers[apertureIndex] = layer;
             }
             if (trace != null)
             {
-                trace.Add("measure", tMeasure); trace.Add("frost", tFrost); trace.Add("snow", tBank);
+                trace.Add("measure", measureMilliseconds); trace.Add("frost", frostMilliseconds); trace.Add("snow", bankMilliseconds);
                 trace.Log("PERF-COVER-OUTSIDE", s_OutsideInInstanceId, (shellRead ? (shellTriangles != null ? shellTriangles.Length / 3 : 0) + " triangles measured, " : "measurements were ready, ") + s_OutsideInApertures.Count + " windows");
             }
         }

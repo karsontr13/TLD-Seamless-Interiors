@@ -148,9 +148,9 @@ namespace SeamlessInteriors
                 }
             }
             if (s_OutsideInPlaneOnScreen.Count == 0 || maximumRight - minimumRight < 0.005f || maximumUp - minimumUp < 0.005f) return false;
-            float marginU = Mathf.Max((maximumRight - minimumRight) * OUTSIDE_IN_SUBRECT_MARGIN, OUTSIDE_IN_SUBRECT_MARGIN_FLOOR);
-            float marginV = Mathf.Max((maximumUp - minimumUp) * OUTSIDE_IN_SUBRECT_MARGIN, OUTSIDE_IN_SUBRECT_MARGIN_FLOOR);
-            minimumRight -= marginU; maximumRight += marginU; minimumUp -= marginV; maximumUp += marginV;
+            float marginRight = Mathf.Max((maximumRight - minimumRight) * OUTSIDE_IN_SUBRECT_MARGIN, OUTSIDE_IN_SUBRECT_MARGIN_FLOOR);
+            float marginUp = Mathf.Max((maximumUp - minimumUp) * OUTSIDE_IN_SUBRECT_MARGIN, OUTSIDE_IN_SUBRECT_MARGIN_FLOOR);
+            minimumRight -= marginRight; maximumRight += marginRight; minimumUp -= marginUp; maximumUp += marginUp;
 
             Vector3 firstPoint = origin + right * minimumRight + up * minimumUp, secondPoint = origin + right * maximumRight + up * minimumUp, thirdPoint = origin + right * minimumRight + up * maximumUp;
             Vector3 firstVector = firstPoint - eye, secondVector = secondPoint - eye, thirdVector = thirdPoint - eye;
@@ -425,14 +425,14 @@ namespace SeamlessInteriors
 
         // The same perspective with its near distance moved, far kept. Left as it was if the matrix is
         // not a plain perspective one or the new near would not be nearer than the far.
-        private static Matrix4x4 WithNearDistance(Matrix4x4 proj, float near, float minNear)
+        private static Matrix4x4 WithNearDistance(Matrix4x4 proj, float near, float minimumNear)
         {
             if (Mathf.Abs(proj.m32 + 1f) > 1e-4f || Mathf.Abs(proj.m33) > 1e-4f) return proj;
             float depthScale = proj.m22, depthOffset = proj.m23;
             if (Mathf.Abs(depthScale - 1f) < 1e-6f || Mathf.Abs(depthScale + 1f) < 1e-6f) return proj;
             float oldNear = depthOffset / (depthScale - 1f), far = depthOffset / (depthScale + 1f);
             if (oldNear <= 0f || far <= oldNear) return proj;
-            near = Mathf.Max(near, minNear);
+            near = Mathf.Max(near, minimumNear);
             if (near >= far * 0.5f) return proj;
             proj.m22 = -(far + near) / (far - near);
             proj.m23 = -2f * far * near / (far - near);

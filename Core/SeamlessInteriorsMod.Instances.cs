@@ -693,10 +693,10 @@ namespace SeamlessInteriors
         // floor, small enough not to clear the ceiling for an item on a table or shelf.
         public const float ITEM_RAY_ORIGIN_LIFT = 0.15f;
 
-        private bool CheckDirectionForInterior(Vector3 origin, Vector3 direction, float maxDistance)
+        private bool CheckDirectionForInterior(Vector3 origin, Vector3 direction, float maximumDistance)
         {
             // QueryTriggerInteraction.Ignore so invisible triggers are not hit.
-            int hitCount = RayScan.Cast(origin, direction, maxDistance,
+            int hitCount = RayScan.Cast(origin, direction, maximumDistance,
                                         Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             if (hitCount <= 0) return false;   // nothing hit at all -> outside
 

@@ -365,9 +365,9 @@ namespace SeamlessInteriors
         {
             if (s_DataDir != null) return s_DataDir;
 
-            string baseDir = System.IO.Path.GetDirectoryName(
+            string baseDirectory = System.IO.Path.GetDirectoryName(
                 System.Reflection.Assembly.GetExecutingAssembly().Location);
-            string direction = System.IO.Path.Combine(baseDir, "SeamlessInteriorsData");
+            string direction = System.IO.Path.Combine(baseDirectory, "SeamlessInteriorsData");
 
             if (!System.IO.Directory.Exists(direction))
                 System.IO.Directory.CreateDirectory(direction);
@@ -404,7 +404,7 @@ namespace SeamlessInteriors
         private static int s_Frame = -1;
         private static float s_StartedAt;
 
-        public static bool Exceeded(float budgetMs = DEFAULT_MS)
+        public static bool Exceeded(float budgetMilliseconds = DEFAULT_MS)
         {
             int frame = Time.frameCount;
             if (frame != s_Frame)
@@ -414,7 +414,7 @@ namespace SeamlessInteriors
                 return false;
             }
 
-            return (Time.realtimeSinceStartup - s_StartedAt) * 1000f >= budgetMs;
+            return (Time.realtimeSinceStartup - s_StartedAt) * 1000f >= budgetMilliseconds;
         }
 
         // Forget the current frame, so the next Exceeded() call starts a fresh slice.
@@ -442,14 +442,14 @@ namespace SeamlessInteriors
             if (s_Consumed.Length < capacity) s_Consumed = new bool[capacity];
         }
 
-        public static int Cast(Vector3 origin, Vector3 direction, float maxDistance,
+        public static int Cast(Vector3 origin, Vector3 direction, float maximumDistance,
                                int layerMask, QueryTriggerInteraction triggerInteraction)
         {
             EnsureCapacity(INITIAL_CAPACITY);
 
             while (true)
             {
-                int count = Physics.RaycastNonAlloc(origin, direction, s_Buffer, maxDistance, layerMask, triggerInteraction);
+                int count = Physics.RaycastNonAlloc(origin, direction, s_Buffer, maximumDistance, layerMask, triggerInteraction);
 
                 if (count < s_Buffer.Length || s_Buffer.Length >= MAX_CAPACITY)
                 {

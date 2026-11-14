@@ -151,8 +151,8 @@ namespace SeamlessInteriors
         // Unity's `a == b` on two objects: both gone (C# null or destroyed) counts as equal, as there.
         internal static bool SameObject(Object firstObject, Object secondObject)
         {
-            bool aAlive = IsAlive(firstObject), bAlive = IsAlive(secondObject);
-            if (!aAlive || !bAlive) return aAlive == bAlive;
+            bool firstAlive = IsAlive(firstObject), secondAlive = IsAlive(secondObject);
+            if (!firstAlive || !secondAlive) return firstAlive == secondAlive;
             return firstObject.Pointer == secondObject.Pointer;
         }
     }

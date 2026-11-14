@@ -248,9 +248,9 @@ namespace SeamlessInteriors
             for (int vertexIndex = 0; vertexIndex < gridX.Length; vertexIndex++)
             {
                 float pointX = gridX[vertexIndex], pointY = gridY[vertexIndex], pointZ = gridZ[vertexIndex];
-                float clipW = viewProjection30 * pointX + viewProjection31 * pointY + viewProjection32 * pointZ + viewProjection33;
-                if (clipW <= 1e-4f) { fractions[2 * vertexIndex] = 0f; fractions[2 * vertexIndex + 1] = 0f; continue; }
-                float clipX = (viewProjection00 * pointX + viewProjection01 * pointY + viewProjection02 * pointZ + viewProjection03) / clipW, clipY = (viewProjection10 * pointX + viewProjection11 * pointY + viewProjection12 * pointZ + viewProjection13) / clipW;
+                float clipWidth = viewProjection30 * pointX + viewProjection31 * pointY + viewProjection32 * pointZ + viewProjection33;
+                if (clipWidth <= 1e-4f) { fractions[2 * vertexIndex] = 0f; fractions[2 * vertexIndex + 1] = 0f; continue; }
+                float clipX = (viewProjection00 * pointX + viewProjection01 * pointY + viewProjection02 * pointZ + viewProjection03) / clipWidth, clipY = (viewProjection10 * pointX + viewProjection11 * pointY + viewProjection12 * pointZ + viewProjection13) / clipWidth;
                 fractions[2 * vertexIndex] = clipX * scaleX + offsetX; fractions[2 * vertexIndex + 1] = clipY * scaleY + offsetY;
             }
             if (s_WallUVBlockCopy > 0) System.Runtime.InteropServices.Marshal.Copy(fractions, 0, uvs.Pointer + 4 * System.IntPtr.Size, fractions.Length);
@@ -668,7 +668,7 @@ namespace SeamlessInteriors
         private const float WALL_TARGET_SHRINK_SECONDS = 2f;
         private static float[] s_WallTargetShrinkSince = new float[0];
 
-        private static void WallTargetSizes(int slot, int needW, int needH, int curW, int curH, int screenWidth, int screenHeight, out int textureWidth, out int textureHeight)
+        private static void WallTargetSizes(int slot, int neededWidth, int neededHeight, int currentWidth, int currentHeight, int screenWidth, int screenHeight, out int textureWidth, out int textureHeight)
         {
             if (slot >= s_WallTargetShrinkSince.Length)
             {
@@ -676,19 +676,19 @@ namespace SeamlessInteriors
                 System.Array.Resize(ref s_WallTargetShrinkSince, slot + 1);
                 for (int index = old; index < s_WallTargetShrinkSince.Length; index++) s_WallTargetShrinkSince[index] = -1f;
             }
-            int stepW = System.Math.Max(WALL_TARGET_STEP, screenWidth / 4), stepH = System.Math.Max(WALL_TARGET_STEP, screenHeight / 4);
-            textureWidth = curW; textureHeight = curH;
-            if (curW < needW || curH < needH)
+            int stepWidth = System.Math.Max(WALL_TARGET_STEP, screenWidth / 4), stepHeight = System.Math.Max(WALL_TARGET_STEP, screenHeight / 4);
+            textureWidth = currentWidth; textureHeight = currentHeight;
+            if (currentWidth < neededWidth || currentHeight < neededHeight)
             {
-                textureWidth = WallTargetStepUp(needW, stepW, screenWidth); textureHeight = WallTargetStepUp(needH, stepH, screenHeight);
+                textureWidth = WallTargetStepUp(neededWidth, stepWidth, screenWidth); textureHeight = WallTargetStepUp(neededHeight, stepHeight, screenHeight);
                 s_WallTargetShrinkSince[slot] = -1f;
                 return;
             }
-            if (curW - needW < stepW && curH - needH < stepH) { s_WallTargetShrinkSince[slot] = -1f; return; }
+            if (currentWidth - neededWidth < stepWidth && currentHeight - neededHeight < stepHeight) { s_WallTargetShrinkSince[slot] = -1f; return; }
             float now = Time.unscaledTime;
             if (s_WallTargetShrinkSince[slot] < 0f) { s_WallTargetShrinkSince[slot] = now; return; }
             if (now - s_WallTargetShrinkSince[slot] < WALL_TARGET_SHRINK_SECONDS) return;
-            textureWidth = WallTargetStepUp(needW, stepW, screenWidth); textureHeight = WallTargetStepUp(needH, stepH, screenHeight);
+            textureWidth = WallTargetStepUp(neededWidth, stepWidth, screenWidth); textureHeight = WallTargetStepUp(neededHeight, stepHeight, screenHeight);
             s_WallTargetShrinkSince[slot] = -1f;
         }
 

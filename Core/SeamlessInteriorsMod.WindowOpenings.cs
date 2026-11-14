@@ -204,8 +204,8 @@ namespace SeamlessInteriors
             {
                 var meshRenderer = all[index];
                 if (meshRenderer == null || meshRenderer == glassRenderer) continue;
-                string matName = meshRenderer.sharedMaterial != null ? meshRenderer.sharedMaterial.name : string.Empty;
-                if (!MatchesWindowRole(3, meshRenderer.gameObject.name, matName)) continue;
+                string materialName = meshRenderer.sharedMaterial != null ? meshRenderer.sharedMaterial.name : string.Empty;
+                if (!MatchesWindowRole(3, meshRenderer.gameObject.name, materialName)) continue;
                 var meshFilter = meshRenderer.GetComponent<MeshFilter>();
                 if (meshFilter == null || meshFilter.sharedMesh == null) continue;
                 float distance = (meshRenderer.transform.TransformPoint(meshFilter.sharedMesh.bounds.center) - whole).sqrMagnitude;
@@ -223,8 +223,8 @@ namespace SeamlessInteriors
             {
                 var meshRenderer = all[index];
                 if (meshRenderer == null || meshRenderer == glassRenderer || meshRenderer.transform.parent != family) continue;
-                string matName = meshRenderer.sharedMaterial != null ? meshRenderer.sharedMaterial.name : string.Empty;
-                if (matName.StartsWith(GLASS_MATERIAL_PREFIX) || MatchesWindowRole(3, meshRenderer.gameObject.name, matName)) continue;
+                string materialName = meshRenderer.sharedMaterial != null ? meshRenderer.sharedMaterial.name : string.Empty;
+                if (materialName.StartsWith(GLASS_MATERIAL_PREFIX) || MatchesWindowRole(3, meshRenderer.gameObject.name, materialName)) continue;
                 var meshFilter = meshRenderer.GetComponent<MeshFilter>();
                 if (meshFilter == null || meshFilter.sharedMesh == null) continue;
                 if ((meshRenderer.transform.TransformPoint(meshFilter.sharedMesh.bounds.center) - glassMiddle).magnitude > 0.3f) continue;
@@ -243,13 +243,13 @@ namespace SeamlessInteriors
 
                 Vector3 up = Vector3.up;
                 Vector3 right = Vector3.Cross(up, outward).normalized;
-                float uLo = float.MaxValue, uHi = float.MinValue, vLo = float.MaxValue, vHi = float.MinValue, plane = 0f;
+                float lowestRight = float.MaxValue, highestRight = float.MinValue, lowestUp = float.MaxValue, highestUp = float.MinValue, plane = 0f;
                 for (int cornerIndex = 0; cornerIndex < facing.Corners.Count; cornerIndex++)
                 {
                     Vector3 corner = facing.Corners[cornerIndex];
                     float rightCoordinate = Vector3.Dot(corner, right), upCoordinate = Vector3.Dot(corner, up);
-                    if (rightCoordinate < uLo) uLo = rightCoordinate; if (rightCoordinate > uHi) uHi = rightCoordinate;
-                    if (upCoordinate < vLo) vLo = upCoordinate; if (upCoordinate > vHi) vHi = upCoordinate;
+                    if (rightCoordinate < lowestRight) lowestRight = rightCoordinate; if (rightCoordinate > highestRight) highestRight = rightCoordinate;
+                    if (upCoordinate < lowestUp) lowestUp = upCoordinate; if (upCoordinate > highestUp) highestUp = upCoordinate;
                     plane += Vector3.Dot(corner, outward);
                 }
                 plane /= facing.Corners.Count;
@@ -266,10 +266,10 @@ namespace SeamlessInteriors
                 opening.Outward = outward;
                 opening.Up = up;
                 opening.Right = Vector3.Cross(opening.Up, opening.Outward).normalized;
-                opening.GlassCenter = right * ((uLo + uHi) * 0.5f) + up * ((vLo + vHi) * 0.5f) + outward * plane;
+                opening.GlassCenter = right * ((lowestRight + highestRight) * 0.5f) + up * ((lowestUp + highestUp) * 0.5f) + outward * plane;
                 opening.PortalCenter = opening.GlassCenter + outward * BENT_GLASS_VIEW_OUTSIDE_GLASS;
-                opening.Width = uHi - uLo;
-                opening.Height = vHi - vLo;
+                opening.Width = highestRight - lowestRight;
+                opening.Height = highestUp - lowestUp;
                 opening.GlassWidth = opening.Width; opening.GlassHeight = opening.Height;
                 result.Add(opening);
             }
@@ -593,20 +593,20 @@ namespace SeamlessInteriors
                         GlassPiece glassPiece = list[pieceIndex], otherGlassPiece = list[otherPieceIndex];
                         if (glassPiece.Group == otherGlassPiece.Group) continue;
                         if (Vector3.Dot(glassPiece.Normal, otherGlassPiece.Normal) < BENT_GLASS_SAME_FACING_COSINE) continue;
-                        float aLo, aHi, aDepth, bLo, bHi, bDepth;
-                        glassPiece.MeasureIn(glassPiece, out aLo, out aHi, out aDepth); otherGlassPiece.MeasureIn(glassPiece, out bLo, out bHi, out bDepth);
-                        if (Mathf.Abs(aDepth - bDepth) > MANY_PANE_SAME_DEPTH) continue;
+                        float firstLower, firstUpper, firstDepth, secondLower, secondUpper, secondDepth;
+                        glassPiece.MeasureIn(glassPiece, out firstLower, out firstUpper, out firstDepth); otherGlassPiece.MeasureIn(glassPiece, out secondLower, out secondUpper, out secondDepth);
+                        if (Mathf.Abs(firstDepth - secondDepth) > MANY_PANE_SAME_DEPTH) continue;
                         bool sideBySide = Mathf.Abs(glassPiece.Bottom - otherGlassPiece.Bottom) <= MANY_PANE_SAME_EDGE && Mathf.Abs(glassPiece.Top - otherGlassPiece.Top) <= MANY_PANE_SAME_EDGE
-                                       && Mathf.Max(aLo, bLo) - Mathf.Min(aHi, bHi) <= MANY_PANE_WIDEST_BAR;
+                                       && Mathf.Max(firstLower, secondLower) - Mathf.Min(firstUpper, secondUpper) <= MANY_PANE_WIDEST_BAR;
                         // One standing on the other: a bar's height apart, and over each other for at
                         // least half of the narrower one's width.
                         bool stacked = false;
                         if (joinStacked && !sideBySide)
                         {
                             float between = Mathf.Max(glassPiece.Bottom, otherGlassPiece.Bottom) - Mathf.Min(glassPiece.Top, otherGlassPiece.Top);
-                            float shared = Mathf.Min(aHi, bHi) - Mathf.Max(aLo, bLo);
+                            float shared = Mathf.Min(firstUpper, secondUpper) - Mathf.Max(firstLower, secondLower);
                             stacked = between <= MANY_PANE_STACKED_GAP && between > -MANY_PANE_SAME_EDGE
-                                   && shared >= 0.5f * Mathf.Min(aHi - aLo, bHi - bLo);
+                                   && shared >= 0.5f * Mathf.Min(firstUpper - firstLower, secondUpper - secondLower);
                         }
                         if (!sideBySide && !stacked) continue;
                         int from = otherGlassPiece.Group, into = glassPiece.Group;
@@ -630,20 +630,20 @@ namespace SeamlessInteriors
                             GlassPiece glassPiece = list[pieceIndex], otherGlassPiece = list[otherPieceIndex];
                             if (glassPiece.Group == otherGlassPiece.Group || glassPiece.Group > otherGlassPiece.Group) continue;
                             if (Vector3.Dot(glassPiece.Normal, otherGlassPiece.Normal) < BENT_GLASS_SAME_FACING_COSINE) continue;
-                            float aLo = float.MaxValue, aHi = float.MinValue, aBottom = float.MaxValue, aTop = float.MinValue, aDepth = 0f;
-                            float bLo = float.MaxValue, bHi = float.MinValue, bBottom = float.MaxValue, bTop = float.MinValue, bDepth = 0f;
+                            float firstLower = float.MaxValue, firstUpper = float.MinValue, firstBottom = float.MaxValue, firstTop = float.MinValue, firstDepth = 0f;
+                            float secondLower = float.MaxValue, secondUpper = float.MinValue, secondBottom = float.MaxValue, secondTop = float.MinValue, secondDepth = 0f;
                             for (int deepIndex = 0; deepIndex < list.Count; deepIndex++)
                             {
                                 if (list[deepIndex].Group != glassPiece.Group && list[deepIndex].Group != otherGlassPiece.Group) continue;
                                 float lowerBound, upperBound, depth;
                                 list[deepIndex].MeasureIn(glassPiece, out lowerBound, out upperBound, out depth);
-                                if (list[deepIndex].Group == glassPiece.Group) { aLo = Mathf.Min(aLo, lowerBound); aHi = Mathf.Max(aHi, upperBound); aBottom = Mathf.Min(aBottom, list[deepIndex].Bottom); aTop = Mathf.Max(aTop, list[deepIndex].Top); aDepth = depth; }
-                                else { bLo = Mathf.Min(bLo, lowerBound); bHi = Mathf.Max(bHi, upperBound); bBottom = Mathf.Min(bBottom, list[deepIndex].Bottom); bTop = Mathf.Max(bTop, list[deepIndex].Top); bDepth = depth; }
+                                if (list[deepIndex].Group == glassPiece.Group) { firstLower = Mathf.Min(firstLower, lowerBound); firstUpper = Mathf.Max(firstUpper, upperBound); firstBottom = Mathf.Min(firstBottom, list[deepIndex].Bottom); firstTop = Mathf.Max(firstTop, list[deepIndex].Top); firstDepth = depth; }
+                                else { secondLower = Mathf.Min(secondLower, lowerBound); secondUpper = Mathf.Max(secondUpper, upperBound); secondBottom = Mathf.Min(secondBottom, list[deepIndex].Bottom); secondTop = Mathf.Max(secondTop, list[deepIndex].Top); secondDepth = depth; }
                             }
-                            if (Mathf.Abs(aDepth - bDepth) > MANY_PANE_SAME_DEPTH) continue;
-                            float gap = Mathf.Max(aLo, bLo) - Mathf.Min(aHi, bHi);
-                            float sharedHeight = Mathf.Min(aTop, bTop) - Mathf.Max(aBottom, bBottom);
-                            if (gap > s_ScanManyPaneJoinWithin || sharedHeight < 0.5f * Mathf.Min(aTop - aBottom, bTop - bBottom)) continue;
+                            if (Mathf.Abs(firstDepth - secondDepth) > MANY_PANE_SAME_DEPTH) continue;
+                            float gap = Mathf.Max(firstLower, secondLower) - Mathf.Min(firstUpper, secondUpper);
+                            float sharedHeight = Mathf.Min(firstTop, secondTop) - Mathf.Max(firstBottom, secondBottom);
+                            if (gap > s_ScanManyPaneJoinWithin || sharedHeight < 0.5f * Mathf.Min(firstTop - firstBottom, secondTop - secondBottom)) continue;
                             int from = otherGlassPiece.Group, into = glassPiece.Group;
                             for (int deepIndex = 0; deepIndex < list.Count; deepIndex++) if (list[deepIndex].Group == from) list[deepIndex].Group = into;
                             joined = true;
@@ -658,8 +658,8 @@ namespace SeamlessInteriors
             {
                 var meshRenderer = all[index];
                 if (meshRenderer == null || sources.Contains(meshRenderer)) continue;
-                string matName = meshRenderer.sharedMaterial != null ? meshRenderer.sharedMaterial.name : string.Empty;
-                if (!MatchesWindowRole(3, meshRenderer.gameObject.name, matName)) continue;
+                string materialName = meshRenderer.sharedMaterial != null ? meshRenderer.sharedMaterial.name : string.Empty;
+                if (!MatchesWindowRole(3, meshRenderer.gameObject.name, materialName)) continue;
                 var meshFilter = meshRenderer.GetComponent<MeshFilter>();
                 if (meshFilter == null || meshFilter.sharedMesh == null) continue;
                 // THE BACKDROP HAS TO BE READ THE SAME WAY THE GLASS IS. This is how a window's
@@ -688,11 +688,11 @@ namespace SeamlessInteriors
                 for (int deepIndex = 0; deepIndex < list.Count; deepIndex++)
                 {
                     if (list[deepIndex].Group != lead.Group) continue;
-                    float kLo, kHi, kDepth;
-                    list[deepIndex].MeasureIn(lead, out kLo, out kHi, out kDepth);
-                    lowerBound = Mathf.Min(lowerBound, kLo); upperBound = Mathf.Max(upperBound, kHi);
+                    float keptLower, keptUpper, keptDepth;
+                    list[deepIndex].MeasureIn(lead, out keptLower, out keptUpper, out keptDepth);
+                    lowerBound = Mathf.Min(lowerBound, keptLower); upperBound = Mathf.Max(upperBound, keptUpper);
                     bottom = Mathf.Min(bottom, list[deepIndex].Bottom); top = Mathf.Max(top, list[deepIndex].Top);
-                    depth += kDepth; members++;
+                    depth += keptDepth; members++;
                 }
                 depth /= members;
                 if (upperBound - lowerBound < 0.05f || top - bottom < 0.05f) continue;
@@ -1507,14 +1507,14 @@ namespace SeamlessInteriors
                     {
                         if (Mathf.Abs(Vector3.Dot(normals[firstGroupIndex], normals[secondGroupIndex])) < BENT_GLASS_SAME_FACING_COSINE) continue;
                         Vector3 groupNormal = normals[firstGroupIndex], right = Vector3.Cross(Vector3.up, groupNormal).normalized;
-                        float aLo, aHi, aBottom, aTop, aPlane, bLo, bHi, bBottom, bTop, bPlane;
-                        SpanOf(groups[firstGroupIndex], right, groupNormal, out aLo, out aHi, out aBottom, out aTop, out aPlane);
-                        SpanOf(groups[secondGroupIndex], right, groupNormal, out bLo, out bHi, out bBottom, out bTop, out bPlane);
-                        if (Mathf.Abs(aPlane - bPlane) > 0.1f) continue;
-                        bool sideBySide = Mathf.Min(aTop, bTop) - Mathf.Max(aBottom, bBottom) >= 0.5f * Mathf.Min(aTop - aBottom, bTop - bBottom)
-                                          && Mathf.Max(bLo - aHi, aLo - bHi) <= joinWithin;
-                        bool stacked = joinStacked && Mathf.Min(aHi, bHi) - Mathf.Max(aLo, bLo) >= 0.5f * Mathf.Min(aHi - aLo, bHi - bLo)
-                                       && Mathf.Max(bBottom - aTop, aBottom - bTop) <= joinWithin;
+                        float firstLower, firstUpper, firstBottom, firstTop, firstPlane, secondLower, secondUpper, secondBottom, secondTop, secondPlane;
+                        SpanOf(groups[firstGroupIndex], right, groupNormal, out firstLower, out firstUpper, out firstBottom, out firstTop, out firstPlane);
+                        SpanOf(groups[secondGroupIndex], right, groupNormal, out secondLower, out secondUpper, out secondBottom, out secondTop, out secondPlane);
+                        if (Mathf.Abs(firstPlane - secondPlane) > 0.1f) continue;
+                        bool sideBySide = Mathf.Min(firstTop, secondTop) - Mathf.Max(firstBottom, secondBottom) >= 0.5f * Mathf.Min(firstTop - firstBottom, secondTop - secondBottom)
+                                          && Mathf.Max(secondLower - firstUpper, firstLower - secondUpper) <= joinWithin;
+                        bool stacked = joinStacked && Mathf.Min(firstUpper, secondUpper) - Mathf.Max(firstLower, secondLower) >= 0.5f * Mathf.Min(firstUpper - firstLower, secondUpper - secondLower)
+                                       && Mathf.Max(secondBottom - firstTop, firstBottom - secondTop) <= joinWithin;
                         if (!sideBySide && !stacked) continue;
                         groups[firstGroupIndex].AddRange(groups[secondGroupIndex]);
                         groups.RemoveAt(secondGroupIndex); normals.RemoveAt(secondGroupIndex);
@@ -1561,12 +1561,12 @@ namespace SeamlessInteriors
 
                 Vector3 up = Vector3.up;
                 Vector3 right = Vector3.Cross(up, outward).normalized;
-                float uLo = float.MaxValue, uHi = float.MinValue, vLo = float.MaxValue, vHi = float.MinValue, plane = 0f;
+                float lowestRight = float.MaxValue, highestRight = float.MinValue, lowestUp = float.MaxValue, highestUp = float.MinValue, plane = 0f;
                 foreach (var corner in corners)
                 {
                     float rightCoordinate = Vector3.Dot(corner, right), upCoordinate = Vector3.Dot(corner, up);
-                    if (rightCoordinate < uLo) uLo = rightCoordinate; if (rightCoordinate > uHi) uHi = rightCoordinate;
-                    if (upCoordinate < vLo) vLo = upCoordinate; if (upCoordinate > vHi) vHi = upCoordinate;
+                    if (rightCoordinate < lowestRight) lowestRight = rightCoordinate; if (rightCoordinate > highestRight) highestRight = rightCoordinate;
+                    if (upCoordinate < lowestUp) lowestUp = upCoordinate; if (upCoordinate > highestUp) highestUp = upCoordinate;
                     plane += Vector3.Dot(corner, outward);
                 }
                 plane /= corners.Count;
@@ -1580,10 +1580,10 @@ namespace SeamlessInteriors
                 opening.Outward = outward;
                 opening.Up = up;
                 opening.Right = Vector3.Cross(up, outward).normalized;
-                opening.GlassCenter = right * ((uLo + uHi) * 0.5f) + up * ((vLo + vHi) * 0.5f) + outward * plane;
+                opening.GlassCenter = right * ((lowestRight + highestRight) * 0.5f) + up * ((lowestUp + highestUp) * 0.5f) + outward * plane;
                 opening.PortalCenter = opening.GlassCenter + outward * BENT_GLASS_VIEW_OUTSIDE_GLASS;
-                opening.GlassWidth = uHi - uLo;
-                opening.GlassHeight = vHi - vLo;
+                opening.GlassWidth = highestRight - lowestRight;
+                opening.GlassHeight = highestUp - lowestUp;
                 opening.Width = opening.GlassWidth + SLOT_GLASS_VIEW_EXTRA_WIDTH;
                 opening.Height = opening.GlassHeight + SLOT_GLASS_VIEW_EXTRA_HEIGHT;
                 result.Add(opening);
@@ -1844,8 +1844,8 @@ namespace SeamlessInteriors
                     // the window root may be, and at the hangar the door panels are its children.
                     if (meshRenderer == null || meshRenderer == band.Backdrop || (band.Glass != null && band.Glass.Contains(meshRenderer))) continue;
                     Bounds rendererBounds = meshRenderer.bounds;
-                    Vector3 rel = rendererBounds.center - band.GlassCenter;
-                    float across = Vector3.Dot(rel, band.Right), depthIn = -Vector3.Dot(rel, band.Outward), up = Vector3.Dot(rel, band.Up);
+                    Vector3 relativeCenter = rendererBounds.center - band.GlassCenter;
+                    float across = Vector3.Dot(relativeCenter, band.Right), depthIn = -Vector3.Dot(relativeCenter, band.Outward), up = Vector3.Dot(relativeCenter, band.Up);
                     if (Mathf.Abs(across) > band.Width * 0.5f || Mathf.Abs(up) > band.Height * 0.5f + BAND_FRAME_ABOVE_BELOW || Mathf.Abs(depthIn) > BAND_FRAME_DEPTH) continue;
                     // A frame is at least as tall as most of the glass and no wider than a few windows:
                     // furniture against the wall and the glass sheet's own pieces are neither.
@@ -2076,14 +2076,14 @@ namespace SeamlessInteriors
         private const string BACKDROP_MATERIAL_PREFIX = "GLB_GlowExt";
 
         // role: 0 glass, 1 snow, 2 frame, 3 backdrop.
-        private static bool MatchesWindowRole(int role, string objName, string matName)
+        private static bool MatchesWindowRole(int role, string objectName, string materialName)
         {
-            if (role == 0) return matName.StartsWith(GLASS_MATERIAL_PREFIX);
-            if (role == 1) return objName.IndexOf("WindowSnow", System.StringComparison.OrdinalIgnoreCase) >= 0;
-            if (role == 2) return objName.EndsWith("_LOD0")
-                               || objName.IndexOf("WindowFrame", System.StringComparison.OrdinalIgnoreCase) >= 0;
-            return objName.IndexOf("InteriorWindow", System.StringComparison.OrdinalIgnoreCase) >= 0
-                || matName.StartsWith(BACKDROP_MATERIAL_PREFIX);
+            if (role == 0) return materialName.StartsWith(GLASS_MATERIAL_PREFIX);
+            if (role == 1) return objectName.IndexOf("WindowSnow", System.StringComparison.OrdinalIgnoreCase) >= 0;
+            if (role == 2) return objectName.EndsWith("_LOD0")
+                               || objectName.IndexOf("WindowFrame", System.StringComparison.OrdinalIgnoreCase) >= 0;
+            return objectName.IndexOf("InteriorWindow", System.StringComparison.OrdinalIgnoreCase) >= 0
+                || materialName.StartsWith(BACKDROP_MATERIAL_PREFIX);
         }
 
         // The nearest ancestor of a glass pane, at most three levels up and never the clone's own
@@ -2099,8 +2099,8 @@ namespace SeamlessInteriors
                 {
                     var meshRenderer = renderers[innerIndex];
                     if (meshRenderer == null) continue;
-                    string matName = meshRenderer.sharedMaterial != null ? meshRenderer.sharedMaterial.name : string.Empty;
-                    if (MatchesWindowRole(3, meshRenderer.gameObject.name, matName)) return current;
+                    string materialName = meshRenderer.sharedMaterial != null ? meshRenderer.sharedMaterial.name : string.Empty;
+                    if (MatchesWindowRole(3, meshRenderer.gameObject.name, materialName)) return current;
                 }
             }
             return glass.parent;
@@ -2118,10 +2118,10 @@ namespace SeamlessInteriors
             {
                 if (meshRenderer == null) continue;
 
-                string matName = meshRenderer.sharedMaterial != null ? meshRenderer.sharedMaterial.name : string.Empty;
-                string objName = meshRenderer.gameObject.name;
+                string materialName = meshRenderer.sharedMaterial != null ? meshRenderer.sharedMaterial.name : string.Empty;
+                string objectName = meshRenderer.gameObject.name;
 
-                bool match = MatchesWindowRole(role, objName, matName);
+                bool match = MatchesWindowRole(role, objectName, materialName);
 
                 if (match) found.Add(meshRenderer);
             }
@@ -2150,10 +2150,10 @@ namespace SeamlessInteriors
                 if (meshFilter == null || meshFilter.sharedMesh == null) continue;
 
                 var meshRenderer = meshFilter.GetComponent<MeshRenderer>();
-                string matName = (meshRenderer != null && meshRenderer.sharedMaterial != null) ? meshRenderer.sharedMaterial.name : string.Empty;
-                string objName = meshFilter.gameObject.name;
+                string materialName = (meshRenderer != null && meshRenderer.sharedMaterial != null) ? meshRenderer.sharedMaterial.name : string.Empty;
+                string objectName = meshFilter.gameObject.name;
 
-                bool match = MatchesWindowRole(role, objName, matName);
+                bool match = MatchesWindowRole(role, objectName, materialName);
                 if (!match) continue;
 
                 if (role == 3 && meshRenderer != null) roleRenderer = meshRenderer;

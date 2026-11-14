@@ -90,12 +90,12 @@ namespace SeamlessInteriors
             if (instance.MasterInterior == null) return false;
 
             LoadScene best = null;
-            float bestSqr = float.MaxValue;
+            float bestSquaredDistance = float.MaxValue;
             foreach (var door in instance.MasterInterior.GetComponentsInChildren<LoadScene>(true))
             {
                 if (!PortalMagicPatch.IsDoorToRegion(door)) continue;
-                float sqr = (door.transform.position - near).sqrMagnitude;
-                if (sqr < bestSqr) { bestSqr = sqr; best = door; }
+                float squaredDistance = (door.transform.position - near).sqrMagnitude;
+                if (squaredDistance < bestSquaredDistance) { bestSquaredDistance = squaredDistance; best = door; }
             }
             if (best == null) return false;
 

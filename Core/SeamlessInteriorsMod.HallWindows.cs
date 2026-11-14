@@ -74,7 +74,7 @@ namespace SeamlessInteriors
                 var toGlass = glassMeshFilter.transform.worldToLocalMatrix;
                 int moved = 0;
                 int[] frameTris = frameMeshFilter.sharedMesh.triangles;
-                Vector2[] frameUv = frameMeshFilter.sharedMesh.uv;
+                Vector2[] frameTextureCoordinate = frameMeshFilter.sharedMesh.uv;
                 var caps = new List<MullionCap>();
                 foreach (var interiorWindowOpening in hall)
                 {
@@ -83,11 +83,11 @@ namespace SeamlessInteriors
                     if (HallPanes(interiorWindowOpening, out unused, out lower, out upper) && lower.Count == 2)
                         moved += SquareNarrowWindow(interiorWindowOpening.GlassCenter, interiorWindowOpening.Right, interiorWindowOpening.Up, interiorWindowOpening.Outward, interiorWindowOpening.GlassWidth, interiorWindowOpening.GlassHeight,
                             new[] { frameWorld, glassWorld }, new[] { frameLocal, glassLocal }, new[] { toFrame, toGlass },
-                            new[] { frameTris, null }, new[] { frameUv, null }, (set, index) => set == 1, NARROW_UPPER_GLASS_IN, caps, null);
+                            new[] { frameTris, null }, new[] { frameTextureCoordinate, null }, (set, index) => set == 1, NARROW_UPPER_GLASS_IN, caps, null);
                     else moved += SquareHallWindow(interiorWindowOpening, frameWorld, glassWorld, frameLocal, glassLocal, toFrame, toGlass);
                 }
                 frameMeshFilter.sharedMesh.vertices = frameLocal;
-                frameMeshFilter.sharedMesh.uv = frameUv;
+                frameMeshFilter.sharedMesh.uv = frameTextureCoordinate;
                 AddMullionCaps(frameMeshFilter, caps, hall[0].Up);
                 frameMeshFilter.sharedMesh.RecalculateBounds();
                 glassMeshFilter.sharedMesh.vertices = glassLocal;
@@ -199,7 +199,7 @@ namespace SeamlessInteriors
         private static int SquareWindowGrid(Vector3 center, Vector3 rightDirection, Vector3 upDirection, Vector3 outwardDirection, float width, float height,
                                             Vector3[][] worlds, Vector3[][] locals, Matrix4x4[] toLocals)
         {
-            float halfW = width * 0.5f + 0.05f, halfH = height * 0.5f + 0.08f;
+            float halfWidth = width * 0.5f + 0.05f, halfHeight = height * 0.5f + 0.08f;
             var pts = new List<HallPoint>();
             for (int set = 0; set < worlds.Length; set++)
             {
@@ -208,14 +208,14 @@ namespace SeamlessInteriors
                 {
                     Vector3 cornerOffset = world[innerIndex] - center;
                     float rightCoordinate = Vector3.Dot(cornerOffset, rightDirection), upCoordinate = Vector3.Dot(cornerOffset, upDirection), outwardCoordinate = Vector3.Dot(cornerOffset, outwardDirection);
-                    if (Mathf.Abs(rightCoordinate) < halfW && Mathf.Abs(upCoordinate) < halfH && outwardCoordinate > -0.09f && outwardCoordinate < 0.035f)
+                    if (Mathf.Abs(rightCoordinate) < halfWidth && Mathf.Abs(upCoordinate) < halfHeight && outwardCoordinate > -0.09f && outwardCoordinate < 0.035f)
                         pts.Add(new HallPoint { Set = set, Index = innerIndex, R = rightCoordinate, U = upCoordinate, O = outwardCoordinate });
                 }
             }
-            float midH = height * 0.5f + 0.04f;
-            System.Func<HallPoint, bool> inLeft = hallPoint => hallPoint.R > -HALL_MULLION_FAR && hallPoint.R < -HALL_MULLION_NEAR && Mathf.Abs(hallPoint.U) < midH;
-            System.Func<HallPoint, bool> inRight = hallPoint => hallPoint.R > HALL_MULLION_NEAR && hallPoint.R < HALL_MULLION_FAR && Mathf.Abs(hallPoint.U) < midH;
-            System.Func<HallPoint, bool> inTransom = hallPoint => hallPoint.U > HALL_TRANSOM_LOW && hallPoint.U < HALL_TRANSOM_HIGH && Mathf.Abs(hallPoint.R) < halfW;
+            float middleHeight = height * 0.5f + 0.04f;
+            System.Func<HallPoint, bool> inLeft = hallPoint => hallPoint.R > -HALL_MULLION_FAR && hallPoint.R < -HALL_MULLION_NEAR && Mathf.Abs(hallPoint.U) < middleHeight;
+            System.Func<HallPoint, bool> inRight = hallPoint => hallPoint.R > HALL_MULLION_NEAR && hallPoint.R < HALL_MULLION_FAR && Mathf.Abs(hallPoint.U) < middleHeight;
+            System.Func<HallPoint, bool> inTransom = hallPoint => hallPoint.U > HALL_TRANSOM_LOW && hallPoint.U < HALL_TRANSOM_HIGH && Mathf.Abs(hallPoint.R) < halfWidth;
 
             Vector2 left = FitCentreLine(pts, inLeft, true), right = FitCentreLine(pts, inRight, true), transom = FitCentreLine(pts, inTransom, false);
             if (float.IsNaN(left.x) || float.IsNaN(right.x) || float.IsNaN(transom.x)) return 0;
@@ -335,7 +335,7 @@ namespace SeamlessInteriors
                                               Vector3[][] worlds, Vector3[][] locals, Matrix4x4[] toLocals, int[][] triangles, Vector2[][] uvs,
                                               System.Func<int, int, bool> isGlass, float upperGlassIn, List<MullionCap> caps, List<MullionPiece> pieces)
         {
-            float halfW = width * 0.5f + 0.05f, halfH = height * 0.5f + 0.1f;
+            float halfWidth = width * 0.5f + 0.05f, halfHeight = height * 0.5f + 0.1f;
             var pts = new List<HallPoint>();
             var at = new Dictionary<int, int>[worlds.Length];
             for (int set = 0; set < worlds.Length; set++)
@@ -346,7 +346,7 @@ namespace SeamlessInteriors
                 {
                     Vector3 cornerOffset = world[innerIndex] - center;
                     float rightCoordinate = Vector3.Dot(cornerOffset, rightDirection), upCoordinate = Vector3.Dot(cornerOffset, upDirection), outwardCoordinate = Vector3.Dot(cornerOffset, outwardDirection);
-                    if (Mathf.Abs(rightCoordinate) < halfW && Mathf.Abs(upCoordinate) < halfH && outwardCoordinate > -0.12f && outwardCoordinate < 0.06f)
+                    if (Mathf.Abs(rightCoordinate) < halfWidth && Mathf.Abs(upCoordinate) < halfHeight && outwardCoordinate > -0.12f && outwardCoordinate < 0.06f)
                     {
                         at[set][innerIndex] = pts.Count;
                         pts.Add(new HallPoint { Set = set, Index = innerIndex, R = rightCoordinate, U = upCoordinate, O = outwardCoordinate });
@@ -411,8 +411,8 @@ namespace SeamlessInteriors
             foreach (var pair in transomSides) if (pair.Key.EndsWith("+")) top = Mathf.Max(top, pair.Value.x / pair.Value.y);
             float transomTop = transomAt + top;
 
-            var newR = new float[pts.Count];
-            var newU = new float[pts.Count];
+            var newRightCoordinates = new float[pts.Count];
+            var newUpCoordinates = new float[pts.Count];
             for (int index = 0; index < pts.Count; index++)
             {
                 var hallPoint = pts[index];
@@ -430,7 +430,7 @@ namespace SeamlessInteriors
                     upCoordinate = transomAt + side.x / side.y;
                 }
                 if (tall.Contains(index) && hallPoint.U > transomAt) upCoordinate = transomTop;
-                newR[index] = rightCoordinate; newU[index] = upCoordinate;
+                newRightCoordinates[index] = rightCoordinate; newUpCoordinates[index] = upCoordinate;
             }
 
             // Each mullion point's partner along its long edge: same depth, same offset from the (leaning) centre line.
@@ -450,7 +450,7 @@ namespace SeamlessInteriors
                         break;
                     }
                 }
-            System.Func<int, Vector2> uvAtTransom = index =>
+            System.Func<int, Vector2> textureCoordinateAtTransom = index =>
             {
                 var hallPoint = pts[index];
                 var textureCoordinates = uvs[hallPoint.Set];
@@ -472,8 +472,8 @@ namespace SeamlessInteriors
                     var hallPoint = pts[index];
                     bool up = hallPoint.U > transomAt;
                     int innerIndex;
-                    piece.World.Add(center + rightDirection * newR[index] + upDirection * (up ? hallPoint.U : transomTop) + outwardDirection * hallPoint.O);
-                    piece.Uv.Add(up ? uvs[hallPoint.Set][hallPoint.Index] : (partner.TryGetValue(index, out innerIndex) ? uvAtTransom(innerIndex) : uvs[hallPoint.Set][hallPoint.Index]));
+                    piece.World.Add(center + rightDirection * newRightCoordinates[index] + upDirection * (up ? hallPoint.U : transomTop) + outwardDirection * hallPoint.O);
+                    piece.Uv.Add(up ? uvs[hallPoint.Set][hallPoint.Index] : (partner.TryGetValue(index, out innerIndex) ? textureCoordinateAtTransom(innerIndex) : uvs[hallPoint.Set][hallPoint.Index]));
                 }
                 pieces.Add(piece);
             }
@@ -481,16 +481,16 @@ namespace SeamlessInteriors
             // The shortened faces keep their texture's scale: each top point's mapping is taken back along its edge.
             var cap = new MullionCap();
             var capKeys = new HashSet<string>();
-            var newUv = new Dictionary<int, Vector2>();
-            foreach (int index in tall) if (pts[index].U > transomAt) newUv[index] = uvAtTransom(index);
-            foreach (var pair in newUv) { var hallPoint = pts[pair.Key]; if (uvs[hallPoint.Set] != null) uvs[hallPoint.Set][hallPoint.Index] = pair.Value; }
+            var newTextureCoordinate = new Dictionary<int, Vector2>();
+            foreach (int index in tall) if (pts[index].U > transomAt) newTextureCoordinate[index] = textureCoordinateAtTransom(index);
+            foreach (var pair in newTextureCoordinate) { var hallPoint = pts[pair.Key]; if (uvs[hallPoint.Set] != null) uvs[hallPoint.Set][hallPoint.Index] = pair.Value; }
             for (int deepIndex = 0; deepIndex < tallTris.Count; deepIndex++)
             {
                 int index = tallTris[deepIndex];
                 var hallPoint = pts[index];
                 if (hallPoint.U <= transomAt) continue;
-                string key = Mathf.RoundToInt(newR[index] * 1000f) + "|" + Mathf.RoundToInt(hallPoint.O * 1000f);
-                if (capKeys.Add(key)) { cap.World.Add(center + rightDirection * newR[index] + upDirection * transomTop + outwardDirection * hallPoint.O); if (cap.Vertex < 0) cap.Vertex = hallPoint.Index; }
+                string key = Mathf.RoundToInt(newRightCoordinates[index] * 1000f) + "|" + Mathf.RoundToInt(hallPoint.O * 1000f);
+                if (capKeys.Add(key)) { cap.World.Add(center + rightDirection * newRightCoordinates[index] + upDirection * transomTop + outwardDirection * hallPoint.O); if (cap.Vertex < 0) cap.Vertex = hallPoint.Index; }
             }
             if (cap.World.Count >= 3) caps.Add(cap);
 
@@ -498,8 +498,8 @@ namespace SeamlessInteriors
             for (int index = 0; index < pts.Count; index++)
             {
                 var hallPoint = pts[index];
-                if (newR[index] == hallPoint.R && newU[index] == hallPoint.U) continue;
-                locals[hallPoint.Set][hallPoint.Index] = toLocals[hallPoint.Set].MultiplyPoint3x4(center + rightDirection * newR[index] + upDirection * newU[index] + outwardDirection * hallPoint.O);
+                if (newRightCoordinates[index] == hallPoint.R && newUpCoordinates[index] == hallPoint.U) continue;
+                locals[hallPoint.Set][hallPoint.Index] = toLocals[hallPoint.Set].MultiplyPoint3x4(center + rightDirection * newRightCoordinates[index] + upDirection * newUpCoordinates[index] + outwardDirection * hallPoint.O);
                 moved++;
             }
             return moved;
@@ -539,15 +539,15 @@ namespace SeamlessInteriors
                 }
                 var mesh = new Mesh { name = "SI_MullionCap" };
                 mesh.vertices = vertices;
-                var capUv = new Vector2[vertices.Length];
-                var capUv2 = new Vector2[vertices.Length];
+                var capTextureCoordinate = new Vector2[vertices.Length];
+                var capTextureCoordinate2 = new Vector2[vertices.Length];
                 for (int innerIndex = 0; innerIndex < vertices.Length; innerIndex++)
                 {
-                    if (cap.Vertex >= 0 && cap.Vertex < textureCoordinates.Length) capUv[innerIndex] = textureCoordinates[cap.Vertex];
-                    if (cap.Vertex >= 0 && cap.Vertex < secondTextureCoordinates.Length) capUv2[innerIndex] = secondTextureCoordinates[cap.Vertex];
+                    if (cap.Vertex >= 0 && cap.Vertex < textureCoordinates.Length) capTextureCoordinate[innerIndex] = textureCoordinates[cap.Vertex];
+                    if (cap.Vertex >= 0 && cap.Vertex < secondTextureCoordinates.Length) capTextureCoordinate2[innerIndex] = secondTextureCoordinates[cap.Vertex];
                 }
-                mesh.uv = capUv;
-                if (secondTextureCoordinates.Length > 0) mesh.uv2 = capUv2;
+                mesh.uv = capTextureCoordinate;
+                if (secondTextureCoordinates.Length > 0) mesh.uv2 = capTextureCoordinate2;
                 mesh.triangles = triangle.ToArray();
                 mesh.RecalculateNormals();
                 mesh.RecalculateBounds();
@@ -613,7 +613,7 @@ namespace SeamlessInteriors
             var world = WorldVerts(glassMeshFilter);
             var triangles = SharedGlassBaseTriangles(mesh);
             Vector3 glassCenter = opening.GlassCenter, rightDirection = opening.Right, upDirection = opening.Up, outwardDirection = opening.Outward;
-            float halfW = opening.GlassWidth * 0.5f + 0.05f, halfH = opening.GlassHeight * 0.5f + 0.05f;
+            float halfWidth = opening.GlassWidth * 0.5f + 0.05f, halfHeight = opening.GlassHeight * 0.5f + 0.05f;
             var rectangles = new List<Vector4>();
             for (int triangleStart = 0; triangleStart + 2 < triangles.Length; triangleStart += 3)
             {
@@ -623,7 +623,7 @@ namespace SeamlessInteriors
                 {
                     Vector3 cornerOffset = world[triangles[triangleStart + deepIndex]] - glassCenter;
                     float rightCoordinate = Vector3.Dot(cornerOffset, rightDirection), upCoordinate = Vector3.Dot(cornerOffset, upDirection);
-                    if (Mathf.Abs(Vector3.Dot(cornerOffset, outwardDirection)) > 0.03f || Mathf.Abs(rightCoordinate) > halfW || Mathf.Abs(upCoordinate) > halfH) { own = false; break; }
+                    if (Mathf.Abs(Vector3.Dot(cornerOffset, outwardDirection)) > 0.03f || Mathf.Abs(rightCoordinate) > halfWidth || Mathf.Abs(upCoordinate) > halfHeight) { own = false; break; }
                     minimumRight = Mathf.Min(minimumRight, rightCoordinate); maximumRight = Mathf.Max(maximumRight, rightCoordinate); minimumUp = Mathf.Min(minimumUp, upCoordinate); maximumUp = Mathf.Max(maximumUp, upCoordinate);
                 }
                 if (!own) continue;
@@ -811,17 +811,17 @@ namespace SeamlessInteriors
         {
             var frame = new FrameFaces(frameMeshFilter, origin, firstAxis, secondAxis, outwardDirection);
             int triangle;
-            Vector2 baseTextureCoordinate = Vector2.zero, perB = Vector2.zero, perA = Vector2.zero;
+            Vector2 baseTextureCoordinate = Vector2.zero, perSecondAxis = Vector2.zero, perFirstAxis = Vector2.zero;
             // Taken from one face: where the sample's step across reached the next face, the texture jumped and
             // streaked the bars (radar station, owner 2026-10-19). The point moves along until it holds.
             foreach (float shift in new[] { 0f, -0.02f, 0.02f, -0.04f, 0.04f, -0.06f, 0.06f })
             {
                 int centerTriangle, alongTriangle, acrossTriangle;
                 Vector2 baseSample = frame.UvAt(new Vector2(firstAxisStart + shift, secondAxisStart), Vector2.zero, out centerTriangle);
-                Vector2 alongB = (frame.UvAt(new Vector2(firstAxisStart + shift, secondAxisStart + 0.3f), baseSample, out alongTriangle) - baseSample) / 0.3f;
-                Vector2 acrossA = (frame.UvAt(new Vector2(firstAxisStart + shift + 0.03f, secondAxisStart), baseSample, out acrossTriangle) - baseSample) / 0.03f;
-                bool sane = centerTriangle >= 0 && alongTriangle >= 0 && acrossTriangle >= 0 && acrossA.magnitude < 5f * Mathf.Max(alongB.magnitude, 0.1f);
-                if (shift == 0f || sane) { baseTextureCoordinate = baseSample; perB = alongB; perA = acrossA; }
+                Vector2 alongSecondAxis = (frame.UvAt(new Vector2(firstAxisStart + shift, secondAxisStart + 0.3f), baseSample, out alongTriangle) - baseSample) / 0.3f;
+                Vector2 acrossFirstAxis = (frame.UvAt(new Vector2(firstAxisStart + shift + 0.03f, secondAxisStart), baseSample, out acrossTriangle) - baseSample) / 0.03f;
+                bool sane = centerTriangle >= 0 && alongTriangle >= 0 && acrossTriangle >= 0 && acrossFirstAxis.magnitude < 5f * Mathf.Max(alongSecondAxis.magnitude, 0.1f);
+                if (shift == 0f || sane) { baseTextureCoordinate = baseSample; perSecondAxis = alongSecondAxis; perFirstAxis = acrossFirstAxis; }
                 if (sane) break;
             }
             var local = sashMesh.vertices;
@@ -830,45 +830,45 @@ namespace SeamlessInteriors
             var textureCoordinates = new Vector2[local.Length];
             // Continuous: each piece starts where the one before it ended, wrapped within the mullion's clear lower part, and
             // whole: a wrap inside a piece stretched it (garage, owner 2026-10-19).
-            float allA = float.MaxValue, allB = float.MaxValue;
-            for (int index = 0; index < world.Length; index++) { allA = Mathf.Min(allA, Vector3.Dot(world[index], firstAxis)); allB = Mathf.Min(allB, Vector3.Dot(world[index], secondAxis)); }
+            float lowestFirst = float.MaxValue, lowestSecond = float.MaxValue;
+            for (int index = 0; index < world.Length; index++) { lowestFirst = Mathf.Min(lowestFirst, Vector3.Dot(world[index], firstAxis)); lowestSecond = Mathf.Min(lowestSecond, Vector3.Dot(world[index], secondAxis)); }
             // 24 points a box, 4 a face; a box runs along whichever of A and B it is longer in.
             for (int bar = 0; bar * 24 < local.Length; bar++)
             {
-                float a0Min = float.MaxValue, a0Max = float.MinValue, b0Min = float.MaxValue, b0Max = float.MinValue;
+                float firstGroupMinimum = float.MaxValue, firstGroupMaximum = float.MinValue, secondGroupMinimum = float.MaxValue, secondGroupMaximum = float.MinValue;
                 for (int innerIndex = bar * 24; innerIndex < bar * 24 + 24; innerIndex++)
                 {
                     float firstAxisValue = Vector3.Dot(world[innerIndex], firstAxis), secondAxisValue = Vector3.Dot(world[innerIndex], secondAxis);
-                    a0Min = Mathf.Min(a0Min, firstAxisValue); a0Max = Mathf.Max(a0Max, firstAxisValue); b0Min = Mathf.Min(b0Min, secondAxisValue); b0Max = Mathf.Max(b0Max, secondAxisValue);
+                    firstGroupMinimum = Mathf.Min(firstGroupMinimum, firstAxisValue); firstGroupMaximum = Mathf.Max(firstGroupMaximum, firstAxisValue); secondGroupMinimum = Mathf.Min(secondGroupMinimum, secondAxisValue); secondGroupMaximum = Mathf.Max(secondGroupMaximum, secondAxisValue);
                 }
-                bool alongA = a0Max - a0Min > b0Max - b0Min;
+                bool alongA = firstGroupMaximum - firstGroupMinimum > secondGroupMaximum - secondGroupMinimum;
                 Vector3 along = alongA ? firstAxis : secondAxis, cross = alongA ? secondAxis : firstAxis;
-                float lowerBound = alongA ? a0Min : b0Min;
+                float lowerBound = alongA ? firstGroupMinimum : secondGroupMinimum;
                 if (span > 0f)
                 {
-                    float pieceLength = alongA ? a0Max - a0Min : b0Max - b0Min;
-                    float start = (lowerBound - (alongA ? allA : allB)) % span;
+                    float pieceLength = alongA ? firstGroupMaximum - firstGroupMinimum : secondGroupMaximum - secondGroupMinimum;
+                    float start = (lowerBound - (alongA ? lowestFirst : lowestSecond)) % span;
                     if (start + pieceLength > span) start = Mathf.Max(span - pieceLength, 0f);
                     lowerBound -= start;
                 }
                 for (int faceIndex = 0; faceIndex < 6; faceIndex++)
                 {
                     int faceStart = bar * 24 + faceIndex * 4;
-                    float aMin = float.MaxValue, aMax = float.MinValue, cMin = float.MaxValue, cMax = float.MinValue, oMin = float.MaxValue;
+                    float firstMinimum = float.MaxValue, firstMaximum = float.MinValue, thirdMinimum = float.MaxValue, thirdMaximum = float.MinValue, depthMinimum = float.MaxValue;
                     for (int cornerIndex = 0; cornerIndex < 4; cornerIndex++)
                     {
                         float alongValue = Vector3.Dot(world[faceStart + cornerIndex], along), crossValue = Vector3.Dot(world[faceStart + cornerIndex], cross);
-                        aMin = Mathf.Min(aMin, alongValue); aMax = Mathf.Max(aMax, alongValue); cMin = Mathf.Min(cMin, crossValue); cMax = Mathf.Max(cMax, crossValue);
-                        oMin = Mathf.Min(oMin, Vector3.Dot(world[faceStart + cornerIndex], outwardDirection));
+                        firstMinimum = Mathf.Min(firstMinimum, alongValue); firstMaximum = Mathf.Max(firstMaximum, alongValue); thirdMinimum = Mathf.Min(thirdMinimum, crossValue); thirdMaximum = Mathf.Max(thirdMaximum, crossValue);
+                        depthMinimum = Mathf.Min(depthMinimum, Vector3.Dot(world[faceStart + cornerIndex], outwardDirection));
                     }
-                    bool alongVaries = aMax - aMin > 0.001f, crossVaries = cMax - cMin > 0.001f;
+                    bool alongVaries = firstMaximum - firstMinimum > 0.001f, crossVaries = thirdMaximum - thirdMinimum > 0.001f;
                     for (int cornerIndex = 0; cornerIndex < 4; cornerIndex++)
                     {
                         Vector3 corner = world[faceStart + cornerIndex];
                         float alongDistance, crossDistance;
-                        if (alongVaries) { alongDistance = Vector3.Dot(corner, along) - lowerBound; crossDistance = crossVaries ? Vector3.Dot(corner, cross) - cMin : Vector3.Dot(corner, outwardDirection) - oMin; }
-                        else { alongDistance = Vector3.Dot(corner, cross) - cMin; crossDistance = Vector3.Dot(corner, outwardDirection) - oMin; }
-                        textureCoordinates[faceStart + cornerIndex] = baseTextureCoordinate + perB * alongDistance + perA * crossDistance;
+                        if (alongVaries) { alongDistance = Vector3.Dot(corner, along) - lowerBound; crossDistance = crossVaries ? Vector3.Dot(corner, cross) - thirdMinimum : Vector3.Dot(corner, outwardDirection) - depthMinimum; }
+                        else { alongDistance = Vector3.Dot(corner, cross) - thirdMinimum; crossDistance = Vector3.Dot(corner, outwardDirection) - depthMinimum; }
+                        textureCoordinates[faceStart + cornerIndex] = baseTextureCoordinate + perSecondAxis * alongDistance + perFirstAxis * crossDistance;
                     }
                 }
             }
@@ -1023,29 +1023,29 @@ namespace SeamlessInteriors
             var rightCoordinates = new float[4];
             float depth = 0f;
             for (int index = 0; index < 4; index++) { Vector3 cornerOffset = transform.TransformPoint(vertices[index]) - origin; upCoordinates[index] = Vector3.Dot(cornerOffset, upDirection); rightCoordinates[index] = Vector3.Dot(cornerOffset, rightDirection); depth += Vector3.Dot(cornerOffset, outwardDirection) * 0.25f; }
-            float aMin = Mathf.Min(Mathf.Min(upCoordinates[0], upCoordinates[1]), Mathf.Min(upCoordinates[2], upCoordinates[3])), aMax = Mathf.Max(Mathf.Max(upCoordinates[0], upCoordinates[1]), Mathf.Max(upCoordinates[2], upCoordinates[3]));
-            float bMin = Mathf.Min(Mathf.Min(rightCoordinates[0], rightCoordinates[1]), Mathf.Min(rightCoordinates[2], rightCoordinates[3])), bMax = Mathf.Max(Mathf.Max(rightCoordinates[0], rightCoordinates[1]), Mathf.Max(rightCoordinates[2], rightCoordinates[3]));
-            if (aMax - aMin < 0.05f || bMax - bMin < 0.05f) return;
+            float firstMinimum = Mathf.Min(Mathf.Min(upCoordinates[0], upCoordinates[1]), Mathf.Min(upCoordinates[2], upCoordinates[3])), firstMaximum = Mathf.Max(Mathf.Max(upCoordinates[0], upCoordinates[1]), Mathf.Max(upCoordinates[2], upCoordinates[3]));
+            float secondMinimum = Mathf.Min(Mathf.Min(rightCoordinates[0], rightCoordinates[1]), Mathf.Min(rightCoordinates[2], rightCoordinates[3])), secondMaximum = Mathf.Max(Mathf.Max(rightCoordinates[0], rightCoordinates[1]), Mathf.Max(rightCoordinates[2], rightCoordinates[3]));
+            if (firstMaximum - firstMinimum < 0.05f || secondMaximum - secondMinimum < 0.05f) return;
 
             var moving = new List<KeyValuePair<WindowSash, Vector4>>();
             foreach (var windowSash in new[] { hopper, casement })
                 if (windowSash != null && windowSash.HingedPanes != null) foreach (var pane in windowSash.HingedPanes) moving.Add(new KeyValuePair<WindowSash, Vector4>(windowSash, pane));
             // The cells between every pane edge; each is fixed or one sash's.
-            var aCuts = new List<float> { aMin, aMax };
-            var bCuts = new List<float> { bMin, bMax };
+            var firstCuts = new List<float> { firstMinimum, firstMaximum };
+            var secondCuts = new List<float> { secondMinimum, secondMaximum };
             foreach (var pair in moving)
             {
-                aCuts.Add(Mathf.Clamp(pair.Value.z, aMin, aMax)); aCuts.Add(Mathf.Clamp(pair.Value.w, aMin, aMax));
-                bCuts.Add(Mathf.Clamp(pair.Value.x, bMin, bMax)); bCuts.Add(Mathf.Clamp(pair.Value.y, bMin, bMax));
+                firstCuts.Add(Mathf.Clamp(pair.Value.z, firstMinimum, firstMaximum)); firstCuts.Add(Mathf.Clamp(pair.Value.w, firstMinimum, firstMaximum));
+                secondCuts.Add(Mathf.Clamp(pair.Value.x, secondMinimum, secondMaximum)); secondCuts.Add(Mathf.Clamp(pair.Value.y, secondMinimum, secondMaximum));
             }
-            aCuts.Sort(); bCuts.Sort();
+            firstCuts.Sort(); secondCuts.Sort();
             var fixedPart = new FrostCells();
             var parts = new Dictionary<WindowSash, FrostCells>();
             var ownTris = meshFilter.sharedMesh.triangles;
-            for (int index = 0; index + 1 < aCuts.Count; index++)
-                for (int innerIndex = 0; innerIndex + 1 < bCuts.Count; innerIndex++)
+            for (int index = 0; index + 1 < firstCuts.Count; index++)
+                for (int innerIndex = 0; innerIndex + 1 < secondCuts.Count; innerIndex++)
                 {
-                    float upStart = aCuts[index], upEnd = aCuts[index + 1], rightStart = bCuts[innerIndex], rightEnd = bCuts[innerIndex + 1];
+                    float upStart = firstCuts[index], upEnd = firstCuts[index + 1], rightStart = secondCuts[innerIndex], rightEnd = secondCuts[innerIndex + 1];
                     if (upEnd - upStart < 0.001f || rightEnd - rightStart < 0.001f) continue;
                     float upMiddle = (upStart + upEnd) * 0.5f, rightMiddle = (rightStart + rightEnd) * 0.5f;
                     WindowSash owner = null;
@@ -1056,9 +1056,9 @@ namespace SeamlessInteriors
                     int first = cells.Points.Count;
                     for (int deepIndex = 0; deepIndex < 4; deepIndex++)
                     {
-                        float upSnapped = upCoordinates[deepIndex] - aMin < aMax - upCoordinates[deepIndex] ? upStart : upEnd, rightSnapped = rightCoordinates[deepIndex] - bMin < bMax - rightCoordinates[deepIndex] ? rightStart : rightEnd;
+                        float upSnapped = upCoordinates[deepIndex] - firstMinimum < firstMaximum - upCoordinates[deepIndex] ? upStart : upEnd, rightSnapped = rightCoordinates[deepIndex] - secondMinimum < secondMaximum - rightCoordinates[deepIndex] ? rightStart : rightEnd;
                         cells.Points.Add(new Vector3(upSnapped, rightSnapped, 0f));
-                        cells.Uvs.Add(QuadUv(upCoordinates, rightCoordinates, baseTextureCoordinates, aMin, aMax, bMin, bMax, upSnapped, rightSnapped));
+                        cells.Uvs.Add(QuadUv(upCoordinates, rightCoordinates, baseTextureCoordinates, firstMinimum, firstMaximum, secondMinimum, secondMaximum, upSnapped, rightSnapped));
                     }
                     foreach (int deepIndex in ownTris) cells.Tris.Add(first + deepIndex);
                 }
@@ -1172,9 +1172,9 @@ namespace SeamlessInteriors
             var upCoordinates = new float[4];
             var rightCoordinates = new float[4];
             for (int index = 0; index < 4; index++) { Vector3 cornerOffset = transform.TransformPoint(vertices[index]) - layer.Center; upCoordinates[index] = Vector3.Dot(cornerOffset, layer.Up); rightCoordinates[index] = Vector3.Dot(cornerOffset, layer.Right); }
-            float aMin = Mathf.Min(Mathf.Min(upCoordinates[0], upCoordinates[1]), Mathf.Min(upCoordinates[2], upCoordinates[3])), aMax = Mathf.Max(Mathf.Max(upCoordinates[0], upCoordinates[1]), Mathf.Max(upCoordinates[2], upCoordinates[3]));
-            float bMin = Mathf.Min(Mathf.Min(rightCoordinates[0], rightCoordinates[1]), Mathf.Min(rightCoordinates[2], rightCoordinates[3])), bMax = Mathf.Max(Mathf.Max(rightCoordinates[0], rightCoordinates[1]), Mathf.Max(rightCoordinates[2], rightCoordinates[3]));
-            if (aMax - aMin < 0.05f || bMax - bMin < 0.05f) return;
+            float firstMinimum = Mathf.Min(Mathf.Min(upCoordinates[0], upCoordinates[1]), Mathf.Min(upCoordinates[2], upCoordinates[3])), firstMaximum = Mathf.Max(Mathf.Max(upCoordinates[0], upCoordinates[1]), Mathf.Max(upCoordinates[2], upCoordinates[3]));
+            float secondMinimum = Mathf.Min(Mathf.Min(rightCoordinates[0], rightCoordinates[1]), Mathf.Min(rightCoordinates[2], rightCoordinates[3])), secondMaximum = Mathf.Max(Mathf.Max(rightCoordinates[0], rightCoordinates[1]), Mathf.Max(rightCoordinates[2], rightCoordinates[3]));
+            if (firstMaximum - firstMinimum < 0.05f || secondMaximum - secondMinimum < 0.05f) return;
 
             held.HallCovers = new List<GameObject>();
             held.HallCoverMeshes = new List<Mesh>();
@@ -1194,9 +1194,9 @@ namespace SeamlessInteriors
                     int first = cells.Points.Count;
                     for (int deepIndex = 0; deepIndex < 4; deepIndex++)
                     {
-                        bool low = upCoordinates[deepIndex] - aMin < aMax - upCoordinates[deepIndex], left = rightCoordinates[deepIndex] - bMin < bMax - rightCoordinates[deepIndex];
+                        bool low = upCoordinates[deepIndex] - firstMinimum < firstMaximum - upCoordinates[deepIndex], left = rightCoordinates[deepIndex] - secondMinimum < secondMaximum - rightCoordinates[deepIndex];
                         cells.Points.Add(new Vector3(low ? pane.z : pane.w, left ? pane.x : pane.y, 0f));
-                        cells.Uvs.Add(QuadUv(upCoordinates, rightCoordinates, baseTextureCoordinates, aMin, aMax, bMin, bMax, low ? match[2] : match[3], left ? match[0] : match[1]));
+                        cells.Uvs.Add(QuadUv(upCoordinates, rightCoordinates, baseTextureCoordinates, firstMinimum, firstMaximum, secondMinimum, secondMaximum, low ? match[2] : match[3], left ? match[0] : match[1]));
                     }
                     foreach (int deepIndex in quadTris) cells.Tris.Add(first + deepIndex);
                 }
@@ -1274,23 +1274,23 @@ namespace SeamlessInteriors
             var depth = new float[4];
             Vector3 outwardDirection = Vector3.Cross(rightDirection, upDirection).normalized;
             for (int index = 0; index < 4; index++) { Vector3 cornerOffset = transform.TransformPoint(vertices[index]) - origin; upCoordinates[index] = Vector3.Dot(cornerOffset, upDirection); rightCoordinates[index] = Vector3.Dot(cornerOffset, rightDirection); depth[index] = Vector3.Dot(cornerOffset, outwardDirection); }
-            float aMin = Mathf.Min(Mathf.Min(upCoordinates[0], upCoordinates[1]), Mathf.Min(upCoordinates[2], upCoordinates[3])), aMax = Mathf.Max(Mathf.Max(upCoordinates[0], upCoordinates[1]), Mathf.Max(upCoordinates[2], upCoordinates[3]));
-            float bMin = Mathf.Min(Mathf.Min(rightCoordinates[0], rightCoordinates[1]), Mathf.Min(rightCoordinates[2], rightCoordinates[3])), bMax = Mathf.Max(Mathf.Max(rightCoordinates[0], rightCoordinates[1]), Mathf.Max(rightCoordinates[2], rightCoordinates[3]));
+            float firstMinimum = Mathf.Min(Mathf.Min(upCoordinates[0], upCoordinates[1]), Mathf.Min(upCoordinates[2], upCoordinates[3])), firstMaximum = Mathf.Max(Mathf.Max(upCoordinates[0], upCoordinates[1]), Mathf.Max(upCoordinates[2], upCoordinates[3]));
+            float secondMinimum = Mathf.Min(Mathf.Min(rightCoordinates[0], rightCoordinates[1]), Mathf.Min(rightCoordinates[2], rightCoordinates[3])), secondMaximum = Mathf.Max(Mathf.Max(rightCoordinates[0], rightCoordinates[1]), Mathf.Max(rightCoordinates[2], rightCoordinates[3]));
             float plane = (depth[0] + depth[1] + depth[2] + depth[3]) * 0.25f;
-            var aCuts = new List<float> { aMin, aMax };
-            var bCuts = new List<float> { bMin, bMax };
+            var firstCuts = new List<float> { firstMinimum, firstMaximum };
+            var secondCuts = new List<float> { secondMinimum, secondMaximum };
             foreach (var openArea in open)
             {
-                aCuts.Add(Mathf.Clamp(openArea.z, aMin, aMax)); aCuts.Add(Mathf.Clamp(openArea.w, aMin, aMax));
-                bCuts.Add(Mathf.Clamp(openArea.x, bMin, bMax)); bCuts.Add(Mathf.Clamp(openArea.y, bMin, bMax));
+                firstCuts.Add(Mathf.Clamp(openArea.z, firstMinimum, firstMaximum)); firstCuts.Add(Mathf.Clamp(openArea.w, firstMinimum, firstMaximum));
+                secondCuts.Add(Mathf.Clamp(openArea.x, secondMinimum, secondMaximum)); secondCuts.Add(Mathf.Clamp(openArea.y, secondMinimum, secondMaximum));
             }
-            aCuts.Sort(); bCuts.Sort();
+            firstCuts.Sort(); secondCuts.Sort();
             var kept = new FrostCells();
             var ownTris = meshFilter.sharedMesh.triangles;
-            for (int index = 0; index + 1 < aCuts.Count; index++)
-                for (int innerIndex = 0; innerIndex + 1 < bCuts.Count; innerIndex++)
+            for (int index = 0; index + 1 < firstCuts.Count; index++)
+                for (int innerIndex = 0; innerIndex + 1 < secondCuts.Count; innerIndex++)
                 {
-                    float upStart = aCuts[index], upEnd = aCuts[index + 1], rightStart = bCuts[innerIndex], rightEnd = bCuts[innerIndex + 1];
+                    float upStart = firstCuts[index], upEnd = firstCuts[index + 1], rightStart = secondCuts[innerIndex], rightEnd = secondCuts[innerIndex + 1];
                     if (upEnd - upStart < 0.001f || rightEnd - rightStart < 0.001f) continue;
                     float upMiddle = (upStart + upEnd) * 0.5f, rightMiddle = (rightStart + rightEnd) * 0.5f;
                     bool gone = false;
@@ -1299,9 +1299,9 @@ namespace SeamlessInteriors
                     int first = kept.Points.Count;
                     for (int deepIndex = 0; deepIndex < 4; deepIndex++)
                     {
-                        float upSnapped = upCoordinates[deepIndex] - aMin < aMax - upCoordinates[deepIndex] ? upStart : upEnd, rightSnapped = rightCoordinates[deepIndex] - bMin < bMax - rightCoordinates[deepIndex] ? rightStart : rightEnd;
+                        float upSnapped = upCoordinates[deepIndex] - firstMinimum < firstMaximum - upCoordinates[deepIndex] ? upStart : upEnd, rightSnapped = rightCoordinates[deepIndex] - secondMinimum < secondMaximum - rightCoordinates[deepIndex] ? rightStart : rightEnd;
                         kept.Points.Add(new Vector3(upSnapped, rightSnapped, 0f));
-                        kept.Uvs.Add(QuadUv(upCoordinates, rightCoordinates, baseTextureCoordinates, aMin, aMax, bMin, bMax, upSnapped, rightSnapped));
+                        kept.Uvs.Add(QuadUv(upCoordinates, rightCoordinates, baseTextureCoordinates, firstMinimum, firstMaximum, secondMinimum, secondMaximum, upSnapped, rightSnapped));
                     }
                     foreach (int deepIndex in ownTris) kept.Tris.Add(first + deepIndex);
                 }

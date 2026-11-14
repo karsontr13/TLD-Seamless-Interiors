@@ -439,14 +439,14 @@ namespace SeamlessInteriors
         private static Quaternion FacingIntoRoom(SeamlessInteriorInstance instance, Vector3 spawnPos, Quaternion asWas)
         {
             if (instance == null || instance.MasterInterior == null) return asWas;
-            Vector3 best = Vector3.zero; float bestSqr = ENTRY_FACING_DOOR_REACH * ENTRY_FACING_DOOR_REACH;
+            Vector3 best = Vector3.zero; float bestSquaredDistance = ENTRY_FACING_DOOR_REACH * ENTRY_FACING_DOOR_REACH;
             foreach (var door in instance.MasterInterior.GetComponentsInChildren<LoadScene>(true))
             {
                 if (door == null) continue;
                 Vector3 away = spawnPos - door.transform.position;
                 away.y = 0f;
-                float sqr = away.sqrMagnitude;
-                if (sqr < bestSqr && sqr > 0.01f) { bestSqr = sqr; best = away; }
+                float squaredDistance = away.sqrMagnitude;
+                if (squaredDistance < bestSquaredDistance && squaredDistance > 0.01f) { bestSquaredDistance = squaredDistance; best = away; }
             }
             if (best == Vector3.zero) return asWas;
             return Quaternion.LookRotation(best.normalized, Vector3.up);
@@ -460,7 +460,7 @@ namespace SeamlessInteriors
             if (instance.Config.DoorSpawnPoints != null && instance.Config.DoorSpawnPoints.Count > 0)
             {
                 DoorSpawnPoint closestDoor = null;
-                float minDistance = float.MaxValue;
+                float minimumDistance = float.MaxValue;
 
                 foreach (var dsp in instance.Config.DoorSpawnPoints)
                 {
@@ -469,18 +469,18 @@ namespace SeamlessInteriors
                     // Matching is done on XZ distance only.
                     float distance = Vector2.Distance(new Vector2(clickedDoorPosition.x, clickedDoorPosition.z), new Vector2(dsp.DoorTransformPosition.x, dsp.DoorTransformPosition.z));
 
-                    if (distance < minDistance)
+                    if (distance < minimumDistance)
                     {
-                        minDistance = distance;
+                        minimumDistance = distance;
                         closestDoor = dsp;
                     }
                 }
 
                 // A wide 15m tolerance: it will certainly find the nearest door.
-                if (closestDoor != null && minDistance < 15.0f)
+                if (closestDoor != null && minimumDistance < 15.0f)
                 {
                     if (SeamlessInteriorsMod.s_DebugBounds)
-                        ModLogger.Info($"[DEBUG-DOOR] ENTRY OK - clicked object: {door.gameObject.name}, matched door: {closestDoor.DoorName}, distance: {minDistance}");
+                        ModLogger.Info($"[DEBUG-DOOR] ENTRY OK - clicked object: {door.gameObject.name}, matched door: {closestDoor.DoorName}, distance: {minimumDistance}");
 
                     // The CONFIG coordinates only are carried to the parked room. They were
                     // authored against a clone standing on its shell, so a parked clone has
@@ -554,7 +554,7 @@ namespace SeamlessInteriors
             if (instance.Config.DoorSpawnPoints != null && instance.Config.DoorSpawnPoints.Count > 0)
             {
                 DoorSpawnPoint closestDoor = null;
-                float minDistance = float.MaxValue;
+                float minimumDistance = float.MaxValue;
 
                 foreach (var dsp in instance.Config.DoorSpawnPoints)
                 {
@@ -566,17 +566,17 @@ namespace SeamlessInteriors
                     Vector3 entryPosition = SeamlessInteriorsMod.ParkedInteriorPoint(instance, dsp.EntryPosition);
                     float distance = Vector2.Distance(new Vector2(clickedDoorPosition.x, clickedDoorPosition.z), new Vector2(entryPosition.x, entryPosition.z));
 
-                    if (distance < minDistance)
+                    if (distance < minimumDistance)
                     {
-                        minDistance = distance;
+                        minimumDistance = distance;
                         closestDoor = dsp;
                     }
                 }
 
-                if (closestDoor != null && minDistance < 15.0f)
+                if (closestDoor != null && minimumDistance < 15.0f)
                 {
                     if (SeamlessInteriorsMod.s_DebugBounds)
-                        ModLogger.Info($"[DEBUG-DOOR] EXIT OK - clicked object: {door.gameObject.name}, matched door: {closestDoor.DoorName}, distance: {minDistance}");
+                        ModLogger.Info($"[DEBUG-DOOR] EXIT OK - clicked object: {door.gameObject.name}, matched door: {closestDoor.DoorName}, distance: {minimumDistance}");
 
                     return closestDoor.ExitPosition;
                 }
@@ -696,12 +696,12 @@ namespace SeamlessInteriors
 
         private static string NearestRegionExitPoint(SeamlessInteriorInstance instance, Vector3 near)
         {
-            string best = null; float bestD = float.MaxValue;
+            string best = null; float bestDistance = float.MaxValue;
             foreach (var loadScene in instance.MasterInterior.GetComponentsInChildren<LoadScene>(true))
             {
                 if (loadScene == null || !LeadsToARegion(loadScene.m_SceneToLoad) || string.IsNullOrEmpty(loadScene.m_ExitPointName)) continue;
                 float distanceToDoor = Vector3.Distance(loadScene.transform.position, near);
-                if (distanceToDoor < bestD) { bestD = distanceToDoor; best = loadScene.m_ExitPointName; }
+                if (distanceToDoor < bestDistance) { bestDistance = distanceToDoor; best = loadScene.m_ExitPointName; }
             }
             return best;
         }
@@ -775,9 +775,9 @@ namespace SeamlessInteriors
         internal static Vector3 SnapToGround(Vector3 pos)
         {
             Vector3 rayOrigin = pos + Vector3.up * 0.5f;
-            float maxDrop = 2.5f;
+            float maximumDrop = 2.5f;
 
-            RaycastHit[] hits = Physics.RaycastAll(rayOrigin, Vector3.down, maxDrop + 0.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            RaycastHit[] hits = Physics.RaycastAll(rayOrigin, Vector3.down, maximumDrop + 0.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
 
             RaycastHit? bestHit = null;
             float bestDistance = float.MaxValue;

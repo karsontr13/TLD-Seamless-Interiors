@@ -392,7 +392,7 @@ namespace SeamlessInteriors
         private static float s_OutsideInCostLongestFrame;
         private static float s_OutsideInCostReportAt;
 
-        private static void ReportOutsideInCost(double tickMs)
+        private static void ReportOutsideInCost(double tickMilliseconds)
         {
             int held = CountOutsideInHeldRooms();
             if (held == 0 && s_OutsideInCostFrames == 0) return;
@@ -400,15 +400,15 @@ namespace SeamlessInteriors
             int cameras = 0;
             for (int slot = 0; slot < s_OutsideInSlotAperture.Count; slot++) if (s_OutsideInSlotAperture[slot] >= 0) cameras++;
 
-            s_OutsideInCostSum += tickMs;
-            if (tickMs > s_OutsideInCostWorst) s_OutsideInCostWorst = tickMs;
+            s_OutsideInCostSum += tickMilliseconds;
+            if (tickMilliseconds > s_OutsideInCostWorst) s_OutsideInCostWorst = tickMilliseconds;
             s_OutsideInCostCameras += cameras;
             s_OutsideInCostFrames++;
 
-            float frameMs = Time.unscaledDeltaTime * 1000f;
-            if (frameMs > 25f) s_OutsideInCostSlowFrames++;
-            if (frameMs > 50f) s_OutsideInCostVerySlowFrames++;
-            if (frameMs > s_OutsideInCostLongestFrame) s_OutsideInCostLongestFrame = frameMs;
+            float frameMilliseconds = Time.unscaledDeltaTime * 1000f;
+            if (frameMilliseconds > 25f) s_OutsideInCostSlowFrames++;
+            if (frameMilliseconds > 50f) s_OutsideInCostVerySlowFrames++;
+            if (frameMilliseconds > s_OutsideInCostLongestFrame) s_OutsideInCostLongestFrame = frameMilliseconds;
             if (s_HydrationPumpRunning) s_OutsideInCostFillFrames++;
 
             if (Time.realtimeSinceStartup < s_OutsideInCostReportAt) return;

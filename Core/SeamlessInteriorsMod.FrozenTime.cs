@@ -58,10 +58,10 @@ namespace SeamlessInteriors
 
             // The exact conversion Fire.Update and CookingPotItem.Update use. With the game
             // paused Time.deltaTime is 0, so a paused game adds nothing.
-            float todSeconds = timeOfDay.GetTODSeconds(Time.deltaTime);
-            if (todSeconds <= 0f) return;
+            float timeOfDaySeconds = timeOfDay.GetTODSeconds(Time.deltaTime);
+            if (timeOfDaySeconds <= 0f) return;
 
-            float todHours = todSeconds / 3600f;
+            float timeOfDayHours = timeOfDaySeconds / 3600f;
 
             foreach (var instance in ActiveInteriors.Values)
             {
@@ -76,7 +76,7 @@ namespace SeamlessInteriors
                 // well would count those hours twice. Only the heat keeps running (see below).
                 if (instance.InteriorPersisted)
                 {
-                    try { AdvanceParkedInteriorHeat(instance, todSeconds); }
+                    try { AdvanceParkedInteriorHeat(instance, timeOfDaySeconds); }
                     catch (System.Exception exception)
                     {
                         instance.ParkedFires.Clear();
@@ -111,7 +111,7 @@ namespace SeamlessInteriors
                     // closed clone: collect what has to be kept running.
                     if (needsRescan) RebuildClosedInteriorTimeCache(instance);
 
-                    AdvanceClosedInterior(instance, todSeconds, todHours);
+                    AdvanceClosedInterior(instance, timeOfDaySeconds, timeOfDayHours);
                 }
                 catch (System.Exception exception)
                 {
@@ -139,7 +139,7 @@ namespace SeamlessInteriors
         // the scene unloads and heats from that. Here nothing unloads, so the same thing is done
         // by keeping the heat source running - for exactly as long as the fire had life left.
         // The fire's own timers stay untouched; the game advances them when the region returns.
-        private static void AdvanceParkedInteriorHeat(SeamlessInteriorInstance instance, float todSeconds)
+        private static void AdvanceParkedInteriorHeat(SeamlessInteriorInstance instance, float timeOfDaySeconds)
         {
             if (!instance.ParkedHeatCacheBuilt) BuildParkedInteriorHeat(instance);
 
@@ -147,7 +147,7 @@ namespace SeamlessInteriors
             for (int index = fires.Count - 1; index >= 0; index--)
             {
                 Il2Cpp.Fire fire = fires[index];
-                float secondsLeft = instance.ParkedFireSecondsLeft[index] - todSeconds;
+                float secondsLeft = instance.ParkedFireSecondsLeft[index] - timeOfDaySeconds;
 
                 if (fire == null || secondsLeft <= 0f)
                 {
@@ -252,7 +252,7 @@ namespace SeamlessInteriors
             }
         }
 
-        private static void AdvanceClosedInterior(SeamlessInteriorInstance instance, float todSeconds, float todHours)
+        private static void AdvanceClosedInterior(SeamlessInteriorInstance instance, float timeOfDaySeconds, float timeOfDayHours)
         {
             // FIRES FIRST. A fire that runs out during this frame has to look burnt out to
             // the pot sitting on it, otherwise the pot gets a free frame of cooking.
@@ -264,7 +264,7 @@ namespace SeamlessInteriors
 
                 if (!IsFireStillAlive(fire))
                 {
-                    AdvanceClosedEmbers(fire, todSeconds);
+                    AdvanceClosedEmbers(fire, timeOfDaySeconds);
                     continue;
                 }
 
@@ -272,9 +272,9 @@ namespace SeamlessInteriors
                 // (Fire.GetWeatherAdjustedElapsedDuration) is deliberately skipped: it
                 // reacts to cold and wind, and a fire inside a building is sheltered from
                 // both, so the unmodified duration is the right answer here.
-                fire.m_ElapsedOnTODSeconds += todSeconds;
-                fire.m_ElapsedOnTODSecondsUnmodified += todSeconds;
-                fire.m_BurningTimeTODHours += todHours;
+                fire.m_ElapsedOnTODSeconds += timeOfDaySeconds;
+                fire.m_ElapsedOnTODSecondsUnmodified += timeOfDaySeconds;
+                fire.m_BurningTimeTODHours += timeOfDayHours;
 
                 // The heat source runs as if the building were open, so mods listening to it keep warming it.
                 // HeatSource.Update only ramps the heat value toward the fire's own maximum.
@@ -293,13 +293,13 @@ namespace SeamlessInteriors
 
                 if (IsPotFireStillAlive(pot))
                 {
-                    pot.m_CookingElapsedHours += todHours;
+                    pot.m_CookingElapsedHours += timeOfDayHours;
 
                     // The two countdowns the interface reads are normally derived from
                     // m_CookingElapsedHours on the next Update, which makes these two lines
                     // a no-op. They are written anyway so the numbers are already right on
                     // the frame the clone re-opens, before that Update has run.
-                    float minutes = todHours * 60f;
+                    float minutes = timeOfDayHours * 60f;
                     pot.m_MinutesUntilCooked = Mathf.Max(0f, pot.m_MinutesUntilCooked - minutes);
                     pot.m_MinutesUntilRuined = Mathf.Max(0f, pot.m_MinutesUntilRuined - minutes);
                 }
@@ -309,17 +309,17 @@ namespace SeamlessInteriors
                     // is cancelled (CookingPotItem.CheckForFireBurntOut). Letting that run
                     // too is what keeps "the fire died while I was away" from turning into
                     // free, indefinitely paused cooking.
-                    pot.m_GracePeriodElapsedHours += todHours;
+                    pot.m_GracePeriodElapsedHours += timeOfDayHours;
                 }
             }
 
-            AdvanceClosedLightSources(instance, todHours);
-            AdvanceClosedEvolveItems(instance, todHours);
+            AdvanceClosedLightSources(instance, timeOfDayHours);
+            AdvanceClosedEvolveItems(instance, timeOfDayHours);
         }
 
         // Only the evolve clock moves; EvolveItem.Update turns the item into its cured
         // form on the first frame after the building opens (same as its Deserialize catch-up).
-        private static void AdvanceClosedEvolveItems(SeamlessInteriorInstance instance, float todHours)
+        private static void AdvanceClosedEvolveItems(SeamlessInteriorInstance instance, float timeOfDayHours)
         {
             var items = instance.ClosedEvolveItems;
             for (int index = items.Count - 1; index >= 0; index--)
@@ -331,7 +331,7 @@ namespace SeamlessInteriors
                 if (evolve.m_TimeSpentEvolvingGameHours >= evolve.m_TimeToEvolveGameDays * 24f) continue;
                 if (!evolve.CanEvolve()) continue;
 
-                evolve.m_TimeSpentEvolvingGameHours += todHours;
+                evolve.m_TimeSpentEvolvingGameHours += timeOfDayHours;
             }
         }
 
@@ -353,9 +353,9 @@ namespace SeamlessInteriors
         // animation and control mode, and runs the ignite / extinguish paths - none of which
         // belongs to a building nobody is in. Whether the torch is spent and the lamp is out is
         // decided by the components themselves on their first Update after the building opens.
-        private static void AdvanceClosedLightSources(SeamlessInteriorInstance instance, float todHours)
+        private static void AdvanceClosedLightSources(SeamlessInteriorInstance instance, float timeOfDayHours)
         {
-            float todMinutes = todHours * 60f;
+            float timeOfDayMinutes = timeOfDayHours * 60f;
 
             var lamps = instance.ClosedLamps;
             for (int index = lamps.Count - 1; index >= 0; index--)
@@ -363,7 +363,7 @@ namespace SeamlessInteriors
                 Il2CppTLD.Gear.KeroseneLampItem lamp = lamps[index];
                 if (lamp == null) { lamps.RemoveAt(index); continue; }
 
-                if (lamp.IsOn()) lamp.ReduceFuel(todHours);
+                if (lamp.IsOn()) lamp.ReduceFuel(timeOfDayHours);
             }
 
             var torches = instance.ClosedTorches;
@@ -377,7 +377,7 @@ namespace SeamlessInteriors
                 if (!torch.IsBurning()) continue;
                 if (torch.m_ElapsedBurnMinutes >= torch.GetModifiedBurnLifetimeMinutes()) continue;
 
-                torch.m_ElapsedBurnMinutes += todMinutes;
+                torch.m_ElapsedBurnMinutes += timeOfDayMinutes;
             }
 
             var flares = instance.ClosedFlares;
@@ -389,7 +389,7 @@ namespace SeamlessInteriors
                 if (!flare.IsBurning()) continue;
                 if (flare.m_ElapsedBurnMinutes >= flare.GetModifiedBurnLifetimeMinutes()) continue;
 
-                flare.m_ElapsedBurnMinutes += todMinutes;
+                flare.m_ElapsedBurnMinutes += timeOfDayMinutes;
             }
         }
 
@@ -406,7 +406,7 @@ namespace SeamlessInteriors
 
         // Fuel gone: the game goes Off once m_EmberTimer reaches the ember duration, while the elapsed
         // clock runs on (measured). Both are counted here, so a fire left for days is out on return.
-        private static void AdvanceClosedEmbers(Il2Cpp.Fire fire, float todSeconds)
+        private static void AdvanceClosedEmbers(Il2Cpp.Fire fire, float timeOfDaySeconds)
         {
             if (fire == null || !fire.IsBurning() || !fire.m_UseEmbers) return;
 
@@ -414,7 +414,7 @@ namespace SeamlessInteriors
             float timer = fire.m_EmberTimer;
             if (timer >= duration) return;
 
-            float step = Mathf.Min(todSeconds, duration - timer);
+            float step = Mathf.Min(timeOfDaySeconds, duration - timer);
             fire.m_EmberTimer = timer + step;
             fire.m_ElapsedOnTODSeconds += step;
             fire.m_ElapsedOnTODSecondsUnmodified += step;

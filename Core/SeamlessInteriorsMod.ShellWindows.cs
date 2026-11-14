@@ -248,29 +248,29 @@ namespace SeamlessInteriors
 
                 Vector3 right = Vector3.Cross(Vector3.up, axis);
                 float plane = Vector3.Dot(center, axis);
-                float uLo = float.MaxValue, uHi = float.MinValue, vLo = float.MaxValue, vHi = float.MinValue;
+                float lowestRight = float.MaxValue, highestRight = float.MinValue, lowestUp = float.MaxValue, highestUp = float.MinValue;
                 for (int cornerIndex = 0; cornerIndex < 3; cornerIndex++)
                 {
                     Vector3 corner = cornerIndex == 0 ? firstCorner : cornerIndex == 1 ? secondCorner : thirdCorner;
                     float rightCoordinate = Vector3.Dot(corner, right);
-                    if (rightCoordinate < uLo) uLo = rightCoordinate; if (rightCoordinate > uHi) uHi = rightCoordinate;
-                    if (corner.y < vLo) vLo = corner.y; if (corner.y > vHi) vHi = corner.y;
+                    if (rightCoordinate < lowestRight) lowestRight = rightCoordinate; if (rightCoordinate > highestRight) highestRight = rightCoordinate;
+                    if (corner.y < lowestUp) lowestUp = corner.y; if (corner.y > highestUp) highestUp = corner.y;
                 }
 
                 ShellWindowCluster hit = null;
                 for (int clusterIndex = 0; clusterIndex < clusters.Count && hit == null; clusterIndex++)
-                    if (ShellWindowTouches(clusters[clusterIndex], axis, plane, uLo, uHi, vLo, vHi)) hit = clusters[clusterIndex];
+                    if (ShellWindowTouches(clusters[clusterIndex], axis, plane, lowestRight, highestRight, lowestUp, highestUp)) hit = clusters[clusterIndex];
 
                 if (hit == null)
                 {
-                    hit = new ShellWindowCluster { Normal = axis, Plane = plane, ULo = uLo, UHi = uHi, VLo = vLo, VHi = vHi };
+                    hit = new ShellWindowCluster { Normal = axis, Plane = plane, ULo = lowestRight, UHi = highestRight, VLo = lowestUp, VHi = highestUp };
                     clusters.Add(hit);
                 }
                 else
                 {
                     hit.Plane = (hit.Plane * hit.Triangles + plane) / (hit.Triangles + 1);
-                    hit.ULo = Mathf.Min(hit.ULo, uLo); hit.UHi = Mathf.Max(hit.UHi, uHi);
-                    hit.VLo = Mathf.Min(hit.VLo, vLo); hit.VHi = Mathf.Max(hit.VHi, vHi);
+                    hit.ULo = Mathf.Min(hit.ULo, lowestRight); hit.UHi = Mathf.Max(hit.UHi, highestRight);
+                    hit.VLo = Mathf.Min(hit.VLo, lowestUp); hit.VHi = Mathf.Max(hit.VHi, highestUp);
                 }
                 hit.Triangles++;
                 for (int cornerIndex = 0; cornerIndex < 3; cornerIndex++)
@@ -459,7 +459,7 @@ namespace SeamlessInteriors
             {
                 bool found = false; Vector3 facing = Vector3.zero;
                 float planeSum = 0f; int planes = 0;
-                float uLo = float.MaxValue, uHi = float.MinValue, vLo = float.MaxValue, vHi = float.MinValue;
+                float lowestRight = float.MaxValue, highestRight = float.MinValue, lowestUp = float.MaxValue, highestUp = float.MinValue;
                 for (int triangleStart = 0; triangleStart + 2 < corners.Count; triangleStart += 3)
                 {
                     Vector3 firstCorner = shellTransform.InverseTransformPoint(corners[triangleStart]);
@@ -488,26 +488,26 @@ namespace SeamlessInteriors
                     {
                         Vector3 corner = cornerIndex == 0 ? firstCorner : cornerIndex == 1 ? secondCorner : thirdCorner;
                         float rightCoordinate = Vector3.Dot(corner, right);
-                        if (rightCoordinate < uLo) uLo = rightCoordinate; if (rightCoordinate > uHi) uHi = rightCoordinate;
-                        if (corner.y < vLo) vLo = corner.y; if (corner.y > vHi) vHi = corner.y;
+                        if (rightCoordinate < lowestRight) lowestRight = rightCoordinate; if (rightCoordinate > highestRight) highestRight = rightCoordinate;
+                        if (corner.y < lowestUp) lowestUp = corner.y; if (corner.y > highestUp) highestUp = corner.y;
                     }
                     used++;
                 }
                 if (!found) return false;
 
                 Vector3 across = Vector3.Cross(Vector3.up, facing);
-                Vector3 middleOfPane = facing * (planeSum / planes) + across * ((uLo + uHi) * 0.5f) + Vector3.up * ((vLo + vHi) * 0.5f);
-                spot = new WindowSpot(middleOfPane.x, middleOfPane.y, middleOfPane.z, facing.x, facing.z, uHi - uLo, vHi - vLo);
+                Vector3 middleOfPane = facing * (planeSum / planes) + across * ((lowestRight + highestRight) * 0.5f) + Vector3.up * ((lowestUp + highestUp) * 0.5f);
+                spot = new WindowSpot(middleOfPane.x, middleOfPane.y, middleOfPane.z, facing.x, facing.z, highestRight - lowestRight, highestUp - lowestUp);
                 return true;
             }
         }
 
-        private static bool ShellWindowTouches(ShellWindowCluster shellWindowCluster, Vector3 normal, float plane, float uLo, float uHi, float vLo, float vHi)
+        private static bool ShellWindowTouches(ShellWindowCluster shellWindowCluster, Vector3 normal, float plane, float lowestRight, float highestRight, float lowestUp, float highestUp)
         {
             if (Vector3.Dot(shellWindowCluster.Normal, normal) < 0.9f) return false;
             if (Mathf.Abs(shellWindowCluster.Plane - plane) > SHELL_WINDOW_PLANE_TOLERANCE) return false;
-            if (uLo > shellWindowCluster.UHi + SHELL_WINDOW_JOIN_GAP || uHi < shellWindowCluster.ULo - SHELL_WINDOW_JOIN_GAP) return false;
-            if (vLo > shellWindowCluster.VHi + SHELL_WINDOW_JOIN_GAP || vHi < shellWindowCluster.VLo - SHELL_WINDOW_JOIN_GAP) return false;
+            if (lowestRight > shellWindowCluster.UHi + SHELL_WINDOW_JOIN_GAP || highestRight < shellWindowCluster.ULo - SHELL_WINDOW_JOIN_GAP) return false;
+            if (lowestUp > shellWindowCluster.VHi + SHELL_WINDOW_JOIN_GAP || highestUp < shellWindowCluster.VLo - SHELL_WINDOW_JOIN_GAP) return false;
             return true;
         }
     }

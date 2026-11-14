@@ -1326,9 +1326,9 @@ namespace SeamlessInteriors
             // Wait for the priority instance to finish, if there is one.
             if (priorityInstance != null)
             {
-                float maxWait = 30f;
+                float maximumWait = 30f;
                 float waited = 0f;
-                while (!priorityInstance.RunCompleted && waited < maxWait)
+                while (!priorityInstance.RunCompleted && waited < maximumWait)
                 {
                     yield return new WaitForSeconds(0.5f);
                     waited += 0.5f;
@@ -1404,9 +1404,9 @@ namespace SeamlessInteriors
 
         private IEnumerator ScreenHoldFailsafe()
         {
-            float maxWait = 60f;
+            float maximumWait = 60f;
             float waited = 0f;
-            while (s_ScreenHeldBlack && waited < maxWait)
+            while (s_ScreenHeldBlack && waited < maximumWait)
             {
                 yield return new WaitForSeconds(1f);
                 waited += 1f;
@@ -1642,9 +1642,9 @@ namespace SeamlessInteriors
                 ModLogger.Info($"[FADE] {instance.Config.ResolvedInstanceId}: screen blacked out, loading the clone scene...");
 
             // Wait for Run() to complete.
-            float maxWait = 30f;
+            float maximumWait = 30f;
             float waited = 0f;
-            while (!instance.RunCompleted && waited < maxWait)
+            while (!instance.RunCompleted && waited < maximumWait)
             {
                 yield return new WaitForSeconds(0.2f);
                 waited += 0.2f;
@@ -1775,10 +1775,10 @@ namespace SeamlessInteriors
             MelonCoroutines.Start(ReleaseLoadingScreenAfterPersist(instance.Config.ExteriorSceneName));
 
             // After a persist the player may be below the floor - correct with the saved position.
-            Transform playerTFix = GameManager.GetPlayerTransform();
-            if (playerTFix != null && instance.MasterInterior != null && instance.MasterInterior.activeSelf)
+            Transform fixedPlayerTransform = GameManager.GetPlayerTransform();
+            if (fixedPlayerTransform != null && instance.MasterInterior != null && instance.MasterInterior.activeSelf)
             {
-                if (instance.IsPositionInside(playerTFix.position))
+                if (instance.IsPositionInside(fixedPlayerTransform.position))
                 {
                     // PRIORITY 1: use the saved local-space position
                     // (only when the save belongs to this instance - see GetSavedPlayerLocalPosition)
@@ -1791,7 +1791,7 @@ namespace SeamlessInteriors
                         Vector3 restoredWorldPosition = instance.MasterInterior.transform.TransformPoint(savedLocalPosition.Value);
                         Quaternion restoredWorldRotation = savedLocalRotation.HasValue
                             ? instance.MasterInterior.transform.rotation * savedLocalRotation.Value
-                            : playerTFix.rotation;
+                            : fixedPlayerTransform.rotation;
 
                         GameManager.GetPlayerManagerComponent().TeleportPlayer(restoredWorldPosition, restoredWorldRotation);
                         if (s_DebugBounds)
@@ -1800,10 +1800,10 @@ namespace SeamlessInteriors
                     else
                     {
                         // Fallback: EnsureAboveGround
-                        Vector3 correctedPosition = EnsureAboveGround(playerTFix.position, instance);
-                        if (correctedPosition.y - playerTFix.position.y > 0.1f)
+                        Vector3 correctedPosition = EnsureAboveGround(fixedPlayerTransform.position, instance);
+                        if (correctedPosition.y - fixedPlayerTransform.position.y > 0.1f)
                         {
-                            playerTFix.position = correctedPosition;
+                            fixedPlayerTransform.position = correctedPosition;
                             if (s_DebugBounds)
                                 ModLogger.Info($"[PERSIST-FIX] Player Y corrected (fallback): {correctedPosition}");
                         }
@@ -2011,18 +2011,18 @@ namespace SeamlessInteriors
 
                 if (hasExistingSave)
                 {
-                    var allRSO = instance.MasterInterior.GetComponentsInChildren<Il2Cpp.RandomSpawnObject>(true);
-                    int rsoCount = 0;
-                    foreach (var randomSpawnObject in allRSO)
+                    var allRandomSpawnObjects = instance.MasterInterior.GetComponentsInChildren<Il2Cpp.RandomSpawnObject>(true);
+                    int randomSpawnObjectCount = 0;
+                    foreach (var randomSpawnObject in allRandomSpawnObjects)
                     {
                         if (randomSpawnObject != null)
                         {
                             UnityEngine.Object.DestroyImmediate(randomSpawnObject);
-                            rsoCount++;
+                            randomSpawnObjectCount++;
                         }
                     }
                     if (s_DebugBounds)
-                        ModLogger.Info($"[RSO-CLEANUP] {instance.Config.InteriorSceneBaseName}: {rsoCount} RSO components destroyed before SetActive.");
+                        ModLogger.Info($"[RSO-CLEANUP] {instance.Config.InteriorSceneBaseName}: {randomSpawnObjectCount} RSO components destroyed before SetActive.");
                 }
 
                 foreach (var renderer in InteriorScan.Renderers(instance.MasterInterior))
@@ -2184,17 +2184,17 @@ namespace SeamlessInteriors
                 GUIStyle notifyStyle = s_NotifyStyle;
                 notifyStyle.normal.textColor = new Color(1f, 0.85f, 0.4f, alpha);
 
-                float boxW = Screen.width * 0.4f;
-                float boxH = Screen.height * 0.08f;
-                float boxX = (Screen.width - boxW) / 2f;
+                float boxWidth = Screen.width * 0.4f;
+                float boxHeight = Screen.height * 0.08f;
+                float boxX = (Screen.width - boxWidth) / 2f;
                 float boxY = Screen.height * 0.15f;
 
                 // Semi-transparent background.
                 GUI.color = new Color(0f, 0f, 0f, 0.6f * alpha);
-                GUI.DrawTexture(new Rect(boxX, boxY, boxW, boxH), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(boxX, boxY, boxWidth, boxHeight), Texture2D.whiteTexture);
                 GUI.color = Color.white;
 
-                GUI.Label(new Rect(boxX, boxY + 5, boxW, boxH), s_LightingModeMessage, notifyStyle);
+                GUI.Label(new Rect(boxX, boxY + 5, boxWidth, boxHeight), s_LightingModeMessage, notifyStyle);
             }
 
             // ─── LOADING OVERLAY ───

@@ -380,13 +380,13 @@ namespace SeamlessInteriors
             // The panes: the widest stretch across the window that no glass triangle covers is the post.
             var glassVerts = CopyVerts(glassMeshFilter.sharedMesh);
             var across = new float[glassVerts.Length];
-            float gBottom = float.MaxValue, gTop = float.MinValue;
+            float glassBottom = float.MaxValue, glassTop = float.MinValue;
             for (int innerIndex = 0; innerIndex < glassVerts.Length; innerIndex++)
             {
                 Vector3 cornerOffset = glassMeshFilter.transform.TransformPoint(glassVerts[innerIndex]) - origin;
                 across[innerIndex] = Vector3.Dot(cornerOffset, firstAxis);
                 float heightCoordinate = Vector3.Dot(cornerOffset, secondAxis);
-                gBottom = Mathf.Min(gBottom, heightCoordinate); gTop = Mathf.Max(gTop, heightCoordinate);
+                glassBottom = Mathf.Min(glassBottom, heightCoordinate); glassTop = Mathf.Max(glassTop, heightCoordinate);
             }
             var spans = new List<Vector2>();
             var triangles = glassMeshFilter.sharedMesh.triangles;
@@ -397,19 +397,19 @@ namespace SeamlessInteriors
             }
             if (spans.Count == 0) { why = "no glass triangles"; return null; }
             spans.Sort((first, second) => first.x.CompareTo(second.x));
-            float gLeft = spans[0].x, gRight = spans[0].y, postL = 0f, postR = 0f;
+            float glassLeft = spans[0].x, glassRight = spans[0].y, postLeft = 0f, postRight = 0f;
             foreach (var span in spans)
             {
-                if (span.x > gRight && span.x - gRight > postR - postL) { postL = gRight; postR = span.x; }
-                gRight = Mathf.Max(gRight, span.y);
+                if (span.x > glassRight && span.x - glassRight > postRight - postLeft) { postLeft = glassRight; postRight = span.x; }
+                glassRight = Mathf.Max(glassRight, span.y);
             }
-            if (postR - postL < 0.02f || postL - gLeft < 0.2f || gRight - postR < 0.2f) { why = "not two panes"; return null; }
-            float seam = (postL + postR) * 0.5f;
+            if (postRight - postLeft < 0.02f || postLeft - glassLeft < 0.2f || glassRight - postRight < 0.2f) { why = "not two panes"; return null; }
+            float seam = (postLeft + postRight) * 0.5f;
 
             // The frame's room face on the post, and its material and colour there.
             MeshFilter frameMeshFilter = null;
             float face = float.MaxValue;
-            Vector2 frameUv = Vector2.zero;
+            Vector2 frameTextureCoordinate = Vector2.zero;
             if (paneRoot.parent != null)
                 foreach (var meshFilter in paneRoot.parent.GetComponentsInChildren<MeshFilter>(true))
                 {
@@ -422,23 +422,23 @@ namespace SeamlessInteriors
                     {
                         Vector3 cornerOffset = meshFilter.transform.TransformPoint(vertices[innerIndex]) - origin;
                         float acrossCoordinate = Vector3.Dot(cornerOffset, firstAxis), heightCoordinate = Vector3.Dot(cornerOffset, secondAxis), depthCoordinate = Vector3.Dot(cornerOffset, outwardDirection);
-                        if (acrossCoordinate < postL - 0.005f || acrossCoordinate > postR + 0.005f || heightCoordinate < gBottom - 0.02f || heightCoordinate > gTop + 0.02f || depthCoordinate > 0.01f || depthCoordinate < -0.15f) continue;
-                        if (depthCoordinate < face) { face = depthCoordinate; frameMeshFilter = meshFilter; frameUv = innerIndex < uvs.Length ? uvs[innerIndex] : Vector2.zero; }
+                        if (acrossCoordinate < postLeft - 0.005f || acrossCoordinate > postRight + 0.005f || heightCoordinate < glassBottom - 0.02f || heightCoordinate > glassTop + 0.02f || depthCoordinate > 0.01f || depthCoordinate < -0.15f) continue;
+                        if (depthCoordinate < face) { face = depthCoordinate; frameMeshFilter = meshFilter; frameTextureCoordinate = innerIndex < uvs.Length ? uvs[innerIndex] : Vector2.zero; }
                     }
                 }
             if (frameMeshFilter == null) { why = "no frame post between the panes"; return null; }
             // A corner's colour lay on the texture's dark outline (owner, 2026-10-18: too dark); the post's middle is the frame's.
-            frameUv = FaceUvAt(frameMeshFilter, origin, firstAxis, secondAxis, outwardDirection, new Vector2(seam, (gBottom + gTop) * 0.5f), frameUv);
+            frameTextureCoordinate = FaceUvAt(frameMeshFilter, origin, firstAxis, secondAxis, outwardDirection, new Vector2(seam, (glassBottom + glassTop) * 0.5f), frameTextureCoordinate);
 
             // Over the frame round the moving pane by a few centimetres, so no gap shows at its edges.
             const float OVER = 0.03f;
             var sash = new WindowSash { Opening = index, PaneRoot = paneRoot, Up = firstAxis, Right = secondAxis, Outward = outwardDirection, Seam = seam };
             float frontOffset = face - SASH_DEPTH_GAP, backOffset = frontOffset - 0.024f;
             sash.SashMid = (backOffset + frontOffset) * 0.5f;
-            sash.EdgeLeft = gBottom - OVER; sash.EdgeRight = gTop + OVER; sash.EdgeBottom = gLeft - OVER;
-            sash.RailTop = postL + OVER;
+            sash.EdgeLeft = glassBottom - OVER; sash.EdgeRight = glassTop + OVER; sash.EdgeBottom = glassLeft - OVER;
+            sash.RailTop = postLeft + OVER;
             // Its back edge stops at the post, clear of the pane it opens.
-            sash.Slide = postL - sash.EdgeBottom;
+            sash.Slide = postLeft - sash.EdgeBottom;
 
             sash.Go = new GameObject("SI_Sash");
             sash.Go.layer = frameMeshFilter.gameObject.layer;
@@ -446,7 +446,7 @@ namespace SeamlessInteriors
             sash.SashMesh = BuildSashMesh(paneRoot, origin, secondAxis, firstAxis, outwardDirection, sash.EdgeLeft, sash.EdgeRight, sash.EdgeBottom, sash.RailTop, backOffset, frontOffset);
             // Each bar is laid on the post's face as the frame textures it, along and across, so it carries the
             // frame's grain and wear: one point was a flat colour, and one line of it streaked (owner, 2026-10-18).
-            LayBarsOnFrame(sash.SashMesh, paneRoot, frameMeshFilter, origin, firstAxis, secondAxis, outwardDirection, postL, postR, sash.EdgeLeft + 0.04f, frameUv);
+            LayBarsOnFrame(sash.SashMesh, paneRoot, frameMeshFilter, origin, firstAxis, secondAxis, outwardDirection, postLeft, postRight, sash.EdgeLeft + 0.04f, frameTextureCoordinate);
             sash.Go.AddComponent<MeshFilter>().sharedMesh = sash.SashMesh;
             var frameRenderer = frameMeshFilter.GetComponent<MeshRenderer>();
             var sashRenderer = sash.Go.AddComponent<MeshRenderer>();
@@ -481,32 +481,32 @@ namespace SeamlessInteriors
             var frame = new FrameFaces(frameMeshFilter, origin, firstAxis, secondAxis, outwardDirection);
             float postIn = postLow + 0.005f;
             int triangle;
-            Vector2 originUv = frame.UvAt(new Vector2(postIn, bStart), fallback, out triangle);
-            Vector2 perB = (frame.UvAt(new Vector2(postIn, bStart + 0.3f), originUv, out triangle) - originUv) / 0.3f;
-            Vector2 perA = (frame.UvAt(new Vector2(postIn + 0.02f, bStart), originUv, out triangle) - originUv) / 0.02f;
+            Vector2 originTextureCoordinate = frame.UvAt(new Vector2(postIn, bStart), fallback, out triangle);
+            Vector2 perSecondAxis = (frame.UvAt(new Vector2(postIn, bStart + 0.3f), originTextureCoordinate, out triangle) - originTextureCoordinate) / 0.3f;
+            Vector2 perFirstAxis = (frame.UvAt(new Vector2(postIn + 0.02f, bStart), originTextureCoordinate, out triangle) - originTextureCoordinate) / 0.02f;
             float postSpan = Mathf.Max(postHigh - postLow - 0.01f, 0.005f);
             var local = sashMesh.vertices;
-            var barUv = new Vector2[local.Length];
+            var barTextureCoordinate = new Vector2[local.Length];
             // BuildSashMesh: 24 points a bar; the two rails first (along B), then the two stiles (along A).
             for (int bar = 0; bar * 24 < local.Length; bar++)
             {
                 Vector3 along = bar < 2 ? secondAxis : firstAxis, crossAxis = bar < 2 ? firstAxis : secondAxis;
-                float loAlong = float.MaxValue, loAcross = float.MaxValue;
+                float lowestAlong = float.MaxValue, lowestAcross = float.MaxValue;
                 for (int innerIndex = bar * 24; innerIndex < bar * 24 + 24; innerIndex++)
                 {
                     Vector3 cornerOffset = paneRoot.TransformPoint(local[innerIndex]) - origin;
-                    loAlong = Mathf.Min(loAlong, Vector3.Dot(cornerOffset, along));
-                    loAcross = Mathf.Min(loAcross, Vector3.Dot(cornerOffset, crossAxis) + Vector3.Dot(cornerOffset, outwardDirection));
+                    lowestAlong = Mathf.Min(lowestAlong, Vector3.Dot(cornerOffset, along));
+                    lowestAcross = Mathf.Min(lowestAcross, Vector3.Dot(cornerOffset, crossAxis) + Vector3.Dot(cornerOffset, outwardDirection));
                 }
                 for (int innerIndex = bar * 24; innerIndex < bar * 24 + 24; innerIndex++)
                 {
                     Vector3 cornerOffset = paneRoot.TransformPoint(local[innerIndex]) - origin;
                     // A face spans the bar's length and one of its width or depth; the other is fixed on it.
-                    float alongDistance = Vector3.Dot(cornerOffset, along) - loAlong, crossDistance = Vector3.Dot(cornerOffset, crossAxis) + Vector3.Dot(cornerOffset, outwardDirection) - loAcross;
-                    barUv[innerIndex] = originUv + perB * alongDistance + perA * Mathf.Repeat(crossDistance, postSpan);
+                    float alongDistance = Vector3.Dot(cornerOffset, along) - lowestAlong, crossDistance = Vector3.Dot(cornerOffset, crossAxis) + Vector3.Dot(cornerOffset, outwardDirection) - lowestAcross;
+                    barTextureCoordinate[innerIndex] = originTextureCoordinate + perSecondAxis * alongDistance + perFirstAxis * Mathf.Repeat(crossDistance, postSpan);
                 }
             }
-            sashMesh.uv = barUv;
+            sashMesh.uv = barTextureCoordinate;
         }
 
         // A mesh's points in world space, worked out here from its matrix: one engine call a point froze the game
@@ -557,7 +557,7 @@ namespace SeamlessInteriors
                 triangle = -1;
                 if (uvs.Length != w.Length) return fallback;
                 float best = float.MaxValue;
-                Vector2 bestUv = fallback;
+                Vector2 bestTextureCoordinate = fallback;
                 for (int triangleStart = 0; triangleStart + 2 < tris.Length; triangleStart += 3)
                 {
                     int firstIndex = tris[triangleStart], secondIndex = tris[triangleStart + 1], thirdIndex = tris[triangleStart + 2];
@@ -570,9 +570,9 @@ namespace SeamlessInteriors
                     if (firstWeight < 0f || secondWeight < 0f || firstWeight + secondWeight > 1f) continue;
                     best = o[firstIndex];
                     triangle = triangleStart;
-                    bestUv = uvs[firstIndex] * (1f - firstWeight - secondWeight) + uvs[secondIndex] * firstWeight + uvs[thirdIndex] * secondWeight;
+                    bestTextureCoordinate = uvs[firstIndex] * (1f - firstWeight - secondWeight) + uvs[secondIndex] * firstWeight + uvs[thirdIndex] * secondWeight;
                 }
-                return bestUv;
+                return bestTextureCoordinate;
             }
 
             // The material of the sub-mesh holding the face starting at tri, or fallback.
@@ -695,22 +695,22 @@ namespace SeamlessInteriors
             // Trapper's frame is not one flat face on the room side: its room-most points stand at one side
             // only, so the edges read from them missed the glass by 10 cm one way and 20 cm the other. An edge
             // more than a few centimetres off the glass's own is taken from the glass instead.
-            float gLeft = float.MaxValue, gRight = float.MinValue;
+            float glassLeft = float.MaxValue, glassRight = float.MinValue;
             foreach (var vertex in glassVerts)
             {
                 float rightCoordinate = Vector3.Dot(glassMeshFilter.transform.TransformPoint(vertex) - origin, rightDirection);
-                gLeft = Mathf.Min(gLeft, rightCoordinate); gRight = Mathf.Max(gRight, rightCoordinate);
+                glassLeft = Mathf.Min(glassLeft, rightCoordinate); glassRight = Mathf.Max(glassRight, rightCoordinate);
             }
             // A double window (farmhouse) has its glass in two bays with a post between: each bay is a sash,
             // and both ride up together (owner, 2026-10-18). Its sides are the glass's own.
             float[] bays = GlassBays(glassMeshFilter, origin, rightDirection, outwardDirection, sharedGlass ? reach : float.MaxValue);
-            if (bays != null) { left = gLeft; right = gRight; }
-            if (left == float.MinValue || Mathf.Abs(left - gLeft) > SASH_EDGE_OFF_GLASS) left = gLeft;
-            if (right == float.MaxValue || Mathf.Abs(right - gRight) > SASH_EDGE_OFF_GLASS) right = gRight;
+            if (bays != null) { left = glassLeft; right = glassRight; }
+            if (left == float.MinValue || Mathf.Abs(left - glassLeft) > SASH_EDGE_OFF_GLASS) left = glassLeft;
+            if (right == float.MaxValue || Mathf.Abs(right - glassRight) > SASH_EDGE_OFF_GLASS) right = glassRight;
             if (bottom == float.MinValue || Mathf.Abs(bottom - lowest) > SASH_EDGE_OFF_GLASS) bottom = lowest;
             // The sides stand alike round the glass: the farmhouse rail's end read as the right side, 4.6 cm out.
-            float outL = gLeft - left, outR = right - gRight;
-            if (Mathf.Abs(outL - outR) > 0.02f) { if (outL > outR) left = gLeft - outR; else right = gRight + outL; }
+            float outsideLeft = glassLeft - left, outsideRight = right - glassRight;
+            if (Mathf.Abs(outsideLeft - outsideRight) > 0.02f) { if (outsideLeft > outsideRight) left = glassLeft - outsideRight; else right = glassRight + outsideLeft; }
             if (left == float.MinValue || right == float.MaxValue || bottom == float.MinValue || right - left < 0.2f || seam - bottom < 0.2f)
             { why = "the frame's opening could not be read"; return null; }
 
@@ -1050,9 +1050,9 @@ namespace SeamlessInteriors
             for (int faceIndex = 0; faceIndex < 6; faceIndex++)
             {
                 int firstVertexIndex = vertices.Count;
-                int nAxis = faceAxis[faceIndex];
-                int firstTextureAxis = nAxis == longAxis ? (nAxis == 1 ? 0 : 1) : longAxis;
-                int secondTextureAxis = 3 - nAxis - firstTextureAxis;
+                int normalAxis = faceAxis[faceIndex];
+                int firstTextureAxis = normalAxis == longAxis ? (normalAxis == 1 ? 0 : 1) : longAxis;
+                int secondTextureAxis = 3 - normalAxis - firstTextureAxis;
                 for (int deepIndex = 0; deepIndex < 4; deepIndex++)
                 {
                     Vector3 cornerPoint = boxCorners[faces[faceIndex][deepIndex]];
@@ -1130,15 +1130,15 @@ namespace SeamlessInteriors
             var localVertices = CopyVerts(meshFilter.sharedMesh);
             if (localVertices.Length != 4) return;
             Transform transform = meshFilter.transform;
-            var originalUvs = meshFilter.sharedMesh.uv;
-            if (originalUvs.Length != 4) return;
+            var originalTextureCoordinates = meshFilter.sharedMesh.uv;
+            if (originalTextureCoordinates.Length != 4) return;
             var firstCoordinates = new float[4];
             var secondCoordinates = new float[4];
             for (int index = 0; index < 4; index++) { Vector3 cornerOffset = transform.TransformPoint(localVertices[index]) - origin; firstCoordinates[index] = Vector3.Dot(cornerOffset, firstAxis); secondCoordinates[index] = Vector3.Dot(cornerOffset, secondAxis); }
-            float aMin = Mathf.Min(Mathf.Min(firstCoordinates[0], firstCoordinates[1]), Mathf.Min(firstCoordinates[2], firstCoordinates[3])), aMax = Mathf.Max(Mathf.Max(firstCoordinates[0], firstCoordinates[1]), Mathf.Max(firstCoordinates[2], firstCoordinates[3]));
-            float bMin = Mathf.Min(Mathf.Min(secondCoordinates[0], secondCoordinates[1]), Mathf.Min(secondCoordinates[2], secondCoordinates[3])), bMax = Mathf.Max(Mathf.Max(secondCoordinates[0], secondCoordinates[1]), Mathf.Max(secondCoordinates[2], secondCoordinates[3]));
-            if (aMax - aMin < 0.05f || bMax - bMin < 0.05f) return;
-            float seamFraction = (sash.Seam - aMin) / (aMax - aMin);
+            float firstMinimum = Mathf.Min(Mathf.Min(firstCoordinates[0], firstCoordinates[1]), Mathf.Min(firstCoordinates[2], firstCoordinates[3])), firstMaximum = Mathf.Max(Mathf.Max(firstCoordinates[0], firstCoordinates[1]), Mathf.Max(firstCoordinates[2], firstCoordinates[3]));
+            float secondMinimum = Mathf.Min(Mathf.Min(secondCoordinates[0], secondCoordinates[1]), Mathf.Min(secondCoordinates[2], secondCoordinates[3])), secondMaximum = Mathf.Max(Mathf.Max(secondCoordinates[0], secondCoordinates[1]), Mathf.Max(secondCoordinates[2], secondCoordinates[3]));
+            if (firstMaximum - firstMinimum < 0.05f || secondMaximum - secondMinimum < 0.05f) return;
+            float seamFraction = (sash.Seam - firstMinimum) / (firstMaximum - firstMinimum);
             if (seamFraction <= 0.01f || seamFraction >= 0.99f) return;
 
             // The upper part starts at the rail's top: from the seam it lay over the rail, hidden by the shut
@@ -1147,21 +1147,21 @@ namespace SeamlessInteriors
             sash.FrostOwn = meshFilter.sharedMesh;
             sash.FrostUpper = Object.Instantiate(sash.FrostOwn);
             var up = new Vector3[4];
-            var uvUp = new Vector2[4];
+            var textureCoordinateUp = new Vector2[4];
             for (int index = 0; index < 4; index++)
             {
                 float clampedFirst = Mathf.Max(firstCoordinates[index], upperBottom);
                 up[index] = transform.InverseTransformPoint(origin + firstAxis * clampedFirst + secondAxis * secondCoordinates[index] + outwardDirection * Vector3.Dot(transform.TransformPoint(localVertices[index]) - origin, outwardDirection));
-                uvUp[index] = QuadUv(firstCoordinates, secondCoordinates, originalUvs, aMin, aMax, bMin, bMax, clampedFirst, secondCoordinates[index]);
+                textureCoordinateUp[index] = QuadUv(firstCoordinates, secondCoordinates, originalTextureCoordinates, firstMinimum, firstMaximum, secondMinimum, secondMaximum, clampedFirst, secondCoordinates[index]);
             }
             sash.FrostUpper.vertices = up;
-            sash.FrostUpper.uv = uvUp;
+            sash.FrostUpper.uv = textureCoordinateUp;
             sash.FrostUpper.RecalculateBounds();
             meshFilter.sharedMesh = sash.FrostUpper;
 
             // The lower half on the sash, at the sash's depth, cut to the sash's edges: wider or lower, its
             // rim showed past the sash and moved with it (owner, 2026-10-18).
-            float left = Mathf.Max(bMin, sash.EdgeLeft), right = Mathf.Min(bMax, sash.EdgeRight), bottom = Mathf.Max(aMin, sash.EdgeBottom);
+            float left = Mathf.Max(secondMinimum, sash.EdgeLeft), right = Mathf.Min(secondMaximum, sash.EdgeRight), bottom = Mathf.Max(firstMinimum, sash.EdgeBottom);
             // A side slider's sash ends short of the seam, at the post.
             float top = Mathf.Min(sash.Seam, sash.RailTop);
             if (right - left < 0.05f || top - bottom < 0.05f) return;
@@ -1174,10 +1174,10 @@ namespace SeamlessInteriors
             var ownColors = sash.FrostOwn.colors;
             var ownTangents = sash.FrostOwn.tangents;
             var low = new List<Vector3>();
-            var uvLow = new List<Vector2>();
-            var nLow = new List<Vector3>();
-            var cLow = new List<Color>();
-            var tLow = new List<Vector4>();
+            var textureCoordinateLow = new List<Vector2>();
+            var lowNormals = new List<Vector3>();
+            var lowColors = new List<Color>();
+            var lowTangents = new List<Vector4>();
             var lowTris = new List<int>();
             for (int spanIndex = 0; spanIndex + 1 < spans.Length; spanIndex += 2)
             {
@@ -1186,22 +1186,22 @@ namespace SeamlessInteriors
                 int first = low.Count;
                 for (int innerIndex = 0; innerIndex < 4; innerIndex++)
                 {
-                    float edgeFirst = firstCoordinates[innerIndex] - aMin < aMax - firstCoordinates[innerIndex] ? bottom : top, rightValue = secondCoordinates[innerIndex] - bMin < bMax - secondCoordinates[innerIndex] ? spanLeft : spanRight;
+                    float edgeFirst = firstCoordinates[innerIndex] - firstMinimum < firstMaximum - firstCoordinates[innerIndex] ? bottom : top, rightValue = secondCoordinates[innerIndex] - secondMinimum < secondMaximum - secondCoordinates[innerIndex] ? spanLeft : spanRight;
                     low.Add(sashTransform.InverseTransformPoint(plane + firstAxis * edgeFirst + secondAxis * rightValue));
-                    uvLow.Add(QuadUv(firstCoordinates, secondCoordinates, originalUvs, aMin, aMax, bMin, bMax, edgeFirst, rightValue));
-                    if (ownNormals.Length == 4) nLow.Add(ownNormals[innerIndex]);
-                    if (ownColors.Length == 4) cLow.Add(ownColors[innerIndex]);
-                    if (ownTangents.Length == 4) tLow.Add(ownTangents[innerIndex]);
+                    textureCoordinateLow.Add(QuadUv(firstCoordinates, secondCoordinates, originalTextureCoordinates, firstMinimum, firstMaximum, secondMinimum, secondMaximum, edgeFirst, rightValue));
+                    if (ownNormals.Length == 4) lowNormals.Add(ownNormals[innerIndex]);
+                    if (ownColors.Length == 4) lowColors.Add(ownColors[innerIndex]);
+                    if (ownTangents.Length == 4) lowTangents.Add(ownTangents[innerIndex]);
                 }
                 foreach (int deepIndex in ownTris) lowTris.Add(first + deepIndex);
             }
             if (low.Count == 0) return;
             sash.FrostLower = new Mesh { name = "SI_SashFrost" };
             sash.FrostLower.vertices = low.ToArray();
-            sash.FrostLower.uv = uvLow.ToArray();
-            if (nLow.Count == low.Count) sash.FrostLower.normals = nLow.ToArray();
-            if (cLow.Count == low.Count) sash.FrostLower.colors = cLow.ToArray();
-            if (tLow.Count == low.Count) sash.FrostLower.tangents = tLow.ToArray();
+            sash.FrostLower.uv = textureCoordinateLow.ToArray();
+            if (lowNormals.Count == low.Count) sash.FrostLower.normals = lowNormals.ToArray();
+            if (lowColors.Count == low.Count) sash.FrostLower.colors = lowColors.ToArray();
+            if (lowTangents.Count == low.Count) sash.FrostLower.tangents = lowTangents.ToArray();
             sash.FrostLower.triangles = lowTris.ToArray();
             sash.FrostLower.RecalculateBounds();
 
@@ -1215,16 +1215,16 @@ namespace SeamlessInteriors
         }
 
         // The texture point at (a, b) of a rectangle quad, from its four corners' points.
-        private static Vector2 QuadUv(float[] firstCoordinates, float[] secondCoordinates, Vector2[] cornerUvs, float aMin, float aMax, float bMin, float bMax, float at, float secondTarget)
+        private static Vector2 QuadUv(float[] firstCoordinates, float[] secondCoordinates, Vector2[] cornerTextureCoordinates, float firstMinimum, float firstMaximum, float secondMinimum, float secondMaximum, float at, float secondTarget)
         {
-            float firstFraction = (at - aMin) / (aMax - aMin), secondFraction = (secondTarget - bMin) / (bMax - bMin);
-            Vector2 uvLowLow = Vector2.zero, uvHighLow = Vector2.zero, uvLowHigh = Vector2.zero, uvHighHigh = Vector2.zero;
+            float firstFraction = (at - firstMinimum) / (firstMaximum - firstMinimum), secondFraction = (secondTarget - secondMinimum) / (secondMaximum - secondMinimum);
+            Vector2 textureCoordinateLowLow = Vector2.zero, textureCoordinateHighLow = Vector2.zero, textureCoordinateLowHigh = Vector2.zero, textureCoordinateHighHigh = Vector2.zero;
             for (int index = 0; index < 4; index++)
             {
-                bool hiA = firstCoordinates[index] - aMin > aMax - firstCoordinates[index], hiB = secondCoordinates[index] - bMin > bMax - secondCoordinates[index];
-                if (!hiA && !hiB) uvLowLow = cornerUvs[index]; else if (hiA && !hiB) uvHighLow = cornerUvs[index]; else if (!hiA) uvLowHigh = cornerUvs[index]; else uvHighHigh = cornerUvs[index];
+                bool highFirst = firstCoordinates[index] - firstMinimum > firstMaximum - firstCoordinates[index], highSecond = secondCoordinates[index] - secondMinimum > secondMaximum - secondCoordinates[index];
+                if (!highFirst && !highSecond) textureCoordinateLowLow = cornerTextureCoordinates[index]; else if (highFirst && !highSecond) textureCoordinateHighLow = cornerTextureCoordinates[index]; else if (!highFirst) textureCoordinateLowHigh = cornerTextureCoordinates[index]; else textureCoordinateHighHigh = cornerTextureCoordinates[index];
             }
-            return Vector2.Lerp(Vector2.Lerp(uvLowLow, uvHighLow, firstFraction), Vector2.Lerp(uvLowHigh, uvHighHigh, firstFraction), secondFraction);
+            return Vector2.Lerp(Vector2.Lerp(textureCoordinateLowLow, textureCoordinateHighLow, firstFraction), Vector2.Lerp(textureCoordinateLowHigh, textureCoordinateHighHigh, firstFraction), secondFraction);
         }
 
         private static void DropSashFrost(WindowSash sash)

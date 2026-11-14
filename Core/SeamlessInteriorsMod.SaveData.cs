@@ -177,10 +177,10 @@ namespace SeamlessInteriors
         {
             if (instanceId != null && GetSavedPlayerInsideInstanceId() != instanceId) return null;
 
-            string posStr = SaveStore.Read(PlayerLocalPositionEntry);
-            if (string.IsNullOrEmpty(posStr)) return null;
+            string positionText = SaveStore.Read(PlayerLocalPositionEntry);
+            if (string.IsNullOrEmpty(positionText)) return null;
 
-            string[] parts = posStr.Split(',');
+            string[] parts = positionText.Split(',');
             if (parts.Length != 3) return null;
 
             // InvariantCulture: the value must read back the same regardless of the
@@ -198,10 +198,10 @@ namespace SeamlessInteriors
         {
             if (instanceId != null && GetSavedPlayerInsideInstanceId() != instanceId) return null;
 
-            string rotStr = SaveStore.Read(PlayerLocalRotationEntry);
-            if (string.IsNullOrEmpty(rotStr)) return null;
+            string rotationText = SaveStore.Read(PlayerLocalRotationEntry);
+            if (string.IsNullOrEmpty(rotationText)) return null;
 
-            string[] parts = rotStr.Split(',');
+            string[] parts = rotationText.Split(',');
             if (parts.Length != 4) return null;
 
             if (float.TryParse(parts[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float rotationX) &&
@@ -277,12 +277,12 @@ namespace SeamlessInteriors
                 if (bestByGuid[placeable.m_Guid] != placeable) continue;
                 if (movedByGuid.ContainsKey(placeable.m_Guid)) continue;
 
-                Vector3 relPosition = interiorTransform.InverseTransformPoint(placeable.transform.position);
-                Quaternion relRotation = Quaternion.Inverse(interiorTransform.rotation) * placeable.transform.rotation;
+                Vector3 relativePosition = interiorTransform.InverseTransformPoint(placeable.transform.position);
+                Quaternion relativeRotation = Quaternion.Inverse(interiorTransform.rotation) * placeable.transform.rotation;
                 Vector3 scl = placeable.transform.localScale;
                 bool active = placeable.gameObject.activeSelf;
 
-                entries.Add($"{{\"g\":\"{placeable.m_Guid}\",\"px\":{relPosition.x:R},\"py\":{relPosition.y:R},\"pz\":{relPosition.z:R},\"rx\":{relRotation.x:R},\"ry\":{relRotation.y:R},\"rz\":{relRotation.z:R},\"rw\":{relRotation.w:R},\"sx\":{scl.x:R},\"sy\":{scl.y:R},\"sz\":{scl.z:R},\"a\":{(active ? "true" : "false")}}}");
+                entries.Add($"{{\"g\":\"{placeable.m_Guid}\",\"px\":{relativePosition.x:R},\"py\":{relativePosition.y:R},\"pz\":{relativePosition.z:R},\"rx\":{relativeRotation.x:R},\"ry\":{relativeRotation.y:R},\"rz\":{relativeRotation.z:R},\"rw\":{relativeRotation.w:R},\"sx\":{scl.x:R},\"sy\":{scl.y:R},\"sz\":{scl.z:R},\"a\":{(active ? "true" : "false")}}}");
                 savedGuids.Add(placeable.m_Guid);
             }
 
@@ -603,11 +603,11 @@ namespace SeamlessInteriors
 
                 int dataIndex = element.IndexOf("\"d\":\"", System.StringComparison.Ordinal);
                 if (dataIndex < 0) continue;
-                int dStart = dataIndex + 5;
-                int dEnd = FindClosingQuote(element, dStart);
-                if (dEnd < 0) continue;
+                int dataStart = dataIndex + 5;
+                int dataEnd = FindClosingQuote(element, dataStart);
+                if (dataEnd < 0) continue;
 
-                string serialized = UnescapeJson(element.Substring(dStart, dEnd - dStart));
+                string serialized = UnescapeJson(element.Substring(dataStart, dataEnd - dataStart));
                 if (string.IsNullOrEmpty(serialized)) continue;
 
                 // Recorded whatever the outcome: this guid names one of the player's own
@@ -845,12 +845,12 @@ namespace SeamlessInteriors
                                                  List<string> entries, HashSet<string> savedGuids,
                                                  List<Il2Cpp.Container> movedContainers = null)
         {
-            Vector3 relPosition = interiorTransform.InverseTransformPoint(placeable.transform.position);
-            Quaternion relRotation = Quaternion.Inverse(interiorTransform.rotation) * placeable.transform.rotation;
+            Vector3 relativePosition = interiorTransform.InverseTransformPoint(placeable.transform.position);
+            Quaternion relativeRotation = Quaternion.Inverse(interiorTransform.rotation) * placeable.transform.rotation;
             Vector3 scl = placeable.transform.localScale;
             bool active = placeable.gameObject.activeSelf;
 
-            entries.Add($"{{\"g\":\"{placeable.m_Guid}\",\"px\":{relPosition.x:R},\"py\":{relPosition.y:R},\"pz\":{relPosition.z:R},\"rx\":{relRotation.x:R},\"ry\":{relRotation.y:R},\"rz\":{relRotation.z:R},\"rw\":{relRotation.w:R},\"sx\":{scl.x:R},\"sy\":{scl.y:R},\"sz\":{scl.z:R},\"a\":{(active ? "true" : "false")}}}");
+            entries.Add($"{{\"g\":\"{placeable.m_Guid}\",\"px\":{relativePosition.x:R},\"py\":{relativePosition.y:R},\"pz\":{relativePosition.z:R},\"rx\":{relativeRotation.x:R},\"ry\":{relativeRotation.y:R},\"rz\":{relativeRotation.z:R},\"rw\":{relativeRotation.w:R},\"sx\":{scl.x:R},\"sy\":{scl.y:R},\"sz\":{scl.z:R},\"a\":{(active ? "true" : "false")}}}");
             savedGuids.Add(placeable.m_Guid);
 
             // A moved trunk sits under the game's placement root; its contents are saved with the building's.
@@ -859,7 +859,7 @@ namespace SeamlessInteriors
                     if (container != null) movedContainers.Add(container);
 
             if (s_DebugBounds)
-                ModLogger.Info($"[PLACEABLE-SAVE] MOVED object: guid={placeable.m_Guid} parent={placeable.transform.parent?.name ?? "ROOT"} relPos={relPosition}");
+                ModLogger.Info($"[PLACEABLE-SAVE] MOVED object: guid={placeable.m_Guid} parent={placeable.transform.parent?.name ?? "ROOT"} relPos={relativePosition}");
         }
 
         // Applies the saved placeable positions back onto the freshly built clone.
@@ -1148,9 +1148,9 @@ namespace SeamlessInteriors
                     ExtractFloat(block, "\"sx\":"),
                     ExtractFloat(block, "\"sy\":"),
                     ExtractFloat(block, "\"sz\":"));
-                string activeStr = ExtractString(block, "\"a\":", "}");
-                if (activeStr == null) activeStr = ExtractString(block, "\"a\":", ",");
-                placeableEntry.active = activeStr != null && activeStr.Trim().StartsWith("true");
+                string activeText = ExtractString(block, "\"a\":", "}");
+                if (activeText == null) activeText = ExtractString(block, "\"a\":", ",");
+                placeableEntry.active = activeText != null && activeText.Trim().StartsWith("true");
                 return placeableEntry;
             }
             catch { return null; }
@@ -1356,7 +1356,7 @@ namespace SeamlessInteriors
                 return 0;
             }
 
-            float radiusSqr = DUPLICATE_FIRE_RADIUS * DUPLICATE_FIRE_RADIUS;
+            float squaredRadius = DUPLICATE_FIRE_RADIUS * DUPLICATE_FIRE_RADIUS;
             var claimed = new bool[live.Count];
             var group = new List<Il2Cpp.Fire>();
             int removed = 0;
@@ -1373,7 +1373,7 @@ namespace SeamlessInteriors
                 for (int innerIndex = index + 1; innerIndex < live.Count; innerIndex++)
                 {
                     if (claimed[innerIndex]) continue;
-                    if ((live[innerIndex].transform.position - anchor).sqrMagnitude > radiusSqr) continue;
+                    if ((live[innerIndex].transform.position - anchor).sqrMagnitude > squaredRadius) continue;
 
                     claimed[innerIndex] = true;
                     group.Add(live[innerIndex]);
@@ -1789,19 +1789,19 @@ namespace SeamlessInteriors
 
         private static string BuildGearPosKey(Il2Cpp.GearItem gear, Transform interiorTransform)
         {
-            Vector3 relPosition = interiorTransform.InverseTransformPoint(gear.transform.position);
-            return $"{gear.gameObject.name}_{relPosition.x:F2}_{relPosition.y:F2}_{relPosition.z:F2}";
+            Vector3 relativePosition = interiorTransform.InverseTransformPoint(gear.transform.position);
+            return $"{gear.gameObject.name}_{relativePosition.x:F2}_{relativePosition.y:F2}_{relativePosition.z:F2}";
         }
 
         private static string BuildGearEntryJson(Il2Cpp.GearItem gear, Transform interiorTransform)
         {
             string gearName = gear.gameObject.name;
-            var guidComp = gear.GetComponent<Il2Cpp.ObjectGuid>();
-            string guid = ModGuid(guidComp);
+            var guidComponent = gear.GetComponent<Il2Cpp.ObjectGuid>();
+            string guid = ModGuid(guidComponent);
             bool active = gear.gameObject.activeSelf;
 
-            Vector3 relPosition = interiorTransform.InverseTransformPoint(gear.transform.position);
-            Quaternion relRotation = Quaternion.Inverse(interiorTransform.rotation) * gear.transform.rotation;
+            Vector3 relativePosition = interiorTransform.InverseTransformPoint(gear.transform.position);
+            Quaternion relativeRotation = Quaternion.Inverse(interiorTransform.rotation) * gear.transform.rotation;
             Vector3 scl = gear.transform.localScale;
 
             string serialized = null;
@@ -1815,7 +1815,7 @@ namespace SeamlessInteriors
                     ModLogger.Warning($"[GEAR-SAVE] SerializeToString error: {gearName} - {exception.Message}");
             }
 
-            string entry = $"{{\"name\":\"{gearName}\",\"guid\":\"{guid}\",\"px\":{relPosition.x:R},\"py\":{relPosition.y:R},\"pz\":{relPosition.z:R},\"rx\":{relRotation.x:R},\"ry\":{relRotation.y:R},\"rz\":{relRotation.z:R},\"rw\":{relRotation.w:R},\"sx\":{scl.x:R},\"sy\":{scl.y:R},\"sz\":{scl.z:R},\"a\":{(active ? "true" : "false")}";
+            string entry = $"{{\"name\":\"{gearName}\",\"guid\":\"{guid}\",\"px\":{relativePosition.x:R},\"py\":{relativePosition.y:R},\"pz\":{relativePosition.z:R},\"rx\":{relativeRotation.x:R},\"ry\":{relativeRotation.y:R},\"rz\":{relativeRotation.z:R},\"rw\":{relativeRotation.w:R},\"sx\":{scl.x:R},\"sy\":{scl.y:R},\"sz\":{scl.z:R},\"a\":{(active ? "true" : "false")}";
 
             if (!string.IsNullOrEmpty(serialized))
                 entry += $",\"s\":\"{EscapeJson(serialized)}\"";
@@ -1960,13 +1960,13 @@ namespace SeamlessInteriors
         private static bool AppendGearEntry(Il2Cpp.GearItem gear, Transform interiorTransform,
                                             List<string> entries, HashSet<string> savedPositions)
         {
-            string posKey = BuildGearPosKey(gear, interiorTransform);
-            if (!savedPositions.Add(posKey)) return false; // de-duplication
+            string positionKey = BuildGearPosKey(gear, interiorTransform);
+            if (!savedPositions.Add(positionKey)) return false; // de-duplication
 
             entries.Add(BuildGearEntryJson(gear, interiorTransform));
 
             if (s_DebugBounds)
-                ModLogger.Info($"[GEAR-SAVE] EXTRA object: {gear.gameObject.name} parent={gear.transform.parent?.name ?? "ROOT"} posKey={posKey}");
+                ModLogger.Info($"[GEAR-SAVE] EXTRA object: {gear.gameObject.name} parent={gear.transform.parent?.name ?? "ROOT"} posKey={positionKey}");
 
             return true;
         }
@@ -2012,13 +2012,13 @@ namespace SeamlessInteriors
 
                 if (hasSerialized)
                 {
-                    int sStart = stateIndex + 6; // length of ,"s":"
-                    int sEnd = FindClosingQuote(json, sStart);
-                    if (sEnd < 0) break;
+                    int stateStart = stateIndex + 6; // length of ,"s":"
+                    int stateEnd = FindClosingQuote(json, stateStart);
+                    if (stateEnd < 0) break;
 
                     head = json.Substring(start + 1, stateIndex - start - 1);
-                    serialized = UnescapeJson(json.Substring(sStart, sEnd - sStart));
-                    index = sEnd + 1;
+                    serialized = UnescapeJson(json.Substring(stateStart, stateEnd - stateStart));
+                    index = stateEnd + 1;
                 }
                 else
                 {
@@ -2060,10 +2060,10 @@ namespace SeamlessInteriors
                     ExtractFloat(block, "\"sx\":"),
                     ExtractFloat(block, "\"sy\":"),
                     ExtractFloat(block, "\"sz\":"));
-                string activeStr = ExtractString(block, "\"a\":", "}");
-                if (activeStr == null) activeStr = ExtractString(block, "\"a\":", ",");
+                string activeText = ExtractString(block, "\"a\":", "}");
+                if (activeText == null) activeText = ExtractString(block, "\"a\":", ",");
                 // Without an "a" field (the old format) treat the item as active.
-                gearSaveEntry.active = (activeStr == null) || activeStr.Trim().StartsWith("true");
+                gearSaveEntry.active = (activeText == null) || activeText.Trim().StartsWith("true");
                 return gearSaveEntry;
             }
             catch { return null; }
@@ -2440,9 +2440,9 @@ namespace SeamlessInteriors
             // object on the next save.
             if (!string.IsNullOrEmpty(entry.guid))
             {
-                var guidComp = spawned.GetComponent<Il2Cpp.ObjectGuid>();
-                if (guidComp == null) guidComp = spawned.AddComponent<Il2Cpp.ObjectGuid>();
-                SetModGuid(guidComp, entry.guid);
+                var guidComponent = spawned.GetComponent<Il2Cpp.ObjectGuid>();
+                if (guidComponent == null) guidComponent = spawned.AddComponent<Il2Cpp.ObjectGuid>();
+                SetModGuid(guidComponent, entry.guid);
             }
 
             if (s_DebugBounds)
@@ -2750,12 +2750,12 @@ namespace SeamlessInteriors
                 if (!records[recordIndex].hasPosition) continue;
 
                 int best = -1;
-                float bestSqr = CONTAINER_RESTORE_RADIUS * CONTAINER_RESTORE_RADIUS;
+                float bestSquaredDistance = CONTAINER_RESTORE_RADIUS * CONTAINER_RESTORE_RADIUS;
                 for (int innerIndex = 0; innerIndex < containers.Length; innerIndex++)
                 {
                     if (claimed[innerIndex] || keys[innerIndex] == null) continue;
-                    float sqr = (positions[innerIndex] - records[recordIndex].position).sqrMagnitude;
-                    if (sqr < bestSqr) { bestSqr = sqr; best = innerIndex; }
+                    float squaredDistance = (positions[innerIndex] - records[recordIndex].position).sqrMagnitude;
+                    if (squaredDistance < bestSquaredDistance) { bestSquaredDistance = squaredDistance; best = innerIndex; }
                 }
 
                 if (best >= 0) { target[recordIndex] = best; claimed[best] = true; byPosition++; }
@@ -2783,21 +2783,21 @@ namespace SeamlessInteriors
                 if (target[recordIndex] >= 0 || string.IsNullOrEmpty(records[recordIndex].name)) continue;
 
                 int best = -1;
-                float bestSqr = CONTAINER_RESTORE_NAME_RADIUS * CONTAINER_RESTORE_NAME_RADIUS;
+                float bestSquaredDistance = CONTAINER_RESTORE_NAME_RADIUS * CONTAINER_RESTORE_NAME_RADIUS;
                 for (int innerIndex = 0; innerIndex < containers.Length; innerIndex++)
                 {
                     if (claimed[innerIndex] || keys[innerIndex] == null) continue;
                     if (!string.Equals(names[innerIndex], records[recordIndex].name, System.StringComparison.Ordinal)) continue;
 
-                    float sqr = (positions[innerIndex] - records[recordIndex].position).sqrMagnitude;
-                    if (sqr < bestSqr) { bestSqr = sqr; best = innerIndex; }
+                    float squaredDistance = (positions[innerIndex] - records[recordIndex].position).sqrMagnitude;
+                    if (squaredDistance < bestSquaredDistance) { bestSquaredDistance = squaredDistance; best = innerIndex; }
                 }
 
                 if (best >= 0) { target[recordIndex] = best; claimed[best] = true; byName++; }
             }
 
             int restoredCount = 0;
-            double worstMs = 0; string worstKey = null; int worstItems = 0;
+            double worstMilliseconds = 0; string worstKey = null; int worstItems = 0;
 
             for (int recordIndex = 0; recordIndex < records.Count; recordIndex++)
             {
@@ -2819,7 +2819,7 @@ namespace SeamlessInteriors
                     if (startTimestamp != 0)
                     {
                         double milliseconds = (System.Diagnostics.Stopwatch.GetTimestamp() - startTimestamp) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-                        if (milliseconds > worstMs) { worstMs = milliseconds; worstKey = keys[index]; worstItems = loadedItems.Count; }
+                        if (milliseconds > worstMilliseconds) { worstMilliseconds = milliseconds; worstKey = keys[index]; worstItems = loadedItems.Count; }
                     }
                     restoredCount++;
 
@@ -2847,7 +2847,7 @@ namespace SeamlessInteriors
             }
 
             if (worstKey != null)
-                ModLogger.Info($"[PERF-CONTAINER] {instance.Config.ResolvedInstanceId}: most expensive '{worstKey}' {worstItems} items, {worstMs:F1} ms");
+                ModLogger.Info($"[PERF-CONTAINER] {instance.Config.ResolvedInstanceId}: most expensive '{worstKey}' {worstItems} items, {worstMilliseconds:F1} ms");
 
             if (missed > 0 || s_DebugBounds)
             {

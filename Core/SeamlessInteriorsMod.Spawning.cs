@@ -212,11 +212,11 @@ namespace SeamlessInteriors
         {
             if (instance.MasterInterior == null) return;
 
-            var insideGuidComps = instance.MasterInterior.GetComponentsInChildren<Il2Cpp.ObjectGuid>(true);
-            if (insideGuidComps.Length == 0) return;
+            var insideGuidComponents = instance.MasterInterior.GetComponentsInChildren<Il2Cpp.ObjectGuid>(true);
+            if (insideGuidComponents.Length == 0) return;
 
             var insideKeys = new HashSet<string>();
-            foreach (var objectGuid in insideGuidComps)
+            foreach (var objectGuid in insideGuidComponents)
             {
                 if (objectGuid == null) continue;
                 string key = ModGuid(objectGuid);
@@ -238,7 +238,7 @@ namespace SeamlessInteriors
             }
 
             // Count > 1 means the key exists outside the clone too: drop the clone's copy.
-            foreach (var objectGuid in insideGuidComps)
+            foreach (var objectGuid in insideGuidComponents)
             {
                 if (objectGuid == null || objectGuid.gameObject == null) continue;
 
@@ -258,7 +258,7 @@ namespace SeamlessInteriors
             if (instance == null || instance.MasterInterior == null) return;
             if (!instance.PendingInitialLootRoll) return;
 
-            var allRSO = instance.MasterInterior.GetComponentsInChildren<Il2Cpp.RandomSpawnObject>(true);
+            var allRandomSpawnObjects = instance.MasterInterior.GetComponentsInChildren<Il2Cpp.RandomSpawnObject>(true);
 
             int before = CountActiveGear(instance.MasterInterior);
             int rolled = 0;
@@ -290,7 +290,7 @@ namespace SeamlessInteriors
 
             try
             {
-                foreach (var randomSpawnObject in allRSO)
+                foreach (var randomSpawnObject in allRandomSpawnObjects)
                 {
                     if (randomSpawnObject == null) continue;
                     if (RollSingleSpawner(randomSpawnObject, ref candidateTotal, ref quotaTotal, ref preInactiveTotal)) rolled++;
@@ -308,7 +308,7 @@ namespace SeamlessInteriors
 
             int after = CountActiveGear(instance.MasterInterior);
 
-            ModLogger.Info($"[LOOT-ROLL] {instance.Config.ResolvedInstanceId} (mode={GetCurrentModeName()}): {rolled} of {allRSO.Length} RandomSpawnObjects were filtered out. Candidates={candidateTotal} (disabled before filtering={preInactiveTotal}), difficulty quota={quotaTotal}. Spawn chance: {spawnRemoved} of {spawnRolled} items filtered out. Enabled items: {before} -> {after}.");
+            ModLogger.Info($"[LOOT-ROLL] {instance.Config.ResolvedInstanceId} (mode={GetCurrentModeName()}): {rolled} of {allRandomSpawnObjects.Length} RandomSpawnObjects were filtered out. Candidates={candidateTotal} (disabled before filtering={preInactiveTotal}), difficulty quota={quotaTotal}. Spawn chance: {spawnRemoved} of {spawnRolled} items filtered out. Enabled items: {before} -> {after}.");
 
             // The loot really has been generated now: only NOW write the flag.
             SetLootGenerated(instance.Config, true);
@@ -607,7 +607,7 @@ namespace SeamlessInteriors
 
             if (grid.Count == 0) return;
 
-            float sqrRadius = DEDUP_RADIUS * DEDUP_RADIUS;
+            float squaredRadius = DEDUP_RADIUS * DEDUP_RADIUS;
 
             foreach (var insideGear in allGearInside)
             {
@@ -616,7 +616,7 @@ namespace SeamlessInteriors
                 Vector3 position = insideGear.transform.position;
                 string insideName = CleanGearName(insideGear.gameObject.name);
 
-                if (HasDuplicateNear(grid, insideName, position, sqrRadius))
+                if (HasDuplicateNear(grid, insideName, position, squaredRadius))
                     UnityEngine.Object.Destroy(insideGear.gameObject);
             }
         }
@@ -661,7 +661,7 @@ namespace SeamlessInteriors
 
         // Checks the 3x3x3 cell neighbourhood, since a match can sit just across a cell border.
         private static bool HasDuplicateNear(Dictionary<long, List<DedupEntry>> grid,
-                                             string name, Vector3 position, float sqrRadius)
+                                             string name, Vector3 position, float squaredRadius)
         {
             int cellX = Mathf.FloorToInt(position.x / DEDUP_RADIUS);
             int cellY = Mathf.FloorToInt(position.y / DEDUP_RADIUS);
@@ -677,7 +677,7 @@ namespace SeamlessInteriors
                         for (int deepestIndex = 0; deepestIndex < bucket.Count; deepestIndex++)
                         {
                             if (!string.Equals(bucket[deepestIndex].name, name, System.StringComparison.Ordinal)) continue;
-                            if ((bucket[deepestIndex].pos - position).sqrMagnitude < sqrRadius) return true;
+                            if ((bucket[deepestIndex].pos - position).sqrMagnitude < squaredRadius) return true;
                         }
                     }
 

@@ -105,9 +105,9 @@ namespace SeamlessInteriors
                     continue;
                 }
 
-                string escKey = EscapeJson(uniqueKey);
-                string escData = EscapeJson(serialized);
-                entries.Add($"{{\"k\":\"{escKey}\",\"d\":\"{escData}\"}}");
+                string escapedKey = EscapeJson(uniqueKey);
+                string escapedData = EscapeJson(serialized);
+                entries.Add($"{{\"k\":\"{escapedKey}\",\"d\":\"{escapedData}\"}}");
                 count++;
             }
 
@@ -295,11 +295,11 @@ namespace SeamlessInteriors
             // Shared across all five passes so a key can never be claimed twice.
             var usedKeys = new HashSet<string>();
 
-            int nBreak = CollectStates<Il2Cpp.BreakDown>(instance, TAG_BREAKDOWN, entries, usedKeys);
-            int nHarv = CollectStates<Il2Cpp.Harvestable>(instance, TAG_HARVESTABLE, entries, usedKeys);
-            int nSmash = CollectStates<Il2Cpp.SmashableItem>(instance, TAG_SMASHABLE, entries, usedKeys);
-            int nOpen = CollectStates<Il2Cpp.OpenClose>(instance, TAG_OPENCLOSE, entries, usedKeys);
-            int nLock = CollectStates<Il2Cpp.Lock>(instance, TAG_LOCK, entries, usedKeys);
+            int breakDownCount = CollectStates<Il2Cpp.BreakDown>(instance, TAG_BREAKDOWN, entries, usedKeys);
+            int harvestableCount = CollectStates<Il2Cpp.Harvestable>(instance, TAG_HARVESTABLE, entries, usedKeys);
+            int smashableCount = CollectStates<Il2Cpp.SmashableItem>(instance, TAG_SMASHABLE, entries, usedKeys);
+            int openCloserCount = CollectStates<Il2Cpp.OpenClose>(instance, TAG_OPENCLOSE, entries, usedKeys);
+            int lockCount = CollectStates<Il2Cpp.Lock>(instance, TAG_LOCK, entries, usedKeys);
             CollectStates<Il2Cpp.BrokenDecorationInteraction>(instance, TAG_BROKENDECO, entries, usedKeys);
             CollectStates<Il2Cpp.WaterSource>(instance, TAG_WATERSOURCE, entries, usedKeys);
 
@@ -307,7 +307,7 @@ namespace SeamlessInteriors
             SaveStore.Write(path, json);
 
             if (s_DebugBounds)
-                ModLogger.Info($"[STATE-SAVE] {instance.Config.ResolvedInstanceId}: BreakDown={nBreak} Harvestable={nHarv} Smashable={nSmash} OpenClose={nOpen} Lock={nLock} ({entries.Count} total)");
+                ModLogger.Info($"[STATE-SAVE] {instance.Config.ResolvedInstanceId}: BreakDown={breakDownCount} Harvestable={harvestableCount} Smashable={smashableCount} OpenClose={openCloserCount} Lock={lockCount} ({entries.Count} total)");
         }
 
         public static void RestoreInteractiveState(SeamlessInteriorInstance instance)
@@ -407,22 +407,22 @@ namespace SeamlessInteriors
             {
                 int keyIndex = json.IndexOf("\"k\":\"", index);
                 if (keyIndex < 0) break;
-                int kStart = keyIndex + 5;
-                int kEnd = FindClosingQuote(json, kStart);
-                if (kEnd < 0) break;
-                string key = UnescapeJson(json.Substring(kStart, kEnd - kStart));
+                int keyStart = keyIndex + 5;
+                int keyEnd = FindClosingQuote(json, keyStart);
+                if (keyEnd < 0) break;
+                string key = UnescapeJson(json.Substring(keyStart, keyEnd - keyStart));
 
-                int dataIndex = json.IndexOf("\"d\":\"", kEnd);
+                int dataIndex = json.IndexOf("\"d\":\"", keyEnd);
                 if (dataIndex < 0) break;
-                int dStart = dataIndex + 5;
-                int dEnd = FindClosingQuote(json, dStart);
-                if (dEnd < 0) break;
-                string data = UnescapeJson(json.Substring(dStart, dEnd - dStart));
+                int dataStart = dataIndex + 5;
+                int dataEnd = FindClosingQuote(json, dataStart);
+                if (dataEnd < 0) break;
+                string data = UnescapeJson(json.Substring(dataStart, dataEnd - dataStart));
 
                 if (!string.IsNullOrEmpty(key) && !string.IsNullOrEmpty(data))
                     result[key] = data;
 
-                index = dEnd + 1;
+                index = dataEnd + 1;
             }
 
             return result;
