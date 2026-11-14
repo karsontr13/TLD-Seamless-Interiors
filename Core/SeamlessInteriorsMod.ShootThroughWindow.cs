@@ -66,7 +66,7 @@ namespace SeamlessInteriors
         // made solid until what came in lies still; then that thing is laid at rest as gear lies.
         private const float THROWN_IN_STILL_SPEED = 0.05f;
         private const float THROWN_IN_STILL_SECONDS = 0.5f;
-        private const float THROWN_IN_MAX_SECONDS = 8f;
+        private const float THROWN_IN_MAXIMUM_SECONDS = 8f;
         private static readonly System.Collections.Generic.List<Rigidbody> s_ThrownIn = new System.Collections.Generic.List<Rigidbody>();
         private static readonly System.Collections.Generic.List<float> s_ThrownInSince = new System.Collections.Generic.List<float>();
         private static readonly System.Collections.Generic.List<float> s_ThrownInStill = new System.Collections.Generic.List<float>();
@@ -121,7 +121,7 @@ namespace SeamlessInteriors
             {
                 var rigidbody = s_ThrownIn[index];
                 bool alive = IsAliveDirect(rigidbody);
-                bool done = !alive || rigidbody.isKinematic || now - s_ThrownInSince[index] > THROWN_IN_MAX_SECONDS;
+                bool done = !alive || rigidbody.isKinematic || now - s_ThrownInSince[index] > THROWN_IN_MAXIMUM_SECONDS;
                 if (!done && NoGarbageMath.Length(rigidbody.velocity) < THROWN_IN_STILL_SPEED)
                 {
                     if (s_ThrownInStill[index] < 0f) s_ThrownInStill[index] = now;
@@ -317,16 +317,16 @@ namespace SeamlessInteriors
                 Vector3 velocity = isArrow ? arrow.m_LastVelocity : rbVelocity;
                 // Just loosed it has no speed yet, and its first step hits the room's wall over the
                 // window (live, 2026-10-18): it is judged on its release speed along its nose instead.
-                if (isArrow && NoGarbageMath.SqrLength(velocity) < 0.25f && NoGarbageMath.SqrLength(rbVelocity) < 0.25f) velocity = NoGarbageMath.Scale(projTransform.forward, arrow.m_ReleaseVelocity);
-                if (NoGarbageMath.SqrLength(velocity) < 0.25f && NoGarbageMath.SqrLength(rbVelocity) < 0.25f) velocity = launch;
+                if (isArrow && NoGarbageMath.SquaredLength(velocity) < 0.25f && NoGarbageMath.SquaredLength(rbVelocity) < 0.25f) velocity = NoGarbageMath.Scale(projTransform.forward, arrow.m_ReleaseVelocity);
+                if (NoGarbageMath.SquaredLength(velocity) < 0.25f && NoGarbageMath.SquaredLength(rbVelocity) < 0.25f) velocity = launch;
                 Vector3 from = current;
                 if (isArrow)
                 {
                     Vector3 last = arrow.m_LastPosition;
-                    if (NoGarbageMath.SqrLength(NoGarbageMath.Sub(last, current)) < 25f) from = last;
+                    if (NoGarbageMath.SquaredLength(NoGarbageMath.Sub(last, current)) < 25f) from = last;
                 }
                 if (rigidbody.isKinematic && !isArrow) return false;
-                if (NoGarbageMath.SqrLength(velocity) < 0.25f) return false;
+                if (NoGarbageMath.SquaredLength(velocity) < 0.25f) return false;
 
                 // From its last place to three steps (frames, for a thrown thing) and a hand ahead.
                 Vector3 to = NoGarbageMath.AddScaled(NoGarbageMath.AddScaled(current, velocity, System.Math.Max(Time.fixedDeltaTime, Time.deltaTime) * 3f), NoGarbageMath.Normalized(velocity), 0.5f);
@@ -413,7 +413,7 @@ namespace SeamlessInteriors
                 var wantOff = new System.Collections.Generic.List<Collider>();
                 foreach (var sash in s_WindowSashes)
                 {
-                    if (!IsAliveDirect(sash.Go)) continue;   // Unity's null tests leave garbage (NoGarbageMath.cs)
+                    if (!IsAliveDirect(sash.GameObject)) continue;   // Unity's null tests leave garbage (NoGarbageMath.cs)
                     KeepSashBlock(sash);
                     // The hall's glass is one for the whole building: its collider stays, the open pane is crossed by the redirect.
                     if (sash.Shown <= 0.01f || sash.SharedGlass || sash.Opening >= s_WindowPortalOpenings.Count) continue;
@@ -445,12 +445,12 @@ namespace SeamlessInteriors
         // A thin box over the sash's pane, riding with it.
         private static void KeepSashBlock(WindowSash sash)
         {
-            if (IsAliveDirect(sash.Go.transform.Find("SI_SashBlock"))) return;
+            if (IsAliveDirect(sash.GameObject.transform.Find("SI_SashBlock"))) return;
             var opening = s_WindowPortalOpenings[sash.Opening];
             float top = sash.RailTop > sash.Seam ? sash.RailTop : sash.Seam + 0.03f;
             var gameObject = new GameObject("SI_SashBlock");
             gameObject.layer = 0;
-            gameObject.transform.SetParent(sash.Go.transform, false);
+            gameObject.transform.SetParent(sash.GameObject.transform, false);
             Vector3 shut = opening.GlassCenter + sash.Right * ((sash.EdgeLeft + sash.EdgeRight) * 0.5f)
                          + sash.Up * ((sash.EdgeBottom + top) * 0.5f) + sash.Outward * sash.SashMid;
             if (sash.HingedPanes != null)

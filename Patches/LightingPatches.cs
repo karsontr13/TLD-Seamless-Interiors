@@ -207,7 +207,7 @@ namespace SeamlessInteriors
             return new Color(color.r * factor, color.g * factor, color.b * factor, color.a);
         }
 
-        private const float OWNER_FALLBACK_MAX_DISTANCE = 40f;
+        private const float OWNER_FALLBACK_MAXIMUM_DISTANCE = 40f;
 
         private static SeamlessInteriorInstance ResolveOwner()
         {
@@ -236,7 +236,7 @@ namespace SeamlessInteriors
 
                 // Backup candidate in case the volume test misses.
                 float squaredDistance = hasPosition
-                    ? NoGarbageMath.SqrLength(NoGarbageMath.Sub(instance.MasterInterior.transform.position, position))
+                    ? NoGarbageMath.SquaredLength(NoGarbageMath.Sub(instance.MasterInterior.transform.position, position))
                     : 0f;
                 if (squaredDistance < nearestDistance)
                 {
@@ -260,7 +260,7 @@ namespace SeamlessInteriors
             // cannot lock out the outside world's lighting.
             if (SeamlessInteriorsMod.s_IsPlayerInsideClone
                 && nearestActive != null
-                && nearestDistance <= OWNER_FALLBACK_MAX_DISTANCE * OWNER_FALLBACK_MAX_DISTANCE)
+                && nearestDistance <= OWNER_FALLBACK_MAXIMUM_DISTANCE * OWNER_FALLBACK_MAXIMUM_DISTANCE)
             {
                 return nearestActive;
             }

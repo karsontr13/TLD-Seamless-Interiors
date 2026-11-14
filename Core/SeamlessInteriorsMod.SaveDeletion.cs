@@ -56,7 +56,7 @@ namespace SeamlessInteriors
 
         // The list sweep runs off the game's own save-list refresh, which fires several
         // times while the player walks around the menus. One pass per interval is plenty.
-        private const float ORPHAN_SWEEP_MIN_INTERVAL = 2f;
+        private const float ORPHAN_SWEEP_MINIMUM_INTERVAL = 2f;
         private static float s_LastOrphanSweepAt = -999f;
 
         // TWO SWEEPS HAVE TO AGREE BEFORE THE SWEEP DELETES ANYTHING.
@@ -126,7 +126,7 @@ namespace SeamlessInteriors
             if (!IsDeleteDataWithSaveEnabled) return;
 
             float now = UnityEngine.Time.realtimeSinceStartup;
-            if (!force && now - s_LastOrphanSweepAt < ORPHAN_SWEEP_MIN_INTERVAL) return;
+            if (!force && now - s_LastOrphanSweepAt < ORPHAN_SWEEP_MINIMUM_INTERVAL) return;
             s_LastOrphanSweepAt = now;
 
             // Mid-save and mid-load the slot list is a moving target, and a file the mod
@@ -178,7 +178,7 @@ namespace SeamlessInteriors
         private static int DeleteModDataFor(string saveName, string why)
         {
             string dataDirectory;
-            try { dataDirectory = ModPaths.DataDir(); }
+            try { dataDirectory = ModPaths.DataDirectory(); }
             catch (System.Exception exception)
             {
                 ModLogger.Warning($"[SAVE-DELETE] The data folder could not be reached: {exception.Message}");
@@ -356,7 +356,7 @@ namespace SeamlessInteriors
             var names = new List<string>();
 
             string dataDirectory;
-            try { dataDirectory = ModPaths.DataDir(); } catch { return names; }
+            try { dataDirectory = ModPaths.DataDirectory(); } catch { return names; }
 
             string[] paths;
             try { paths = Directory.GetFiles(dataDirectory); } catch { return names; }

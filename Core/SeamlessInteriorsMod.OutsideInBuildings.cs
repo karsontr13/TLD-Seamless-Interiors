@@ -38,7 +38,7 @@ namespace SeamlessInteriors
 
         // A blank building is bound when there is none, so nothing here is ever null.
         private static readonly OutsideInBuilding s_OutsideInNone = new OutsideInBuilding();
-        private static OutsideInBuilding s_OI = s_OutsideInNone;
+        private static OutsideInBuilding s_OutsideIn = s_OutsideInNone;
         private static readonly List<OutsideInBuilding> s_OutsideInBuildings = new List<OutsideInBuilding>();
 
         // Buildings whose setup failed, so they are not set up again every frame. Cleared with
@@ -145,8 +145,8 @@ namespace SeamlessInteriors
             public Color AmbientNight;
             public bool AmbientValid;
             public float NextRelayerSweep;
-            public List<Vector4> GlassRects = new List<Vector4>();
-            public List<Vector4> FrostRects = new List<Vector4>();   // what each window's frost covers, from the pane's measured center
+            public List<Vector4> GlassRectangles = new List<Vector4>();
+            public List<Vector4> FrostRectangles = new List<Vector4>();   // what each window's frost covers, from the pane's measured center
             public Texture2D BackingTexture;
             public List<Vector3> ApertureGlass = new List<Vector3>();
             public List<Vector2> ApertureInteriorSize = new List<Vector2>();
@@ -181,7 +181,7 @@ namespace SeamlessInteriors
 
         private static void BindOutsideIn(OutsideInBuilding building)
         {
-            s_OI = building ?? s_OutsideInNone;
+            s_OutsideIn = building ?? s_OutsideInNone;
         }
 
         private static int CountOutsideInHeldRooms()

@@ -156,23 +156,23 @@ namespace SeamlessInteriors
         // the same again as the switches it guards (2026-10-24). The game's own test is whether the object
         // still holds its native object (m_CachedPtr), which is read here straight from memory. Checked
         // against Unity's answer on all 1,320 casters, on a new object and on a destroyed one: all agree.
-        private static int s_CachedPtrOffset = -2;
+        private static int s_CachedPointerOffset = -2;
 
         private static bool IsAliveDirect(Object targetObject)
         {
             if ((object)targetObject == null) return false;
-            if (s_CachedPtrOffset == -2)
+            if (s_CachedPointerOffset == -2)
             {
-                s_CachedPtrOffset = -1;
+                s_CachedPointerOffset = -1;
                 try
                 {
                     var field = Il2CppInterop.Runtime.IL2CPP.il2cpp_class_get_field_from_name(Il2CppInterop.Runtime.Il2CppClassPointerStore<Object>.NativeClassPtr, "m_CachedPtr");
-                    if (field != System.IntPtr.Zero) s_CachedPtrOffset = (int)Il2CppInterop.Runtime.IL2CPP.il2cpp_field_get_offset(field);
+                    if (field != System.IntPtr.Zero) s_CachedPointerOffset = (int)Il2CppInterop.Runtime.IL2CPP.il2cpp_field_get_offset(field);
                 }
-                catch { s_CachedPtrOffset = -1; }
+                catch { s_CachedPointerOffset = -1; }
             }
-            if (s_CachedPtrOffset <= 0) return targetObject != null;
-            return System.Runtime.InteropServices.Marshal.ReadIntPtr(targetObject.Pointer, s_CachedPtrOffset) != System.IntPtr.Zero;
+            if (s_CachedPointerOffset <= 0) return targetObject != null;
+            return System.Runtime.InteropServices.Marshal.ReadIntPtr(targetObject.Pointer, s_CachedPointerOffset) != System.IntPtr.Zero;
         }
 
         private static void SetShadowCastingDirect(Renderer renderer, UnityEngine.Rendering.ShadowCastingMode mode)

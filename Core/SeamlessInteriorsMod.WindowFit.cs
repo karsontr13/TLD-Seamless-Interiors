@@ -18,11 +18,11 @@ namespace SeamlessInteriors
         // has no glass there, from where the game's painted outside stood): + toward outdoors,
         // - into the room. Only where HasViewStart; otherwise the building's row or the mod decides.
         // The one lever that keeps a view's start out of the wall beside a deep opening.
-        public float ViewStartCm;
+        public float ViewStartCentimeters;
         public bool HasViewStart;
         // The same point slid sideways and up IN THE ROOM: where the camera stands indoors, not where
         // the picture hangs on the building (PortalRight and PortalUp are that). 0 = as measured.
-        public float RoomRightCm, RoomUpCm;
+        public float RoomRightCentimeters, RoomUpCentimeters;
         // The room seen through the hole made taller or wider, in percent, without resizing the hole:
         // the view's computed fit (the room window's size over the building's) divided by 1 + this.
         // For a room window that is a different shape from the building's, where no fit of the two
@@ -34,10 +34,10 @@ namespace SeamlessInteriors
                          float viewStartCentimeters = float.NaN, float roomRightCentimeters = 0f, float roomUpCentimeters = 0f,
                          float roomTallerPercent = 0f, float roomWiderPercent = 0f)
         {
-            RoomRightCm = roomRightCentimeters; RoomUpCm = roomUpCentimeters;
+            RoomRightCentimeters = roomRightCentimeters; RoomUpCentimeters = roomUpCentimeters;
             RoomTallerPercent = roomTallerPercent; RoomWiderPercent = roomWiderPercent;
             HasViewStart = !float.IsNaN(viewStartCentimeters);
-            ViewStartCm = HasViewStart ? viewStartCentimeters : 0f;
+            ViewStartCentimeters = HasViewStart ? viewStartCentimeters : 0f;
             Window = window;
             PortalRight = portalRight; PortalUp = portalUp; PortalWidth = portalWidth; PortalHeight = portalHeight;
             FrostRight = frostRight; FrostUp = frostUp; FrostWidth = frostWidth; FrostHeight = frostHeight;

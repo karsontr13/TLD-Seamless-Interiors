@@ -421,7 +421,7 @@ namespace SeamlessInteriors
         // hundred calls per second even when nothing was broken. A scan that repairs
         // nothing delays the next one; the moment something is repaired the interval
         // snaps back to the shortest value, so the safety net is not weakened.
-        private const float INTERACTIVITY_REPAIR_MAX_INTERVAL = 10f;
+        private const float INTERACTIVITY_REPAIR_MAXIMUM_INTERVAL = 10f;
 
         // Per-instance loop that keeps visibility, interactivity and stray objects in
         // order for as long as the instance is alive.
@@ -532,7 +532,7 @@ namespace SeamlessInteriors
                                         quietRepairs++;
                                         interactivityRepairInterval = Mathf.Min(
                                             interactivityRepairInterval * 1.5f,
-                                            INTERACTIVITY_REPAIR_MAX_INTERVAL);
+                                            INTERACTIVITY_REPAIR_MAXIMUM_INTERVAL);
                                     }
 
                                     // The repair spanned frames; the test below needs a fresh player.
@@ -642,7 +642,7 @@ namespace SeamlessInteriors
 
         // Quiet sweeps in a row before the interval starts widening.
         private const int STRAY_SWEEP_QUIET_LIMIT = 3;
-        private const float STRAY_SWEEP_MAX_INTERVAL = 30f;
+        private const float STRAY_SWEEP_MAXIMUM_INTERVAL = 30f;
 
         public static void TickStraySweep(Vector3 playerPosition)
         {
@@ -728,7 +728,7 @@ namespace SeamlessInteriors
             }
             else if (++s_QuietStraySweeps >= STRAY_SWEEP_QUIET_LIMIT)
             {
-                s_StraySweepInterval = Mathf.Min(s_StraySweepInterval * 1.5f, STRAY_SWEEP_MAX_INTERVAL);
+                s_StraySweepInterval = Mathf.Min(s_StraySweepInterval * 1.5f, STRAY_SWEEP_MAXIMUM_INTERVAL);
             }
         }
 

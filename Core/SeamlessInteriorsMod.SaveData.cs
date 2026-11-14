@@ -226,7 +226,7 @@ namespace SeamlessInteriors
             try
             {
                 string fileName = SaveGameSystem.m_CurrentSaveName + "_" + entryName + ".unreadable_" + System.DateTime.Now.ToString("yyyyMMdd_HHmmss");
-                string copyPath = Path.Combine(ModPaths.DataDir(), fileName);
+                string copyPath = Path.Combine(ModPaths.DataDirectory(), fileName);
                 File.WriteAllText(copyPath, SaveStore.Read(entryName) ?? "");
                 ModLogger.Warning($"[SAVE-GUARD] Unreadable entry kept aside: {copyPath}");
             }
@@ -1210,7 +1210,7 @@ namespace SeamlessInteriors
         // Cap on the wait below. A little longer than TryBatchUpdateEnvironment's own 30
         // second cap, so on a stalled load the fires are still restored into whatever did
         // get built instead of never being restored at all.
-        private const float FIRE_RESTORE_MAX_WAIT = 35f;
+        private const float FIRE_RESTORE_MAXIMUM_WAIT = 35f;
 
         public static void RequestFireRestore()
         {
@@ -1243,7 +1243,7 @@ namespace SeamlessInteriors
             // instance is ready anyway - that is exactly what TryBatchUpdateEnvironment
             // releases - so this finishes inside the same load.
             float waited = 0f;
-            while (waited < FIRE_RESTORE_MAX_WAIT)
+            while (waited < FIRE_RESTORE_MAXIMUM_WAIT)
             {
                 if (AreAllInstancesReady() && !IsAnyCloningActive()) break;
 
@@ -1787,7 +1787,7 @@ namespace SeamlessInteriors
             return IsHierarchyActiveUpTo(gear.transform, interiorTransform);
         }
 
-        private static string BuildGearPosKey(Il2Cpp.GearItem gear, Transform interiorTransform)
+        private static string BuildGearPositionKey(Il2Cpp.GearItem gear, Transform interiorTransform)
         {
             Vector3 relativePosition = interiorTransform.InverseTransformPoint(gear.transform.position);
             return $"{gear.gameObject.name}_{relativePosition.x:F2}_{relativePosition.y:F2}_{relativePosition.z:F2}";
@@ -1853,7 +1853,7 @@ namespace SeamlessInteriors
                     continue;
                 }
 
-                savedPositions.Add(BuildGearPosKey(gear, interiorTransform));
+                savedPositions.Add(BuildGearPositionKey(gear, interiorTransform));
                 entries.Add(BuildGearEntryJson(gear, interiorTransform));
             }
 
@@ -1960,7 +1960,7 @@ namespace SeamlessInteriors
         private static bool AppendGearEntry(Il2Cpp.GearItem gear, Transform interiorTransform,
                                             List<string> entries, HashSet<string> savedPositions)
         {
-            string positionKey = BuildGearPosKey(gear, interiorTransform);
+            string positionKey = BuildGearPositionKey(gear, interiorTransform);
             if (!savedPositions.Add(positionKey)) return false; // de-duplication
 
             entries.Add(BuildGearEntryJson(gear, interiorTransform));

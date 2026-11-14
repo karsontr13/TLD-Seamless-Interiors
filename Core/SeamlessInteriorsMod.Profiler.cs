@@ -21,7 +21,7 @@ namespace SeamlessInteriors
             // although it is per-frame work of its own; it now sits with the rest.
             internal enum Section
             {
-                LightGuard, FrameTicks, ClosedTime, ExteriorFx, DoorlessExit, FlagGuard, TerrainHole, LateUpdate,
+                LightGuard, FrameTicks, ClosedTime, ExteriorEffects, DoorlessExit, FlagGuard, TerrainHole, LateUpdate,
                 WatchdogVisibility, WatchdogRepair, WatchdogSweep, InitialSync, PlaceContext, Save, Portal,
                 // ─── breakdowns, not counted again ───
                 PortalHydrate, PortalActivate, PortalForceRenderers, PortalColliders, PortalHideSync,
@@ -74,7 +74,7 @@ namespace SeamlessInteriors
             private const float REPORT_SECONDS = 5f;
 
             // Single runs at least this long are reported with their maximum.
-            private const double MAX_REPORT_MS = 5.0;
+            private const double MAX_REPORT_MILLISECONDS = 5.0;
 
             // Shadow-casting lights listed by name when the probe is switched on.
             private const int LISTED_SHADOW_LIGHTS = 8;
@@ -82,11 +82,11 @@ namespace SeamlessInteriors
             internal static bool On;
 
             private static readonly long[] s_Ticks = new long[(int)Section.Count];
-            private static readonly long[] s_MaxTicks = new long[(int)Section.Count];
+            private static readonly long[] s_MaximumTicks = new long[(int)Section.Count];
             private static readonly long[] s_Hits = new long[(int)Hit.Count];
             private static readonly long[] s_ScanCalls = new long[(int)Scan.Count];
             private static readonly long[] s_ScanTicks = new long[(int)Scan.Count];
-            private static readonly long[] s_ScanMaxTicks = new long[(int)Scan.Count];
+            private static readonly long[] s_ScanMaximumTicks = new long[(int)Scan.Count];
             private static readonly long[] s_ScanObjects = new long[(int)Scan.Count];
             private static int s_Frames;
             private static float s_FrameSeconds;
@@ -126,7 +126,7 @@ namespace SeamlessInteriors
                 if (start == 0L) return;
                 long elapsed = Stopwatch.GetTimestamp() - start;
                 s_Ticks[(int)section] += elapsed;
-                if (elapsed > s_MaxTicks[(int)section]) s_MaxTicks[(int)section] = elapsed;
+                if (elapsed > s_MaximumTicks[(int)section]) s_MaximumTicks[(int)section] = elapsed;
             }
 
             // One log line per event (a building's load, a hydration, a door): which step
@@ -208,7 +208,7 @@ namespace SeamlessInteriors
                 s_ScanCalls[index]++;
                 s_ScanTicks[index] += elapsed;
                 s_ScanObjects[index] += objects;
-                if (elapsed > s_ScanMaxTicks[index]) s_ScanMaxTicks[index] = elapsed;
+                if (elapsed > s_ScanMaximumTicks[index]) s_ScanMaximumTicks[index] = elapsed;
             }
 
             internal static void Toggle()
@@ -304,14 +304,14 @@ namespace SeamlessInteriors
                 for (int index = 0; index < (int)Section.Count; index++)
                 {
                     double milliseconds = s_Ticks[index] * millisecondsPerTick / s_Frames;
-                    double maximumMilliseconds = s_MaxTicks[index] * millisecondsPerTick;
+                    double maximumMilliseconds = s_MaximumTicks[index] * millisecondsPerTick;
 
                     // The door steps are already inside kapi-gecisi; counting them again would inflate the total.
                     if (index < (int)Section.PortalHydrate) totalMilliseconds += milliseconds;
-                    if (milliseconds < 0.005 && maximumMilliseconds < MAX_REPORT_MS) continue;
+                    if (milliseconds < 0.005 && maximumMilliseconds < MAX_REPORT_MILLISECONDS) continue;
 
                     sections.Append(' ').Append(s_SectionNames[index]).Append('=').Append(milliseconds.ToString("F3", CultureInfo.InvariantCulture));
-                    if (maximumMilliseconds >= MAX_REPORT_MS) sections.Append("(max ").Append(maximumMilliseconds.ToString("F0", CultureInfo.InvariantCulture)).Append(')');
+                    if (maximumMilliseconds >= MAX_REPORT_MILLISECONDS) sections.Append("(max ").Append(maximumMilliseconds.ToString("F0", CultureInfo.InvariantCulture)).Append(')');
                 }
 
                 var hits = new StringBuilder();
@@ -365,7 +365,7 @@ namespace SeamlessInteriors
                     if (s_ScanCalls[index] == 0) continue;
 
                     double milliseconds = s_ScanTicks[index] * millisecondsPerTick;
-                    double maximumMilliseconds = s_ScanMaxTicks[index] * millisecondsPerTick;
+                    double maximumMilliseconds = s_ScanMaximumTicks[index] * millisecondsPerTick;
                     double averageObjects = (double)s_ScanObjects[index] / s_ScanCalls[index];
                     scanMilliseconds += milliseconds;
 
@@ -386,11 +386,11 @@ namespace SeamlessInteriors
             private static void ResetWindow()
             {
                 Array.Clear(s_Ticks, 0, s_Ticks.Length);
-                Array.Clear(s_MaxTicks, 0, s_MaxTicks.Length);
+                Array.Clear(s_MaximumTicks, 0, s_MaximumTicks.Length);
                 Array.Clear(s_Hits, 0, s_Hits.Length);
                 Array.Clear(s_ScanCalls, 0, s_ScanCalls.Length);
                 Array.Clear(s_ScanTicks, 0, s_ScanTicks.Length);
-                Array.Clear(s_ScanMaxTicks, 0, s_ScanMaxTicks.Length);
+                Array.Clear(s_ScanMaximumTicks, 0, s_ScanMaximumTicks.Length);
                 Array.Clear(s_ScanObjects, 0, s_ScanObjects.Length);
                 s_BytesSelf = 0;
                 s_BytesOther = 0;

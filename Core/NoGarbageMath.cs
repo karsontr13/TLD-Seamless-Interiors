@@ -24,7 +24,7 @@ namespace SeamlessInteriors
         internal static float Dot(Vector3 firstVector, Vector3 secondVector) { return firstVector.x * secondVector.x + firstVector.y * secondVector.y + firstVector.z * secondVector.z; }
         internal static Vector3 Cross(Vector3 firstVector, Vector3 secondVector) { return new Vector3(firstVector.y * secondVector.z - firstVector.z * secondVector.y, firstVector.z * secondVector.x - firstVector.x * secondVector.z, firstVector.x * secondVector.y - firstVector.y * secondVector.x); }
         internal static float Length(Vector3 vector) { return (float)System.Math.Sqrt(vector.x * vector.x + vector.y * vector.y + vector.z * vector.z); }
-        internal static float SqrLength(Vector3 vector) { return vector.x * vector.x + vector.y * vector.y + vector.z * vector.z; }
+        internal static float SquaredLength(Vector3 vector) { return vector.x * vector.x + vector.y * vector.y + vector.z * vector.z; }
         internal static float Distance(Vector3 firstPoint, Vector3 secondPoint) { return Length(Sub(firstPoint, secondPoint)); }
         // Unity's normalized: zero below 1e-5.
         internal static Vector3 Normalized(Vector3 vector)
@@ -129,23 +129,23 @@ namespace SeamlessInteriors
 
         // Unity's `obj != null` (false for C# null and for a destroyed object) without the call into the game,
         // for classes outside SeamlessInteriorsMod; the same reading of m_CachedPtr as its IsAliveDirect.
-        private static int s_CachedPtrOffset = -2;
+        private static int s_CachedPointerOffset = -2;
 
         internal static bool IsAlive(Object targetObject)
         {
             if ((object)targetObject == null) return false;
-            if (s_CachedPtrOffset == -2)
+            if (s_CachedPointerOffset == -2)
             {
-                s_CachedPtrOffset = -1;
+                s_CachedPointerOffset = -1;
                 try
                 {
                     var field = Il2CppInterop.Runtime.IL2CPP.il2cpp_class_get_field_from_name(Il2CppInterop.Runtime.Il2CppClassPointerStore<Object>.NativeClassPtr, "m_CachedPtr");
-                    if (field != System.IntPtr.Zero) s_CachedPtrOffset = (int)Il2CppInterop.Runtime.IL2CPP.il2cpp_field_get_offset(field);
+                    if (field != System.IntPtr.Zero) s_CachedPointerOffset = (int)Il2CppInterop.Runtime.IL2CPP.il2cpp_field_get_offset(field);
                 }
-                catch { s_CachedPtrOffset = -1; }
+                catch { s_CachedPointerOffset = -1; }
             }
-            if (s_CachedPtrOffset <= 0) return targetObject != null;
-            return System.Runtime.InteropServices.Marshal.ReadIntPtr(targetObject.Pointer, s_CachedPtrOffset) != System.IntPtr.Zero;
+            if (s_CachedPointerOffset <= 0) return targetObject != null;
+            return System.Runtime.InteropServices.Marshal.ReadIntPtr(targetObject.Pointer, s_CachedPointerOffset) != System.IntPtr.Zero;
         }
 
         // Unity's `a == b` on two objects: both gone (C# null or destroyed) counts as equal, as there.

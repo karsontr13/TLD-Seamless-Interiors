@@ -57,16 +57,16 @@ namespace SeamlessInteriors
         // "outside the frame"; the second, on the glass from 0.5 mm out to 2 mm in (the owner's value at
         // the Camp Office), put the Quonset's "inside past the glass". Outside the glass fits both.
         private const float GLASS_SNOW_DRIFT_NEAREST = 0.0005f, GLASS_SNOW_DRIFT_FURTHEST = 0.0025f, GLASS_SNOW_DRIFT_BEFORE_VIEW = 0.0005f;
-        private const float GLASS_SNOW_UV_PER_METRE_FALLBACK = 0.264f;
+        private const float GLASS_SNOW_TEXTURE_COORDINATE_PER_METRE_FALLBACK = 0.264f;
         private const int GLASS_SNOW_GRID_X = 64, GLASS_SNOW_GRID_Y = 32, GLASS_SNOW_BUCKETS_X = 16, GLASS_SNOW_BUCKETS_Y = 8;
 
         private class GlassSnowSource
         {
             public Material Material;
-            public Vector3[] A, B, C;          // world corners
-            public Vector3[] NA, NB, NC;       // world normals
-            public Vector2[] UA, UB, UC;       // texture coordinates
-            public float UvPerMetre;
+            public Vector3[] FirstPoints, SecondPoints, ThirdPoints;          // world corners
+            public Vector3[] FirstNormals, SecondNormals, ThirdNormals;       // world normals
+            public Vector2[] FirstTextureCoordinates, SecondTextureCoordinates, ThirdTextureCoordinates;       // texture coordinates
+            public float TextureCoordinatesPerMetre;
         }
 
         private static readonly List<int> s_GlassSnowQueue = new List<int>();
@@ -121,27 +121,27 @@ namespace SeamlessInteriors
                     var glassSnowSource = new GlassSnowSource
                     {
                         Material = materials[subMeshIndex],
-                        A = new Vector3[count], B = new Vector3[count], C = new Vector3[count],
-                        NA = new Vector3[count], NB = new Vector3[count], NC = new Vector3[count],
-                        UA = new Vector2[count], UB = new Vector2[count], UC = new Vector2[count],
+                        FirstPoints = new Vector3[count], SecondPoints = new Vector3[count], ThirdPoints = new Vector3[count],
+                        FirstNormals = new Vector3[count], SecondNormals = new Vector3[count], ThirdNormals = new Vector3[count],
+                        FirstTextureCoordinates = new Vector2[count], SecondTextureCoordinates = new Vector2[count], ThirdTextureCoordinates = new Vector2[count],
                     };
                     var densities = new List<float>();
                     for (int deepIndex = 0; deepIndex < count; deepIndex++)
                     {
                         int firstIndex = triangleIndices[deepIndex * 3], secondIndex = triangleIndices[deepIndex * 3 + 1], thirdIndex = triangleIndices[deepIndex * 3 + 2];
-                        glassSnowSource.A[deepIndex] = localToWorld.MultiplyPoint3x4(meshVertices[firstIndex]); glassSnowSource.B[deepIndex] = localToWorld.MultiplyPoint3x4(meshVertices[secondIndex]); glassSnowSource.C[deepIndex] = localToWorld.MultiplyPoint3x4(meshVertices[thirdIndex]);
-                        glassSnowSource.NA[deepIndex] = hasNormals ? localToWorld.MultiplyVector(meshNormals[firstIndex]).normalized : Vector3.up;
-                        glassSnowSource.NB[deepIndex] = hasNormals ? localToWorld.MultiplyVector(meshNormals[secondIndex]).normalized : Vector3.up;
-                        glassSnowSource.NC[deepIndex] = hasNormals ? localToWorld.MultiplyVector(meshNormals[thirdIndex]).normalized : Vector3.up;
+                        glassSnowSource.FirstPoints[deepIndex] = localToWorld.MultiplyPoint3x4(meshVertices[firstIndex]); glassSnowSource.SecondPoints[deepIndex] = localToWorld.MultiplyPoint3x4(meshVertices[secondIndex]); glassSnowSource.ThirdPoints[deepIndex] = localToWorld.MultiplyPoint3x4(meshVertices[thirdIndex]);
+                        glassSnowSource.FirstNormals[deepIndex] = hasNormals ? localToWorld.MultiplyVector(meshNormals[firstIndex]).normalized : Vector3.up;
+                        glassSnowSource.SecondNormals[deepIndex] = hasNormals ? localToWorld.MultiplyVector(meshNormals[secondIndex]).normalized : Vector3.up;
+                        glassSnowSource.ThirdNormals[deepIndex] = hasNormals ? localToWorld.MultiplyVector(meshNormals[thirdIndex]).normalized : Vector3.up;
                         if (hasTextureCoordinates)
                         {
-                            glassSnowSource.UA[deepIndex] = meshTextureCoordinates[firstIndex]; glassSnowSource.UB[deepIndex] = meshTextureCoordinates[secondIndex]; glassSnowSource.UC[deepIndex] = meshTextureCoordinates[thirdIndex];
-                            float edge = (glassSnowSource.B[deepIndex] - glassSnowSource.A[deepIndex]).magnitude;
+                            glassSnowSource.FirstTextureCoordinates[deepIndex] = meshTextureCoordinates[firstIndex]; glassSnowSource.SecondTextureCoordinates[deepIndex] = meshTextureCoordinates[secondIndex]; glassSnowSource.ThirdTextureCoordinates[deepIndex] = meshTextureCoordinates[thirdIndex];
+                            float edge = (glassSnowSource.SecondPoints[deepIndex] - glassSnowSource.FirstPoints[deepIndex]).magnitude;
                             if (edge > 0.05f && densities.Count < 400) densities.Add((meshTextureCoordinates[secondIndex] - meshTextureCoordinates[firstIndex]).magnitude / edge);
                         }
                     }
                     densities.Sort();
-                    glassSnowSource.UvPerMetre = densities.Count > 0 ? densities[densities.Count / 2] : GLASS_SNOW_UV_PER_METRE_FALLBACK;
+                    glassSnowSource.TextureCoordinatesPerMetre = densities.Count > 0 ? densities[densities.Count / 2] : GLASS_SNOW_TEXTURE_COORDINATE_PER_METRE_FALLBACK;
                     s_GlassSnowSources.Add(glassSnowSource);
                 }
             }
@@ -240,13 +240,13 @@ namespace SeamlessInteriors
             var vertices = new List<Vector3>(); var normals = new List<Vector3>(); var uvs = new List<Vector2>(); var triangles = new List<int>();
             foreach (var glassSnowSource in s_GlassSnowSources)
             {
-                for (int deepIndex = 0; deepIndex < glassSnowSource.A.Length; deepIndex++)
+                for (int deepIndex = 0; deepIndex < glassSnowSource.FirstPoints.Length; deepIndex++)
                 {
-                    if (!IsGlassSnowDriftTriangle(glassSnowSource.A[deepIndex], glassSnowSource.B[deepIndex], glassSnowSource.C[deepIndex], glassCorner, acrossAxis, upAxis, outward, glassWidth, glassHeight)) continue;
+                    if (!IsGlassSnowDriftTriangle(glassSnowSource.FirstPoints[deepIndex], glassSnowSource.SecondPoints[deepIndex], glassSnowSource.ThirdPoints[deepIndex], glassCorner, acrossAxis, upAxis, outward, glassWidth, glassHeight)) continue;
                     if (material == null) material = glassSnowSource.Material;
                     if (glassSnowSource.Material != material) continue;   // one material per mesh
                     int firstVertexIndex = vertices.Count;
-                    AddMirrored(glassSnowSource.A[deepIndex], glassSnowSource.NA[deepIndex], glassSnowSource.UA[deepIndex]); AddMirrored(glassSnowSource.B[deepIndex], glassSnowSource.NB[deepIndex], glassSnowSource.UB[deepIndex]); AddMirrored(glassSnowSource.C[deepIndex], glassSnowSource.NC[deepIndex], glassSnowSource.UC[deepIndex]);
+                    AddMirrored(glassSnowSource.FirstPoints[deepIndex], glassSnowSource.FirstNormals[deepIndex], glassSnowSource.FirstTextureCoordinates[deepIndex]); AddMirrored(glassSnowSource.SecondPoints[deepIndex], glassSnowSource.SecondNormals[deepIndex], glassSnowSource.SecondTextureCoordinates[deepIndex]); AddMirrored(glassSnowSource.ThirdPoints[deepIndex], glassSnowSource.ThirdNormals[deepIndex], glassSnowSource.ThirdTextureCoordinates[deepIndex]);
                     triangles.Add(firstVertexIndex); triangles.Add(firstVertexIndex + 2); triangles.Add(firstVertexIndex + 1);   // mirrored, so the winding turns round
                 }
             }
@@ -339,31 +339,31 @@ namespace SeamlessInteriors
         private static bool GlassSnowDriftBuilt(Vector3 glassCorner, Vector3 acrossAxis, Vector3 upAxis, Vector3 outward, float glassWidth, float glassHeight)
         {
             foreach (var glassSnowSource in s_GlassSnowSources)
-                for (int deepIndex = 0; deepIndex < glassSnowSource.A.Length; deepIndex++)
-                    if (IsGlassSnowDriftTriangle(glassSnowSource.A[deepIndex], glassSnowSource.B[deepIndex], glassSnowSource.C[deepIndex], glassCorner, acrossAxis, upAxis, outward, glassWidth, glassHeight)) return true;
+                for (int deepIndex = 0; deepIndex < glassSnowSource.FirstPoints.Length; deepIndex++)
+                    if (IsGlassSnowDriftTriangle(glassSnowSource.FirstPoints[deepIndex], glassSnowSource.SecondPoints[deepIndex], glassSnowSource.ThirdPoints[deepIndex], glassCorner, acrossAxis, upAxis, outward, glassWidth, glassHeight)) return true;
             return false;
         }
 
         // The flat snow on the glass: marching squares over the glass's own rectangle.
         private class GlassSnowFill
         {
-            private readonly Vector3 m_P0, m_Ax, m_Ay, m_Out;
-            private readonly float m_W, m_H;
+            private readonly Vector3 m_Origin, m_AcrossAxis, m_UpAxis, m_Out;
+            private readonly float m_Width, m_Height;
             private readonly List<GlassSnowSource> m_Sources;
-            private readonly List<Vector3> m_A = new List<Vector3>(), m_B = new List<Vector3>(), m_C = new List<Vector3>();
+            private readonly List<Vector3> m_FirstPoints = new List<Vector3>(), m_SecondPoints = new List<Vector3>(), m_ThirdPoints = new List<Vector3>();
             private readonly List<int>[,] m_Buckets = new List<int>[GLASS_SNOW_BUCKETS_X, GLASS_SNOW_BUCKETS_Y];
             private readonly Terrain[] m_Terrains = Terrain.activeTerrains;
             private Material m_Material;
-            private float m_UvPerMetre = GLASS_SNOW_UV_PER_METRE_FALLBACK;
+            private float m_TextureCoordinatesPerMetre = GLASS_SNOW_TEXTURE_COORDINATE_PER_METRE_FALLBACK;
 
             private readonly Vector3 m_G00; private readonly float m_GlassW, m_GlassH; private readonly bool m_SkipDrift;
 
             public GlassSnowFill(Vector3 glassCorner, Vector3 acrossAxis, Vector3 upAxis, Vector3 outward, float glassWidth, float glassHeight, List<GlassSnowSource> sources, bool skipDrift)
             {
-                m_Ax = acrossAxis; m_Ay = upAxis; m_Out = outward; m_Sources = sources;
+                m_AcrossAxis = acrossAxis; m_UpAxis = upAxis; m_Out = outward; m_Sources = sources;
                 m_G00 = glassCorner; m_GlassW = glassWidth; m_GlassH = glassHeight; m_SkipDrift = skipDrift;
-                m_P0 = glassCorner - acrossAxis * GLASS_SNOW_MARGIN - upAxis * GLASS_SNOW_MARGIN;
-                m_W = glassWidth + 2f * GLASS_SNOW_MARGIN; m_H = glassHeight + 2f * GLASS_SNOW_MARGIN;
+                m_Origin = glassCorner - acrossAxis * GLASS_SNOW_MARGIN - upAxis * GLASS_SNOW_MARGIN;
+                m_Width = glassWidth + 2f * GLASS_SNOW_MARGIN; m_Height = glassHeight + 2f * GLASS_SNOW_MARGIN;
             }
 
             public bool Build(out Mesh mesh, out Material material)
@@ -376,7 +376,7 @@ namespace SeamlessInteriors
                 int count = 0;
                 for (int index = 0; index <= gridColumns; index++)
                     for (int innerIndex = 0; innerIndex <= gridRows; innerIndex++)
-                        if (inside[index, innerIndex] = Inside(P(m_W * index / gridColumns, m_H * innerIndex / gridRows))) count++;
+                        if (inside[index, innerIndex] = Inside(PointAt(m_Width * index / gridColumns, m_Height * innerIndex / gridRows))) count++;
                 if (count == 0) return false;
                 if (m_Material == null) m_Material = FirstSnowMaterial();
                 if (m_Material == null) return false;
@@ -386,22 +386,22 @@ namespace SeamlessInteriors
                 int Corner(int index, int innerIndex)
                 {
                     long key = ((long)index * 100000 + innerIndex) * 3;
-                    if (!keys.TryGetValue(key, out int otherIndex)) { otherIndex = vertices.Count; vertices.Add(P(m_W * index / gridColumns, m_H * innerIndex / gridRows) + off); keys[key] = otherIndex; }
+                    if (!keys.TryGetValue(key, out int otherIndex)) { otherIndex = vertices.Count; vertices.Add(PointAt(m_Width * index / gridColumns, m_Height * innerIndex / gridRows) + off); keys[key] = otherIndex; }
                     return otherIndex;
                 }
                 int Edge(int index, int innerIndex, int neighbourColumn, int neighbourRow)
                 {
                     long key = ((long)index * 100000 + innerIndex) * 3 + (neighbourColumn != index ? 1 : 2);
                     if (keys.TryGetValue(key, out int otherIndex)) return otherIndex;
-                    float startX = m_W * index / gridColumns, startY = m_H * innerIndex / gridRows, endX = m_W * neighbourColumn / gridColumns, endY = m_H * neighbourRow / gridRows;
+                    float startX = m_Width * index / gridColumns, startY = m_Height * innerIndex / gridRows, endX = m_Width * neighbourColumn / gridColumns, endY = m_Height * neighbourRow / gridRows;
                     bool startInside = inside[index, innerIndex]; float lowerBound = 0f, upperBound = 1f;
                     for (int it = 0; it < 10; it++)
                     {
                         float mid = (lowerBound + upperBound) * 0.5f;
-                        if (Inside(P(startX + (endX - startX) * mid, startY + (endY - startY) * mid)) == startInside) lowerBound = mid; else upperBound = mid;
+                        if (Inside(PointAt(startX + (endX - startX) * mid, startY + (endY - startY) * mid)) == startInside) lowerBound = mid; else upperBound = mid;
                     }
                     float crossingFraction = (lowerBound + upperBound) * 0.5f;
-                    otherIndex = vertices.Count; vertices.Add(P(startX + (endX - startX) * crossingFraction, startY + (endY - startY) * crossingFraction) + off); keys[key] = otherIndex;
+                    otherIndex = vertices.Count; vertices.Add(PointAt(startX + (endX - startX) * crossingFraction, startY + (endY - startY) * crossingFraction) + off); keys[key] = otherIndex;
                     return otherIndex;
                 }
                 int[] cornerColumns = new int[4], cornerRows = new int[4];
@@ -434,8 +434,8 @@ namespace SeamlessInteriors
                 var uvs = new List<Vector2>(vertices.Count); var normals = new List<Vector3>(vertices.Count);
                 for (int deepIndex = 0; deepIndex < vertices.Count; deepIndex++)
                 {
-                    Vector3 vertexOffset = vertices[deepIndex] - m_P0;
-                    uvs.Add(new Vector2(Vector3.Dot(vertexOffset, m_Ax), Vector3.Dot(vertexOffset, m_Ay)) * m_UvPerMetre);
+                    Vector3 vertexOffset = vertices[deepIndex] - m_Origin;
+                    uvs.Add(new Vector2(Vector3.Dot(vertexOffset, m_AcrossAxis), Vector3.Dot(vertexOffset, m_UpAxis)) * m_TextureCoordinatesPerMetre);
                     normals.Add(-m_Out);
                 }
                 mesh = new Mesh();
@@ -445,7 +445,7 @@ namespace SeamlessInteriors
                 return true;
             }
 
-            private Vector3 P(float acrossDistance, float upDistance) { return m_P0 + m_Ax * acrossDistance + m_Ay * upDistance; }
+            private Vector3 PointAt(float acrossDistance, float upDistance) { return m_Origin + m_AcrossAxis * acrossDistance + m_UpAxis * upDistance; }
 
             // Triangles in front of the glass within reach, bucketed by where they fall on it.
             private void Gather()
@@ -453,21 +453,21 @@ namespace SeamlessInteriors
                 for (int index = 0; index < GLASS_SNOW_BUCKETS_X; index++)
                     for (int innerIndex = 0; innerIndex < GLASS_SNOW_BUCKETS_Y; innerIndex++) m_Buckets[index, innerIndex] = new List<int>();
                 foreach (var glassSnowSource in m_Sources)
-                    for (int deepIndex = 0; deepIndex < glassSnowSource.A.Length; deepIndex++)
+                    for (int deepIndex = 0; deepIndex < glassSnowSource.FirstPoints.Length; deepIndex++)
                     {
-                        Vector3 firstPoint = glassSnowSource.A[deepIndex], secondPoint = glassSnowSource.B[deepIndex], thirdPoint = glassSnowSource.C[deepIndex];
-                        if (m_SkipDrift && IsGlassSnowDriftTriangle(firstPoint, secondPoint, thirdPoint, m_G00, m_Ax, m_Ay, m_Out, m_GlassW, m_GlassH)) continue;
-                        float firstDepth = Vector3.Dot(firstPoint - m_P0, m_Out), secondDepth = Vector3.Dot(secondPoint - m_P0, m_Out), thirdDepth = Vector3.Dot(thirdPoint - m_P0, m_Out);
+                        Vector3 firstPoint = glassSnowSource.FirstPoints[deepIndex], secondPoint = glassSnowSource.SecondPoints[deepIndex], thirdPoint = glassSnowSource.ThirdPoints[deepIndex];
+                        if (m_SkipDrift && IsGlassSnowDriftTriangle(firstPoint, secondPoint, thirdPoint, m_G00, m_AcrossAxis, m_UpAxis, m_Out, m_GlassW, m_GlassH)) continue;
+                        float firstDepth = Vector3.Dot(firstPoint - m_Origin, m_Out), secondDepth = Vector3.Dot(secondPoint - m_Origin, m_Out), thirdDepth = Vector3.Dot(thirdPoint - m_Origin, m_Out);
                         if (Mathf.Max(firstDepth, Mathf.Max(secondDepth, thirdDepth)) < 0f || Mathf.Min(firstDepth, Mathf.Min(secondDepth, thirdDepth)) > GLASS_SNOW_REACH) continue;
-                        float firstAcross = Vector3.Dot(firstPoint - m_P0, m_Ax), secondAcross = Vector3.Dot(secondPoint - m_P0, m_Ax), thirdAcross = Vector3.Dot(thirdPoint - m_P0, m_Ax);
-                        float firstUp = Vector3.Dot(firstPoint - m_P0, m_Ay), secondUp = Vector3.Dot(secondPoint - m_P0, m_Ay), thirdUp = Vector3.Dot(thirdPoint - m_P0, m_Ay);
-                        int minimumBucketX = Mathf.FloorToInt(Mathf.Min(firstAcross, Mathf.Min(secondAcross, thirdAcross)) / m_W * GLASS_SNOW_BUCKETS_X);
-                        int maximumBucketX = Mathf.FloorToInt(Mathf.Max(firstAcross, Mathf.Max(secondAcross, thirdAcross)) / m_W * GLASS_SNOW_BUCKETS_X);
-                        int minimumBucketY = Mathf.FloorToInt(Mathf.Min(firstUp, Mathf.Min(secondUp, thirdUp)) / m_H * GLASS_SNOW_BUCKETS_Y);
-                        int maximumBucketY = Mathf.FloorToInt(Mathf.Max(firstUp, Mathf.Max(secondUp, thirdUp)) / m_H * GLASS_SNOW_BUCKETS_Y);
+                        float firstAcross = Vector3.Dot(firstPoint - m_Origin, m_AcrossAxis), secondAcross = Vector3.Dot(secondPoint - m_Origin, m_AcrossAxis), thirdAcross = Vector3.Dot(thirdPoint - m_Origin, m_AcrossAxis);
+                        float firstUp = Vector3.Dot(firstPoint - m_Origin, m_UpAxis), secondUp = Vector3.Dot(secondPoint - m_Origin, m_UpAxis), thirdUp = Vector3.Dot(thirdPoint - m_Origin, m_UpAxis);
+                        int minimumBucketX = Mathf.FloorToInt(Mathf.Min(firstAcross, Mathf.Min(secondAcross, thirdAcross)) / m_Width * GLASS_SNOW_BUCKETS_X);
+                        int maximumBucketX = Mathf.FloorToInt(Mathf.Max(firstAcross, Mathf.Max(secondAcross, thirdAcross)) / m_Width * GLASS_SNOW_BUCKETS_X);
+                        int minimumBucketY = Mathf.FloorToInt(Mathf.Min(firstUp, Mathf.Min(secondUp, thirdUp)) / m_Height * GLASS_SNOW_BUCKETS_Y);
+                        int maximumBucketY = Mathf.FloorToInt(Mathf.Max(firstUp, Mathf.Max(secondUp, thirdUp)) / m_Height * GLASS_SNOW_BUCKETS_Y);
                         if (maximumBucketX < 0 || maximumBucketY < 0 || minimumBucketX >= GLASS_SNOW_BUCKETS_X || minimumBucketY >= GLASS_SNOW_BUCKETS_Y) continue;
-                        if (m_Material == null) { m_Material = glassSnowSource.Material; m_UvPerMetre = glassSnowSource.UvPerMetre; }
-                        int index = m_A.Count; m_A.Add(firstPoint); m_B.Add(secondPoint); m_C.Add(thirdPoint);
+                        if (m_Material == null) { m_Material = glassSnowSource.Material; m_TextureCoordinatesPerMetre = glassSnowSource.TextureCoordinatesPerMetre; }
+                        int index = m_FirstPoints.Count; m_FirstPoints.Add(firstPoint); m_SecondPoints.Add(secondPoint); m_ThirdPoints.Add(thirdPoint);
                         for (int innerIndex = System.Math.Max(0, minimumBucketX); innerIndex <= System.Math.Min(GLASS_SNOW_BUCKETS_X - 1, maximumBucketX); innerIndex++)
                             for (int secondIndex = System.Math.Max(0, minimumBucketY); secondIndex <= System.Math.Min(GLASS_SNOW_BUCKETS_Y - 1, maximumBucketY); secondIndex++) m_Buckets[innerIndex, secondIndex].Add(index);
                     }
@@ -475,13 +475,13 @@ namespace SeamlessInteriors
 
             private Material FirstSnowMaterial()
             {
-                foreach (var glassSnowSource in m_Sources) if (glassSnowSource.Material != null) { m_UvPerMetre = glassSnowSource.UvPerMetre; return glassSnowSource.Material; }
+                foreach (var glassSnowSource in m_Sources) if (glassSnowSource.Material != null) { m_TextureCoordinatesPerMetre = glassSnowSource.TextureCoordinatesPerMetre; return glassSnowSource.Material; }
                 return null;
             }
 
             private bool Inside(Vector3 glassPoint)
             {
-                return Raw(glassPoint) || Raw(glassPoint - m_Ay * GLASS_SNOW_PAD_UP);
+                return Raw(glassPoint) || Raw(glassPoint - m_UpAxis * GLASS_SNOW_PAD_UP);
             }
 
             // Below the terrain, or the first snow surface straight out is a back face.
@@ -495,13 +495,13 @@ namespace SeamlessInteriors
                     if (liftedPoint.x < targetPoint.x || liftedPoint.z < targetPoint.z || liftedPoint.x > targetPoint.x + size.x || liftedPoint.z > targetPoint.z + size.z) continue;
                     if (liftedPoint.y < terrain.SampleHeight(liftedPoint) + targetPoint.y) return true;
                 }
-                Vector3 offsetFromCorner = glassPoint - m_P0;
-                int bucketX = (int)(Vector3.Dot(offsetFromCorner, m_Ax) / m_W * GLASS_SNOW_BUCKETS_X), bucketY = (int)(Vector3.Dot(offsetFromCorner, m_Ay) / m_H * GLASS_SNOW_BUCKETS_Y);
+                Vector3 offsetFromCorner = glassPoint - m_Origin;
+                int bucketX = (int)(Vector3.Dot(offsetFromCorner, m_AcrossAxis) / m_Width * GLASS_SNOW_BUCKETS_X), bucketY = (int)(Vector3.Dot(offsetFromCorner, m_UpAxis) / m_Height * GLASS_SNOW_BUCKETS_Y);
                 if (bucketX < 0 || bucketY < 0 || bucketX >= GLASS_SNOW_BUCKETS_X || bucketY >= GLASS_SNOW_BUCKETS_Y) return false;
                 float best = GLASS_SNOW_REACH; bool back = false;
                 foreach (int deepIndex in m_Buckets[bucketX, bucketY])
                 {
-                    Vector3 firstCorner = m_A[deepIndex], firstEdge = m_B[deepIndex] - firstCorner, secondEdge = m_C[deepIndex] - firstCorner;
+                    Vector3 firstCorner = m_FirstPoints[deepIndex], firstEdge = m_SecondPoints[deepIndex] - firstCorner, secondEdge = m_ThirdPoints[deepIndex] - firstCorner;
                     Vector3 rayCross = Vector3.Cross(m_Out, secondEdge);
                     float det = Vector3.Dot(firstEdge, rayCross);
                     if (Mathf.Abs(det) < 1e-9f) continue;

@@ -39,9 +39,9 @@ namespace SeamlessInteriors
         // set while the game runs. On the way in the outdoors goes quickly. On the way out it comes
         // back slower: at 250 the owner found it abrupt (2026-10-12, "I don't think vanilla is
         // like that. It has a short fade-in").
-        private static int s_OutdoorsFadeOutMs = 250;
-        private static int s_OutdoorsFadeInMs = 1000;
-        private static int s_IndoorWindFadeOutMs = 1000;
+        private static int s_OutdoorsFadeOutMilliseconds = 250;
+        private static int s_OutdoorsFadeInMilliseconds = 1000;
+        private static int s_IndoorWindFadeOutMilliseconds = 1000;
         // The old rule, kept only so the two can be compared in the running game.
         private static bool s_PauseOutdoorSoundsInside = false;
 
@@ -247,7 +247,7 @@ namespace SeamlessInteriors
         // included, so the sound cannot be left off.
         // Two seconds by the owner's word on the first build that had this at 1500 ("much better but
         // make it 2s in the mod", build 8c9429c).
-        private static int s_SoundAfterBlackScreenMs = 2000;
+        private static int s_SoundAfterBlackScreenMilliseconds = 2000;
         private static bool s_SoundHeldForBlackScreen = false;
         private static bool s_SoundHoldFailed = false;
         private static float s_SoundLevelAfterBlackScreen = 100f;
@@ -270,7 +270,7 @@ namespace SeamlessInteriors
                         //
                         // A second load straight after a first would find the level still on its
                         // way up from the first one; then the first one's level is kept.
-                        bool stillComingBack = Time.unscaledTime < s_SoundLetGoAt + s_SoundAfterBlackScreenMs / 1000f + 0.5f;
+                        bool stillComingBack = Time.unscaledTime < s_SoundLetGoAt + s_SoundAfterBlackScreenMilliseconds / 1000f + 0.5f;
                         if (!stillComingBack)
                         {
                             float found = float.NaN;
@@ -287,8 +287,8 @@ namespace SeamlessInteriors
                 {
                     s_SoundHeldForBlackScreen = false;
                     s_SoundLetGoAt = Time.unscaledTime;
-                    AkSoundEngine.SetRTPCValue("GLOBALVOLUME", s_SoundLevelAfterBlackScreen, null, Mathf.Max(0, s_SoundAfterBlackScreenMs));
-                    ModLogger.Info($"[ROOM-SOUND] The black loading screen lifted; sound comes back to level {s_SoundLevelAfterBlackScreen:F0} over {s_SoundAfterBlackScreenMs} ms (read before the screen went black: {s_SoundLevelFoundBeforeBlackScreen:F0}).");
+                    AkSoundEngine.SetRTPCValue("GLOBALVOLUME", s_SoundLevelAfterBlackScreen, null, Mathf.Max(0, s_SoundAfterBlackScreenMilliseconds));
+                    ModLogger.Info($"[ROOM-SOUND] The black loading screen lifted; sound comes back to level {s_SoundLevelAfterBlackScreen:F0} over {s_SoundAfterBlackScreenMilliseconds} ms (read before the screen went black: {s_SoundLevelFoundBeforeBlackScreen:F0}).");
                 }
             }
             catch (System.Exception exception)
@@ -532,13 +532,13 @@ namespace SeamlessInteriors
                 {
                     if (s_PausedOutdoorWindId != 0 && s_PausedOutdoorWindId != id)
                         AkSoundEngine.StopPlayingID(s_PausedOutdoorWindId, 0, AkCurveInterpolation.AkCurveInterpolation_Linear);
-                    AkSoundEngine.ExecuteActionOnPlayingID(AkActionOnEventType.AkActionOnEventType_Pause, id, s_OutdoorsFadeOutMs, AkCurveInterpolation.AkCurveInterpolation_Linear);
+                    AkSoundEngine.ExecuteActionOnPlayingID(AkActionOnEventType.AkActionOnEventType_Pause, id, s_OutdoorsFadeOutMilliseconds, AkCurveInterpolation.AkCurveInterpolation_Linear);
                     s_PausedOutdoorWindId = id;
                     s_OutdoorWindPauses = 1;
                 }
                 else if (playing != 0)
                 {
-                    AkSoundEngine.StopPlayingID(id, s_OutdoorsFadeOutMs, AkCurveInterpolation.AkCurveInterpolation_Linear);
+                    AkSoundEngine.StopPlayingID(id, s_OutdoorsFadeOutMilliseconds, AkCurveInterpolation.AkCurveInterpolation_Linear);
                 }
 
                 wind.m_WindLoopAudioInstance = indoor;
@@ -555,7 +555,7 @@ namespace SeamlessInteriors
                 s_PausedOutdoorWindId = 0;
                 if (pausedAlive)
                 {
-                    AkSoundEngine.StopPlayingID(id, s_IndoorWindFadeOutMs, AkCurveInterpolation.AkCurveInterpolation_Linear);
+                    AkSoundEngine.StopPlayingID(id, s_IndoorWindFadeOutMilliseconds, AkCurveInterpolation.AkCurveInterpolation_Linear);
                     ResumeSound(paused, s_OutdoorWindPauses);
                     wind.m_WindLoopAudioInstance = paused;
                     wind.m_WindAudioForceStopped = false;
@@ -701,7 +701,7 @@ namespace SeamlessInteriors
 
         // A room's music trigger (AUDIO_MusicHopeTrigger, Play_musicMood_Hope) plays on its own object, which a
         // real interior destroys at the door. A parked room is kept, so its music is stopped on the way out.
-        private static int s_RoomMusicFadeOutMs = 1500;
+        private static int s_RoomMusicFadeOutMilliseconds = 1500;
 
         private static void StopRoomMusicTriggers(SeamlessInteriorInstance room)
         {
@@ -713,11 +713,11 @@ namespace SeamlessInteriors
                 bool music = (trigger.m_AudioFirstTime ?? "").IndexOf("music", System.StringComparison.OrdinalIgnoreCase) >= 0
                           || (trigger.m_AudioSubsequentTimes ?? "").IndexOf("music", System.StringComparison.OrdinalIgnoreCase) >= 0;
                 if (!music || AkSoundEngine.GetEventIDFromPlayingID(trigger.m_AudioID) == 0) continue;
-                AkSoundEngine.StopPlayingID(trigger.m_AudioID, s_RoomMusicFadeOutMs, AkCurveInterpolation.AkCurveInterpolation_Linear);
+                AkSoundEngine.StopPlayingID(trigger.m_AudioID, s_RoomMusicFadeOutMilliseconds, AkCurveInterpolation.AkCurveInterpolation_Linear);
                 stopped++;
             }
             if (stopped > 0)
-                ModLogger.Info($"[ROOM-SOUND] {room.Config.ResolvedInstanceId}: the player left the room; its music fades out over {s_RoomMusicFadeOutMs} ms ({stopped}).");
+                ModLogger.Info($"[ROOM-SOUND] {room.Config.ResolvedInstanceId}: the player left the room; its music fades out over {s_RoomMusicFadeOutMilliseconds} ms ({stopped}).");
         }
 
         // ─── THE OUTDOORS IS NOT HEARD IN A ROOM ───
@@ -794,7 +794,7 @@ namespace SeamlessInteriors
                     uint id = s_PlayingIdBuffer[deepIndex];
                     if (!s_PausedOutdoorSoundSet.Add(id)) continue;
 
-                    AkSoundEngine.ExecuteActionOnPlayingID(AkActionOnEventType.AkActionOnEventType_Pause, id, s_RoomsStillLoading ? 0 : s_OutdoorsFadeOutMs, AkCurveInterpolation.AkCurveInterpolation_Linear);
+                    AkSoundEngine.ExecuteActionOnPlayingID(AkActionOnEventType.AkActionOnEventType_Pause, id, s_RoomsStillLoading ? 0 : s_OutdoorsFadeOutMilliseconds, AkCurveInterpolation.AkCurveInterpolation_Linear);
                     s_PausedOutdoorSounds.Add(id);
                     pausedNow++;
                     if (s_OutdoorSoundPauses == 0) s_OutdoorSoundPauses = 1;
@@ -843,7 +843,7 @@ namespace SeamlessInteriors
         private static void ResumeSound(uint id, int times)
         {
             for (int index = 0; index < System.Math.Max(times, 1); index++)
-                AkSoundEngine.ExecuteActionOnPlayingID(AkActionOnEventType.AkActionOnEventType_Resume, id, s_OutdoorsFadeInMs, AkCurveInterpolation.AkCurveInterpolation_Linear);
+                AkSoundEngine.ExecuteActionOnPlayingID(AkActionOnEventType.AkActionOnEventType_Resume, id, s_OutdoorsFadeInMilliseconds, AkCurveInterpolation.AkCurveInterpolation_Linear);
         }
 
         // Set when GameAudioManager.UnPauseAudio really resumed. Focus comes back with no frame run in

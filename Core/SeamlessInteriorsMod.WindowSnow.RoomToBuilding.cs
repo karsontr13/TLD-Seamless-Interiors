@@ -185,10 +185,10 @@ namespace SeamlessInteriors
             // Across: as wide as what the frost covers (or the glass) plus the margin, centered on it.
             float slideRight = Vector3.Dot(pane.Center - pane.BaseCenter, pane.Right);
             float coverLeft = glass.x, coverRight = glass.y;
-            if (apertureIndex < s_OI.FrostRects.Count && s_OI.FrostRects[apertureIndex].y - s_OI.FrostRects[apertureIndex].x > 0.01f)
+            if (apertureIndex < s_OutsideIn.FrostRectangles.Count && s_OutsideIn.FrostRectangles[apertureIndex].y - s_OutsideIn.FrostRectangles[apertureIndex].x > 0.01f)
             {
-                coverLeft = s_OI.FrostRects[apertureIndex].x - slideRight;
-                coverRight = s_OI.FrostRects[apertureIndex].y - slideRight;
+                coverLeft = s_OutsideIn.FrostRectangles[apertureIndex].x - slideRight;
+                coverRight = s_OutsideIn.FrostRectangles[apertureIndex].y - slideRight;
             }
             float widthWanted = (coverRight - coverLeft) + 2f * (OUTSIDE_IN_DRIFT_PAST_GLASS + Mathf.Max(OutsideInDriftOverlap, 0f));
             float scaleAcross = widthWanted / (acrossHighest - acrossLowest);

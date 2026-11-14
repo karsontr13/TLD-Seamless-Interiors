@@ -9,7 +9,7 @@ namespace SeamlessInteriors
         // Where a view from OUTSIDE into the room starts, in centimeters from the ROOM's own glass:
         // + toward outdoors, - into the room. NaN = the mod decides (RoomPointBehindPane). The views
         // OUT of the room are not moved by this.
-        public float ViewFromOutsideStartsCm = float.NaN;
+        public float ViewFromOutsideStartsCentimeters = float.NaN;
 
         // The object in the room that holds its window frames, where those frames are NOT to be seen
         // in a view from outside. Only the pieces of its mesh round each paired window are left out,
@@ -79,10 +79,10 @@ namespace SeamlessInteriors
         // room windows after the joined ones. The Community Hall's front door (three panes, gaps of
         // 16 and 46 cm) and its back window (two halves), 2026-10-02; the next nearest panes there are
         // more than 2 m apart.
-        public float RoomManyPaneJoinWithinCm = float.NaN;
+        public float RoomManyPaneJoinWithinCentimeters = float.NaN;
         // Where the room's views out stand, cm outside the room's glass; NaN = as measured. Far enough out for
         // the thick window snow to stand in front of the picture (Community Hall's 0.25 cm, 2026-10-20).
-        public float RoomViewOutsideGlassCm = float.NaN;
+        public float RoomViewOutsideGlassCentimeters = float.NaN;
 
         // BUILDING glass objects, by name, measured one window each and ADDED after the windows the
         // building's own mesh gives, so those keep their numbers. ShellGlassObjects replaces the
@@ -113,11 +113,11 @@ namespace SeamlessInteriors
         // Panes of one glass object further apart than this are separate windows, in the room's slot glass
         // and the building's ExtraShellGlassObjects alike (Blackrock power plant door: two panes). NaN: 1 m in
         // the room, one window per object outside.
-        public float GlassSlotJoinWithinCm = float.NaN;
+        public float GlassSlotJoinWithinCentimeters = float.NaN;
 
         // The room already stands on its building: each building window is paired with the nearest
         // same-facing room window within this distance, instead of the whole-pattern fit (the mine).
-        public float PairInPlaceWithinCm = float.NaN;
+        public float PairInPlaceWithinCentimeters = float.NaN;
 
         // Seen from inside, the room's glass keeps the game's own material: SI's frost layer draws the
         // glass texture's dirt past the frame where its UVs run along a strip (2026-10-10).
@@ -164,7 +164,7 @@ namespace SeamlessInteriors
         // + to the right as seen from inside looking out. Same order as ViewOutGroups; missing = 0.
         // Set by the owner's eye with markers outside each window where one camera serves panes whose
         // room spacing differs from the building's (the Community Hall, 2026-10-02).
-        public float[] ViewOutGroupSidewaysCm;
+        public float[] ViewOutGroupSidewaysCentimeters;
 
         // Where a view from outside is drawn, cm in front of the building's glass (- behind it), for the
         // whole building and, by building window number, for single windows (NaN = the building's value).
@@ -173,8 +173,8 @@ namespace SeamlessInteriors
         // window bars run from 6.7 cm in front of the glass to 2.4 cm behind it: a picture drawn 1 cm in
         // front left the bars' back ends behind it, and from an angle the room showed where a bar should
         // go on. Owner: "make SURE I can adjust that value ... per window, per building".
-        public float PicturePlaneCm = float.NaN;
-        public float[] PicturePlaneCmByWindow;
+        public float PicturePlaneCentimeters = float.NaN;
+        public float[] PicturePlaneCentimetersByWindow;
 
         // Outdoor snow touching a window drawn on the glass for the views out (WindowSnow.BuildingToRoom.cs).
         // Off unless asked for: only the Quonset gas station has the ground piled against a window, and the
@@ -240,11 +240,11 @@ namespace SeamlessInteriors
     internal sealed class RoomHandOpening
     {
         public int LikeRoomWindow;
-        public float BottomCm, TopCm;
+        public float BottomCentimeters, TopCentimeters;
         // Its middle slid along the wall (+ = the room window's Right), and its width; NaN = as LikeRoomWindow's.
-        public float AcrossCm, WidthCm = float.NaN;
+        public float AcrossCentimeters, WidthCentimeters = float.NaN;
         // The picture's plane, cm out from the glass plane (past boards nailed outside it); NaN = as LikeRoomWindow's.
-        public float PictureOutCm = float.NaN;
+        public float PictureOutCentimeters = float.NaN;
     }
 
     // One room window's view out moved from the agreed spot: right as seen from inside looking out,
@@ -252,7 +252,7 @@ namespace SeamlessInteriors
     internal sealed class RoomWindowViewOut
     {
         public int RoomWindow;
-        public float RightCm, UpCm, OutCm;
+        public float RightCentimeters, UpCentimeters, OutCentimeters;
     }
 
     internal sealed class RoomWindowViewOutHide
@@ -271,7 +271,7 @@ namespace SeamlessInteriors
         public string SourceObject;     // the game's snow object on the shell, by name ("TRN_SnowA_Prefab")
         public int FromWindow;          // the window it stands over; the nearest such object to that window's top is copied
         public int ToWindow;
-        public float AcrossCm, UpCm, OutCm;  // where it goes, from ToWindow's measured center along its right, up and outward
+        public float AcrossCentimeters, UpCentimeters, OutCentimeters;  // where it goes, from ToWindow's measured center along its right, up and outward
     }
 
     // One hand-made camera group for the views in. See BuildingWindowOverride.ViewInGroups.
@@ -300,7 +300,7 @@ namespace SeamlessInteriors
     {
         public string Object;           // the window root's name in the room starts with this
         public int Windows;
-        public float WindowWidthCm;
+        public float WindowWidthCentimeters;
     }
 
     public partial class SeamlessInteriorsMod
@@ -355,8 +355,8 @@ namespace SeamlessInteriors
                     // "the distant terrain seemed to only move a degree or so". Window 12 not rechecked at 112.
                     ViewOutOffsets = new[]
                     {
-                        new RoomWindowViewOut { RoomWindow = 11, RightCm = 0f, UpCm = 112f, OutCm = -150f },
-                        new RoomWindowViewOut { RoomWindow = 12, RightCm = 320f, UpCm = 94.8f, OutCm = -150f },
+                        new RoomWindowViewOut { RoomWindow = 11, RightCentimeters = 0f, UpCentimeters = 112f, OutCentimeters = -150f },
+                        new RoomWindowViewOut { RoomWindow = 12, RightCentimeters = 320f, UpCentimeters = 94.8f, OutCentimeters = -150f },
                     },
                 }
             },
@@ -402,8 +402,8 @@ namespace SeamlessInteriors
                     // it and listed whatever the first draw sees. Nothing stands that close outside.
                     ViewOutOffsets = new[]
                     {
-                        new RoomWindowViewOut { RoomWindow = 3, RightCm = 0f, UpCm = 0f, OutCm = -275f },
-                        new RoomWindowViewOut { RoomWindow = 4, RightCm = 0f, UpCm = 0f, OutCm = -275f },
+                        new RoomWindowViewOut { RoomWindow = 3, RightCentimeters = 0f, UpCentimeters = 0f, OutCentimeters = -275f },
+                        new RoomWindowViewOut { RoomWindow = 4, RightCentimeters = 0f, UpCentimeters = 0f, OutCentimeters = -275f },
                     },
                     // Their camera hides the whole barn, porch included (one mesh); seeing the porch was
                     // tried live with the barn mesh cut around these windows, and the porch "basically made
@@ -456,14 +456,14 @@ namespace SeamlessInteriors
             {
                 "STRSPAWN_CampOffice_Prefab", new BuildingWindowOverride
                 {
-                    ViewFromOutsideStartsCm = 9.5f,
+                    ViewFromOutsideStartsCentimeters = 9.5f,
                     // Window 0 is short and has no bar; its room window has one. Owner, 2026-09-30.
                     DriftSillOnly = new[] { 0 },
                     // The game put a drift over window 5 and none over window 7, the same size on the
                     // opposite wall. Measured on window 5 and passed as is: "Looks perfect" (2026-09-30).
                     CopiedDrifts = new[]
                     {
-                        new CopiedShellDrift { SourceObject = "TRN_SnowA_Prefab", FromWindow = 5, ToWindow = 7, AcrossCm = -3.9f, UpCm = 62.3f, OutCm = -0.9f },
+                        new CopiedShellDrift { SourceObject = "TRN_SnowA_Prefab", FromWindow = 5, ToWindow = 7, AcrossCentimeters = -3.9f, UpCentimeters = 62.3f, OutCentimeters = -0.9f },
                     },
                     Fits = new[]
                     {
@@ -534,7 +534,7 @@ namespace SeamlessInteriors
                     },
                     RoomBands = new[]
                     {
-                        new RoomWindowBand { Object = "STR_AF_Hangar_Interior_Main_Split_Prefab", Windows = 8, WindowWidthCm = 121f },
+                        new RoomWindowBand { Object = "STR_AF_Hangar_Interior_Main_Split_Prefab", Windows = 8, WindowWidthCentimeters = 121f },
                     },
                     // Each side sheet is 104 vertices = 26 quads = 17 windows, the same 17 the
                     // building carries on that side, in five sizes on two tiers. Read from the GPU
@@ -722,12 +722,12 @@ namespace SeamlessInteriors
                     // Every view from outside starts 10 cm into the room, past the room's frames (owner,
                     // 2026-10-02). Its window frames are one-sided, faces into the room only, so from
                     // outside their backs cannot be drawn and no fit closed the gap at the bars.
-                    ViewFromOutsideStartsCm = -10f,
+                    ViewFromOutsideStartsCentimeters = -10f,
                     // The door, building window 7: its picture stands 1.5 cm BEHIND the glass. The building's door
                     // mesh runs from 12.5 cm in front of its glass to 3.4 cm behind (read live), and a picture at
                     // the default 1 cm in front covered the back of the door's frame. Set by the owner's eye with
                     // the rig, 2026-10-09.
-                    PicturePlaneCmByWindow = new[] { float.NaN, float.NaN, float.NaN, float.NaN, float.NaN, float.NaN, float.NaN, -1.5f },
+                    PicturePlaneCentimetersByWindow = new[] { float.NaN, float.NaN, float.NaN, float.NaN, float.NaN, float.NaN, float.NaN, -1.5f },
                     // The door's glass is its own object, not on the building's frosted sheet, so it has no frost
                     // of its own: each of its four tall panes wears a piece of window 1's, one of the hall's four
                     // narrow windows (76 x 130 cm), the nearest in shape to a door pane. It first took window 0's,
@@ -739,14 +739,14 @@ namespace SeamlessInteriors
                         new WindowFit(7, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 1),
                     },
                     RoomManyPaneObjects = new[] { "STR_CommunityHallA_GlassWin" },
-                    RoomManyPaneJoinWithinCm = 50f,
-                    RoomViewOutsideGlassCm = 10.25f,
+                    RoomManyPaneJoinWithinCentimeters = 50f,
+                    RoomViewOutsideGlassCentimeters = 10.25f,
                     ExtraShellGlassObjects = new[] { "STR_CommunityHallDoorsA_Glass" },
                     // The door (room window 7) is not in a group: sharing the door-side camera with windows 3
                     // and 4 took its plane from the two windows and sliced the frames on the door (owner,
                     // 2026-10-02 live, 2026-10-09). It looks out through its own camera.
                     ViewOutGroups = new[] { new[] { 3, 4 }, new[] { 2, 6 }, new[] { 0, 1, 5 } },
-                    ViewOutGroupSidewaysCm = new[] { -5f, 31f, -12f },
+                    ViewOutGroupSidewaysCentimeters = new[] { -5f, 31f, -12f },
                 }
             },
             // Milton bank. Pane5 holds the doors and three transoms, so it is cut by its own pieces;
@@ -755,13 +755,13 @@ namespace SeamlessInteriors
                 "STR_BankA_Prefab (1)", new BuildingWindowOverride
                 {
                     RoomManyPaneObjects = new[] { "STR_BankAGlassPane" },
-                    RoomManyPaneJoinWithinCm = 40f,
+                    RoomManyPaneJoinWithinCentimeters = 40f,
                     RoomWindowsWithoutBackdrop = new[] { "STR_BankAGlassPane3_Prefab" },
                     WindowsLeftAlone = new[] { 4 },
                     // Under Pane3 (room window 5) the bay is boards with no glass; seen from inside the
                     // gaps showed the room's white painted glow. A view behind the boards (2-9 cm out), down to the doors' sill.
                     // 14 cm, not 10: the frost and snow stand just in front of the picture and must clear the boards.
-                    RoomOpeningsByHand = new[] { new RoomHandOpening { LikeRoomWindow = 5, BottomCm = -212f, TopCm = -22f, PictureOutCm = 14f } },
+                    RoomOpeningsByHand = new[] { new RoomHandOpening { LikeRoomWindow = 5, BottomCentimeters = -212f, TopCentimeters = -22f, PictureOutCentimeters = 14f } },
                 }
             },
             // Milton post office. Its room glass is two sheets (A: five windows); read whole, the room was
@@ -790,7 +790,7 @@ namespace SeamlessInteriors
             {
                 "STR_ConvenienceStoreA_Prefab", new BuildingWindowOverride
                 {
-                    ViewFromOutsideStartsCm = -6f,
+                    ViewFromOutsideStartsCentimeters = -6f,
                     Fits = new[]
                     {
                         new WindowFit(0, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, -1, -20f),
@@ -801,13 +801,13 @@ namespace SeamlessInteriors
                     // painted outside showed as a white strip over it. A view up behind the frame head.
                     RoomOpeningsByHand = new[]
                     {
-                        new RoomHandOpening { LikeRoomWindow = 0, BottomCm = -22f, TopCm = 22f, AcrossCm = -161.5f, WidthCm = 107f, PictureOutCm = 1f },
+                        new RoomHandOpening { LikeRoomWindow = 0, BottomCentimeters = -22f, TopCentimeters = 22f, AcrossCentimeters = -161.5f, WidthCentimeters = 107f, PictureOutCentimeters = 1f },
                         // From the glass's top, 1 cm behind the door's own view, so the two never z-fight.
-                        new RoomHandOpening { LikeRoomWindow = 7, BottomCm = 117f, TopCm = 130f, PictureOutCm = 1f },
+                        new RoomHandOpening { LikeRoomWindow = 7, BottomCentimeters = 117f, TopCentimeters = 130f, PictureOutCentimeters = 1f },
                     },
                     // The door's view out starts 15 cm further out: the building's 95 cm door frame showed
                     // inside the room's 110 cm one on both sides, and the near plane now cuts it (2026-10-10).
-                    ViewOutOffsets = new[] { new RoomWindowViewOut { RoomWindow = 7, OutCm = 15f } },
+                    ViewOutOffsets = new[] { new RoomWindowViewOut { RoomWindow = 7, OutCentimeters = 15f } },
                 }
             },
             // Milton house A. Window 7 has no room window; its pretend eye stood in the shower's wall, so
@@ -849,7 +849,7 @@ namespace SeamlessInteriors
             {
                 "STRSPAWN_HouseExteriorHMilton_Prefab (3)", new BuildingWindowOverride
                 {
-                    ViewFromOutsideStartsCm = -6f,
+                    ViewFromOutsideStartsCentimeters = -6f,
                 }
             },
             // Coastal house C. Its north-wall window has no glass object in the room (frame + glow only):
@@ -857,7 +857,7 @@ namespace SeamlessInteriors
             {
                 "STRSPAWN_HouseExteriorC_Prefab", new BuildingWindowOverride
                 {
-                    RoomOpeningsByHand = new[] { new RoomHandOpening { LikeRoomWindow = 4, BottomCm = -52.1f, TopCm = 62f, AcrossCm = -699f, WidthCm = 58f } },
+                    RoomOpeningsByHand = new[] { new RoomHandOpening { LikeRoomWindow = 4, BottomCentimeters = -52.1f, TopCentimeters = 62f, AcrossCentimeters = -699f, WidthCentimeters = 58f } },
                     PairedRoomWindows = new[] { 2, 1, 0, 6, 4, 3, 5 },
                 }
             },
@@ -888,7 +888,7 @@ namespace SeamlessInteriors
                 {
                     ShellGlassObjects = new[] { "STR_IronRoad_LighthouseKeeperCabin_Windows" },
                     ShellGlassFromGpu = true,
-                    GlassSlotJoinWithinCm = 40f,
+                    GlassSlotJoinWithinCentimeters = 40f,
                     // Only the cabin's own: the lighthouse's switched-off rooms in the scene carry the same names.
                     RoomGlassSlotObjects = new[] { "STR_IronRoad_LighthouseKeeperCabin_Int/STR_LighthouseB_IntWindow_" },
                 }
@@ -914,7 +914,7 @@ namespace SeamlessInteriors
                 {
                     RoomGlassSlotObjects = new[] { "STR_MaintenanceShedAMetal_Prefab" },
                     // Door 2's end pane has no glass in the room: a hole beside room window 1.
-                    RoomOpeningsByHand = new[] { new RoomHandOpening { LikeRoomWindow = 1, BottomCm = -30f, TopCm = 30f, AcrossCm = -184f, WidthCm = 84f } },
+                    RoomOpeningsByHand = new[] { new RoomHandOpening { LikeRoomWindow = 1, BottomCentimeters = -30f, TopCentimeters = 30f, AcrossCentimeters = -184f, WidthCentimeters = 84f } },
                 }
             },
             // Bleak Inlet maintenance shed B. The windows are in the room's one big mesh; its office glass
@@ -934,7 +934,7 @@ namespace SeamlessInteriors
                     RoomManyPaneObjects = new[] { "STR_Powerplant_IntWindow00" },
                     RoomGlassSlotObjects = new[] { "STR_MetalDoorExt_C_Double_Window" },
                     ExtraShellGlassObjects = new[] { "STR_MetalDoorExt_C_Double_Window" },
-                    GlassSlotJoinWithinCm = 40f,
+                    GlassSlotJoinWithinCentimeters = 40f,
                 }
             },
             // Sundered Pass radar station: all room windows in one unreadable glass object, which the rule
@@ -969,12 +969,12 @@ namespace SeamlessInteriors
                     ShellGlassObjects = new[] { "OBJ_MineBuildingWindow_Ext_LOD0", "STR_ConveyorBuilding_Ext_Windows",
                         "STR_ConveyorBuilding_Ext_Connector_A_Windows", "STR_ConveyorBuilding_Ext_Connector_B_Windows",
                         "STR_ConveyorBuilding_Ext_Connector_C_Windows", "STR_Headframe_Ext_Windows" },
-                    GlassSlotJoinWithinCm = 30f,
+                    GlassSlotJoinWithinCentimeters = 30f,
                     RoomManyPaneObjects = new[] { "STR_MineConcentratorWindow_Int_" },
                     RoomWindowsWithoutBackdrop = new[] { "STR_MineConcentratorWindow_Int_A_LOD0", "STR_MineConcentratorWindow_Int_E_LOD0" },
                     RoomGlassSlotObjects = new[] { "STR_ConveyorBuilding_Int_Connector_" },
                     RoomTurnDegrees = 0f,
-                    PairInPlaceWithinCm = 550f,
+                    PairInPlaceWithinCentimeters = 550f,
                     // No room behind these: the garage door's strip and the concentrator's top floor are wall inside.
                     WindowsLeftAlone = new[] { 15, 17, 18, 19, 23, 24 },
                 }
@@ -990,7 +990,7 @@ namespace SeamlessInteriors
             {
                 "STRSPAWN_QuonsetGasStation_Prefab", new BuildingWindowOverride
                 {
-                    ViewFromOutsideStartsCm = 1.0f,
+                    ViewFromOutsideStartsCentimeters = 1.0f,
                     RoomFramesHiddenFromOutside = "STR_GarageWindowsDoors_Prefab",
                     // The ground drift against its windows, the reason glass snow exists (2026-09-28).
                     GlassSnow = true,

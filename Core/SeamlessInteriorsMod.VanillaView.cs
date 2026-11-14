@@ -570,10 +570,10 @@ namespace SeamlessInteriors
             return real != null && real == s_ViewRegionScene && IsSceneViewActive() ? s_ViewInteriorScene : real;
         }
 
-        private delegate string SceneNameOrig(ref UnityEngine.SceneManagement.Scene self);
+        private delegate string SceneNameOriginal(ref UnityEngine.SceneManagement.Scene self);
 
         // The region's scene reads as the interior while the view is on; other scenes keep their names.
-        private static string SceneNameView(SceneNameOrig originalFunction, ref UnityEngine.SceneManagement.Scene self)
+        private static string SceneNameView(SceneNameOriginal originalFunction, ref UnityEngine.SceneManagement.Scene self)
         {
             string real = originalFunction(ref self);
             if (s_WeatherRegionView > 0) return real;

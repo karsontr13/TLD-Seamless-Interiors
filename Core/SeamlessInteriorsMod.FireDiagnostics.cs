@@ -131,7 +131,7 @@ namespace SeamlessInteriors
 
             try
             {
-                string path = Path.Combine(ModPaths.DataDir(), FIRE_DUMP_PREFIX + tag + ".txt");
+                string path = Path.Combine(ModPaths.DataDirectory(), FIRE_DUMP_PREFIX + tag + ".txt");
 
                 File.WriteAllText(path, blob);
                 ModLogger.Info($"[FIRE-DIAG] Fire data written to file ({blob.Length} characters): {path}");
@@ -154,7 +154,7 @@ namespace SeamlessInteriors
 
             try
             {
-                foreach (string path in Directory.GetFiles(ModPaths.DataDir(), FIRE_DUMP_PREFIX + "*.txt"))
+                foreach (string path in Directory.GetFiles(ModPaths.DataDirectory(), FIRE_DUMP_PREFIX + "*.txt"))
                 {
                     string name = Path.GetFileNameWithoutExtension(path);
                     if (string.IsNullOrEmpty(name)) continue;

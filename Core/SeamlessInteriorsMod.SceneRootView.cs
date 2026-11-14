@@ -28,9 +28,9 @@ namespace SeamlessInteriors
         private static readonly Dictionary<int, GameObject[]> s_RootsCache = new Dictionary<int, GameObject[]>();
         private static readonly GameObject[] s_NoRoots = new GameObject[0];
 
-        private delegate Il2CppReferenceArray<GameObject> RootsOrig(ref Scene self);
-        private delegate void RootsListOrig(ref Scene self, Il2CppSystem.Collections.Generic.List<GameObject> rootGameObjects);
-        private delegate int RootCountOrig(ref Scene self);
+        private delegate Il2CppReferenceArray<GameObject> RootsOriginal(ref Scene self);
+        private delegate void RootsListOriginal(ref Scene self, Il2CppSystem.Collections.Generic.List<GameObject> rootGameObjects);
+        private delegate int RootCountOriginal(ref Scene self);
 
         // All or nothing: a scene count that disagreed with GetSceneAt would be worse than no view.
         private static void InstallSceneRootView(ConstructorInfo hookCtor)
@@ -125,7 +125,7 @@ namespace SeamlessInteriors
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static Il2CppReferenceArray<GameObject> RootsView(RootsOrig originalFunction, ref Scene self)
+        private static Il2CppReferenceArray<GameObject> RootsView(RootsOriginal originalFunction, ref Scene self)
         {
             Il2CppReferenceArray<GameObject> real = originalFunction(ref self);
             if (real == null || !RootViewApplies(nameof(RootsView))) return real;
@@ -135,7 +135,7 @@ namespace SeamlessInteriors
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void RootsListView(RootsListOrig originalFunction, ref Scene self, Il2CppSystem.Collections.Generic.List<GameObject> rootGameObjects)
+        private static void RootsListView(RootsListOriginal originalFunction, ref Scene self, Il2CppSystem.Collections.Generic.List<GameObject> rootGameObjects)
         {
             originalFunction(ref self, rootGameObjects);
             if (rootGameObjects == null || !RootViewApplies(nameof(RootsListView))) return;
@@ -151,7 +151,7 @@ namespace SeamlessInteriors
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static int RootCountView(RootCountOrig originalFunction, ref Scene self)
+        private static int RootCountView(RootCountOriginal originalFunction, ref Scene self)
         {
             int real = originalFunction(ref self);
             if (!RootViewApplies(nameof(RootCountView))) return real;

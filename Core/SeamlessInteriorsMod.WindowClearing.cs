@@ -61,7 +61,7 @@ namespace SeamlessInteriors
 
         private class CleanTarget
         {
-            public GameObject Go;
+            public GameObject GameObject;
             public bool Inside;     // a room window (index into s_WindowPortalOpenings) or a building window
             public int Index;
             public int StateId = -1;  // the open state its hold toggles, when not its window's (hall casement)
@@ -116,7 +116,7 @@ namespace SeamlessInteriors
                     for (int index = 0; index < s_CleanTargets.Count; index++)
                     {
                         var cleanTarget = s_CleanTargets[index];
-                        if (!IsAliveDirect(cleanTarget.Go)) { s_CleanTargetsKey = null; return; }   // gone with its scene: rebuild next frame
+                        if (!IsAliveDirect(cleanTarget.GameObject)) { s_CleanTargetsKey = null; return; }   // gone with its scene: rebuild next frame
                         bool frosted = cleanTarget.Inside ? !IsWindowPaneCleared(cleanTarget.Index) : !IsWindowCleaned(s_OutsideInInstanceId, cleanTarget.Index);
                         // A window frosting over again can be wiped before it is full.
                         if (cleanTarget.Inside && WindowCoverLayers && !frosted) { float frostCover, snowCover; GetRoomPaneCover(cleanTarget.Index, out frostCover, out snowCover); frosted = frostCover >= 0.2f; }
@@ -127,7 +127,7 @@ namespace SeamlessInteriors
                         if (sash && !frosted && IsAnySashOpen(cleanTarget.Index)) { float frostCover, snowCover; GetRoomPaneCover(cleanTarget.Index, out frostCover, out snowCover); frosted = snowCover > 0.02f; }
                         // A window that opens keeps its target, frosted or not.
                         bool shown = frosted || sash;
-                        if (cleanTarget.Go.activeSelf != shown) cleanTarget.Go.SetActive(shown);
+                        if (cleanTarget.GameObject.activeSelf != shown) cleanTarget.GameObject.SetActive(shown);
                         cleanTarget.Frosted = frosted;
                         if (sash) SetSashHoldText(cleanTarget);
                     }
@@ -135,7 +135,7 @@ namespace SeamlessInteriors
 
                 // Every frame, only the window being wiped.
                 var held = s_CleanHeldTarget;
-                if (held != null && IsAliveDirect(held.Go))
+                if (held != null && IsAliveDirect(held.GameObject))
                 {
                     var cleanTarget = held;
                     bool frosted = cleanTarget.Frosted;
@@ -193,7 +193,7 @@ namespace SeamlessInteriors
                     // Distance first: the engine reads below leave garbage, so only near targets pay them.
                     float deltaX = cleanTarget.Position.x - eye.x, deltaY = cleanTarget.Position.y - eye.y, deltaZ = cleanTarget.Position.z - eye.z;
                     if (deltaX * deltaX + deltaY * deltaY + deltaZ * deltaZ >= reach) continue;
-                    if (!IsAliveDirect(cleanTarget.Go) || !cleanTarget.Go.activeSelf) continue;
+                    if (!IsAliveDirect(cleanTarget.GameObject) || !cleanTarget.GameObject.activeSelf) continue;
                     near = true; break;
                 }
             }
@@ -264,7 +264,7 @@ namespace SeamlessInteriors
         private static void FindDoorsOverGlass(CleanTarget target, BoxCollider box)
         {
             var half = new Vector3(box.size.x * 0.5f, box.size.y * 0.5f, DOOR_OVER_GLASS_REACH);
-            var hits = Physics.OverlapBox(target.Position, half, target.Go.transform.rotation, ~0, QueryTriggerInteraction.Collide);
+            var hits = Physics.OverlapBox(target.Position, half, target.GameObject.transform.rotation, ~0, QueryTriggerInteraction.Collide);
             foreach (var collider in hits)
                 if (collider != null && collider != box && collider.GetComponent<LoadScene>() != null && !target.Doors.Contains(collider)) target.Doors.Add(collider);
         }
@@ -390,7 +390,7 @@ namespace SeamlessInteriors
             hold.m_DefaultHoldText = new LocalizedString { m_LocalizationID = CLEAN_WINDOW_HOLD };
             hold.m_DefaultHoldTime = CLEAN_WINDOW_HOLD_SECONDS;
 
-            var target = new CleanTarget { Go = gameObject, Inside = inside, Index = index, Hold = hold, Position = center };
+            var target = new CleanTarget { GameObject = gameObject, Inside = inside, Index = index, Hold = hold, Position = center };
             System.Action<BaseInteraction> begin = (baseInteraction) => { target.Cancelled = false; s_CleanHeldTarget = target; if (!IsSashTarget(target)) StartCleanSound(target); };
             System.Action<BaseInteraction> cancelled = (baseInteraction) => { target.Cancelled = true; StopCleanSound(target); if (s_CleanHeldTarget == target) s_CleanHeldTarget = null; };
             System.Action<BaseInteraction> done = (baseInteraction) => { StopCleanSound(target); OnWindowCleanedByHand(target); if (s_CleanHeldTarget == target) s_CleanHeldTarget = null; s_CleanStateNextAt = 0f; };
@@ -416,7 +416,7 @@ namespace SeamlessInteriors
         private static void HideSoundSpheresFromRays(CleanTarget target, BoxCollider box)
         {
             var half = new Vector3(box.size.x * 0.5f, box.size.y * 0.5f, SOUND_SPHERE_REACH);
-            foreach (var collider in Physics.OverlapBox(target.Position, half, target.Go.transform.rotation, ~0, QueryTriggerInteraction.Ignore))
+            foreach (var collider in Physics.OverlapBox(target.Position, half, target.GameObject.transform.rotation, ~0, QueryTriggerInteraction.Ignore))
             {
                 if (collider == null || collider.isTrigger || collider.gameObject.layer == IGNORE_RAYCAST_LAYER || s_CleanSoundSpheres.Contains(collider)) continue;
                 if (collider.GetComponent<AkAmbient>() == null) continue;
@@ -439,12 +439,12 @@ namespace SeamlessInteriors
             try
             {
                 StopCleanSound(target);
-                if (target.Go == null) return;
+                if (target.GameObject == null) return;
                 Camera main = GameManager.GetMainCamera();
                 var listener = main != null ? main.GetComponent<AkAudioListener>() : null;
-                if (listener != null) AkSoundEngine.SetGameObjectOutputBusVolume(target.Go, listener.gameObject, CLEAN_WINDOW_SOUND_GAIN);
+                if (listener != null) AkSoundEngine.SetGameObjectOutputBusVolume(target.GameObject, listener.gameObject, CLEAN_WINDOW_SOUND_GAIN);
                 target.SoundFading = false;
-                target.SoundId = GameAudioManager.PlaySound(CLEAN_WINDOW_SOUND, target.Go);
+                target.SoundId = GameAudioManager.PlaySound(CLEAN_WINDOW_SOUND, target.GameObject);
             }
             catch (System.Exception exception)
             {
@@ -477,7 +477,7 @@ namespace SeamlessInteriors
             // On a window that opens, the interact hold opens or shuts it; the right button cleans (owner, 2026-10-18).
             if (IsSashTarget(target))
             {
-                ToggleWindowOpen(TargetState(target), target.Go);
+                ToggleWindowOpen(TargetState(target), target.GameObject);
                 SetSashHoldText(target);
                 return;
             }
@@ -508,7 +508,7 @@ namespace SeamlessInteriors
                     SetWindowCleaned(id, target.Index, true);
                     ClearWindowSnow(id, target.Index, false);
                 }
-                if (target.Go != null) target.Go.SetActive(false);
+                if (target.GameObject != null) target.GameObject.SetActive(false);
                 // A cleaned door window gives its door straight back (owner, 2026-10-18: he could not go out after).
                 if (s_DoorWindowCleanMode && target.Doors.Count > 0)
                 {
@@ -601,7 +601,7 @@ namespace SeamlessInteriors
                 else if (!collider.isTrigger && collider.gameObject.layer != vp_Layer.Player && hit.distance < solid) solid = hit.distance;
             }
             if (best == null || target >= solid) return null;
-            foreach (var cleanTarget in s_CleanTargets) if (cleanTarget.Go == best.gameObject) return cleanTarget;
+            foreach (var cleanTarget in s_CleanTargets) if (cleanTarget.GameObject == best.gameObject) return cleanTarget;
             return null;
         }
 
@@ -616,7 +616,7 @@ namespace SeamlessInteriors
             for (int index = 0; index < s_CleanTargets.Count; index++)
             {
                 StopCleanSound(s_CleanTargets[index]);
-                var gameObject = s_CleanTargets[index].Go;
+                var gameObject = s_CleanTargets[index].GameObject;
                 if (gameObject == null) continue;
                 try { AkSoundEngine.UnregisterGameObj(gameObject); } catch { }
                 Object.Destroy(gameObject);
@@ -640,11 +640,11 @@ namespace SeamlessInteriors
                 RaycastHit hit;
                 if (!Physics.Raycast(ray, out hit, range, 1 << vp_Layer.InteractivePropNoCollidePlayer, QueryTriggerInteraction.Ignore)) return found;
                 CleanTarget target = null;
-                foreach (var cleanTarget in s_CleanTargets) if (cleanTarget.Go == hit.collider.gameObject) { target = cleanTarget; break; }
-                if (target == null || target.Go == found) return found;
+                foreach (var cleanTarget in s_CleanTargets) if (cleanTarget.GameObject == hit.collider.gameObject) { target = cleanTarget; break; }
+                if (target == null || target.GameObject == found) return found;
                 RaycastHit gameHit;
                 if (Physics.Raycast(ray, out gameHit, range, CROSSHAIR_RAY_MASK) && gameHit.distance < hit.distance) return found;
-                return target.Go;
+                return target.GameObject;
             }
             catch { return found; }
         }

@@ -642,7 +642,7 @@ namespace SeamlessInteriors
                           || UnityEngine.Input.GetKey(UnityEngine.KeyCode.RightShift);
                 if (shift)
                 {
-                    try { ToggleExteriorFxPreview(); }
+                    try { ToggleExteriorEffectsPreview(); }
                     catch (System.Exception exception) { ModLogger.Warning($"[EXT-FX] Preview error: {exception}"); }
                 }
                 else
@@ -707,7 +707,7 @@ namespace SeamlessInteriors
             // (see SeamlessInteriorsMod.ExteriorFireEffects.cs)
             perf = PerfProbe.Begin();
             TickExteriorFireEffects(position);
-            PerfProbe.End(PerfProbe.Section.ExteriorFx, perf);
+            PerfProbe.End(PerfProbe.Section.ExteriorEffects, perf);
 
             // A player something moved out of a building without a door (sleepwalking, a
             // teleport) is taken out of its inside state here.
@@ -1050,7 +1050,7 @@ namespace SeamlessInteriors
         // A single Addressables scene load is a matter of seconds. Anything still
         // holding the lock after this has been interrupted and is never going to
         // release it.
-        private const float SCENE_LOAD_LOCK_MAX_SECONDS = 45f;
+        private const float SCENE_LOAD_LOCK_MAXIMUM_SECONDS = 45f;
 
         private static void TakeSceneLoadLock()
         {
@@ -1079,11 +1079,11 @@ namespace SeamlessInteriors
             {
                 if (!s_SceneLoadLock) return false;
 
-                if (Time.realtimeSinceStartup - s_SceneLoadLockTakenAt <= SCENE_LOAD_LOCK_MAX_SECONDS)
+                if (Time.realtimeSinceStartup - s_SceneLoadLockTakenAt <= SCENE_LOAD_LOCK_MAXIMUM_SECONDS)
                     return true;
 
                 s_SceneLoadLock = false;
-                ModLogger.Warning($"[SCENE-LOCK] The interior scene load lock has been held for more than {SCENE_LOAD_LOCK_MAX_SECONDS:F0} seconds (an interrupted load), force released.");
+                ModLogger.Warning($"[SCENE-LOCK] The interior scene load lock has been held for more than {SCENE_LOAD_LOCK_MAXIMUM_SECONDS:F0} seconds (an interrupted load), force released.");
                 return false;
             }
         }
@@ -1525,7 +1525,7 @@ namespace SeamlessInteriors
 
                         // Scene-bound references are dead; only the clone itself survives.
                         instance.ExteriorShell = null;
-                        instance.ExteriorFx = null;
+                        instance.ExteriorEffects = null;
                         instance.WatchdogStarted = false;
 
                         // Those objects belonged to the region being torn down. The clone
@@ -1549,7 +1549,7 @@ namespace SeamlessInteriors
 
                     instance.RunCompleted = false;
                     instance.ExteriorShell = null;
-                    instance.ExteriorFx = null;
+                    instance.ExteriorEffects = null;
                     instance.MasterInterior = null;
                     instance.InteriorTrigger = null;
                     instance.SceneDisabledRenderers.Clear();

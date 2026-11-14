@@ -117,8 +117,8 @@ namespace SeamlessInteriors
                 Vector3 minimumCorner = read[0], maximumCorner = read[0];
                 for (int index = 1; index < vertexCount; index++) { minimumCorner = Vector3.Min(minimumCorner, read[index]); maximumCorner = Vector3.Max(maximumCorner, read[index]); }
                 Bounds bounds = mesh.bounds;
-                if ((minimumCorner - bounds.min).sqrMagnitude > READBACK_BOUNDS_TOLERANCE_SQR
-                 || (maximumCorner - bounds.max).sqrMagnitude > READBACK_BOUNDS_TOLERANCE_SQR)
+                if ((minimumCorner - bounds.min).sqrMagnitude > READBACK_BOUNDS_TOLERANCE_SQUARED
+                 || (maximumCorner - bounds.max).sqrMagnitude > READBACK_BOUNDS_TOLERANCE_SQUARED)
                 {
                     ModLogger.Info($"[MESH-READ] '{mesh.name}': the corners read from the GPU do not match mesh.bounds, so the read was refused.");
                     return false;
@@ -246,7 +246,7 @@ namespace SeamlessInteriors
                 copy.triangles = triangles.ToArray();
                 copy.RecalculateBounds();
                 // POSITIVE CONTROL, as for a read: the copy spans the original.
-                if ((copy.bounds.size - mesh.bounds.size).sqrMagnitude > READBACK_BOUNDS_TOLERANCE_SQR * 4f) { Object.Destroy(copy); return null; }
+                if ((copy.bounds.size - mesh.bounds.size).sqrMagnitude > READBACK_BOUNDS_TOLERANCE_SQUARED * 4f) { Object.Destroy(copy); return null; }
                 return copy;
             }
             catch (System.Exception exception)
@@ -295,7 +295,7 @@ namespace SeamlessInteriors
         }
 
         // One centimetre, squared: the read and the bounds agree to well under that in practice.
-        private const float READBACK_BOUNDS_TOLERANCE_SQR = 0.0001f;
+        private const float READBACK_BOUNDS_TOLERANCE_SQUARED = 0.0001f;
 
         private static byte[] ReadBuffer(GraphicsBuffer buffer, int wanted)
         {

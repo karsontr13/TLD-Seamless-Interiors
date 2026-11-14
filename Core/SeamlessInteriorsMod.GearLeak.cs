@@ -178,7 +178,7 @@ namespace SeamlessInteriors
                 // Another building's clone owns this one.
                 if (BelongsToAnotherInstance(instance, gear.transform)) continue;
 
-                candidates.Add(new LeakCandidate { Gear = gear, Pos = position, Lifted = judgedAsLifted, HasOldPos = hasOld, OldPos = oldPosition, FellOut = fellOut });
+                candidates.Add(new LeakCandidate { Gear = gear, Position = position, Lifted = judgedAsLifted, HasOldPosition = hasOld, OldPosition = oldPosition, FellOut = fellOut });
             }
 
             if (candidates.Count == 0) return 0;
@@ -229,8 +229,8 @@ namespace SeamlessInteriors
                     {
                         DedupEntry off;
                         off.name = CleanGearName(gear.gameObject.name);
-                        off.pos = gear.transform.position;
-                        long offCell = LeakCellKey(off.pos);
+                        off.Position = gear.transform.position;
+                        long offCell = LeakCellKey(off.Position);
                         List<DedupEntry> offBucket;
                         if (!ownedOffCells.TryGetValue(offCell, out offBucket)) { offBucket = new List<DedupEntry>(2); ownedOffCells[offCell] = offBucket; }
                         offBucket.Add(off);
@@ -245,10 +245,10 @@ namespace SeamlessInteriors
 
                 DedupEntry entry;
                 entry.name = CleanGearName(gear.gameObject.name);
-                entry.pos = gear.transform.position;
+                entry.Position = gear.transform.position;
                 if (gear.m_InstanceID != 0) ownedIds[gear.m_InstanceID] = entry.name;
 
-                long cell = LeakCellKey(entry.pos);
+                long cell = LeakCellKey(entry.Position);
                 List<DedupEntry> bucket;
                 if (!ownedCells.TryGetValue(cell, out bucket))
                 {
@@ -264,7 +264,7 @@ namespace SeamlessInteriors
             {
                 var gear = leakCandidate.Gear;
                 if (gear == null || gear.gameObject == null) continue;
-                Vector3 position = leakCandidate.Pos;
+                Vector3 position = leakCandidate.Position;
                 bool judgedAsLifted = leakCandidate.Lifted;
 
                 bool isCopy = false;
@@ -289,9 +289,9 @@ namespace SeamlessInteriors
                 {
                     isCopy = true;
                 }
-                else if (leakCandidate.HasOldPos
-                         && (HasOwnedCopyNear(ownedCells, CleanGearName(gear.gameObject.name), leakCandidate.OldPos, squaredRadius)
-                             || HasOwnedCopyNear(ownedOffCells, CleanGearName(gear.gameObject.name), leakCandidate.OldPos, squaredRadius)))
+                else if (leakCandidate.HasOldPosition
+                         && (HasOwnedCopyNear(ownedCells, CleanGearName(gear.gameObject.name), leakCandidate.OldPosition, squaredRadius)
+                             || HasOwnedCopyNear(ownedOffCells, CleanGearName(gear.gameObject.name), leakCandidate.OldPosition, squaredRadius)))
                 {
                     isCopy = true;
                 }
@@ -364,8 +364,8 @@ namespace SeamlessInteriors
                         if (!string.IsNullOrEmpty(gearSaveEntry.guid)) guids.Add(gearSaveEntry.guid);
                         DedupEntry entry;
                         entry.name = CleanGearName(gearSaveEntry.name);
-                        entry.pos = interiorTransform.TransformPoint(gearSaveEntry.position);
-                        long cell = LeakCellKey(entry.pos);
+                        entry.Position = interiorTransform.TransformPoint(gearSaveEntry.position);
+                        long cell = LeakCellKey(entry.Position);
                         List<DedupEntry> bucket;
                         if (!cells.TryGetValue(cell, out bucket)) { bucket = new List<DedupEntry>(2); cells[cell] = bucket; }
                         bucket.Add(entry);
@@ -405,10 +405,10 @@ namespace SeamlessInteriors
         private struct LeakCandidate
         {
             public Il2Cpp.GearItem Gear;
-            public Vector3 Pos;
+            public Vector3 Position;
             public bool Lifted;
-            public bool HasOldPos;
-            public Vector3 OldPos;
+            public bool HasOldPosition;
+            public Vector3 OldPosition;
             public bool FellOut;
         }
 
@@ -464,7 +464,7 @@ namespace SeamlessInteriors
                         foreach (var dedupEntry in bucket)
                         {
                             if (dedupEntry.name != name) continue;
-                            if ((dedupEntry.pos - position).sqrMagnitude <= squaredRadius) return true;
+                            if ((dedupEntry.Position - position).sqrMagnitude <= squaredRadius) return true;
                         }
                     }
 

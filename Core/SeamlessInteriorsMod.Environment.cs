@@ -1047,7 +1047,7 @@ namespace SeamlessInteriors
                     // Never a piece of a clone (its window glow or lighting prefab) or another building's shell.
                     if (IsUnderAnyCloneOrClaimedShell(gameObject.transform)) continue;
                     float distance = Vector3.Distance(gameObject.transform.position, instance.Config.FallbackPosition);
-                    if (distance <= SHELL_MATCH_MAX_DISTANCE && distance < bestDistance)
+                    if (distance <= SHELL_MATCH_MAXIMUM_DISTANCE && distance < bestDistance)
                     {
                         bestDistance = distance;
                         instance.ExteriorShell = gameObject;
@@ -1361,8 +1361,8 @@ namespace SeamlessInteriors
 
                 RendererCell rendererCell;
                 rendererCell.world = worldBounds;
-                rendererCell.gx = Mathf.FloorToInt(localCenter.x / cellSize);
-                rendererCell.gz = Mathf.FloorToInt(localCenter.z / cellSize);
+                rendererCell.GridX = Mathf.FloorToInt(localCenter.x / cellSize);
+                rendererCell.GridZ = Mathf.FloorToInt(localCenter.z / cellSize);
                 valid.Add(rendererCell);
             }
 
@@ -1376,8 +1376,8 @@ namespace SeamlessInteriors
 
             for (int index = 0; index < valid.Count; index++)
             {
-                int cellX = valid[index].gx;
-                int cellZ = valid[index].gz;
+                int cellX = valid[index].GridX;
+                int cellZ = valid[index].GridZ;
                 occupiedCells.Add((long)cellX * 100000L + cellZ);
                 if (cellX < gridMinimumX) gridMinimumX = cellX;
                 if (cellX > gridMaximumX) gridMaximumX = cellX;
@@ -1469,7 +1469,7 @@ namespace SeamlessInteriors
                 RendererCell rendererCell = valid[index];
 
                 int rectangleIndex;
-                if (!cellToRectangle.TryGetValue((long)rendererCell.gx * 100000L + rendererCell.gz, out rectangleIndex)) continue;
+                if (!cellToRectangle.TryGetValue((long)rendererCell.GridX * 100000L + rendererCell.GridZ, out rectangleIndex)) continue;
 
                 Vector3 cellCenter = rendererCell.world.center;
                 Vector3 cellExtents = rendererCell.world.extents;
@@ -1519,8 +1519,8 @@ namespace SeamlessInteriors
         private struct RendererCell
         {
             public Bounds world;
-            public int gx;
-            public int gz;
+            public int GridX;
+            public int GridZ;
         }
 
         private static List<Bounds> MergeSmallBounds(List<Bounds> bounds, float minimumVolume = 8f)
@@ -1693,7 +1693,7 @@ namespace SeamlessInteriors
 
         // Further than this, the shell is another building's: with a house burned in this save
         // (RandomBurnedHouses), its door used to lead into this clone. Real shells sit within ~4m.
-        private const float SHELL_MATCH_MAX_DISTANCE = 10f;
+        private const float SHELL_MATCH_MAXIMUM_DISTANCE = 10f;
 
         // The game switches the RandomBurnedHouses groups 1-3 s after their RandomSpawnObject starts,
         // which can be after AlignWithExteriorShell ran: re-match shells left in a group it turned off.
@@ -1862,7 +1862,7 @@ namespace SeamlessInteriors
             if (string.IsNullOrEmpty(shellPrefabName)) return null;
             bool group = IsShellGroup(shellPrefabName);
             float limit;
-            if (!s_ShellMatchFarther.TryGetValue(shellPrefabName, out limit)) limit = SHELL_MATCH_MAX_DISTANCE;
+            if (!s_ShellMatchFarther.TryGetValue(shellPrefabName, out limit)) limit = SHELL_MATCH_MAXIMUM_DISTANCE;
 
             // Collect the shells already claimed by other instances.
             var usedShells = new HashSet<int>();
@@ -1896,7 +1896,7 @@ namespace SeamlessInteriors
             if (s_DebugBounds && best != null)
                 ModLogger.Info($"[SHELL-MATCH] '{shellPrefabName}' -> '{best.name}' pos={best.transform.position} dist={bestDistance:F1} (fallback={fallbackPosition})");
             else if (s_DebugBounds)
-                ModLogger.Info($"[SHELL-MATCH] '{shellPrefabName}': no active shell within {SHELL_MATCH_MAX_DISTANCE}m (fallback={fallbackPosition}) - this save may have no building there, or it burned down.");
+                ModLogger.Info($"[SHELL-MATCH] '{shellPrefabName}': no active shell within {SHELL_MATCH_MAXIMUM_DISTANCE}m (fallback={fallbackPosition}) - this save may have no building there, or it burned down.");
 
             return best;
         }

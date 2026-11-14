@@ -101,7 +101,7 @@ namespace SeamlessInteriors
 
         // Minimum eye-to-opening distance before a portal is drawn. Below this the off-axis
         // frustum degenerates and the near plane swallows the view.
-        private const float WINDOW_PORTAL_MIN_EYE_DISTANCE = 0.05f;
+        private const float WINDOW_PORTAL_MINIMUM_EYE_DISTANCE = 0.05f;
 
         // HOW FAR OUTSIDE THE SHELL'S GLASS THE VIEW OUT STARTS. With the shell kept on for a parked
         // building (see KeepParkedShellOn), a view starting AT the shell's glass takes in the back
@@ -197,7 +197,7 @@ namespace SeamlessInteriors
         // at one depth, so a depth counts only if at least four faces share its centimeter.
         private const float SHELL_FRAME_SEARCH_SIDE = 0.20f;
         private const float SHELL_FRAME_SEARCH_DEPTH = 0.15f;
-        private const int SHELL_FRAME_MIN_FACES = 4;
+        private const int SHELL_FRAME_MINIMUM_FACES = 4;
 
         private static float MeasureShellFrameRelief(Vector3[] world, int[] triangles, Vector3 center, Vector3 outward, float width, float height)
         {
@@ -230,7 +230,7 @@ namespace SeamlessInteriors
             }
 
             for (int centimeterIndex = facesAtCentimeters.Length - 1; centimeterIndex >= 0; centimeterIndex--)
-                if (facesAtCentimeters[centimeterIndex] >= SHELL_FRAME_MIN_FACES) return proudestAtCentimeters[centimeterIndex];
+                if (facesAtCentimeters[centimeterIndex] >= SHELL_FRAME_MINIMUM_FACES) return proudestAtCentimeters[centimeterIndex];
             return -1f;
         }
 
@@ -350,7 +350,7 @@ namespace SeamlessInteriors
 
         // Smallest render target edge. Below this a portal costs nothing worth saving and starts
         // to shimmer as it resizes.
-        private const int WINDOW_PORTAL_MIN_TARGET = 128;
+        private const int WINDOW_PORTAL_MINIMUM_TARGET = 128;
 
         // How far past the visible edge of an opening to render, as a fraction of its size.
         private const float WINDOW_PORTAL_SUBRECT_MARGIN = 0.03f;
@@ -360,7 +360,7 @@ namespace SeamlessInteriors
         // Largest interior-to-exterior pane separation still treated as a pairing. Measured
         // mismatches on the Camp Office run to 2.28 m; beyond a few metres it is not the same
         // window and aiming at it would be worse than falling back to the building offset.
-        private const float WINDOW_PORTAL_PAIR_MAX_DISTANCE = 4f;
+        private const float WINDOW_PORTAL_PAIR_MAXIMUM_DISTANCE = 4f;
 
         // HOW MUCH A CHALLENGER MUST BEAT THE INCUMBENT BY TO TAKE ITS SLOT.
         //
@@ -577,7 +577,7 @@ namespace SeamlessInteriors
         private static void KeepParkedShellOn(SeamlessInteriorInstance instance)
         {
             if (instance == null || !IsAliveDirect(instance.ExteriorShell) || instance.Config == null) return;
-            if (NoGarbageMath.SqrLength(instance.Config.ParkOffset) < 9.99999944E-11f) return;   // Unity's "== Vector3.zero", on the fields
+            if (NoGarbageMath.SquaredLength(instance.Config.ParkOffset) < 9.99999944E-11f) return;   // Unity's "== Vector3.zero", on the fields
             if (!instance.ExteriorShell.activeSelf) instance.ExteriorShell.SetActive(true);
         }
 
@@ -608,7 +608,7 @@ namespace SeamlessInteriors
                 // a positive distance from eye to the opening plane means we are looking out of
                 // it. This also rejects the windows behind the player, which is most of them.
                 float eyeDistance = Vector3.Dot(corner - eye, opening.Outward);
-                if (eyeDistance <= WINDOW_PORTAL_MIN_EYE_DISTANCE) continue;
+                if (eyeDistance <= WINDOW_PORTAL_MINIMUM_EYE_DISTANCE) continue;
 
                 if (!IsWindowOpeningOnScreen(opening, corner)) continue;
 
@@ -720,7 +720,7 @@ namespace SeamlessInteriors
             // A margin is still kept, because being slightly too generous costs a few pixels of
             // shading while being slightly too tight is a visible seam of the wrong world.
             float visibleLeft, visibleRight, visibleBottom, visibleTop;
-            if (!TryComputeVisibleSubRect(opening, eye, out visibleLeft, out visibleRight, out visibleBottom, out visibleTop)) return;
+            if (!TryComputeVisibleSubRectangle(opening, eye, out visibleLeft, out visibleRight, out visibleBottom, out visibleTop)) return;
 
             Vector3 firstPoint = opening.PortalCenter
                        - right * (opening.Width * 0.5f)
@@ -736,7 +736,7 @@ namespace SeamlessInteriors
             Vector3 thirdVector = thirdPoint - eye;
 
             float near = Vector3.Dot(firstVector, outward);
-            if (near <= WINDOW_PORTAL_MIN_EYE_DISTANCE) return;
+            if (near <= WINDOW_PORTAL_MINIMUM_EYE_DISTANCE) return;
 
             // Kooima off-axis frustum. The near plane IS the opening plane, so nothing between the
             // player and the window is drawn and the view lines up with the hole exactly.
@@ -967,7 +967,7 @@ namespace SeamlessInteriors
             Vector3 right = Vector3.Cross(Vector3.up, outward).normalized;   // the right hand of someone inside looking out
             foreach (var roomWindowViewOut in row.ViewOutOffsets)
                 if (roomWindowViewOut != null && roomWindowViewOut.RoomWindow == roomWindow)
-                    return right * (roomWindowViewOut.RightCm / 100f) + Vector3.up * (roomWindowViewOut.UpCm / 100f) + outward * (roomWindowViewOut.OutCm / 100f);
+                    return right * (roomWindowViewOut.RightCentimeters / 100f) + Vector3.up * (roomWindowViewOut.UpCentimeters / 100f) + outward * (roomWindowViewOut.OutCentimeters / 100f);
             return Vector3.zero;
         }
 
@@ -1005,7 +1005,7 @@ namespace SeamlessInteriors
             for (int spotIndex = 0; spotIndex < spots.Length; spotIndex++)
             {
                 fitShellCenters.Add(shell.TransformPoint(new Vector3(spots[spotIndex].X, spots[spotIndex].Y, spots[spotIndex].Z)));
-                fitShellOutward.Add(shell.TransformDirection(new Vector3(spots[spotIndex].NX, 0f, spots[spotIndex].NZ)).normalized);
+                fitShellOutward.Add(shell.TransformDirection(new Vector3(spots[spotIndex].NormalX, 0f, spots[spotIndex].NormalZ)).normalized);
             }
             var fitRoomCenters = new List<Vector3>(s_WindowPortalOpenings.Count); var fitRoomOutward = new List<Vector3>(s_WindowPortalOpenings.Count);
             for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
@@ -1025,8 +1025,8 @@ namespace SeamlessInteriors
             }
             int[] fitOnlyToShell; Vector3 fitSlide;
             BuildingWindowOverride pairRow;
-            bool fitted = TryGetBuildingWindowOverride(shellName, out pairRow) && !float.IsNaN(pairRow.PairInPlaceWithinCm)
-                ? PairWindowsInPlace(fitOnlyCenters, fitOnlyOutward, fitShellCenters, fitShellOutward, pairRow.PairInPlaceWithinCm / 100f, out fitOnlyToShell, out fitSlide)
+            bool fitted = TryGetBuildingWindowOverride(shellName, out pairRow) && !float.IsNaN(pairRow.PairInPlaceWithinCentimeters)
+                ? PairWindowsInPlace(fitOnlyCenters, fitOnlyOutward, fitShellCenters, fitShellOutward, pairRow.PairInPlaceWithinCentimeters / 100f, out fitOnlyToShell, out fitSlide)
                 : FitWindowPattern(fitOnlyCenters, fitOnlyOutward, fitShellCenters, fitShellOutward, out fitOnlyToShell, out fitSlide);
             int[] roomToShell = new int[s_WindowPortalOpenings.Count];
             for (int index = 0; index < roomToShell.Length; index++) roomToShell[index] = -1;
@@ -1107,7 +1107,7 @@ namespace SeamlessInteriors
 
                 if (shellReadable)
                 {
-                    Vector3 pairedOutward = shell.TransformDirection(new Vector3(spots[best].NX, 0f, spots[best].NZ)).normalized;
+                    Vector3 pairedOutward = shell.TransformDirection(new Vector3(spots[best].NormalX, 0f, spots[best].NormalZ)).normalized;
                     float relief = MeasureShellFrameRelief(shellWorld, shellTriangles, pairedWorld, pairedOutward, spots[best].Width, spots[best].Height);
                     float cover = relief > 0f
                                 ? MeasureShellCoverInwardFace(shellWorld, shellTriangles, pairedWorld, pairedOutward, spots[best].Width, spots[best].Height, relief)
@@ -1142,7 +1142,7 @@ namespace SeamlessInteriors
                 {
                     if (s_WindowPortalOpenings[innerIndex].WallGroup != wallGroupNumber || s_WindowPortalSpot[innerIndex] < 0) continue;
                     var spot = spots[s_WindowPortalSpot[innerIndex]];
-                    float depth = spot.X * spot.NX + spot.Z * spot.NZ;
+                    float depth = spot.X * spot.NormalX + spot.Z * spot.NormalZ;
                     if (depth > outermost) outermost = depth;
                     members++;
                 }
@@ -1151,7 +1151,7 @@ namespace SeamlessInteriors
                 {
                     if (s_WindowPortalOpenings[innerIndex].WallGroup != wallGroupNumber || s_WindowPortalSpot[innerIndex] < 0) continue;
                     var spot = spots[s_WindowPortalSpot[innerIndex]];
-                    s_WindowPortalViewStart[innerIndex] += outermost - (spot.X * spot.NX + spot.Z * spot.NZ);
+                    s_WindowPortalViewStart[innerIndex] += outermost - (spot.X * spot.NormalX + spot.Z * spot.NormalZ);
                 }
             }
 
@@ -1629,7 +1629,7 @@ namespace SeamlessInteriors
         // bucket takes a factor of two of movement, not a pixel of jitter.
         // The visible part of an opening, in its own (u, v) coordinates: u along Right from 0 to
         // Width, v along Up from 0 to Height. Returns false when nothing of it is on screen.
-        private static bool TryComputeVisibleSubRect(InteriorWindowOpening opening, Vector3 eye,
+        private static bool TryComputeVisibleSubRectangle(InteriorWindowOpening opening, Vector3 eye,
                                                      out float visibleLeft, out float visibleRight, out float visibleBottom, out float visibleTop)
         {
             visibleLeft = 0f; visibleRight = opening.Width; visibleBottom = 0f; visibleTop = opening.Height;
@@ -1722,13 +1722,13 @@ namespace SeamlessInteriors
             height = RoundUpToPowerOfTwo(Mathf.RoundToInt((maximumY - minimumY) * Screen.height * scale));
 
             // Never larger than the screen: past that there are no display pixels to carry it.
-            width = Mathf.Clamp(width, WINDOW_PORTAL_MIN_TARGET, Mathf.Max(WINDOW_PORTAL_MIN_TARGET, Screen.width));
-            height = Mathf.Clamp(height, WINDOW_PORTAL_MIN_TARGET, Mathf.Max(WINDOW_PORTAL_MIN_TARGET, Screen.height));
+            width = Mathf.Clamp(width, WINDOW_PORTAL_MINIMUM_TARGET, Mathf.Max(WINDOW_PORTAL_MINIMUM_TARGET, Screen.width));
+            height = Mathf.Clamp(height, WINDOW_PORTAL_MINIMUM_TARGET, Mathf.Max(WINDOW_PORTAL_MINIMUM_TARGET, Screen.height));
         }
 
         private static int RoundUpToPowerOfTwo(int value)
         {
-            int result = WINDOW_PORTAL_MIN_TARGET;
+            int result = WINDOW_PORTAL_MINIMUM_TARGET;
             while (result < value) result <<= 1;
             return result;
         }

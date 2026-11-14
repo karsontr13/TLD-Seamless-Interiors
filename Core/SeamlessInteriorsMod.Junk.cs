@@ -224,7 +224,7 @@ namespace SeamlessInteriors
 
         private struct JunkBeforeClear
         {
-            public GameObject Go;
+            public GameObject GameObject;
             public SeamlessInteriorInstance Instance;   // null: not part of any clone
         }
 
@@ -246,7 +246,7 @@ namespace SeamlessInteriors
                 if (gameObject == null || !gameObject.activeSelf) continue;
 
                 JunkBeforeClear entry;
-                entry.Go = gameObject;
+                entry.GameObject = gameObject;
                 entry.Instance = FindInstanceOwning(tag.transform);
                 s_JunkBeforeClear.Add(entry);
             }
@@ -270,7 +270,7 @@ namespace SeamlessInteriors
 
             foreach (JunkBeforeClear entry in s_JunkBeforeClear)
             {
-                if (entry.Go == null || entry.Go.activeSelf) continue;
+                if (entry.GameObject == null || entry.GameObject.activeSelf) continue;
 
                 if (entry.Instance == null)
                 {
@@ -282,12 +282,12 @@ namespace SeamlessInteriors
                 {
                     // Written down, so a load of an older save can switch it back on
                     // (RestoreJunkInInstance only re-enables what is on this list).
-                    target.JunkClearedObjects.Add(entry.Go);
+                    target.JunkClearedObjects.Add(entry.GameObject);
                     clearedHere++;
                     continue;
                 }
 
-                entry.Go.SetActive(true);
+                entry.GameObject.SetActive(true);
                 switchedBack++;
             }
 

@@ -136,7 +136,7 @@ namespace SeamlessInteriors
             foreach (int memberIndex in group.Members)
             {
                 var shellAperture = OutsideInViewOf(outsideInBuilding.Apertures[memberIndex]);
-                if (Vector3.Dot(eye - shellAperture.Center, shellAperture.Outward) <= OUTSIDE_IN_MIN_EYE_DISTANCE) continue;
+                if (Vector3.Dot(eye - shellAperture.Center, shellAperture.Outward) <= OUTSIDE_IN_MINIMUM_EYE_DISTANCE) continue;
                 if (!OutsideInPaneOnScreen(shellAperture)) continue;
                 s_OutsideInPlaneOnScreen.Add(memberIndex);
                 for (int pointIndex = 0; pointIndex < s_WindowPortalPoly.Count; pointIndex++)
@@ -156,7 +156,7 @@ namespace SeamlessInteriors
             Vector3 firstVector = firstPoint - eye, secondVector = secondPoint - eye, thirdVector = thirdPoint - eye;
             Vector3 forward = -outward;
             float near = Vector3.Dot(firstVector, forward);
-            if (near <= OUTSIDE_IN_MIN_EYE_DISTANCE) return false;
+            if (near <= OUTSIDE_IN_MINIMUM_EYE_DISTANCE) return false;
 
             int width, height;
             ComputeWindowPortalPixelSize(firstPoint, secondPoint, thirdPoint, main, out width, out height);
@@ -239,8 +239,8 @@ namespace SeamlessInteriors
             public MeshRenderer Renderer;
             public bool Plain;                        // a four-corner quad for the plane camera, not a grid
             public Mesh Mesh;
-            public float[] VX, VY, VZ, UVF;
-            public Il2CppStructArray<Vector2> UV;
+            public float[] VertexXs, VertexYs, VertexZs, UVF;
+            public Il2CppStructArray<Vector2> TextureCoordinates;
         }
 
         private static bool s_OutsideInWallFaulted;
@@ -538,8 +538,8 @@ namespace SeamlessInteriors
             float recess = Mathf.Max(OutsideInWindowRecess, 0f);
             Vector3 planeCenter = shellAperture.Center - shellAperture.Outward * recess;
             Vector3 corner = planeCenter - shellAperture.Right * (shellAperture.Width * 0.5f) - shellAperture.Up * (shellAperture.Height * 0.5f);
-            grid.Mesh = BuildScreenGridMesh(corner, shellAperture.Right * shellAperture.Width, shellAperture.Up * shellAperture.Height, out grid.VX, out grid.VY, out grid.VZ, out grid.UV);
-            grid.UVF = new float[grid.VX.Length * 2];
+            grid.Mesh = BuildScreenGridMesh(corner, shellAperture.Right * shellAperture.Width, shellAperture.Up * shellAperture.Height, out grid.VertexXs, out grid.VertexYs, out grid.VertexZs, out grid.TextureCoordinates);
+            grid.UVF = new float[grid.VertexXs.Length * 2];
 
             grid.Quad = new GameObject("SI_OutsideInWallGrid");
             grid.Quad.layer = WINDOW_PORTAL_QUAD_LAYER;
@@ -754,7 +754,7 @@ namespace SeamlessInteriors
             s_OutsideInWallShown.Clear();
 
             if (s_OutsideInWallFaulted || s_OutsideInWallFrame != Time.frameCount || s_OutsideInCams == null || s_OutsideInSlotWallGroup == null) return;
-            var bound = s_OI;
+            var bound = s_OutsideIn;
             try
             {
                 for (int slot = 0; slot < s_OutsideInSlotWallGroup.Length && slot < s_OutsideInSlotCount; slot++)
@@ -792,7 +792,7 @@ namespace SeamlessInteriors
             foreach (int memberIndex in group.Members)
             {
                 var shellAperture = OutsideInViewOf(outsideInBuilding.Apertures[memberIndex]);
-                if (Vector3.Dot(eye - shellAperture.Center, shellAperture.Outward) <= OUTSIDE_IN_MIN_EYE_DISTANCE) continue;
+                if (Vector3.Dot(eye - shellAperture.Center, shellAperture.Outward) <= OUTSIDE_IN_MINIMUM_EYE_DISTANCE) continue;
                 if (!OutsideInPaneOnScreen(shellAperture)) continue;
                 s_OutsideInWallOnScreen.Add(memberIndex);
                 for (int pointIndex = 0; pointIndex < s_WindowPortalPoly.Count; pointIndex++)
@@ -842,8 +842,8 @@ namespace SeamlessInteriors
             foreach (int memberIndex in s_OutsideInWallOnScreen)
             {
                 var grid = EnsureOutsideInWallGrid(outsideInBuilding, memberIndex, OutsideInViewOf(outsideInBuilding.Apertures[memberIndex]));
-                WriteScreenGridUVs(grid.VX, grid.VY, grid.VZ, grid.UVF, grid.UV, viewProjection, screenWidth, screenHeight, pixelLeft, pixelBottom, textureWidth, textureHeight);
-                grid.Mesh.uv = grid.UV;
+                WriteScreenGridUVs(grid.VertexXs, grid.VertexYs, grid.VertexZs, grid.UVF, grid.TextureCoordinates, viewProjection, screenWidth, screenHeight, pixelLeft, pixelBottom, textureWidth, textureHeight);
+                grid.Mesh.uv = grid.TextureCoordinates;
                 ApplyViewFade(grid.Renderer, slot, OutsideInPaneLevel(outsideInBuilding, memberIndex));
                 grid.Renderer.enabled = true;
                 s_OutsideInWallShown.Add(grid.Renderer);

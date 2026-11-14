@@ -72,7 +72,7 @@ namespace SeamlessInteriors
         private const string SAVE_TAG_SLOT_KEY = "SeamlessInteriors_SaveTag";
 
         // Where quarantined data goes, under the mod's data directory.
-        private const string STALE_DATA_DIR_NAME = "BayatVeri";
+        private const string STALE_DATA_DIRECTORY_NAME = "BayatVeri";
 
         // The tag belonging to the save that is currently loaded. Decided once per save
         // by EnsureSaveIdentity and stamped into the slot on every save after that.
@@ -302,7 +302,7 @@ namespace SeamlessInteriors
         private static void QuarantineSaveData(string saveName, string reason)
         {
             string stamp = System.DateTime.Now.ToString("yyyyMMdd_HHmmss");
-            string targetDirectory = Path.Combine(Path.Combine(ModPaths.DataDir(), STALE_DATA_DIR_NAME), saveName + "_" + stamp);
+            string targetDirectory = Path.Combine(Path.Combine(ModPaths.DataDirectory(), STALE_DATA_DIRECTORY_NAME), saveName + "_" + stamp);
 
             int moved = 0;
             try

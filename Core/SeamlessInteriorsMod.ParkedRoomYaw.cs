@@ -96,7 +96,7 @@ namespace SeamlessInteriors
             for (int spotIndex = 0; spotIndex < spots.Length; spotIndex++)
             {
                 shellCenters[spotIndex] = shell.TransformPoint(new Vector3(spots[spotIndex].X, spots[spotIndex].Y, spots[spotIndex].Z));
-                shellNormals[spotIndex] = Flat(shell.TransformDirection(new Vector3(spots[spotIndex].NX, 0f, spots[spotIndex].NZ)));
+                shellNormals[spotIndex] = Flat(shell.TransformDirection(new Vector3(spots[spotIndex].NormalX, 0f, spots[spotIndex].NormalZ)));
             }
 
             var roomNormals = new Vector3[openings.Count];

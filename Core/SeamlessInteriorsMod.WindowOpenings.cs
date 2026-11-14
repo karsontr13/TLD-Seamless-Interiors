@@ -716,13 +716,13 @@ namespace SeamlessInteriors
                 }
                 if (joinedByRow.Contains(lead.Group))
                 {
-                    withoutBackdrop.Add(new PendingWindow { Lead = lead, Lo = lowerBound, Hi = upperBound, Bottom = bottom, Top = top, Depth = depth });
+                    withoutBackdrop.Add(new PendingWindow { Lead = lead, Lower = lowerBound, Upper = upperBound, Bottom = bottom, Top = top, Depth = depth });
                     continue;
                 }
                 if (backdrop == null || Mathf.Abs(side) < 0.005f)
                 {
                     // Named by the building's row: a window all the same, built after the others.
-                    if (GroupNamedWithoutBackdrop(list, lead.Group)) { withoutBackdrop.Add(new PendingWindow { Lead = lead, Lo = lowerBound, Hi = upperBound, Bottom = bottom, Top = top, Depth = depth }); continue; }
+                    if (GroupNamedWithoutBackdrop(list, lead.Group)) { withoutBackdrop.Add(new PendingWindow { Lead = lead, Lower = lowerBound, Upper = upperBound, Bottom = bottom, Top = top, Depth = depth }); continue; }
                     notWindows++;
                     NoteGlassWithoutBackdrop(list, lead.Group);
                     continue;
@@ -779,7 +779,7 @@ namespace SeamlessInteriors
             for (int pendingIndex = 0; pendingIndex < withoutBackdrop.Count; pendingIndex++)
             {
                 var pendingWindow = withoutBackdrop[pendingIndex];
-                Vector3 center = pendingWindow.Lead.Corners[0] + pendingWindow.Lead.Along * ((pendingWindow.Lo + pendingWindow.Hi) * 0.5f) + pendingWindow.Lead.Normal * pendingWindow.Depth;
+                Vector3 center = pendingWindow.Lead.Corners[0] + pendingWindow.Lead.Along * ((pendingWindow.Lower + pendingWindow.Upper) * 0.5f) + pendingWindow.Lead.Normal * pendingWindow.Depth;
                 center.y = (pendingWindow.Bottom + pendingWindow.Top) * 0.5f;
                 int nearest = -1; float nearestPlane = 1f;
                 for (int namedIndex = 0; namedIndex < beforeNamed; namedIndex++)
@@ -793,7 +793,7 @@ namespace SeamlessInteriors
                 if (nearest < 0 && Mathf.Abs(fromMiddle) >= 0.5f)
                 {
                     Vector3 away = fromMiddle > 0f ? pendingWindow.Lead.Normal : -pendingWindow.Lead.Normal;
-                    AddGlassPieceOpening(list, pendingWindow.Lead, pendingWindow.Lo, pendingWindow.Hi, pendingWindow.Bottom, pendingWindow.Top, pendingWindow.Depth, away, null, result);
+                    AddGlassPieceOpening(list, pendingWindow.Lead, pendingWindow.Lower, pendingWindow.Upper, pendingWindow.Bottom, pendingWindow.Top, pendingWindow.Depth, away, null, result);
                     added++;
                     ModLogger.Info($"[WINDOW] {s_ScanBuildingId}: '{name}' taken as a window with no backdrop, by the building's row (room window {result.Count - 1}); its outside is the side facing away from the middle of the room's glass ({fromMiddle:F1} m).");
                     continue;
@@ -804,7 +804,7 @@ namespace SeamlessInteriors
                     continue;
                 }
                 Vector3 outward = Vector3.Dot(result[nearest].Outward, pendingWindow.Lead.Normal) > 0f ? pendingWindow.Lead.Normal : -pendingWindow.Lead.Normal;
-                AddGlassPieceOpening(list, pendingWindow.Lead, pendingWindow.Lo, pendingWindow.Hi, pendingWindow.Bottom, pendingWindow.Top, pendingWindow.Depth, outward, null, result);
+                AddGlassPieceOpening(list, pendingWindow.Lead, pendingWindow.Lower, pendingWindow.Upper, pendingWindow.Bottom, pendingWindow.Top, pendingWindow.Depth, outward, null, result);
                 added++;
                 ModLogger.Info($"[WINDOW] {s_ScanBuildingId}: '{name}' taken as a window with no backdrop, by the building's row (room window {result.Count - 1}); its outside is the side room window {nearest}'s faces.");
             }
@@ -816,7 +816,7 @@ namespace SeamlessInteriors
             return added;
         }
 
-        private struct PendingWindow { public GlassPiece Lead; public float Lo, Hi, Bottom, Top, Depth; }
+        private struct PendingWindow { public GlassPiece Lead; public float Lower, Upper, Bottom, Top, Depth; }
 
         private static void AddGlassPieceOpening(List<GlassPiece> list, GlassPiece lead, float lowerBound, float upperBound, float bottom, float top, float depth, Vector3 outward, Renderer backdrop, List<InteriorWindowOpening> result)
         {
@@ -862,8 +862,8 @@ namespace SeamlessInteriors
         {
             BuildingWindowOverride row;
             if (instance == null || instance.Config == null || !TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out row)
-                || float.IsNaN(row.RoomViewOutsideGlassCm)) return;
-            float outside = row.RoomViewOutsideGlassCm * 0.01f;
+                || float.IsNaN(row.RoomViewOutsideGlassCentimeters)) return;
+            float outside = row.RoomViewOutsideGlassCentimeters * 0.01f;
             for (int index = 0; index < openings.Count; index++)
             {
                 var interiorWindowOpening = openings[index];
@@ -1041,7 +1041,7 @@ namespace SeamlessInteriors
                 s_ScanWindowJoins = instance.Config != null && TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out byHand)
                     ? byHand.RoomWindowJoins : null;
                 s_ScanManyPaneJoinWithin = instance.Config != null && TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out byHand)
-                    && !float.IsNaN(byHand.RoomManyPaneJoinWithinCm) ? byHand.RoomManyPaneJoinWithinCm / 100f : -1f;
+                    && !float.IsNaN(byHand.RoomManyPaneJoinWithinCentimeters) ? byHand.RoomManyPaneJoinWithinCentimeters / 100f : -1f;
                 s_ScanBuildingId = instance.Config != null ? instance.Config.InstanceId : null;
                 try { found = new WindowOpeningsFound { Room = room, Placed = placed, Openings = ScanInteriorWindowOpenings(instance) }; }
                 finally { s_ScanWindowsWithoutBackdrop = null; s_ScanWindowJoins = null; s_ScanManyPaneJoinWithin = -1f; s_ScanBuildingId = null; }
@@ -1446,7 +1446,7 @@ namespace SeamlessInteriors
         // A row's GlassSlotJoinWithinCm, or the bar gap when it has none.
         internal static float GlassSlotJoinWithin(BuildingWindowOverride row)
         {
-            return row != null && !float.IsNaN(row.GlassSlotJoinWithinCm) ? row.GlassSlotJoinWithinCm / 100f : SLOT_GLASS_BAR_GAP;
+            return row != null && !float.IsNaN(row.GlassSlotJoinWithinCentimeters) ? row.GlassSlotJoinWithinCentimeters / 100f : SLOT_GLASS_BAR_GAP;
         }
 
         // joinStacked: rows of panes one above the other are one window too (the mine's three-row windows).
@@ -1598,7 +1598,7 @@ namespace SeamlessInteriors
             for (int index = 0; index < rows.Length; index++)
             {
                 var row = rows[index];
-                if (row == null || row.LikeRoomWindow < 0 || row.LikeRoomWindow >= found || row.TopCm <= row.BottomCm)
+                if (row == null || row.LikeRoomWindow < 0 || row.LikeRoomWindow >= found || row.TopCentimeters <= row.BottomCentimeters)
                 {
                     ModLogger.Warning($"[WINDOW] {id}: hand-set room opening {index} is not valid, skipped.");
                     continue;
@@ -1611,21 +1611,21 @@ namespace SeamlessInteriors
                 opening.Companions = new List<Renderer>();
                 opening.Outline = null;
                 opening.WallGroup = 0;
-                float middle = (row.BottomCm + row.TopCm) * 0.005f;
-                Vector3 slide = like.Up * middle + like.Right * (row.AcrossCm * 0.01f);
+                float middle = (row.BottomCentimeters + row.TopCentimeters) * 0.005f;
+                Vector3 slide = like.Up * middle + like.Right * (row.AcrossCentimeters * 0.01f);
                 opening.GlassCenter = like.GlassCenter + slide;
-                opening.PortalCenter = float.IsNaN(row.PictureOutCm)
+                opening.PortalCenter = float.IsNaN(row.PictureOutCentimeters)
                     ? like.PortalCenter + slide
-                    : opening.GlassCenter + like.Outward * (row.PictureOutCm * 0.01f);
-                if (!float.IsNaN(row.PictureOutCm))
-                    opening.CoverOut = Mathf.Max(0f, row.PictureOutCm * 0.01f - COVER_BANK_OUTSIDE_NEEDS - 0.002f);
-                if (!float.IsNaN(row.WidthCm))
+                    : opening.GlassCenter + like.Outward * (row.PictureOutCentimeters * 0.01f);
+                if (!float.IsNaN(row.PictureOutCentimeters))
+                    opening.CoverOut = Mathf.Max(0f, row.PictureOutCentimeters * 0.01f - COVER_BANK_OUTSIDE_NEEDS - 0.002f);
+                if (!float.IsNaN(row.WidthCentimeters))
                 {
-                    float glassWidth = row.WidthCm * 0.01f;
+                    float glassWidth = row.WidthCentimeters * 0.01f;
                     opening.Width = glassWidth + (like.Width - (like.GlassWidth > 0.01f ? like.GlassWidth : like.Width));
                     opening.GlassWidth = like.GlassWidth > 0.01f ? glassWidth : 0f;
                 }
-                float glassHeight = (row.TopCm - row.BottomCm) * 0.01f;
+                float glassHeight = (row.TopCentimeters - row.BottomCentimeters) * 0.01f;
                 opening.Height = glassHeight + (like.Height - (like.GlassHeight > 0.01f ? like.GlassHeight : like.Height));
                 opening.GlassHeight = like.GlassHeight > 0.01f ? glassHeight : 0f;
                 result.Add(opening);
@@ -1731,7 +1731,7 @@ namespace SeamlessInteriors
             {
                 Vector3 carried = ParkedInteriorPoint(instance, shell.TransformPoint(new Vector3(spots[spotIndex].X, spots[spotIndex].Y, spots[spotIndex].Z)));
                 if (!box.Contains(carried)) continue;
-                Vector3 outward = (turn * shell.TransformDirection(new Vector3(spots[spotIndex].NX, 0f, spots[spotIndex].NZ))).normalized;
+                Vector3 outward = (turn * shell.TransformDirection(new Vector3(spots[spotIndex].NormalX, 0f, spots[spotIndex].NormalZ))).normalized;
 
                 InteriorWindowOpening interiorWindowOpening = new InteriorWindowOpening();
                 interiorWindowOpening.PaneRoot = sheet.PaneRoot;
@@ -1784,10 +1784,10 @@ namespace SeamlessInteriors
                 if (byHand.RoomBands[index] != null && band.PaneRoot.name.StartsWith(byHand.RoomBands[index].Object, System.StringComparison.Ordinal)) row = byHand.RoomBands[index];
             if (row == null) return false;
 
-            float width = row.WindowWidthCm * 0.01f;
+            float width = row.WindowWidthCentimeters * 0.01f;
             if (row.Windows < 2 || width < 0.15f || width * row.Windows > band.Width || band.Height > WINDOW_LARGEST || Mathf.Abs(band.Outward.y) > 0.3f)
             {
-                ModLogger.Warning($"[WINDOW] {band.PaneRoot.name}: the table's band ({row.Windows} windows of {row.WindowWidthCm:F0} cm) does not fit glass of {band.Width:F2} x {band.Height:F2} m, its outward pointing {band.Outward.y:F2} up or down; skipped.");
+                ModLogger.Warning($"[WINDOW] {band.PaneRoot.name}: the table's band ({row.Windows} windows of {row.WindowWidthCentimeters:F0} cm) does not fit glass of {band.Width:F2} x {band.Height:F2} m, its outward pointing {band.Outward.y:F2} up or down; skipped.");
                 return true;        // named in the table and wrong: no windows, never one 24 m picture
             }
 
@@ -1898,7 +1898,7 @@ namespace SeamlessInteriors
             }
 
             string framesEn = framesFound ? $", the windows placed on the room's {row.Windows} frames" : $", {frameAcross.Count} frames found in the room ({row.Windows} needed), so cut evenly";
-            ModLogger.Info($"[WINDOW-WALL] {band.PaneRoot.name}: a band of glass {band.Width:F2} x {band.Height:F2} m was cut into {row.Windows} windows by the table ({row.WindowWidthCm:F0} cm wide, {pitch * 100f:F1} cm from one to the next), wall group {wallGroups}{(flipped ? ", turned to face away from the room's middle" : "")}{framesEn}.");
+            ModLogger.Info($"[WINDOW-WALL] {band.PaneRoot.name}: a band of glass {band.Width:F2} x {band.Height:F2} m was cut into {row.Windows} windows by the table ({row.WindowWidthCentimeters:F0} cm wide, {pitch * 100f:F1} cm from one to the next), wall group {wallGroups}{(flipped ? ", turned to face away from the room's middle" : "")}{framesEn}.");
             return true;
         }
 

@@ -359,11 +359,11 @@ namespace SeamlessInteriors
 
     internal static class ModPaths
     {
-        private static string s_DataDir;
+        private static string s_DataDirectory;
 
-        public static string DataDir()
+        public static string DataDirectory()
         {
-            if (s_DataDir != null) return s_DataDir;
+            if (s_DataDirectory != null) return s_DataDirectory;
 
             string baseDirectory = System.IO.Path.GetDirectoryName(
                 System.Reflection.Assembly.GetExecutingAssembly().Location);
@@ -372,7 +372,7 @@ namespace SeamlessInteriors
             if (!System.IO.Directory.Exists(direction))
                 System.IO.Directory.CreateDirectory(direction);
 
-            s_DataDir = direction;
+            s_DataDirectory = direction;
             return direction;
         }
     }
@@ -399,12 +399,12 @@ namespace SeamlessInteriors
         // Deliberately small. This is a floor, not a ceiling: the check can only be made
         // BETWEEN items, so one expensive item always overshoots it. Keeping the budget
         // well under a frame leaves room for that overshoot to still land inside one.
-        public const float DEFAULT_MS = 2.5f;
+        public const float DEFAULT_MILLISECONDS = 2.5f;
 
         private static int s_Frame = -1;
         private static float s_StartedAt;
 
-        public static bool Exceeded(float budgetMilliseconds = DEFAULT_MS)
+        public static bool Exceeded(float budgetMilliseconds = DEFAULT_MILLISECONDS)
         {
             int frame = Time.frameCount;
             if (frame != s_Frame)
@@ -428,7 +428,7 @@ namespace SeamlessInteriors
     internal static class RayScan
     {
         private const int INITIAL_CAPACITY = 64;
-        private const int MAX_CAPACITY = 1024;
+        private const int MAXIMUM_CAPACITY = 1024;
 
         private static Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<RaycastHit> s_Buffer;
         private static bool[] s_Consumed = new bool[INITIAL_CAPACITY];
@@ -451,7 +451,7 @@ namespace SeamlessInteriors
             {
                 int count = Physics.RaycastNonAlloc(origin, direction, s_Buffer, maximumDistance, layerMask, triggerInteraction);
 
-                if (count < s_Buffer.Length || s_Buffer.Length >= MAX_CAPACITY)
+                if (count < s_Buffer.Length || s_Buffer.Length >= MAXIMUM_CAPACITY)
                 {
                     if (count > s_Buffer.Length) count = s_Buffer.Length;
                     s_Count = count;

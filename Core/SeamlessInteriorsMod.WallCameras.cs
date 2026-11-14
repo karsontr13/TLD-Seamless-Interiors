@@ -116,12 +116,12 @@ namespace SeamlessInteriors
             public float Priority;
             public bool Visible, WasDrawn;
             public bool Alone;                     // one window: drawn by the per-window camera, see BuildWallGroups
-            public float X0, X1, Y0, Y1;           // screen rectangle this frame, pixels
+            public float MinimumX, MaximumX, MinimumY, MaximumY;           // screen rectangle this frame, pixels
             public List<Renderer> Hidden;          // built on first draw, when the shell is certainly on
             public List<UnityEngine.Rendering.ShadowCastingMode> HiddenModes;
             public List<bool> HiddenOff;           // hidden by switching off (casts nothing anyway)
             public bool Hand;                      // made from the building's row (ViewOutGroups); its members are fixed
-            public float SidewaysCm;               // the row's ViewOutGroupSidewaysCm for a hand group: + right looking out
+            public float SidewaysCentimeters;               // the row's ViewOutGroupSidewaysCm for a hand group: + right looking out
             public int HandIndex = -1;             // which of the row's ViewOutGroups this is; -1 for a group made by the rules
         }
 
@@ -137,7 +137,7 @@ namespace SeamlessInteriors
 
         // Per opening, wall mode only: the grid's world points and its texture coordinates.
         private static readonly List<float[]> s_WallVX = new List<float[]>(), s_WallVY = new List<float[]>(), s_WallVZ = new List<float[]>();
-        private static readonly List<Il2CppStructArray<Vector2>> s_WallUV = new List<Il2CppStructArray<Vector2>>();
+        private static readonly List<Il2CppStructArray<Vector2>> s_WallTextureCoordinate = new List<Il2CppStructArray<Vector2>>();
         private static readonly List<float[]> s_WallUVF = new List<float[]>();
 
         // THE TEXTURE COORDINATES ARE WRITTEN IN ONE BLOCK, NOT ONE BY ONE. Every element written
@@ -149,7 +149,7 @@ namespace SeamlessInteriors
         // data starts after the array's header, four pointers on this runtime; checked once at
         // setup, and the indexer is used if the check ever fails.
         private static Il2CppStructArray<int> s_WallGridTriangles;
-        private static int s_WallUVBlockCopy;   // 0 unchecked, 1 works, -1 use the indexer
+        private static int s_WallTextureCoordinateBlockCopy;   // 0 unchecked, 1 works, -1 use the indexer
         private static readonly List<bool> s_WallMemberOnScreen = new List<bool>();
 
         private static Camera.CameraCallback s_WallShellPreCull, s_WallShellPostRender;
@@ -183,7 +183,7 @@ namespace SeamlessInteriors
             renderer.receiveShadows = false;
             renderer.enabled = false;
 
-            s_WallVX.Add(gridX); s_WallVY.Add(gridY); s_WallVZ.Add(gridZ); s_WallUV.Add(textureCoordinates); s_WallUVF.Add(new float[vertexCount * 2]);
+            s_WallVX.Add(gridX); s_WallVY.Add(gridY); s_WallVZ.Add(gridZ); s_WallTextureCoordinate.Add(textureCoordinates); s_WallUVF.Add(new float[vertexCount * 2]);
             s_WallMemberOnScreen.Add(false);
             return quad;
         }
@@ -233,7 +233,7 @@ namespace SeamlessInteriors
             mesh.RecalculateBounds();
             // Rewritten every frame it is drawn.
             mesh.MarkDynamic();
-            if (s_WallUVBlockCopy == 0) s_WallUVBlockCopy = WallUVBlockCopyWorks(textureCoordinates) ? 1 : -1;
+            if (s_WallTextureCoordinateBlockCopy == 0) s_WallTextureCoordinateBlockCopy = WallTextureCoordinateBlockCopyWorks(textureCoordinates) ? 1 : -1;
             return mesh;
         }
 
@@ -253,11 +253,11 @@ namespace SeamlessInteriors
                 float clipX = (viewProjection00 * pointX + viewProjection01 * pointY + viewProjection02 * pointZ + viewProjection03) / clipWidth, clipY = (viewProjection10 * pointX + viewProjection11 * pointY + viewProjection12 * pointZ + viewProjection13) / clipWidth;
                 fractions[2 * vertexIndex] = clipX * scaleX + offsetX; fractions[2 * vertexIndex + 1] = clipY * scaleY + offsetY;
             }
-            if (s_WallUVBlockCopy > 0) System.Runtime.InteropServices.Marshal.Copy(fractions, 0, uvs.Pointer + 4 * System.IntPtr.Size, fractions.Length);
+            if (s_WallTextureCoordinateBlockCopy > 0) System.Runtime.InteropServices.Marshal.Copy(fractions, 0, uvs.Pointer + 4 * System.IntPtr.Size, fractions.Length);
             else for (int vertexIndex = 0; vertexIndex < gridX.Length; vertexIndex++) uvs[vertexIndex] = new Vector2(fractions[2 * vertexIndex], fractions[2 * vertexIndex + 1]);
         }
 
-        private static bool WallUVBlockCopyWorks(Il2CppStructArray<Vector2> textureCoordinates)
+        private static bool WallTextureCoordinateBlockCopyWorks(Il2CppStructArray<Vector2> textureCoordinates)
         {
             try
             {
@@ -313,7 +313,7 @@ namespace SeamlessInteriors
                     }
                     if (group == null) continue;
                     group.HandIndex = handGroupIndex;
-                    if (row.ViewOutGroupSidewaysCm != null && handGroupIndex < row.ViewOutGroupSidewaysCm.Length) group.SidewaysCm = row.ViewOutGroupSidewaysCm[handGroupIndex];
+                    if (row.ViewOutGroupSidewaysCentimeters != null && handGroupIndex < row.ViewOutGroupSidewaysCentimeters.Length) group.SidewaysCentimeters = row.ViewOutGroupSidewaysCentimeters[handGroupIndex];
                     s_WallGroups.Add(group);
                     handMade++;
                 }
@@ -384,10 +384,10 @@ namespace SeamlessInteriors
                 // Slid along the wall by hand; the report still says how far the members stand from
                 // their own mean, and the slide beside it.
                 Vector3 meanOffset = group.Offset;
-                if (group.SidewaysCm != 0f) group.Offset += Vector3.Cross(Vector3.up, group.Outward).normalized * (group.SidewaysCm / 100f);
+                if (group.SidewaysCentimeters != 0f) group.Offset += Vector3.Cross(Vector3.up, group.Outward).normalized * (group.SidewaysCentimeters / 100f);
                 float spread = 0f;
                 foreach (int memberIndex in group.Members) spread = Mathf.Max(spread, (offsets[memberIndex] - meanOffset).magnitude);
-                report.Append(groupIndex + 1).Append(": ").Append(string.Join(",", group.Members)).Append($" ({spread * 100f:F1}{(group.Hand ? ", by hand" : "")}{(group.SidewaysCm != 0f ? $", slid {group.SidewaysCm:F0} cm" : "")}); ");
+                report.Append(groupIndex + 1).Append(": ").Append(string.Join(",", group.Members)).Append($" ({spread * 100f:F1}{(group.Hand ? ", by hand" : "")}{(group.SidewaysCentimeters != 0f ? $", slid {group.SidewaysCentimeters:F0} cm" : "")}); ");
             }
             int alone = 0; foreach (var group in s_WallGroups) if (group.Members.Count == 1) alone++;
             ModLogger.Info($"[WALL-CAMERA] {id}: {s_WindowPortalOpenings.Count} windows: {s_WallGroups.Count - alone} wall cameras for grouped windows, {alone} windows alone on their own per-window camera ({handMade} by hand from the building's row; allowance {WALL_SAME_OFFSET_ACROSS * 100f:F0} cm sideways, {WALL_SAME_OFFSET_ALONG * 100f:F0} cm along, plane {WallSamePlane * 100f:F1} cm, {(WallGroupingSorted ? "sorted" : "by index")}). Group: windows (furthest from the group's mean offset, cm): {report}");
@@ -542,14 +542,14 @@ namespace SeamlessInteriors
             {
                 var group = s_WallGroups[groupIndex];
                 group.Visible = false; group.Priority = 0f;
-                group.X0 = float.MaxValue; group.X1 = float.MinValue; group.Y0 = float.MaxValue; group.Y1 = float.MinValue;
+                group.MinimumX = float.MaxValue; group.MaximumX = float.MinValue; group.MinimumY = float.MaxValue; group.MaximumY = float.MinValue;
                 foreach (int index in group.Members)
                 {
                     s_WallMemberOnScreen[index] = false;
                     var opening = s_WindowPortalOpenings[index];
                     Vector3 corner = NoGarbageMath.AddScaled(NoGarbageMath.AddScaled(opening.PortalCenter, opening.Right, -opening.Width * 0.5f), opening.Up, -opening.Height * 0.5f);
                     float eyeDistance = NoGarbageMath.Dot(NoGarbageMath.Sub(corner, eye), opening.Outward);
-                    if (eyeDistance <= WINDOW_PORTAL_MIN_EYE_DISTANCE) continue;
+                    if (eyeDistance <= WINDOW_PORTAL_MINIMUM_EYE_DISTANCE) continue;
                     // Leaves the visible part in s_WindowPortalPoly.
                     if (!IsWindowOpeningOnScreen(opening, corner)) continue;
                     s_WallMemberOnScreen[index] = true;
@@ -560,14 +560,14 @@ namespace SeamlessInteriors
                         Vector4 clip = NoGarbageMath.MulPoint4(viewProjection, point);
                         if (clip.w <= 1e-5f) continue;
                         float screenX = (clip.x / clip.w * 0.5f + 0.5f) * screenWidth, screenY = (clip.y / clip.w * 0.5f + 0.5f) * screenHeight;
-                        if (screenX < group.X0) group.X0 = screenX; if (screenX > group.X1) group.X1 = screenX;
-                        if (screenY < group.Y0) group.Y0 = screenY; if (screenY > group.Y1) group.Y1 = screenY;
+                        if (screenX < group.MinimumX) group.MinimumX = screenX; if (screenX > group.MaximumX) group.MaximumX = screenX;
+                        if (screenY < group.MinimumY) group.MinimumY = screenY; if (screenY > group.MaximumY) group.MaximumY = screenY;
                     }
                     // The same nearest-and-largest measure as the per-window cameras, summed over the wall.
                     float straight = System.Math.Max(NoGarbageMath.Distance(opening.PortalCenter, eye), 0.1f);
                     group.Priority += (opening.Width * opening.Height) * (eyeDistance / straight) / (straight * straight);
                 }
-                if (!group.Visible || group.X1 <= group.X0 || group.Y1 <= group.Y0) { group.Visible = false; continue; }
+                if (!group.Visible || group.MaximumX <= group.MinimumX || group.MaximumY <= group.MinimumY) { group.Visible = false; continue; }
                 if (group.WasDrawn) group.Priority *= WINDOW_PORTAL_HYSTERESIS;
                 s_WallOrder.Add(groupIndex);
             }
@@ -629,7 +629,7 @@ namespace SeamlessInteriors
         // camera is rendered forward by Unity, so it now only returns the depth for the fog pass
         // (WindowViewFog.cs), which subtracts it. A window alone on its own camera needs none of this:
         // that camera's near plane is the window, and the pass already counts from it.
-        private const float FOG_FROM_WALL_MIN_COS = 0.2f;
+        private const float FOG_FROM_WALL_MINIMUM_COS = 0.2f;
 
         // Returns the view depth the fog counts from, h / cos (0: from the camera), for the fog pass
         // (WindowViewFog.cs). Never bends the projection: Unity renders a bent camera forward.
@@ -646,7 +646,7 @@ namespace SeamlessInteriors
             Vector3 outwardInViewSpace = NoGarbageMath.MulDirection(main.worldToCameraMatrix, outward); // view space, z toward the viewer
             float cos = -outwardInViewSpace.z;                                             // n . gaze
             if (cos <= 0.01f) return 0f;
-            return nearestGlassDistance / System.Math.Max(cos, FOG_FROM_WALL_MIN_COS);
+            return nearestGlassDistance / System.Math.Max(cos, FOG_FROM_WALL_MINIMUM_COS);
         }
 
         private static int WallTargetSize(int need, int current)
@@ -737,8 +737,8 @@ namespace SeamlessInteriors
         private static void DrawWallGroup(WallGroup group, int groupIndex, int slot, Camera main, Vector3 eye,
                                           Matrix4x4 view, Matrix4x4 proj, Matrix4x4 viewProjection, int screenWidth, int screenHeight)
         {
-            int pixelLeft = System.Math.Max(0, (int)System.Math.Floor(group.X0) - WALL_SCREEN_MARGIN), pixelBottom = System.Math.Max(0, (int)System.Math.Floor(group.Y0) - WALL_SCREEN_MARGIN);
-            int pixelRight = System.Math.Min(screenWidth, (int)System.Math.Ceiling(group.X1) + WALL_SCREEN_MARGIN), pixelTop = System.Math.Min(screenHeight, (int)System.Math.Ceiling(group.Y1) + WALL_SCREEN_MARGIN);
+            int pixelLeft = System.Math.Max(0, (int)System.Math.Floor(group.MinimumX) - WALL_SCREEN_MARGIN), pixelBottom = System.Math.Max(0, (int)System.Math.Floor(group.MinimumY) - WALL_SCREEN_MARGIN);
+            int pixelRight = System.Math.Min(screenWidth, (int)System.Math.Ceiling(group.MaximumX) + WALL_SCREEN_MARGIN), pixelTop = System.Math.Min(screenHeight, (int)System.Math.Ceiling(group.MaximumY) + WALL_SCREEN_MARGIN);
             if (pixelRight <= pixelLeft || pixelTop <= pixelBottom) return;
 
             var current = s_WindowPortalSlotTargets[slot];
@@ -785,7 +785,7 @@ namespace SeamlessInteriors
             foreach (int index in group.Members)
             {
                 if (!s_WallMemberOnScreen[index] || !IsAliveDirect(s_WindowPortalQuads[index])) continue;
-                var uvs = s_WallUV[index];
+                var uvs = s_WallTextureCoordinate[index];
                 WriteScreenGridUVs(s_WallVX[index], s_WallVY[index], s_WallVZ[index], s_WallUVF[index], uvs, viewProjection, screenWidth, screenHeight, pixelLeft, pixelBottom, textureWidth, textureHeight);
                 var quad = s_WindowPortalQuads[index];
                 quad.GetComponent<MeshFilter>().sharedMesh.uv = uvs;
@@ -883,7 +883,7 @@ namespace SeamlessInteriors
             try { UnhookWallShell(); } catch { }
             s_WallGroups.Clear();
             s_WallSlotGroup = null;
-            s_WallVX.Clear(); s_WallVY.Clear(); s_WallVZ.Clear(); s_WallUV.Clear(); s_WallUVF.Clear();
+            s_WallVX.Clear(); s_WallVY.Clear(); s_WallVZ.Clear(); s_WallTextureCoordinate.Clear(); s_WallUVF.Clear();
             s_WallMemberOnScreen.Clear();
             s_WallCamerasActive = false;
         }

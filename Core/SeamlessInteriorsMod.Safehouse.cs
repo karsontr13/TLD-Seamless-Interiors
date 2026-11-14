@@ -54,7 +54,7 @@ namespace SeamlessInteriors
         // position in the same frame. While placing an item that meant repeating the
         // same ray test 5-6 times every frame.
         private static int s_InsideAnyFrame = -1;
-        private static Vector3 s_InsideAnyPos;
+        private static Vector3 s_InsideAnyPosition;
         private static bool s_InsideAnyResult;
 
         // Central check: is the player inside any active, fully built instance?
@@ -63,7 +63,7 @@ namespace SeamlessInteriors
         public static bool IsPositionInsideAnyInstance(Vector3 position)
         {
             int frame = Time.frameCount;
-            if (s_InsideAnyFrame == frame && (s_InsideAnyPos - position).sqrMagnitude < 0.0001f)
+            if (s_InsideAnyFrame == frame && (s_InsideAnyPosition - position).sqrMagnitude < 0.0001f)
                 return s_InsideAnyResult;
 
             bool result = false;
@@ -82,7 +82,7 @@ namespace SeamlessInteriors
             }
 
             s_InsideAnyFrame = frame;
-            s_InsideAnyPos = position;
+            s_InsideAnyPosition = position;
             s_InsideAnyResult = result;
             return result;
         }

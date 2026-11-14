@@ -92,7 +92,7 @@ namespace SeamlessInteriors
         private static readonly int s_ProbesOcclusion = Shader.PropertyToID("unity_ProbesOcclusion");
 
         // The shader-side layout Unity itself writes for a probe (vectors, no struct arrays).
-        private static void WriteShVectors(MaterialPropertyBlock propertyBlock, float[] coefficients)
+        private static void WriteSphericalHarmonicsVectors(MaterialPropertyBlock propertyBlock, float[] coefficients)
         {
             int[] firstBandPropertyIds = { s_SHAr, s_SHAg, s_SHAb };
             int[] secondBandPropertyIds = { s_SHBr, s_SHBg, s_SHBb };
@@ -164,7 +164,7 @@ namespace SeamlessInteriors
             if (instance.ProbedRenderers.TryGetValue(id, out done))
             {
                 // Already lit; only an object that moved needs a new sample.
-                if (NoGarbageMath.SqrLength(NoGarbageMath.Sub(done.Local, local)) < 0.25f) return;
+                if (NoGarbageMath.SquaredLength(NoGarbageMath.Sub(done.Local, local)) < 0.25f) return;
             }
             else
             {
@@ -177,7 +177,7 @@ namespace SeamlessInteriors
 
             SampleProbes(set, local, s_ProbeScratch);
             s_ProbeMpb.Clear();
-            WriteShVectors(s_ProbeMpb, s_ProbeScratch);
+            WriteSphericalHarmonicsVectors(s_ProbeMpb, s_ProbeScratch);
             renderer.SetPropertyBlock(s_ProbeMpb);
             renderer.lightProbeUsage = LightProbeUsage.CustomProvided;
 
@@ -228,7 +228,7 @@ namespace SeamlessInteriors
             Renderer renderer = done.Renderer;
             renderer.GetPropertyBlock(s_ProbeMergeMpb);
             SampleProbes(set, done.Local, s_ProbeScratch);
-            WriteShVectors(s_ProbeMergeMpb, s_ProbeScratch);
+            WriteSphericalHarmonicsVectors(s_ProbeMergeMpb, s_ProbeScratch);
             renderer.SetPropertyBlock(s_ProbeMergeMpb);
         }
 

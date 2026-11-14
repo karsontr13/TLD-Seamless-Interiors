@@ -18,7 +18,7 @@ namespace SeamlessInteriors
         // Major Miseries shelters the hangar's lower level from the aurora by the player's height in
         // the AFHangar scene; inside the clone that scene's coordinates are the clone's local ones.
         private const string HANGAR_SCENE = "AFHangar";
-        private const float HANGAR_SHELTER_MAX_Y = 6f;
+        private const float HANGAR_SHELTER_MAXIMUM_Y = 6f;
 
         private static bool s_ReportedHangar;
         private static bool s_ReportedWeather;
@@ -248,7 +248,7 @@ namespace SeamlessInteriors
             record = SetJsonObject(record, "originalPos", Vector3Json(toWorld.MultiplyPoint3x4(JsonVector(record, "originalPos"))));
             record = SetJsonObject(record, "currentPos", Vector3Json(toWorld.MultiplyPoint3x4(JsonVector(record, "currentPos"))));
             record = SetJsonObject(record, "currentRot",
-                "{\"@type\":\"UnityEngine.Quaternion\",\"x\":" + F(world.x) + ",\"y\":" + F(world.y) + ",\"z\":" + F(world.z) + ",\"w\":" + F(world.w) + "}");
+                "{\"@type\":\"UnityEngine.Quaternion\",\"x\":" + FormatFloat(world.x) + ",\"y\":" + FormatFloat(world.y) + ",\"z\":" + FormatFloat(world.z) + ",\"w\":" + FormatFloat(world.w) + "}");
             return record;
         }
 
@@ -295,7 +295,7 @@ namespace SeamlessInteriors
             record = SetJsonObject(record, "originalPos", Vector3Json(room.ToLocal(JsonVector(record, "originalPos"))));
             record = SetJsonObject(record, "currentPos", Vector3Json(room.ToLocal(JsonVector(record, "currentPos"))));
             record = SetJsonObject(record, "currentRot",
-                "{\"@type\":\"UnityEngine.Quaternion\",\"x\":" + F(local.x) + ",\"y\":" + F(local.y) + ",\"z\":" + F(local.z) + ",\"w\":" + F(local.w) + "}");
+                "{\"@type\":\"UnityEngine.Quaternion\",\"x\":" + FormatFloat(local.x) + ",\"y\":" + FormatFloat(local.y) + ",\"z\":" + FormatFloat(local.z) + ",\"w\":" + FormatFloat(local.w) + "}");
             return record;
         }
 
@@ -303,7 +303,7 @@ namespace SeamlessInteriors
         {
             try
             {
-                string path = System.IO.Path.Combine(ModPaths.DataDir(), saveName + "_" + key + "_before_export.json");
+                string path = System.IO.Path.Combine(ModPaths.DataDirectory(), saveName + "_" + key + "_before_export.json");
                 if (System.IO.File.Exists(path)) return;
                 string old = s_SCPlusLoad.Invoke(s_SCPlusData, new object[] { key }) as string;
                 if (!string.IsNullOrEmpty(old)) System.IO.File.WriteAllText(path, old);
@@ -313,10 +313,10 @@ namespace SeamlessInteriors
 
         private static string Vector3Json(Vector3 vector)
         {
-            return "{\"@type\":\"UnityEngine.Vector3\",\"x\":" + F(vector.x) + ",\"y\":" + F(vector.y) + ",\"z\":" + F(vector.z) + "}";
+            return "{\"@type\":\"UnityEngine.Vector3\",\"x\":" + FormatFloat(vector.x) + ",\"y\":" + FormatFloat(vector.y) + ",\"z\":" + FormatFloat(vector.z) + "}";
         }
 
-        private static string F(float inputValue)
+        private static string FormatFloat(float inputValue)
         {
             return inputValue.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
         }
@@ -602,7 +602,7 @@ namespace SeamlessInteriors
                 Transform player = GameManager.GetPlayerTransform();
                 if (player == null) return true;
 
-                __result = instance.MasterInterior.transform.InverseTransformPoint(player.position).y <= HANGAR_SHELTER_MAX_Y;
+                __result = instance.MasterInterior.transform.InverseTransformPoint(player.position).y <= HANGAR_SHELTER_MAXIMUM_Y;
                 if (!s_ReportedHangar)
                 {
                     s_ReportedHangar = true;

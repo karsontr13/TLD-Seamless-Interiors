@@ -231,7 +231,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception) { active = "ERROR(" + exception.GetType().Name + ")"; }
 
-            ModLogger.Info($"[DIAG] Player: activeInteraction={active} nearCrosshair={Ask(() => playerManager.IsInteractionNearCrosshair.ToString())} controlMode={Ask(() => playerManager.GetControlMode().ToString())} objectToPlace={Ask(() => playerManager.m_ObjectToPlace == null ? "yok" : playerManager.m_ObjectToPlace.name)}");
+            ModLogger.Info($"[DIAG] Player: activeInteraction={active} nearCrosshair={ReadOrReportFailure(() => playerManager.IsInteractionNearCrosshair.ToString())} controlMode={ReadOrReportFailure(() => playerManager.GetControlMode().ToString())} objectToPlace={ReadOrReportFailure(() => playerManager.m_ObjectToPlace == null ? "yok" : playerManager.m_ObjectToPlace.name)}");
 
             // The mod forces InCustomizableSafehouse to true inside every clone so that
             // decorating works there at all. If that is what is putting the crosshair on
@@ -241,7 +241,7 @@ namespace SeamlessInteriors
                 var safehouseManager = GameManager.GetSafehouseManager();
                 ModLogger.Info(safehouseManager == null
                     ? "[DIAG] No SafehouseManager."
-                    : $"[DIAG] Safehouse: customizable={Ask(() => safehouseManager.InCustomizableSafehouse().ToString())} customizing={Ask(() => safehouseManager.IsCustomizing().ToString())}");
+                    : $"[DIAG] Safehouse: customizable={ReadOrReportFailure(() => safehouseManager.InCustomizableSafehouse().ToString())} customizing={ReadOrReportFailure(() => safehouseManager.IsCustomizing().ToString())}");
             }
             catch (System.Exception exception)
             {
@@ -308,7 +308,7 @@ namespace SeamlessInteriors
                     Vector3 position = Vector3.zero;
                     try { position = gameObject.transform.position; } catch { }
 
-                    ModLogger.Info($"[DIAG]   safe '{gameObject.name}' owner={owner} active={Ask(() => gameObject.activeInHierarchy.ToString())} locked={locked} pos=({position.x:F2},{position.y:F2},{position.z:F2}) parent={Ask(() => gameObject.transform.parent != null ? gameObject.transform.parent.name : "ROOT")} scene={Ask(() => gameObject.scene.name)}");
+                    ModLogger.Info($"[DIAG]   safe '{gameObject.name}' owner={owner} active={ReadOrReportFailure(() => gameObject.activeInHierarchy.ToString())} locked={locked} pos=({position.x:F2},{position.y:F2},{position.z:F2}) parent={ReadOrReportFailure(() => gameObject.transform.parent != null ? gameObject.transform.parent.name : "ROOT")} scene={ReadOrReportFailure(() => gameObject.scene.name)}");
                 }
             }
             catch (System.Exception exception)
@@ -384,7 +384,7 @@ namespace SeamlessInteriors
             {
                 var objectGuid = gameObject.GetComponentInParent<Il2Cpp.ObjectGuid>();
                 if (objectGuid != null)
-                    ModLogger.Info($"[DIAG]      identity: guid={Safe(ModGuid(objectGuid))} pdid={Safe(objectGuid.PDID)}");
+                    ModLogger.Info($"[DIAG]      identity: guid={TextOrNone(ModGuid(objectGuid))} pdid={TextOrNone(objectGuid.PDID)}");
             }
             catch (System.Exception exception) { ModLogger.Info($"[DIAG]      identity could not be read: {exception.Message}"); }
 
@@ -407,7 +407,7 @@ namespace SeamlessInteriors
                 DescribeHoverIcons(container.gameObject);
                 DescribeXPModeGate(container.gameObject);
 
-                ModLogger.Info($"[DIAG]      Container '{container.gameObject.name}' componentEnabled={Ask(() => container.enabled.ToString())} active={Ask(() => container.gameObject.activeInHierarchy.ToString())} locked={Ask(() => container.IsLocked().ToString())} safeLocked={Ask(() => container.IsSafeLocked().ToString())} canNeverBeOpened={Ask(() => container.CanNeverBeOpened().ToString())} hasSafe={Ask(() => (container.GetSafe() != null).ToString())} inactiveInSave={Ask(() => container.m_MarkedInactiveInSaveData.ToString())}");
+                ModLogger.Info($"[DIAG]      Container '{container.gameObject.name}' componentEnabled={ReadOrReportFailure(() => container.enabled.ToString())} active={ReadOrReportFailure(() => container.gameObject.activeInHierarchy.ToString())} locked={ReadOrReportFailure(() => container.IsLocked().ToString())} safeLocked={ReadOrReportFailure(() => container.IsSafeLocked().ToString())} canNeverBeOpened={ReadOrReportFailure(() => container.CanNeverBeOpened().ToString())} hasSafe={ReadOrReportFailure(() => (container.GetSafe() != null).ToString())} inactiveInSave={ReadOrReportFailure(() => container.m_MarkedInactiveInSaveData.ToString())}");
             }
 
             // ── SafeCracking ──────────────────────────────────────────────
@@ -421,7 +421,7 @@ namespace SeamlessInteriors
                 // clone never got through those is the shape of failure this is looking
                 // for: the component is there, the object is there, and every question
                 // about its state comes back empty.
-                ModLogger.Info($"[DIAG]      SafeCracking '{safe.gameObject.name}' componentEnabled={Ask(() => safe.enabled.ToString())} active={Ask(() => safe.gameObject.activeInHierarchy.ToString())} cracked={Ask(() => safe.m_Cracked.ToString())} open={Ask(() => safe.IsOpen().ToString())} difficulty={Ask(() => safe.m_Difficulty.ToString())} tumblerCount={Ask(() => safe.m_NumTumblers.ToString())} tumblers={Ask(() => (safe.m_Tumblers == null ? "NULL" : safe.m_Tumblers.Length.ToString()))} dial={Ask(() => (safe.m_DialObject == null ? "NULL" : "set"))} openClose={Ask(() => (safe.m_OpenClose == null ? "NULL" : "set"))} panelRef={Ask(() => (safe.m_SafeCracking == null ? "NULL" : "set"))} combination={Ask(() => (safe.m_Combination == null ? "NULL" : safe.m_Combination.Length.ToString()))} rollsCombination={Ask(() => safe.m_RollCombination.ToString())} dialTicks={Ask(() => safe.m_NumTicksOnDial.ToString())} tumblerIndex={Ask(() => safe.m_CurrentTumblerIndex.ToString())}");
+                ModLogger.Info($"[DIAG]      SafeCracking '{safe.gameObject.name}' componentEnabled={ReadOrReportFailure(() => safe.enabled.ToString())} active={ReadOrReportFailure(() => safe.gameObject.activeInHierarchy.ToString())} cracked={ReadOrReportFailure(() => safe.m_Cracked.ToString())} open={ReadOrReportFailure(() => safe.IsOpen().ToString())} difficulty={ReadOrReportFailure(() => safe.m_Difficulty.ToString())} tumblerCount={ReadOrReportFailure(() => safe.m_NumTumblers.ToString())} tumblers={ReadOrReportFailure(() => (safe.m_Tumblers == null ? "NULL" : safe.m_Tumblers.Length.ToString()))} dial={ReadOrReportFailure(() => (safe.m_DialObject == null ? "NULL" : "set"))} openClose={ReadOrReportFailure(() => (safe.m_OpenClose == null ? "NULL" : "set"))} panelRef={ReadOrReportFailure(() => (safe.m_SafeCracking == null ? "NULL" : "set"))} combination={ReadOrReportFailure(() => (safe.m_Combination == null ? "NULL" : safe.m_Combination.Length.ToString()))} rollsCombination={ReadOrReportFailure(() => safe.m_RollCombination.ToString())} dialTicks={ReadOrReportFailure(() => safe.m_NumTicksOnDial.ToString())} tumblerIndex={ReadOrReportFailure(() => safe.m_CurrentTumblerIndex.ToString())}");
             }
 
             // ── The interactions themselves ───────────────────────────────
@@ -462,14 +462,14 @@ namespace SeamlessInteriors
                     var containerInteraction = it.TryCast<Il2Cpp.ContainerInteraction>();
                     if (containerInteraction != null)
                     {
-                        computed = Ask(() => containerInteraction.GetHoverText());
-                        actionText = Ask(() => containerInteraction.GetInteractiveActionText());
-                        ownEnabled = Ask(() => containerInteraction.IsEnabled.ToString());
-                        ownCan = Ask(() => containerInteraction.CanInteract.ToString());
-                        ownActive = Ask(() => containerInteraction.IsActive.ToString());
+                        computed = ReadOrReportFailure(() => containerInteraction.GetHoverText());
+                        actionText = ReadOrReportFailure(() => containerInteraction.GetInteractiveActionText());
+                        ownEnabled = ReadOrReportFailure(() => containerInteraction.IsEnabled.ToString());
+                        ownCan = ReadOrReportFailure(() => containerInteraction.CanInteract.ToString());
+                        ownActive = ReadOrReportFailure(() => containerInteraction.IsActive.ToString());
                     }
 
-                    ModLogger.Info($"[DIAG]      {typeName} '{Ask(() => it.gameObject.name)}' componentEnabled={Ask(() => it.enabled.ToString())} [base] IsEnabled={Ask(() => it.IsEnabled.ToString())} CanInteract={Ask(() => it.CanInteract.ToString())} | [own] IsEnabled={ownEnabled} CanInteract={ownCan} IsActive={ownActive} | text='{Ask(() => it.HoverText)}' computedText='{computed}' actionText='{actionText}'");
+                    ModLogger.Info($"[DIAG]      {typeName} '{ReadOrReportFailure(() => it.gameObject.name)}' componentEnabled={ReadOrReportFailure(() => it.enabled.ToString())} [base] IsEnabled={ReadOrReportFailure(() => it.IsEnabled.ToString())} CanInteract={ReadOrReportFailure(() => it.CanInteract.ToString())} | [own] IsEnabled={ownEnabled} CanInteract={ownCan} IsActive={ownActive} | text='{ReadOrReportFailure(() => it.HoverText)}' computedText='{computed}' actionText='{actionText}'");
                 }
             }
             catch (System.Exception exception)
@@ -535,7 +535,7 @@ namespace SeamlessInteriors
 
                     string colliderTypeName = "?";
                     try { colliderTypeName = collider.GetIl2CppType().Name; } catch { }
-                    parts.Add($"{colliderTypeName}(enabled={Ask(() => collider.enabled.ToString())},trigger={Ask(() => collider.isTrigger.ToString())})");
+                    parts.Add($"{colliderTypeName}(enabled={ReadOrReportFailure(() => collider.enabled.ToString())},trigger={ReadOrReportFailure(() => collider.isTrigger.ToString())})");
                 }
 
                 ModLogger.Info($"[DIAG]      colliders: {string.Join(", ", parts.ToArray())}");
@@ -600,7 +600,7 @@ namespace SeamlessInteriors
 
             try
             {
-                string mode = Ask(() => Il2Cpp.ExperienceModeManager.GetCurrentExperienceModeType().ToString());
+                string mode = ReadOrReportFailure(() => Il2Cpp.ExperienceModeManager.GetCurrentExperienceModeType().ToString());
 
                 var gate = gameObject.GetComponent<Il2Cpp.DisableObjectForXPMode>();
                 if (gate == null)
@@ -623,7 +623,7 @@ namespace SeamlessInteriors
                 }
                 catch { }
 
-                ModLogger.Info($"[DIAG]      XP mode={mode} | DisableObjectForXPMode componentEnabled={Ask(() => gate.enabled.ToString())} shouldDisableForThisMode={Ask(() => gate.ShouldDisableForCurrentMode().ToString())} modesToDisable={modes} storySeparate={Ask(() => gate.m_HandleStoryModesSeparately.ToString())}");
+                ModLogger.Info($"[DIAG]      XP mode={mode} | DisableObjectForXPMode componentEnabled={ReadOrReportFailure(() => gate.enabled.ToString())} shouldDisableForThisMode={ReadOrReportFailure(() => gate.ShouldDisableForCurrentMode().ToString())} modesToDisable={modes} storySeparate={ReadOrReportFailure(() => gate.m_HandleStoryModesSeparately.ToString())}");
             }
             catch (System.Exception exception)
             {
@@ -632,7 +632,7 @@ namespace SeamlessInteriors
         }
 
         // A value that will not be read is still worth a word in the report.
-        private static string Ask(System.Func<string> read)
+        private static string ReadOrReportFailure(System.Func<string> read)
         {
             try
             {
@@ -642,7 +642,7 @@ namespace SeamlessInteriors
             catch (System.Exception exception) { return "ERROR(" + exception.GetType().Name + ")"; }
         }
 
-        private static string Safe(string text)
+        private static string TextOrNone(string text)
         {
             return string.IsNullOrEmpty(text) ? "(none)" : text;
         }

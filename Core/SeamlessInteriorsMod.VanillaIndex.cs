@@ -17,7 +17,7 @@ namespace SeamlessInteriors
         public string ExportKey;   // the key this save's export wrote it under
         public Matrix4x4 WorldToLocal = Matrix4x4.identity;
         public Quaternion InverseRotation = Quaternion.identity;
-        public Vector3 BoundsMin, BoundsMax;
+        public Vector3 BoundsMinimum, BoundsMaximum;
         public bool HasTransform;
         public readonly HashSet<string> SceneIds = new HashSet<string>();
         public readonly List<ContainerFact> Containers = new List<ContainerFact>();
@@ -89,8 +89,8 @@ namespace SeamlessInteriors
 
         public bool ContainsLocal(Vector3 point, float margin)
         {
-            return point.x >= BoundsMin.x - margin && point.y >= BoundsMin.y - margin && point.z >= BoundsMin.z - margin
-                && point.x <= BoundsMax.x + margin && point.y <= BoundsMax.y + margin && point.z <= BoundsMax.z + margin;
+            return point.x >= BoundsMinimum.x - margin && point.y >= BoundsMinimum.y - margin && point.z >= BoundsMinimum.z - margin
+                && point.x <= BoundsMaximum.x + margin && point.y <= BoundsMaximum.y + margin && point.z <= BoundsMaximum.z + margin;
         }
     }
 
@@ -172,8 +172,8 @@ namespace SeamlessInteriors
                 {
                     if (meshRenderer == null) continue;
                     Vector3 localPosition = root.InverseTransformPoint(meshRenderer.transform.position);
-                    if (!any) { vanillaRoomFacts.BoundsMin = vanillaRoomFacts.BoundsMax = localPosition; any = true; }
-                    else { vanillaRoomFacts.BoundsMin = Vector3.Min(vanillaRoomFacts.BoundsMin, localPosition); vanillaRoomFacts.BoundsMax = Vector3.Max(vanillaRoomFacts.BoundsMax, localPosition); }
+                    if (!any) { vanillaRoomFacts.BoundsMinimum = vanillaRoomFacts.BoundsMaximum = localPosition; any = true; }
+                    else { vanillaRoomFacts.BoundsMinimum = Vector3.Min(vanillaRoomFacts.BoundsMinimum, localPosition); vanillaRoomFacts.BoundsMaximum = Vector3.Max(vanillaRoomFacts.BoundsMaximum, localPosition); }
                 }
             }
             catch (System.Exception exception)
@@ -278,7 +278,7 @@ namespace SeamlessInteriors
 
         private static string GetLocalFactsPath(string id)
         {
-            return Path.Combine(Path.Combine(ModPaths.DataDir(), "VanillaIndex"), id + ".txt");
+            return Path.Combine(Path.Combine(ModPaths.DataDirectory(), "VanillaIndex"), id + ".txt");
         }
 
         private static Dictionary<string, VanillaRoomFacts> s_ShippedFacts;
@@ -436,16 +436,16 @@ namespace SeamlessInteriors
             var builder = new StringBuilder();
             builder.Append("B|").Append(vanillaRoomFacts.Id).Append('|').Append(vanillaRoomFacts.Scene).Append('|').Append(vanillaRoomFacts.Region).Append('|').Append(vanillaRoomFacts.Key).Append('\n');
             builder.Append("M");
-            for (int index = 0; index < 16; index++) builder.Append(index == 0 ? "|" : " ").Append(Fl(vanillaRoomFacts.WorldToLocal[index]));
+            for (int index = 0; index < 16; index++) builder.Append(index == 0 ? "|" : " ").Append(FormatFloatText(vanillaRoomFacts.WorldToLocal[index]));
             builder.Append('\n');
-            builder.Append("Q|").Append(Q(vanillaRoomFacts.InverseRotation)).Append('\n');
-            builder.Append("X|").Append(V(vanillaRoomFacts.BoundsMin)).Append('|').Append(V(vanillaRoomFacts.BoundsMax)).Append('\n');
+            builder.Append("Q|").Append(FormatQuaternionText(vanillaRoomFacts.InverseRotation)).Append('\n');
+            builder.Append("X|").Append(FormatVectorText(vanillaRoomFacts.BoundsMinimum)).Append('|').Append(FormatVectorText(vanillaRoomFacts.BoundsMaximum)).Append('\n');
             var ids = new List<string>(vanillaRoomFacts.SceneIds);
             ids.Sort(System.StringComparer.Ordinal);
             foreach (string id in ids) builder.Append("I|").Append(id).Append('\n');
             foreach (var containerFact in vanillaRoomFacts.Containers)
-                builder.Append("C|").Append(containerFact.Guid).Append('|').Append(containerFact.Name).Append('|').Append(V(containerFact.Position)).Append('|').Append(Q(containerFact.Rotation))
-                  .Append('|').Append(containerFact.PlaceableGuid ?? "").Append('|').Append(V(containerFact.RelativePosition)).Append('|').Append(Q(containerFact.RelativeRotation)).Append('\n');
+                builder.Append("C|").Append(containerFact.Guid).Append('|').Append(containerFact.Name).Append('|').Append(FormatVectorText(containerFact.Position)).Append('|').Append(FormatQuaternionText(containerFact.Rotation))
+                  .Append('|').Append(containerFact.PlaceableGuid ?? "").Append('|').Append(FormatVectorText(containerFact.RelativePosition)).Append('|').Append(FormatQuaternionText(containerFact.RelativeRotation)).Append('\n');
             var guids = new List<string>(vanillaRoomFacts.Placeables.Keys);
             guids.Sort(System.StringComparer.Ordinal);
             foreach (string placeableGuid in guids)
@@ -454,10 +454,10 @@ namespace SeamlessInteriors
                 builder.Append("P|").Append(placeableFact.Guid).Append('|').Append(placeableFact.Name ?? "").Append('|').Append(placeableFact.Addressable ?? "").Append('\n');
             }
             foreach (var fire in vanillaRoomFacts.Fires)
-                builder.Append("F|").Append(fire.Guid).Append('|').Append(V(fire.StovePosition)).Append('|').Append(V(fire.FirePosition)).Append('|').Append(Q(fire.FireRotation)).Append('\n');
+                builder.Append("F|").Append(fire.Guid).Append('|').Append(FormatVectorText(fire.StovePosition)).Append('|').Append(FormatVectorText(fire.FirePosition)).Append('|').Append(FormatQuaternionText(fire.FireRotation)).Append('\n');
             foreach (var doorFact in vanillaRoomFacts.Doors)
                 builder.Append("D|").Append(doorFact.Guid).Append('|').Append(doorFact.Instanced ? "1" : "0").Append('|').Append(doorFact.VariantPdid ?? "").Append('|').Append(doorFact.VariantName ?? "")
-                  .Append('|').Append(doorFact.HasPosition ? V(doorFact.Position) : "").Append('\n');
+                  .Append('|').Append(doorFact.HasPosition ? FormatVectorText(doorFact.Position) : "").Append('\n');
             return builder.ToString();
         }
 
@@ -482,24 +482,24 @@ namespace SeamlessInteriors
                             {
                                 string[] numbers = fields[1].Split(' ');
                                 var matrix = new Matrix4x4();
-                                for (int innerIndex = 0; innerIndex < 16; innerIndex++) matrix[innerIndex] = PF(numbers[innerIndex]);
+                                for (int innerIndex = 0; innerIndex < 16; innerIndex++) matrix[innerIndex] = ParseFloat(numbers[innerIndex]);
                                 vanillaRoomFacts.WorldToLocal = matrix;
                                 vanillaRoomFacts.HasTransform = true;
                                 break;
                             }
-                        case 'Q': vanillaRoomFacts.InverseRotation = PQ(fields[1]); break;
-                        case 'X': vanillaRoomFacts.BoundsMin = PV(fields[1]); vanillaRoomFacts.BoundsMax = PV(fields[2]); break;
+                        case 'Q': vanillaRoomFacts.InverseRotation = ParseQuaternion(fields[1]); break;
+                        case 'X': vanillaRoomFacts.BoundsMinimum = ParseVector(fields[1]); vanillaRoomFacts.BoundsMaximum = ParseVector(fields[2]); break;
                         case 'I': vanillaRoomFacts.SceneIds.Add(fields[1]); break;
                         case 'C':
                             vanillaRoomFacts.Containers.Add(new VanillaRoomFacts.ContainerFact
                             {
-                                Guid = fields[1], Name = fields[2], Position = PV(fields[3]), Rotation = PQ(fields[4]),
-                                PlaceableGuid = fields[5].Length > 0 ? fields[5] : null, RelativePosition = PV(fields[6]), RelativeRotation = PQ(fields[7])
+                                Guid = fields[1], Name = fields[2], Position = ParseVector(fields[3]), Rotation = ParseQuaternion(fields[4]),
+                                PlaceableGuid = fields[5].Length > 0 ? fields[5] : null, RelativePosition = ParseVector(fields[6]), RelativeRotation = ParseQuaternion(fields[7])
                             });
                             break;
                         case 'P': vanillaRoomFacts.Placeables[fields[1]] = new VanillaRoomFacts.PlaceableFact { Guid = fields[1], Name = fields[2], Addressable = fields[3] }; break;
                         case 'F':
-                            vanillaRoomFacts.Fires.Add(new VanillaRoomFacts.FireFact { Guid = fields[1], StovePosition = PV(fields[2]), FirePosition = PV(fields[3]), FireRotation = PQ(fields[4]) });
+                            vanillaRoomFacts.Fires.Add(new VanillaRoomFacts.FireFact { Guid = fields[1], StovePosition = ParseVector(fields[2]), FirePosition = ParseVector(fields[3]), FireRotation = ParseQuaternion(fields[4]) });
                             break;
                         case 'D':
                             {
@@ -508,7 +508,7 @@ namespace SeamlessInteriors
                                     Guid = fields[1], Instanced = fields[2] == "1",
                                     VariantPdid = fields[3].Length > 0 ? fields[3] : null, VariantName = fields[4].Length > 0 ? fields[4] : null
                                 };
-                                if (fields.Length > 5 && fields[5].Length > 0) { door.Position = PV(fields[5]); door.HasPosition = true; }
+                                if (fields.Length > 5 && fields[5].Length > 0) { door.Position = ParseVector(fields[5]); door.HasPosition = true; }
                                 vanillaRoomFacts.Doors.Add(door);
                                 break;
                             }
@@ -519,21 +519,21 @@ namespace SeamlessInteriors
             return result;
         }
 
-        private static string Fl(float inputValue) { return inputValue.ToString("R", CultureInfo.InvariantCulture); }
-        private static string V(Vector3 vector) { return Fl(vector.x) + " " + Fl(vector.y) + " " + Fl(vector.z); }
-        private static string Q(Quaternion rotation) { return Fl(rotation.x) + " " + Fl(rotation.y) + " " + Fl(rotation.z) + " " + Fl(rotation.w); }
-        private static float PF(string text) { return float.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture); }
+        private static string FormatFloatText(float inputValue) { return inputValue.ToString("R", CultureInfo.InvariantCulture); }
+        private static string FormatVectorText(Vector3 vector) { return FormatFloatText(vector.x) + " " + FormatFloatText(vector.y) + " " + FormatFloatText(vector.z); }
+        private static string FormatQuaternionText(Quaternion rotation) { return FormatFloatText(rotation.x) + " " + FormatFloatText(rotation.y) + " " + FormatFloatText(rotation.z) + " " + FormatFloatText(rotation.w); }
+        private static float ParseFloat(string text) { return float.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture); }
 
-        private static Vector3 PV(string text)
+        private static Vector3 ParseVector(string text)
         {
             string[] numbers = text.Split(' ');
-            return new Vector3(PF(numbers[0]), PF(numbers[1]), PF(numbers[2]));
+            return new Vector3(ParseFloat(numbers[0]), ParseFloat(numbers[1]), ParseFloat(numbers[2]));
         }
 
-        private static Quaternion PQ(string text)
+        private static Quaternion ParseQuaternion(string text)
         {
             string[] numbers = text.Split(' ');
-            return new Quaternion(PF(numbers[0]), PF(numbers[1]), PF(numbers[2]), PF(numbers[3]));
+            return new Quaternion(ParseFloat(numbers[0]), ParseFloat(numbers[1]), ParseFloat(numbers[2]), ParseFloat(numbers[3]));
         }
     }
 }

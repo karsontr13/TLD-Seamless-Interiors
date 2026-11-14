@@ -57,7 +57,7 @@ namespace SeamlessInteriors
 
         private static string GetExportFilePath(string saveName, string id, string suffix)
         {
-            return Path.Combine(ModPaths.DataDir(), saveName + "_" + id + suffix);
+            return Path.Combine(ModPaths.DataDirectory(), saveName + "_" + id + suffix);
         }
 
         // SaveSceneData postfix (last), after the mod's own files and SC+'s records were written for this save.
@@ -340,47 +340,47 @@ namespace SeamlessInteriors
 
             var builder = new StringBuilder(4096);
             builder.Append("{\"m_Version\":").Append(version);
-            Str(builder, "m_ContainerManagerSerialized", containers);
-            Str(builder, "m_GearManagerSerialized", gear);
-            Str(builder, "m_GearSpawnInOldSavesGUIDs", BuildSpawnedInOldSavesList(facts));
-            Str(builder, "m_FireManagerSerialized", fires);
-            Str(builder, "m_BreakDownObjectsSerialized", breakDowns);
-            if (harvestables != null) Str(builder, "m_HarvestablesSerialized", harvestables);
-            if (openClosers != null) Str(builder, "m_OpenClosersSerialized", openClosers);
+            AppendTextField(builder, "m_ContainerManagerSerialized", containers);
+            AppendTextField(builder, "m_GearManagerSerialized", gear);
+            AppendTextField(builder, "m_GearSpawnInOldSavesGUIDs", BuildSpawnedInOldSavesList(facts));
+            AppendTextField(builder, "m_FireManagerSerialized", fires);
+            AppendTextField(builder, "m_BreakDownObjectsSerialized", breakDowns);
+            if (harvestables != null) AppendTextField(builder, "m_HarvestablesSerialized", harvestables);
+            if (openClosers != null) AppendTextField(builder, "m_OpenClosersSerialized", openClosers);
 
             // Everything else as the game writes it for a room it has nothing to say about.
-            Str(builder, "m_ArrowManagerSerialized", "{\"m_SerializedItems\":[]}");
-            Str(builder, "m_FlareGunRoundManagerSerialized", "{\"m_SerializedItems\":[]}");
-            Str(builder, "m_MusicTriggersSerialized", "{\"strings\":[]}");
-            Str(builder, "m_LoadSceneTriggersSerialized", "{\"strings\":[]}");
-            Str(builder, "m_RandomSpawnObjectManagerSerialized", "{\"m_SaveDataList\":[]}");
-            Str(builder, "m_WaterSourceManagerSerialized", "{\"m_SerializedWaterSources\":[]}");
-            Str(builder, "m_BodyHarvestManagerSerialized", "{\"m_SerializedBodyHarvests\":[]}");
-            Str(builder, "m_DynamicDecalsManagerSerialized", "{\"m_SerializedDecalProjectors\":[]}");
-            Str(builder, "m_FootstepsSerialized", "{\"m_Trails\":[]}");
-            Str(builder, "m_SnowShelterManagerSerialized", "{\"m_SerializedSnowShelters\":[]}");
-            Str(builder, "m_RockCacheSerialized", "{\"m_SerializedRockCacheList\":[]}");
-            Str(builder, "m_BaseAiManagerSerialized", "{\"m_SerializedBaseAI\":[]}");
-            Str(builder, "m_ActiveSwitchesSerialized", "[]");
-            Str(builder, "m_TLDBehaviourTreeManagerSerialized", "{\"m_TLDBehaviourTreeOwnerProxyList\":[]}");
-            Str(builder, "m_AuroraFieldsSerialized", "{\"m_SerializedFields\":[]}");
-            Str(builder, "m_QuarteringSiteCarrionSerialized", "{\"m_ProxyDataList\":[]}");
-            Str(builder, "m_MapDetailManagerSerialized", "{\"m_MapDetailUnlockedStates\":{},\"m_NewMapDetailStates\":{}}");
-            Str(builder, "m_DialogueModeRigFPSerialized", "[]");
-            Str(builder, "m_ScriptLightSerialized", "[]");
-            Str(builder, "m_PersistentControllerStateSerialized", "[]");
-            Str(builder, "m_PackManagerSerialized", "{\"m_SerializedDataProxyList\":[],\"m_RemoveOnLoadGuids\":[],\"m_SerializedTime\":" + F(hours) + "}");
-            Str(builder, "m_AuroraElectrolizerControllerSerialized", "[]");
-            Str(builder, "m_PrefabSpawnSerialized", "");
-            Str(builder, "m_SpawnWildlife_TriggerSerialized", "[]");
-            Str(builder, "m_NPCSerialized", "[]");
-            Str(builder, "m_BedSerialized", "{\"strings\":[]}");
-            Str(builder, "m_SteamPipeValveSerialized", "{\"m_SerializedSteamPipeValves\":[],\"m_SerializedSteamPipeValveSockets\":[]}");
-            Str(builder, "m_SteamPipeSerialized", "{\"m_SerializedSteamPipes\":[]}");
-            Str(builder, "m_ElevatorSerialized", "{\"strings\":[]}");
-            Str(builder, "m_SpawnGearVariantsSerialized", "[]");
-            Str(builder, "m_CustomSpawnedItemManagerSerialized", "[]");
-            Str(builder, "m_BeachcombingSpawnersSerialized", "[]");
+            AppendTextField(builder, "m_ArrowManagerSerialized", "{\"m_SerializedItems\":[]}");
+            AppendTextField(builder, "m_FlareGunRoundManagerSerialized", "{\"m_SerializedItems\":[]}");
+            AppendTextField(builder, "m_MusicTriggersSerialized", "{\"strings\":[]}");
+            AppendTextField(builder, "m_LoadSceneTriggersSerialized", "{\"strings\":[]}");
+            AppendTextField(builder, "m_RandomSpawnObjectManagerSerialized", "{\"m_SaveDataList\":[]}");
+            AppendTextField(builder, "m_WaterSourceManagerSerialized", "{\"m_SerializedWaterSources\":[]}");
+            AppendTextField(builder, "m_BodyHarvestManagerSerialized", "{\"m_SerializedBodyHarvests\":[]}");
+            AppendTextField(builder, "m_DynamicDecalsManagerSerialized", "{\"m_SerializedDecalProjectors\":[]}");
+            AppendTextField(builder, "m_FootstepsSerialized", "{\"m_Trails\":[]}");
+            AppendTextField(builder, "m_SnowShelterManagerSerialized", "{\"m_SerializedSnowShelters\":[]}");
+            AppendTextField(builder, "m_RockCacheSerialized", "{\"m_SerializedRockCacheList\":[]}");
+            AppendTextField(builder, "m_BaseAiManagerSerialized", "{\"m_SerializedBaseAI\":[]}");
+            AppendTextField(builder, "m_ActiveSwitchesSerialized", "[]");
+            AppendTextField(builder, "m_TLDBehaviourTreeManagerSerialized", "{\"m_TLDBehaviourTreeOwnerProxyList\":[]}");
+            AppendTextField(builder, "m_AuroraFieldsSerialized", "{\"m_SerializedFields\":[]}");
+            AppendTextField(builder, "m_QuarteringSiteCarrionSerialized", "{\"m_ProxyDataList\":[]}");
+            AppendTextField(builder, "m_MapDetailManagerSerialized", "{\"m_MapDetailUnlockedStates\":{},\"m_NewMapDetailStates\":{}}");
+            AppendTextField(builder, "m_DialogueModeRigFPSerialized", "[]");
+            AppendTextField(builder, "m_ScriptLightSerialized", "[]");
+            AppendTextField(builder, "m_PersistentControllerStateSerialized", "[]");
+            AppendTextField(builder, "m_PackManagerSerialized", "{\"m_SerializedDataProxyList\":[],\"m_RemoveOnLoadGuids\":[],\"m_SerializedTime\":" + FormatFloat(hours) + "}");
+            AppendTextField(builder, "m_AuroraElectrolizerControllerSerialized", "[]");
+            AppendTextField(builder, "m_PrefabSpawnSerialized", "");
+            AppendTextField(builder, "m_SpawnWildlife_TriggerSerialized", "[]");
+            AppendTextField(builder, "m_NPCSerialized", "[]");
+            AppendTextField(builder, "m_BedSerialized", "{\"strings\":[]}");
+            AppendTextField(builder, "m_SteamPipeValveSerialized", "{\"m_SerializedSteamPipeValves\":[],\"m_SerializedSteamPipeValveSockets\":[]}");
+            AppendTextField(builder, "m_SteamPipeSerialized", "{\"m_SerializedSteamPipes\":[]}");
+            AppendTextField(builder, "m_ElevatorSerialized", "{\"strings\":[]}");
+            AppendTextField(builder, "m_SpawnGearVariantsSerialized", "[]");
+            AppendTextField(builder, "m_CustomSpawnedItemManagerSerialized", "[]");
+            AppendTextField(builder, "m_BeachcombingSpawnersSerialized", "[]");
 
             builder.Append(",\"m_BrokenDecorationSaveData\":").Append(brokenDecor);
             builder.Append(",\"m_PlacementListSerialized\":").Append(placements);
@@ -449,8 +449,8 @@ namespace SeamlessInteriors
                 foreach (var gearSaveEntry in ParseGearFile(SaveStore.Read(entryName)))
                 {
                     if (gearSaveEntry == null || string.IsNullOrEmpty(gearSaveEntry.name) || string.IsNullOrEmpty(gearSaveEntry.serialized)) continue;
-                    string serializedGear = SetTopVector(gearSaveEntry.serialized, "m_Position", Vec(gearSaveEntry.position));
-                    serializedGear = SetTopVector(serializedGear, "m_Rotation", Quat(gearSaveEntry.rotation));
+                    string serializedGear = SetTopVector(gearSaveEntry.serialized, "m_Position", FormatVector(gearSaveEntry.position));
+                    serializedGear = SetTopVector(serializedGear, "m_Rotation", FormatQuaternion(gearSaveEntry.rotation));
                     items.Add($"{{\"m_PrefabName\":\"{EscapeJson(CleanGearPrefabName(gearSaveEntry.name))}\",\"m_SearializedGear\":\"{EscapeJson(serializedGear)}\"}}");
                 }
             }
@@ -507,12 +507,12 @@ namespace SeamlessInteriors
                             if (spawnRecord.HasPosition && (spawnRecord.Position - rec.position).sqrMagnitude <= squaredRadius) { guid = spawnRecord.Guid; break; }
                     }
 
-                    string data = SetTopVector(rec.data, "m_Position", Vec(rec.position));
+                    string data = SetTopVector(rec.data, "m_Position", FormatVector(rec.position));
                     Quaternion worldRotation;
-                    if (TryReadTopQuat(data, "m_Rotation", out worldRotation)) data = SetTopVector(data, "m_Rotation", Quat(facts.ToLocal(worldRotation)));
+                    if (TryReadTopQuaternion(data, "m_Rotation", out worldRotation)) data = SetTopVector(data, "m_Rotation", FormatQuaternion(facts.ToLocal(worldRotation)));
 
                     var builder = new StringBuilder();
-                    builder.Append("{\"m_Position\":").Append(Vec(rec.position));
+                    builder.Append("{\"m_Position\":").Append(FormatVector(rec.position));
                     builder.Append(",\"m_PrefabName\":\"").Append(EscapeJson(name ?? "")).Append('"');
                     builder.Append(",\"m_SearializedContainer\":\"").Append(EscapeJson(data)).Append('"');
                     if (!string.IsNullOrEmpty(guid)) builder.Append(",\"m_Guid\":\"").Append(EscapeJson(guid)).Append('"');
@@ -565,7 +565,7 @@ namespace SeamlessInteriors
                     Vector3 scale = placeableEntry.scale == Vector3.zero ? Vector3.one : placeableEntry.scale;
                     items.Add($"{{\"m_Guid\":\"{EscapeJson(placeableFact.Guid)}\",\"m_Serialized\":{{\"m_ActiveSelf\":true," +
                               $"\"m_Name\":{JsonString(placeableFact.Name)},\"m_Addressable\":{JsonString(placeableFact.Addressable)}," +
-                              $"\"m_Position\":{Vec(placeableEntry.position)},\"m_Rotation\":{Quat(placeableEntry.rotation)},\"m_Scale\":{Vec(scale)}}}}}");
+                              $"\"m_Position\":{FormatVector(placeableEntry.position)},\"m_Rotation\":{FormatQuaternion(placeableEntry.rotation)},\"m_Scale\":{FormatVector(scale)}}}}}");
                     placed++;
                 }
             }
@@ -597,7 +597,7 @@ namespace SeamlessInteriors
                     // The mod's records were taken from the parked clone, in world space.
                     Vector3 world;
                     if (TryReadTopVector(data, "m_Position", out world))
-                        data = SetTopVector(data, "m_Position", Vec(facts.ToLocal(world)));
+                        data = SetTopVector(data, "m_Position", FormatVector(facts.ToLocal(world)));
 
                     switch (tag)
                     {
@@ -715,9 +715,9 @@ namespace SeamlessInteriors
             {
                 string serializedFire;
                 if (!regionFires.TryGetValue(fire.Guid, out serializedFire)) continue;
-                serializedFire = SetTopVector(serializedFire, "m_Position", Vec(fire.FirePosition));
-                serializedFire = SetTopVector(serializedFire, "m_Rotation", Quat(fire.FireRotation));
-                items.Add("{\"m_Position\":" + Vec(fire.StovePosition) + ",\"m_InWoodStove\":true,\"m_SearializedFire\":" + JsonString(serializedFire) +
+                serializedFire = SetTopVector(serializedFire, "m_Position", FormatVector(fire.FirePosition));
+                serializedFire = SetTopVector(serializedFire, "m_Rotation", FormatQuaternion(fire.FireRotation));
+                items.Add("{\"m_Position\":" + FormatVector(fire.StovePosition) + ",\"m_InWoodStove\":true,\"m_SearializedFire\":" + JsonString(serializedFire) +
                           ",\"m_Guid\":" + JsonString(fire.Guid) + "}");
             }
             count = items.Count;
@@ -725,7 +725,7 @@ namespace SeamlessInteriors
         }
 
         // ─── JSON helpers ───
-        private static void Str(StringBuilder builder, string field, string value)
+        private static void AppendTextField(StringBuilder builder, string field, string value)
         {
             builder.Append(",\"").Append(field).Append("\":").Append(JsonString(value));
         }
@@ -735,19 +735,19 @@ namespace SeamlessInteriors
             return "\"" + EscapeJson(value ?? "") + "\"";
         }
 
-        private static string F(float inputValue)
+        private static string FormatFloat(float inputValue)
         {
             return inputValue.ToString("R", CultureInfo.InvariantCulture);
         }
 
-        private static string Vec(Vector3 vector)
+        private static string FormatVector(Vector3 vector)
         {
-            return "[" + F(vector.x) + "," + F(vector.y) + "," + F(vector.z) + "]";
+            return "[" + FormatFloat(vector.x) + "," + FormatFloat(vector.y) + "," + FormatFloat(vector.z) + "]";
         }
 
-        private static string Quat(Quaternion rotation)
+        private static string FormatQuaternion(Quaternion rotation)
         {
-            return "[" + F(rotation.x) + "," + F(rotation.y) + "," + F(rotation.z) + "," + F(rotation.w) + "]";
+            return "[" + FormatFloat(rotation.x) + "," + FormatFloat(rotation.y) + "," + FormatFloat(rotation.z) + "," + FormatFloat(rotation.w) + "]";
         }
 
         // Index of `"field":` at the object's own level. Nested payloads are escaped
@@ -792,7 +792,7 @@ namespace SeamlessInteriors
             return numbers != null && numbers.Length == 3;
         }
 
-        private static bool TryReadTopQuat(string json, string field, out Quaternion rotation)
+        private static bool TryReadTopQuaternion(string json, string field, out Quaternion rotation)
         {
             var numbers = ReadTopNumbers(json, field);
             rotation = numbers != null && numbers.Length == 4 ? new Quaternion(numbers[0], numbers[1], numbers[2], numbers[3]) : Quaternion.identity;

@@ -21,7 +21,7 @@ namespace SeamlessInteriors
         // Wide and eased: 0.8 to 4 m in a straight line and a 0.4 s stop were heard as abrupt (owner, 2026-10-18).
         private const float OPEN_AIR_SOUND_FULL_WITHIN = 0.5f;   // metres from the glass
         private const float OPEN_AIR_SOUND_GONE_AT = 6f;
-        private const float OPEN_AIR_SOUND_FADE_MS = 1500f;
+        private const float OPEN_AIR_SOUND_FADE_MILLISECONDS = 1500f;
         // The level follows its target with this time constant, so steps and the first start glide.
         private const float OPEN_AIR_SOUND_GLIDE_SECONDS = 0.35f;
 
@@ -130,7 +130,7 @@ namespace SeamlessInteriors
         {
             if (s_OpenAirWindId != 0)
             {
-                AkSoundEngine.StopPlayingID(s_OpenAirWindId, (int)OPEN_AIR_SOUND_FADE_MS, AkCurveInterpolation.AkCurveInterpolation_Linear);
+                AkSoundEngine.StopPlayingID(s_OpenAirWindId, (int)OPEN_AIR_SOUND_FADE_MILLISECONDS, AkCurveInterpolation.AkCurveInterpolation_Linear);
                 s_OpenAirWindId = 0;
             }
         }

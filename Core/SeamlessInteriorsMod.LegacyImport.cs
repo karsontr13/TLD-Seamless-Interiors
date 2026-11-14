@@ -828,7 +828,7 @@ namespace SeamlessInteriors
             if (chosenNames.Count == 0) return 0;
 
             Transform interiorTransform = instance.MasterInterior.transform;
-            float squaredTolerance = RSO_MATCH_RADIUS * RSO_MATCH_RADIUS;
+            float squaredTolerance = RANDOM_SPAWN_OBJECT_MATCH_RADIUS * RANDOM_SPAWN_OBJECT_MATCH_RADIUS;
 
             int spawners = 0, candidates = 0, kept = 0, disabled = 0;
 
@@ -879,7 +879,7 @@ namespace SeamlessInteriors
         // How far a candidate may sit from the position recorded for it and still be the
         // same object. The clone is an exact copy of the scene, so this only absorbs
         // float round-tripping.
-        private const float RSO_MATCH_RADIUS = 0.35f;
+        private const float RANDOM_SPAWN_OBJECT_MATCH_RADIUS = 0.35f;
 
         // Pulls one nested "…Serialized" string out of a SceneSaveGameFormat blob without
         // deserializing the whole thing. The game escapes those payloads, so the value is

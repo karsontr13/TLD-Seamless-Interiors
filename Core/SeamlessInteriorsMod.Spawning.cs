@@ -593,7 +593,7 @@ namespace SeamlessInteriors
 
                 DedupEntry entry;
                 entry.name = CleanGearName(gearItem.gameObject.name);
-                entry.pos = position;
+                entry.Position = position;
 
                 long key = DedupCellKey(position);
                 List<DedupEntry> bucket;
@@ -637,7 +637,7 @@ namespace SeamlessInteriors
         private struct DedupEntry
         {
             public string name;
-            public Vector3 pos;
+            public Vector3 Position;
         }
 
         private static string CleanGearName(string raw)
@@ -677,7 +677,7 @@ namespace SeamlessInteriors
                         for (int deepestIndex = 0; deepestIndex < bucket.Count; deepestIndex++)
                         {
                             if (!string.Equals(bucket[deepestIndex].name, name, System.StringComparison.Ordinal)) continue;
-                            if ((bucket[deepestIndex].pos - position).sqrMagnitude < squaredRadius) return true;
+                            if ((bucket[deepestIndex].Position - position).sqrMagnitude < squaredRadius) return true;
                         }
                     }
 

@@ -31,7 +31,7 @@ namespace SeamlessInteriors
 
         private static MelonPreferences_Entry<bool> s_PrefShowSnowKillers;
         private static readonly List<GameObject> s_KillerDisplayBoxes = new List<GameObject>();
-        private static Material s_KillerMatActive, s_KillerMatIdle, s_KillerMatHeldOut;
+        private static Material s_KillerMaterialActive, s_KillerMaterialIdle, s_KillerMaterialHeldOut;
 
         internal static void TickSnowKillerDisplay()
         {
@@ -51,11 +51,11 @@ namespace SeamlessInteriors
                 // Each checked: a region load unloads assets nothing in the scene uses, and on 2026-09-22 it
                 // destroyed the yellow and red materials while green survived, so boxes in those states
                 // drew Unity's magenta "missing material" color. They are now also kept from unloading.
-                if (s_KillerMatActive == null || s_KillerMatIdle == null || s_KillerMatHeldOut == null)
+                if (s_KillerMaterialActive == null || s_KillerMaterialIdle == null || s_KillerMaterialHeldOut == null)
                 {
-                    s_KillerMatActive = MakeKillerMaterial(KILLER_COLOR_ACTIVE);
-                    s_KillerMatIdle = MakeKillerMaterial(KILLER_COLOR_IDLE);
-                    s_KillerMatHeldOut = MakeKillerMaterial(KILLER_COLOR_HELD_OUT);
+                    s_KillerMaterialActive = MakeKillerMaterial(KILLER_COLOR_ACTIVE);
+                    s_KillerMaterialIdle = MakeKillerMaterial(KILLER_COLOR_IDLE);
+                    s_KillerMaterialHeldOut = MakeKillerMaterial(KILLER_COLOR_HELD_OUT);
                 }
                 Vector3 cameraPosition = main.transform.position;
 
@@ -64,7 +64,7 @@ namespace SeamlessInteriors
                 for (int index = 0; index < killers.Count; index++)
                 {
                     var particleKillerInstance = killers[index];
-                    PlaceKillerBox(ref shown, particleKillerInstance.m_Bounds, particleKillerInstance.ShouldBeActive(cameraPosition) ? s_KillerMatActive : s_KillerMatIdle);
+                    PlaceKillerBox(ref shown, particleKillerInstance.m_Bounds, particleKillerInstance.ShouldBeActive(cameraPosition) ? s_KillerMaterialActive : s_KillerMaterialIdle);
                 }
 
                 // The mod takes a room's killers OUT of the game's list while the player is outside
@@ -74,7 +74,7 @@ namespace SeamlessInteriors
                 {
                     if (instance == null || instance.CustomKillers == null || instance.CustomKillers.Count == 0) continue;
                     if (killers.Contains(instance.CustomKillers[0])) continue;
-                    foreach (var particleKiller in instance.CustomKillers) PlaceKillerBox(ref shown, particleKiller.m_Bounds, s_KillerMatHeldOut);
+                    foreach (var particleKiller in instance.CustomKillers) PlaceKillerBox(ref shown, particleKiller.m_Bounds, s_KillerMaterialHeldOut);
                 }
                 HideKillerBoxesFrom(shown);
             }

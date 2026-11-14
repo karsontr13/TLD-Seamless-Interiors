@@ -156,7 +156,7 @@ namespace SeamlessInteriors
 
         // Longer than this between two looks is a load or another save, not time that passed in
         // this weather. Sleeping and passing time are seen an hour or so at a time.
-        private const float WINDOW_FROST_WEATHER_MAX_STEP_HOURS = 6f;
+        private const float WINDOW_FROST_WEATHER_MAXIMUM_STEP_HOURS = 6f;
 
         private static string GetWindowFrostBonusEntryName()
         {
@@ -238,10 +238,10 @@ namespace SeamlessInteriors
 
                 // The hours since the last look are counted at the rate that held over them.
                 float passed = now - last;
-                if (last >= 0f && passed > 0f && passed <= WINDOW_FROST_WEATHER_MAX_STEP_HOURS && s_WindowFrostWeatherRate > 1f)
+                if (last >= 0f && passed > 0f && passed <= WINDOW_FROST_WEATHER_MAXIMUM_STEP_HOURS && s_WindowFrostWeatherRate > 1f)
                     s_WindowFrostBonusHours += passed * (s_WindowFrostWeatherRate - 1f);
                 // Snow on the windows, counted the same way at the weight that held over those hours.
-                if (last >= 0f && passed > 0f && passed <= WINDOW_FROST_WEATHER_MAX_STEP_HOURS && s_WindowSnowWeight > 0f)
+                if (last >= 0f && passed > 0f && passed <= WINDOW_FROST_WEATHER_MAXIMUM_STEP_HOURS && s_WindowSnowWeight > 0f)
                     s_WindowSnowHours += passed * s_WindowSnowWeight;
                 s_WindowSnowWeight = WindowSnowWeightOf(stage);
 
@@ -421,7 +421,7 @@ namespace SeamlessInteriors
             if (!ReferenceEquals(fires.Room, instance.MasterInterior) || real >= fires.NextScan)
             {
                 fires.Room = instance.MasterInterior;
-                fires.NextScan = real + EXTERIOR_FX_FIRE_RESCAN_INTERVAL;
+                fires.NextScan = real + EXTERIOR_EFFECTS_FIRE_RESCAN_INTERVAL;
                 fires.Fires.Clear();
                 foreach (var fire in instance.MasterInterior.GetComponentsInChildren<Il2Cpp.Fire>(true))
                     if (fire != null) fires.Fires.Add(fire);

@@ -408,7 +408,7 @@ namespace SeamlessInteriors
             Vector3 middle = any ? shellTransform.InverseTransformPoint(whole.center) : Vector3.zero;
 
             BuildingWindowOverride byHand;
-            float splitWithin = TryGetBuildingWindowOverride(shellName, out byHand) && !float.IsNaN(byHand.GlassSlotJoinWithinCm)
+            float splitWithin = TryGetBuildingWindowOverride(shellName, out byHand) && !float.IsNaN(byHand.GlassSlotJoinWithinCentimeters)
                 ? GlassSlotJoinWithin(byHand) : -1f;
 
             var spots = new List<WindowSpot>();

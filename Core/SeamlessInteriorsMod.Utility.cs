@@ -329,11 +329,11 @@ namespace SeamlessInteriors
         }
 
         // The turned rectangles of a config: the single TerrainHoleYaw hole plus TerrainHoles.
-        private static System.Collections.Generic.List<TerrainHoleRect> TurnedHoleRects(InteriorConfig config)
+        private static System.Collections.Generic.List<TerrainHoleRectangle> TurnedHoleRectangles(InteriorConfig config)
         {
-            var list = new System.Collections.Generic.List<TerrainHoleRect>();
+            var list = new System.Collections.Generic.List<TerrainHoleRectangle>();
             if (config.TerrainHoleSize != Vector3.zero && config.TerrainHoleYaw.HasValue)
-                list.Add(new TerrainHoleRect(config.TerrainHoleOffset, config.TerrainHoleSize, config.TerrainHoleYaw.Value));
+                list.Add(new TerrainHoleRectangle(config.TerrainHoleOffset, config.TerrainHoleSize, config.TerrainHoleYaw.Value));
             if (config.TerrainHoles != null) list.AddRange(config.TerrainHoles);
             return list;
         }
@@ -497,7 +497,7 @@ namespace SeamlessInteriors
                 if (instance.MasterInterior != null)
                      customHoleTransform = instance.MasterInterior.transform.Find("TerrainHoleBox");
 
-                var rectangles = TurnedHoleRects(instance.Config);
+                var rectangles = TurnedHoleRectangles(instance.Config);
                 if (rectangles.Count > 0)
                 {
                     // The heightmap block read back has to cover every turned rectangle.
@@ -585,7 +585,7 @@ namespace SeamlessInteriors
                     // Sink by 10m rather than a very deep -30f.
                     float targetNormalizedY = Mathf.Clamp01(((terrain.transform.position.y - 10f) - terrain.transform.position.y) / terrainData.size.y);
 
-                    var rectangles = TurnedHoleRects(instance.Config);
+                    var rectangles = TurnedHoleRectangles(instance.Config);
                     if (rectangles.Count > 0)
                     {
                         // Turned rectangles, each sunk just below its floor: only the samples under the building.

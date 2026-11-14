@@ -6,13 +6,13 @@ namespace SeamlessInteriors
 {
     // Link definition for nested scene transitions (e.g. FarmHouse -> Basement):
     // doors that lead from one interior scene into another.
-    public class TerrainHoleRect
+    public class TerrainHoleRectangle
     {
         public Vector3 Offset;   // world centre; y = height the terrain is sunk to
         public Vector3 Size;     // x/z footprint in the rectangle's own axes
         public float Yaw;
 
-        public TerrainHoleRect(Vector3 offset, Vector3 size, float yaw) { Offset = offset; Size = size; Yaw = yaw; }
+        public TerrainHoleRectangle(Vector3 offset, Vector3 size, float yaw) { Offset = offset; Size = size; Yaw = yaw; }
     }
 
     public class SubInteriorLink
@@ -117,7 +117,7 @@ namespace SeamlessInteriors
         public float? TerrainHoleYaw = null;
         // More turned rectangles for a building spread over several parts (world centre, size, yaw);
         // each is sunk to its own Offset.y.
-        public List<TerrainHoleRect> TerrainHoles = null;
+        public List<TerrainHoleRectangle> TerrainHoles = null;
 
         // Nested scene transitions (e.g. the basement door inside FarmHouse).
         public List<SubInteriorLink> SubInteriorLinks = new List<SubInteriorLink>();
@@ -408,7 +408,7 @@ namespace SeamlessInteriors
         // The chimneys and window glass on this building's shell, and which fire smokes through
         // which chimney. Built for one shell and rebuilt whenever ExteriorShell is replaced;
         // see SeamlessInteriorsMod.ExteriorFireEffects.cs.
-        public ExteriorFireFx ExteriorFx = null;
+        public ExteriorFireEffect ExteriorEffects = null;
 
         // Has the safehouse "clear junk" (R) action been used on this building?
         // The game's own flag is per scene and cannot cover clone scenes;

@@ -60,7 +60,7 @@ namespace SeamlessInteriors
 
         private class ViewMotion
         {
-            public Camera Cam;
+            public Camera Camera;
             public CommandBuffer Buffer;
             public RenderTexture Earlier, Now;      // Earlier ends up holding half of (earlier minus now)
             public Material Show, Minus;
@@ -107,11 +107,11 @@ namespace SeamlessInteriors
         {
             int id = camera.GetInstanceID();
             ViewMotion viewMotion;
-            if (s_ViewMotions.TryGetValue(id, out viewMotion) && viewMotion.Cam != null) return viewMotion;
+            if (s_ViewMotions.TryGetValue(id, out viewMotion) && viewMotion.Camera != null) return viewMotion;
             if (s_ViewMotionSprite == null) s_ViewMotionSprite = Shader.Find("Sprites/Default");
             if (s_ViewMotionSprite == null) throw new System.Exception("the shader Sprites/Default is not in the game");
             viewMotion = new ViewMotion();
-            viewMotion.Cam = camera;
+            viewMotion.Camera = camera;
             viewMotion.Buffer = new CommandBuffer();
             viewMotion.Buffer.name = "SI_ViewMotion";
             viewMotion.Show = new Material(s_ViewMotionSprite);
@@ -276,7 +276,7 @@ namespace SeamlessInteriors
                 foreach (var pair in s_ViewMotions)
                 {
                     var viewMotion = pair.Value;
-                    if (viewMotion.Cam == null) { s_ViewMotionGone.Add(pair.Key); continue; }
+                    if (viewMotion.Camera == null) { s_ViewMotionGone.Add(pair.Key); continue; }
                     if (!viewMotion.Ready || viewMotion.Frame != frame || viewMotion.SheetFrame != frame || viewMotion.LensX == 0f || viewMotion.LensY == 0f) continue;
                     viewMotion.Show.color = new Color(2f * drawn.m00 / viewMotion.LensX, 2f * drawn.m11 / viewMotion.LensY, 1f, 1f);
                     for (int innerIndex = 0; innerIndex < viewMotion.Sheets.Count; innerIndex++)
@@ -308,7 +308,7 @@ namespace SeamlessInteriors
             ViewMotion viewMotion;
             if (!s_ViewMotions.TryGetValue(id, out viewMotion)) return;
             s_ViewMotions.Remove(id);
-            try { if (viewMotion.Cam != null && viewMotion.Buffer != null) viewMotion.Cam.RemoveCommandBuffer(CameraEvent.BeforeImageEffects, viewMotion.Buffer); } catch { }
+            try { if (viewMotion.Camera != null && viewMotion.Buffer != null) viewMotion.Camera.RemoveCommandBuffer(CameraEvent.BeforeImageEffects, viewMotion.Buffer); } catch { }
             if (viewMotion.Earlier != null) { viewMotion.Earlier.Release(); Object.Destroy(viewMotion.Earlier); }
             if (viewMotion.Now != null) { viewMotion.Now.Release(); Object.Destroy(viewMotion.Now); }
             if (viewMotion.Show != null) Object.Destroy(viewMotion.Show);

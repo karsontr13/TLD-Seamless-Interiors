@@ -37,12 +37,12 @@ namespace SeamlessInteriors
             double measureMilliseconds = 0, frostMilliseconds = 0, bankMilliseconds = 0; long stageStartTimestamp;
             for (int apertureIndex = 0; apertureIndex < s_OutsideInApertures.Count; apertureIndex++)
             {
-                s_OI.Covers.Add(null);
+                s_OutsideIn.Covers.Add(null);
                 var pane = s_OutsideInApertures[apertureIndex];
                 // Pretend panes keep theirs (FarmHouse's half windows were bare, 2026-10-14); the lighthouse
                 // lantern's panes are unpaired since their eye must land in the room.
                 if (!pane.Paired || IsLeftAloneAt(instance.Config.ExteriorShellPrefabName, apertureIndex)) continue;
-                Vector4 glass = apertureIndex < s_OutsideInGlassRects.Count ? s_OutsideInGlassRects[apertureIndex]
+                Vector4 glass = apertureIndex < s_OutsideInGlassRectangles.Count ? s_OutsideInGlassRectangles[apertureIndex]
                               : new Vector4(-pane.Width * 0.5f, pane.Width * 0.5f, -pane.Height * 0.5f, pane.Height * 0.5f);
                 float width = glass.y - glass.x, height = glass.w - glass.z;
                 if (width < 0.05f || height < 0.05f) continue;
@@ -56,7 +56,7 @@ namespace SeamlessInteriors
                 stageStartTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
                 if (!MakeCoverFrost(layer, "SeamlessInteriors_OutsideFrost_" + apertureIndex, frostCenter, across, pane.Up, pane.Outward,
                                     width, height, WINDOW_VIEW_FADE_RENDER_QUEUE + 10)) continue;
-                frostMilliseconds += CoverMs(stageStartTimestamp); stageStartTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
+                frostMilliseconds += CoverElapsedMilliseconds(stageStartTimestamp); stageStartTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
 
                 string shapeKey = s_OutsideInInstanceId + ":" + apertureIndex + ":" + glass.x.ToString("F3") + "," + glass.y.ToString("F3") + "," + glass.z.ToString("F3") + "," + glass.w.ToString("F3");
                 OutsideCoverShape shape;
@@ -67,7 +67,7 @@ namespace SeamlessInteriors
                         shellRead = true;
                         long modelStartTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
                         TryGetShellWorldMesh(instance, out shellWorld, out shellTriangles);
-                        trace?.Add("model", CoverMs(modelStartTimestamp));
+                        trace?.Add("model", CoverElapsedMilliseconds(modelStartTimestamp));
                     }
                     shape = MeasureOutsideCoverShape(apertureIndex, pane, glass, shellWorld, shellTriangles);
                     s_OutsideCoverShapes[shapeKey] = shape;
@@ -80,13 +80,13 @@ namespace SeamlessInteriors
                 layer.Center = pane.Center + pane.Outward * pane.Toward; layer.Right = across; layer.Up = pane.Up; layer.Outward = pane.Outward;
                 // The quad is the glass's own rectangle here, so the cut is the fraction itself.
                 if (CleansLowerThirdOnly(s_OutsideInInstanceId, apertureIndex)) layer.CleanTop = CLEAN_REACH_FRACTION;
-                var opening = apertureIndex < s_OI.ApertureOpenings.Count ? s_OI.ApertureOpenings[apertureIndex] : default(InteriorWindowOpening);
-                measureMilliseconds += CoverMs(stageStartTimestamp); stageStartTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
+                var opening = apertureIndex < s_OutsideIn.ApertureOpenings.Count ? s_OutsideIn.ApertureOpenings[apertureIndex] : default(InteriorWindowOpening);
+                measureMilliseconds += CoverElapsedMilliseconds(stageStartTimestamp); stageStartTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
                 MakeCoverBank(layer, CoverBankMaterial(opening), "SeamlessInteriors_OutsideSnow_" + apertureIndex);
                 // Built one a frame from TickOutsideCovers: all at once they stalled the dressing.
-                bankMilliseconds += CoverMs(stageStartTimestamp);
+                bankMilliseconds += CoverElapsedMilliseconds(stageStartTimestamp);
                 StartCoverTables(layer, width / height);
-                s_OI.Covers[apertureIndex] = layer;
+                s_OutsideIn.Covers[apertureIndex] = layer;
             }
             if (trace != null)
             {
@@ -175,7 +175,7 @@ namespace SeamlessInteriors
             return s_CoverNearTriangles.ToArray();
         }
 
-        private static double CoverMs(long start) { return (System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000.0 / System.Diagnostics.Stopwatch.Frequency; }
+        private static double CoverElapsedMilliseconds(long start) { return (System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000.0 / System.Diagnostics.Stopwatch.Frequency; }
 
         // The building's own panes: the rectangles of its glass triangles (the frost overlay was cut from
         // them), in the cover's across. The room's panes laid onto the building put the middle bar on the
@@ -241,7 +241,7 @@ namespace SeamlessInteriors
         // Whether this window's frost is drawn by the cover rather than the old overlay.
         private static bool OutsideCoverShown(int aperture)
         {
-            return aperture < s_OI.Covers.Count && s_OI.Covers[aperture] != null && s_OI.Covers[aperture].Shown;
+            return aperture < s_OutsideIn.Covers.Count && s_OutsideIn.Covers[aperture] != null && s_OutsideIn.Covers[aperture].Shown;
         }
 
         // Whether the building's old frost overlay (frost true) or copied drift shows. The bank is made
@@ -252,12 +252,12 @@ namespace SeamlessInteriors
         {
             // Asked every time: asking is what lets a cleaned window frost over again (WindowFrostState.cs).
             bool cleaned = IsWindowCleaned(s_OutsideInInstanceId, aperture);
-            var layer = WindowCoverLayers && aperture < s_OI.Covers.Count ? s_OI.Covers[aperture] : null;
+            var layer = WindowCoverLayers && aperture < s_OutsideIn.Covers.Count ? s_OutsideIn.Covers[aperture] : null;
             if (frost && layer != null && layer.CleanTop < 1f && layer.Shown) return false;
             // Build-up off: the game's frost and drift until cleaned; a cleaned pane shows the clean glass layer.
             if (!WindowCoverBuildUp) return !cleaned || (frost && (layer == null || !layer.Shown || layer.FrostShown != 0f));
             if (layer == null) return !cleaned;
-            if (!frost) return layer.BankGo == null && !cleaned;
+            if (!frost) return layer.BankGameObject == null && !cleaned;
             if (layer.Shown && layer.FrostShown >= 0f) return false;
             float frostCover, snowCover;
             GetWindowCover(s_OutsideInInstanceId, aperture, false, out frostCover, out snowCover);
@@ -268,14 +268,14 @@ namespace SeamlessInteriors
         // second with the frost, the last window's snow came eight seconds after the building was dressed.
         private static void FollowOutsideBank(WindowCoverLayer layer, int aperture)
         {
-            if (layer.BankGo == null) return;
+            if (layer.BankGameObject == null) return;
             float frost, snow;
             GetWindowCover(s_OutsideInInstanceId, aperture, false, out frost, out snow);
             float bankSnow = InsideOutShowSnowSlab ? snow : 0f;
             if (layer.SnowShown < 0f || Mathf.Abs(bankSnow - layer.SnowShown) >= COVER_SNOW_STEP || (bankSnow == 0f) != (layer.SnowShown == 0f))
                 BuildCoverBank(layer, bankSnow);
             bool show = layer.SnowShown > 0f;
-            if (layer.BankGo.activeSelf != show) layer.BankGo.SetActive(show);
+            if (layer.BankGameObject.activeSelf != show) layer.BankGameObject.SetActive(show);
         }
 
         // From UpdateOutsideInDressing, for the building bound now. The frost shows where the old overlay
@@ -288,7 +288,7 @@ namespace SeamlessInteriors
 
         private static void TickOutsideCoversTimed(bool live)
         {
-            var covers = s_OI.Covers;
+            var covers = s_OutsideIn.Covers;
             if (covers.Count == 0) return;
             PumpCoverFills(covers);
 
@@ -297,7 +297,7 @@ namespace SeamlessInteriors
             for (int apertureIndex = 0; apertureIndex < covers.Count && banks < OUTSIDE_BANKS_PER_FRAME; apertureIndex++)
             {
                 var layer = covers[apertureIndex];
-                if (layer == null || layer.BankGo == null || layer.SnowShown >= 0f) continue;
+                if (layer == null || layer.BankGameObject == null || layer.SnowShown >= 0f) continue;
                 FollowOutsideBank(layer, apertureIndex);
                 banks++;
             }
@@ -319,11 +319,11 @@ namespace SeamlessInteriors
             }
 
             float real = Time.realtimeSinceStartup;
-            if (!force && !s_CoverDirty && real < s_OI.CoversNextTick && live == s_OI.CoversLive) return;
+            if (!force && !s_CoverDirty && real < s_OutsideIn.CoversNextTick && live == s_OutsideIn.CoversLive) return;
             // Cleared here too: left set, this ran every frame and restarted a refrosting window's fill each time.
             s_CoverDirty = false;
-            s_OI.CoversNextTick = real + 1f;
-            s_OI.CoversLive = live;
+            s_OutsideIn.CoversNextTick = real + 1f;
+            s_OutsideIn.CoversLive = live;
 
             Color light = CoverSnowLight();
             int fills = 0, firstFills = 0;
@@ -337,33 +337,33 @@ namespace SeamlessInteriors
                 GetWindowCover(s_OutsideInInstanceId, apertureIndex, false, out frost, out snow);
                 // One first fill a frame (eight at once stalled the frame); a change at most two a tick.
                 bool fresh = layer.FrostShown < 0f;
-                if (fresh && firstFills >= 1) { s_OI.CoversNextTick = 0f; continue; }
+                if (fresh && firstFills >= 1) { s_OutsideIn.CoversNextTick = 0f; continue; }
                 if (fresh || (fills < 2 && (Mathf.Abs(frost - layer.FrostShown) >= COVER_FROST_STEP || (frost == 0f) != (layer.FrostShown == 0f))))
                 {
                     FillCoverFrost(layer, frost);
                     if (fresh) firstFills++; else fills++;
                 }
-                if (layer.FrostMat.color != light) layer.FrostMat.color = light;
+                if (layer.FrostMaterial.color != light) layer.FrostMaterial.color = light;
                 // With build-up off the old overlay carries the frost, but only where the building's own glass
                 // sheet has a pane for it. The hangar's sheet covers 1 of its 42 windows, so the other 41 looked
                 // clear from outside while frosted inside (owner, 2026-10-23). Those wear the cover's frost.
                 bool showFrost = live && OutsideInFrostedPane && layer.FrostShown >= 0f
                                  && (WindowCoverBuildUp || layer.FrostShown == 0f || !HasOldOutsideFrost(apertureIndex));
-                if (layer.FrostGo.activeSelf != showFrost) layer.FrostGo.SetActive(showFrost);
+                if (layer.FrostGameObject.activeSelf != showFrost) layer.FrostGameObject.SetActive(showFrost);
             }
         }
 
         // A window cleaned only part way up never uses the old overlay, which is all frost or none.
         private static bool HasOldOutsideFrost(int aperture)
         {
-            if (aperture < s_OI.Covers.Count && s_OI.Covers[aperture] != null && s_OI.Covers[aperture].CleanTop < 1f) return false;
+            if (aperture < s_OutsideIn.Covers.Count && s_OutsideIn.Covers[aperture] != null && s_OutsideIn.Covers[aperture].CleanTop < 1f) return false;
             return aperture < s_OutsideInFrostOverlays.Count && s_OutsideInFrostOverlays[aperture] != null;
         }
 
         private static void DestroyOutsideCovers()
         {
-            foreach (var layer in s_OI.Covers) DestroyCoverLayer(layer);
-            s_OI.Covers.Clear();
+            foreach (var layer in s_OutsideIn.Covers) DestroyCoverLayer(layer);
+            s_OutsideIn.Covers.Clear();
         }
     }
 }

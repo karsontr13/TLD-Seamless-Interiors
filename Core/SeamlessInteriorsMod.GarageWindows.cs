@@ -171,8 +171,8 @@ namespace SeamlessInteriors
                 piece.RecalculateNormals();
                 piece.RecalculateBounds();
                 var gameObject = new GameObject("SI_SashTransom");
-                gameObject.layer = sash.Go.layer;
-                gameObject.transform.SetParent(sash.Go.transform, false);
+                gameObject.layer = sash.GameObject.layer;
+                gameObject.transform.SetParent(sash.GameObject.transform, false);
                 gameObject.AddComponent<MeshFilter>().sharedMesh = piece;
                 var pieceRenderer = gameObject.AddComponent<MeshRenderer>();
                 var materials = renderer != null ? renderer.sharedMaterials : null;

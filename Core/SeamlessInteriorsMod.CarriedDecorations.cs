@@ -171,7 +171,7 @@ namespace SeamlessInteriors
         // apart, which no transition survives.
         private static readonly System.Collections.Generic.HashSet<int> s_CarriedSeenWrong =
             new System.Collections.Generic.HashSet<int>();
-        private static readonly System.Collections.Generic.HashSet<int> s_CarriedSeenWrongPrev =
+        private static readonly System.Collections.Generic.HashSet<int> s_CarriedSeenWrongPrevious =
             new System.Collections.Generic.HashSet<int>();
 
         public static void TickCarriedDecorationGuard()
@@ -226,7 +226,7 @@ namespace SeamlessInteriors
                     s_CarriedSeenWrong.Add(id);
 
                     // First sighting: remembered, not acted on.
-                    if (s_CarriedSeenWrongPrev.Contains(id)) s_CarriedToHide.Add(gameObject);
+                    if (s_CarriedSeenWrongPrevious.Contains(id)) s_CarriedToHide.Add(gameObject);
                 }
             }
             catch (System.Exception exception)
@@ -236,8 +236,8 @@ namespace SeamlessInteriors
                 return;
             }
 
-            s_CarriedSeenWrongPrev.Clear();
-            foreach (int id in s_CarriedSeenWrong) s_CarriedSeenWrongPrev.Add(id);
+            s_CarriedSeenWrongPrevious.Clear();
+            foreach (int id in s_CarriedSeenWrong) s_CarriedSeenWrongPrevious.Add(id);
 
             foreach (var gameObject in s_CarriedToHide)
             {
