@@ -166,10 +166,10 @@ namespace SeamlessInteriors
 
             var facings = new List<BentGlassFacing>();
             float totalArea = 0f;
-            for (int t = 0; t + 2 < triangles.Length; t += 3)
+            for (int triangleStart = 0; triangleStart + 2 < triangles.Length; triangleStart += 3)
             {
-                Vector3 p0 = glassTransform.TransformPoint(vertices[triangles[t]]), p1 = glassTransform.TransformPoint(vertices[triangles[t + 1]]), p2 = glassTransform.TransformPoint(vertices[triangles[t + 2]]);
-                Vector3 cross = Vector3.Cross(p1 - p0, p2 - p0);
+                Vector3 firstPoint = glassTransform.TransformPoint(vertices[triangles[triangleStart]]), secondPoint = glassTransform.TransformPoint(vertices[triangles[triangleStart + 1]]), thirdPoint = glassTransform.TransformPoint(vertices[triangles[triangleStart + 2]]);
+                Vector3 cross = Vector3.Cross(secondPoint - firstPoint, thirdPoint - firstPoint);
                 float area = cross.magnitude * 0.5f;
                 if (area < 1e-6f) continue;
                 Vector3 level = new Vector3(cross.x, 0f, cross.z);
@@ -177,24 +177,24 @@ namespace SeamlessInteriors
                 level.Normalize();
 
                 BentGlassFacing hit = null;
-                for (int f = 0; f < facings.Count && hit == null; f++)
-                    if (Mathf.Abs(Vector3.Dot(facings[f].Normal, level)) >= BENT_GLASS_SAME_FACING_COSINE) hit = facings[f];
+                for (int facingIndex = 0; facingIndex < facings.Count && hit == null; facingIndex++)
+                    if (Mathf.Abs(Vector3.Dot(facings[facingIndex].Normal, level)) >= BENT_GLASS_SAME_FACING_COSINE) hit = facings[facingIndex];
                 if (hit == null) { hit = new BentGlassFacing { Normal = level }; facings.Add(hit); }
                 hit.Area += area; totalArea += area;
-                hit.Corners.Add(p0); hit.Corners.Add(p1); hit.Corners.Add(p2);
+                hit.Corners.Add(firstPoint); hit.Corners.Add(secondPoint); hit.Corners.Add(thirdPoint);
             }
 
-            for (int f = facings.Count - 1; f >= 0; f--)
-                if (facings[f].Area < totalArea * BENT_GLASS_SMALLEST_SHARE) facings.RemoveAt(f);
+            for (int facingIndex = facings.Count - 1; facingIndex >= 0; facingIndex--)
+                if (facings[facingIndex].Area < totalArea * BENT_GLASS_SMALLEST_SHARE) facings.RemoveAt(facingIndex);
             if (facings.Count < 2) return false;        // a flat pane: the ordinary way handles it
 
             Vector3 whole = Vector3.zero;
-            for (int f = 0; f < facings.Count; f++)
+            for (int facingIndex = 0; facingIndex < facings.Count; facingIndex++)
             {
                 Vector3 total = Vector3.zero;
-                for (int c = 0; c < facings[f].Corners.Count; c++) total += facings[f].Corners[c];
-                facings[f].Middle = total / facings[f].Corners.Count;
-                whole += facings[f].Middle;
+                for (int cornerIndex = 0; cornerIndex < facings[facingIndex].Corners.Count; cornerIndex++) total += facings[facingIndex].Corners[cornerIndex];
+                facings[facingIndex].Middle = total / facings[facingIndex].Corners.Count;
+                whole += facings[facingIndex].Middle;
             }
             whole /= facings.Count;
 
@@ -232,25 +232,25 @@ namespace SeamlessInteriors
                 companions.AddRange(meshRenderer.GetComponentsInChildren<Renderer>(true));
             }
 
-            for (int f = 0; f < facings.Count; f++)
+            for (int facingIndex = 0; facingIndex < facings.Count; facingIndex++)
             {
-                var facing = facings[f];
+                var facing = facings[facingIndex];
 
                 float othersAhead = 0f;
-                for (int g = 0; g < facings.Count; g++)
-                    if (g != f) othersAhead += Vector3.Dot(facings[g].Middle - facing.Middle, facing.Normal);
+                for (int otherFacingIndex = 0; otherFacingIndex < facings.Count; otherFacingIndex++)
+                    if (otherFacingIndex != facingIndex) othersAhead += Vector3.Dot(facings[otherFacingIndex].Middle - facing.Middle, facing.Normal);
                 Vector3 outward = othersAhead > 0f ? -facing.Normal : facing.Normal;
 
                 Vector3 up = Vector3.up;
                 Vector3 right = Vector3.Cross(up, outward).normalized;
                 float uLo = float.MaxValue, uHi = float.MinValue, vLo = float.MaxValue, vHi = float.MinValue, plane = 0f;
-                for (int c = 0; c < facing.Corners.Count; c++)
+                for (int cornerIndex = 0; cornerIndex < facing.Corners.Count; cornerIndex++)
                 {
-                    Vector3 p = facing.Corners[c];
-                    float u = Vector3.Dot(p, right), v = Vector3.Dot(p, up);
-                    if (u < uLo) uLo = u; if (u > uHi) uHi = u;
-                    if (v < vLo) vLo = v; if (v > vHi) vHi = v;
-                    plane += Vector3.Dot(p, outward);
+                    Vector3 corner = facing.Corners[cornerIndex];
+                    float rightCoordinate = Vector3.Dot(corner, right), upCoordinate = Vector3.Dot(corner, up);
+                    if (rightCoordinate < uLo) uLo = rightCoordinate; if (rightCoordinate > uHi) uHi = rightCoordinate;
+                    if (upCoordinate < vLo) vLo = upCoordinate; if (upCoordinate > vHi) vHi = upCoordinate;
+                    plane += Vector3.Dot(corner, outward);
                 }
                 plane /= facing.Corners.Count;
 
@@ -353,10 +353,10 @@ namespace SeamlessInteriors
                 lowerBound = float.MaxValue; upperBound = float.MinValue; depth = 0f;
                 for (int index = 0; index < Corners.Count; index++)
                 {
-                    Vector3 d = Corners[index] - frame.Corners[0];
-                    float x = Vector3.Dot(d, frame.Along);
-                    if (x < lowerBound) lowerBound = x; if (x > upperBound) upperBound = x;
-                    depth += Vector3.Dot(d, frame.Normal);
+                    Vector3 offsetFromFrame = Corners[index] - frame.Corners[0];
+                    float alongCoordinate = Vector3.Dot(offsetFromFrame, frame.Along);
+                    if (alongCoordinate < lowerBound) lowerBound = alongCoordinate; if (alongCoordinate > upperBound) upperBound = alongCoordinate;
+                    depth += Vector3.Dot(offsetFromFrame, frame.Normal);
                 }
                 depth /= Corners.Count;
             }
@@ -389,25 +389,25 @@ namespace SeamlessInteriors
                 int first;
                 if (byPlace.TryGetValue(place, out first)) parent[index] = first; else { byPlace[place] = index; parent[index] = index; }
             }
-            for (int t = 0; t + 2 < triangles.Length; t += 3)
+            for (int triangleStart = 0; triangleStart + 2 < triangles.Length; triangleStart += 3)
             {
-                int a = RootOf(parent, triangles[t]);
-                parent[RootOf(parent, triangles[t + 1])] = a;
-                parent[RootOf(parent, triangles[t + 2])] = a;
+                int rootIndex = RootOf(parent, triangles[triangleStart]);
+                parent[RootOf(parent, triangles[triangleStart + 1])] = rootIndex;
+                parent[RootOf(parent, triangles[triangleStart + 2])] = rootIndex;
             }
 
             var world = new Vector3[vertices.Length];
             for (int index = 0; index < vertices.Length; index++) world[index] = glassTransform.TransformPoint(vertices[index]);
 
             var pieces = new Dictionary<int, GlassPiece>();
-            for (int t = 0; t + 2 < triangles.Length; t += 3)
+            for (int triangleStart = 0; triangleStart + 2 < triangles.Length; triangleStart += 3)
             {
-                Vector3 p0 = world[triangles[t]], p1 = world[triangles[t + 1]], p2 = world[triangles[t + 2]];
-                Vector3 cross = Vector3.Cross(p1 - p0, p2 - p0);
+                Vector3 firstPoint = world[triangles[triangleStart]], secondPoint = world[triangles[triangleStart + 1]], thirdPoint = world[triangles[triangleStart + 2]];
+                Vector3 cross = Vector3.Cross(secondPoint - firstPoint, thirdPoint - firstPoint);
                 if (cross.sqrMagnitude < 1e-12f || Mathf.Abs(cross.normalized.y) > 0.3f) continue;     // a skylight is not a window
                 Vector3 level = new Vector3(cross.x, 0f, cross.z).normalized;
 
-                int root = RootOf(parent, triangles[t]);
+                int root = RootOf(parent, triangles[triangleStart]);
                 GlassPiece piece;
                 if (!pieces.TryGetValue(root, out piece))
                 {
@@ -416,9 +416,9 @@ namespace SeamlessInteriors
                 }
                 for (int deepIndex = 0; deepIndex < 3; deepIndex++)
                 {
-                    Vector3 p = world[triangles[t + deepIndex]];
-                    if (p.y < piece.Bottom) piece.Bottom = p.y; if (p.y > piece.Top) piece.Top = p.y;
-                    piece.Corners.Add(p);
+                    Vector3 cornerPoint = world[triangles[triangleStart + deepIndex]];
+                    if (cornerPoint.y < piece.Bottom) piece.Bottom = cornerPoint.y; if (cornerPoint.y > piece.Top) piece.Top = cornerPoint.y;
+                    piece.Corners.Add(cornerPoint);
                 }
             }
             if (pieces.Count == 0) return 0;
@@ -527,10 +527,10 @@ namespace SeamlessInteriors
 
             Transform paneTransform = pane.transform;
             GlassPiece piece = null;
-            for (int t = 0; t + 2 < triangles.Length; t += 3)
+            for (int triangleStart = 0; triangleStart + 2 < triangles.Length; triangleStart += 3)
             {
-                Vector3 p0 = paneTransform.TransformPoint(vertices[triangles[t]]), p1 = paneTransform.TransformPoint(vertices[triangles[t + 1]]), p2 = paneTransform.TransformPoint(vertices[triangles[t + 2]]);
-                Vector3 cross = Vector3.Cross(p1 - p0, p2 - p0);
+                Vector3 firstPoint = paneTransform.TransformPoint(vertices[triangles[triangleStart]]), secondPoint = paneTransform.TransformPoint(vertices[triangles[triangleStart + 1]]), thirdPoint = paneTransform.TransformPoint(vertices[triangles[triangleStart + 2]]);
+                Vector3 cross = Vector3.Cross(secondPoint - firstPoint, thirdPoint - firstPoint);
                 if (cross.sqrMagnitude < 1e-12f) continue;
                 if (Mathf.Abs(cross.normalized.y) > 0.3f) return null;                                  // a skylight is not a window
                 if (piece == null)
@@ -538,7 +538,7 @@ namespace SeamlessInteriors
                     Vector3 level = new Vector3(cross.x, 0f, cross.z).normalized;
                     piece = new GlassPiece { Normal = level, Along = Vector3.Cross(Vector3.up, level).normalized, Bottom = float.MaxValue, Top = float.MinValue, Source = pane };
                 }
-                Vector3[] corners = { p0, p1, p2 };
+                Vector3[] corners = { firstPoint, secondPoint, thirdPoint };
                 for (int deepIndex = 0; deepIndex < 3; deepIndex++)
                 {
                     if (corners[deepIndex].y < piece.Bottom) piece.Bottom = corners[deepIndex].y; if (corners[deepIndex].y > piece.Top) piece.Top = corners[deepIndex].y;
@@ -587,10 +587,10 @@ namespace SeamlessInteriors
             while (joined)
             {
                 joined = false;
-                for (int a = 0; a < list.Count; a++)
-                    for (int b = a + 1; b < list.Count; b++)
+                for (int pieceIndex = 0; pieceIndex < list.Count; pieceIndex++)
+                    for (int otherPieceIndex = pieceIndex + 1; otherPieceIndex < list.Count; otherPieceIndex++)
                     {
-                        GlassPiece glassPiece = list[a], otherGlassPiece = list[b];
+                        GlassPiece glassPiece = list[pieceIndex], otherGlassPiece = list[otherPieceIndex];
                         if (glassPiece.Group == otherGlassPiece.Group) continue;
                         if (Vector3.Dot(glassPiece.Normal, otherGlassPiece.Normal) < BENT_GLASS_SAME_FACING_COSINE) continue;
                         float aLo, aHi, aDepth, bLo, bHi, bDepth;
@@ -624,10 +624,10 @@ namespace SeamlessInteriors
                 while (joined)
                 {
                     joined = false;
-                    for (int a = 0; a < list.Count && !joined; a++)
-                        for (int b = 0; b < list.Count && !joined; b++)
+                    for (int pieceIndex = 0; pieceIndex < list.Count && !joined; pieceIndex++)
+                        for (int otherPieceIndex = 0; otherPieceIndex < list.Count && !joined; otherPieceIndex++)
                         {
-                            GlassPiece glassPiece = list[a], otherGlassPiece = list[b];
+                            GlassPiece glassPiece = list[pieceIndex], otherGlassPiece = list[otherPieceIndex];
                             if (glassPiece.Group == otherGlassPiece.Group || glassPiece.Group > otherGlassPiece.Group) continue;
                             if (Vector3.Dot(glassPiece.Normal, otherGlassPiece.Normal) < BENT_GLASS_SAME_FACING_COSINE) continue;
                             float aLo = float.MaxValue, aHi = float.MinValue, aBottom = float.MaxValue, aTop = float.MinValue, aDepth = 0f;
@@ -672,7 +672,7 @@ namespace SeamlessInteriors
                 int[] unusedTriangles;
                 if (!TryReadMesh(meshFilter.sharedMesh, out local, out unusedTriangles)) continue;
                 var corners = new Vector3[local.Length];
-                for (int c = 0; c < local.Length; c++) corners[c] = meshRenderer.transform.TransformPoint(local[c]);
+                for (int cornerIndex = 0; cornerIndex < local.Length; cornerIndex++) corners[cornerIndex] = meshRenderer.transform.TransformPoint(local[cornerIndex]);
                 backdrops.Add(meshRenderer); backdropCorners.Add(corners);
             }
 
@@ -680,10 +680,10 @@ namespace SeamlessInteriors
             Vector3 roomMiddle = Vector3.zero; int roomMiddleRead = 0;
             var withoutBackdrop = new List<PendingWindow>();
             var done = new HashSet<int>();
-            for (int g = 0; g < list.Count; g++)
+            for (int leadIndex = 0; leadIndex < list.Count; leadIndex++)
             {
-                if (!done.Add(list[g].Group)) continue;
-                GlassPiece lead = list[g];
+                if (!done.Add(list[leadIndex].Group)) continue;
+                GlassPiece lead = list[leadIndex];
                 float lowerBound = float.MaxValue, upperBound = float.MinValue, bottom = float.MaxValue, top = float.MinValue, depth = 0f; int members = 0;
                 for (int deepIndex = 0; deepIndex < list.Count; deepIndex++)
                 {
@@ -699,20 +699,20 @@ namespace SeamlessInteriors
 
                 // The backdrop's corners that stand by this window, and which side of the glass they are on.
                 Renderer backdrop = null; float side = 0f; int near = 0;
-                for (int b = 0; b < backdrops.Count; b++)
+                for (int backdropIndex = 0; backdropIndex < backdrops.Count; backdropIndex++)
                 {
                     float total = 0f; int count = 0;
-                    Vector3[] corners = backdropCorners[b];
-                    for (int c = 0; c < corners.Length; c++)
+                    Vector3[] corners = backdropCorners[backdropIndex];
+                    for (int cornerIndex = 0; cornerIndex < corners.Length; cornerIndex++)
                     {
-                        Vector3 fromLead = corners[c] - lead.Corners[0];
-                        float x = Vector3.Dot(fromLead, lead.Along), d = Vector3.Dot(fromLead, lead.Normal) - depth;
-                        if (x < lowerBound - MANY_PANE_BACKDROP_MARGIN || x > upperBound + MANY_PANE_BACKDROP_MARGIN) continue;
-                        if (corners[c].y < bottom - MANY_PANE_BACKDROP_MARGIN || corners[c].y > top + MANY_PANE_BACKDROP_MARGIN) continue;
-                        if (Mathf.Abs(d) > MANY_PANE_BACKDROP_REACH) continue;
-                        total += d; count++;
+                        Vector3 fromLead = corners[cornerIndex] - lead.Corners[0];
+                        float alongCoordinate = Vector3.Dot(fromLead, lead.Along), depthOffset = Vector3.Dot(fromLead, lead.Normal) - depth;
+                        if (alongCoordinate < lowerBound - MANY_PANE_BACKDROP_MARGIN || alongCoordinate > upperBound + MANY_PANE_BACKDROP_MARGIN) continue;
+                        if (corners[cornerIndex].y < bottom - MANY_PANE_BACKDROP_MARGIN || corners[cornerIndex].y > top + MANY_PANE_BACKDROP_MARGIN) continue;
+                        if (Mathf.Abs(depthOffset) > MANY_PANE_BACKDROP_REACH) continue;
+                        total += depthOffset; count++;
                     }
-                    if (count > near) { near = count; side = total / count; backdrop = backdrops[b]; }
+                    if (count > near) { near = count; side = total / count; backdrop = backdrops[backdropIndex]; }
                 }
                 if (joinedByRow.Contains(lead.Group))
                 {
@@ -776,17 +776,17 @@ namespace SeamlessInteriors
             Vector3 glassMiddle = Vector3.zero; int glassCount = 0;
             for (int deepIndex = 0; deepIndex < list.Count; deepIndex++) { glassMiddle += list[deepIndex].Corners[0]; glassCount++; }
             if (glassCount > 0) glassMiddle /= glassCount;
-            for (int w = 0; w < withoutBackdrop.Count; w++)
+            for (int pendingIndex = 0; pendingIndex < withoutBackdrop.Count; pendingIndex++)
             {
-                var pendingWindow = withoutBackdrop[w];
+                var pendingWindow = withoutBackdrop[pendingIndex];
                 Vector3 center = pendingWindow.Lead.Corners[0] + pendingWindow.Lead.Along * ((pendingWindow.Lo + pendingWindow.Hi) * 0.5f) + pendingWindow.Lead.Normal * pendingWindow.Depth;
                 center.y = (pendingWindow.Bottom + pendingWindow.Top) * 0.5f;
                 int nearest = -1; float nearestPlane = 1f;
-                for (int o = 0; o < beforeNamed; o++)
+                for (int namedIndex = 0; namedIndex < beforeNamed; namedIndex++)
                 {
-                    if (Mathf.Abs(Vector3.Dot(result[o].Outward, pendingWindow.Lead.Normal)) < 0.95f) continue;
-                    float plane = Mathf.Abs(Vector3.Dot(center - result[o].GlassCenter, pendingWindow.Lead.Normal));
-                    if (plane <= nearestPlane) { nearestPlane = plane; nearest = o; }
+                    if (Mathf.Abs(Vector3.Dot(result[namedIndex].Outward, pendingWindow.Lead.Normal)) < 0.95f) continue;
+                    float plane = Mathf.Abs(Vector3.Dot(center - result[namedIndex].GlassCenter, pendingWindow.Lead.Normal));
+                    if (plane <= nearestPlane) { nearestPlane = plane; nearest = namedIndex; }
                 }
                 string name = pendingWindow.Lead.Source != null ? pendingWindow.Lead.Source.gameObject.name : "?";
                 float fromMiddle = glassCount > 0 ? Vector3.Dot(center - glassMiddle, pendingWindow.Lead.Normal) : 0f;
@@ -911,8 +911,8 @@ namespace SeamlessInteriors
             {
                 if (list[deepIndex].Group != group || list[deepIndex].Source == null) continue;
                 string name = list[deepIndex].Source.gameObject.name;
-                for (int n = 0; n < s_ScanWindowsWithoutBackdrop.Length; n++)
-                    if (name == s_ScanWindowsWithoutBackdrop[n]) return true;
+                for (int nameIndex = 0; nameIndex < s_ScanWindowsWithoutBackdrop.Length; nameIndex++)
+                    if (name == s_ScanWindowsWithoutBackdrop[nameIndex]) return true;
             }
             return false;
         }
@@ -966,16 +966,16 @@ namespace SeamlessInteriors
                     var filter = renderer != null ? renderer.GetComponent<MeshFilter>() : null;
                     Vector3[] vertices; int[] triangles;
                     if (filter == null || !TryReadMesh(filter.sharedMesh, out vertices, out triangles)) continue;
-                    for (int v = 0; v < vertices.Length; v++)
+                    for (int vertexIndex = 0; vertexIndex < vertices.Length; vertexIndex++)
                     {
-                        Vector3 d = renderer.transform.TransformPoint(vertices[v]) - interiorWindowOpening.GlassCenter;
-                        corners.Add(new Vector2(Vector3.Dot(d, interiorWindowOpening.Right), Vector3.Dot(d, interiorWindowOpening.Up)));
+                        Vector3 glassOffset = renderer.transform.TransformPoint(vertices[vertexIndex]) - interiorWindowOpening.GlassCenter;
+                        corners.Add(new Vector2(Vector3.Dot(glassOffset, interiorWindowOpening.Right), Vector3.Dot(glassOffset, interiorWindowOpening.Up)));
                     }
                 }
                 var hull = OutlineOf(corners);
                 if (hull.Count < 3 || AreaOf(hull) / (boxWidth * boxHeight) >= SHELL_WINDOW_RECTANGLE_SHARE) continue;
                 interiorWindowOpening.Outline = new Vector3[hull.Count];
-                for (int h = 0; h < hull.Count; h++) interiorWindowOpening.Outline[h] = interiorWindowOpening.GlassCenter + interiorWindowOpening.Right * hull[h].x + interiorWindowOpening.Up * hull[h].y;
+                for (int hullIndex = 0; hullIndex < hull.Count; hullIndex++) interiorWindowOpening.Outline[hullIndex] = interiorWindowOpening.GlassCenter + interiorWindowOpening.Right * hull[hullIndex].x + interiorWindowOpening.Up * hull[hullIndex].y;
                 openings[index] = interiorWindowOpening;
                 odd += (odd.Length > 0 ? ", " : "") + index + " (" + (AreaOf(hull) / (boxWidth * boxHeight) * 100f).ToString("F0") + "%)";
             }
@@ -1266,25 +1266,25 @@ namespace SeamlessInteriors
                 // image and the quad maps it back through the same rotated axes, so the two
                 // cancel - and every Camp Office pane is 1.11 x 1.11. On a non-square window the
                 // swapped aspect shows immediately.
-                int a0 = (axis + 1) % 3, a1 = (axis + 2) % 3;
-                Vector3 candidate0 = Vector3.zero; candidate0[a0] = 1f;
-                Vector3 candidate1 = Vector3.zero; candidate1[a1] = 1f;
-                float up0 = Mathf.Abs(Vector3.Dot(rootTransform.TransformDirection(candidate0).normalized, Vector3.up));
-                float up1 = Mathf.Abs(Vector3.Dot(rootTransform.TransformDirection(candidate1).normalized, Vector3.up));
-                if (up0 > up1) { int swap = a0; a0 = a1; a1 = swap; }   // a1 is the up axis
+                int rightAxis = (axis + 1) % 3, upAxis = (axis + 2) % 3;
+                Vector3 candidate0 = Vector3.zero; candidate0[rightAxis] = 1f;
+                Vector3 candidate1 = Vector3.zero; candidate1[upAxis] = 1f;
+                float firstAxisUpAlignment = Mathf.Abs(Vector3.Dot(rootTransform.TransformDirection(candidate0).normalized, Vector3.up));
+                float secondAxisUpAlignment = Mathf.Abs(Vector3.Dot(rootTransform.TransformDirection(candidate1).normalized, Vector3.up));
+                if (firstAxisUpAlignment > secondAxisUpAlignment) { int swap = rightAxis; rightAxis = upAxis; upAxis = swap; }   // a1 is the up axis
 
                 Vector3 localGlassCentre = glass.center;
                 Vector3 localPortalCentre = glass.center;
                 localPortalCentre[axis] = chosen;
 
-                Vector3 n = Vector3.zero; n[axis] = sign;
-                Vector3 r = Vector3.zero; r[a0] = 1f;
-                Vector3 u = Vector3.zero; u[a1] = 1f;
+                Vector3 localNormal = Vector3.zero; localNormal[axis] = sign;
+                Vector3 localRight = Vector3.zero; localRight[rightAxis] = 1f;
+                Vector3 localUp = Vector3.zero; localUp[upAxis] = 1f;
 
                 opening.GlassCenter = rootTransform.TransformPoint(localGlassCentre);
                 opening.PortalCenter = rootTransform.TransformPoint(localPortalCentre);
-                opening.Outward = rootTransform.TransformDirection(n).normalized;
-                opening.Up = rootTransform.TransformDirection(u).normalized;
+                opening.Outward = rootTransform.TransformDirection(localNormal).normalized;
+                opening.Up = rootTransform.TransformDirection(localUp).normalized;
 
                 // Right is DERIVED, not taken from an axis index, so that cross(Right, Up) is
                 // Outward. An off-axis projection built from these vectors assumes that
@@ -1293,8 +1293,8 @@ namespace SeamlessInteriors
 
                 // Sizes go through the transform too: the clone's scale is non-uniform, so a
                 // local extent is not a world extent.
-                opening.Width = (rootTransform.TransformVector(r * glassSize[a0])).magnitude;
-                opening.Height = (rootTransform.TransformVector(u * glassSize[a1])).magnitude;
+                opening.Width = (rootTransform.TransformVector(localRight * glassSize[rightAxis])).magnitude;
+                opening.Height = (rootTransform.TransformVector(localUp * glassSize[upAxis])).magnitude;
 
                 // NOT A WINDOW: it does not stand upright, or it is larger than any window is. Before
                 // the loose panes were told apart, Grey Mother's whole house came through here as
@@ -1385,7 +1385,7 @@ namespace SeamlessInteriors
                 var meshRenderer = all[index];
                 if (meshRenderer == null || !meshRenderer.gameObject.activeSelf) continue;
                 bool named = false;
-                for (int n = 0; n < names.Length && !named; n++) named = SlotObjectNamed(meshRenderer.transform, names[n]);
+                for (int nameIndex = 0; nameIndex < names.Length && !named; nameIndex++) named = SlotObjectNamed(meshRenderer.transform, names[nameIndex]);
                 if (!named) continue;
 
                 var filter = meshRenderer.GetComponent<MeshFilter>();
@@ -1436,9 +1436,9 @@ namespace SeamlessInteriors
             triangles = new int[sub.indexCount];
             for (int index = 0; index < sub.indexCount; index++)
             {
-                int v = all[sub.indexStart + index] + sub.baseVertex;
-                if (v < 0 || v >= vertices.Length) return false;
-                triangles[index] = v;
+                int vertexIndex = all[sub.indexStart + index] + sub.baseVertex;
+                if (vertexIndex < 0 || vertexIndex >= vertices.Length) return false;
+                triangles[index] = vertexIndex;
             }
             return true;
         }
@@ -1458,16 +1458,16 @@ namespace SeamlessInteriors
             var byCorner = new Dictionary<Vector3Int, int>();
             for (int deepIndex = 0; deepIndex + 2 < triangles.Length; deepIndex += 3)
             {
-                Vector3 p0 = transform.TransformPoint(vertices[triangles[deepIndex]]), p1 = transform.TransformPoint(vertices[triangles[deepIndex + 1]]), p2 = transform.TransformPoint(vertices[triangles[deepIndex + 2]]);
-                Vector3 cross = Vector3.Cross(p1 - p0, p2 - p0);
+                Vector3 firstPoint = transform.TransformPoint(vertices[triangles[deepIndex]]), secondPoint = transform.TransformPoint(vertices[triangles[deepIndex + 1]]), thirdPoint = transform.TransformPoint(vertices[triangles[deepIndex + 2]]);
+                Vector3 cross = Vector3.Cross(secondPoint - firstPoint, thirdPoint - firstPoint);
                 if (cross.sqrMagnitude < 1e-12f || Mathf.Abs(cross.normalized.y) > 0.3f) continue;
                 int me = triangles2.Count;
-                triangles2.Add(new[] { p0, p1, p2 });
+                triangles2.Add(new[] { firstPoint, secondPoint, thirdPoint });
                 levels.Add(new Vector3(cross.x, 0f, cross.z).normalized);
                 parent.Add(me);
-                foreach (var p in triangles2[me])
+                foreach (var cornerPoint in triangles2[me])
                 {
-                    var key = new Vector3Int(Mathf.RoundToInt(p.x * 1000f), Mathf.RoundToInt(p.y * 1000f), Mathf.RoundToInt(p.z * 1000f));
+                    var key = new Vector3Int(Mathf.RoundToInt(cornerPoint.x * 1000f), Mathf.RoundToInt(cornerPoint.y * 1000f), Mathf.RoundToInt(cornerPoint.z * 1000f));
                     int other;
                     if (byCorner.TryGetValue(key, out other)) parent[FindPiece(parent, me)] = FindPiece(parent, other);
                     else byCorner[key] = me;
@@ -1488,36 +1488,36 @@ namespace SeamlessInteriors
             foreach (var members in pieces.Values)
             {
                 var corners = new List<Vector3>();
-                Vector3 n = Vector3.zero;
+                Vector3 summedNormal = Vector3.zero;
                 foreach (int index in members)
                 {
                     Vector3 level = levels[index];
-                    if (n.sqrMagnitude > 0f && Vector3.Dot(level, n) < 0f) level = -level;
-                    n += level;
+                    if (summedNormal.sqrMagnitude > 0f && Vector3.Dot(level, summedNormal) < 0f) level = -level;
+                    summedNormal += level;
                     corners.AddRange(triangles2[index]);
                 }
                 groups.Add(corners);
-                normals.Add(n.normalized);
+                normals.Add(summedNormal.normalized);
             }
             for (bool joined = true; joined;)
             {
                 joined = false;
-                for (int a = 0; a < groups.Count && !joined; a++)
-                    for (int b = a + 1; b < groups.Count && !joined; b++)
+                for (int firstGroupIndex = 0; firstGroupIndex < groups.Count && !joined; firstGroupIndex++)
+                    for (int secondGroupIndex = firstGroupIndex + 1; secondGroupIndex < groups.Count && !joined; secondGroupIndex++)
                     {
-                        if (Mathf.Abs(Vector3.Dot(normals[a], normals[b])) < BENT_GLASS_SAME_FACING_COSINE) continue;
-                        Vector3 n = normals[a], right = Vector3.Cross(Vector3.up, n).normalized;
+                        if (Mathf.Abs(Vector3.Dot(normals[firstGroupIndex], normals[secondGroupIndex])) < BENT_GLASS_SAME_FACING_COSINE) continue;
+                        Vector3 groupNormal = normals[firstGroupIndex], right = Vector3.Cross(Vector3.up, groupNormal).normalized;
                         float aLo, aHi, aBottom, aTop, aPlane, bLo, bHi, bBottom, bTop, bPlane;
-                        SpanOf(groups[a], right, n, out aLo, out aHi, out aBottom, out aTop, out aPlane);
-                        SpanOf(groups[b], right, n, out bLo, out bHi, out bBottom, out bTop, out bPlane);
+                        SpanOf(groups[firstGroupIndex], right, groupNormal, out aLo, out aHi, out aBottom, out aTop, out aPlane);
+                        SpanOf(groups[secondGroupIndex], right, groupNormal, out bLo, out bHi, out bBottom, out bTop, out bPlane);
                         if (Mathf.Abs(aPlane - bPlane) > 0.1f) continue;
                         bool sideBySide = Mathf.Min(aTop, bTop) - Mathf.Max(aBottom, bBottom) >= 0.5f * Mathf.Min(aTop - aBottom, bTop - bBottom)
                                           && Mathf.Max(bLo - aHi, aLo - bHi) <= joinWithin;
                         bool stacked = joinStacked && Mathf.Min(aHi, bHi) - Mathf.Max(aLo, bLo) >= 0.5f * Mathf.Min(aHi - aLo, bHi - bLo)
                                        && Mathf.Max(bBottom - aTop, aBottom - bTop) <= joinWithin;
                         if (!sideBySide && !stacked) continue;
-                        groups[a].AddRange(groups[b]);
-                        groups.RemoveAt(b); normals.RemoveAt(b);
+                        groups[firstGroupIndex].AddRange(groups[secondGroupIndex]);
+                        groups.RemoveAt(secondGroupIndex); normals.RemoveAt(secondGroupIndex);
                         joined = true;
                     }
             }
@@ -1530,15 +1530,15 @@ namespace SeamlessInteriors
             return index;
         }
 
-        private static void SpanOf(List<Vector3> corners, Vector3 right, Vector3 n, out float lowerBound, out float upperBound, out float bottom, out float top, out float plane)
+        private static void SpanOf(List<Vector3> corners, Vector3 right, Vector3 normal, out float lowerBound, out float upperBound, out float bottom, out float top, out float plane)
         {
             lowerBound = bottom = float.MaxValue; upperBound = top = float.MinValue; plane = 0f;
-            foreach (var p in corners)
+            foreach (var corner in corners)
             {
-                float u = Vector3.Dot(p, right), v = p.y;
-                if (u < lowerBound) lowerBound = u; if (u > upperBound) upperBound = u;
-                if (v < bottom) bottom = v; if (v > top) top = v;
-                plane += Vector3.Dot(p, n);
+                float rightCoordinate = Vector3.Dot(corner, right), heightCoordinate = corner.y;
+                if (rightCoordinate < lowerBound) lowerBound = rightCoordinate; if (rightCoordinate > upperBound) upperBound = rightCoordinate;
+                if (heightCoordinate < bottom) bottom = heightCoordinate; if (heightCoordinate > top) top = heightCoordinate;
+                plane += Vector3.Dot(corner, normal);
             }
             plane /= corners.Count;
         }
@@ -1562,12 +1562,12 @@ namespace SeamlessInteriors
                 Vector3 up = Vector3.up;
                 Vector3 right = Vector3.Cross(up, outward).normalized;
                 float uLo = float.MaxValue, uHi = float.MinValue, vLo = float.MaxValue, vHi = float.MinValue, plane = 0f;
-                foreach (var p in corners)
+                foreach (var corner in corners)
                 {
-                    float u = Vector3.Dot(p, right), v = Vector3.Dot(p, up);
-                    if (u < uLo) uLo = u; if (u > uHi) uHi = u;
-                    if (v < vLo) vLo = v; if (v > vHi) vHi = v;
-                    plane += Vector3.Dot(p, outward);
+                    float rightCoordinate = Vector3.Dot(corner, right), upCoordinate = Vector3.Dot(corner, up);
+                    if (rightCoordinate < uLo) uLo = rightCoordinate; if (rightCoordinate > uHi) uHi = rightCoordinate;
+                    if (upCoordinate < vLo) vLo = upCoordinate; if (upCoordinate > vHi) vHi = upCoordinate;
+                    plane += Vector3.Dot(corner, outward);
                 }
                 plane /= corners.Count;
 
@@ -1662,20 +1662,20 @@ namespace SeamlessInteriors
             int groups = 0;
             for (int index = 0; index < openings.Count; index++) if (openings[index].WallGroup > groups) groups = openings[index].WallGroup;
 
-            for (int g = 1; g <= groups; g++)
+            for (int groupNumber = 1; groupNumber <= groups; groupNumber++)
             {
                 // Each against the group's mean: the offsets themselves hold the whole way from a room
                 // parked in the sky to its building, and only how they differ says anything.
                 int members = 0; Vector3 mean = Vector3.zero;
                 for (int innerIndex = 0; innerIndex < openings.Count && innerIndex < offsets.Count; innerIndex++)
-                    if (openings[innerIndex].WallGroup == g) { mean += offsets[innerIndex]; members++; }
+                    if (openings[innerIndex].WallGroup == groupNumber) { mean += offsets[innerIndex]; members++; }
                 if (members > 0) mean /= members;
 
                 Vector3 lowerBound = Vector3.zero, upperBound = Vector3.zero; bool first = true;
                 var each = new System.Text.StringBuilder();
                 for (int innerIndex = 0; innerIndex < openings.Count && innerIndex < offsets.Count; innerIndex++)
                 {
-                    if (openings[innerIndex].WallGroup != g) continue;
+                    if (openings[innerIndex].WallGroup != groupNumber) continue;
                     var interiorWindowOpening = openings[innerIndex];
                     Vector3 off = offsets[innerIndex] - mean;
                     Vector3 inWall = new Vector3(Vector3.Dot(off, interiorWindowOpening.Right), Vector3.Dot(off, interiorWindowOpening.Up), Vector3.Dot(off, interiorWindowOpening.Outward)) * 100f;
@@ -1684,7 +1684,7 @@ namespace SeamlessInteriors
                 }
                 if (members == 0) continue;
                 Vector3 spread = upperBound - lowerBound;
-                ModLogger.Info($"[WINDOW-WALL] {shellName}: wall group {g}, {members} windows; how far each window's offset from the room to the building is from the group's mean, across / up / outward in cm: {each}they differ by at most {spread.x:F1} / {spread.y:F1} / {spread.z:F1} cm.");
+                ModLogger.Info($"[WINDOW-WALL] {shellName}: wall group {groupNumber}, {members} windows; how far each window's offset from the room to the building is from the group's mean, across / up / outward in cm: {each}they differ by at most {spread.x:F1} / {spread.y:F1} / {spread.z:F1} cm.");
             }
         }
 
@@ -1727,17 +1727,17 @@ namespace SeamlessInteriors
             Transform shell = instance.ExteriorShell.transform;
             Quaternion turn = Quaternion.AngleAxis(instance.ParkedYawCorrection, Vector3.up);
             int added = 0;
-            for (int s = 0; s < spots.Length; s++)
+            for (int spotIndex = 0; spotIndex < spots.Length; spotIndex++)
             {
-                Vector3 carried = ParkedInteriorPoint(instance, shell.TransformPoint(new Vector3(spots[s].X, spots[s].Y, spots[s].Z)));
+                Vector3 carried = ParkedInteriorPoint(instance, shell.TransformPoint(new Vector3(spots[spotIndex].X, spots[spotIndex].Y, spots[spotIndex].Z)));
                 if (!box.Contains(carried)) continue;
-                Vector3 outward = (turn * shell.TransformDirection(new Vector3(spots[s].NX, 0f, spots[s].NZ))).normalized;
+                Vector3 outward = (turn * shell.TransformDirection(new Vector3(spots[spotIndex].NX, 0f, spots[spotIndex].NZ))).normalized;
 
                 InteriorWindowOpening interiorWindowOpening = new InteriorWindowOpening();
                 interiorWindowOpening.PaneRoot = sheet.PaneRoot;
                 interiorWindowOpening.GlassCenter = carried;
                 interiorWindowOpening.Outward = outward; interiorWindowOpening.Up = Vector3.up; interiorWindowOpening.Right = Vector3.Cross(interiorWindowOpening.Up, interiorWindowOpening.Outward).normalized;
-                interiorWindowOpening.Width = spots[s].Width; interiorWindowOpening.Height = spots[s].Height;
+                interiorWindowOpening.Width = spots[spotIndex].Width; interiorWindowOpening.Height = spots[spotIndex].Height;
                 interiorWindowOpening.GlassWidth = interiorWindowOpening.Width; interiorWindowOpening.GlassHeight = interiorWindowOpening.Height;
                 interiorWindowOpening.PortalCenter = carried + outward * MANY_PANE_VIEW_OUTSIDE_GLASS;
                 interiorWindowOpening.PortalOffsetLocal = MANY_PANE_VIEW_OUTSIDE_GLASS;
@@ -1807,9 +1807,9 @@ namespace SeamlessInteriors
                 foreach (var meshRenderer in instance.MasterInterior.GetComponentsInChildren<MeshRenderer>(true))
                 {
                     if (meshRenderer == null) continue;
-                    Bounds rigidbody = meshRenderer.bounds;
-                    if (rigidbody.size.x > BAND_ROOM_PIECE_LARGEST || rigidbody.size.y > BAND_ROOM_PIECE_LARGEST || rigidbody.size.z > BAND_ROOM_PIECE_LARGEST) continue;
-                    if (!anyRenderer) { room = rigidbody; anyRenderer = true; } else room.Encapsulate(rigidbody);
+                    Bounds rendererBounds = meshRenderer.bounds;
+                    if (rendererBounds.size.x > BAND_ROOM_PIECE_LARGEST || rendererBounds.size.y > BAND_ROOM_PIECE_LARGEST || rendererBounds.size.z > BAND_ROOM_PIECE_LARGEST) continue;
+                    if (!anyRenderer) { room = rendererBounds; anyRenderer = true; } else room.Encapsulate(rendererBounds);
                 }
             if (anyRenderer) roomMiddle = room.center;
             bool flipped = false;
@@ -1843,14 +1843,14 @@ namespace SeamlessInteriors
                     // The band's own glass and painted backdrop are not frames; everything else under
                     // the window root may be, and at the hangar the door panels are its children.
                     if (meshRenderer == null || meshRenderer == band.Backdrop || (band.Glass != null && band.Glass.Contains(meshRenderer))) continue;
-                    Bounds rigidbody = meshRenderer.bounds;
-                    Vector3 rel = rigidbody.center - band.GlassCenter;
+                    Bounds rendererBounds = meshRenderer.bounds;
+                    Vector3 rel = rendererBounds.center - band.GlassCenter;
                     float across = Vector3.Dot(rel, band.Right), depthIn = -Vector3.Dot(rel, band.Outward), up = Vector3.Dot(rel, band.Up);
                     if (Mathf.Abs(across) > band.Width * 0.5f || Mathf.Abs(up) > band.Height * 0.5f + BAND_FRAME_ABOVE_BELOW || Mathf.Abs(depthIn) > BAND_FRAME_DEPTH) continue;
                     // A frame is at least as tall as most of the glass and no wider than a few windows:
                     // furniture against the wall and the glass sheet's own pieces are neither.
-                    if (rigidbody.size.y < band.Height * 0.6f || rigidbody.size.y > band.Height * 2f) continue;
-                    float wide = Mathf.Max(rigidbody.size.x, rigidbody.size.z);
+                    if (rendererBounds.size.y < band.Height * 0.6f || rendererBounds.size.y > band.Height * 2f) continue;
+                    float wide = Mathf.Max(rendererBounds.size.x, rendererBounds.size.z);
                     if (wide < width * 0.8f || wide > width * 4f) continue;
                     int at = -1;
                     for (int deepIndex = 0; deepIndex < frameAcross.Count && at < 0; deepIndex++) if (Mathf.Abs(frameAcross[deepIndex] - across) < width * 0.5f) at = deepIndex;
@@ -1862,7 +1862,7 @@ namespace SeamlessInteriors
                 // Sorted along the band's right.
                 for (int index = 0; index < frameAcross.Count; index++)
                     for (int deepIndex = index + 1; deepIndex < frameAcross.Count; deepIndex++)
-                        if (frameAcross[deepIndex] < frameAcross[index]) { float t = frameAcross[index]; frameAcross[index] = frameAcross[deepIndex]; frameAcross[deepIndex] = t; t = frameDepth[index]; frameDepth[index] = frameDepth[deepIndex]; frameDepth[deepIndex] = t; }
+                        if (frameAcross[deepIndex] < frameAcross[index]) { float swapValue = frameAcross[index]; frameAcross[index] = frameAcross[deepIndex]; frameAcross[deepIndex] = swapValue; swapValue = frameDepth[index]; frameDepth[index] = frameDepth[deepIndex]; frameDepth[deepIndex] = swapValue; }
             }
 
             for (int index = 0; index < row.Windows; index++)
@@ -1926,29 +1926,29 @@ namespace SeamlessInteriors
 
                 var parent = new int[vertices.Length];
                 var byPlace = new Dictionary<Vector3Int, int>();
-                for (int v = 0; v < vertices.Length; v++)
+                for (int vertexIndex = 0; vertexIndex < vertices.Length; vertexIndex++)
                 {
-                    var place = new Vector3Int(Mathf.RoundToInt(vertices[v].x * 100f), Mathf.RoundToInt(vertices[v].y * 100f), Mathf.RoundToInt(vertices[v].z * 100f));
+                    var place = new Vector3Int(Mathf.RoundToInt(vertices[vertexIndex].x * 100f), Mathf.RoundToInt(vertices[vertexIndex].y * 100f), Mathf.RoundToInt(vertices[vertexIndex].z * 100f));
                     int first;
-                    if (byPlace.TryGetValue(place, out first)) parent[v] = first; else { byPlace[place] = v; parent[v] = v; }
+                    if (byPlace.TryGetValue(place, out first)) parent[vertexIndex] = first; else { byPlace[place] = vertexIndex; parent[vertexIndex] = vertexIndex; }
                 }
-                for (int t = 0; t + 2 < triangles.Length; t += 3)
+                for (int triangleStart = 0; triangleStart + 2 < triangles.Length; triangleStart += 3)
                 {
-                    int a = RootOf(parent, triangles[t]);
-                    parent[RootOf(parent, triangles[t + 1])] = a;
-                    parent[RootOf(parent, triangles[t + 2])] = a;
+                    int rootIndex = RootOf(parent, triangles[triangleStart]);
+                    parent[RootOf(parent, triangles[triangleStart + 1])] = rootIndex;
+                    parent[RootOf(parent, triangles[triangleStart + 2])] = rootIndex;
                 }
 
                 Transform sheetTransform = sheet.transform;
                 var world = new Vector3[vertices.Length];
                 var pieces = new Dictionary<int, Bounds>();
-                for (int v = 0; v < vertices.Length; v++)
+                for (int vertexIndex = 0; vertexIndex < vertices.Length; vertexIndex++)
                 {
-                    world[v] = sheetTransform.TransformPoint(vertices[v]);
-                    int piece = RootOf(parent, v);
+                    world[vertexIndex] = sheetTransform.TransformPoint(vertices[vertexIndex]);
+                    int piece = RootOf(parent, vertexIndex);
                     Bounds bounds;
-                    if (pieces.TryGetValue(piece, out bounds)) { bounds.Encapsulate(world[v]); pieces[piece] = bounds; }
-                    else pieces[piece] = new Bounds(world[v], Vector3.zero);
+                    if (pieces.TryGetValue(piece, out bounds)) { bounds.Encapsulate(world[vertexIndex]); pieces[piece] = bounds; }
+                    else pieces[piece] = new Bounds(world[vertexIndex], Vector3.zero);
                 }
 
                 foreach (var pair in pieces)
@@ -1956,8 +1956,8 @@ namespace SeamlessInteriors
                     Bounds pieceBounds = pair.Value;
                     if (pieceBounds.size.magnitude < NO_GLASS_SMALLEST_PIECE) continue;
                     bool byAWindow = false;
-                    for (int o = 0; o < found && !byAWindow; o++)
-                        if (pieceBounds.SqrDistance(result[o].GlassCenter) < NO_GLASS_NEAR_A_WINDOW * NO_GLASS_NEAR_A_WINDOW) byAWindow = true;
+                    for (int windowIndex = 0; windowIndex < found && !byAWindow; windowIndex++)
+                        if (pieceBounds.SqrDistance(result[windowIndex].GlassCenter) < NO_GLASS_NEAR_A_WINDOW * NO_GLASS_NEAR_A_WINDOW) byAWindow = true;
                     if (byAWindow) continue;
 
                     // WHICH WAY THE WALL FACES COMES FROM A WINDOW ON THE SAME WALL, never from the painted
@@ -1972,13 +1972,13 @@ namespace SeamlessInteriors
                     // glass plane is where this opening's picture stands, in line with its neighbors.
                     Vector3 pieceMiddle = pieceBounds.center;
                     int sameWall = -1; float nearestPlane = float.MaxValue;
-                    for (int o = 0; o < found; o++)
+                    for (int windowIndex = 0; windowIndex < found; windowIndex++)
                     {
-                        Vector3 toPiece = pieceMiddle - result[o].GlassCenter;
+                        Vector3 toPiece = pieceMiddle - result[windowIndex].GlassCenter;
                         Vector3 level = new Vector3(toPiece.x, 0f, toPiece.z);
                         if (level.magnitude > NO_GLASS_SAME_WALL_WITHIN) continue;
-                        float fromPlane = Mathf.Abs(Vector3.Dot(toPiece, result[o].Outward));
-                        if (fromPlane < nearestPlane) { nearestPlane = fromPlane; sameWall = o; }
+                        float fromPlane = Mathf.Abs(Vector3.Dot(toPiece, result[windowIndex].Outward));
+                        if (fromPlane < nearestPlane) { nearestPlane = fromPlane; sameWall = windowIndex; }
                     }
                     if (sameWall < 0 || nearestPlane > NO_GLASS_SAME_WALL_PLANE) continue;
                     Vector3 wallOutward = new Vector3(result[sameWall].Outward.x, 0f, result[sameWall].Outward.z).normalized;
@@ -1989,14 +1989,14 @@ namespace SeamlessInteriors
 
                     // The wall's corners round the piece, in the piece's own frame.
                     float reachAlong = 0f;
-                    for (int v = 0; v < world.Length; v++)
-                        if (RootOf(parent, v) == pair.Key) reachAlong = Mathf.Max(reachAlong, Mathf.Abs(Vector3.Dot(world[v] - middle, along)));
+                    for (int vertexIndex = 0; vertexIndex < world.Length; vertexIndex++)
+                        if (RootOf(parent, vertexIndex) == pair.Key) reachAlong = Mathf.Max(reachAlong, Mathf.Abs(Vector3.Dot(world[vertexIndex] - middle, along)));
                     reachAlong = Mathf.Max(reachAlong, 1.2f);
                     float reachUp = Mathf.Max(pieceBounds.extents.y, 0.6f);
                     var corners = new List<Vector2>();
-                    for (int r = 0; r < renderers.Length; r++)
+                    for (int rendererIndex = 0; rendererIndex < renderers.Length; rendererIndex++)
                     {
-                        var wall = renderers[r];
+                        var wall = renderers[rendererIndex];
                         if (wall == null || wall == sheet || wall.sharedMaterial == null) continue;
                         if (MatchesWindowRole(3, wall.gameObject.name, wall.sharedMaterial.name) || MatchesWindowRole(0, wall.gameObject.name, wall.sharedMaterial.name)) continue;
                         if (wall.gameObject.name.IndexOf("Shadow", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
@@ -2008,30 +2008,30 @@ namespace SeamlessInteriors
                         // is set up from outside.
                         if (wallFilter.sharedMesh.bounds.SqrDistance(wallTransform.InverseTransformPoint(middle)) > 0.01f) continue;
                         Vector3[] wallVertices = wallFilter.sharedMesh.vertices;
-                        for (int v = 0; v < wallVertices.Length; v++)
+                        for (int vertexIndex = 0; vertexIndex < wallVertices.Length; vertexIndex++)
                         {
-                            Vector3 p = wallTransform.TransformPoint(wallVertices[v]) - middle;
-                            float depth = Vector3.Dot(p, intoRoom);
+                            Vector3 wallPoint = wallTransform.TransformPoint(wallVertices[vertexIndex]) - middle;
+                            float depth = Vector3.Dot(wallPoint, intoRoom);
                             if (Mathf.Abs(depth) > NO_GLASS_WALL_EITHER_SIDE) continue;
-                            float x = Vector3.Dot(p, along);
-                            if (Mathf.Abs(x) > reachAlong + 0.3f || Mathf.Abs(p.y) > reachUp + 0.3f) continue;
-                            corners.Add(new Vector2(x, p.y));
+                            float alongCoordinate = Vector3.Dot(wallPoint, along);
+                            if (Mathf.Abs(alongCoordinate) > reachAlong + 0.3f || Mathf.Abs(wallPoint.y) > reachUp + 0.3f) continue;
+                            corners.Add(new Vector2(alongCoordinate, wallPoint.y));
                         }
                     }
                     if (corners.Count == 0) continue;
 
                     float left = -(reachAlong + 0.3f), right = reachAlong + 0.3f, bottom = -(reachUp + 0.3f), top = reachUp + 0.3f;
-                    for (int c = 0; c < corners.Count; c++)
+                    for (int cornerIndex = 0; cornerIndex < corners.Count; cornerIndex++)
                     {
-                        if (Mathf.Abs(corners[c].y) >= NO_GLASS_MIDDLE_BAND) continue;
-                        if (corners[c].x < 0f && corners[c].x > left) left = corners[c].x;
-                        if (corners[c].x > 0f && corners[c].x < right) right = corners[c].x;
+                        if (Mathf.Abs(corners[cornerIndex].y) >= NO_GLASS_MIDDLE_BAND) continue;
+                        if (corners[cornerIndex].x < 0f && corners[cornerIndex].x > left) left = corners[cornerIndex].x;
+                        if (corners[cornerIndex].x > 0f && corners[cornerIndex].x < right) right = corners[cornerIndex].x;
                     }
-                    for (int c = 0; c < corners.Count; c++)
+                    for (int cornerIndex = 0; cornerIndex < corners.Count; cornerIndex++)
                     {
-                        if (corners[c].x <= left + NO_GLASS_CLEAR_OF_THE_SIDES || corners[c].x >= right - NO_GLASS_CLEAR_OF_THE_SIDES) continue;
-                        if (corners[c].y < 0f && corners[c].y > bottom) bottom = corners[c].y;
-                        if (corners[c].y > 0f && corners[c].y < top) top = corners[c].y;
+                        if (corners[cornerIndex].x <= left + NO_GLASS_CLEAR_OF_THE_SIDES || corners[cornerIndex].x >= right - NO_GLASS_CLEAR_OF_THE_SIDES) continue;
+                        if (corners[cornerIndex].y < 0f && corners[cornerIndex].y > bottom) bottom = corners[cornerIndex].y;
+                        if (corners[cornerIndex].y > 0f && corners[cornerIndex].y < top) top = corners[cornerIndex].y;
                     }
                     float width = right - left, height = top - bottom;
                     if (width < NO_GLASS_SMALLEST_HOLE || height < NO_GLASS_SMALLEST_HOLE || width > NO_GLASS_WIDEST || height > NO_GLASS_TALLEST
@@ -2158,14 +2158,14 @@ namespace SeamlessInteriors
 
                 if (role == 3 && meshRenderer != null) roleRenderer = meshRenderer;
 
-                Bounds mb = meshFilter.sharedMesh.bounds;
+                Bounds meshBounds = meshFilter.sharedMesh.bounds;
                 Matrix4x4 localToWorld = meshFilter.transform.localToWorldMatrix;
                 for (int deepIndex = 0; deepIndex < 8; deepIndex++)
                 {
-                    Vector3 corner = mb.center + new Vector3(
-                        ((deepIndex & 1) == 0) ? mb.extents.x : -mb.extents.x,
-                        ((deepIndex & 2) == 0) ? mb.extents.y : -mb.extents.y,
-                        ((deepIndex & 4) == 0) ? mb.extents.z : -mb.extents.z);
+                    Vector3 corner = meshBounds.center + new Vector3(
+                        ((deepIndex & 1) == 0) ? meshBounds.extents.x : -meshBounds.extents.x,
+                        ((deepIndex & 2) == 0) ? meshBounds.extents.y : -meshBounds.extents.y,
+                        ((deepIndex & 4) == 0) ? meshBounds.extents.z : -meshBounds.extents.z);
                     Vector3 local = worldToLocal.MultiplyPoint3x4(localToWorld.MultiplyPoint3x4(corner));
                     minimumCorner = Vector3.Min(minimumCorner, local);
                     maximumCorner = Vector3.Max(maximumCorner, local);

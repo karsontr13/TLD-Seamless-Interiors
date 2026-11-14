@@ -105,10 +105,10 @@ namespace SeamlessInteriors
                 var read = new Vector3[vertexCount];
                 for (int index = 0; index < vertexCount; index++)
                 {
-                    int o = index * stride;
-                    read[index] = new Vector3(System.BitConverter.ToSingle(raw, o),
-                                          System.BitConverter.ToSingle(raw, o + 4),
-                                          System.BitConverter.ToSingle(raw, o + 8));
+                    int byteOffset = index * stride;
+                    read[index] = new Vector3(System.BitConverter.ToSingle(raw, byteOffset),
+                                          System.BitConverter.ToSingle(raw, byteOffset + 4),
+                                          System.BitConverter.ToSingle(raw, byteOffset + 8));
                 }
 
                 // POSITIVE CONTROL. The read positions must span exactly the bounds the mesh
@@ -180,7 +180,7 @@ namespace SeamlessInteriors
                 var position = new Vector3[count];
                 Vector3[] normals = null;
                 Color32[] colors = null;
-                Vector2[] uv0 = null, uv1 = null;
+                Vector2[] firstTextureCoordinates = null, secondTextureCoordinates = null;
                 int offset = 0;
                 foreach (var vertexAttributeDescriptor in mesh.GetVertexAttributes())
                 {
@@ -202,14 +202,14 @@ namespace SeamlessInteriors
                     else if (vertexAttributeDescriptor.attribute == VertexAttribute.Color && vertexAttributeDescriptor.format == VertexAttributeFormat.UNorm8 && vertexAttributeDescriptor.dimension == 4)
                     {
                         colors = new Color32[count];
-                        for (int innerIndex = 0; innerIndex < count; innerIndex++) { int o = innerIndex * stride + at; colors[innerIndex] = new Color32(raw[o], raw[o + 1], raw[o + 2], raw[o + 3]); }
+                        for (int innerIndex = 0; innerIndex < count; innerIndex++) { int byteOffset = innerIndex * stride + at; colors[innerIndex] = new Color32(raw[byteOffset], raw[byteOffset + 1], raw[byteOffset + 2], raw[byteOffset + 3]); }
                     }
                     else if ((vertexAttributeDescriptor.attribute == VertexAttribute.TexCoord0 || vertexAttributeDescriptor.attribute == VertexAttribute.TexCoord1) && vertexAttributeDescriptor.dimension >= 2)
                     {
                         int step = FormatSize(vertexAttributeDescriptor.format);
-                        var uv = new Vector2[count];
-                        for (int innerIndex = 0; innerIndex < count; innerIndex++) uv[innerIndex] = new Vector2(ReadValue(raw, innerIndex * stride + at, vertexAttributeDescriptor.format), ReadValue(raw, innerIndex * stride + at + step, vertexAttributeDescriptor.format));
-                        if (vertexAttributeDescriptor.attribute == VertexAttribute.TexCoord0) uv0 = uv; else uv1 = uv;
+                        var textureCoordinates = new Vector2[count];
+                        for (int innerIndex = 0; innerIndex < count; innerIndex++) textureCoordinates[innerIndex] = new Vector2(ReadValue(raw, innerIndex * stride + at, vertexAttributeDescriptor.format), ReadValue(raw, innerIndex * stride + at + step, vertexAttributeDescriptor.format));
+                        if (vertexAttributeDescriptor.attribute == VertexAttribute.TexCoord0) firstTextureCoordinates = textureCoordinates; else secondTextureCoordinates = textureCoordinates;
                     }
                     offset += size;
                 }
@@ -227,13 +227,13 @@ namespace SeamlessInteriors
                 copy.vertices = position;
                 if (normals != null) copy.normals = normals;
                 if (colors != null) copy.colors32 = colors;
-                if (uv0 != null) copy.uv = uv0;
-                if (uv1 != null) copy.uv2 = uv1;
+                if (firstTextureCoordinates != null) copy.uv = firstTextureCoordinates;
+                if (secondTextureCoordinates != null) copy.uv2 = secondTextureCoordinates;
                 // The parts the renderer draws, as one list: a copy with more parts than materials would draw the rest too.
                 var triangles = new List<int>();
-                for (int s = 0; s < Mathf.Min(subMeshes, mesh.subMeshCount); s++)
+                for (int subMeshIndex = 0; subMeshIndex < Mathf.Min(subMeshes, mesh.subMeshCount); subMeshIndex++)
                 {
-                    var sub = mesh.GetSubMesh(s);
+                    var sub = mesh.GetSubMesh(subMeshIndex);
                     if (sub.topology != MeshTopology.Triangles) return null;
                     for (int deepIndex = 0; deepIndex < sub.indexCount; deepIndex++)
                     {
@@ -287,9 +287,9 @@ namespace SeamlessInteriors
             return 0f;
         }
 
-        private static float HalfToFloat(int h)
+        private static float HalfToFloat(int halfBits)
         {
-            int sign = (h >> 15) & 1, exponent = (h >> 10) & 31, mantissa = h & 1023;
+            int sign = (halfBits >> 15) & 1, exponent = (halfBits >> 10) & 31, mantissa = halfBits & 1023;
             float value = exponent == 0 ? mantissa / 1024f * 6.103515625e-05f : (1f + mantissa / 1024f) * Mathf.Pow(2f, exponent - 15);
             return sign == 1 ? -value : value;
         }

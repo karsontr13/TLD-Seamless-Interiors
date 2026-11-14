@@ -224,8 +224,8 @@ namespace SeamlessInteriors
         {
             try
             {
-                var tod = GameManager.GetTimeOfDayComponent();
-                return tod != null && tod.GetHoursPlayedNotPaused() < 0.05f;
+                var timeOfDay = GameManager.GetTimeOfDayComponent();
+                return timeOfDay != null && timeOfDay.GetHoursPlayedNotPaused() < 0.05f;
             }
             catch { return false; }
         }
@@ -412,27 +412,27 @@ namespace SeamlessInteriors
             var unclaimed = new List<string>();
             for (int index = 0; index < keys.Count; index++)
             {
-                string k = keys[index];
-                if (string.IsNullOrEmpty(k) || !k.StartsWith(prefix, System.StringComparison.Ordinal)) continue;
+                string key = keys[index];
+                if (string.IsNullOrEmpty(key) || !key.StartsWith(prefix, System.StringComparison.Ordinal)) continue;
 
                 bool taken = false;
                 foreach (var other in ActiveInteriors.Values)
                 {
                     if (other == instance) continue;
-                    if (other.LegacySourceId == k) { taken = true; break; }
+                    if (other.LegacySourceId == key) { taken = true; break; }
 
                     // A sibling resolved by the dedicated guid lookup stores the bare
                     // guid, so compare against the key's guid part too.
                     if (other.LegacySource == LegacySourceKind.Guid
                         && !string.IsNullOrEmpty(other.LegacySourceId)
-                        && k.EndsWith("_" + other.LegacySourceId, System.StringComparison.Ordinal))
+                        && key.EndsWith("_" + other.LegacySourceId, System.StringComparison.Ordinal))
                     {
                         taken = true;
                         break;
                     }
                 }
 
-                if (!taken) unclaimed.Add(k);
+                if (!taken) unclaimed.Add(key);
             }
 
             if (unclaimed.Count != 1) return null;
@@ -694,7 +694,7 @@ namespace SeamlessInteriors
             // Moving the furniture first puts the clone into the layout the save is
             // describing, and the container pass then lines up. It also creates the
             // containers the player crafted, which do not exist in the template at all.
-            IEnumerator placeRoutine = ApplyLegacyPlaceablesRoutine(instance, saveFormat, r => placeableCount = r);
+            IEnumerator placeRoutine = ApplyLegacyPlaceablesRoutine(instance, saveFormat, count => placeableCount = count);
             while (placeRoutine.MoveNext()) yield return placeRoutine.Current;
 
             if (instance.MasterInterior == null)
@@ -850,10 +850,10 @@ namespace SeamlessInteriors
                     string name = CleanGearName(gameObject.name);
 
                     bool wasChosen = false;
-                    for (int c = 0; c < chosenNames.Count; c++)
+                    for (int chosenIndex = 0; chosenIndex < chosenNames.Count; chosenIndex++)
                     {
-                        if (!string.Equals(chosenNames[c], name, System.StringComparison.Ordinal)) continue;
-                        if ((chosenPositions[c] - localPosition).sqrMagnitude > sqrTolerance) continue;
+                        if (!string.Equals(chosenNames[chosenIndex], name, System.StringComparison.Ordinal)) continue;
+                        if ((chosenPositions[chosenIndex] - localPosition).sqrMagnitude > sqrTolerance) continue;
                         wasChosen = true;
                         break;
                     }
@@ -893,13 +893,13 @@ namespace SeamlessInteriors
             index = blob.IndexOf(':', index + marker.Length);
             if (index < 0) return null;
 
-            int q1 = blob.IndexOf('"', index);
-            if (q1 < 0) return null;
+            int openingQuote = blob.IndexOf('"', index);
+            if (openingQuote < 0) return null;
 
-            int q2 = FindClosingQuote(blob, q1 + 1);
-            if (q2 < 0) return null;
+            int closingQuote = FindClosingQuote(blob, openingQuote + 1);
+            if (closingQuote < 0) return null;
 
-            return UnescapeJson(blob.Substring(q1 + 1, q2 - q1 - 1));
+            return UnescapeJson(blob.Substring(openingQuote + 1, closingQuote - openingQuote - 1));
         }
 
         // ─── 1. Gear ───────────────────────────────────────────────────────────
@@ -1035,12 +1035,12 @@ namespace SeamlessInteriors
                 localPositions[index] = interiorTransform.InverseTransformPoint(container.transform.position);
 
                 var guidComp = container.GetComponent<ObjectGuid>();
-                string g = (guidComp != null) ? ModGuid(guidComp) : null;
+                string guid = (guidComp != null) ? ModGuid(guidComp) : null;
                 // CloneContainerGuidFixPatch appends "_CLONE" so the clone's containers
                 // do not mirror the originals; strip it back off for matching.
-                if (!string.IsNullOrEmpty(g) && g.EndsWith("_CLONE"))
-                    g = g.Substring(0, g.Length - "_CLONE".Length);
-                guids[index] = g;
+                if (!string.IsNullOrEmpty(guid) && guid.EndsWith("_CLONE"))
+                    guid = guid.Substring(0, guid.Length - "_CLONE".Length);
+                guids[index] = guid;
             }
 
             // Clean object names, for the prefab-name fallback below.
@@ -1051,9 +1051,9 @@ namespace SeamlessInteriors
             var entries = new List<string>();
             int byGuid = 0, byPosition = 0, byName = 0, missed = 0;
 
-            for (int e = 0; e < list.m_SerializedContainers.Count; e++)
+            for (int savedContainerIndex = 0; savedContainerIndex < list.m_SerializedContainers.Count; savedContainerIndex++)
             {
-                ContainerSaveData csd = list.m_SerializedContainers[e];
+                ContainerSaveData csd = list.m_SerializedContainers[savedContainerIndex];
                 if (csd == null) continue;
                 if (string.IsNullOrEmpty(csd.m_SearializedContainer)) continue;
 
@@ -1192,17 +1192,17 @@ namespace SeamlessInteriors
             var entries = new List<string>();
             var usedKeys = new HashSet<string>();
 
-            int n = 0;
-            n += CollectLegacyStates(saveFormat.m_BreakDownObjectsSerialized, TAG_BREAKDOWN, instance, entries, usedKeys);
-            n += CollectLegacyStates(saveFormat.m_HarvestablesSerialized, TAG_HARVESTABLE, instance, entries, usedKeys);
-            n += CollectLegacyStates(saveFormat.m_OpenClosersSerialized, TAG_OPENCLOSE, instance, entries, usedKeys);
-            n += CollectLegacyBrokenDecorations(saveFormat, entries, usedKeys);
+            int stateCount = 0;
+            stateCount += CollectLegacyStates(saveFormat.m_BreakDownObjectsSerialized, TAG_BREAKDOWN, instance, entries, usedKeys);
+            stateCount += CollectLegacyStates(saveFormat.m_HarvestablesSerialized, TAG_HARVESTABLE, instance, entries, usedKeys);
+            stateCount += CollectLegacyStates(saveFormat.m_OpenClosersSerialized, TAG_OPENCLOSE, instance, entries, usedKeys);
+            stateCount += CollectLegacyBrokenDecorations(saveFormat, entries, usedKeys);
 
             string path = GetInteractiveStateEntryName(instance);
             if (path == null) return 0;
 
             SaveStore.Write(path, "[\n" + string.Join(",\n", entries) + "\n]");
-            return n;
+            return stateCount;
         }
 
         // Repaired cabinet doors: the old scene's list, by guid, in the shape SaveInteractiveState writes.
@@ -1536,30 +1536,30 @@ namespace SeamlessInteriors
 
             for (; index < json.Length; index++)
             {
-                char c = json[index];
+                char character = json[index];
 
                 if (inString)
                 {
-                    if (c == '\\') { index++; continue; }
-                    if (c == '"') inString = false;
+                    if (character == '\\') { index++; continue; }
+                    if (character == '"') inString = false;
                     continue;
                 }
 
-                if (c == '"')
+                if (character == '"')
                 {
                     inString = true;
                     if (depth == 0 && elemStart < 0) elemStart = index;
                     continue;
                 }
 
-                if (c == '{' || c == '[')
+                if (character == '{' || character == '[')
                 {
                     if (depth == 0 && elemStart < 0) elemStart = index;
                     depth++;
                     continue;
                 }
 
-                if (c == '}' || c == ']')
+                if (character == '}' || character == ']')
                 {
                     if (depth == 0)
                     {
@@ -1577,7 +1577,7 @@ namespace SeamlessInteriors
                     continue;
                 }
 
-                if (c == ',')
+                if (character == ',')
                 {
                     if (depth == 0 && elemStart >= 0)
                     {
@@ -1587,7 +1587,7 @@ namespace SeamlessInteriors
                     continue;
                 }
 
-                if (depth == 0 && elemStart < 0 && !char.IsWhiteSpace(c)) elemStart = index;
+                if (depth == 0 && elemStart < 0 && !char.IsWhiteSpace(character)) elemStart = index;
             }
 
             if (elemStart >= 0) AddTrimmed(result, json, elemStart, json.Length - elemStart);
@@ -1597,8 +1597,8 @@ namespace SeamlessInteriors
         private static void AddTrimmed(List<string> target, string source, int start, int length)
         {
             if (length <= 0) return;
-            string s = source.Substring(start, length).Trim();
-            if (s.Length > 0) target.Add(s);
+            string trimmed = source.Substring(start, length).Trim();
+            if (trimmed.Length > 0) target.Add(trimmed);
         }
 
         // The game writes these aggregate lists either as an array of objects or as an
@@ -1743,9 +1743,9 @@ namespace SeamlessInteriors
 
                 checked_++;
 
-                Vector3 s = gear.transform.lossyScale;
-                float maximum = Mathf.Max(Mathf.Abs(s.x), Mathf.Max(Mathf.Abs(s.y), Mathf.Abs(s.z)));
-                float minimum = Mathf.Min(Mathf.Abs(s.x), Mathf.Min(Mathf.Abs(s.y), Mathf.Abs(s.z)));
+                Vector3 scale = gear.transform.lossyScale;
+                float maximum = Mathf.Max(Mathf.Abs(scale.x), Mathf.Max(Mathf.Abs(scale.y), Mathf.Abs(scale.z)));
+                float minimum = Mathf.Min(Mathf.Abs(scale.x), Mathf.Min(Mathf.Abs(scale.y), Mathf.Abs(scale.z)));
 
                 // 1.35 catches a real problem while ignoring the clone's own
                 // ScaleAdjustment, which is a few percent.
@@ -1755,7 +1755,7 @@ namespace SeamlessInteriors
                 if (odd <= 15)
                 {
                     string parent = gear.transform.parent != null ? gear.transform.parent.name : "ROOT";
-                    ModLogger.Info($"[SCALE-DIAG] '{gear.gameObject.name}' local={gear.transform.localScale} world={s} parent='{parent}'");
+                    ModLogger.Info($"[SCALE-DIAG] '{gear.gameObject.name}' local={gear.transform.localScale} world={scale} parent='{parent}'");
                 }
             }
 
@@ -1819,9 +1819,9 @@ namespace SeamlessInteriors
                     var breakDown = placeable.gameObject.GetComponent<Il2Cpp.BreakDown>();
                     if (breakDown != null)
                     {
-                        string s = breakDown.Serialize();
-                        brokenDown = !string.IsNullOrEmpty(s)
-                                     && s.IndexOf("\"m_HasBeenBrokenDown\":true", System.StringComparison.Ordinal) >= 0;
+                        string serialized = breakDown.Serialize();
+                        brokenDown = !string.IsNullOrEmpty(serialized)
+                                     && serialized.IndexOf("\"m_HasBeenBrokenDown\":true", System.StringComparison.Ordinal) >= 0;
                     }
                 }
                 catch { }

@@ -18,16 +18,16 @@ namespace SeamlessInteriors
                 if (curing != null)
                 {
                     var state = curing.SerializeCuringStorage();
-                    string s = state != null ? Utils.SerializeObject(state) : null;
-                    if (!string.IsNullOrEmpty(s)) extra += $",\"cs\":\"{EscapeJson(s)}\"";
+                    string serializedState = state != null ? Utils.SerializeObject(state) : null;
+                    if (!string.IsNullOrEmpty(serializedState)) extra += $",\"cs\":\"{EscapeJson(serializedState)}\"";
                 }
 
                 var photo = gameObject.GetComponent<FramedPhoto>();
                 if (photo != null)
                 {
                     var state = photo.Serialize();
-                    string s = state != null ? Utils.SerializeObject(state) : null;
-                    if (!string.IsNullOrEmpty(s)) extra += $",\"fp\":\"{EscapeJson(s)}\"";
+                    string serializedState = state != null ? Utils.SerializeObject(state) : null;
+                    if (!string.IsNullOrEmpty(serializedState)) extra += $",\"fp\":\"{EscapeJson(serializedState)}\"";
                 }
             }
             catch (System.Exception exception)

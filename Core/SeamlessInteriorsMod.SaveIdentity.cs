@@ -588,9 +588,9 @@ namespace SeamlessInteriors
         private static bool IsPlainTag(string text)
         {
             if (string.IsNullOrEmpty(text) || text.Length != 32) return false;
-            foreach (char c in text)
+            foreach (char character in text)
             {
-                bool hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+                bool hex = (character >= '0' && character <= '9') || (character >= 'a' && character <= 'f') || (character >= 'A' && character <= 'F');
                 if (!hex) return false;
             }
             return true;
@@ -647,8 +647,8 @@ namespace SeamlessInteriors
         {
             try
             {
-                var tod = GameManager.GetTimeOfDayComponent();
-                return tod != null ? tod.GetHoursPlayedNotPaused() : 0f;
+                var timeOfDay = GameManager.GetTimeOfDayComponent();
+                return timeOfDay != null ? timeOfDay.GetHoursPlayedNotPaused() : 0f;
             }
             catch { return 0f; }
         }

@@ -207,15 +207,15 @@ namespace SeamlessInteriors
         {
             if (handlers == null) return;
 
-            foreach (Delegate otherDelegate in handlers.GetInvocationList())
+            foreach (Delegate handler in handlers.GetInvocationList())
             {
                 try
                 {
-                    ((Action<string>)otherDelegate)(interiorId);
+                    ((Action<string>)handler)(interiorId);
                 }
                 catch (Exception exception)
                 {
-                    string who = otherDelegate.Method.DeclaringType != null ? otherDelegate.Method.DeclaringType.Name + "." + otherDelegate.Method.Name : otherDelegate.Method.Name;
+                    string who = handler.Method.DeclaringType != null ? handler.Method.DeclaringType.Name + "." + handler.Method.Name : handler.Method.Name;
                     ModLogger.Warning($"[API] {interiorId}: a listener to the '{what}' event threw an error ({who}): {exception}");
                 }
             }

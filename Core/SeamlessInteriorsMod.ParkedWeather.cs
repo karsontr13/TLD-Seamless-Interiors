@@ -266,11 +266,11 @@ namespace SeamlessInteriors
                 if (!(flags && s_WallMemberOnScreen[index]))
                 {
                     // A window alone on its own camera has no wall flag: its glass's middle decides.
-                    Vector3 v = main.WorldToViewportPoint(glass);
-                    if (v.z <= 0f || v.x < 0f || v.x > 1f || v.y < 0f || v.y > 1f) continue;
+                    Vector3 viewportPoint = main.WorldToViewportPoint(glass);
+                    if (viewportPoint.z <= 0f || viewportPoint.x < 0f || viewportPoint.x > 1f || viewportPoint.y < 0f || viewportPoint.y > 1f) continue;
                 }
-                float d = NoGarbageMath.Dot(NoGarbageMath.Sub(glass, eye), gaze);   // on the fields (NoGarbageMath.cs)
-                if (d > 0f && d < nearest) nearest = d;
+                float depthAlongGaze = NoGarbageMath.Dot(NoGarbageMath.Sub(glass, eye), gaze);   // on the fields (NoGarbageMath.cs)
+                if (depthAlongGaze > 0f && depthAlongGaze < nearest) nearest = depthAlongGaze;
             }
             return nearest == float.MaxValue ? 0f : System.Math.Max(0f, nearest - 0.3f);
         }

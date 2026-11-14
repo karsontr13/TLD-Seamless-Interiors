@@ -427,39 +427,39 @@ namespace SeamlessInteriors
         private static bool TryUndoPreParkStretch(SeamlessInteriorInstance instance, Vector3 lifted, out Vector3 unstretched)
         {
             unstretched = lifted;
-            Vector3 s;
-            if (!s_PreParkStretch.TryGetValue(instance.Config.InteriorSceneBaseName, out s)) return false;
+            Vector3 stretchScale;
+            if (!s_PreParkStretch.TryGetValue(instance.Config.InteriorSceneBaseName, out stretchScale)) return false;
 
             Transform transform = instance.MasterInterior.transform;
             Quaternion asAuthored = Quaternion.AngleAxis(-instance.ParkedYawCorrection, Vector3.up) * transform.rotation;
             Vector3 inRoom = Quaternion.Inverse(asAuthored) * (lifted - transform.position);
-            inRoom = new Vector3(inRoom.x / s.x, inRoom.y / s.y, inRoom.z / s.z);
+            inRoom = new Vector3(inRoom.x / stretchScale.x, inRoom.y / stretchScale.y, inRoom.z / stretchScale.z);
             unstretched = transform.position + asAuthored * inRoom;
             return true;
         }
 
-        private static long LeakCellKey(Vector3 p)
+        private static long LeakCellKey(Vector3 position)
         {
             return PackCell(
-                Mathf.FloorToInt(p.x / LEAKED_GEAR_MATCH_RADIUS),
-                Mathf.FloorToInt(p.y / LEAKED_GEAR_MATCH_RADIUS),
-                Mathf.FloorToInt(p.z / LEAKED_GEAR_MATCH_RADIUS));
+                Mathf.FloorToInt(position.x / LEAKED_GEAR_MATCH_RADIUS),
+                Mathf.FloorToInt(position.y / LEAKED_GEAR_MATCH_RADIUS),
+                Mathf.FloorToInt(position.z / LEAKED_GEAR_MATCH_RADIUS));
         }
 
         // 3x3x3 cell neighbourhood, because a match can sit just across a cell border.
         private static bool HasOwnedCopyNear(Dictionary<long, List<DedupEntry>> cells,
                                              string name, Vector3 position, float sqrRadius)
         {
-            int bx = Mathf.FloorToInt(position.x / LEAKED_GEAR_MATCH_RADIUS);
-            int by = Mathf.FloorToInt(position.y / LEAKED_GEAR_MATCH_RADIUS);
-            int bz = Mathf.FloorToInt(position.z / LEAKED_GEAR_MATCH_RADIUS);
+            int cellX = Mathf.FloorToInt(position.x / LEAKED_GEAR_MATCH_RADIUS);
+            int cellY = Mathf.FloorToInt(position.y / LEAKED_GEAR_MATCH_RADIUS);
+            int cellZ = Mathf.FloorToInt(position.z / LEAKED_GEAR_MATCH_RADIUS);
 
-            for (int dx = -1; dx <= 1; dx++)
-                for (int dy = -1; dy <= 1; dy++)
-                    for (int dz = -1; dz <= 1; dz++)
+            for (int offsetX = -1; offsetX <= 1; offsetX++)
+                for (int offsetY = -1; offsetY <= 1; offsetY++)
+                    for (int offsetZ = -1; offsetZ <= 1; offsetZ++)
                     {
                         List<DedupEntry> bucket;
-                        if (!cells.TryGetValue(PackCell(bx + dx, by + dy, bz + dz), out bucket)) continue;
+                        if (!cells.TryGetValue(PackCell(cellX + offsetX, cellY + offsetY, cellZ + offsetZ), out bucket)) continue;
 
                         foreach (var dedupEntry in bucket)
                         {

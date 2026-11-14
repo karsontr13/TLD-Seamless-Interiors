@@ -53,12 +53,12 @@ namespace SeamlessInteriors
             index = serialized.IndexOf(':', index + marker.Length);
             if (index < 0) return null;
 
-            int q1 = serialized.IndexOf('"', index);
-            if (q1 < 0) return null;
-            int q2 = serialized.IndexOf('"', q1 + 1);
-            if (q2 < 0) return null;
+            int openingQuote = serialized.IndexOf('"', index);
+            if (openingQuote < 0) return null;
+            int closingQuote = serialized.IndexOf('"', openingQuote + 1);
+            if (closingQuote < 0) return null;
 
-            string guid = serialized.Substring(q1 + 1, q2 - q1 - 1);
+            string guid = serialized.Substring(openingQuote + 1, closingQuote - openingQuote - 1);
             return string.IsNullOrEmpty(guid) ? null : guid;
         }
 
@@ -71,9 +71,9 @@ namespace SeamlessInteriors
             var components = instance.MasterInterior.GetComponentsInChildren<T>(true);
             int count = 0;
 
-            foreach (var c in components)
+            foreach (var component in components)
             {
-                if (c == null || c.gameObject == null) continue;
+                if (component == null || component.gameObject == null) continue;
 
                 string serialized;
                 try
@@ -81,18 +81,18 @@ namespace SeamlessInteriors
                     // In Il2Cpp, Serialize() is not on a shared interface but declared
                     // separately on each type, hence the per-type wrapper below rather
                     // than a dynamic call.
-                    serialized = SerializeComponent(c, typeTag);
+                    serialized = SerializeComponent(component, typeTag);
                 }
                 catch (System.Exception exception)
                 {
                     if (s_DebugBounds)
-                        ModLogger.Warning($"[STATE-SAVE] Serialize error: {typeTag} '{c.gameObject.name}' - {exception.Message}");
+                        ModLogger.Warning($"[STATE-SAVE] Serialize error: {typeTag} '{component.gameObject.name}' - {exception.Message}");
                     continue;
                 }
 
                 if (string.IsNullOrEmpty(serialized)) continue;
 
-                string uniqueKey = BuildStateKey(typeTag, interiorTransform, c, serialized);
+                string uniqueKey = BuildStateKey(typeTag, interiorTransform, component, serialized);
 
                 // On a clash (same name + position on the guid-less fallback path) SKIP
                 // the entry. The old "#N" suffix depended on ordering and could apply a
@@ -171,8 +171,8 @@ namespace SeamlessInteriors
                     }
                 case TAG_LOCK:
                     {
-                        var otherLock = component.TryCast<Il2Cpp.Lock>();
-                        return (otherLock != null) ? otherLock.Serialize() : null;
+                        var lockComponent = component.TryCast<Il2Cpp.Lock>();
+                        return (lockComponent != null) ? lockComponent.Serialize() : null;
                     }
                 case TAG_BROKENDECO:
                     {
@@ -223,8 +223,8 @@ namespace SeamlessInteriors
                     }
                 case TAG_LOCK:
                     {
-                        var otherLock = component.TryCast<Il2Cpp.Lock>();
-                        if (otherLock != null) otherLock.Deserialize(data);
+                        var lockComponent = component.TryCast<Il2Cpp.Lock>();
+                        if (lockComponent != null) lockComponent.Deserialize(data);
                         return;
                     }
                 case TAG_BROKENDECO:
@@ -243,26 +243,26 @@ namespace SeamlessInteriors
         }
 
         // The serialized payloads are stored as JSON strings, so they have to be escaped.
-        private static string EscapeJson(string s)
+        private static string EscapeJson(string text)
         {
-            return s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\r", "\\r");
+            return text.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\r", "\\r");
         }
 
-        private static string UnescapeJson(string s)
+        private static string UnescapeJson(string text)
         {
-            if (string.IsNullOrEmpty(s)) return s;
+            if (string.IsNullOrEmpty(text)) return text;
 
-            var builder = new System.Text.StringBuilder(s.Length);
-            for (int index = 0; index < s.Length; index++)
+            var builder = new System.Text.StringBuilder(text.Length);
+            for (int index = 0; index < text.Length; index++)
             {
-                char ch = s[index];
-                if (ch != '\\' || index + 1 >= s.Length)
+                char character = text[index];
+                if (character != '\\' || index + 1 >= text.Length)
                 {
-                    builder.Append(ch);
+                    builder.Append(character);
                     continue;
                 }
 
-                char next = s[++index];
+                char next = text[++index];
                 switch (next)
                 {
                     case 'n': builder.Append('\n'); break;
@@ -353,17 +353,17 @@ namespace SeamlessInteriors
             var components = instance.MasterInterior.GetComponentsInChildren<T>(true);
             int restored = 0;
 
-            foreach (var c in components)
+            foreach (var component in components)
             {
-                if (c == null || c.gameObject == null) continue;
+                if (component == null || component.gameObject == null) continue;
 
                 // Building the key requires serializing the current state (the guid is
                 // read from it). The value is used for identity only.
                 string currentSerialized;
-                try { currentSerialized = SerializeComponent(c, typeTag); }
+                try { currentSerialized = SerializeComponent(component, typeTag); }
                 catch { continue; }
 
-                string uniqueKey = BuildStateKey(typeTag, interiorTransform, c, currentSerialized);
+                string uniqueKey = BuildStateKey(typeTag, interiorTransform, component, currentSerialized);
 
                 // The same key twice means the identity is ambiguous: leave it alone.
                 if (!usedKeys.Add(uniqueKey))
@@ -383,7 +383,7 @@ namespace SeamlessInteriors
 
                 try
                 {
-                    DeserializeComponent(c, typeTag, data);
+                    DeserializeComponent(component, typeTag, data);
                     restored++;
                 }
                 catch (System.Exception exception)
@@ -405,16 +405,16 @@ namespace SeamlessInteriors
 
             while (index < json.Length)
             {
-                int kIndex = json.IndexOf("\"k\":\"", index);
-                if (kIndex < 0) break;
-                int kStart = kIndex + 5;
+                int keyIndex = json.IndexOf("\"k\":\"", index);
+                if (keyIndex < 0) break;
+                int kStart = keyIndex + 5;
                 int kEnd = FindClosingQuote(json, kStart);
                 if (kEnd < 0) break;
                 string key = UnescapeJson(json.Substring(kStart, kEnd - kStart));
 
-                int dIndex = json.IndexOf("\"d\":\"", kEnd);
-                if (dIndex < 0) break;
-                int dStart = dIndex + 5;
+                int dataIndex = json.IndexOf("\"d\":\"", kEnd);
+                if (dataIndex < 0) break;
+                int dStart = dataIndex + 5;
                 int dEnd = FindClosingQuote(json, dStart);
                 if (dEnd < 0) break;
                 string data = UnescapeJson(json.Substring(dStart, dEnd - dStart));
@@ -430,17 +430,17 @@ namespace SeamlessInteriors
 
         // Finds the closing quote, skipping escaped quotes (an odd number of preceding
         // backslashes means the quote itself is escaped).
-        private static int FindClosingQuote(string s, int start)
+        private static int FindClosingQuote(string text, int start)
         {
             int index = start;
-            while (index < s.Length)
+            while (index < text.Length)
             {
-                index = s.IndexOf('"', index);
+                index = text.IndexOf('"', index);
                 if (index < 0) return -1;
 
                 int backslashes = 0;
-                int p = index - 1;
-                while (p >= start && s[p] == '\\') { backslashes++; p--; }
+                int backslashIndex = index - 1;
+                while (backslashIndex >= start && text[backslashIndex] == '\\') { backslashes++; backslashIndex--; }
 
                 if (backslashes % 2 == 0) return index;
                 index++;

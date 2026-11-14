@@ -219,10 +219,10 @@ namespace SeamlessInteriors
                     // Only objects that already carry a sound object: asking the engine about any
                     // other would leave a new AkGameObj behind on it.
                     var emitters = gameObject.GetComponentsInChildren<AkGameObj>(true);
-                    for (int e = 0; e < emitters.Length; e++)
+                    for (int emitterIndex = 0; emitterIndex < emitters.Length; emitterIndex++)
                     {
-                        if (emitters[e] == null) continue;
-                        GameObject emitter = emitters[e].gameObject;
+                        if (emitters[emitterIndex] == null) continue;
+                        GameObject emitter = emitters[emitterIndex].gameObject;
                         AkSoundEngine.SetScalingFactor(emitter, scaleNow);
                         s_FarSourceObjects.Add(emitter);
                     }
@@ -358,10 +358,10 @@ namespace SeamlessInteriors
                 var animal = animals[index];
                 if (animal == null) continue;
                 var emitters = animal.gameObject.GetComponentsInChildren<AkGameObj>(true);
-                for (int e = 0; e < emitters.Length; e++)
+                for (int emitterIndex = 0; emitterIndex < emitters.Length; emitterIndex++)
                 {
-                    if (emitters[e] == null) continue;
-                    GameObject emitter = emitters[e].gameObject;
+                    if (emitters[emitterIndex] == null) continue;
+                    GameObject emitter = emitters[emitterIndex].gameObject;
                     if (!s_AnimalSoundObjectIds.Add(emitter.GetInstanceID())) continue;
                     AkSoundEngine.SetScalingFactor(emitter, scaleNow);
                     s_AnimalSoundObjects.Add(emitter);
@@ -441,8 +441,8 @@ namespace SeamlessInteriors
                 bool onStart = false;
                 var triggers = state.triggerList;
                 if (triggers != null)
-                    for (int t = 0; t < triggers.Count; t++)
-                        if (triggers[t] == SoundTriggerOnStart) { onStart = true; break; }
+                    for (int triggerIndex = 0; triggerIndex < triggers.Count; triggerIndex++)
+                        if (triggers[triggerIndex] == SoundTriggerOnStart) { onStart = true; break; }
                 if (!onStart) continue;
 
                 bool inRoom = false;
@@ -774,10 +774,10 @@ namespace SeamlessInteriors
 
             for (int index = 0; index < known.Length; index++)
             {
-                var akGameObj = known[index];
-                if (akGameObj == null) continue;
+                var akGameGameObject = known[index];
+                if (akGameGameObject == null) continue;
 
-                GameObject gameObject = akGameObj.gameObject;
+                GameObject gameObject = akGameGameObject.gameObject;
                 if (!gameObject.activeInHierarchy) continue;
 
                 var scene = gameObject.scene;

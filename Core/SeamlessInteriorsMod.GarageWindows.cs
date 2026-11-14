@@ -50,40 +50,40 @@ namespace SeamlessInteriors
             var mesh = OriginalGlassMesh(glassMeshFilter.sharedMesh);
             var world = WorldVerts(glassMeshFilter);
             var triangles = SharedGlassBaseTriangles(mesh);
-            Vector3 c = opening.GlassCenter, R = opening.Right, U = opening.Up, O = opening.Outward;
+            Vector3 glassCenter = opening.GlassCenter, rightDirection = opening.Right, upDirection = opening.Up, outwardDirection = opening.Outward;
             float halfW = opening.GlassWidth * 0.5f + 0.05f, halfH = opening.GlassHeight * 0.5f + 0.05f;
             var rectangles = new List<Vector4>();
-            for (int t = 0; t + 2 < triangles.Length; t += 3)
+            for (int triangleStart = 0; triangleStart + 2 < triangles.Length; triangleStart += 3)
             {
-                float r0 = float.MaxValue, r1 = float.MinValue, u0 = float.MaxValue, u1 = float.MinValue;
+                float minimumRight = float.MaxValue, maximumRight = float.MinValue, minimumUp = float.MaxValue, maximumUp = float.MinValue;
                 bool own = true;
                 for (int deepIndex = 0; deepIndex < 3; deepIndex++)
                 {
-                    Vector3 p = world[triangles[t + deepIndex]] - c;
-                    float r = Vector3.Dot(p, R), u = Vector3.Dot(p, U);
-                    if (Mathf.Abs(Vector3.Dot(p, O)) > 0.03f || Mathf.Abs(r) > halfW || Mathf.Abs(u) > halfH) { own = false; break; }
-                    r0 = Mathf.Min(r0, r); r1 = Mathf.Max(r1, r); u0 = Mathf.Min(u0, u); u1 = Mathf.Max(u1, u);
+                    Vector3 cornerOffset = world[triangles[triangleStart + deepIndex]] - glassCenter;
+                    float rightCoordinate = Vector3.Dot(cornerOffset, rightDirection), upCoordinate = Vector3.Dot(cornerOffset, upDirection);
+                    if (Mathf.Abs(Vector3.Dot(cornerOffset, outwardDirection)) > 0.03f || Mathf.Abs(rightCoordinate) > halfW || Mathf.Abs(upCoordinate) > halfH) { own = false; break; }
+                    minimumRight = Mathf.Min(minimumRight, rightCoordinate); maximumRight = Mathf.Max(maximumRight, rightCoordinate); minimumUp = Mathf.Min(minimumUp, upCoordinate); maximumUp = Mathf.Max(maximumUp, upCoordinate);
                 }
                 if (!own) continue;
-                var box = new Vector4(r0, r1, u0, u1);
+                var box = new Vector4(minimumRight, maximumRight, minimumUp, maximumUp);
                 bool merged = false;
                 for (int innerIndex = 0; innerIndex < rectangles.Count; innerIndex++)
                 {
-                    var b = rectangles[innerIndex];
-                    if (Mathf.Abs(b.x - box.x) < 0.05f && Mathf.Abs(b.y - box.y) < 0.05f && Mathf.Abs(b.z - box.z) < 0.05f && Mathf.Abs(b.w - box.w) < 0.05f)
-                    { rectangles[innerIndex] = new Vector4(Mathf.Min(b.x, box.x), Mathf.Max(b.y, box.y), Mathf.Min(b.z, box.z), Mathf.Max(b.w, box.w)); merged = true; break; }
+                    var existingRectangle = rectangles[innerIndex];
+                    if (Mathf.Abs(existingRectangle.x - box.x) < 0.05f && Mathf.Abs(existingRectangle.y - box.y) < 0.05f && Mathf.Abs(existingRectangle.z - box.z) < 0.05f && Mathf.Abs(existingRectangle.w - box.w) < 0.05f)
+                    { rectangles[innerIndex] = new Vector4(Mathf.Min(existingRectangle.x, box.x), Mathf.Max(existingRectangle.y, box.y), Mathf.Min(existingRectangle.z, box.z), Mathf.Max(existingRectangle.w, box.w)); merged = true; break; }
                 }
                 if (!merged) rectangles.Add(box);
             }
             if (rectangles.Count != 4) return false;
-            var l = new List<Vector4>(); var r2 = new List<Vector4>();
-            foreach (var b in rectangles) ((b.x + b.y) * 0.5f < 0f ? l : r2).Add(b);
-            if (l.Count != 2 || r2.Count != 2) return false;
-            left = new Vector4(Mathf.Min(l[0].x, l[1].x), Mathf.Max(l[0].y, l[1].y), Mathf.Min(l[0].z, l[1].z), Mathf.Max(l[0].w, l[1].w));
-            right = new Vector4(Mathf.Min(r2[0].x, r2[1].x), Mathf.Max(r2[0].y, r2[1].y), Mathf.Min(r2[0].z, r2[1].z), Mathf.Max(r2[0].w, r2[1].w));
+            var leftRectangles = new List<Vector4>(); var rightRectangles = new List<Vector4>();
+            foreach (var rectangle in rectangles) ((rectangle.x + rectangle.y) * 0.5f < 0f ? leftRectangles : rightRectangles).Add(rectangle);
+            if (leftRectangles.Count != 2 || rightRectangles.Count != 2) return false;
+            left = new Vector4(Mathf.Min(leftRectangles[0].x, leftRectangles[1].x), Mathf.Max(leftRectangles[0].y, leftRectangles[1].y), Mathf.Min(leftRectangles[0].z, leftRectangles[1].z), Mathf.Max(leftRectangles[0].w, leftRectangles[1].w));
+            right = new Vector4(Mathf.Min(rightRectangles[0].x, rightRectangles[1].x), Mathf.Max(rightRectangles[0].y, rightRectangles[1].y), Mathf.Min(rightRectangles[0].z, rightRectangles[1].z), Mathf.Max(rightRectangles[0].w, rightRectangles[1].w));
             if (left.y >= right.x) return false;
             // Each column's panes meet at one height: the lower one's top.
-            seam = (Mathf.Min(l[0].w, l[1].w) + Mathf.Min(r2[0].w, r2[1].w)) * 0.5f;
+            seam = (Mathf.Min(leftRectangles[0].w, leftRectangles[1].w) + Mathf.Min(rightRectangles[0].w, rightRectangles[1].w)) * 0.5f;
             return true;
         }
 
@@ -126,45 +126,45 @@ namespace SeamlessInteriors
         {
             var mesh = frameMeshFilter.sharedMesh;
             var world = WorldVerts(frameMeshFilter);
-            Vector3 c = opening.GlassCenter, R = opening.Right, U = opening.Up, O = opening.Outward;
-            Vector2[] uv = mesh.uv;
-            Vector2[] uv2 = mesh.uv2;
-            Transform transform = sash.PaneRoot;
+            Vector3 glassCenter = opening.GlassCenter, rightDirection = opening.Right, upDirection = opening.Up, outwardDirection = opening.Outward;
+            Vector2[] sourceTextureCoordinates = mesh.uv;
+            Vector2[] sourceSecondTextureCoordinates = mesh.uv2;
+            Transform paneRoot = sash.PaneRoot;
             var renderer = frameMeshFilter.GetComponent<MeshRenderer>();
             var hidden = new Dictionary<int, HashSet<int>>();
-            for (int s = 0; s < mesh.subMeshCount; s++)
+            for (int subMeshIndex = 0; subMeshIndex < mesh.subMeshCount; subMeshIndex++)
             {
-                int[] triangles = FrameBaseTriangles(mesh, s);
+                int[] triangles = FrameBaseTriangles(mesh, subMeshIndex);
                 var vertices = new List<Vector3>();
                 var uvs = new List<Vector2>();
-                var uvs2 = new List<Vector2>();
+                var pieceSecondTextureCoordinateList = new List<Vector2>();
                 var own = new HashSet<int>();
-                for (int t = 0; t + 2 < triangles.Length; t += 3)
+                for (int triangleStart = 0; triangleStart + 2 < triangles.Length; triangleStart += 3)
                 {
                     bool inside = true;
                     for (int deepIndex = 0; deepIndex < 3 && inside; deepIndex++)
                     {
-                        Vector3 p = world[triangles[t + deepIndex]] - c;
-                        float r = Vector3.Dot(p, R), u = Vector3.Dot(p, U), o = Vector3.Dot(p, O);
-                        inside = r > column.x - 0.01f && r < column.y + 0.01f && Mathf.Abs(u - seam) < GARAGE_TRANSOM_REACH
-                              && o < 0.005f && o > -GARAGE_TRANSOM_DEPTH;
+                        Vector3 cornerOffset = world[triangles[triangleStart + deepIndex]] - glassCenter;
+                        float rightCoordinate = Vector3.Dot(cornerOffset, rightDirection), upCoordinate = Vector3.Dot(cornerOffset, upDirection), outwardCoordinate = Vector3.Dot(cornerOffset, outwardDirection);
+                        inside = rightCoordinate > column.x - 0.01f && rightCoordinate < column.y + 0.01f && Mathf.Abs(upCoordinate - seam) < GARAGE_TRANSOM_REACH
+                              && outwardCoordinate < 0.005f && outwardCoordinate > -GARAGE_TRANSOM_DEPTH;
                     }
                     if (!inside) continue;
-                    own.Add(t);
+                    own.Add(triangleStart);
                     for (int deepIndex = 0; deepIndex < 3; deepIndex++)
                     {
-                        int index = triangles[t + deepIndex];
-                        vertices.Add(transform.InverseTransformPoint(world[index]));
-                        uvs.Add(index < uv.Length ? uv[index] : Vector2.zero);
-                        uvs2.Add(index < uv2.Length ? uv2[index] : Vector2.zero);
+                        int index = triangles[triangleStart + deepIndex];
+                        vertices.Add(paneRoot.InverseTransformPoint(world[index]));
+                        uvs.Add(index < sourceTextureCoordinates.Length ? sourceTextureCoordinates[index] : Vector2.zero);
+                        pieceSecondTextureCoordinateList.Add(index < sourceSecondTextureCoordinates.Length ? sourceSecondTextureCoordinates[index] : Vector2.zero);
                     }
                 }
                 if (own.Count == 0) continue;
-                hidden[s] = own;
+                hidden[subMeshIndex] = own;
                 var piece = new Mesh { name = "SI_SashTransom" };
                 piece.vertices = vertices.ToArray();
                 piece.uv = uvs.ToArray();
-                if (uv2.Length > 0) piece.uv2 = uvs2.ToArray();
+                if (sourceSecondTextureCoordinates.Length > 0) piece.uv2 = pieceSecondTextureCoordinateList.ToArray();
                 var order = new int[vertices.Count];
                 for (int innerIndex = 0; innerIndex < order.Length; innerIndex++) order[innerIndex] = innerIndex;
                 piece.triangles = order;
@@ -176,14 +176,14 @@ namespace SeamlessInteriors
                 gameObject.AddComponent<MeshFilter>().sharedMesh = piece;
                 var pieceRenderer = gameObject.AddComponent<MeshRenderer>();
                 var materials = renderer != null ? renderer.sharedMaterials : null;
-                if (materials != null && s < materials.Length) pieceRenderer.sharedMaterial = materials[s];
+                if (materials != null && subMeshIndex < materials.Length) pieceRenderer.sharedMaterial = materials[subMeshIndex];
                 if (renderer != null)
                 {
                     pieceRenderer.lightProbeUsage = renderer.lightProbeUsage;
                     pieceRenderer.lightmapIndex = renderer.lightmapIndex;
                     pieceRenderer.lightmapScaleOffset = renderer.lightmapScaleOffset;
                     // The sash's bars wear the transom's material: the frame's first one may be another part's.
-                    if (materials != null && s < materials.Length) SetSashMaterial(sash, materials[s]);
+                    if (materials != null && subMeshIndex < materials.Length) SetSashMaterial(sash, materials[subMeshIndex]);
                 }
             }
             if (hidden.Count > 0) HideFrameTriangles(mesh, sash, hidden);
@@ -200,19 +200,19 @@ namespace SeamlessInteriors
             {
                 if (instance == null || instance.ExteriorShell == null) return;
                 int split = 0;
-                for (int a = 0; a < apertures.Count && a < roomWindows.Count; a++)
+                for (int apertureIndex = 0; apertureIndex < apertures.Count && apertureIndex < roomWindows.Count; apertureIndex++)
                 {
-                    int room = roomWindows[a];
+                    int room = roomWindows[apertureIndex];
                     if (room < 0 || room >= roomOpenings.Count || !IsGarageWindow(roomOpenings[room])) continue;
-                    var aperture = apertures[a];
+                    var aperture = apertures[apertureIndex];
                     foreach (var meshFilter in instance.ExteriorShell.GetComponentsInChildren<MeshFilter>(true))
                     {
                         var renderer = meshFilter.GetComponent<MeshRenderer>();
                         if (meshFilter.sharedMesh == null || !meshFilter.sharedMesh.isReadable || renderer == null) continue;
                         if (!renderer.bounds.Contains(aperture.Center)) continue;
-                        var made = meshFilter.transform.Find(MULLION_TOP + a);
-                        if (made != null) { s_HallMullionTops[MullionTopKey(instance, a)] = made.gameObject; split++; break; }
-                        if (SplitShellTransom(meshFilter, renderer, aperture, a, MullionTopKey(instance, a))) { split++; break; }
+                        var made = meshFilter.transform.Find(MULLION_TOP + apertureIndex);
+                        if (made != null) { s_HallMullionTops[MullionTopKey(instance, apertureIndex)] = made.gameObject; split++; break; }
+                        if (SplitShellTransom(meshFilter, renderer, aperture, apertureIndex, MullionTopKey(instance, apertureIndex))) { split++; break; }
                     }
                 }
                 if (split > 0 && s_DebugBounds)
@@ -231,25 +231,25 @@ namespace SeamlessInteriors
             float halfW = otherAperture.Width * 0.5f + 0.02f;
             var taken = new Dictionary<int, List<int>>();
             var kept = new Dictionary<int, List<int>>();
-            for (int s = 0; s < mesh.subMeshCount; s++)
+            for (int subMeshIndex = 0; subMeshIndex < mesh.subMeshCount; subMeshIndex++)
             {
-                int[] triangles = mesh.GetTriangles(s);
+                int[] triangles = mesh.GetTriangles(subMeshIndex);
                 var mine = new List<int>();
                 var rest = new List<int>(triangles.Length);
-                for (int t = 0; t + 2 < triangles.Length; t += 3)
+                for (int triangleStart = 0; triangleStart + 2 < triangles.Length; triangleStart += 3)
                 {
                     bool inside = true;
                     for (int deepIndex = 0; deepIndex < 3 && inside; deepIndex++)
                     {
-                        Vector3 p = world[triangles[t + deepIndex]] - otherAperture.Center;
-                        float r = Vector3.Dot(p, otherAperture.Right), u = Vector3.Dot(p, otherAperture.Up), o = Vector3.Dot(p, otherAperture.Outward);
-                        inside = Mathf.Abs(r) < halfW && Mathf.Abs(u) < GARAGE_SHELL_TRANSOM_BAND && o > -0.01f && o < GARAGE_SHELL_TRANSOM_OUT;
+                        Vector3 cornerOffset = world[triangles[triangleStart + deepIndex]] - otherAperture.Center;
+                        float rightCoordinate = Vector3.Dot(cornerOffset, otherAperture.Right), upCoordinate = Vector3.Dot(cornerOffset, otherAperture.Up), outwardCoordinate = Vector3.Dot(cornerOffset, otherAperture.Outward);
+                        inside = Mathf.Abs(rightCoordinate) < halfW && Mathf.Abs(upCoordinate) < GARAGE_SHELL_TRANSOM_BAND && outwardCoordinate > -0.01f && outwardCoordinate < GARAGE_SHELL_TRANSOM_OUT;
                     }
                     var to = inside ? mine : rest;
-                    to.Add(triangles[t]); to.Add(triangles[t + 1]); to.Add(triangles[t + 2]);
+                    to.Add(triangles[triangleStart]); to.Add(triangles[triangleStart + 1]); to.Add(triangles[triangleStart + 2]);
                 }
-                if (mine.Count > 0) taken[s] = mine;
-                kept[s] = rest;
+                if (mine.Count > 0) taken[subMeshIndex] = mine;
+                kept[subMeshIndex] = rest;
             }
             if (taken.Count == 0) return false;
 
@@ -264,8 +264,8 @@ namespace SeamlessInteriors
             foreach (var pair in kept) mesh.SetTriangles(pair.Value.ToArray(), pair.Key);
 
             Vector3[] local = mesh.vertices;
-            Vector2[] uv = mesh.uv;
-            Vector2[] uv2 = mesh.uv2;
+            Vector2[] sourceTextureCoordinates = mesh.uv;
+            Vector2[] sourceSecondTextureCoordinates = mesh.uv2;
             var holder = new GameObject(MULLION_TOP + aperture);
             holder.layer = meshFilter.gameObject.layer;
             holder.transform.SetParent(meshFilter.transform, false);
@@ -274,20 +274,20 @@ namespace SeamlessInteriors
             {
                 var vertices = new Vector3[pair.Value.Count];
                 var uvs = new Vector2[vertices.Length];
-                var uvs2 = new Vector2[vertices.Length];
+                var pieceSecondTextureCoordinates = new Vector2[vertices.Length];
                 var order = new int[vertices.Length];
                 for (int innerIndex = 0; innerIndex < vertices.Length; innerIndex++)
                 {
-                    int v = pair.Value[innerIndex];
-                    vertices[innerIndex] = local[v];
-                    if (v < uv.Length) uvs[innerIndex] = uv[v];
-                    if (v < uv2.Length) uvs2[innerIndex] = uv2[v];
+                    int vertexIndex = pair.Value[innerIndex];
+                    vertices[innerIndex] = local[vertexIndex];
+                    if (vertexIndex < sourceTextureCoordinates.Length) uvs[innerIndex] = sourceTextureCoordinates[vertexIndex];
+                    if (vertexIndex < sourceSecondTextureCoordinates.Length) pieceSecondTextureCoordinates[innerIndex] = sourceSecondTextureCoordinates[vertexIndex];
                     order[innerIndex] = innerIndex;
                 }
                 var piece = new Mesh { name = "SI_ShellTransom" };
                 piece.vertices = vertices;
                 piece.uv = uvs;
-                if (uv2.Length > 0) piece.uv2 = uvs2;
+                if (sourceSecondTextureCoordinates.Length > 0) piece.uv2 = pieceSecondTextureCoordinates;
                 piece.triangles = order;
                 piece.RecalculateNormals();
                 piece.RecalculateBounds();
@@ -328,7 +328,7 @@ namespace SeamlessInteriors
             if (!s_FrameCuts.TryGetValue(mesh, out cut))
             {
                 cut = new FrameCutRecord { Base = new int[mesh.subMeshCount][] };
-                for (int s = 0; s < mesh.subMeshCount; s++) cut.Base[s] = mesh.GetTriangles(s);
+                for (int subMeshIndex = 0; subMeshIndex < mesh.subMeshCount; subMeshIndex++) cut.Base[subMeshIndex] = mesh.GetTriangles(subMeshIndex);
                 s_FrameCuts[mesh] = cut;
             }
             cut.Hidden[sash] = triangles;
@@ -350,20 +350,20 @@ namespace SeamlessInteriors
 
         private static void ApplyFrameCut(Mesh mesh, FrameCutRecord cut)
         {
-            for (int s = 0; s < cut.Base.Length; s++)
+            for (int subMeshIndex = 0; subMeshIndex < cut.Base.Length; subMeshIndex++)
             {
-                var kept = new List<int>(cut.Base[s].Length);
-                for (int t = 0; t + 2 < cut.Base[s].Length; t += 3)
+                var kept = new List<int>(cut.Base[subMeshIndex].Length);
+                for (int triangleStart = 0; triangleStart + 2 < cut.Base[subMeshIndex].Length; triangleStart += 3)
                 {
                     bool hidden = false;
                     foreach (var sets in cut.Hidden.Values)
                     {
                         HashSet<int> set;
-                        if (sets.TryGetValue(s, out set) && set.Contains(t)) { hidden = true; break; }
+                        if (sets.TryGetValue(subMeshIndex, out set) && set.Contains(triangleStart)) { hidden = true; break; }
                     }
-                    if (!hidden) { kept.Add(cut.Base[s][t]); kept.Add(cut.Base[s][t + 1]); kept.Add(cut.Base[s][t + 2]); }
+                    if (!hidden) { kept.Add(cut.Base[subMeshIndex][triangleStart]); kept.Add(cut.Base[subMeshIndex][triangleStart + 1]); kept.Add(cut.Base[subMeshIndex][triangleStart + 2]); }
                 }
-                mesh.SetTriangles(kept.ToArray(), s);
+                mesh.SetTriangles(kept.ToArray(), subMeshIndex);
             }
         }
     }

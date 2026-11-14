@@ -41,10 +41,10 @@ namespace SeamlessInteriors
             CommonVars common = manager.m_Common;
             if ((common.m_CamPos - main.transform.position).sqrMagnitude > 1f) return;
 
-            Vector3 d = -SeamlessInteriorsMod.ParkedCullEyeOffset;
-            common.m_CamPos += d;
-            Matrix4x4 m = common.m_CameraMat;
-            m.m03 += d.x; m.m13 += d.y; m.m23 += d.z;
+            Vector3 shiftOffset = -SeamlessInteriorsMod.ParkedCullEyeOffset;
+            common.m_CamPos += shiftOffset;
+            Matrix4x4 cameraMatrix = common.m_CameraMat;
+            cameraMatrix.m03 += shiftOffset.x; cameraMatrix.m13 += shiftOffset.y; cameraMatrix.m23 += shiftOffset.z;
             // AND PUSHED FORWARD TO THE GLASS. The box runs 45 m from the eye along the gaze, and from
             // across the hangar that ended 0.3 m past the window (0927-11): no snow in the view until he
             // walked closer. A parked room shows no snow indoors, so the box starts at the nearest
@@ -53,11 +53,11 @@ namespace SeamlessInteriors
             float push = SeamlessInteriorsMod.NearestWindowGlassAlongGaze(main);
             if (push > 0f)
             {
-                Vector3 axis = new Vector3(m.m02, m.m12, m.m22).normalized;
-                m.m03 += axis.x * push; m.m13 += axis.y * push; m.m23 += axis.z * push;
+                Vector3 axis = new Vector3(cameraMatrix.m02, cameraMatrix.m12, cameraMatrix.m22).normalized;
+                cameraMatrix.m03 += axis.x * push; cameraMatrix.m13 += axis.y * push; cameraMatrix.m23 += axis.z * push;
             }
-            common.m_CameraMat = m;
-            common.m_CameraInvMat = m.inverse;
+            common.m_CameraMat = cameraMatrix;
+            common.m_CameraInvMat = cameraMatrix.inverse;
             manager.m_Common = common;
         }
     }

@@ -167,12 +167,12 @@ namespace SeamlessInteriors
 
             for (int index = 0; index + 2 < triangles.Length; index += 3)
             {
-                Vector3 p0 = world[triangles[index]] - center, p1 = world[triangles[index + 1]] - center, p2 = world[triangles[index + 2]] - center;
-                Vector3 middle = (p0 + p1 + p2) / 3f;
+                Vector3 firstPoint = world[triangles[index]] - center, secondPoint = world[triangles[index + 1]] - center, thirdPoint = world[triangles[index + 2]] - center;
+                Vector3 middle = (firstPoint + secondPoint + thirdPoint) / 3f;
                 if (Mathf.Abs(Vector3.Dot(middle, right)) > halfWidth || Mathf.Abs(Vector3.Dot(middle, Vector3.up)) > halfHeight) continue;
-                for (int c = 0; c < 3; c++)
+                for (int cornerIndex = 0; cornerIndex < 3; cornerIndex++)
                 {
-                    float proud = Vector3.Dot(c == 0 ? p0 : c == 1 ? p1 : p2, outward);
+                    float proud = Vector3.Dot(cornerIndex == 0 ? firstPoint : cornerIndex == 1 ? secondPoint : thirdPoint, outward);
                     if (proud > from && proud <= to && proud < nearest) nearest = proud;
                 }
             }
@@ -212,25 +212,25 @@ namespace SeamlessInteriors
 
             for (int index = 0; index + 2 < triangles.Length; index += 3)
             {
-                Vector3 p0 = world[triangles[index]], p1 = world[triangles[index + 1]], p2 = world[triangles[index + 2]];
-                Vector3 normal = Vector3.Cross(p1 - p0, p2 - p0);
+                Vector3 firstPoint = world[triangles[index]], secondPoint = world[triangles[index + 1]], thirdPoint = world[triangles[index + 2]];
+                Vector3 normal = Vector3.Cross(secondPoint - firstPoint, thirdPoint - firstPoint);
                 if (normal.sqrMagnitude < 1e-10f) continue;
                 if (Vector3.Dot(normal.normalized, outward) < 0.7f) continue;      // faces looking out of the building
 
-                Vector3 fromGlass = (p0 + p1 + p2) / 3f - center;
+                Vector3 fromGlass = (firstPoint + secondPoint + thirdPoint) / 3f - center;
                 if (Mathf.Abs(Vector3.Dot(fromGlass, right)) > halfWidth) continue;
                 if (Mathf.Abs(Vector3.Dot(fromGlass, Vector3.up)) > halfHeight) continue;
 
                 float proud = Vector3.Dot(fromGlass, outward);
                 if (proud < 0.003f || proud > SHELL_FRAME_SEARCH_DEPTH) continue;
 
-                int cm = Mathf.Min((int)(proud * 100f), facesAtCm.Length - 1);
-                facesAtCm[cm]++;
-                if (proud > proudestAtCm[cm]) proudestAtCm[cm] = proud;
+                int centimeterIndex = Mathf.Min((int)(proud * 100f), facesAtCm.Length - 1);
+                facesAtCm[centimeterIndex]++;
+                if (proud > proudestAtCm[centimeterIndex]) proudestAtCm[centimeterIndex] = proud;
             }
 
-            for (int cm = facesAtCm.Length - 1; cm >= 0; cm--)
-                if (facesAtCm[cm] >= SHELL_FRAME_MIN_FACES) return proudestAtCm[cm];
+            for (int centimeterIndex = facesAtCm.Length - 1; centimeterIndex >= 0; centimeterIndex--)
+                if (facesAtCm[centimeterIndex] >= SHELL_FRAME_MIN_FACES) return proudestAtCm[centimeterIndex];
             return -1f;
         }
 
@@ -266,17 +266,17 @@ namespace SeamlessInteriors
 
             for (int index = 0; index + 2 < triangles.Length; index += 3)
             {
-                Vector3 p0 = world[triangles[index]], p1 = world[triangles[index + 1]], p2 = world[triangles[index + 2]];
-                Vector3 normal = Vector3.Cross(p1 - p0, p2 - p0);
+                Vector3 firstPoint = world[triangles[index]], secondPoint = world[triangles[index + 1]], thirdPoint = world[triangles[index + 2]];
+                Vector3 normal = Vector3.Cross(secondPoint - firstPoint, thirdPoint - firstPoint);
                 if (normal.sqrMagnitude < 1e-10f) continue;
                 if (Vector3.Dot(normal.normalized, outward) > -0.7f) continue;     // faces looking INTO the building
 
-                Vector3 fromGlass = (p0 + p1 + p2) / 3f - center;
+                Vector3 fromGlass = (firstPoint + secondPoint + thirdPoint) / 3f - center;
                 if (Mathf.Abs(Vector3.Dot(fromGlass, right)) > halfWidth) continue;
                 if (Mathf.Abs(Vector3.Dot(fromGlass, Vector3.up)) > halfHeight) continue;
 
-                float proud = Mathf.Min(Vector3.Dot(p0 - center, outward),
-                              Mathf.Min(Vector3.Dot(p1 - center, outward), Vector3.Dot(p2 - center, outward)));
+                float proud = Mathf.Min(Vector3.Dot(firstPoint - center, outward),
+                              Mathf.Min(Vector3.Dot(secondPoint - center, outward), Vector3.Dot(thirdPoint - center, outward)));
                 if (proud < SHELL_COVER_SEARCH_FROM || proud > noFurtherThan) continue;
                 if (proud < nearest) nearest = proud;
             }
@@ -636,19 +636,19 @@ namespace SeamlessInteriors
 
             // Partial selection sort: only the first drawCount entries need to be in order, and
             // the list is at most the number of windows in one building.
-            for (int a = 0; a < drawCount; a++)
+            for (int sortIndex = 0; sortIndex < drawCount; sortIndex++)
             {
-                int best = a;
-                for (int b = a + 1; b < s_WindowPortalVisible.Count; b++)
-                    if (s_WindowPortalPriority[b] > s_WindowPortalPriority[best]) best = b;
-                if (best == a) continue;
+                int best = sortIndex;
+                for (int candidateIndex = sortIndex + 1; candidateIndex < s_WindowPortalVisible.Count; candidateIndex++)
+                    if (s_WindowPortalPriority[candidateIndex] > s_WindowPortalPriority[best]) best = candidateIndex;
+                if (best == sortIndex) continue;
 
-                int swapIndex = s_WindowPortalVisible[a];
-                s_WindowPortalVisible[a] = s_WindowPortalVisible[best];
+                int swapIndex = s_WindowPortalVisible[sortIndex];
+                s_WindowPortalVisible[sortIndex] = s_WindowPortalVisible[best];
                 s_WindowPortalVisible[best] = swapIndex;
 
-                float swapPriority = s_WindowPortalPriority[a];
-                s_WindowPortalPriority[a] = s_WindowPortalPriority[best];
+                float swapPriority = s_WindowPortalPriority[sortIndex];
+                s_WindowPortalPriority[sortIndex] = s_WindowPortalPriority[best];
                 s_WindowPortalPriority[best] = swapPriority;
             }
 
@@ -719,17 +719,17 @@ namespace SeamlessInteriors
             //
             // A margin is still kept, because being slightly too generous costs a few pixels of
             // shading while being slightly too tight is a visible seam of the wrong world.
-            float u0, u1, v0, v1;
-            if (!TryComputeVisibleSubRect(opening, eye, out u0, out u1, out v0, out v1)) return;
+            float visibleLeft, visibleRight, visibleBottom, visibleTop;
+            if (!TryComputeVisibleSubRect(opening, eye, out visibleLeft, out visibleRight, out visibleBottom, out visibleTop)) return;
 
             Vector3 firstPoint = opening.PortalCenter
                        - right * (opening.Width * 0.5f)
                        - up * (opening.Height * 0.5f);
 
-            Vector3 otherFirstPoint = firstPoint + right * u0 + up * v0;
-            Vector3 secondPoint = firstPoint + right * u1 + up * v0;
-            Vector3 thirdPoint = firstPoint + right * u0 + up * v1;
-            Vector3 fourthPoint = firstPoint + right * u1 + up * v1;
+            Vector3 otherFirstPoint = firstPoint + right * visibleLeft + up * visibleBottom;
+            Vector3 secondPoint = firstPoint + right * visibleRight + up * visibleBottom;
+            Vector3 thirdPoint = firstPoint + right * visibleLeft + up * visibleTop;
+            Vector3 fourthPoint = firstPoint + right * visibleRight + up * visibleTop;
 
             Vector3 firstVector = otherFirstPoint - eye;
             Vector3 secondVector = secondPoint - eye;
@@ -757,7 +757,7 @@ namespace SeamlessInteriors
             var filter = quad.GetComponent<MeshFilter>();
             if (filter != null && filter.sharedMesh != null)
                 // A window that is not a rectangle shows the picture only inside its glass's outline.
-                WriteViewSurface(filter.sharedMesh, firstPoint, right, up, u0, u1, v0, v1, opening.Outline);
+                WriteViewSurface(filter.sharedMesh, firstPoint, right, up, visibleLeft, visibleRight, visibleBottom, visibleTop, opening.Outline);
 
             // The virtual eye is placed so that the player stands in the same relation to the
             // EXTERIOR pane as they do to the interior one they are looking through. That is what
@@ -852,9 +852,9 @@ namespace SeamlessInteriors
             s_WindowPortalPoly.Add(NoGarbageMath.Add(NoGarbageMath.Add(corner, across), up));
             s_WindowPortalPoly.Add(NoGarbageMath.Add(corner, up));
 
-            for (int p = 0; p < s_WindowPortalPlanes.Length; p++)
+            for (int planeIndex = 0; planeIndex < s_WindowPortalPlanes.Length; planeIndex++)
             {
-                ClipWindowPortalPolygon(s_WindowPortalPoly, s_WindowPortalPolyB, s_WindowPortalPlanes[p]);
+                ClipWindowPortalPolygon(s_WindowPortalPoly, s_WindowPortalPolyB, s_WindowPortalPlanes[planeIndex]);
 
                 s_WindowPortalPoly.Clear();
                 for (int innerIndex = 0; innerIndex < s_WindowPortalPolyB.Count; innerIndex++) s_WindowPortalPoly.Add(s_WindowPortalPolyB[innerIndex]);
@@ -915,16 +915,16 @@ namespace SeamlessInteriors
 
         private static void BuildWindowPortalFrustum(Matrix4x4 viewProjection)
         {
-            Vector4 r0 = NoGarbageMath.Row(viewProjection, 0);
-            Vector4 r1 = NoGarbageMath.Row(viewProjection, 1);
-            Vector4 r2 = NoGarbageMath.Row(viewProjection, 2);
-            Vector4 r3 = NoGarbageMath.Row(viewProjection, 3);
+            Vector4 firstRow = NoGarbageMath.Row(viewProjection, 0);
+            Vector4 secondRow = NoGarbageMath.Row(viewProjection, 1);
+            Vector4 thirdRow = NoGarbageMath.Row(viewProjection, 2);
+            Vector4 fourthRow = NoGarbageMath.Row(viewProjection, 3);
 
-            s_WindowPortalPlanes[0] = NoGarbageMath.Add4(r3, r0);
-            s_WindowPortalPlanes[1] = NoGarbageMath.Sub4(r3, r0);
-            s_WindowPortalPlanes[2] = NoGarbageMath.Add4(r3, r1);
-            s_WindowPortalPlanes[3] = NoGarbageMath.Sub4(r3, r1);
-            s_WindowPortalPlanes[4] = NoGarbageMath.Add4(r3, r2);
+            s_WindowPortalPlanes[0] = NoGarbageMath.Add4(fourthRow, firstRow);
+            s_WindowPortalPlanes[1] = NoGarbageMath.Sub4(fourthRow, firstRow);
+            s_WindowPortalPlanes[2] = NoGarbageMath.Add4(fourthRow, secondRow);
+            s_WindowPortalPlanes[3] = NoGarbageMath.Sub4(fourthRow, secondRow);
+            s_WindowPortalPlanes[4] = NoGarbageMath.Add4(fourthRow, thirdRow);
         }
 
         // Sutherland-Hodgman against one plane. Writes into `result` rather than allocating, so
@@ -937,17 +937,17 @@ namespace SeamlessInteriors
 
             for (int index = 0; index < count; index++)
             {
-                Vector3 a = polygon[index];
-                Vector3 b = polygon[(index + 1) % count];
+                Vector3 currentPoint = polygon[index];
+                Vector3 nextPoint = polygon[(index + 1) % count];
 
-                float da = plane.x * a.x + plane.y * a.y + plane.z * a.z + plane.w;
-                float db = plane.x * b.x + plane.y * b.y + plane.z * b.z + plane.w;
+                float currentDistance = plane.x * currentPoint.x + plane.y * currentPoint.y + plane.z * currentPoint.z + plane.w;
+                float nextDistance = plane.x * nextPoint.x + plane.y * nextPoint.y + plane.z * nextPoint.z + plane.w;
 
-                if (da >= 0f) result.Add(a);
-                if ((da >= 0f) != (db >= 0f))
+                if (currentDistance >= 0f) result.Add(currentPoint);
+                if ((currentDistance >= 0f) != (nextDistance >= 0f))
                 {
-                    float t = da / (da - db);
-                    result.Add(NoGarbageMath.AddScaled(a, NoGarbageMath.Sub(b, a), t));
+                    float crossingFraction = currentDistance / (currentDistance - nextDistance);
+                    result.Add(NoGarbageMath.AddScaled(currentPoint, NoGarbageMath.Sub(nextPoint, currentPoint), crossingFraction));
                 }
             }
         }
@@ -1002,10 +1002,10 @@ namespace SeamlessInteriors
             // the nearest window facing the same way, one at a time, which took the neighbor at Camp
             // Trailer E, where the room sits 4 m along from its building.
             var fitShellCenters = new List<Vector3>(spots.Length); var fitShellOutward = new List<Vector3>(spots.Length);
-            for (int s = 0; s < spots.Length; s++)
+            for (int spotIndex = 0; spotIndex < spots.Length; spotIndex++)
             {
-                fitShellCenters.Add(shell.TransformPoint(new Vector3(spots[s].X, spots[s].Y, spots[s].Z)));
-                fitShellOutward.Add(shell.TransformDirection(new Vector3(spots[s].NX, 0f, spots[s].NZ)).normalized);
+                fitShellCenters.Add(shell.TransformPoint(new Vector3(spots[spotIndex].X, spots[spotIndex].Y, spots[spotIndex].Z)));
+                fitShellOutward.Add(shell.TransformDirection(new Vector3(spots[spotIndex].NX, 0f, spots[spotIndex].NZ)).normalized);
             }
             var fitRoomCenters = new List<Vector3>(s_WindowPortalOpenings.Count); var fitRoomOutward = new List<Vector3>(s_WindowPortalOpenings.Count);
             for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
@@ -1035,13 +1035,13 @@ namespace SeamlessInteriors
             // The building's hand pairing, when it has one, so the views out pair as the views in do
             // (BuildingWindowOverride.PairedRoomWindows). Barn A's reached only the views in at first.
             var handShellToRoom = new int[spots.Length];
-            for (int s = 0; s < handShellToRoom.Length; s++) handShellToRoom[s] = -1;
+            for (int spotIndex = 0; spotIndex < handShellToRoom.Length; spotIndex++) handShellToRoom[spotIndex] = -1;
             if (fitted) for (int index = 0; index < roomToShell.Length; index++) if (roomToShell[index] >= 0) handShellToRoom[roomToShell[index]] = index;
             if (ApplyHandPairs(shellName, instance.Config.ResolvedInstanceId, handShellToRoom, s_WindowPortalOpenings.Count))
             {
                 if (roomToShell == null || roomToShell.Length != s_WindowPortalOpenings.Count) roomToShell = new int[s_WindowPortalOpenings.Count];
                 for (int index = 0; index < roomToShell.Length; index++) roomToShell[index] = -1;
-                for (int s = 0; s < handShellToRoom.Length; s++) if (handShellToRoom[s] >= 0) roomToShell[handShellToRoom[s]] = s;
+                for (int spotIndex = 0; spotIndex < handShellToRoom.Length; spotIndex++) if (handShellToRoom[spotIndex] >= 0) roomToShell[handShellToRoom[spotIndex]] = spotIndex;
                 Vector3 handSlide;
                 if (MeanSlideOf(fitRoomCenters, fitShellCenters, roomToShell, out handSlide)) { fitSlide = handSlide; fitted = true; }
             }
@@ -1078,18 +1078,18 @@ namespace SeamlessInteriors
                     Vector3 outwardHere = fitShellOutward[best];
                     Vector3 rightHere = Vector3.Cross(Vector3.up, -outwardHere).normalized;
                     int partner = -1; float bestMiss = DOUBLE_WINDOW_WIDTH_AGREES_WITHIN;
-                    for (int s = 0; s < spots.Length; s++)
+                    for (int spotIndex = 0; spotIndex < spots.Length; spotIndex++)
                     {
-                        if (s == best) continue;
+                        if (spotIndex == best) continue;
                         bool pairedElsewhere = false;
-                        for (int r = 0; r < roomToShell.Length && !pairedElsewhere; r++) pairedElsewhere = roomToShell[r] == s;
+                        for (int roomIndex = 0; roomIndex < roomToShell.Length && !pairedElsewhere; roomIndex++) pairedElsewhere = roomToShell[roomIndex] == spotIndex;
                         if (pairedElsewhere) continue;
-                        if (Vector3.Dot(fitShellOutward[s], outwardHere) < 0.999f) continue;
-                        Vector3 between = fitShellCenters[s] - pairedWorld;
+                        if (Vector3.Dot(fitShellOutward[spotIndex], outwardHere) < 0.999f) continue;
+                        Vector3 between = fitShellCenters[spotIndex] - pairedWorld;
                         if (Mathf.Abs(Vector3.Dot(between, outwardHere)) > DOUBLE_WINDOW_SAME_PLANE || Mathf.Abs(between.y) > DOUBLE_WINDOW_SAME_PLANE) continue;
-                        float miss = Mathf.Abs(Mathf.Abs(Vector3.Dot(between, rightHere)) + (spots[best].Width + spots[s].Width) * 0.5f - opening.Width);
+                        float miss = Mathf.Abs(Mathf.Abs(Vector3.Dot(between, rightHere)) + (spots[best].Width + spots[spotIndex].Width) * 0.5f - opening.Width);
                         if (miss >= bestMiss) continue;
-                        bestMiss = miss; partner = s;
+                        bestMiss = miss; partner = spotIndex;
                     }
                     if (partner >= 0)
                     {
@@ -1135,12 +1135,12 @@ namespace SeamlessInteriors
             // overlap sideways: a view starting 4 cm past a middle door's own glass had the neighboring
             // doors' frames in it. So every member's view starts where the group's outermost pane
             // does, own pane to outermost plus its own measured start (2026-09-21, his pass).
-            for (int g = 1; ; g++)
+            for (int wallGroupNumber = 1; ; wallGroupNumber++)
             {
                 float outermost = float.MinValue; int members = 0;
                 for (int innerIndex = 0; innerIndex < s_WindowPortalOpenings.Count; innerIndex++)
                 {
-                    if (s_WindowPortalOpenings[innerIndex].WallGroup != g || s_WindowPortalSpot[innerIndex] < 0) continue;
+                    if (s_WindowPortalOpenings[innerIndex].WallGroup != wallGroupNumber || s_WindowPortalSpot[innerIndex] < 0) continue;
                     var spot = spots[s_WindowPortalSpot[innerIndex]];
                     float depth = spot.X * spot.NX + spot.Z * spot.NZ;
                     if (depth > outermost) outermost = depth;
@@ -1149,7 +1149,7 @@ namespace SeamlessInteriors
                 if (members == 0) break;
                 for (int innerIndex = 0; innerIndex < s_WindowPortalOpenings.Count; innerIndex++)
                 {
-                    if (s_WindowPortalOpenings[innerIndex].WallGroup != g || s_WindowPortalSpot[innerIndex] < 0) continue;
+                    if (s_WindowPortalOpenings[innerIndex].WallGroup != wallGroupNumber || s_WindowPortalSpot[innerIndex] < 0) continue;
                     var spot = spots[s_WindowPortalSpot[innerIndex]];
                     s_WindowPortalViewStart[innerIndex] += outermost - (spot.X * spot.NX + spot.Z * spot.NZ);
                 }
@@ -1333,26 +1333,26 @@ namespace SeamlessInteriors
             // and passed; the narrower upstairs panes would squash less and were not what he saw.
             MeshRenderer pane = null; Vector3 paneOutward = Vector3.zero; float largest = 0f;
             Vector3[] paneWorld = null; Vector2[] paneUv = null; Vector3 paneNormal = Vector3.zero;
-            for (int o = 0; o < all.Count; o++)
+            for (int openingIndex = 0; openingIndex < all.Count; openingIndex++)
             {
-                if (all[o].Glass == null) continue;
-                for (int g = 0; g < all[o].Glass.Count; g++)
+                if (all[openingIndex].Glass == null) continue;
+                for (int glassIndex = 0; glassIndex < all[openingIndex].Glass.Count; glassIndex++)
                 {
-                    var candidate = all[o].Glass[g] as MeshRenderer;
+                    var candidate = all[openingIndex].Glass[glassIndex] as MeshRenderer;
                     var filter = candidate == null ? null : candidate.GetComponent<MeshFilter>();
                     if (filter == null || filter.sharedMesh == null || !filter.sharedMesh.isReadable || filter.sharedMesh.vertexCount != 4) continue;
-                    Vector3[] local = filter.sharedMesh.vertices; Vector2[] uv = filter.sharedMesh.uv;
-                    if (uv == null || uv.Length != 4) continue;
+                    Vector3[] local = filter.sharedMesh.vertices; Vector2[] localUvs = filter.sharedMesh.uv;
+                    if (localUvs == null || localUvs.Length != 4) continue;
                     var world = new Vector3[4]; float low = float.MaxValue, high = float.MinValue;
-                    for (int v = 0; v < 4; v++) { world[v] = candidate.transform.TransformPoint(local[v]); low = Mathf.Min(low, world[v].y); high = Mathf.Max(high, world[v].y); }
+                    for (int cornerIndex = 0; cornerIndex < 4; cornerIndex++) { world[cornerIndex] = candidate.transform.TransformPoint(local[cornerIndex]); low = Mathf.Min(low, world[cornerIndex].y); high = Mathf.Max(high, world[cornerIndex].y); }
                     float wide = 0f;
-                    for (int v = 1; v < 4; v++) { Vector3 d = world[v] - world[0]; d.y = 0f; wide = Mathf.Max(wide, d.magnitude); }
+                    for (int cornerIndex = 1; cornerIndex < 4; cornerIndex++) { Vector3 flatOffset = world[cornerIndex] - world[0]; flatOffset.y = 0f; wide = Mathf.Max(wide, flatOffset.magnitude); }
                     if (wide < 0.05f || high - low < 0.05f) continue;
                     float area = (high - low) * wide;
                     if (area <= largest + 0.0001f) continue;                                           // the first of equals, so the choice does not wander
-                    largest = area; pane = candidate; paneOutward = all[o].Outward; paneWorld = world; paneUv = uv;
+                    largest = area; pane = candidate; paneOutward = all[openingIndex].Outward; paneWorld = world; paneUv = localUvs;
                     Vector3[] normals = filter.sharedMesh.normals;
-                    paneNormal = normals != null && normals.Length > 0 ? candidate.transform.TransformDirection(normals[0]).normalized : -all[o].Outward;
+                    paneNormal = normals != null && normals.Length > 0 ? candidate.transform.TransformDirection(normals[0]).normalized : -all[openingIndex].Outward;
                 }
             }
             if (pane == null) return null;
@@ -1362,15 +1362,15 @@ namespace SeamlessInteriors
             Vector3 paneAlong = Vector3.Cross(Vector3.up, new Vector3(paneOutward.x, 0f, paneOutward.z).normalized).normalized;
             Vector2 bottomLeft = paneUv[0], bottomRight = paneUv[0], topLeft = paneUv[0];
             float paneWidth = 0f, paneLow = float.MaxValue, paneHigh = float.MinValue;
-            for (int v = 0; v < 4; v++)
+            for (int cornerIndex = 0; cornerIndex < 4; cornerIndex++)
             {
-                bool low = paneWorld[v].y < paneMiddle.y;
-                bool left = Vector3.Dot(paneWorld[v] - paneMiddle, paneAlong) < 0f;
-                if (low && left) bottomLeft = paneUv[v];
-                if (low && !left) bottomRight = paneUv[v];
-                if (!low && left) topLeft = paneUv[v];
-                paneWidth = Mathf.Max(paneWidth, Mathf.Abs(Vector3.Dot(paneWorld[v] - paneMiddle, paneAlong)) * 2f);
-                paneLow = Mathf.Min(paneLow, paneWorld[v].y); paneHigh = Mathf.Max(paneHigh, paneWorld[v].y);
+                bool low = paneWorld[cornerIndex].y < paneMiddle.y;
+                bool left = Vector3.Dot(paneWorld[cornerIndex] - paneMiddle, paneAlong) < 0f;
+                if (low && left) bottomLeft = paneUv[cornerIndex];
+                if (low && !left) bottomRight = paneUv[cornerIndex];
+                if (!low && left) topLeft = paneUv[cornerIndex];
+                paneWidth = Mathf.Max(paneWidth, Mathf.Abs(Vector3.Dot(paneWorld[cornerIndex] - paneMiddle, paneAlong)) * 2f);
+                paneLow = Mathf.Min(paneLow, paneWorld[cornerIndex].y); paneHigh = Mathf.Max(paneHigh, paneWorld[cornerIndex].y);
             }
             float paneHeight = paneHigh - paneLow;
 
@@ -1630,9 +1630,9 @@ namespace SeamlessInteriors
         // The visible part of an opening, in its own (u, v) coordinates: u along Right from 0 to
         // Width, v along Up from 0 to Height. Returns false when nothing of it is on screen.
         private static bool TryComputeVisibleSubRect(InteriorWindowOpening opening, Vector3 eye,
-                                                     out float u0, out float u1, out float v0, out float v1)
+                                                     out float visibleLeft, out float visibleRight, out float visibleBottom, out float visibleTop)
         {
-            u0 = 0f; u1 = opening.Width; v0 = 0f; v1 = opening.Height;
+            visibleLeft = 0f; visibleRight = opening.Width; visibleBottom = 0f; visibleTop = opening.Height;
 
             Vector3 corner = opening.PortalCenter
                            - opening.Right * (opening.Width * 0.5f)
@@ -1644,9 +1644,9 @@ namespace SeamlessInteriors
             s_WindowPortalPoly.Add(corner + opening.Right * opening.Width + opening.Up * opening.Height);
             s_WindowPortalPoly.Add(corner + opening.Up * opening.Height);
 
-            for (int p = 0; p < s_WindowPortalPlanes.Length; p++)
+            for (int planeIndex = 0; planeIndex < s_WindowPortalPlanes.Length; planeIndex++)
             {
-                ClipWindowPortalPolygon(s_WindowPortalPoly, s_WindowPortalPolyB, s_WindowPortalPlanes[p]);
+                ClipWindowPortalPolygon(s_WindowPortalPoly, s_WindowPortalPolyB, s_WindowPortalPlanes[planeIndex]);
                 s_WindowPortalPoly.Clear();
                 for (int innerIndex = 0; innerIndex < s_WindowPortalPolyB.Count; innerIndex++) s_WindowPortalPoly.Add(s_WindowPortalPolyB[innerIndex]);
                 if (s_WindowPortalPoly.Count == 0) return false;
@@ -1657,13 +1657,13 @@ namespace SeamlessInteriors
             float minV = float.MaxValue, maxV = float.MinValue;
             for (int index = 0; index < s_WindowPortalPoly.Count; index++)
             {
-                Vector3 d = s_WindowPortalPoly[index] - corner;
-                float u = Vector3.Dot(d, opening.Right);
-                float v = Vector3.Dot(d, opening.Up);
-                if (u < minU) minU = u;
-                if (u > maxU) maxU = u;
-                if (v < minV) minV = v;
-                if (v > maxV) maxV = v;
+                Vector3 cornerOffset = s_WindowPortalPoly[index] - corner;
+                float rightCoordinate = Vector3.Dot(cornerOffset, opening.Right);
+                float upCoordinate = Vector3.Dot(cornerOffset, opening.Up);
+                if (rightCoordinate < minU) minU = rightCoordinate;
+                if (rightCoordinate > maxU) maxU = rightCoordinate;
+                if (upCoordinate < minV) minV = upCoordinate;
+                if (upCoordinate > maxV) maxV = upCoordinate;
             }
 
             // Erring outward by a few percent costs a little shading; erring inward shows a seam
@@ -1682,12 +1682,12 @@ namespace SeamlessInteriors
             float marginU = Mathf.Max((maxU - minU) * WINDOW_PORTAL_SUBRECT_MARGIN, WINDOW_PORTAL_SUBRECT_MARGIN_FLOOR);
             float marginV = Mathf.Max((maxV - minV) * WINDOW_PORTAL_SUBRECT_MARGIN, WINDOW_PORTAL_SUBRECT_MARGIN_FLOOR);
 
-            u0 = Mathf.Clamp(minU - marginU, 0f, opening.Width);
-            u1 = Mathf.Clamp(maxU + marginU, 0f, opening.Width);
-            v0 = Mathf.Clamp(minV - marginV, 0f, opening.Height);
-            v1 = Mathf.Clamp(maxV + marginV, 0f, opening.Height);
+            visibleLeft = Mathf.Clamp(minU - marginU, 0f, opening.Width);
+            visibleRight = Mathf.Clamp(maxU + marginU, 0f, opening.Width);
+            visibleBottom = Mathf.Clamp(minV - marginV, 0f, opening.Height);
+            visibleTop = Mathf.Clamp(maxV + marginV, 0f, opening.Height);
 
-            return (u1 - u0) > 0.005f && (v1 - v0) > 0.005f;
+            return (visibleRight - visibleLeft) > 0.005f && (visibleTop - visibleBottom) > 0.005f;
         }
 
         private static void ComputeWindowPortalPixelSize(Vector3 firstPoint, Vector3 secondPoint, Vector3 thirdPoint, Camera main,
@@ -1999,9 +1999,9 @@ namespace SeamlessInteriors
                 float shiftR = Vector3.Dot(shift, opening.Right), shiftU = Vector3.Dot(shift, opening.Up);
                 for (int index = 0; index < outline.Count; index++)
                 {
-                    float r = outline[index].x - shiftR, u = outline[index].y - shiftU;
-                    vertices[index] = opening.PortalCenter + opening.Right * r + opening.Up * u;
-                    uvs[index] = new Vector2(Mathf.Clamp01(r / opening.Width + 0.5f), Mathf.Clamp01(u / opening.Height + 0.5f));
+                    float rightCoordinate = outline[index].x - shiftR, upCoordinate = outline[index].y - shiftU;
+                    vertices[index] = opening.PortalCenter + opening.Right * rightCoordinate + opening.Up * upCoordinate;
+                    uvs[index] = new Vector2(Mathf.Clamp01(rightCoordinate / opening.Width + 0.5f), Mathf.Clamp01(upCoordinate / opening.Height + 0.5f));
                     order[index] = index;
                 }
                 // Facing the room, as the quad's own winding does.
@@ -2036,26 +2036,26 @@ namespace SeamlessInteriors
             if (meshFilter == null || meshFilter.sharedMesh == null || !meshFilter.sharedMesh.isReadable || opening.GlassWidth < 0.05f || opening.GlassHeight < 0.05f) return null;
             var world = WorldVerts(meshFilter);
             int[] triangles = meshFilter.sharedMesh.triangles;
-            Vector3 c = opening.GlassCenter, R = opening.Right, U = opening.Up, O = opening.Outward;
+            Vector3 glassCenter = opening.GlassCenter, rightDirection = opening.Right, upDirection = opening.Up, outwardDirection = opening.Outward;
             float halfW = opening.GlassWidth * 0.5f + 0.02f, halfH = opening.GlassHeight * 0.5f + 0.02f;
             var points = new List<Vector2>();
-            for (int t = 0; t + 2 < triangles.Length; t += 3)
+            for (int triangleStart = 0; triangleStart + 2 < triangles.Length; triangleStart += 3)
             {
-                var p = new Vector2[3];
+                var trianglePoints = new Vector2[3];
                 bool own = true;
                 for (int deepIndex = 0; deepIndex < 3 && own; deepIndex++)
                 {
-                    Vector3 d = world[triangles[t + deepIndex]] - c;
-                    p[deepIndex] = new Vector2(Vector3.Dot(d, R), Vector3.Dot(d, U));
-                    own = Mathf.Abs(Vector3.Dot(d, O)) < 0.03f && Mathf.Abs(p[deepIndex].x) < halfW && Mathf.Abs(p[deepIndex].y) < halfH;
+                    Vector3 cornerOffset = world[triangles[triangleStart + deepIndex]] - glassCenter;
+                    trianglePoints[deepIndex] = new Vector2(Vector3.Dot(cornerOffset, rightDirection), Vector3.Dot(cornerOffset, upDirection));
+                    own = Mathf.Abs(Vector3.Dot(cornerOffset, outwardDirection)) < 0.03f && Mathf.Abs(trianglePoints[deepIndex].x) < halfW && Mathf.Abs(trianglePoints[deepIndex].y) < halfH;
                 }
-                if (own) points.AddRange(p);
+                if (own) points.AddRange(trianglePoints);
             }
             if (points.Count == 0) return null;
             // Judged by the glass's outline, so panes split by bars still count as one rectangle.
-            float x0 = float.MaxValue, x1 = float.MinValue, y0 = float.MaxValue, y1 = float.MinValue;
-            foreach (var p in points) { x0 = Mathf.Min(x0, p.x); x1 = Mathf.Max(x1, p.x); y0 = Mathf.Min(y0, p.y); y1 = Mathf.Max(y1, p.y); }
-            float box = (x1 - x0) * (y1 - y0);
+            float minimumX = float.MaxValue, maximumX = float.MinValue, minimumY = float.MaxValue, maximumY = float.MinValue;
+            foreach (var point in points) { minimumX = Mathf.Min(minimumX, point.x); maximumX = Mathf.Max(maximumX, point.x); minimumY = Mathf.Min(minimumY, point.y); maximumY = Mathf.Max(maximumY, point.y); }
+            float box = (maximumX - minimumX) * (maximumY - minimumY);
             if (box <= 0f) return null;
             return HullArea(points) / box < SHAPED_GLASS_SHARE ? points : null;
         }
@@ -2064,29 +2064,29 @@ namespace SeamlessInteriors
         private static float HullArea(List<Vector2> points)
         {
             var sorted = new List<Vector2>(points);
-            sorted.Sort((a, b) => a.x != b.x ? a.x.CompareTo(b.x) : a.y.CompareTo(b.y));
+            sorted.Sort((first, second) => first.x != second.x ? first.x.CompareTo(second.x) : first.y.CompareTo(second.y));
             var hull = new List<Vector2>();
             for (int pass = 0; pass < 2; pass++)
             {
                 int start = hull.Count;
                 for (int innerIndex = 0; innerIndex < sorted.Count; innerIndex++)
                 {
-                    var p = sorted[pass == 0 ? innerIndex : sorted.Count - 1 - innerIndex];
+                    var point = sorted[pass == 0 ? innerIndex : sorted.Count - 1 - innerIndex];
                     while (hull.Count >= start + 2)
                     {
-                        Vector2 a = hull[hull.Count - 2], b = hull[hull.Count - 1];
-                        if ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x) > 0f) break;
+                        Vector2 hullPrevious = hull[hull.Count - 2], hullLast = hull[hull.Count - 1];
+                        if ((hullLast.x - hullPrevious.x) * (point.y - hullPrevious.y) - (hullLast.y - hullPrevious.y) * (point.x - hullPrevious.x) > 0f) break;
                         hull.RemoveAt(hull.Count - 1);
                     }
-                    hull.Add(p);
+                    hull.Add(point);
                 }
                 hull.RemoveAt(hull.Count - 1);
             }
             float area = 0f;
             for (int index = 0; index < hull.Count; index++)
             {
-                Vector2 a = hull[index], b = hull[(index + 1) % hull.Count];
-                area += a.x * b.y - b.x * a.y;
+                Vector2 currentPoint = hull[index], nextPoint = hull[(index + 1) % hull.Count];
+                area += currentPoint.x * nextPoint.y - nextPoint.x * currentPoint.y;
             }
             return Mathf.Abs(area) * 0.5f;
         }
@@ -2098,42 +2098,42 @@ namespace SeamlessInteriors
             var outline = ShapedGlassOutline(opening);
             if (outline == null) return null;
             var mask = new float[size * size];
-            for (int y = 0; y < size; y++)
+            for (int rowIndex = 0; rowIndex < size; rowIndex++)
             {
-                float u = centreUp + ((y + 0.5f) / size - 0.5f) * height;
-                for (int x = 0; x < size; x++)
+                float upCoordinate = centreUp + ((rowIndex + 0.5f) / size - 0.5f) * height;
+                for (int columnIndex = 0; columnIndex < size; columnIndex++)
                 {
-                    float r = centreAcross + ((x + 0.5f) / size - 0.5f) * width;
-                    if (mirrored) r = 2f * centreAcross - r;
-                    var point = new Vector2(r, u);
+                    float acrossCoordinate = centreAcross + ((columnIndex + 0.5f) / size - 0.5f) * width;
+                    if (mirrored) acrossCoordinate = 2f * centreAcross - acrossCoordinate;
+                    var point = new Vector2(acrossCoordinate, upCoordinate);
                     for (int deepIndex = 0; deepIndex + 2 < outline.Count; deepIndex += 3)
-                        if (InTriangle(point, outline[deepIndex], outline[deepIndex + 1], outline[deepIndex + 2])) { mask[y * size + x] = 1f; break; }
+                        if (InTriangle(point, outline[deepIndex], outline[deepIndex + 1], outline[deepIndex + 2])) { mask[rowIndex * size + columnIndex] = 1f; break; }
                 }
             }
             return mask;
         }
 
         // The outline's top at this across, or `none` where it does not reach.
-        private static float OutlineTop(List<Vector2> outline, float x, float none)
+        private static float OutlineTop(List<Vector2> outline, float acrossCoordinate, float none)
         {
             float top = float.MinValue;
             for (int deepIndex = 0; deepIndex + 2 < outline.Count; deepIndex += 3)
-                for (int e = 0; e < 3; e++)
+                for (int edgeIndex = 0; edgeIndex < 3; edgeIndex++)
                 {
-                    Vector2 a = outline[deepIndex + e], b = outline[deepIndex + (e + 1) % 3];
-                    if ((x < a.x && x < b.x) || (x > a.x && x > b.x)) continue;
-                    float y = Mathf.Abs(b.x - a.x) < 1e-5f ? Mathf.Max(a.y, b.y) : Mathf.Lerp(a.y, b.y, (x - a.x) / (b.x - a.x));
-                    top = Mathf.Max(top, y);
+                    Vector2 edgeStart = outline[deepIndex + edgeIndex], edgeEnd = outline[deepIndex + (edgeIndex + 1) % 3];
+                    if ((acrossCoordinate < edgeStart.x && acrossCoordinate < edgeEnd.x) || (acrossCoordinate > edgeStart.x && acrossCoordinate > edgeEnd.x)) continue;
+                    float edgeTop = Mathf.Abs(edgeEnd.x - edgeStart.x) < 1e-5f ? Mathf.Max(edgeStart.y, edgeEnd.y) : Mathf.Lerp(edgeStart.y, edgeEnd.y, (acrossCoordinate - edgeStart.x) / (edgeEnd.x - edgeStart.x));
+                    top = Mathf.Max(top, edgeTop);
                 }
             return top == float.MinValue ? none : top;
         }
 
-        private static bool InTriangle(Vector2 p, Vector2 a, Vector2 b, Vector2 c)
+        private static bool InTriangle(Vector2 point, Vector2 firstCorner, Vector2 secondCorner, Vector2 thirdCorner)
         {
-            float d1 = (p.x - b.x) * (a.y - b.y) - (a.x - b.x) * (p.y - b.y);
-            float d2 = (p.x - c.x) * (b.y - c.y) - (b.x - c.x) * (p.y - c.y);
-            float d3 = (p.x - a.x) * (c.y - a.y) - (c.x - a.x) * (p.y - a.y);
-            bool negative = d1 < 0f || d2 < 0f || d3 < 0f, positive = d1 > 0f || d2 > 0f || d3 > 0f;
+            float firstSide = (point.x - secondCorner.x) * (firstCorner.y - secondCorner.y) - (firstCorner.x - secondCorner.x) * (point.y - secondCorner.y);
+            float secondSide = (point.x - thirdCorner.x) * (secondCorner.y - thirdCorner.y) - (secondCorner.x - thirdCorner.x) * (point.y - thirdCorner.y);
+            float thirdSide = (point.x - firstCorner.x) * (thirdCorner.y - firstCorner.y) - (thirdCorner.x - firstCorner.x) * (point.y - firstCorner.y);
+            bool negative = firstSide < 0f || secondSide < 0f || thirdSide < 0f, positive = firstSide > 0f || secondSide > 0f || thirdSide > 0f;
             return !(negative && positive);
         }
 

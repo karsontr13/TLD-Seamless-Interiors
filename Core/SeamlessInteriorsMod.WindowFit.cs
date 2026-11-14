@@ -85,14 +85,14 @@ namespace SeamlessInteriors
         // moves with it. That is how the owner's numbers were set, so that is what they mean.
         private static void ApplyWindowFitsToApertures(string shellName)
         {
-            for (int a = 0; a < s_OutsideInApertures.Count; a++)
+            for (int apertureIndex = 0; apertureIndex < s_OutsideInApertures.Count; apertureIndex++)
             {
-                var pane = s_OutsideInApertures[a];
+                var pane = s_OutsideInApertures[apertureIndex];
                 pane.Center = pane.BaseCenter; pane.Width = pane.BaseWidth; pane.Height = pane.BaseHeight;
-                pane.Toward = PicturePlaneFor(shellName, a);
+                pane.Toward = PicturePlaneFor(shellName, apertureIndex);
 
                 WindowFit fit;
-                if (TryGetWindowFit(shellName, a, out fit))
+                if (TryGetWindowFit(shellName, apertureIndex, out fit))
                 {
                     pane.Center = pane.BaseCenter + pane.Right * (fit.PortalRight * 0.01f) + pane.Up * (fit.PortalUp * 0.01f);
                     if (fit.PortalWidth > 0f) pane.Width = fit.PortalWidth * 0.01f;
@@ -103,18 +103,18 @@ namespace SeamlessInteriors
                 // to be taken once, when the windows were paired, so nothing set afterwards could move
                 // it: a console slider on 2026-09-19 wrote its number where nothing read it again
                 // ("I moved the slider but nothing changed"). The same expression as at the pairing.
-                if (pane.Paired && !pane.Pretend && a < s_OutsideInApertureOpenings.Count && s_OutsideInApertureOpenings[a].PaneRoot != null)
-                    pane.Delta = RoomPointBehindPane(s_OutsideInApertureOpenings[a], shellName, a) - pane.BaseCenter;
-                s_OutsideInApertures[a] = pane;
+                if (pane.Paired && !pane.Pretend && apertureIndex < s_OutsideInApertureOpenings.Count && s_OutsideInApertureOpenings[apertureIndex].PaneRoot != null)
+                    pane.Delta = RoomPointBehindPane(s_OutsideInApertureOpenings[apertureIndex], shellName, apertureIndex) - pane.BaseCenter;
+                s_OutsideInApertures[apertureIndex] = pane;
             }
         }
 
         // The frost laid over a rectangle given by hand: the layout's own outline, as built or as
         // borrowed, is carried onto it. Returns the rectangle the frost covers either way, from the
         // pane's MEASURED center, in meters (x, y = left and right; z, w = bottom and top).
-        private static Vector4 FitOutsideInFrostLayout(string shellName, int a, Vector3[] layout)
+        private static Vector4 FitOutsideInFrostLayout(string shellName, int apertureIndex, Vector3[] layout)
         {
-            var pane = s_OutsideInApertures[a];
+            var pane = s_OutsideInApertures[apertureIndex];
             float left = float.MaxValue, right = float.MinValue, bottom = float.MaxValue, top = float.MinValue;
             for (int index = 0; index < layout.Length; index++)
             {
@@ -130,7 +130,7 @@ namespace SeamlessInteriors
             // The rectangle wanted: the window's own hand-set one where it has one, otherwise as built.
             var wanted = built;
             WindowFit fit;
-            if (TryGetWindowFit(shellName, a, out fit) && fit.FrostWidth > 0f && fit.FrostHeight > 0f)
+            if (TryGetWindowFit(shellName, apertureIndex, out fit) && fit.FrostWidth > 0f && fit.FrostHeight > 0f)
                 wanted = new Vector4((fit.FrostRight - fit.FrostWidth * 0.5f) * 0.01f, (fit.FrostRight + fit.FrostWidth * 0.5f) * 0.01f,
                                      (fit.FrostUp - fit.FrostHeight * 0.5f) * 0.01f, (fit.FrostUp + fit.FrostHeight * 0.5f) * 0.01f);
             if (wanted.y - wanted.x < 0.01f || wanted.w - wanted.z < 0.01f) return built;

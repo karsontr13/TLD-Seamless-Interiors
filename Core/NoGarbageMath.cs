@@ -15,116 +15,116 @@ namespace SeamlessInteriors
     // So per-frame code does its arithmetic here, on the fields, and calls Unity only to read or set state.
     internal static class NoGarbageMath
     {
-        internal static Vector3 Add(Vector3 a, Vector3 b) { return new Vector3(a.x + b.x, a.y + b.y, a.z + b.z); }
-        internal static Vector3 Sub(Vector3 a, Vector3 b) { return new Vector3(a.x - b.x, a.y - b.y, a.z - b.z); }
-        internal static Vector3 Scale(Vector3 a, float s) { return new Vector3(a.x * s, a.y * s, a.z * s); }
-        internal static Vector3 Neg(Vector3 a) { return new Vector3(-a.x, -a.y, -a.z); }
+        internal static Vector3 Add(Vector3 firstVector, Vector3 secondVector) { return new Vector3(firstVector.x + secondVector.x, firstVector.y + secondVector.y, firstVector.z + secondVector.z); }
+        internal static Vector3 Sub(Vector3 firstVector, Vector3 secondVector) { return new Vector3(firstVector.x - secondVector.x, firstVector.y - secondVector.y, firstVector.z - secondVector.z); }
+        internal static Vector3 Scale(Vector3 vector, float scalar) { return new Vector3(vector.x * scalar, vector.y * scalar, vector.z * scalar); }
+        internal static Vector3 Neg(Vector3 vector) { return new Vector3(-vector.x, -vector.y, -vector.z); }
         // a + b * s
-        internal static Vector3 AddScaled(Vector3 a, Vector3 b, float s) { return new Vector3(a.x + b.x * s, a.y + b.y * s, a.z + b.z * s); }
-        internal static float Dot(Vector3 a, Vector3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-        internal static Vector3 Cross(Vector3 a, Vector3 b) { return new Vector3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x); }
-        internal static float Length(Vector3 a) { return (float)System.Math.Sqrt(a.x * a.x + a.y * a.y + a.z * a.z); }
-        internal static float SqrLength(Vector3 a) { return a.x * a.x + a.y * a.y + a.z * a.z; }
-        internal static float Distance(Vector3 a, Vector3 b) { return Length(Sub(a, b)); }
+        internal static Vector3 AddScaled(Vector3 baseVector, Vector3 addedVector, float scale) { return new Vector3(baseVector.x + addedVector.x * scale, baseVector.y + addedVector.y * scale, baseVector.z + addedVector.z * scale); }
+        internal static float Dot(Vector3 firstVector, Vector3 secondVector) { return firstVector.x * secondVector.x + firstVector.y * secondVector.y + firstVector.z * secondVector.z; }
+        internal static Vector3 Cross(Vector3 firstVector, Vector3 secondVector) { return new Vector3(firstVector.y * secondVector.z - firstVector.z * secondVector.y, firstVector.z * secondVector.x - firstVector.x * secondVector.z, firstVector.x * secondVector.y - firstVector.y * secondVector.x); }
+        internal static float Length(Vector3 vector) { return (float)System.Math.Sqrt(vector.x * vector.x + vector.y * vector.y + vector.z * vector.z); }
+        internal static float SqrLength(Vector3 vector) { return vector.x * vector.x + vector.y * vector.y + vector.z * vector.z; }
+        internal static float Distance(Vector3 firstPoint, Vector3 secondPoint) { return Length(Sub(firstPoint, secondPoint)); }
         // Unity's normalized: zero below 1e-5.
-        internal static Vector3 Normalized(Vector3 a)
+        internal static Vector3 Normalized(Vector3 vector)
         {
-            float m = Length(a);
-            return m > 1e-5f ? new Vector3(a.x / m, a.y / m, a.z / m) : new Vector3(0f, 0f, 0f);
+            float length = Length(vector);
+            return length > 1e-5f ? new Vector3(vector.x / length, vector.y / length, vector.z / length) : new Vector3(0f, 0f, 0f);
         }
-        internal static Vector3 Lerp(Vector3 a, Vector3 b, float t)
+        internal static Vector3 Lerp(Vector3 startVector, Vector3 endVector, float blendFactor)
         {
-            t = Clamp01(t);
-            return new Vector3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
+            blendFactor = Clamp01(blendFactor);
+            return new Vector3(startVector.x + (endVector.x - startVector.x) * blendFactor, startVector.y + (endVector.y - startVector.y) * blendFactor, startVector.z + (endVector.z - startVector.z) * blendFactor);
         }
 
-        internal static float Clamp01(float v) { return v < 0f ? 0f : (v > 1f ? 1f : v); }
-        internal static float Clamp(float v, float lowerBound, float upperBound) { return v < lowerBound ? lowerBound : (v > upperBound ? upperBound : v); }
-        internal static int Clamp(int v, int lowerBound, int upperBound) { return v < lowerBound ? lowerBound : (v > upperBound ? upperBound : v); }
+        internal static float Clamp01(float inputValue) { return inputValue < 0f ? 0f : (inputValue > 1f ? 1f : inputValue); }
+        internal static float Clamp(float inputValue, float lowerBound, float upperBound) { return inputValue < lowerBound ? lowerBound : (inputValue > upperBound ? upperBound : inputValue); }
+        internal static int Clamp(int inputValue, int lowerBound, int upperBound) { return inputValue < lowerBound ? lowerBound : (inputValue > upperBound ? upperBound : inputValue); }
 
-        internal static Vector4 Mul(Matrix4x4 m, Vector4 v)
+        internal static Vector4 Mul(Matrix4x4 matrix, Vector4 vector)
         {
-            return new Vector4(m.m00 * v.x + m.m01 * v.y + m.m02 * v.z + m.m03 * v.w,
-                               m.m10 * v.x + m.m11 * v.y + m.m12 * v.z + m.m13 * v.w,
-                               m.m20 * v.x + m.m21 * v.y + m.m22 * v.z + m.m23 * v.w,
-                               m.m30 * v.x + m.m31 * v.y + m.m32 * v.z + m.m33 * v.w);
+            return new Vector4(matrix.m00 * vector.x + matrix.m01 * vector.y + matrix.m02 * vector.z + matrix.m03 * vector.w,
+                               matrix.m10 * vector.x + matrix.m11 * vector.y + matrix.m12 * vector.z + matrix.m13 * vector.w,
+                               matrix.m20 * vector.x + matrix.m21 * vector.y + matrix.m22 * vector.z + matrix.m23 * vector.w,
+                               matrix.m30 * vector.x + matrix.m31 * vector.y + matrix.m32 * vector.z + matrix.m33 * vector.w);
         }
 
         // m * (p, 1)
-        internal static Vector4 MulPoint4(Matrix4x4 m, Vector3 p)
+        internal static Vector4 MulPoint4(Matrix4x4 matrix, Vector3 point)
         {
-            return new Vector4(m.m00 * p.x + m.m01 * p.y + m.m02 * p.z + m.m03,
-                               m.m10 * p.x + m.m11 * p.y + m.m12 * p.z + m.m13,
-                               m.m20 * p.x + m.m21 * p.y + m.m22 * p.z + m.m23,
-                               m.m30 * p.x + m.m31 * p.y + m.m32 * p.z + m.m33);
+            return new Vector4(matrix.m00 * point.x + matrix.m01 * point.y + matrix.m02 * point.z + matrix.m03,
+                               matrix.m10 * point.x + matrix.m11 * point.y + matrix.m12 * point.z + matrix.m13,
+                               matrix.m20 * point.x + matrix.m21 * point.y + matrix.m22 * point.z + matrix.m23,
+                               matrix.m30 * point.x + matrix.m31 * point.y + matrix.m32 * point.z + matrix.m33);
         }
 
         // Matrix4x4.MultiplyVector: the upper 3x3 only.
-        internal static Vector3 MulDirection(Matrix4x4 m, Vector3 d)
+        internal static Vector3 MulDirection(Matrix4x4 matrix, Vector3 direction)
         {
-            return new Vector3(m.m00 * d.x + m.m01 * d.y + m.m02 * d.z,
-                               m.m10 * d.x + m.m11 * d.y + m.m12 * d.z,
-                               m.m20 * d.x + m.m21 * d.y + m.m22 * d.z);
+            return new Vector3(matrix.m00 * direction.x + matrix.m01 * direction.y + matrix.m02 * direction.z,
+                               matrix.m10 * direction.x + matrix.m11 * direction.y + matrix.m12 * direction.z,
+                               matrix.m20 * direction.x + matrix.m21 * direction.y + matrix.m22 * direction.z);
         }
 
-        internal static Matrix4x4 Mul(Matrix4x4 a, Matrix4x4 b)
+        internal static Matrix4x4 Mul(Matrix4x4 leftMatrix, Matrix4x4 rightMatrix)
         {
-            Matrix4x4 r = new Matrix4x4();
-            r.m00 = a.m00 * b.m00 + a.m01 * b.m10 + a.m02 * b.m20 + a.m03 * b.m30;
-            r.m01 = a.m00 * b.m01 + a.m01 * b.m11 + a.m02 * b.m21 + a.m03 * b.m31;
-            r.m02 = a.m00 * b.m02 + a.m01 * b.m12 + a.m02 * b.m22 + a.m03 * b.m32;
-            r.m03 = a.m00 * b.m03 + a.m01 * b.m13 + a.m02 * b.m23 + a.m03 * b.m33;
-            r.m10 = a.m10 * b.m00 + a.m11 * b.m10 + a.m12 * b.m20 + a.m13 * b.m30;
-            r.m11 = a.m10 * b.m01 + a.m11 * b.m11 + a.m12 * b.m21 + a.m13 * b.m31;
-            r.m12 = a.m10 * b.m02 + a.m11 * b.m12 + a.m12 * b.m22 + a.m13 * b.m32;
-            r.m13 = a.m10 * b.m03 + a.m11 * b.m13 + a.m12 * b.m23 + a.m13 * b.m33;
-            r.m20 = a.m20 * b.m00 + a.m21 * b.m10 + a.m22 * b.m20 + a.m23 * b.m30;
-            r.m21 = a.m20 * b.m01 + a.m21 * b.m11 + a.m22 * b.m21 + a.m23 * b.m31;
-            r.m22 = a.m20 * b.m02 + a.m21 * b.m12 + a.m22 * b.m22 + a.m23 * b.m32;
-            r.m23 = a.m20 * b.m03 + a.m21 * b.m13 + a.m22 * b.m23 + a.m23 * b.m33;
-            r.m30 = a.m30 * b.m00 + a.m31 * b.m10 + a.m32 * b.m20 + a.m33 * b.m30;
-            r.m31 = a.m30 * b.m01 + a.m31 * b.m11 + a.m32 * b.m21 + a.m33 * b.m31;
-            r.m32 = a.m30 * b.m02 + a.m31 * b.m12 + a.m32 * b.m22 + a.m33 * b.m32;
-            r.m33 = a.m30 * b.m03 + a.m31 * b.m13 + a.m32 * b.m23 + a.m33 * b.m33;
-            return r;
+            Matrix4x4 product = new Matrix4x4();
+            product.m00 = leftMatrix.m00 * rightMatrix.m00 + leftMatrix.m01 * rightMatrix.m10 + leftMatrix.m02 * rightMatrix.m20 + leftMatrix.m03 * rightMatrix.m30;
+            product.m01 = leftMatrix.m00 * rightMatrix.m01 + leftMatrix.m01 * rightMatrix.m11 + leftMatrix.m02 * rightMatrix.m21 + leftMatrix.m03 * rightMatrix.m31;
+            product.m02 = leftMatrix.m00 * rightMatrix.m02 + leftMatrix.m01 * rightMatrix.m12 + leftMatrix.m02 * rightMatrix.m22 + leftMatrix.m03 * rightMatrix.m32;
+            product.m03 = leftMatrix.m00 * rightMatrix.m03 + leftMatrix.m01 * rightMatrix.m13 + leftMatrix.m02 * rightMatrix.m23 + leftMatrix.m03 * rightMatrix.m33;
+            product.m10 = leftMatrix.m10 * rightMatrix.m00 + leftMatrix.m11 * rightMatrix.m10 + leftMatrix.m12 * rightMatrix.m20 + leftMatrix.m13 * rightMatrix.m30;
+            product.m11 = leftMatrix.m10 * rightMatrix.m01 + leftMatrix.m11 * rightMatrix.m11 + leftMatrix.m12 * rightMatrix.m21 + leftMatrix.m13 * rightMatrix.m31;
+            product.m12 = leftMatrix.m10 * rightMatrix.m02 + leftMatrix.m11 * rightMatrix.m12 + leftMatrix.m12 * rightMatrix.m22 + leftMatrix.m13 * rightMatrix.m32;
+            product.m13 = leftMatrix.m10 * rightMatrix.m03 + leftMatrix.m11 * rightMatrix.m13 + leftMatrix.m12 * rightMatrix.m23 + leftMatrix.m13 * rightMatrix.m33;
+            product.m20 = leftMatrix.m20 * rightMatrix.m00 + leftMatrix.m21 * rightMatrix.m10 + leftMatrix.m22 * rightMatrix.m20 + leftMatrix.m23 * rightMatrix.m30;
+            product.m21 = leftMatrix.m20 * rightMatrix.m01 + leftMatrix.m21 * rightMatrix.m11 + leftMatrix.m22 * rightMatrix.m21 + leftMatrix.m23 * rightMatrix.m31;
+            product.m22 = leftMatrix.m20 * rightMatrix.m02 + leftMatrix.m21 * rightMatrix.m12 + leftMatrix.m22 * rightMatrix.m22 + leftMatrix.m23 * rightMatrix.m32;
+            product.m23 = leftMatrix.m20 * rightMatrix.m03 + leftMatrix.m21 * rightMatrix.m13 + leftMatrix.m22 * rightMatrix.m23 + leftMatrix.m23 * rightMatrix.m33;
+            product.m30 = leftMatrix.m30 * rightMatrix.m00 + leftMatrix.m31 * rightMatrix.m10 + leftMatrix.m32 * rightMatrix.m20 + leftMatrix.m33 * rightMatrix.m30;
+            product.m31 = leftMatrix.m30 * rightMatrix.m01 + leftMatrix.m31 * rightMatrix.m11 + leftMatrix.m32 * rightMatrix.m21 + leftMatrix.m33 * rightMatrix.m31;
+            product.m32 = leftMatrix.m30 * rightMatrix.m02 + leftMatrix.m31 * rightMatrix.m12 + leftMatrix.m32 * rightMatrix.m22 + leftMatrix.m33 * rightMatrix.m32;
+            product.m33 = leftMatrix.m30 * rightMatrix.m03 + leftMatrix.m31 * rightMatrix.m13 + leftMatrix.m32 * rightMatrix.m23 + leftMatrix.m33 * rightMatrix.m33;
+            return product;
         }
 
         internal static Matrix4x4 Identity()
         {
-            Matrix4x4 r = new Matrix4x4();
-            r.m00 = 1f; r.m11 = 1f; r.m22 = 1f; r.m33 = 1f;
-            return r;
+            Matrix4x4 identityMatrix = new Matrix4x4();
+            identityMatrix.m00 = 1f; identityMatrix.m11 = 1f; identityMatrix.m22 = 1f; identityMatrix.m33 = 1f;
+            return identityMatrix;
         }
 
-        internal static Matrix4x4 Translation(Vector3 t)
+        internal static Matrix4x4 Translation(Vector3 offset)
         {
-            Matrix4x4 r = Identity();
-            r.m03 = t.x; r.m13 = t.y; r.m23 = t.z;
-            return r;
+            Matrix4x4 translationMatrix = Identity();
+            translationMatrix.m03 = offset.x; translationMatrix.m13 = offset.y; translationMatrix.m23 = offset.z;
+            return translationMatrix;
         }
 
         // Matrix4x4.GetRow
-        internal static Vector4 Row(Matrix4x4 m, int index)
+        internal static Vector4 Row(Matrix4x4 matrix, int index)
         {
             switch (index)
             {
-                case 0: return new Vector4(m.m00, m.m01, m.m02, m.m03);
-                case 1: return new Vector4(m.m10, m.m11, m.m12, m.m13);
-                case 2: return new Vector4(m.m20, m.m21, m.m22, m.m23);
-                default: return new Vector4(m.m30, m.m31, m.m32, m.m33);
+                case 0: return new Vector4(matrix.m00, matrix.m01, matrix.m02, matrix.m03);
+                case 1: return new Vector4(matrix.m10, matrix.m11, matrix.m12, matrix.m13);
+                case 2: return new Vector4(matrix.m20, matrix.m21, matrix.m22, matrix.m23);
+                default: return new Vector4(matrix.m30, matrix.m31, matrix.m32, matrix.m33);
             }
         }
 
-        internal static Vector4 Add4(Vector4 a, Vector4 b) { return new Vector4(a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w); }
-        internal static Vector4 Sub4(Vector4 a, Vector4 b) { return new Vector4(a.x - b.x, a.y - b.y, a.z - b.z, a.w - b.w); }
+        internal static Vector4 Add4(Vector4 firstVector, Vector4 secondVector) { return new Vector4(firstVector.x + secondVector.x, firstVector.y + secondVector.y, firstVector.z + secondVector.z, firstVector.w + secondVector.w); }
+        internal static Vector4 Sub4(Vector4 firstVector, Vector4 secondVector) { return new Vector4(firstVector.x - secondVector.x, firstVector.y - secondVector.y, firstVector.z - secondVector.z, firstVector.w - secondVector.w); }
 
         // Mathf.Lerp on floats: t clamped to [0, 1].
-        internal static float Lerp(float a, float b, float t) { return a + (b - a) * Clamp01(t); }
+        internal static float Lerp(float startValue, float endValue, float blendFactor) { return startValue + (endValue - startValue) * Clamp01(blendFactor); }
 
         // Mathf.Approximately; Mathf.Epsilon taken as the smallest normal float, as in the game's build.
-        internal static bool Approximately(float a, float b)
+        internal static bool Approximately(float firstValue, float secondValue)
         {
-            return System.Math.Abs(b - a) < System.Math.Max(1E-06f * System.Math.Max(System.Math.Abs(a), System.Math.Abs(b)), 1.17549435E-38f * 8f);
+            return System.Math.Abs(secondValue - firstValue) < System.Math.Max(1E-06f * System.Math.Max(System.Math.Abs(firstValue), System.Math.Abs(secondValue)), 1.17549435E-38f * 8f);
         }
 
         // Unity's `obj != null` (false for C# null and for a destroyed object) without the call into the game,
@@ -149,11 +149,11 @@ namespace SeamlessInteriors
         }
 
         // Unity's `a == b` on two objects: both gone (C# null or destroyed) counts as equal, as there.
-        internal static bool SameObject(Object otherObject, Object targetObject)
+        internal static bool SameObject(Object firstObject, Object secondObject)
         {
-            bool aAlive = IsAlive(otherObject), bAlive = IsAlive(targetObject);
+            bool aAlive = IsAlive(firstObject), bAlive = IsAlive(secondObject);
             if (!aAlive || !bAlive) return aAlive == bAlive;
-            return otherObject.Pointer == targetObject.Pointer;
+            return firstObject.Pointer == secondObject.Pointer;
         }
     }
 }

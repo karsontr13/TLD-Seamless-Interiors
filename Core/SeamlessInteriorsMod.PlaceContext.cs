@@ -247,7 +247,7 @@ namespace SeamlessInteriors
             }
 
             int count = s_ModComponents.Count;
-            for (int n = 0; n < PLACE_VISITS_PER_FRAME && n < count; n++)
+            for (int visitIndex = 0; visitIndex < PLACE_VISITS_PER_FRAME && visitIndex < count; visitIndex++)
             {
                 if (s_PlaceVisitIndex >= s_ModComponents.Count) s_PlaceVisitIndex = 0;
                 ModComponentEntry entry = s_ModComponents[s_PlaceVisitIndex];
@@ -485,10 +485,10 @@ namespace SeamlessInteriors
         private static float OutdoorBaseTemperature()
         {
             Weather weather = GameManager.GetWeatherComponent();
-            TimeOfDay tod = GameManager.GetTimeOfDayComponent();
+            TimeOfDay timeOfDay = GameManager.GetTimeOfDayComponent();
             ExperienceModeManager emm = GameManager.GetExperienceModeManagerComponent();
-            if (weather == null || tod == null || emm == null) return 0f;
-            return weather.m_BaseTemperature - emm.GetOutdoorTempDropCelcius(tod.GetDayNumber());
+            if (weather == null || timeOfDay == null || emm == null) return 0f;
+            return weather.m_BaseTemperature - emm.GetOutdoorTempDropCelcius(timeOfDay.GetDayNumber());
         }
 
         // The player's temperature, noted for the place they are in; not right after a door, while it settles.

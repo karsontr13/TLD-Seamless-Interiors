@@ -711,14 +711,14 @@ namespace SeamlessInteriors
                 Collider collider = RayScan.Get(index).collider;
                 if (collider == null) continue;
 
-                Transform transform = collider.transform;
+                Transform colliderTransform = collider.transform;
 
                 // 1. Ignore the player's own body (capsule collider).
-                if (PlayerRefs.IsPlayerRoot(transform.root))
+                if (PlayerRefs.IsPlayerRoot(colliderTransform.root))
                     continue;
 
                 // 2. Pass through the exterior shell.
-                if (shellTransform != null && transform.IsChildOf(shellTransform))
+                if (shellTransform != null && colliderTransform.IsChildOf(shellTransform))
                     continue;
 
                 // 3. Pass through dropped GearItems and Placeables (furniture).
@@ -726,12 +726,12 @@ namespace SeamlessInteriors
                     continue;
 
                 // 4. And through what mods built in the world (an Architect wall): not the building's own geometry.
-                if (SeamlessInteriorsMod.IsModOwnedRoot(transform.root))
+                if (SeamlessInteriorsMod.IsModOwnedRoot(colliderTransform.root))
                     continue;
 
                 // Is the FIRST valid object hit part of MasterInterior?
                 // If not we are outside it - either way this is the answer.
-                return transform.IsChildOf(masterTransform);
+                return colliderTransform.IsChildOf(masterTransform);
             }
 
             // Only pass-through hits: treat as outside.

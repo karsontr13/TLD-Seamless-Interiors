@@ -26,25 +26,25 @@ namespace SeamlessInteriors
         private static WeaponSource s_ShotSource;
 
         // The nearest open window part this line crosses within maxT, or -1.
-        private static int FindOpenWindowCrossing(Vector3 from, Vector3 direction, float maxTransform, out float hitTransform, out Vector3 hit)
+        private static int FindOpenWindowCrossing(Vector3 from, Vector3 direction, float maximumDistance, out float hitDistance, out Vector3 hit)
         {
             // On the fields: runs per projectile per frame while a window is open, and Unity's math leaves garbage (NoGarbageMath.cs).
-            int best = -1; hitTransform = float.MaxValue; hit = new Vector3(0f, 0f, 0f);
+            int best = -1; hitDistance = float.MaxValue; hit = new Vector3(0f, 0f, 0f);
             foreach (var sash in s_WindowSashes)
             {
                 if (sash.Shown <= 0.5f || sash.Opening >= s_WindowPortalDelta.Count) continue;
                 var opening = s_WindowPortalOpenings[sash.Opening];
                 float facing = NoGarbageMath.Dot(direction, opening.Outward);
                 if (facing < 0.05f) continue;
-                float t = NoGarbageMath.Dot(NoGarbageMath.Sub(opening.GlassCenter, from), opening.Outward) / facing;
-                if (t <= 0f || t >= hitTransform || t > maxTransform) continue;
-                Vector3 p = NoGarbageMath.AddScaled(from, direction, t);
+                float distanceAlongRay = NoGarbageMath.Dot(NoGarbageMath.Sub(opening.GlassCenter, from), opening.Outward) / facing;
+                if (distanceAlongRay <= 0f || distanceAlongRay >= hitDistance || distanceAlongRay > maximumDistance) continue;
+                Vector3 crossingPoint = NoGarbageMath.AddScaled(from, direction, distanceAlongRay);
                 // Only the open part: under the raised sash, between its sides.
-                Vector3 fromGlass = NoGarbageMath.Sub(p, opening.GlassCenter);
-                float r = NoGarbageMath.Dot(fromGlass, sash.Right);
-                float u = NoGarbageMath.Dot(fromGlass, sash.Up);
-                if (!InBays(r, sash.Bays, sash.EdgeLeft, sash.EdgeRight, 0f) || u < sash.EdgeBottom || u > sash.EdgeBottom + sash.Slide * sash.Shown) continue;
-                best = sash.Opening; hitTransform = t; hit = p;
+                Vector3 fromGlass = NoGarbageMath.Sub(crossingPoint, opening.GlassCenter);
+                float rightCoordinate = NoGarbageMath.Dot(fromGlass, sash.Right);
+                float upCoordinate = NoGarbageMath.Dot(fromGlass, sash.Up);
+                if (!InBays(rightCoordinate, sash.Bays, sash.EdgeLeft, sash.EdgeRight, 0f) || upCoordinate < sash.EdgeBottom || upCoordinate > sash.EdgeBottom + sash.Slide * sash.Shown) continue;
+                best = sash.Opening; hitDistance = distanceAlongRay; hit = crossingPoint;
             }
             return best;
         }
@@ -141,10 +141,10 @@ namespace SeamlessInteriors
             if (s_ThrownIn.Count == 0) s_ThrownInRoom = null;
         }
 
-        private static bool FindOutsideOpenWindowCrossing(Vector3 from, Vector3 direction, float maxTransform, out Vector3 inRoom, out int roomWindow, out OutsideInBuilding room)
+        private static bool FindOutsideOpenWindowCrossing(Vector3 from, Vector3 direction, float maximumDistance, out Vector3 inRoom, out int roomWindow, out OutsideInBuilding room)
         {
             inRoom = Vector3.zero; roomWindow = -1; room = null;
-            float bestTransform = float.MaxValue;
+            float bestDistance = float.MaxValue;
             foreach (var held in s_OutsideSashes)
             foreach (var sash in SashesOf(held))
             {
@@ -153,24 +153,24 @@ namespace SeamlessInteriors
                 {
                     if (outsideInBuilding == null || !outsideInBuilding.Borrowed || outsideInBuilding.InstanceId != held.InstanceId) continue;
                     if (outsideInBuilding.Instance == null || outsideInBuilding.Instance.Config == null || !outsideInBuilding.Instance.Config.IsParked) continue;
-                    for (int a = 0; a < outsideInBuilding.ApertureRoomWindow.Count && a < outsideInBuilding.Apertures.Count && a < outsideInBuilding.ApertureOpenings.Count; a++)
+                    for (int apertureIndex = 0; apertureIndex < outsideInBuilding.ApertureRoomWindow.Count && apertureIndex < outsideInBuilding.Apertures.Count && apertureIndex < outsideInBuilding.ApertureOpenings.Count; apertureIndex++)
                     {
-                        if (outsideInBuilding.ApertureRoomWindow[a] != held.RoomWindow) continue;
-                        var aperture = outsideInBuilding.Apertures[a];
+                        if (outsideInBuilding.ApertureRoomWindow[apertureIndex] != held.RoomWindow) continue;
+                        var aperture = outsideInBuilding.Apertures[apertureIndex];
                         float facing = Vector3.Dot(direction, aperture.Outward);
                         if (facing > -0.05f) continue;   // only going in
-                        float t = Vector3.Dot(aperture.Center - from, aperture.Outward) / facing;
-                        if (t <= 0f || t >= bestTransform || t > maxTransform) continue;
+                        float distanceAlongRay = Vector3.Dot(aperture.Center - from, aperture.Outward) / facing;
+                        if (distanceAlongRay <= 0f || distanceAlongRay >= bestDistance || distanceAlongRay > maximumDistance) continue;
                         // The same place on the room's glass, judged by the room's own sash.
-                        var opening = outsideInBuilding.ApertureOpenings[a];
-                        Vector3 p = from + direction * t + aperture.Delta;
-                        float r = Vector3.Dot(p - opening.GlassCenter, sash.Right);
-                        float u = Vector3.Dot(p - opening.GlassCenter, sash.Up);
-                        if (!InBays(r, sash.Bays, sash.EdgeLeft, sash.EdgeRight, 0f) || u < sash.EdgeBottom || u > sash.EdgeBottom + sash.Slide * sash.Shown) continue;
-                        bestTransform = t;
+                        var opening = outsideInBuilding.ApertureOpenings[apertureIndex];
+                        Vector3 crossingPoint = from + direction * distanceAlongRay + aperture.Delta;
+                        float rightCoordinate = Vector3.Dot(crossingPoint - opening.GlassCenter, sash.Right);
+                        float upCoordinate = Vector3.Dot(crossingPoint - opening.GlassCenter, sash.Up);
+                        if (!InBays(rightCoordinate, sash.Bays, sash.EdgeLeft, sash.EdgeRight, 0f) || upCoordinate < sash.EdgeBottom || upCoordinate > sash.EdgeBottom + sash.Slide * sash.Shown) continue;
+                        bestDistance = distanceAlongRay;
                         roomWindow = held.RoomWindow;
                         room = outsideInBuilding;
-                        inRoom = opening.GlassCenter + sash.Right * r + sash.Up * u - opening.Outward * THROWN_IN_PAST_ROOM_GLASS;
+                        inRoom = opening.GlassCenter + sash.Right * rightCoordinate + sash.Up * upCoordinate - opening.Outward * THROWN_IN_PAST_ROOM_GLASS;
                     }
                 }
             }
@@ -199,18 +199,18 @@ namespace SeamlessInteriors
             {
                 Camera main = GameManager.GetMainCamera();
                 if (main == null) return;
-                Transform transform = bullet.transform;
-                Vector3 direction = transform.forward, from = transform.position;
+                Transform bulletTransform = bullet.transform;
+                Vector3 direction = bulletTransform.forward, from = bulletTransform.position;
                 // The line is judged from the eye, since the muzzle may already stand past the glass.
                 Vector3 eye = from + direction * Vector3.Dot(main.transform.position - from, direction);
 
-                int best = FindOpenWindowCrossing(eye, direction, bullet.Range, out float t, out Vector3 hit);
+                int best = FindOpenWindowCrossing(eye, direction, bullet.Range, out float distanceAlongRay, out Vector3 hit);
                 if (best < 0) return;
-                if (ShotBlockedInRoom(eye, direction, t, s_WindowPortalOpenings[best].PaneRoot)) return;
+                if (ShotBlockedInRoom(eye, direction, distanceAlongRay, s_WindowPortalOpenings[best].PaneRoot)) return;
 
-                transform.position = hit + WindowCrossingShift(best);
-                bullet.Range = Mathf.Max(bullet.Range - t, 1f);
-                ModLogger.Info($"[SHOT] Bullet sent out through open window {best}: {transform.position}");
+                bulletTransform.position = hit + WindowCrossingShift(best);
+                bullet.Range = Mathf.Max(bullet.Range - distanceAlongRay, 1f);
+                ModLogger.Info($"[SHOT] Bullet sent out through open window {best}: {bulletTransform.position}");
 
                 // The game's own fright at a hit judges the shooter by where the player stands, far off
                 // in the parked room, and never comes. A ray cannot tell which animal the game will strike
@@ -218,11 +218,11 @@ namespace SeamlessInteriors
                 s_ShotSource = bullet.m_GunType == GunType.Revolver ? WeaponSource.Revolver : WeaponSource.Rifle;
                 s_ShotHp.Clear();
                 foreach (var baseAi in Object.FindObjectsOfType<BaseAi>())
-                    if (baseAi != null && Vector3.Distance(baseAi.transform.position, transform.position) < bullet.Range)
+                    if (baseAi != null && Vector3.Distance(baseAi.transform.position, bulletTransform.position) < bullet.Range)
                         s_ShotHp.Add(new System.Collections.Generic.KeyValuePair<BaseAi, float>(baseAi, baseAi.m_CurrentHP));
                 s_ShotAi = s_ShotHp.Count > 0 ? s_ShotHp[0].Key : null;
                 s_ShotHeard = true;
-                s_ShotHeardAt = transform.position;
+                s_ShotHeardAt = bulletTransform.position;
             }
             catch (System.Exception exception)
             {
@@ -305,20 +305,20 @@ namespace SeamlessInteriors
                 var rigidbody = projectile.GetComponent<Rigidbody>();
                 if (!IsAliveDirect(rigidbody)) return false;
                 // A nocked arrow or a stone in the hand moves with the player, not through the window.
-                Transform point = GameManager.GetPlayerTransform();
+                Transform playerTransform = GameManager.GetPlayerTransform();
                 Camera camera = GameManager.GetMainCamera();
                 Transform projTransform = projectile.transform;
-                if ((IsAliveDirect(point) && projTransform.IsChildOf(point)) || (IsAliveDirect(camera) && projTransform.IsChildOf(camera.transform))) return false;
+                if ((IsAliveDirect(playerTransform) && projTransform.IsChildOf(playerTransform)) || (IsAliveDirect(camera) && projTransform.IsChildOf(camera.transform))) return false;
                 // An arrow flies kinematic, on its own velocity, sweeping from its last place.
                 var arrow = projectile.TryCast<ArrowItem>();
                 bool isArrow = (object)arrow != null;   // TryCast's answer on a live projectile
                 Vector3 current = projTransform.position;
                 Vector3 rbVelocity = rigidbody.velocity;
-                Vector3 v = isArrow ? arrow.m_LastVelocity : rbVelocity;
+                Vector3 velocity = isArrow ? arrow.m_LastVelocity : rbVelocity;
                 // Just loosed it has no speed yet, and its first step hits the room's wall over the
                 // window (live, 2026-10-18): it is judged on its release speed along its nose instead.
-                if (isArrow && NoGarbageMath.SqrLength(v) < 0.25f && NoGarbageMath.SqrLength(rbVelocity) < 0.25f) v = NoGarbageMath.Scale(projTransform.forward, arrow.m_ReleaseVelocity);
-                if (NoGarbageMath.SqrLength(v) < 0.25f && NoGarbageMath.SqrLength(rbVelocity) < 0.25f) v = launch;
+                if (isArrow && NoGarbageMath.SqrLength(velocity) < 0.25f && NoGarbageMath.SqrLength(rbVelocity) < 0.25f) velocity = NoGarbageMath.Scale(projTransform.forward, arrow.m_ReleaseVelocity);
+                if (NoGarbageMath.SqrLength(velocity) < 0.25f && NoGarbageMath.SqrLength(rbVelocity) < 0.25f) velocity = launch;
                 Vector3 from = current;
                 if (isArrow)
                 {
@@ -326,15 +326,15 @@ namespace SeamlessInteriors
                     if (NoGarbageMath.SqrLength(NoGarbageMath.Sub(last, current)) < 25f) from = last;
                 }
                 if (rigidbody.isKinematic && !isArrow) return false;
-                if (NoGarbageMath.SqrLength(v) < 0.25f) return false;
+                if (NoGarbageMath.SqrLength(velocity) < 0.25f) return false;
 
                 // From its last place to three steps (frames, for a thrown thing) and a hand ahead.
-                Vector3 to = NoGarbageMath.AddScaled(NoGarbageMath.AddScaled(current, v, System.Math.Max(Time.fixedDeltaTime, Time.deltaTime) * 3f), NoGarbageMath.Normalized(v), 0.5f);
+                Vector3 to = NoGarbageMath.AddScaled(NoGarbageMath.AddScaled(current, velocity, System.Math.Max(Time.fixedDeltaTime, Time.deltaTime) * 3f), NoGarbageMath.Normalized(velocity), 0.5f);
                 Vector3 seg = NoGarbageMath.Sub(to, from);
                 float length = NoGarbageMath.Length(seg);
                 if (length < 0.01f) return false;
                 Vector3 segDir = new Vector3(seg.x / length, seg.y / length, seg.z / length);
-                int best = FindOpenWindowCrossing(from, segDir, length, out float t, out Vector3 hit);
+                int best = FindOpenWindowCrossing(from, segDir, length, out float distanceAlongRay, out Vector3 hit);
                 if (best < 0)
                 {
                     if (!FindOutsideOpenWindowCrossing(from, segDir, length, out Vector3 inRoom, out int roomWindow, out OutsideInBuilding room)) return false;
@@ -456,9 +456,9 @@ namespace SeamlessInteriors
             if (sash.HingedPanes != null)
             {
                 // A hinged sash's space is the window object's when shut.
-                Transform transform = sash.PaneRoot;
-                gameObject.transform.localPosition = transform.InverseTransformPoint(shut);
-                gameObject.transform.localRotation = Quaternion.Inverse(transform.rotation) * Quaternion.LookRotation(sash.Outward, sash.Up);
+                Transform paneRoot = sash.PaneRoot;
+                gameObject.transform.localPosition = paneRoot.InverseTransformPoint(shut);
+                gameObject.transform.localRotation = Quaternion.Inverse(paneRoot.rotation) * Quaternion.LookRotation(sash.Outward, sash.Up);
             }
             else
             {
@@ -467,24 +467,24 @@ namespace SeamlessInteriors
                 gameObject.transform.position = shut + slid;
                 gameObject.transform.rotation = Quaternion.LookRotation(sash.Outward, sash.Up);
             }
-            Vector3 ls = gameObject.transform.lossyScale;
+            Vector3 lossyScale = gameObject.transform.lossyScale;
             var box = gameObject.AddComponent<BoxCollider>();
-            box.size = new Vector3((sash.EdgeRight - sash.EdgeLeft) / Mathf.Max(ls.x, 0.001f), (top - sash.EdgeBottom) / Mathf.Max(ls.y, 0.001f), 0.03f / Mathf.Max(ls.z, 0.001f));
+            box.size = new Vector3((sash.EdgeRight - sash.EdgeLeft) / Mathf.Max(lossyScale.x, 0.001f), (top - sash.EdgeBottom) / Mathf.Max(lossyScale.y, 0.001f), 0.03f / Mathf.Max(lossyScale.z, 0.001f));
         }
 
         // Something in the room between the eye and the window takes the shot itself.
-        private static bool ShotBlockedInRoom(Vector3 eye, Vector3 direction, float t, Transform window)
+        private static bool ShotBlockedInRoom(Vector3 eye, Vector3 direction, float distance, Transform window)
         {
             Transform player = GameManager.GetPlayerTransform();
-            var hits = Physics.RaycastAll(eye, direction, t, Utils.m_WeaponProjectileCollisionLayerMask, QueryTriggerInteraction.Ignore);
-            foreach (var h in hits)
+            var hits = Physics.RaycastAll(eye, direction, distance, Utils.m_WeaponProjectileCollisionLayerMask, QueryTriggerInteraction.Ignore);
+            foreach (var hit in hits)
             {
-                Transform transform = h.collider != null ? h.collider.transform : null;
-                if (transform == null) continue;
-                if (player != null && transform.IsChildOf(player)) continue;
-                if (window != null && transform.IsChildOf(window)) continue;
+                Transform hitTransform = hit.collider != null ? hit.collider.transform : null;
+                if (hitTransform == null) continue;
+                if (player != null && hitTransform.IsChildOf(player)) continue;
+                if (window != null && hitTransform.IsChildOf(window)) continue;
                 // The window's own glass, frame and sash stand within a hand of its plane.
-                if (h.distance > t - 0.15f) continue;
+                if (hit.distance > distance - 0.15f) continue;
                 return true;
             }
             return false;

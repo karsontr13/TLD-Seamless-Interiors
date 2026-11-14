@@ -115,11 +115,11 @@ namespace SeamlessInteriors
                 string worstStep = null;
                 while (true)
                 {
-                    long t0 = PerfProbe.Begin();
+                    long startTimestamp = PerfProbe.Begin();
                     bool more = routine.MoveNext();
                     if (trace != null)
                     {
-                        double milliseconds = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                        double milliseconds = (System.Diagnostics.Stopwatch.GetTimestamp() - startTimestamp) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
                         trace.Add(null, milliseconds);
                         if (milliseconds > worst) { worst = milliseconds; worstStep = s_HydrateStepNow; }
                         frames++;

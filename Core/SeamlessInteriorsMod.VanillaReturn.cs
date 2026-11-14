@@ -48,10 +48,10 @@ namespace SeamlessInteriors
             var vanillaState = new VanillaState();
             foreach (string raw in File.ReadAllLines(path))
             {
-                string[] a = raw.Split('|');
-                if (a[0] == "seen" && a.Length > 1) long.TryParse(a[1], out vanillaState.Seen);
-                else if (a[0] == "X" && a.Length > 2) vanillaState.Exported[a[1]] = a[2];
-                else if (a[0] == "R" && a.Length > 2) vanillaState.Reimport[a[1]] = a[2];
+                string[] fields = raw.Split('|');
+                if (fields[0] == "seen" && fields.Length > 1) long.TryParse(fields[1], out vanillaState.Seen);
+                else if (fields[0] == "X" && fields.Length > 2) vanillaState.Exported[fields[1]] = fields[2];
+                else if (fields[0] == "R" && fields.Length > 2) vanillaState.Reimport[fields[1]] = fields[2];
             }
             return vanillaState;
         }

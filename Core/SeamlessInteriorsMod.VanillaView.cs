@@ -126,13 +126,13 @@ namespace SeamlessInteriors
         {
             screenText = null;
             Weather weather = GameManager.GetWeatherComponent();
-            TimeOfDay tod = GameManager.GetTimeOfDayComponent();
+            TimeOfDay timeOfDay = GameManager.GetTimeOfDayComponent();
             ExperienceModeManager emm = GameManager.GetExperienceModeManagerComponent();
             PlayerManager playerManager = GameManager.GetPlayerManagerComponent();
-            if (weather == null || tod == null || emm == null || playerManager == null) return null;
+            if (weather == null || timeOfDay == null || emm == null || playerManager == null) return null;
 
             var inv = System.Globalization.CultureInfo.InvariantCulture;
-            float baseTemp = weather.m_BaseTemperature - emm.GetOutdoorTempDropCelcius(tod.GetDayNumber());
+            float baseTemp = weather.m_BaseTemperature - emm.GetOutdoorTempDropCelcius(timeOfDay.GetDayNumber());
             float indoor = weather.m_IndoorTemperatureCelsius;
             string extra = (indoor - baseTemp).ToString("+0.0;-0.0;0.0", inv);
             string withoutFires = weather.m_CurrentTemperatureWithoutHeatSources.ToString("F1", inv);
@@ -168,10 +168,10 @@ namespace SeamlessInteriors
                 return;
             }
 
-            TimeOfDay tod = GameManager.GetTimeOfDayComponent();
-            if (tod == null) return;
+            TimeOfDay timeOfDay = GameManager.GetTimeOfDayComponent();
+            if (timeOfDay == null) return;
 
-            float now = tod.GetHoursPlayedNotPaused();
+            float now = timeOfDay.GetHoursPlayedNotPaused();
             if (s_NextReadoutHours >= 0f && now < s_NextReadoutHours) return;
             s_NextReadoutHours = now + READOUT_INTERVAL_HOURS;
 

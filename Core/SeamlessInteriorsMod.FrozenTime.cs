@@ -53,12 +53,12 @@ namespace SeamlessInteriors
             // while it runs - there is no game time passing that anyone can observe.
             if (s_ScreenHeldBlack || IsAnyCloningActive()) return;
 
-            var tod = GameManager.GetTimeOfDayComponent();
-            if (tod == null) return;
+            var timeOfDay = GameManager.GetTimeOfDayComponent();
+            if (timeOfDay == null) return;
 
             // The exact conversion Fire.Update and CookingPotItem.Update use. With the game
             // paused Time.deltaTime is 0, so a paused game adds nothing.
-            float todSeconds = tod.GetTODSeconds(Time.deltaTime);
+            float todSeconds = timeOfDay.GetTODSeconds(Time.deltaTime);
             if (todSeconds <= 0f) return;
 
             float todHours = todSeconds / 3600f;

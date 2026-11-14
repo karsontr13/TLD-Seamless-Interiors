@@ -257,11 +257,11 @@ namespace SeamlessInteriors
         {
             if (s_PlacementRootName != null) return s_PlacementRootName;
 
-            string n = null;
-            try { n = Il2CppTLD.Placement.PlaceableManager.CATEGORY_NAME; }
+            string categoryName = null;
+            try { categoryName = Il2CppTLD.Placement.PlaceableManager.CATEGORY_NAME; }
             catch { }
 
-            s_PlacementRootName = string.IsNullOrEmpty(n) ? "DesignPlaceables" : n;
+            s_PlacementRootName = string.IsNullOrEmpty(categoryName) ? "DesignPlaceables" : categoryName;
             return s_PlacementRootName;
         }
 
@@ -505,11 +505,11 @@ namespace SeamlessInteriors
                     targetBounds = default;
                     for (int deepIndex = 0; deepIndex < rectangles.Count; deepIndex++)
                     {
-                        Vector3 s = rectangles[deepIndex].Size;
-                        float r = rectangles[deepIndex].Yaw * Mathf.Deg2Rad;
-                        float ac = Mathf.Abs(Mathf.Cos(r)), asn = Mathf.Abs(Mathf.Sin(r));
-                        var b = new Bounds(rectangles[deepIndex].Offset, new Vector3(ac * s.x + asn * s.z + cell, 1f, asn * s.x + ac * s.z + cell));
-                        if (deepIndex == 0) targetBounds = b; else targetBounds.Encapsulate(b);
+                        Vector3 size = rectangles[deepIndex].Size;
+                        float yawRadians = rectangles[deepIndex].Yaw * Mathf.Deg2Rad;
+                        float absoluteCosine = Mathf.Abs(Mathf.Cos(yawRadians)), asn = Mathf.Abs(Mathf.Sin(yawRadians));
+                        var rectangleBounds = new Bounds(rectangles[deepIndex].Offset, new Vector3(absoluteCosine * size.x + asn * size.z + cell, 1f, asn * size.x + absoluteCosine * size.z + cell));
+                        if (deepIndex == 0) targetBounds = rectangleBounds; else targetBounds.Encapsulate(rectangleBounds);
                     }
                 }
                 else if (instance.Config.TerrainHoleSize != Vector3.zero)
@@ -520,11 +520,11 @@ namespace SeamlessInteriors
                     if (instance.Config.TerrainHoleYaw.HasValue)
                     {
                         // The heightmap block read back has to cover the turned rectangle.
-                        Vector3 s = instance.Config.TerrainHoleSize;
-                        float r = instance.Config.TerrainHoleYaw.Value * Mathf.Deg2Rad;
-                        float ac = Mathf.Abs(Mathf.Cos(r)), asn = Mathf.Abs(Mathf.Sin(r));
+                        Vector3 size = instance.Config.TerrainHoleSize;
+                        float yawRadians = instance.Config.TerrainHoleYaw.Value * Mathf.Deg2Rad;
+                        float absoluteCosine = Mathf.Abs(Mathf.Cos(yawRadians)), asn = Mathf.Abs(Mathf.Sin(yawRadians));
                         float cell = 2f * terrainData.size.x / (terrainData.heightmapResolution - 1);   // rounding slack
-                        targetBounds = new Bounds(instance.Config.TerrainHoleOffset, new Vector3(ac * s.x + asn * s.z + cell, s.y, asn * s.x + ac * s.z + cell));
+                        targetBounds = new Bounds(instance.Config.TerrainHoleOffset, new Vector3(absoluteCosine * size.x + asn * size.z + cell, size.y, asn * size.x + absoluteCosine * size.z + cell));
                     }
                 }
                 else if (customHoleTransform != null)
@@ -590,20 +590,20 @@ namespace SeamlessInteriors
                     {
                         // Turned rectangles, each sunk just below its floor: only the samples under the building.
                         Vector3 targetPoint = terrain.transform.position;
-                        int result = terrainData.heightmapResolution;
+                        int resolution = terrainData.heightmapResolution;
                         foreach (var rectangle in rectangles)
                         {
-                            Vector3 c = rectangle.Offset, s = rectangle.Size;
+                            Vector3 center = rectangle.Offset, size = rectangle.Size;
                             float yawRad = rectangle.Yaw * Mathf.Deg2Rad, cos = Mathf.Cos(yawRad), sin = Mathf.Sin(yawRad);
-                            float floorNormalized = Mathf.Clamp01((c.y - targetPoint.y) / terrainData.size.y);
+                            float floorNormalized = Mathf.Clamp01((center.y - targetPoint.y) / terrainData.size.y);
                             for (int row = 0; row < height; row++)
-                                for (int collider = 0; collider < width; collider++)
+                                for (int columnIndex = 0; columnIndex < width; columnIndex++)
                                 {
-                                    float dx = targetPoint.x + (xBase + collider) / (float)(result - 1) * terrainData.size.x - c.x;
-                                    float dz = targetPoint.z + (yBase + row) / (float)(result - 1) * terrainData.size.z - c.z;
-                                    float lx = dx * cos - dz * sin, lz = dx * sin + dz * cos;
-                                    if (Mathf.Abs(lx) > s.x * 0.5f || Mathf.Abs(lz) > s.z * 0.5f) continue;
-                                    int index = row * width + collider;
+                                    float deltaX = targetPoint.x + (xBase + columnIndex) / (float)(resolution - 1) * terrainData.size.x - center.x;
+                                    float deltaZ = targetPoint.z + (yBase + row) / (float)(resolution - 1) * terrainData.size.z - center.z;
+                                    float localX = deltaX * cos - deltaZ * sin, localZ = deltaX * sin + deltaZ * cos;
+                                    if (Mathf.Abs(localX) > size.x * 0.5f || Mathf.Abs(localZ) > size.z * 0.5f) continue;
+                                    int index = row * width + columnIndex;
                                     if (data[index] > floorNormalized) data[index] = floorNormalized;
                                 }
                         }
@@ -664,9 +664,9 @@ namespace SeamlessInteriors
             arguments[2] = (System.IntPtr)(&width);
             arguments[3] = (System.IntPtr)(&height);
 
-            System.IntPtr exception = System.IntPtr.Zero;
-            System.IntPtr result = Il2CppInterop.Runtime.IL2CPP.il2cpp_runtime_invoke(method, terrainData.Pointer, (void**)arguments, ref exception);
-            Il2CppInterop.Runtime.Il2CppException.RaiseExceptionIfNecessary(exception);
+            System.IntPtr exceptionPointer = System.IntPtr.Zero;
+            System.IntPtr result = Il2CppInterop.Runtime.IL2CPP.il2cpp_runtime_invoke(method, terrainData.Pointer, (void**)arguments, ref exceptionPointer);
+            Il2CppInterop.Runtime.Il2CppException.RaiseExceptionIfNecessary(exceptionPointer);
             return result;
         }
 
@@ -678,9 +678,9 @@ namespace SeamlessInteriors
             arguments[1] = (System.IntPtr)(&yBase);
             arguments[2] = heights;
 
-            System.IntPtr exception = System.IntPtr.Zero;
-            Il2CppInterop.Runtime.IL2CPP.il2cpp_runtime_invoke(method, terrainData.Pointer, (void**)arguments, ref exception);
-            Il2CppInterop.Runtime.Il2CppException.RaiseExceptionIfNecessary(exception);
+            System.IntPtr exceptionPointer = System.IntPtr.Zero;
+            Il2CppInterop.Runtime.IL2CPP.il2cpp_runtime_invoke(method, terrainData.Pointer, (void**)arguments, ref exceptionPointer);
+            Il2CppInterop.Runtime.Il2CppException.RaiseExceptionIfNecessary(exceptionPointer);
         }
     }
 }

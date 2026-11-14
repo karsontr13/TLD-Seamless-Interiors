@@ -68,9 +68,9 @@ namespace SeamlessInteriors
     {
         public float X, Y, Z, NX, NZ, Width, Height;
 
-        public WindowSpot(float x, float y, float z, float nx, float nz, float width, float height)
+        public WindowSpot(float positionX, float positionY, float positionZ, float normalX, float normalZ, float width, float height)
         {
-            X = x; Y = y; Z = z; NX = nx; NZ = nz; Width = width; Height = height;
+            X = positionX; Y = positionY; Z = positionZ; NX = normalX; NZ = normalZ; Width = width; Height = height;
         }
     }
 
@@ -428,8 +428,8 @@ namespace SeamlessInteriors
             if (chimney == null) return -1;
 
             int wanted = chimney.GetInstanceID();
-            for (int c = 0; c < effects.Chimneys.Count; c++)
-                if (effects.Chimneys[c] != null && effects.Chimneys[c].GetInstanceID() == wanted) return c;
+            for (int chimneyIndex = 0; chimneyIndex < effects.Chimneys.Count; chimneyIndex++)
+                if (effects.Chimneys[chimneyIndex] != null && effects.Chimneys[chimneyIndex].GetInstanceID() == wanted) return chimneyIndex;
 
             return -1;
         }
@@ -439,17 +439,17 @@ namespace SeamlessInteriors
             int best = -1;
             float bestDistance = float.MaxValue;
 
-            for (int c = 0; c < effects.Chimneys.Count; c++)
+            for (int chimneyIndex = 0; chimneyIndex < effects.Chimneys.Count; chimneyIndex++)
             {
-                if (effects.Chimneys[c] == null) continue;
+                if (effects.Chimneys[chimneyIndex] == null) continue;
 
-                Vector3 p = ChimneySmokePosition(effects.Chimneys[c]);
-                float dx = p.x - position.x, dz = p.z - position.z;
-                float d = dx * dx + dz * dz;
-                if (d < bestDistance)
+                Vector3 smokePosition = ChimneySmokePosition(effects.Chimneys[chimneyIndex]);
+                float deltaX = smokePosition.x - position.x, deltaZ = smokePosition.z - position.z;
+                float squaredDistance = deltaX * deltaX + deltaZ * deltaZ;
+                if (squaredDistance < bestDistance)
                 {
-                    bestDistance = d;
-                    best = c;
+                    bestDistance = squaredDistance;
+                    best = chimneyIndex;
                 }
             }
 
@@ -471,7 +471,7 @@ namespace SeamlessInteriors
 
             bool preview = ReferenceEquals(s_ExteriorFxPreview, instance);
 
-            for (int c = 0; c < effects.ChimneyMinutes.Length; c++) effects.ChimneyMinutes[c] = 0f;
+            for (int chimneyIndex = 0; chimneyIndex < effects.ChimneyMinutes.Length; chimneyIndex++) effects.ChimneyMinutes[chimneyIndex] = 0f;
 
             // The fire with the most life left decides all the effects.
             float strongest = 0f;
@@ -484,18 +484,18 @@ namespace SeamlessInteriors
                 float strength = FxClamp01(minutes / GLOW_FIRE_FADE_MINUTES);
                 if (strength > strongest) strongest = strength;
 
-                int c = effects.FireChimney[index];
-                if (c >= 0 && minutes > effects.ChimneyMinutes[c]) effects.ChimneyMinutes[c] = minutes;
+                int chimneyIndex = effects.FireChimney[index];
+                if (chimneyIndex >= 0 && minutes > effects.ChimneyMinutes[chimneyIndex]) effects.ChimneyMinutes[chimneyIndex] = minutes;
             }
 
             if (smoke || preview)
             {
-                for (int c = 0; c < effects.Chimneys.Count; c++)
+                for (int chimneyIndex = 0; chimneyIndex < effects.Chimneys.Count; chimneyIndex++)
                 {
-                    Il2Cpp.Chimney chimney = effects.Chimneys[c];
+                    Il2Cpp.Chimney chimney = effects.Chimneys[chimneyIndex];
                     if (chimney == null) continue;
 
-                    float minutes = effects.ChimneyMinutes[c];
+                    float minutes = effects.ChimneyMinutes[chimneyIndex];
                     if (preview && minutes < EXTERIOR_FX_PREVIEW_SMOKE_MINUTES) minutes = EXTERIOR_FX_PREVIEW_SMOKE_MINUTES;
 
                     // Nothing burns behind this chimney: it is left to wind its own smoke down.
@@ -509,12 +509,12 @@ namespace SeamlessInteriors
         // 0 in daylight, 1 at night: TodMaterial's curve - in over dusk, out over dawn.
         private static float ComputeNightFactor()
         {
-            TimeOfDay tod = GameManager.GetTimeOfDayComponent();
-            if (tod == null) return 0f;
+            TimeOfDay timeOfDay = GameManager.GetTimeOfDayComponent();
+            if (timeOfDay == null) return 0f;
 
-            if (tod.IsDusk()) return FxClamp01(tod.GetProgressDusk());
-            if (tod.IsDawn()) return 1f - FxClamp01(tod.GetProgressDawn());
-            return tod.IsNight() ? 1f : 0f;
+            if (timeOfDay.IsDusk()) return FxClamp01(timeOfDay.GetProgressDusk());
+            if (timeOfDay.IsDawn()) return 1f - FxClamp01(timeOfDay.GetProgressDawn());
+            return timeOfDay.IsNight() ? 1f : 0f;
         }
 
         private static void CollectWindowGlassSlots(ExteriorFireFx effects, string id)
@@ -646,8 +646,8 @@ namespace SeamlessInteriors
                 {
                     if (windowGroup.NX * windowSpot.NX + windowGroup.NZ * windowSpot.NZ < 0.95f || System.Math.Abs(windowGroup.Y - windowSpot.Y) > 1f) continue;
 
-                    float dx = windowGroup.X - windowSpot.X, dz = windowGroup.Z - windowSpot.Z;
-                    if (dx * dx + dz * dz > GROUND_GLOW_MERGE_DISTANCE * GROUND_GLOW_MERGE_DISTANCE) continue;
+                    float deltaX = windowGroup.X - windowSpot.X, deltaZ = windowGroup.Z - windowSpot.Z;
+                    if (deltaX * deltaX + deltaZ * deltaZ > GROUND_GLOW_MERGE_DISTANCE * GROUND_GLOW_MERGE_DISTANCE) continue;
 
                     into = windowGroup;
                     break;
@@ -712,8 +712,8 @@ namespace SeamlessInteriors
             bool preview = ReferenceEquals(s_ExteriorFxPreview, instance);
 
             Vector3 anchor = instance.Config.FallbackPosition;
-            float px = playerPosition.x - anchor.x, py = playerPosition.y - anchor.y, pz = playerPosition.z - anchor.z;
-            float distSq = px * px + py * py + pz * pz;
+            float playerOffsetX = playerPosition.x - anchor.x, playerOffsetY = playerPosition.y - anchor.y, playerOffsetZ = playerPosition.z - anchor.z;
+            float distSq = playerOffsetX * playerOffsetX + playerOffsetY * playerOffsetY + playerOffsetZ * playerOffsetZ;
 
             bool windows = effects.Windows.Count > 0 && (IsWindowGlowEnabled || preview);
             bool groundLights = effects.GroundLights.Count > 0 && (IsWindowGroundGlowEnabled || preview)
@@ -724,12 +724,12 @@ namespace SeamlessInteriors
             if (!flicker && effects.GlowApplied && groundLights == effects.GroundLightsOn
                 && System.Math.Abs(effects.AppliedLevel - effects.GlowLevel) < 0.01f) return;
 
-            float k = effects.GlowLevel;
+            float glowLevel = effects.GlowLevel;
             float flickerScale = flicker ? 1f + GLOW_FLICKER_AMPLITUDE * FlickerWave(now, effects.FlickerSeed) : 1f;
 
             if (windows)
             {
-                float emissive = GLOW_NIGHT_EMISSIVE * WindowGlowStrength * k * flickerScale;
+                float emissive = GLOW_NIGHT_EMISSIVE * WindowGlowStrength * glowLevel * flickerScale;
 
                 for (int index = 0; index < effects.Windows.Count; index++)
                 {
@@ -739,9 +739,9 @@ namespace SeamlessInteriors
                     MaterialPropertyBlock block = slot.Block;
                     block.Clear();
                     block.SetColor(s_GlowColorId, new Color(
-                        FxLerp(slot.BaseColor.r, GLOW_NIGHT_R, k),
-                        FxLerp(slot.BaseColor.g, GLOW_NIGHT_G, k),
-                        FxLerp(slot.BaseColor.b, GLOW_NIGHT_B, k),
+                        FxLerp(slot.BaseColor.r, GLOW_NIGHT_R, glowLevel),
+                        FxLerp(slot.BaseColor.g, GLOW_NIGHT_G, glowLevel),
+                        FxLerp(slot.BaseColor.b, GLOW_NIGHT_B, glowLevel),
                         slot.BaseColor.a));
                     block.SetFloat(s_GlowEmissiveStrengthId, slot.BaseEmissive + emissive);
                     if (slot.EmissiveTexture != null) block.SetTexture(s_GlowEmissiveTextureId, slot.EmissiveTexture);
@@ -752,7 +752,7 @@ namespace SeamlessInteriors
 
             if (groundLights)
             {
-                float intensity = GROUND_GLOW_INTENSITY * WindowGroundGlowStrength * k * flickerScale;
+                float intensity = GROUND_GLOW_INTENSITY * WindowGroundGlowStrength * glowLevel * flickerScale;
                 for (int index = 0; index < effects.GroundLights.Count; index++)
                 {
                     Light light = effects.GroundLights[index];
@@ -762,7 +762,7 @@ namespace SeamlessInteriors
             SetGroundLights(effects, groundLights);
 
             effects.GlowApplied = true;
-            effects.AppliedLevel = k;
+            effects.AppliedLevel = glowLevel;
             s_ExteriorFxGlowActive = true;
         }
 
@@ -812,20 +812,20 @@ namespace SeamlessInteriors
         }
 
         // Three sines at unrelated rates: smooth, never visibly repeating, always within [-1, 1].
-        private static float FlickerWave(float t, float seed)
+        private static float FlickerWave(float time, float seed)
         {
-            double v = 0.55 * System.Math.Sin(t * 2.3 + seed)
-                     + 0.30 * System.Math.Sin(t * 5.3 + seed * 1.7)
-                     + 0.15 * System.Math.Sin(t * 11.9 + seed * 2.9);
-            return (float)v;
+            double wave = 0.55 * System.Math.Sin(time * 2.3 + seed)
+                     + 0.30 * System.Math.Sin(time * 5.3 + seed * 1.7)
+                     + 0.15 * System.Math.Sin(time * 11.9 + seed * 2.9);
+            return (float)wave;
         }
 
         // Plain managed maths: this runs every frame for every glowing window.
-        private static float FxClamp01(float v) { return v < 0f ? 0f : (v > 1f ? 1f : v); }
+        private static float FxClamp01(float inputValue) { return inputValue < 0f ? 0f : (inputValue > 1f ? 1f : inputValue); }
 
-        private static float FxClamp(float v, float minimum, float maximum) { return v < minimum ? minimum : (v > maximum ? maximum : v); }
+        private static float FxClamp(float inputValue, float minimum, float maximum) { return inputValue < minimum ? minimum : (inputValue > maximum ? maximum : inputValue); }
 
-        private static float FxLerp(float a, float b, float t) { return a + (b - a) * t; }
+        private static float FxLerp(float startValue, float endValue, float blendFactor) { return startValue + (endValue - startValue) * blendFactor; }
 
         private static float FxMoveTowards(float current, float target, float maxDelta)
         {
@@ -846,12 +846,12 @@ namespace SeamlessInteriors
                 s_ExteriorFxPreview = null;
 
                 // The preview smoke has no fire behind it: stop it now rather than let the hour run out.
-                ExteriorFireFx pfx = previous.ExteriorFx;
-                if (pfx != null && !pfx.Failed)
+                ExteriorFireFx previewEffects = previous.ExteriorFx;
+                if (previewEffects != null && !previewEffects.Failed)
                 {
-                    for (int c = 0; c < pfx.Chimneys.Count; c++)
-                        if (pfx.Chimneys[c] != null && pfx.ChimneyMinutes[c] <= 0f)
-                            pfx.Chimneys[c].m_LifetimeGameMinutes = 0f;
+                    for (int chimneyIndex = 0; chimneyIndex < previewEffects.Chimneys.Count; chimneyIndex++)
+                        if (previewEffects.Chimneys[chimneyIndex] != null && previewEffects.ChimneyMinutes[chimneyIndex] <= 0f)
+                            previewEffects.Chimneys[chimneyIndex].m_LifetimeGameMinutes = 0f;
                 }
 
                 s_LightingModeMessage = "Dis efekt onizlemesi kapandi";
@@ -871,12 +871,12 @@ namespace SeamlessInteriors
                 if (instance == null || !instance.RunCompleted || instance.InteriorPersisted) continue;
                 if (instance.MasterInterior == null || instance.ExteriorShell == null) continue;
 
-                Vector3 a = instance.Config.FallbackPosition;
-                float dx = position.x - a.x, dy = position.y - a.y, dz = position.z - a.z;
-                float d = dx * dx + dy * dy + dz * dz;
-                if (d < nearestDistance)
+                Vector3 anchor = instance.Config.FallbackPosition;
+                float deltaX = position.x - anchor.x, deltaY = position.y - anchor.y, deltaZ = position.z - anchor.z;
+                float squaredDistance = deltaX * deltaX + deltaY * deltaY + deltaZ * deltaZ;
+                if (squaredDistance < nearestDistance)
                 {
-                    nearestDistance = d;
+                    nearestDistance = squaredDistance;
                     nearest = instance;
                 }
             }
@@ -910,17 +910,17 @@ namespace SeamlessInteriors
 
             ModLogger.Info($"[EXT-FX] {id} diagnosis: shell='{effects.Shell.name}' active={effects.Shell.activeInHierarchy} night={ComputeNightFactor():F2} smoke={IsChimneySmokeEnabled} glow={IsWindowGlowEnabled} ground={IsWindowGroundGlowEnabled} flicker={IsWindowGlowFlickerEnabled} strength={WindowGlowStrength:F2}/{WindowGroundGlowStrength:F2}");
 
-            for (int c = 0; c < effects.Chimneys.Count; c++)
+            for (int chimneyIndex = 0; chimneyIndex < effects.Chimneys.Count; chimneyIndex++)
             {
-                Il2Cpp.Chimney chimney = effects.Chimneys[c];
+                Il2Cpp.Chimney chimney = effects.Chimneys[chimneyIndex];
                 if (chimney == null)
                 {
-                    ModLogger.Info($"[EXT-FX]   chimney {c}: gone now");
+                    ModLogger.Info($"[EXT-FX]   chimney {chimneyIndex}: gone now");
                     continue;
                 }
 
-                Vector3 p = ChimneySmokePosition(chimney);
-                ModLogger.Info($"[EXT-FX]   chimney {c}: '{chimney.name}' smoke=({p.x:F1}, {p.y:F1}, {p.z:F1}) remaining={chimney.m_LifetimeGameMinutes:F1} min");
+                Vector3 smokePosition = ChimneySmokePosition(chimney);
+                ModLogger.Info($"[EXT-FX]   chimney {chimneyIndex}: '{chimney.name}' smoke=({smokePosition.x:F1}, {smokePosition.y:F1}, {smokePosition.z:F1}) remaining={chimney.m_LifetimeGameMinutes:F1} min");
             }
             if (effects.Chimneys.Count == 0) ModLogger.Info("[EXT-FX]   no chimney on this shell");
 
@@ -929,16 +929,16 @@ namespace SeamlessInteriors
                 Il2Cpp.Fire fire = effects.Fires[index];
                 if (fire == null) continue;
 
-                int c = effects.FireChimney[index];
-                ModLogger.Info($"[EXT-FX]   fire {index}: '{fire.transform.parent?.name}' guid='{fire.m_ChimneyGuid}' burning={IsFireStillAlive(fire)} remaining={fire.GetRemainingLifeTimeSeconds() / 60f:F1} min -> {(c >= 0 ? "baca " + c : "baca yok")}");
+                int chimneyIndex = effects.FireChimney[index];
+                ModLogger.Info($"[EXT-FX]   fire {index}: '{fire.transform.parent?.name}' guid='{fire.m_ChimneyGuid}' burning={IsFireStillAlive(fire)} remaining={fire.GetRemainingLifeTimeSeconds() / 60f:F1} min -> {(chimneyIndex >= 0 ? "baca " + chimneyIndex : "baca yok")}");
             }
             if (effects.Fires.Count == 0) ModLogger.Info("[EXT-FX]   no fire in the clone");
 
             foreach (WindowGlassSlot slot in effects.Windows)
             {
                 string owner = slot.Renderer != null ? slot.Renderer.name : "(none)";
-                Color b = slot.BaseColor;
-                ModLogger.Info($"[EXT-FX]   window: '{owner}' slot {slot.MaterialIndex} '{slot.MaterialName}' color=({b.r:F2}, {b.g:F2}, {b.b:F2}) emission={slot.BaseEmissive:F2} emissionTexture={(slot.EmissiveTexture != null ? "eklendi" : "materyalde var")}");
+                Color baseColor = slot.BaseColor;
+                ModLogger.Info($"[EXT-FX]   window: '{owner}' slot {slot.MaterialIndex} '{slot.MaterialName}' color=({baseColor.r:F2}, {baseColor.g:F2}, {baseColor.b:F2}) emission={slot.BaseEmissive:F2} emissionTexture={(slot.EmissiveTexture != null ? "eklendi" : "materyalde var")}");
             }
             if (effects.Windows.Count == 0) ModLogger.Info("[EXT-FX]   no window glass slot found");
 
@@ -947,8 +947,8 @@ namespace SeamlessInteriors
                 Light light = effects.GroundLights[index];
                 if (light == null) continue;
 
-                Vector3 p = light.transform.position;
-                ModLogger.Info($"[EXT-FX]   ground light {index}: position=({p.x:F1}, {p.y:F1}, {p.z:F1}) weight={effects.GroundLightWeights[index]:F2}");
+                Vector3 lightPosition = light.transform.position;
+                ModLogger.Info($"[EXT-FX]   ground light {index}: position=({lightPosition.x:F1}, {lightPosition.y:F1}, {lightPosition.z:F1}) weight={effects.GroundLightWeights[index]:F2}");
             }
             if (effects.GroundLights.Count == 0) ModLogger.Info("[EXT-FX]   no window position for this shell, no ground light added");
         }

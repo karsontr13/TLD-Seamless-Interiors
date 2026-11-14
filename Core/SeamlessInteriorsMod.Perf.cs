@@ -217,9 +217,9 @@ namespace SeamlessInteriors
             if (root == null) return new T[0];
 
             long perf = Probe.Begin();
-            T[] r = root.GetComponentsInChildren<T>(true);
-            Probe.Scanned(Probe.Scan.CloneComponents, r != null ? r.Length : 0, perf);
-            return r ?? new T[0];
+            T[] components = root.GetComponentsInChildren<T>(true);
+            Probe.Scanned(Probe.Scan.CloneComponents, components != null ? components.Length : 0, perf);
+            return components ?? new T[0];
         }
 
         private static readonly Il2Cpp.GearItem[] s_NoGear = new Il2Cpp.GearItem[0];
@@ -249,12 +249,12 @@ namespace SeamlessInteriors
                 GameObject gameObject = all[index];
                 if (gameObject == null) continue;
 
-                string n = gameObject.name;
+                string objectName = gameObject.name;
                 List<GameObject> list;
-                if (!map.TryGetValue(n, out list))
+                if (!map.TryGetValue(objectName, out list))
                 {
                     list = new List<GameObject>(1);
-                    map[n] = list;
+                    map[objectName] = list;
                 }
                 list.Add(gameObject);
             }
@@ -290,15 +290,15 @@ namespace SeamlessInteriors
             }
         }
 
-        public static void CollectByContainsBoth(string a, string b, List<GameObject> results)
+        public static void CollectByContainsBoth(string firstFragment, string secondFragment, List<GameObject> results)
         {
-            if (string.IsNullOrEmpty(a) || results == null) return;
+            if (string.IsNullOrEmpty(firstFragment) || results == null) return;
 
             var map = Index();
             foreach (var pair in map)
             {
-                if (pair.Key.IndexOf(a, System.StringComparison.Ordinal) < 0) continue;
-                if (!string.IsNullOrEmpty(b) && pair.Key.IndexOf(b, System.StringComparison.Ordinal) < 0) continue;
+                if (pair.Key.IndexOf(firstFragment, System.StringComparison.Ordinal) < 0) continue;
+                if (!string.IsNullOrEmpty(secondFragment) && pair.Key.IndexOf(secondFragment, System.StringComparison.Ordinal) < 0) continue;
 
                 var list = pair.Value;
                 for (int innerIndex = 0; innerIndex < list.Count; innerIndex++)
@@ -478,10 +478,10 @@ namespace SeamlessInteriors
             {
                 if (s_Consumed[index]) continue;
 
-                float d = s_Buffer[index].distance;
-                if (d < bestDistance)
+                float distance = s_Buffer[index].distance;
+                if (distance < bestDistance)
                 {
-                    bestDistance = d;
+                    bestDistance = distance;
                     best = index;
                 }
             }

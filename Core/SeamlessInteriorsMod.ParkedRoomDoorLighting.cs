@@ -62,10 +62,10 @@ namespace SeamlessInteriors
             }
             else if (!s_RoomLighting.TryGetValue(instance.Config.ResolvedInstanceId ?? "", out wanted))
             {
-                var tod = FindRoomAmbient(instance);
+                var ambientLight = FindRoomAmbient(instance);
                 var time = GameManager.GetTimeOfDayComponent();
-                if (tod == null || time == null) return;
-                wanted = new DoorLighting { Ambient = time.IsDay() ? tod.m_AmbientIndoorsDay : tod.m_AmbientIndoorsNight, HasProbe = false };
+                if (ambientLight == null || time == null) return;
+                wanted = new DoorLighting { Ambient = time.IsDay() ? ambientLight.m_AmbientIndoorsDay : ambientLight.m_AmbientIndoorsNight, HasProbe = false };
             }
 
             s_DoorLightingWanted = wanted;

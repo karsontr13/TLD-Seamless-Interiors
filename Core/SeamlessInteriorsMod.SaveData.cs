@@ -185,11 +185,11 @@ namespace SeamlessInteriors
 
             // InvariantCulture: the value must read back the same regardless of the
             // system's decimal separator.
-            if (float.TryParse(parts[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float x) &&
-                float.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float y) &&
-                float.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float z))
+            if (float.TryParse(parts[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float positionX) &&
+                float.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float positionY) &&
+                float.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float positionZ))
             {
-                return new Vector3(x, y, z);
+                return new Vector3(positionX, positionY, positionZ);
             }
             return null;
         }
@@ -204,12 +204,12 @@ namespace SeamlessInteriors
             string[] parts = rotStr.Split(',');
             if (parts.Length != 4) return null;
 
-            if (float.TryParse(parts[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float x) &&
-                float.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float y) &&
-                float.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float z) &&
-                float.TryParse(parts[3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float w))
+            if (float.TryParse(parts[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float rotationX) &&
+                float.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float rotationY) &&
+                float.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float rotationZ) &&
+                float.TryParse(parts[3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float rotationW))
             {
-                return new Quaternion(x, y, z, w);
+                return new Quaternion(rotationX, rotationY, rotationZ, rotationW);
             }
             return null;
         }
@@ -544,10 +544,10 @@ namespace SeamlessInteriors
 
         private static int PlaceableRank(Il2CppTLD.Placement.Placeable placeable)
         {
-            int r = 0;
-            if (placeable.gameObject.activeSelf) r += 2;
-            if (placeable.gameObject.name.IndexOf(SpawnedNameSuffix(), System.StringComparison.Ordinal) >= 0) r += 1;
-            return r;
+            int rank = 0;
+            if (placeable.gameObject.activeSelf) rank += 2;
+            if (placeable.gameObject.name.IndexOf(SpawnedNameSuffix(), System.StringComparison.Ordinal) >= 0) rank += 1;
+            return rank;
         }
 
         // Re-creates the player-placed furniture. Idempotent: FindOrCreateAndDeserialize
@@ -556,7 +556,7 @@ namespace SeamlessInteriors
         public static int RestoreSpawnedPlaceables(SeamlessInteriorInstance instance)
         {
             int applied = 0;
-            IEnumerator routine = RestoreSpawnedPlaceablesRoutine(instance, false, n => applied = n);
+            IEnumerator routine = RestoreSpawnedPlaceablesRoutine(instance, false, count => applied = count);
             while (routine.MoveNext()) { }
             return applied;
         }
@@ -601,9 +601,9 @@ namespace SeamlessInteriors
                 if (string.IsNullOrEmpty(guid)) continue;
                 if (!seenGuids.Add(guid)) continue;
 
-                int dIndex = element.IndexOf("\"d\":\"", System.StringComparison.Ordinal);
-                if (dIndex < 0) continue;
-                int dStart = dIndex + 5;
+                int dataIndex = element.IndexOf("\"d\":\"", System.StringComparison.Ordinal);
+                if (dataIndex < 0) continue;
+                int dStart = dataIndex + 5;
                 int dEnd = FindClosingQuote(element, dStart);
                 if (dEnd < 0) continue;
 
@@ -663,10 +663,10 @@ namespace SeamlessInteriors
             if (failedNames.Count > 0)
             {
                 int shown = 0;
-                foreach (var n in failedNames)
+                foreach (var failedName in failedNames)
                 {
                     if (shown++ >= 10) break;
-                    ModLogger.Warning($"[SPAWN-PLACEABLE-LOAD] COULD NOT CREATE: '{n}'");
+                    ModLogger.Warning($"[SPAWN-PLACEABLE-LOAD] COULD NOT CREATE: '{failedName}'");
                 }
                 ModLogger.Warning($"[SPAWN-PLACEABLE-LOAD] {instance.Config.ResolvedInstanceId}: {failedNames.Count} objects in total could not be restored.");
             }
@@ -878,7 +878,7 @@ namespace SeamlessInteriors
             }
 
             string json = SaveStore.Read(path);
-            var guidToPosRotation = new Dictionary<string, PlaceableEntry>();
+            var guidToPlacement = new Dictionary<string, PlaceableEntry>();
             int index = 0;
             while (index < json.Length)
             {
@@ -892,11 +892,11 @@ namespace SeamlessInteriors
 
                 var entry = ParseEntry(block);
                 if (entry != null && !string.IsNullOrEmpty(entry.guid))
-                    guidToPosRotation[entry.guid] = entry;
+                    guidToPlacement[entry.guid] = entry;
             }
 
             // Files from before stable guids hold the old random ones: those objects are kept, not switched off.
-            bool stableFile = guidToPosRotation.Remove(StableGuidMarker);
+            bool stableFile = guidToPlacement.Remove(StableGuidMarker);
 
             Transform interiorTransform = instance.MasterInterior.transform;
             var placeables = InteriorScan.Placeables(instance.MasterInterior);
@@ -913,7 +913,7 @@ namespace SeamlessInteriors
             {
                 if (placeable == null || string.IsNullOrEmpty(placeable.m_Guid)) continue;
 
-                if (!guidToPosRotation.ContainsKey(placeable.m_Guid))
+                if (!guidToPlacement.ContainsKey(placeable.m_Guid))
                 {
                     // Carried over from this building into another one whose room was restored first.
                     if (s_UnclaimedMoves.TryGetValue(placeable.m_Guid, out var claim) && claim.Key != instance && claim.Key.MasterInterior != null)
@@ -993,7 +993,7 @@ namespace SeamlessInteriors
                 // A hidden twin with the same guid keeps its own state; the record belongs to one copy.
                 if (bestByGuid[placeable.m_Guid] != placeable) continue;
 
-                var entry = guidToPosRotation[placeable.m_Guid];
+                var entry = guidToPlacement[placeable.m_Guid];
 
                 Vector3 targetWorldPosition = interiorTransform.TransformPoint(entry.position);
                 Quaternion targetWorldRotation = interiorTransform.rotation * entry.rotation;
@@ -1021,14 +1021,14 @@ namespace SeamlessInteriors
             // MOVED objects: placeables that were inside the bounds at save time but are not
             // children of the clone (e.g. furniture the player carried around). These have
             // to be searched for scene-wide.
-            if (restoredGuids.Count < guidToPosRotation.Count)
+            if (restoredGuids.Count < guidToPlacement.Count)
             {
                 var allPlaceables = SceneScan.PlaceablesAll();
                 foreach (var placeable in allPlaceables)
                 {
                     if (placeable == null || string.IsNullOrEmpty(placeable.m_Guid)) continue;
                     if (restoredGuids.Contains(placeable.m_Guid)) continue;
-                    if (!guidToPosRotation.ContainsKey(placeable.m_Guid)) continue;
+                    if (!guidToPlacement.ContainsKey(placeable.m_Guid)) continue;
 
                     // NEVER touch objects on the player, in their hands or in their inventory.
                     if (IsPlayerOrInventory(placeable.transform)) continue;
@@ -1036,7 +1036,7 @@ namespace SeamlessInteriors
                     // Files written before shells were excluded may still claim shell decorations.
                     if (IsOnExteriorShell(placeable.transform)) continue;
 
-                    var entry = guidToPosRotation[placeable.m_Guid];
+                    var entry = guidToPlacement[placeable.m_Guid];
 
                     Vector3 targetWorldPosition = interiorTransform.TransformPoint(entry.position);
                     Quaternion targetWorldRotation = interiorTransform.rotation * entry.rotation;
@@ -1067,7 +1067,7 @@ namespace SeamlessInteriors
             }
 
             // Not found anywhere: it may sit in a building whose room is not built yet (taken from there, put down here).
-            foreach (var pair in guidToPosRotation)
+            foreach (var pair in guidToPlacement)
                 if (!restoredGuids.Contains(pair.Key))
                     s_UnclaimedMoves[pair.Key] = new KeyValuePair<SeamlessInteriorInstance, PlaceableEntry>(instance, pair.Value);
 
@@ -1075,7 +1075,7 @@ namespace SeamlessInteriors
                 ModLogger.Info($"[PLACEABLE-LOAD] {instance.Config.ResolvedInstanceId}: {protectedUnstable} objects whose guid did not match an older save were kept switched on.");
 
             if (s_DebugBounds || protectedSpawned > 0 || carriedHidden > 0)
-                ModLogger.Info($"[PLACEABLE-LOAD] {instance.Config.InteriorSceneBaseName}: {restoredCount}/{guidToPosRotation.Count} Placeables restored ({changedCount} changed, {protectedSpawned} placed objects protected from being disabled, {carriedHidden} objects hidden because they are in the player's backpack).");
+                ModLogger.Info($"[PLACEABLE-LOAD] {instance.Config.InteriorSceneBaseName}: {restoredCount}/{guidToPlacement.Count} Placeables restored ({changedCount} changed, {protectedSpawned} placed objects protected from being disabled, {carriedHidden} objects hidden because they are in the player's backpack).");
         }
 
         // Records of objects another building's room should hold, not found when that room was restored.
@@ -1589,8 +1589,8 @@ namespace SeamlessInteriors
                 if (objectGuid == null) objectGuid = fire.GetComponentInParent<Il2Cpp.ObjectGuid>();
                 if (objectGuid == null) return null;
 
-                string mg = ModGuid(objectGuid);
-                if (!string.IsNullOrEmpty(mg)) return mg;
+                string modGuid = ModGuid(objectGuid);
+                if (!string.IsNullOrEmpty(modGuid)) return modGuid;
                 return objectGuid.PDID;
             }
             catch { return null; }
@@ -1652,8 +1652,8 @@ namespace SeamlessInteriors
             var builder = new System.Text.StringBuilder(text.Length);
             for (int index = 0; index < text.Length; index++)
             {
-                char c = text[index];
-                if (c != '\\' || index + 1 >= text.Length) { builder.Append(c); continue; }
+                char character = text[index];
+                if (character != '\\' || index + 1 >= text.Length) { builder.Append(character); continue; }
 
                 char next = text[++index];
                 switch (next)
@@ -2002,21 +2002,21 @@ namespace SeamlessInteriors
                 if (start < 0) break;
 
                 int nextStart = json.IndexOf(GEAR_ENTRY_MARKER, start + 1);
-                int sIndex = json.IndexOf(",\"s\":\"", start);
+                int stateIndex = json.IndexOf(",\"s\":\"", start);
 
                 // If sIdx lies inside the NEXT record, this record has no "s" field.
-                bool hasSerialized = sIndex >= 0 && (nextStart < 0 || sIndex < nextStart);
+                bool hasSerialized = stateIndex >= 0 && (nextStart < 0 || stateIndex < nextStart);
 
                 string head;
                 string serialized = null;
 
                 if (hasSerialized)
                 {
-                    int sStart = sIndex + 6; // length of ,"s":"
+                    int sStart = stateIndex + 6; // length of ,"s":"
                     int sEnd = FindClosingQuote(json, sStart);
                     if (sEnd < 0) break;
 
-                    head = json.Substring(start + 1, sIndex - start - 1);
+                    head = json.Substring(start + 1, stateIndex - start - 1);
                     serialized = UnescapeJson(json.Substring(sStart, sEnd - sStart));
                     index = sEnd + 1;
                 }
@@ -2740,37 +2740,37 @@ namespace SeamlessInteriors
             // Assign every record to a container, strongest evidence first, so a weak
             // match can never steal a container a stronger one needs.
             var target = new int[records.Count];
-            for (int r = 0; r < records.Count; r++) target[r] = -1;
+            for (int recordIndex = 0; recordIndex < records.Count; recordIndex++) target[recordIndex] = -1;
 
             int byPosition = 0, byKey = 0, byName = 0, missed = 0;
 
             // 1) Exact position.
-            for (int r = 0; r < records.Count; r++)
+            for (int recordIndex = 0; recordIndex < records.Count; recordIndex++)
             {
-                if (!records[r].hasPosition) continue;
+                if (!records[recordIndex].hasPosition) continue;
 
                 int best = -1;
                 float bestSqr = CONTAINER_RESTORE_RADIUS * CONTAINER_RESTORE_RADIUS;
                 for (int innerIndex = 0; innerIndex < containers.Length; innerIndex++)
                 {
                     if (claimed[innerIndex] || keys[innerIndex] == null) continue;
-                    float sqr = (positions[innerIndex] - records[r].position).sqrMagnitude;
+                    float sqr = (positions[innerIndex] - records[recordIndex].position).sqrMagnitude;
                     if (sqr < bestSqr) { bestSqr = sqr; best = innerIndex; }
                 }
 
-                if (best >= 0) { target[r] = best; claimed[best] = true; byPosition++; }
+                if (best >= 0) { target[recordIndex] = best; claimed[best] = true; byPosition++; }
             }
 
             // 2) The old name+index key, for files written before positions existed.
-            for (int r = 0; r < records.Count; r++)
+            for (int recordIndex = 0; recordIndex < records.Count; recordIndex++)
             {
-                if (target[r] >= 0 || string.IsNullOrEmpty(records[r].key)) continue;
+                if (target[recordIndex] >= 0 || string.IsNullOrEmpty(records[recordIndex].key)) continue;
 
                 for (int innerIndex = 0; innerIndex < containers.Length; innerIndex++)
                 {
                     if (claimed[innerIndex] || keys[innerIndex] == null) continue;
-                    if (keys[innerIndex] != records[r].key) continue;
-                    target[r] = innerIndex; claimed[innerIndex] = true; byKey++;
+                    if (keys[innerIndex] != records[recordIndex].key) continue;
+                    target[recordIndex] = innerIndex; claimed[innerIndex] = true; byKey++;
                     break;
                 }
             }
@@ -2778,47 +2778,47 @@ namespace SeamlessInteriors
             // 3) Same prefab, nearest one. A container that moved slightly is far better
             //    served by putting its contents in the same kind of box a metre away than
             //    by losing them.
-            for (int r = 0; r < records.Count; r++)
+            for (int recordIndex = 0; recordIndex < records.Count; recordIndex++)
             {
-                if (target[r] >= 0 || string.IsNullOrEmpty(records[r].name)) continue;
+                if (target[recordIndex] >= 0 || string.IsNullOrEmpty(records[recordIndex].name)) continue;
 
                 int best = -1;
                 float bestSqr = CONTAINER_RESTORE_NAME_RADIUS * CONTAINER_RESTORE_NAME_RADIUS;
                 for (int innerIndex = 0; innerIndex < containers.Length; innerIndex++)
                 {
                     if (claimed[innerIndex] || keys[innerIndex] == null) continue;
-                    if (!string.Equals(names[innerIndex], records[r].name, System.StringComparison.Ordinal)) continue;
+                    if (!string.Equals(names[innerIndex], records[recordIndex].name, System.StringComparison.Ordinal)) continue;
 
-                    float sqr = (positions[innerIndex] - records[r].position).sqrMagnitude;
+                    float sqr = (positions[innerIndex] - records[recordIndex].position).sqrMagnitude;
                     if (sqr < bestSqr) { bestSqr = sqr; best = innerIndex; }
                 }
 
-                if (best >= 0) { target[r] = best; claimed[best] = true; byName++; }
+                if (best >= 0) { target[recordIndex] = best; claimed[best] = true; byName++; }
             }
 
             int restoredCount = 0;
             double worstMs = 0; string worstKey = null; int worstItems = 0;
 
-            for (int r = 0; r < records.Count; r++)
+            for (int recordIndex = 0; recordIndex < records.Count; recordIndex++)
             {
-                int index = target[r];
+                int index = target[recordIndex];
                 if (index < 0)
                 {
                     missed++;
-                    instance.OrphanContainerEntries.Add(records[r].raw);
+                    instance.OrphanContainerEntries.Add(records[recordIndex].raw);
                     if (s_DebugBounds)
-                        ModLogger.Info($"[CONTAINER-LOAD] NO MATCH: key='{records[r].key}' name='{records[r].name}' pos={records[r].position}");
+                        ModLogger.Info($"[CONTAINER-LOAD] NO MATCH: key='{records[recordIndex].key}' name='{records[recordIndex].name}' pos={records[recordIndex].position}");
                     continue;
                 }
 
                 try
                 {
                     var loadedItems = new Il2CppSystem.Collections.Generic.List<Il2Cpp.GearItem>();
-                    long t0 = PerfProbe.Begin();
-                    containers[index].Deserialize(records[r].data, loadedItems);
-                    if (t0 != 0)
+                    long startTimestamp = PerfProbe.Begin();
+                    containers[index].Deserialize(records[recordIndex].data, loadedItems);
+                    if (startTimestamp != 0)
                     {
-                        double milliseconds = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                        double milliseconds = (System.Diagnostics.Stopwatch.GetTimestamp() - startTimestamp) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
                         if (milliseconds > worstMs) { worstMs = milliseconds; worstKey = keys[index]; worstItems = loadedItems.Count; }
                     }
                     restoredCount++;
@@ -2829,7 +2829,7 @@ namespace SeamlessInteriors
                 catch (System.Exception exception)
                 {
                         ModLogger.Warning($"[CONTAINER-LOAD] Deserialize error: {keys[index]} - {exception.Message}");
-                    instance.OrphanContainerEntries.Add(records[r].raw);
+                    instance.OrphanContainerEntries.Add(records[recordIndex].raw);
                 }
 
                 // Frame spreading (lazy hydration path only).

@@ -12,10 +12,10 @@ namespace SeamlessInteriors
         {
             if (instance == null || instance.MasterInterior == null) return;
 
-            var objs = instance.DarkOnlyObjects;
-            for (int index = 0; index < objs.Count; index++)
+            var darkOnlyObjects = instance.DarkOnlyObjects;
+            for (int index = 0; index < darkOnlyObjects.Count; index++)
             {
-                GameObject gameObject = objs[index];
+                GameObject gameObject = darkOnlyObjects[index];
                 if (gameObject == null) continue;
                 bool want = dark && instance.DarkOnlyWasActive[index];
                 if (gameObject.activeSelf != want) gameObject.SetActive(want);
@@ -77,11 +77,11 @@ namespace SeamlessInteriors
             if (instance == null || instance.MasterInterior == null) return null;
             bool dark = IsDarkAtmosphereMode;
 
-            foreach (var tod in instance.MasterInterior.GetComponentsInChildren<TodAmbientLight>(true))
+            foreach (var ambientLight in instance.MasterInterior.GetComponentsInChildren<TodAmbientLight>(true))
             {
-                if (tod == null) continue;
-                if (!dark && IsUnderDarkOnlyPart(instance, tod.transform)) continue;
-                return tod;
+                if (ambientLight == null) continue;
+                if (!dark && IsUnderDarkOnlyPart(instance, ambientLight.transform)) continue;
+                return ambientLight;
             }
             return null;
         }

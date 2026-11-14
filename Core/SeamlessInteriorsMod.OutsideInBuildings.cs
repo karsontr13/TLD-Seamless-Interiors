@@ -187,15 +187,15 @@ namespace SeamlessInteriors
         private static int CountOutsideInHeldRooms()
         {
             int held = 0;
-            for (int h = 0; h < s_OutsideInBuildings.Count; h++) if (s_OutsideInBuildings[h].Borrowed) held++;
+            for (int buildingIndex = 0; buildingIndex < s_OutsideInBuildings.Count; buildingIndex++) if (s_OutsideInBuildings[buildingIndex].Borrowed) held++;
             return held;
         }
 
         private static OutsideInBuilding NearestOutsideInBuilding()
         {
             OutsideInBuilding nearest = null;
-            for (int h = 0; h < s_OutsideInBuildings.Count; h++)
-                if (nearest == null || s_OutsideInBuildings[h].ShellDistance < nearest.ShellDistance) nearest = s_OutsideInBuildings[h];
+            for (int buildingIndex = 0; buildingIndex < s_OutsideInBuildings.Count; buildingIndex++)
+                if (nearest == null || s_OutsideInBuildings[buildingIndex].ShellDistance < nearest.ShellDistance) nearest = s_OutsideInBuildings[buildingIndex];
             return nearest;
         }
 
@@ -203,9 +203,9 @@ namespace SeamlessInteriors
         // inside a building, or no camera.
         private static void TeardownAllOutsideIn()
         {
-            for (int h = s_OutsideInBuildings.Count - 1; h >= 0; h--)
+            for (int buildingIndex = s_OutsideInBuildings.Count - 1; buildingIndex >= 0; buildingIndex--)
             {
-                BindOutsideIn(s_OutsideInBuildings[h]);
+                BindOutsideIn(s_OutsideInBuildings[buildingIndex]);
                 TeardownOutsideInPortals();
             }
             BindOutsideIn(null);
@@ -219,9 +219,9 @@ namespace SeamlessInteriors
         {
             float keepRange = OUTSIDE_IN_DRESSING_RANGE + OUTSIDE_IN_DRESSING_RELEASE_MARGIN;
 
-            for (int h = s_OutsideInBuildings.Count - 1; h >= 0; h--)
+            for (int buildingIndex = s_OutsideInBuildings.Count - 1; buildingIndex >= 0; buildingIndex--)
             {
-                var building = s_OutsideInBuildings[h];
+                var building = s_OutsideInBuildings[buildingIndex];
                 var instance = building.Instance;
 
                 // Unity's overloaded == is what notices a shell or a room destroyed with its scene,
@@ -297,8 +297,8 @@ namespace SeamlessInteriors
 
         private static bool IsOutsideInBuilding(string id)
         {
-            for (int h = 0; h < s_OutsideInBuildings.Count; h++)
-                if (s_OutsideInBuildings[h].InstanceId == id) return true;
+            for (int buildingIndex = 0; buildingIndex < s_OutsideInBuildings.Count; buildingIndex++)
+                if (s_OutsideInBuildings[buildingIndex].InstanceId == id) return true;
             return false;
         }
 
@@ -312,9 +312,9 @@ namespace SeamlessInteriors
         {
             s_OutsideInHeldOrder.Clear();
 
-            for (int h = 0; h < s_OutsideInBuildings.Count; h++)
+            for (int buildingIndex = 0; buildingIndex < s_OutsideInBuildings.Count; buildingIndex++)
             {
-                var building = s_OutsideInBuildings[h];
+                var building = s_OutsideInBuildings[buildingIndex];
                 building.WantHeld = false;
 
                 building.CamerasOn = building.ShellDistance

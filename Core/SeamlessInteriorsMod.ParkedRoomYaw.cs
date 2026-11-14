@@ -93,10 +93,10 @@ namespace SeamlessInteriors
 
             var shellCenters = new Vector3[spots.Length];
             var shellNormals = new Vector3[spots.Length];
-            for (int s = 0; s < spots.Length; s++)
+            for (int spotIndex = 0; spotIndex < spots.Length; spotIndex++)
             {
-                shellCenters[s] = shell.TransformPoint(new Vector3(spots[s].X, spots[s].Y, spots[s].Z));
-                shellNormals[s] = Flat(shell.TransformDirection(new Vector3(spots[s].NX, 0f, spots[s].NZ)));
+                shellCenters[spotIndex] = shell.TransformPoint(new Vector3(spots[spotIndex].X, spots[spotIndex].Y, spots[spotIndex].Z));
+                shellNormals[spotIndex] = Flat(shell.TransformDirection(new Vector3(spots[spotIndex].NX, 0f, spots[spotIndex].NZ)));
             }
 
             var roomNormals = new Vector3[openings.Count];
@@ -112,13 +112,13 @@ namespace SeamlessInteriors
 
             for (int index = 0; index < openings.Count; index++)
             {
-                for (int s = 0; s < spots.Length; s++)
+                for (int spotIndex = 0; spotIndex < spots.Length; spotIndex++)
                 {
-                    float yaw = Vector3.SignedAngle(roomNormals[index], shellNormals[s], Vector3.up);
+                    float yaw = Vector3.SignedAngle(roomNormals[index], shellNormals[spotIndex], Vector3.up);
 
                     bool seen = false;
-                    for (int t = 0; t < tried.Count; t++)
-                        if (Mathf.Abs(Mathf.DeltaAngle(tried[t], yaw)) < 0.25f) { seen = true; break; }
+                    for (int triedIndex = 0; triedIndex < tried.Count; triedIndex++)
+                        if (Mathf.Abs(Mathf.DeltaAngle(tried[triedIndex], yaw)) < 0.25f) { seen = true; break; }
                     if (seen) continue;
                     tried.Add(yaw);
 
@@ -191,14 +191,14 @@ namespace SeamlessInteriors
 
                 int best = -1;
                 float bestSqr = PARKED_YAW_MATCH_DISTANCE * PARKED_YAW_MATCH_DISTANCE;
-                for (int s = 0; s < shellCenters.Length; s++)
+                for (int spotIndex = 0; spotIndex < shellCenters.Length; spotIndex++)
                 {
-                    if (taken[s]) continue;
-                    if (Vector3.Dot(normal, shellNormals[s]) < PARKED_YAW_MATCH_DOT) continue;
-                    float dx = center.x - shellCenters[s].x;
-                    float dz = center.z - shellCenters[s].z;
-                    float sqr = dx * dx + dz * dz;
-                    if (sqr < bestSqr) { bestSqr = sqr; best = s; }
+                    if (taken[spotIndex]) continue;
+                    if (Vector3.Dot(normal, shellNormals[spotIndex]) < PARKED_YAW_MATCH_DOT) continue;
+                    float deltaX = center.x - shellCenters[spotIndex].x;
+                    float deltaZ = center.z - shellCenters[spotIndex].z;
+                    float sqr = deltaX * deltaX + deltaZ * deltaZ;
+                    if (sqr < bestSqr) { bestSqr = sqr; best = spotIndex; }
                 }
                 if (best < 0) continue;
 
@@ -213,10 +213,10 @@ namespace SeamlessInteriors
             refine = sumAngle / matched;
         }
 
-        private static Vector3 Flat(Vector3 v)
+        private static Vector3 Flat(Vector3 vector)
         {
-            v.y = 0f;
-            return v.sqrMagnitude > 1e-8f ? v.normalized : Vector3.forward;
+            vector.y = 0f;
+            return vector.sqrMagnitude > 1e-8f ? vector.normalized : Vector3.forward;
         }
 
         // WHERE A HAND-TYPED INTERIOR POSITION IS NOW. The config's entry points are world positions

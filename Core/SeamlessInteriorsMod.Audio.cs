@@ -119,9 +119,9 @@ namespace SeamlessInteriors
                 foreach (var akEnvironment in envs)
                 {
                     if (akEnvironment == null) continue;
-                    float d = Vector3.Distance(akEnvironment.transform.position, position);
-                    if (d >= best) continue;
-                    best = d;
+                    float distanceToEnvironment = Vector3.Distance(akEnvironment.transform.position, position);
+                    if (distanceToEnvironment >= best) continue;
+                    best = distanceToEnvironment;
                     nearest = akEnvironment;
                     var collider = akEnvironment.GetComponent<Collider>();
                     inside = collider != null && collider.bounds.Contains(position);
@@ -246,7 +246,7 @@ namespace SeamlessInteriors
         public static void PlayDoorTransitionSound()
         {
             GameObject playerGameObject = GameManager.GetPlayerObject();
-            GameObject camGameObject = GameManager.GetMainCamera()?.gameObject;
+            GameObject cameraGameObject = GameManager.GetMainCamera()?.gameObject;
             GameObject audioGameObject = GameAudioManager.Instance?.gameObject;
 
             // Wakes up the Wwise pipeline; without it the first sound is swallowed.
@@ -258,9 +258,9 @@ namespace SeamlessInteriors
                 GameAudioManager.PlaySound("Play_SndMechDoorWoodOpen1", audioGameObject);
                 GameAudioManager.PlaySound("Play_DoorMiscWhooshAOpen", audioGameObject);
             }
-            if (camGameObject != null)
+            if (cameraGameObject != null)
             {
-                GameAudioManager.PlaySound("Play_SndMechDoorWoodOpen1", camGameObject);
+                GameAudioManager.PlaySound("Play_SndMechDoorWoodOpen1", cameraGameObject);
             }
             if (playerGameObject != null)
             {
@@ -268,13 +268,13 @@ namespace SeamlessInteriors
             }
 
             // Closing sound follows after a short delay.
-            MelonCoroutines.Start(PlayDoorCloseDelayed(playerGameObject, camGameObject, audioGameObject));
+            MelonCoroutines.Start(PlayDoorCloseDelayed(playerGameObject, cameraGameObject, audioGameObject));
 
             if (s_DebugBounds)
                 ModLogger.Info("[AUDIO] Door opening sound played, the closing sound will follow after a delay.");
         }
 
-        private static IEnumerator PlayDoorCloseDelayed(GameObject playerGameObject, GameObject camGameObject, GameObject audioGameObject)
+        private static IEnumerator PlayDoorCloseDelayed(GameObject playerGameObject, GameObject cameraGameObject, GameObject audioGameObject)
         {
             yield return new WaitForSeconds(0.6f);
 
@@ -283,9 +283,9 @@ namespace SeamlessInteriors
                 GameAudioManager.PlaySound("Play_SndMechDoorWoodClose1", audioGameObject);
                 GameAudioManager.PlaySound("Play_DoorMiscWhooshAClose", audioGameObject);
             }
-            if (camGameObject != null)
+            if (cameraGameObject != null)
             {
-                GameAudioManager.PlaySound("Play_SndMechDoorWoodClose1", camGameObject);
+                GameAudioManager.PlaySound("Play_SndMechDoorWoodClose1", cameraGameObject);
             }
             if (playerGameObject != null)
             {

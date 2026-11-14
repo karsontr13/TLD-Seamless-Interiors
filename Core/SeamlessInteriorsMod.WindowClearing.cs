@@ -119,12 +119,12 @@ namespace SeamlessInteriors
                         if (!IsAliveDirect(cleanTarget.Go)) { s_CleanTargetsKey = null; return; }   // gone with its scene: rebuild next frame
                         bool frosted = cleanTarget.Inside ? !IsWindowPaneCleared(cleanTarget.Index) : !IsWindowCleaned(s_OutsideInInstanceId, cleanTarget.Index);
                         // A window frosting over again can be wiped before it is full.
-                        if (cleanTarget.Inside && WindowCoverLayers && !frosted) { float f, s; GetRoomPaneCover(cleanTarget.Index, out f, out s); frosted = f >= 0.2f; }
+                        if (cleanTarget.Inside && WindowCoverLayers && !frosted) { float frostCover, snowCover; GetRoomPaneCover(cleanTarget.Index, out frostCover, out snowCover); frosted = frostCover >= 0.2f; }
                         // Outside, a window wiped from inside still has its snow to wipe.
-                        if (!cleanTarget.Inside && WindowCoverLayers && !frosted) { float f, s; GetWindowCover(s_OutsideInInstanceId, cleanTarget.Index, false, out f, out s); frosted = f >= 0.2f || s > 0.02f; }
+                        if (!cleanTarget.Inside && WindowCoverLayers && !frosted) { float frostCover, snowCover; GetWindowCover(s_OutsideInInstanceId, cleanTarget.Index, false, out frostCover, out snowCover); frosted = frostCover >= 0.2f || snowCover > 0.02f; }
                         // An open window's snow outside can be wiped from inside.
                         bool sash = IsSashTarget(cleanTarget);
-                        if (sash && !frosted && IsAnySashOpen(cleanTarget.Index)) { float f, s; GetRoomPaneCover(cleanTarget.Index, out f, out s); frosted = s > 0.02f; }
+                        if (sash && !frosted && IsAnySashOpen(cleanTarget.Index)) { float frostCover, snowCover; GetRoomPaneCover(cleanTarget.Index, out frostCover, out snowCover); frosted = snowCover > 0.02f; }
                         // A window that opens keeps its target, frosted or not.
                         bool shown = frosted || sash;
                         if (cleanTarget.Go.activeSelf != shown) cleanTarget.Go.SetActive(shown);
@@ -191,8 +191,8 @@ namespace SeamlessInteriors
                 foreach (var cleanTarget in s_CleanTargets)
                 {
                     // Distance first: the engine reads below leave garbage, so only near targets pay them.
-                    float dx = cleanTarget.Position.x - eye.x, dy = cleanTarget.Position.y - eye.y, dz = cleanTarget.Position.z - eye.z;
-                    if (dx * dx + dy * dy + dz * dz >= reach) continue;
+                    float deltaX = cleanTarget.Position.x - eye.x, deltaY = cleanTarget.Position.y - eye.y, deltaZ = cleanTarget.Position.z - eye.z;
+                    if (deltaX * deltaX + deltaY * deltaY + deltaZ * deltaZ >= reach) continue;
                     if (!IsAliveDirect(cleanTarget.Go) || !cleanTarget.Go.activeSelf) continue;
                     near = true; break;
                 }
@@ -275,13 +275,13 @@ namespace SeamlessInteriors
             if (!IsCleanWindowsByHandEnabled) return null;
             if (s_WindowPortalInstanceId != null && s_WindowPortalOpenings.Count > 0)
             {
-                Vector3 c = s_WindowPortalOpenings[0].GlassCenter;
-                return "in:" + s_WindowPortalInstanceId + ":" + s_WindowPortalOpenings.Count + ":" + c.x.ToString("F2") + "," + c.z.ToString("F2");
+                Vector3 firstGlassCenter = s_WindowPortalOpenings[0].GlassCenter;
+                return "in:" + s_WindowPortalInstanceId + ":" + s_WindowPortalOpenings.Count + ":" + firstGlassCenter.x.ToString("F2") + "," + firstGlassCenter.z.ToString("F2");
             }
             if (s_OutsideInInstanceId != null && s_OutsideInBorrowed && s_OutsideInApertures.Count > 0)
             {
-                Vector3 c = s_OutsideInApertures[0].Center;
-                return "out:" + s_OutsideInInstanceId + ":" + s_OutsideInApertures.Count + ":" + c.x.ToString("F2") + "," + c.z.ToString("F2");
+                Vector3 firstApertureCenter = s_OutsideInApertures[0].Center;
+                return "out:" + s_OutsideInInstanceId + ":" + s_OutsideInApertures.Count + ":" + firstApertureCenter.x.ToString("F2") + "," + firstApertureCenter.z.ToString("F2");
             }
             return null;
         }
@@ -292,17 +292,17 @@ namespace SeamlessInteriors
             {
                 for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
                 {
-                    var operation = s_WindowPortalOpenings[index];
-                    float w = operation.GlassWidth > 0f ? operation.GlassWidth : operation.Width;
-                    float h = operation.GlassHeight > 0f ? operation.GlassHeight : operation.Height;
+                    var opening = s_WindowPortalOpenings[index];
+                    float glassWidth = opening.GlassWidth > 0f ? opening.GlassWidth : opening.Width;
+                    float glassHeight = opening.GlassHeight > 0f ? opening.GlassHeight : opening.Height;
                     // On the window that gets cleaned (owner, 2026-10-24): where its frost stands, not the
                     // glass behind it. The hangar's doors put it 14 cm behind a frame or 28 cm in the air.
-                    Vector3 c = operation.GlassCenter + operation.Outward * operation.CoverOut;
+                    Vector3 targetCenter = opening.GlassCenter + opening.Outward * opening.CoverOut;
                     int window = index < s_WindowPortalSpot.Count ? s_WindowPortalSpot[index] : -1;
-                    if (CleansLowerThirdOnly(s_WindowPortalInstanceId, window)) LowerThird(ref c, ref h, operation.Up);
+                    if (CleansLowerThirdOnly(s_WindowPortalInstanceId, window)) LowerThird(ref targetCenter, ref glassHeight, opening.Up);
                     // The room side of the glass: against Outward.
-                    AddCleanTarget(true, index, c - operation.Outward * CLEAN_TARGET_PROUD, operation.Outward, operation.Up, w, h);
-                    if (IsHallWindow(operation)) AddHallCasementTarget(index);
+                    AddCleanTarget(true, index, targetCenter - opening.Outward * CLEAN_TARGET_PROUD, opening.Outward, opening.Up, glassWidth, glassHeight);
+                    if (IsHallWindow(opening)) AddHallCasementTarget(index);
                 }
             }
             else
@@ -310,9 +310,9 @@ namespace SeamlessInteriors
                 for (int index = 0; index < s_OutsideInApertures.Count; index++)
                 {
                     var aperture = s_OutsideInApertures[index];
-                    Vector3 c = aperture.Center; float h = aperture.Height;
-                    if (CleansLowerThirdOnly(s_OutsideInInstanceId, index)) LowerThird(ref c, ref h, aperture.Up);
-                    AddCleanTarget(false, index, c + aperture.Outward * CleanTargetProud(c, aperture.Outward), aperture.Outward, aperture.Up, aperture.Width, h);
+                    Vector3 apertureCenter = aperture.Center; float apertureHeight = aperture.Height;
+                    if (CleansLowerThirdOnly(s_OutsideInInstanceId, index)) LowerThird(ref apertureCenter, ref apertureHeight, aperture.Up);
+                    AddCleanTarget(false, index, apertureCenter + aperture.Outward * CleanTargetProud(apertureCenter, aperture.Outward), aperture.Outward, aperture.Up, aperture.Width, apertureHeight);
                 }
             }
 
@@ -562,15 +562,15 @@ namespace SeamlessInteriors
             }
             if (aimed == null) return;
 
-            float k = (Time.realtimeSinceStartup - s_RightCleanStart) / CLEAN_WINDOW_HOLD_SECONDS;
-            s_LightingModeMessage = CLEAN_WINDOW_HOLD + " " + Mathf.RoundToInt(Mathf.Clamp01(k) * 100f) + "%";
+            float holdFraction = (Time.realtimeSinceStartup - s_RightCleanStart) / CLEAN_WINDOW_HOLD_SECONDS;
+            s_LightingModeMessage = CLEAN_WINDOW_HOLD + " " + Mathf.RoundToInt(Mathf.Clamp01(holdFraction) * 100f) + "%";
             s_LightingModeMessageTimer = 1f;
-            if (aimed.SoundId != 0 && !aimed.SoundFading && k >= 1f - CLEAN_WINDOW_SOUND_FADE_SECONDS / CLEAN_WINDOW_HOLD_SECONDS)
+            if (aimed.SoundId != 0 && !aimed.SoundFading && holdFraction >= 1f - CLEAN_WINDOW_SOUND_FADE_SECONDS / CLEAN_WINDOW_HOLD_SECONDS)
             {
                 aimed.SoundFading = true;
                 try { AkSoundEngine.StopPlayingID(aimed.SoundId, (int)(CLEAN_WINDOW_SOUND_FADE_SECONDS * 1000f), AkCurveInterpolation.AkCurveInterpolation_Linear); } catch { }
             }
-            if (k < 1f) return;
+            if (holdFraction < 1f) return;
 
             StopCleanSound(aimed);
             s_RightCleanTarget = null;

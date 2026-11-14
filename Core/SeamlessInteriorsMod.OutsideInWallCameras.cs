@@ -131,28 +131,28 @@ namespace SeamlessInteriors
             float recess = Mathf.Max(OutsideInWindowRecess, 0f);
             Vector3 origin = reference.Center - outward * recess;
 
-            float u0 = float.MaxValue, u1 = float.MinValue, v0 = float.MaxValue, v1 = float.MinValue;
+            float minimumRight = float.MaxValue, maximumRight = float.MinValue, minimumUp = float.MaxValue, maximumUp = float.MinValue;
             s_OutsideInPlaneOnScreen.Clear();
-            foreach (int m in group.Members)
+            foreach (int memberIndex in group.Members)
             {
-                var shellAperture = OutsideInViewOf(outsideInBuilding.Apertures[m]);
+                var shellAperture = OutsideInViewOf(outsideInBuilding.Apertures[memberIndex]);
                 if (Vector3.Dot(eye - shellAperture.Center, shellAperture.Outward) <= OUTSIDE_IN_MIN_EYE_DISTANCE) continue;
                 if (!OutsideInPaneOnScreen(shellAperture)) continue;
-                s_OutsideInPlaneOnScreen.Add(m);
-                for (int p = 0; p < s_WindowPortalPoly.Count; p++)
+                s_OutsideInPlaneOnScreen.Add(memberIndex);
+                for (int pointIndex = 0; pointIndex < s_WindowPortalPoly.Count; pointIndex++)
                 {
-                    Vector3 d = s_WindowPortalPoly[p] - origin;
-                    float u = Vector3.Dot(d, right), w = Vector3.Dot(d, up);
-                    if (u < u0) u0 = u; if (u > u1) u1 = u;
-                    if (w < v0) v0 = w; if (w > v1) v1 = w;
+                    Vector3 offset = s_WindowPortalPoly[pointIndex] - origin;
+                    float rightCoordinate = Vector3.Dot(offset, right), upCoordinate = Vector3.Dot(offset, up);
+                    if (rightCoordinate < minimumRight) minimumRight = rightCoordinate; if (rightCoordinate > maximumRight) maximumRight = rightCoordinate;
+                    if (upCoordinate < minimumUp) minimumUp = upCoordinate; if (upCoordinate > maximumUp) maximumUp = upCoordinate;
                 }
             }
-            if (s_OutsideInPlaneOnScreen.Count == 0 || u1 - u0 < 0.005f || v1 - v0 < 0.005f) return false;
-            float marginU = Mathf.Max((u1 - u0) * OUTSIDE_IN_SUBRECT_MARGIN, OUTSIDE_IN_SUBRECT_MARGIN_FLOOR);
-            float marginV = Mathf.Max((v1 - v0) * OUTSIDE_IN_SUBRECT_MARGIN, OUTSIDE_IN_SUBRECT_MARGIN_FLOOR);
-            u0 -= marginU; u1 += marginU; v0 -= marginV; v1 += marginV;
+            if (s_OutsideInPlaneOnScreen.Count == 0 || maximumRight - minimumRight < 0.005f || maximumUp - minimumUp < 0.005f) return false;
+            float marginU = Mathf.Max((maximumRight - minimumRight) * OUTSIDE_IN_SUBRECT_MARGIN, OUTSIDE_IN_SUBRECT_MARGIN_FLOOR);
+            float marginV = Mathf.Max((maximumUp - minimumUp) * OUTSIDE_IN_SUBRECT_MARGIN, OUTSIDE_IN_SUBRECT_MARGIN_FLOOR);
+            minimumRight -= marginU; maximumRight += marginU; minimumUp -= marginV; maximumUp += marginV;
 
-            Vector3 firstPoint = origin + right * u0 + up * v0, secondPoint = origin + right * u1 + up * v0, thirdPoint = origin + right * u0 + up * v1;
+            Vector3 firstPoint = origin + right * minimumRight + up * minimumUp, secondPoint = origin + right * maximumRight + up * minimumUp, thirdPoint = origin + right * minimumRight + up * maximumUp;
             Vector3 firstVector = firstPoint - eye, secondVector = secondPoint - eye, thirdVector = thirdPoint - eye;
             Vector3 forward = -outward;
             float near = Vector3.Dot(firstVector, forward);
@@ -165,9 +165,9 @@ namespace SeamlessInteriors
             if (slotQuad != null) { var meshRenderer = slotQuad.GetComponent<MeshRenderer>(); if (meshRenderer != null) meshRenderer.enabled = false; }
 
             // Exactly RenderOutsideInPane's frustum and carry, over the group's rectangle.
-            float fa = group.FitAcross, fu = group.FitUp;
-            float left = Vector3.Dot(right, firstVector) * fa, rightExtent = Vector3.Dot(right, secondVector) * fa;
-            float bottom = Vector3.Dot(up, firstVector) * fu, top = Vector3.Dot(up, thirdVector) * fu;
+            float fitAcross = group.FitAcross, fitUp = group.FitUp;
+            float left = Vector3.Dot(right, firstVector) * fitAcross, rightExtent = Vector3.Dot(right, secondVector) * fitAcross;
+            float bottom = Vector3.Dot(up, firstVector) * fitUp, top = Vector3.Dot(up, thirdVector) * fitUp;
             Camera camera = s_OutsideInCams[slot];
             camera.ResetWorldToCameraMatrix();
             camera.transform.position = group.BuildingToRoom.MultiplyPoint3x4(eye);
@@ -180,19 +180,19 @@ namespace SeamlessInteriors
             TellTaaHowViewMoves(camera, main, group.BuildingToRoom.inverse);   // see ViewMotionVectors.cs
 
             // Each visible pane: a quad on its own glass taking its part of the rectangle.
-            float du = u1 - u0, dv = v1 - v0;
-            foreach (int m in s_OutsideInPlaneOnScreen)
+            float rightSpan = maximumRight - minimumRight, upSpan = maximumUp - minimumUp;
+            foreach (int memberIndex in s_OutsideInPlaneOnScreen)
             {
-                var shellAperture = OutsideInViewOf(outsideInBuilding.Apertures[m]);
-                var quad = EnsureOutsideInPlaneQuad(outsideInBuilding, m);
+                var shellAperture = OutsideInViewOf(outsideInBuilding.Apertures[memberIndex]);
+                var quad = EnsureOutsideInPlaneQuad(outsideInBuilding, memberIndex);
                 Vector3 otherThirdPoint = shellAperture.Center - shellAperture.Outward * recess;
                 Vector3 otherFirstPoint = otherThirdPoint - shellAperture.Right * (shellAperture.Width * 0.5f) - shellAperture.Up * (shellAperture.Height * 0.5f);
-                Vector3 otherSecondPoint = otherFirstPoint + shellAperture.Right * shellAperture.Width, fourthPoint = otherFirstPoint + shellAperture.Up * shellAperture.Height, pe = otherSecondPoint + shellAperture.Up * shellAperture.Height;
-                System.Func<Vector3, Vector2> uv = p => new Vector2((Vector3.Dot(p - origin, right) - u0) / du, (Vector3.Dot(p - origin, up) - v0) / dv);
-                quad.Mesh.vertices = new Vector3[] { otherFirstPoint, fourthPoint, pe, otherSecondPoint };
-                quad.Mesh.uv = new Vector2[] { uv(otherFirstPoint), uv(fourthPoint), uv(pe), uv(otherSecondPoint) };
+                Vector3 otherSecondPoint = otherFirstPoint + shellAperture.Right * shellAperture.Width, fourthPoint = otherFirstPoint + shellAperture.Up * shellAperture.Height, topRightPoint = otherSecondPoint + shellAperture.Up * shellAperture.Height;
+                System.Func<Vector3, Vector2> textureCoordinateOf = point => new Vector2((Vector3.Dot(point - origin, right) - minimumRight) / rightSpan, (Vector3.Dot(point - origin, up) - minimumUp) / upSpan);
+                quad.Mesh.vertices = new Vector3[] { otherFirstPoint, fourthPoint, topRightPoint, otherSecondPoint };
+                quad.Mesh.uv = new Vector2[] { textureCoordinateOf(otherFirstPoint), textureCoordinateOf(fourthPoint), textureCoordinateOf(topRightPoint), textureCoordinateOf(otherSecondPoint) };
                 quad.Mesh.RecalculateBounds();
-                ApplyViewFade(quad.Renderer, slot, OutsideInPaneLevel(outsideInBuilding, m));
+                ApplyViewFade(quad.Renderer, slot, OutsideInPaneLevel(outsideInBuilding, memberIndex));
                 quad.Renderer.enabled = true;
                 s_OutsideInPlaneShown.Add(quad.Renderer);
                 TellTaaWhichSheet(camera, quad.Renderer);
@@ -269,21 +269,21 @@ namespace SeamlessInteriors
 
         // The carry of RenderOutsideInPane as one matrix: a building point p lands in the room at
         // Center + Delta + RoomRight (p-Center).Right fa + up (p-Center).Up fu + RoomOutward (p-Center).Outward.
-        private static Matrix4x4 OutsideInBuildingToRoom(ShellAperture shellAperture, out float fa, out float fu)
+        private static Matrix4x4 OutsideInBuildingToRoom(ShellAperture shellAperture, out float fitAcross, out float fitUp)
         {
-            fa = Mathf.Lerp(1f, shellAperture.FitAcross > 0f ? shellAperture.FitAcross : 1f, OutsideInViewFit);
-            fu = Mathf.Lerp(1f, shellAperture.FitUp > 0f ? shellAperture.FitUp : 1f, OutsideInViewFit);
-            Vector3 a = shellAperture.RoomRight * fa, b = Vector3.up * fu, c = shellAperture.RoomOutward;
-            Vector3 R = shellAperture.Right, U = shellAperture.Up, O = shellAperture.Outward;
-            var m = Matrix4x4.identity;
-            m.m00 = a.x * R.x + b.x * U.x + c.x * O.x; m.m01 = a.x * R.y + b.x * U.y + c.x * O.y; m.m02 = a.x * R.z + b.x * U.z + c.x * O.z;
-            m.m10 = a.y * R.x + b.y * U.x + c.y * O.x; m.m11 = a.y * R.y + b.y * U.y + c.y * O.y; m.m12 = a.y * R.z + b.y * U.z + c.y * O.z;
-            m.m20 = a.z * R.x + b.z * U.x + c.z * O.x; m.m21 = a.z * R.y + b.z * U.y + c.z * O.y; m.m22 = a.z * R.z + b.z * U.z + c.z * O.z;
-            Vector3 C = shellAperture.Center;
-            Vector3 mc = new Vector3(m.m00 * C.x + m.m01 * C.y + m.m02 * C.z, m.m10 * C.x + m.m11 * C.y + m.m12 * C.z, m.m20 * C.x + m.m21 * C.y + m.m22 * C.z);
-            Vector3 t = C + shellAperture.Delta - mc;
-            m.m03 = t.x; m.m13 = t.y; m.m23 = t.z;
-            return m;
+            fitAcross = Mathf.Lerp(1f, shellAperture.FitAcross > 0f ? shellAperture.FitAcross : 1f, OutsideInViewFit);
+            fitUp = Mathf.Lerp(1f, shellAperture.FitUp > 0f ? shellAperture.FitUp : 1f, OutsideInViewFit);
+            Vector3 roomRightAxis = shellAperture.RoomRight * fitAcross, roomUpAxis = Vector3.up * fitUp, roomOutwardAxis = shellAperture.RoomOutward;
+            Vector3 rightDirection = shellAperture.Right, upDirection = shellAperture.Up, outwardDirection = shellAperture.Outward;
+            var matrix = Matrix4x4.identity;
+            matrix.m00 = roomRightAxis.x * rightDirection.x + roomUpAxis.x * upDirection.x + roomOutwardAxis.x * outwardDirection.x; matrix.m01 = roomRightAxis.x * rightDirection.y + roomUpAxis.x * upDirection.y + roomOutwardAxis.x * outwardDirection.y; matrix.m02 = roomRightAxis.x * rightDirection.z + roomUpAxis.x * upDirection.z + roomOutwardAxis.x * outwardDirection.z;
+            matrix.m10 = roomRightAxis.y * rightDirection.x + roomUpAxis.y * upDirection.x + roomOutwardAxis.y * outwardDirection.x; matrix.m11 = roomRightAxis.y * rightDirection.y + roomUpAxis.y * upDirection.y + roomOutwardAxis.y * outwardDirection.y; matrix.m12 = roomRightAxis.y * rightDirection.z + roomUpAxis.y * upDirection.z + roomOutwardAxis.y * outwardDirection.z;
+            matrix.m20 = roomRightAxis.z * rightDirection.x + roomUpAxis.z * upDirection.x + roomOutwardAxis.z * outwardDirection.x; matrix.m21 = roomRightAxis.z * rightDirection.y + roomUpAxis.z * upDirection.y + roomOutwardAxis.z * outwardDirection.y; matrix.m22 = roomRightAxis.z * rightDirection.z + roomUpAxis.z * upDirection.z + roomOutwardAxis.z * outwardDirection.z;
+            Vector3 apertureCenter = shellAperture.Center;
+            Vector3 mappedCenter = new Vector3(matrix.m00 * apertureCenter.x + matrix.m01 * apertureCenter.y + matrix.m02 * apertureCenter.z, matrix.m10 * apertureCenter.x + matrix.m11 * apertureCenter.y + matrix.m12 * apertureCenter.z, matrix.m20 * apertureCenter.x + matrix.m21 * apertureCenter.y + matrix.m22 * apertureCenter.z);
+            Vector3 translation = apertureCenter + shellAperture.Delta - mappedCenter;
+            matrix.m03 = translation.x; matrix.m13 = translation.y; matrix.m23 = translation.z;
+            return matrix;
         }
 
         // ─── SETUP, PER BUILDING, ON FIRST NEED ───
@@ -296,15 +296,15 @@ namespace SeamlessInteriors
                 && outsideInBuilding.WallBuiltPlane == WallSamePlane && outsideInBuilding.WallBuiltSorted == WallGroupingSorted && outsideInBuilding.WallBuiltHand == OutsideInHandGroups) return;
             DestroyOutsideInWall(outsideInBuilding);
 
-            int n = outsideInBuilding.Apertures.Count;
+            int apertureCount = outsideInBuilding.Apertures.Count;
             outsideInBuilding.WallGroups = new List<OutsideInWallGroup>();
-            outsideInBuilding.ApertureWallGroup = new int[n];
-            outsideInBuilding.WallGrids = new OutsideInWallGrid[n];
-            var maps = new Matrix4x4[n];
-            var fits = new Vector2[n];
-            var views = new ShellAperture[n];
-            var valid = new bool[n];
-            for (int index = 0; index < n; index++)
+            outsideInBuilding.ApertureWallGroup = new int[apertureCount];
+            outsideInBuilding.WallGrids = new OutsideInWallGrid[apertureCount];
+            var maps = new Matrix4x4[apertureCount];
+            var fits = new Vector2[apertureCount];
+            var views = new ShellAperture[apertureCount];
+            var valid = new bool[apertureCount];
+            for (int index = 0; index < apertureCount; index++)
             {
                 outsideInBuilding.ApertureWallGroup[index] = -1;
                 var pane = outsideInBuilding.Apertures[index];
@@ -313,9 +313,9 @@ namespace SeamlessInteriors
                 if (!pane.Paired || pane.ViewFollows >= 0 || pane.Outline != null) continue;
                 valid[index] = true;
                 views[index] = OutsideInViewOf(pane);
-                float fa0, fu0;
-                maps[index] = OutsideInBuildingToRoom(views[index], out fa0, out fu0);
-                fits[index] = new Vector2(fa0, fu0);
+                float viewFitAcross, viewFitUp;
+                maps[index] = OutsideInBuildingToRoom(views[index], out viewFitAcross, out viewFitUp);
+                fits[index] = new Vector2(viewFitAcross, viewFitUp);
             }
             // The building's hand-made groups first; the rules then group what is left.
             int handMade = 0;
@@ -327,12 +327,12 @@ namespace SeamlessInteriors
                 {
                     if (hand == null || hand.Panes == null) continue;
                     var group = new OutsideInWallGroup { ScreenAligned = true, HideByName = hand.HideWhileRendering ?? new string[0], HandRow = hand };
-                    foreach (int p in hand.Panes)
+                    foreach (int apertureIndex in hand.Panes)
                     {
-                        if (p < 0 || p >= n || !valid[p] || outsideInBuilding.ApertureWallGroup[p] >= 0) continue;
-                        if (group.Members.Count == 0) group.RoomOutward = views[p].RoomOutward;
-                        group.Members.Add(p);
-                        outsideInBuilding.ApertureWallGroup[p] = outsideInBuilding.WallGroups.Count;
+                        if (apertureIndex < 0 || apertureIndex >= apertureCount || !valid[apertureIndex] || outsideInBuilding.ApertureWallGroup[apertureIndex] >= 0) continue;
+                        if (group.Members.Count == 0) group.RoomOutward = views[apertureIndex].RoomOutward;
+                        group.Members.Add(apertureIndex);
+                        outsideInBuilding.ApertureWallGroup[apertureIndex] = outsideInBuilding.WallGroups.Count;
                     }
                     if (group.Members.Count == 0) continue;
                     outsideInBuilding.WallGroups.Add(group);
@@ -340,32 +340,32 @@ namespace SeamlessInteriors
                 }
             }
 
-            var groupingOrder = WallGroupingOrder(n, index => valid[index] && outsideInBuilding.ApertureWallGroup[index] < 0, index => views[index].Outward, index => Vector3.Dot(views[index].Center, views[index].Outward),
+            var groupingOrder = WallGroupingOrder(apertureCount, index => valid[index] && outsideInBuilding.ApertureWallGroup[index] < 0, index => views[index].Outward, index => Vector3.Dot(views[index].Center, views[index].Outward),
                                                   index => new Vector3(maps[index].m03, maps[index].m13, maps[index].m23));
             foreach (int index in groupingOrder)
             {
-                float fa = fits[index].x, fu = fits[index].y;
+                float fitAcross = fits[index].x, fitUp = fits[index].y;
                 int home = -1;
-                for (int g = 0; g < outsideInBuilding.WallGroups.Count && home < 0; g++)
+                for (int groupIndex = 0; groupIndex < outsideInBuilding.WallGroups.Count && home < 0; groupIndex++)
                 {
-                    var group = outsideInBuilding.WallGroups[g];
+                    var group = outsideInBuilding.WallGroups[groupIndex];
                     if (group.HideByName != null) continue;       // hand-made: its members are fixed
                     bool agrees = true;
                     for (int deepIndex = 0; deepIndex < group.Members.Count && agrees; deepIndex++)
                     {
-                        int o = group.Members[deepIndex];
-                        if (Vector3.Dot(views[o].Outward, views[index].Outward) < WALL_SAME_FACING
-                            || Vector3.Dot(views[o].RoomOutward, views[index].RoomOutward) < WALL_SAME_FACING
-                            || Mathf.Abs(fits[o].x - fa) > OUTSIDE_IN_WALL_SAME_FIT || Mathf.Abs(fits[o].y - fu) > OUTSIDE_IN_WALL_SAME_FIT) { agrees = false; break; }
+                        int otherIndex = group.Members[deepIndex];
+                        if (Vector3.Dot(views[otherIndex].Outward, views[index].Outward) < WALL_SAME_FACING
+                            || Vector3.Dot(views[otherIndex].RoomOutward, views[index].RoomOutward) < WALL_SAME_FACING
+                            || Mathf.Abs(fits[otherIndex].x - fitAcross) > OUTSIDE_IN_WALL_SAME_FIT || Mathf.Abs(fits[otherIndex].y - fitUp) > OUTSIDE_IN_WALL_SAME_FIT) { agrees = false; break; }
                         // One plane (WallSamePlane, WallCameras.cs), then one eye.
-                        if (Mathf.Abs(Vector3.Dot(views[o].Center - views[index].Center, views[index].Outward)) > WallSamePlane) { agrees = false; break; }
+                        if (Mathf.Abs(Vector3.Dot(views[otherIndex].Center - views[index].Center, views[index].Outward)) > WallSamePlane) { agrees = false; break; }
                         // With the same map, the eye lands this far apart in the room.
-                        Vector3 apart = new Vector3(maps[o].m03 - maps[index].m03, maps[o].m13 - maps[index].m13, maps[o].m23 - maps[index].m23);
+                        Vector3 apart = new Vector3(maps[otherIndex].m03 - maps[index].m03, maps[otherIndex].m13 - maps[index].m13, maps[otherIndex].m23 - maps[index].m23);
                         float along = Vector3.Dot(apart, views[index].RoomOutward);
                         agrees = Mathf.Abs(along) <= OutsideInWallSameAlong
                               && (apart - views[index].RoomOutward * along).magnitude <= OutsideInWallSameAcross;
                     }
-                    if (agrees) home = g;
+                    if (agrees) home = groupIndex;
                 }
                 if (home < 0)
                 {
@@ -378,28 +378,28 @@ namespace SeamlessInteriors
 
             int grouped = 0, alone = 0;
             var report = new System.Text.StringBuilder();
-            for (int g = 0; g < outsideInBuilding.WallGroups.Count; g++)
+            for (int groupIndex = 0; groupIndex < outsideInBuilding.WallGroups.Count; groupIndex++)
             {
-                var group = outsideInBuilding.WallGroups[g];
+                var group = outsideInBuilding.WallGroups[groupIndex];
                 // Averaged field by field: the members agree to within the allowances above.
                 var mean = Matrix4x4.identity;
-                float w = 1f / group.Members.Count;
+                float memberWeight = 1f / group.Members.Count;
                 mean.m00 = 0f; mean.m11 = 0f; mean.m22 = 0f;
-                foreach (int m in group.Members)
+                foreach (int memberIndex in group.Members)
                 {
-                    var q = maps[m];
-                    mean.m00 += q.m00 * w; mean.m01 += q.m01 * w; mean.m02 += q.m02 * w; mean.m03 += q.m03 * w;
-                    mean.m10 += q.m10 * w; mean.m11 += q.m11 * w; mean.m12 += q.m12 * w; mean.m13 += q.m13 * w;
-                    mean.m20 += q.m20 * w; mean.m21 += q.m21 * w; mean.m22 += q.m22 * w; mean.m23 += q.m23 * w;
+                    var memberMap = maps[memberIndex];
+                    mean.m00 += memberMap.m00 * memberWeight; mean.m01 += memberMap.m01 * memberWeight; mean.m02 += memberMap.m02 * memberWeight; mean.m03 += memberMap.m03 * memberWeight;
+                    mean.m10 += memberMap.m10 * memberWeight; mean.m11 += memberMap.m11 * memberWeight; mean.m12 += memberMap.m12 * memberWeight; mean.m13 += memberMap.m13 * memberWeight;
+                    mean.m20 += memberMap.m20 * memberWeight; mean.m21 += memberMap.m21 * memberWeight; mean.m22 += memberMap.m22 * memberWeight; mean.m23 += memberMap.m23 * memberWeight;
                 }
                 group.BuildingToRoom = mean;
                 group.FitAcross = 0f; group.FitUp = 0f;
-                foreach (int m in group.Members) { group.FitAcross += fits[m].x * w; group.FitUp += fits[m].y * w; }
+                foreach (int memberIndex in group.Members) { group.FitAcross += fits[memberIndex].x * memberWeight; group.FitUp += fits[memberIndex].y * memberWeight; }
                 if (group.Members.Count > 1) { grouped++; report.Append(grouped).Append(": ").Append(string.Join(",", group.Members)).Append(group.HideByName != null ? " (by hand, screen camera); " : "; "); }
                 else alone++;
             }
             outsideInBuilding.WallBuiltFit = OutsideInViewFit; outsideInBuilding.WallBuiltToward = OutsideInViewTowardViewer;
-            outsideInBuilding.WallBuiltPaired = outsideInBuilding.PairedCount; outsideInBuilding.WallBuiltCount = n;
+            outsideInBuilding.WallBuiltPaired = outsideInBuilding.PairedCount; outsideInBuilding.WallBuiltCount = apertureCount;
             outsideInBuilding.WallBuiltAcross = OutsideInWallSameAcross; outsideInBuilding.WallBuiltAlong = OutsideInWallSameAlong; outsideInBuilding.WallBuiltPlane = WallSamePlane; outsideInBuilding.WallBuiltSorted = WallGroupingSorted;
             outsideInBuilding.WallBuiltHand = OutsideInHandGroups;
             ModLogger.Info($"[WALL-CAMERA-IN] {outsideInBuilding.InstanceId}: views into the room from outside: {grouped} wall cameras for grouped panes, {alone} panes alone on their own camera ({handMade} by hand from the building's row; allowance {OutsideInWallSameAcross * 100f:F1} cm sideways, {OutsideInWallSameAlong * 100f:F1} cm along, plane {WallSamePlane * 100f:F1} cm, {(WallGroupingSorted ? "sorted" : "by index")}; {(OutsideInWallMode == 0 ? "plane cameras" : "screen-aligned cameras, cut at the glass " + (OutsideInWallCutAtGlass ? "on" : "off"))}). Groups (pane numbers): {report}");
@@ -428,9 +428,9 @@ namespace SeamlessInteriors
         private static Matrix4x4 WithNearDistance(Matrix4x4 proj, float near, float minNear)
         {
             if (Mathf.Abs(proj.m32 + 1f) > 1e-4f || Mathf.Abs(proj.m33) > 1e-4f) return proj;
-            float a = proj.m22, b = proj.m23;
-            if (Mathf.Abs(a - 1f) < 1e-6f || Mathf.Abs(a + 1f) < 1e-6f) return proj;
-            float oldNear = b / (a - 1f), far = b / (a + 1f);
+            float depthScale = proj.m22, depthOffset = proj.m23;
+            if (Mathf.Abs(depthScale - 1f) < 1e-6f || Mathf.Abs(depthScale + 1f) < 1e-6f) return proj;
+            float oldNear = depthOffset / (depthScale - 1f), far = depthOffset / (depthScale + 1f);
             if (oldNear <= 0f || far <= oldNear) return proj;
             near = Mathf.Max(near, minNear);
             if (near >= far * 0.5f) return proj;
@@ -590,8 +590,8 @@ namespace SeamlessInteriors
             if (hand == null || string.IsNullOrEmpty(hand.NearestCopyOf)) return;
 
             Vector3 glass = Vector3.zero; int counted = 0;
-            foreach (int m in group.Members)
-                if (m < outsideInBuilding.ApertureOpenings.Count) { glass += outsideInBuilding.ApertureOpenings[m].GlassCenter; counted++; }
+            foreach (int memberIndex in group.Members)
+                if (memberIndex < outsideInBuilding.ApertureOpenings.Count) { glass += outsideInBuilding.ApertureOpenings[memberIndex].GlassCenter; counted++; }
             if (counted == 0) return;
             glass /= counted;
 
@@ -600,8 +600,8 @@ namespace SeamlessInteriors
             {
                 var renderer = outsideInBuilding.Relayered[index];
                 if (renderer == null || !IsNameOrClone(renderer.gameObject.name, hand.NearestCopyOf)) continue;
-                float d = (renderer.bounds.center - glass).sqrMagnitude;
-                if (d < best) { best = d; copy = renderer; }
+                float squaredDistance = (renderer.bounds.center - glass).sqrMagnitude;
+                if (squaredDistance < best) { best = squaredDistance; copy = renderer; }
             }
             if (copy == null)
             {
@@ -623,11 +623,11 @@ namespace SeamlessInteriors
             if (hand.NearestCopyClearMaterials != null)
             {
                 var materials = copy.sharedMaterials;
-                for (int s = 0; s < materials.Length; s++)
+                for (int slotIndex = 0; slotIndex < materials.Length; slotIndex++)
                 {
-                    if (materials[s] == null) continue;
+                    if (materials[slotIndex] == null) continue;
                     foreach (var wanted in hand.NearestCopyClearMaterials)
-                        if (!string.IsNullOrEmpty(wanted) && IsNameOrClone(materials[s].name, wanted)) { slots.Add(s); break; }
+                        if (!string.IsNullOrEmpty(wanted) && IsNameOrClone(materials[slotIndex].name, wanted)) { slots.Add(slotIndex); break; }
                 }
             }
             if (slots.Count > 0 && outsideInBuilding.HiddenPaneMaterial != null) { group.ClearOn = copy; group.ClearSlots = slots.ToArray(); }
@@ -640,8 +640,8 @@ namespace SeamlessInteriors
             if (group.ClearOn == null || group.ClearSlots == null || outsideInBuilding.HiddenPaneMaterial == null) return null;
             var saved = group.ClearOn.sharedMaterials;
             var swapped = new Material[saved.Length];
-            for (int s = 0; s < saved.Length; s++) swapped[s] = saved[s];
-            foreach (int s in group.ClearSlots) if (s < swapped.Length) swapped[s] = outsideInBuilding.HiddenPaneMaterial;
+            for (int slotIndex = 0; slotIndex < saved.Length; slotIndex++) swapped[slotIndex] = saved[slotIndex];
+            foreach (int slot in group.ClearSlots) if (slot < swapped.Length) swapped[slot] = outsideInBuilding.HiddenPaneMaterial;
             group.ClearOn.sharedMaterials = swapped;
             return saved;
         }
@@ -660,9 +660,9 @@ namespace SeamlessInteriors
                 if (renderer == null) continue;
                 Bounds bounds = renderer.bounds;
                 float ext = Mathf.Abs(bounds.extents.x * outward.x) + Mathf.Abs(bounds.extents.y * outward.y) + Mathf.Abs(bounds.extents.z * outward.z);
-                foreach (int m in group.Members)
+                foreach (int memberIndex in group.Members)
                 {
-                    var shellAperture = OutsideInViewOf(outsideInBuilding.Apertures[m]);
+                    var shellAperture = OutsideInViewOf(outsideInBuilding.Apertures[memberIndex]);
                     Vector3 glass = shellAperture.Center + shellAperture.Delta;
                     if (Vector3.Dot(bounds.center - glass, outward) - ext <= 0.05f) continue;
                     if ((bounds.center - glass).magnitude > OUTSIDE_IN_WALL_HIDE_REACH) continue;
@@ -691,9 +691,9 @@ namespace SeamlessInteriors
         private static int ClaimOutsideInWallSlot(OutsideInBuilding outsideInBuilding, int index, int slot, bool wanted)
         {
             EnsureOutsideInWallGroups(outsideInBuilding);
-            int g = outsideInBuilding.ApertureWallGroup[index];
-            if (g < 0) return -1;
-            var group = outsideInBuilding.WallGroups[g];
+            int groupIndex = outsideInBuilding.ApertureWallGroup[index];
+            if (groupIndex < 0) return -1;
+            var group = outsideInBuilding.WallGroups[groupIndex];
             if (group.Members.Count < 2) return -1;
             if (s_OutsideInWallFaulted || group.ClaimedFrame == Time.frameCount) return 0;
             if (!OutsideInPaneOnScreen(OutsideInViewOf(outsideInBuilding.Apertures[index]))) return 0;
@@ -701,15 +701,15 @@ namespace SeamlessInteriors
             group.ClaimedFrame = Time.frameCount;
             HideOutsideInSlot(slot);
             s_OutsideInSlotWallBuilding[slot] = outsideInBuilding;
-            s_OutsideInSlotWallGroup[slot] = g;
+            s_OutsideInSlotWallGroup[slot] = groupIndex;
             // The group fades as one: every member takes the claiming pane's level and wish.
             float level = OutsideInPaneLevel(outsideInBuilding, index);
             while (outsideInBuilding.PaneLevel.Count < outsideInBuilding.Apertures.Count) outsideInBuilding.PaneLevel.Add(0f);
-            foreach (int m in group.Members)
+            foreach (int memberIndex in group.Members)
             {
-                if (m < outsideInBuilding.WasDrawn.Count) outsideInBuilding.WasDrawn[m] = true;
-                MarkOutsideInPaneDrawn(outsideInBuilding, m, wanted);
-                outsideInBuilding.PaneLevel[m] = level;
+                if (memberIndex < outsideInBuilding.WasDrawn.Count) outsideInBuilding.WasDrawn[memberIndex] = true;
+                MarkOutsideInPaneDrawn(outsideInBuilding, memberIndex, wanted);
+                outsideInBuilding.PaneLevel[memberIndex] = level;
             }
             if (OutsideInWallMode == 0 && !group.ScreenAligned)
             {
@@ -760,10 +760,10 @@ namespace SeamlessInteriors
                 for (int slot = 0; slot < s_OutsideInSlotWallGroup.Length && slot < s_OutsideInSlotCount; slot++)
                 {
                     var outsideInBuilding = s_OutsideInSlotWallBuilding[slot];
-                    int g = s_OutsideInSlotWallGroup[slot];
-                    if (outsideInBuilding == null || g < 0 || !outsideInBuilding.Borrowed || outsideInBuilding.WallGroups == null || g >= outsideInBuilding.WallGroups.Count || !s_OutsideInBuildings.Contains(outsideInBuilding)) continue;
+                    int groupIndex = s_OutsideInSlotWallGroup[slot];
+                    if (outsideInBuilding == null || groupIndex < 0 || !outsideInBuilding.Borrowed || outsideInBuilding.WallGroups == null || groupIndex >= outsideInBuilding.WallGroups.Count || !s_OutsideInBuildings.Contains(outsideInBuilding)) continue;
                     BindOutsideIn(outsideInBuilding);
-                    DrawOutsideInWallGroup(outsideInBuilding, outsideInBuilding.WallGroups[g], slot);
+                    DrawOutsideInWallGroup(outsideInBuilding, outsideInBuilding.WallGroups[groupIndex], slot);
                 }
             }
             catch (System.Exception exception)
@@ -782,49 +782,49 @@ namespace SeamlessInteriors
             if (main == null) return;
             Vector3 eye = main.transform.position;
             Matrix4x4 view = main.worldToCameraMatrix, proj = main.projectionMatrix;
-            Matrix4x4 vp = proj * view;
-            int screenWidth = Screen.width, sphericalHarmonics = Screen.height;
+            Matrix4x4 viewProjection = proj * view;
+            int screenWidth = Screen.width, screenHeight = Screen.height;
 
             // The screen rectangle round the members on screen.
-            float x0 = float.MaxValue, x1 = float.MinValue, y0 = float.MaxValue, y1 = float.MinValue;
+            float minimumScreenX = float.MaxValue, maximumScreenX = float.MinValue, minimumScreenY = float.MaxValue, maximumScreenY = float.MinValue;
             s_OutsideInWallOnScreen.Clear();
             float nearestGlass = float.MaxValue;     // depth along the gaze of the nearest visible glass
-            foreach (int m in group.Members)
+            foreach (int memberIndex in group.Members)
             {
-                var shellAperture = OutsideInViewOf(outsideInBuilding.Apertures[m]);
+                var shellAperture = OutsideInViewOf(outsideInBuilding.Apertures[memberIndex]);
                 if (Vector3.Dot(eye - shellAperture.Center, shellAperture.Outward) <= OUTSIDE_IN_MIN_EYE_DISTANCE) continue;
                 if (!OutsideInPaneOnScreen(shellAperture)) continue;
-                s_OutsideInWallOnScreen.Add(m);
-                for (int p = 0; p < s_WindowPortalPoly.Count; p++)
+                s_OutsideInWallOnScreen.Add(memberIndex);
+                for (int pointIndex = 0; pointIndex < s_WindowPortalPoly.Count; pointIndex++)
                 {
-                    Vector3 q = s_WindowPortalPoly[p];
-                    Vector4 clip = vp * new Vector4(q.x, q.y, q.z, 1f);
+                    Vector3 point = s_WindowPortalPoly[pointIndex];
+                    Vector4 clip = viewProjection * new Vector4(point.x, point.y, point.z, 1f);
                     if (clip.w > 1e-5f && clip.w < nearestGlass) nearestGlass = clip.w;
                     if (clip.w <= 1e-5f) continue;
-                    float sx = (clip.x / clip.w * 0.5f + 0.5f) * screenWidth, sy = (clip.y / clip.w * 0.5f + 0.5f) * sphericalHarmonics;
-                    if (sx < x0) x0 = sx; if (sx > x1) x1 = sx;
-                    if (sy < y0) y0 = sy; if (sy > y1) y1 = sy;
+                    float screenX = (clip.x / clip.w * 0.5f + 0.5f) * screenWidth, screenY = (clip.y / clip.w * 0.5f + 0.5f) * screenHeight;
+                    if (screenX < minimumScreenX) minimumScreenX = screenX; if (screenX > maximumScreenX) maximumScreenX = screenX;
+                    if (screenY < minimumScreenY) minimumScreenY = screenY; if (screenY > maximumScreenY) maximumScreenY = screenY;
                 }
             }
-            if (s_OutsideInWallOnScreen.Count == 0 || x1 <= x0 || y1 <= y0) return;
+            if (s_OutsideInWallOnScreen.Count == 0 || maximumScreenX <= minimumScreenX || maximumScreenY <= minimumScreenY) return;
 
-            int px0 = Mathf.Max(0, Mathf.FloorToInt(x0) - WALL_SCREEN_MARGIN), py0 = Mathf.Max(0, Mathf.FloorToInt(y0) - WALL_SCREEN_MARGIN);
-            int px1 = Mathf.Min(screenWidth, Mathf.CeilToInt(x1) + WALL_SCREEN_MARGIN), py1 = Mathf.Min(sphericalHarmonics, Mathf.CeilToInt(y1) + WALL_SCREEN_MARGIN);
-            if (px1 <= px0 || py1 <= py0) return;
+            int pixelLeft = Mathf.Max(0, Mathf.FloorToInt(minimumScreenX) - WALL_SCREEN_MARGIN), pixelBottom = Mathf.Max(0, Mathf.FloorToInt(minimumScreenY) - WALL_SCREEN_MARGIN);
+            int pixelRight = Mathf.Min(screenWidth, Mathf.CeilToInt(maximumScreenX) + WALL_SCREEN_MARGIN), pixelTop = Mathf.Min(screenHeight, Mathf.CeilToInt(maximumScreenY) + WALL_SCREEN_MARGIN);
+            if (pixelRight <= pixelLeft || pixelTop <= pixelBottom) return;
 
             var current = s_OutsideInTargets[slot];
-            int textureWidth = WallTargetSize(px1 - px0, current != null ? current.width : 0);
-            int textureHeight = WallTargetSize(py1 - py0, current != null ? current.height : 0);
+            int textureWidth = WallTargetSize(pixelRight - pixelLeft, current != null ? current.width : 0);
+            int textureHeight = WallTargetSize(pixelTop - pixelBottom, current != null ? current.height : 0);
             if (!EnsureOutsideInSlot(slot, main, textureWidth, textureHeight)) return;
             Camera camera = s_OutsideInCams[slot];
             var slotQuad = s_OutsideInQuads[slot];
             if (slotQuad != null) { var meshRenderer = slotQuad.GetComponent<MeshRenderer>(); if (meshRenderer != null) meshRenderer.enabled = false; }
 
-            float xa = px0 / (float)screenWidth * 2f - 1f, xb = (px0 + textureWidth) / (float)screenWidth * 2f - 1f;
-            float ya = py0 / (float)sphericalHarmonics * 2f - 1f, yb = (py0 + textureHeight) / (float)sphericalHarmonics * 2f - 1f;
+            float clipLeft = pixelLeft / (float)screenWidth * 2f - 1f, clipRight = (pixelLeft + textureWidth) / (float)screenWidth * 2f - 1f;
+            float clipBottom = pixelBottom / (float)screenHeight * 2f - 1f, clipTop = (pixelBottom + textureHeight) / (float)screenHeight * 2f - 1f;
             Matrix4x4 narrow = Matrix4x4.identity;
-            narrow.m00 = 2f / (xb - xa); narrow.m03 = -(xa + xb) / (xb - xa);
-            narrow.m11 = 2f / (yb - ya); narrow.m13 = -(ya + yb) / (yb - ya);
+            narrow.m00 = 2f / (clipRight - clipLeft); narrow.m03 = -(clipLeft + clipRight) / (clipRight - clipLeft);
+            narrow.m11 = 2f / (clipTop - clipBottom); narrow.m13 = -(clipBottom + clipTop) / (clipTop - clipBottom);
 
             Matrix4x4 map = group.BuildingToRoom;
             Vector3 roomEye = map.MultiplyPoint3x4(eye);
@@ -839,12 +839,12 @@ namespace SeamlessInteriors
             camera.projectionMatrix = narrow * (OutsideInWallCutAtGlass ? WithNearDistance(proj, nearestGlass - 0.005f, main.nearClipPlane) : proj);
             TellTaaHowViewMoves(camera, main, map.inverse);   // see ViewMotionVectors.cs
 
-            foreach (int m in s_OutsideInWallOnScreen)
+            foreach (int memberIndex in s_OutsideInWallOnScreen)
             {
-                var grid = EnsureOutsideInWallGrid(outsideInBuilding, m, OutsideInViewOf(outsideInBuilding.Apertures[m]));
-                WriteScreenGridUVs(grid.VX, grid.VY, grid.VZ, grid.UVF, grid.UV, vp, screenWidth, sphericalHarmonics, px0, py0, textureWidth, textureHeight);
+                var grid = EnsureOutsideInWallGrid(outsideInBuilding, memberIndex, OutsideInViewOf(outsideInBuilding.Apertures[memberIndex]));
+                WriteScreenGridUVs(grid.VX, grid.VY, grid.VZ, grid.UVF, grid.UV, viewProjection, screenWidth, screenHeight, pixelLeft, pixelBottom, textureWidth, textureHeight);
                 grid.Mesh.uv = grid.UV;
-                ApplyViewFade(grid.Renderer, slot, OutsideInPaneLevel(outsideInBuilding, m));
+                ApplyViewFade(grid.Renderer, slot, OutsideInPaneLevel(outsideInBuilding, memberIndex));
                 grid.Renderer.enabled = true;
                 s_OutsideInWallShown.Add(grid.Renderer);
                 TellTaaWhichSheet(camera, grid.Renderer);

@@ -1155,11 +1155,11 @@ namespace SeamlessInteriors
             }
             catch { }
 
-            var tod = GameManager.GetTimeOfDayComponent();
+            var timeOfDay = GameManager.GetTimeOfDayComponent();
             bool looksLikeNewGame = isSupportedExteriorScene && !restoreInProgress
-                                    && tod != null && tod.GetHoursPlayedNotPaused() < 0.05f;
+                                    && timeOfDay != null && timeOfDay.GetHoursPlayedNotPaused() < 0.05f;
 
-            if (!looksLikeNewGame && s_DebugBounds && tod != null && tod.GetHoursPlayedNotPaused() < 0.05f)
+            if (!looksLikeNewGame && s_DebugBounds && timeOfDay != null && timeOfDay.GetHoursPlayedNotPaused() < 0.05f)
             {
                 ModLogger.Info($"[NEW GAME] Cleanup SKIPPED (scene={sceneName}, supported={isSupportedExteriorScene}, restore={restoreInProgress}).");
             }
@@ -2116,8 +2116,8 @@ namespace SeamlessInteriors
                 Transform hydratePlayerTransform = GameManager.GetPlayerTransform();
                 if (hydratePlayerTransform != null)
                 {
-                    float d = Vector3.Distance(hydratePlayerTransform.position, instance.Config.FallbackPosition);
-                    MaybeRequestHydrationByDistance(instance, d);
+                    float distance = Vector3.Distance(hydratePlayerTransform.position, instance.Config.FallbackPosition);
+                    MaybeRequestHydrationByDistance(instance, distance);
                 }
             }
             else

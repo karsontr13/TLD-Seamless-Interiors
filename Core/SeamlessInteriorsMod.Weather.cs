@@ -147,17 +147,17 @@ namespace SeamlessInteriors
             float startZ = expandedBounds.center.z - (expandedBounds.size.z / 2f) + (sliceZ / 2f);
             float startX = expandedBounds.center.x - (expandedBounds.size.x / 2f) + (sliceX / 2f);
 
-            for (int ix = 0; ix < sliceCountX; ix++)
+            for (int sliceIndexX = 0; sliceIndexX < sliceCountX; sliceIndexX++)
             {
-                for (int iz = 0; iz < sliceCountZ; iz++)
+                for (int sliceIndexZ = 0; sliceIndexZ < sliceCountZ; sliceIndexZ++)
                 {
                     var pki = new Il2CppTLD.WeatherParticle.WeatherParticleManager.ParticleKillerInstance();
                     pki.m_OwnerGameObject = particleKillerGameObject;
                     pki.m_KillsFallingSnow = killsFalling;
                     pki.m_KillsBlowingSnow = killsBlowing;
 
-                    Vector3 c = new Vector3(startX + (ix * sliceX), expandedBounds.center.y, startZ + (iz * sliceZ));
-                    Vector3 e = new Vector3(sliceX / 2f, expandedBounds.size.y / 2f, sliceZ / 2f);
+                    Vector3 sliceCenter = new Vector3(startX + (sliceIndexX * sliceX), expandedBounds.center.y, startZ + (sliceIndexZ * sliceZ));
+                    Vector3 sliceExtents = new Vector3(sliceX / 2f, expandedBounds.size.y / 2f, sliceZ / 2f);
 
                     // Killers take world-space AABBs, so transform the eight corners
                     // and take their axis-aligned envelope.
@@ -166,14 +166,14 @@ namespace SeamlessInteriors
 
                     for (int deepIndex = 0; deepIndex < 8; deepIndex++)
                     {
-                        Vector3 corner = c + new Vector3(
-                            ((deepIndex & 1) == 0) ? e.x : -e.x,
-                            ((deepIndex & 2) == 0) ? e.y : -e.y,
-                            ((deepIndex & 4) == 0) ? e.z : -e.z);
+                        Vector3 corner = sliceCenter + new Vector3(
+                            ((deepIndex & 1) == 0) ? sliceExtents.x : -sliceExtents.x,
+                            ((deepIndex & 2) == 0) ? sliceExtents.y : -sliceExtents.y,
+                            ((deepIndex & 4) == 0) ? sliceExtents.z : -sliceExtents.z);
 
-                        Vector3 wp = killerTransform.TransformPoint(corner);
-                        minimumCorner = Vector3.Min(minimumCorner, wp);
-                        maximumCorner = Vector3.Max(maximumCorner, wp);
+                        Vector3 worldCorner = killerTransform.TransformPoint(corner);
+                        minimumCorner = Vector3.Min(minimumCorner, worldCorner);
+                        maximumCorner = Vector3.Max(maximumCorner, worldCorner);
                     }
 
                     Bounds sliceAABB = new Bounds();

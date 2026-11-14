@@ -324,9 +324,9 @@ namespace SeamlessInteriors
                 return false;
             }
             if (roomWindow) return false;
-            for (int h = 0; h < s_OutsideInBuildings.Count; h++)
+            for (int buildingIndex = 0; buildingIndex < s_OutsideInBuildings.Count; buildingIndex++)
             {
-                var outsideInBuilding = s_OutsideInBuildings[h];
+                var outsideInBuilding = s_OutsideInBuildings[buildingIndex];
                 if (outsideInBuilding.InstanceId != instanceId || outsideInBuilding.Level <= 0f) continue;
                 if (OutsideInPaneLevel(outsideInBuilding, window) > 0f) return true;
                 // The second pane of a double window is drawn by its leader's view.
@@ -479,9 +479,9 @@ namespace SeamlessInteriors
         // agree: the room window behind both reads only the neighbour (FarmHouse 17/18, 2026-10-14).
         private static int SharedWindowRecord(string instanceId, int window)
         {
-            for (int b = 0; b < s_OutsideInBuildings.Count; b++)
+            for (int buildingIndex = 0; buildingIndex < s_OutsideInBuildings.Count; buildingIndex++)
             {
-                var building = s_OutsideInBuildings[b];
+                var building = s_OutsideInBuildings[buildingIndex];
                 if (building == null || building.InstanceId != instanceId) continue;
                 if (window >= building.Apertures.Count) return window;
                 var pane = building.Apertures[window];

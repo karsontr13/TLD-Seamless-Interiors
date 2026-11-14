@@ -193,8 +193,8 @@ namespace SeamlessInteriors
                     foreach (var cameraEvent in s_SharedBufferEvents)
                     {
                         var buffers = main.GetCommandBuffers(cameraEvent);
-                        for (int b = 0; b < buffers.Length; b++)
-                            if (buffers[b] != null && IsSharedPlayerBuffer(buffers[b].name)) { found.Add(buffers[b]); foundEvents.Add(cameraEvent); }
+                        for (int bufferIndex = 0; bufferIndex < buffers.Length; bufferIndex++)
+                            if (buffers[bufferIndex] != null && IsSharedPlayerBuffer(buffers[bufferIndex].name)) { found.Add(buffers[bufferIndex]); foundEvents.Add(cameraEvent); }
                     }
                 }
                 if (found.Count != before) changed = true;

@@ -26,11 +26,11 @@ namespace SeamlessInteriors
             if (instance == null || instance.MasterInterior == null || instance.Config == null || !instance.Config.IsParked) return;
 
             var changed = new List<LODGroup>();
-            foreach (var lODGroup in instance.MasterInterior.GetComponentsInChildren<LODGroup>(true))
+            foreach (var lodGroup in instance.MasterInterior.GetComponentsInChildren<LODGroup>(true))
             {
-                if (lODGroup == null || !lODGroup.animateCrossFading) continue;
-                lODGroup.animateCrossFading = false;
-                changed.Add(lODGroup);
+                if (lodGroup == null || !lodGroup.animateCrossFading) continue;
+                lodGroup.animateCrossFading = false;
+                changed.Add(lodGroup);
             }
             if (changed.Count > 0) MelonCoroutines.Start(RestoreCrossFadeLater(changed));
         }
@@ -38,8 +38,8 @@ namespace SeamlessInteriors
         private static IEnumerator RestoreCrossFadeLater(List<LODGroup> changed)
         {
             yield return new WaitForSeconds(PARKED_FADE_IN_HOLD_SECONDS);
-            foreach (var lODGroup in changed)
-                if (lODGroup != null) lODGroup.animateCrossFading = true;
+            foreach (var lodGroup in changed)
+                if (lodGroup != null) lodGroup.animateCrossFading = true;
         }
     }
 }

@@ -305,10 +305,10 @@ namespace SeamlessInteriors
                     }
                     catch { }
 
-                    Vector3 p = Vector3.zero;
-                    try { p = gameObject.transform.position; } catch { }
+                    Vector3 position = Vector3.zero;
+                    try { position = gameObject.transform.position; } catch { }
 
-                    ModLogger.Info($"[DIAG]   safe '{gameObject.name}' owner={owner} active={Ask(() => gameObject.activeInHierarchy.ToString())} locked={locked} pos=({p.x:F2},{p.y:F2},{p.z:F2}) parent={Ask(() => gameObject.transform.parent != null ? gameObject.transform.parent.name : "ROOT")} scene={Ask(() => gameObject.scene.name)}");
+                    ModLogger.Info($"[DIAG]   safe '{gameObject.name}' owner={owner} active={Ask(() => gameObject.activeInHierarchy.ToString())} locked={locked} pos=({position.x:F2},{position.y:F2},{position.z:F2}) parent={Ask(() => gameObject.transform.parent != null ? gameObject.transform.parent.name : "ROOT")} scene={Ask(() => gameObject.scene.name)}");
                 }
             }
             catch (System.Exception exception)
@@ -337,8 +337,8 @@ namespace SeamlessInteriors
 
             // Sort near to far so the first blocker is obvious.
             var sorted = new List<RaycastHit>();
-            foreach (var h in hits) sorted.Add(h);
-            sorted.Sort(delegate (RaycastHit a, RaycastHit b) { return a.distance.CompareTo(b.distance); });
+            foreach (var hit in hits) sorted.Add(hit);
+            sorted.Sort(delegate (RaycastHit firstHit, RaycastHit secondHit) { return firstHit.distance.CompareTo(secondHit.distance); });
 
             ModLogger.Info($"[DIAG] The crosshair ray hit {sorted.Count} colliders (near to far):");
             for (int index = 0; index < sorted.Count; index++)
@@ -492,19 +492,19 @@ namespace SeamlessInteriors
                 {
                     if (component == null) { names.Add("(olu)"); continue; }
 
-                    string n = "?";
-                    try { n = component.GetIl2CppType().Name; } catch { }
+                    string typeName = "?";
+                    try { typeName = component.GetIl2CppType().Name; } catch { }
 
                     // A disabled Behaviour is worth marking - "the component is there" and
                     // "the component is running" are different statements.
                     try
                     {
                         var behaviour = component.TryCast<Behaviour>();
-                        if (behaviour != null && !behaviour.enabled) n += "(disabled)";
+                        if (behaviour != null && !behaviour.enabled) typeName += "(disabled)";
                     }
                     catch { }
 
-                    names.Add(n);
+                    names.Add(typeName);
                 }
 
                 ModLogger.Info($"[DIAG]      components ({names.Count}): {string.Join(", ", names.ToArray())}");
@@ -533,9 +533,9 @@ namespace SeamlessInteriors
                 {
                     if (collider == null) continue;
 
-                    string t = "?";
-                    try { t = collider.GetIl2CppType().Name; } catch { }
-                    parts.Add($"{t}(enabled={Ask(() => collider.enabled.ToString())},trigger={Ask(() => collider.isTrigger.ToString())})");
+                    string colliderTypeName = "?";
+                    try { colliderTypeName = collider.GetIl2CppType().Name; } catch { }
+                    parts.Add($"{colliderTypeName}(enabled={Ask(() => collider.enabled.ToString())},trigger={Ask(() => collider.isTrigger.ToString())})");
                 }
 
                 ModLogger.Info($"[DIAG]      colliders: {string.Join(", ", parts.ToArray())}");
@@ -636,15 +636,15 @@ namespace SeamlessInteriors
         {
             try
             {
-                string v = read();
-                return string.IsNullOrEmpty(v) ? "(bos)" : v;
+                string answer = read();
+                return string.IsNullOrEmpty(answer) ? "(bos)" : answer;
             }
             catch (System.Exception exception) { return "ERROR(" + exception.GetType().Name + ")"; }
         }
 
-        private static string Safe(string s)
+        private static string Safe(string text)
         {
-            return string.IsNullOrEmpty(s) ? "(none)" : s;
+            return string.IsNullOrEmpty(text) ? "(none)" : text;
         }
 
         private static void DiagnoseNearbyItems(SeamlessInteriorInstance instance, Vector3 playerPosition)

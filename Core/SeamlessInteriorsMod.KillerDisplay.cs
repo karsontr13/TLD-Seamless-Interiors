@@ -57,14 +57,14 @@ namespace SeamlessInteriors
                     s_KillerMatIdle = MakeKillerMaterial(KILLER_COLOR_IDLE);
                     s_KillerMatHeldOut = MakeKillerMaterial(KILLER_COLOR_HELD_OUT);
                 }
-                Vector3 camPosition = main.transform.position;
+                Vector3 cameraPosition = main.transform.position;
 
                 var killers = uniStorm.m_WeatherParticleManager.m_AllParticleKillers;
                 int shown = 0;
                 for (int index = 0; index < killers.Count; index++)
                 {
                     var particleKillerInstance = killers[index];
-                    PlaceKillerBox(ref shown, particleKillerInstance.m_Bounds, particleKillerInstance.ShouldBeActive(camPosition) ? s_KillerMatActive : s_KillerMatIdle);
+                    PlaceKillerBox(ref shown, particleKillerInstance.m_Bounds, particleKillerInstance.ShouldBeActive(cameraPosition) ? s_KillerMatActive : s_KillerMatIdle);
                 }
 
                 // The mod takes a room's killers OUT of the game's list while the player is outside
@@ -96,7 +96,7 @@ namespace SeamlessInteriors
             return material;
         }
 
-        private static void PlaceKillerBox(ref int shown, Bounds b, Material material)
+        private static void PlaceKillerBox(ref int shown, Bounds bounds, Material material)
         {
             GameObject box = shown < s_KillerDisplayBoxes.Count ? s_KillerDisplayBoxes[shown] : null;
             if (box == null)
@@ -114,8 +114,8 @@ namespace SeamlessInteriors
             var renderer = box.GetComponent<MeshRenderer>();
             if (renderer.sharedMaterial != material) renderer.sharedMaterial = material;
             if (!box.activeSelf) box.SetActive(true);
-            box.transform.SetPositionAndRotation(b.center, Quaternion.identity);
-            box.transform.localScale = b.size;
+            box.transform.SetPositionAndRotation(bounds.center, Quaternion.identity);
+            box.transform.localScale = bounds.size;
             shown++;
         }
 

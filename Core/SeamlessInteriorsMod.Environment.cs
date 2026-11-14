@@ -215,11 +215,11 @@ namespace SeamlessInteriors
             // scenes are left behind.
             List<UnityEngine.SceneManagement.Scene> loadedScenes = new List<UnityEngine.SceneManagement.Scene>() { s_InteriorMain, s_InteriorSandbox, s_InteriorDLC };
 
-            foreach (var scn in loadedScenes)
+            foreach (var loadedScene in loadedScenes)
             {
-                if (!scn.isLoaded) continue;
-                GameObject[] sceneRoots = RealRootObjects(scn);
-                ModExceptions.ApplySafehouseCustomizationPlus(scn, sceneRoots);
+                if (!loadedScene.isLoaded) continue;
+                GameObject[] sceneRoots = RealRootObjects(loadedScene);
+                ModExceptions.ApplySafehouseCustomizationPlus(loadedScene, sceneRoots);
                 foreach (GameObject rootGameObject in sceneRoots)
                 {
                     if (rootGameObject == instance.MasterInterior) continue;
@@ -333,34 +333,34 @@ namespace SeamlessInteriors
             {
                 if (renderer == null) continue;
 
-                Bounds b = renderer.bounds;
+                Bounds rendererBounds = renderer.bounds;
 
                 // PRE-FILTER (now first): no intersection with the trigger bounds means it
                 // definitely is not inside.
-                if (hasPreFilter && !preFilter.Intersects(b)) continue;
+                if (hasPreFilter && !preFilter.Intersects(rendererBounds)) continue;
 
                 if (renderer.gameObject == null) continue;
 
-                Transform transform = renderer.transform;
-                if (transform.IsChildOf(masterTransform)) continue;
-                if (shellTransform != null && transform.IsChildOf(shellTransform)) continue;
-                if (PlayerRefs.IsPlayerRoot(transform.root)) continue;
-                if (modOwned.Contains(transform.root.GetInstanceID())) continue;
+                Transform rendererTransform = renderer.transform;
+                if (rendererTransform.IsChildOf(masterTransform)) continue;
+                if (shellTransform != null && rendererTransform.IsChildOf(shellTransform)) continue;
+                if (PlayerRefs.IsPlayerRoot(rendererTransform.root)) continue;
+                if (modOwned.Contains(rendererTransform.root.GetInstanceID())) continue;
                 if (renderer.gameObject.scene.name == "DontDestroyOnLoad") continue;
 
                 // Gear can be picked up: once in the backpack the hide list would switch it on at the player's feet.
-                if (transform.GetComponentInParent<GearItem>() != null) continue;
+                if (rendererTransform.GetComponentInParent<GearItem>() != null) continue;
 
                 // A placeable standing inside the building is its content (the player's furniture), not scenery.
-                if (IsPlaceableInsideBuilding(instance, transform, placeableInside)) continue;
+                if (IsPlaceableInsideBuilding(instance, rendererTransform, placeableInside)) continue;
 
                 // CRITICAL: skip anything that is a child of another instance's
                 // MasterInterior or ExteriorShell. Otherwise the basement meshes
                 // (STR_FarmHouseABasementWalls_Prefab etc.) fall inside the FarmHouse
                 // bounds and get hidden as "outdoor objects".
-                if (BelongsToAnyOtherInstanceHierarchy(instance, transform)) continue;
+                if (BelongsToAnyOtherInstanceHierarchy(instance, rendererTransform)) continue;
 
-                if (!IsRendererInsideInterior(instance, b)) continue;
+                if (!IsRendererInsideInterior(instance, rendererBounds)) continue;
 
                 AddHidden(instance, hiddenIds, renderer.gameObject);
 
@@ -488,12 +488,12 @@ namespace SeamlessInteriors
             return false;
         }
 
-        private static bool IsRendererInsideInterior(SeamlessInteriorInstance instance, Bounds b)
+        private static bool IsRendererInsideInterior(SeamlessInteriorInstance instance, Bounds rendererBounds)
         {
-            if (instance.IsPositionInside(b.center)) return true;
+            if (instance.IsPositionInside(rendererBounds.center)) return true;
 
-            Vector3 minimumCorner = b.min;
-            Vector3 maximumCorner = b.max;
+            Vector3 minimumCorner = rendererBounds.min;
+            Vector3 maximumCorner = rendererBounds.max;
 
             for (int index = 0; index < 8; index++)
             {
@@ -541,10 +541,10 @@ namespace SeamlessInteriors
         {
             if (container == null) return;
 
-            Transform transform = container.transform;
-            for (int index = 0; index < transform.childCount; index++)
+            Transform containerTransform = container.transform;
+            for (int index = 0; index < containerTransform.childCount; index++)
             {
-                Transform child = transform.GetChild(index);
+                Transform child = containerTransform.GetChild(index);
                 if (child != null && child.gameObject != null)
                     child.gameObject.SetActive(false);
             }
@@ -648,10 +648,10 @@ namespace SeamlessInteriors
                     if (list == null) continue;
                     for (int deepIndex = 0; deepIndex < list.Count; deepIndex++)
                     {
-                        var lightDef = list[deepIndex];
-                        if (lightDef == null || lightDef.m_Light == null) continue;
-                        lightDef.m_Position = lightDef.m_Light.transform.position;
-                        list[deepIndex] = lightDef;
+                        var lightDefinition = list[deepIndex];
+                        if (lightDefinition == null || lightDefinition.m_Light == null) continue;
+                        lightDefinition.m_Position = lightDefinition.m_Light.transform.position;
+                        list[deepIndex] = lightDefinition;
                     }
                 }
             }
@@ -668,10 +668,10 @@ namespace SeamlessInteriors
 
             // The clone's own ambient source, if there is one.
             TodAmbientLight own = null;
-            foreach (var tod in instance.MasterInterior.GetComponentsInChildren<TodAmbientLight>(true))
+            foreach (var ambientLight in instance.MasterInterior.GetComponentsInChildren<TodAmbientLight>(true))
             {
-                if (tod == null) continue;
-                own = tod;
+                if (ambientLight == null) continue;
+                own = ambientLight;
                 break;
             }
 
@@ -1118,24 +1118,24 @@ namespace SeamlessInteriors
             solidPerimeter.transform.localRotation = Quaternion.identity;
             solidPerimeter.layer = LayerMask.NameToLayer("NPC");
 
-            float wTransform = 0.5f;   // wall thickness
+            float wallThickness = 0.5f;   // wall thickness
 
             BoxCollider wallFront = solidPerimeter.AddComponent<BoxCollider>();
-            wallFront.center = new Vector3(localBounds.center.x, localBounds.center.y, localBounds.max.z + (wTransform / 2f));
-            wallFront.size = new Vector3(localBounds.size.x, localBounds.size.y, wTransform);
+            wallFront.center = new Vector3(localBounds.center.x, localBounds.center.y, localBounds.max.z + (wallThickness / 2f));
+            wallFront.size = new Vector3(localBounds.size.x, localBounds.size.y, wallThickness);
 
             BoxCollider wallBack = solidPerimeter.AddComponent<BoxCollider>();
-            wallBack.center = new Vector3(localBounds.center.x, localBounds.center.y, localBounds.min.z - (wTransform / 2f));
-            wallBack.size = new Vector3(localBounds.size.x, localBounds.size.y, wTransform);
+            wallBack.center = new Vector3(localBounds.center.x, localBounds.center.y, localBounds.min.z - (wallThickness / 2f));
+            wallBack.size = new Vector3(localBounds.size.x, localBounds.size.y, wallThickness);
 
             // The side walls are lengthened by wT on each end so the corners have no gaps.
             BoxCollider wallRight = solidPerimeter.AddComponent<BoxCollider>();
-            wallRight.center = new Vector3(localBounds.max.x + (wTransform / 2f), localBounds.center.y, localBounds.center.z);
-            wallRight.size = new Vector3(wTransform, localBounds.size.y, localBounds.size.z + (wTransform * 2));
+            wallRight.center = new Vector3(localBounds.max.x + (wallThickness / 2f), localBounds.center.y, localBounds.center.z);
+            wallRight.size = new Vector3(wallThickness, localBounds.size.y, localBounds.size.z + (wallThickness * 2));
 
             BoxCollider wallLeft = solidPerimeter.AddComponent<BoxCollider>();
-            wallLeft.center = new Vector3(localBounds.min.x - (wTransform / 2f), localBounds.center.y, localBounds.center.z);
-            wallLeft.size = new Vector3(wTransform, localBounds.size.y, localBounds.size.z + (wTransform * 2));
+            wallLeft.center = new Vector3(localBounds.min.x - (wallThickness / 2f), localBounds.center.y, localBounds.center.z);
+            wallLeft.size = new Vector3(wallThickness, localBounds.size.y, localBounds.size.z + (wallThickness * 2));
 
             UnityEngine.AI.NavMeshObstacle aiObstacle = solidPerimeter.AddComponent<UnityEngine.AI.NavMeshObstacle>();
             aiObstacle.shape = UnityEngine.AI.NavMeshObstacleShape.Box;
@@ -1323,12 +1323,12 @@ namespace SeamlessInteriors
 
                 if (s_ElectrolizerInitialize == System.IntPtr.Zero) return;
 
-                System.IntPtr exception = System.IntPtr.Zero;
+                System.IntPtr exceptionPointer = System.IntPtr.Zero;
                 unsafe
                 {
-                    Il2CppInterop.Runtime.IL2CPP.il2cpp_runtime_invoke(s_ElectrolizerInitialize, electrolizer.Pointer, (void**)0, ref exception);
+                    Il2CppInterop.Runtime.IL2CPP.il2cpp_runtime_invoke(s_ElectrolizerInitialize, electrolizer.Pointer, (void**)0, ref exceptionPointer);
                 }
-                Il2CppInterop.Runtime.Il2CppException.RaiseExceptionIfNecessary(exception);
+                Il2CppInterop.Runtime.Il2CppException.RaiseExceptionIfNecessary(exceptionPointer);
             }
 
             // Initialize sets this as its last step: still false means it did not finish, and the
@@ -1354,13 +1354,13 @@ namespace SeamlessInteriors
             {
                 // Shadow casters and oversized/far-off renderers would blow up the bounds.
                 if (renderer == null || renderer.gameObject.name.Contains("Shadow_Caster")) continue;
-                Bounds wb = renderer.bounds;
-                if (wb.size.x > 40f || wb.size.y > 40f || wb.size.z > 40f) continue;
-                Vector3 localCenter = rootTransform.InverseTransformPoint(wb.center);
+                Bounds worldBounds = renderer.bounds;
+                if (worldBounds.size.x > 40f || worldBounds.size.y > 40f || worldBounds.size.z > 40f) continue;
+                Vector3 localCenter = rootTransform.InverseTransformPoint(worldBounds.center);
                 if (Mathf.Abs(localCenter.x) > radius || Mathf.Abs(localCenter.y) > radius || Mathf.Abs(localCenter.z) > radius) continue;
 
                 RendererCell rendererCell;
-                rendererCell.world = wb;
+                rendererCell.world = worldBounds;
                 rendererCell.gx = Mathf.FloorToInt(localCenter.x / cellSize);
                 rendererCell.gz = Mathf.FloorToInt(localCenter.z / cellSize);
                 valid.Add(rendererCell);
@@ -1376,13 +1376,13 @@ namespace SeamlessInteriors
 
             for (int index = 0; index < valid.Count; index++)
             {
-                int gx = valid[index].gx;
-                int gz = valid[index].gz;
-                occupiedCells.Add((long)gx * 100000L + gz);
-                if (gx < gxMin) gxMin = gx;
-                if (gx > gxMax) gxMax = gx;
-                if (gz < gzMin) gzMin = gz;
-                if (gz > gzMax) gzMax = gz;
+                int cellX = valid[index].gx;
+                int cellZ = valid[index].gz;
+                occupiedCells.Add((long)cellX * 100000L + cellZ);
+                if (cellX < gxMin) gxMin = cellX;
+                if (cellX > gxMax) gxMax = cellX;
+                if (cellZ < gzMin) gzMin = cellZ;
+                if (cellZ > gzMax) gzMax = cellZ;
             }
 
             // 3. Build a 2D bool grid.
@@ -1391,36 +1391,36 @@ namespace SeamlessInteriors
             bool[,] grid = new bool[width, height];
             bool[,] used = new bool[width, height];
 
-            for (int x = 0; x < width; x++)
+            for (int columnIndex = 0; columnIndex < width; columnIndex++)
             {
-                for (int z = 0; z < height; z++)
+                for (int rowIndex = 0; rowIndex < height; rowIndex++)
                 {
-                    grid[x, z] = occupiedCells.Contains((long)(gxMin + x) * 100000L + (gzMin + z));
+                    grid[columnIndex, rowIndex] = occupiedCells.Contains((long)(gxMin + columnIndex) * 100000L + (gzMin + rowIndex));
                 }
             }
 
             // 4. Greedy rectangle decomposition: split the occupied cells into maximal rectangles.
             var rectangles = new List<System.Tuple<int, int, int, int>>(); // x0, z0, x1, z1 (inclusive)
 
-            for (int x = 0; x < width; x++)
+            for (int columnIndex = 0; columnIndex < width; columnIndex++)
             {
-                for (int z = 0; z < height; z++)
+                for (int rowIndex = 0; rowIndex < height; rowIndex++)
                 {
-                    if (!grid[x, z] || used[x, z]) continue;
+                    if (!grid[columnIndex, rowIndex] || used[columnIndex, rowIndex]) continue;
 
                     // Extend to the right from this cell.
-                    int maxX = x;
-                    while (maxX + 1 < width && grid[maxX + 1, z] && !used[maxX + 1, z])
+                    int maxX = columnIndex;
+                    while (maxX + 1 < width && grid[maxX + 1, rowIndex] && !used[maxX + 1, rowIndex])
                         maxX++;
 
                     // Then extend downwards, but only while the whole row is free.
-                    int maxZ = z;
+                    int maxZ = rowIndex;
                     bool canExtendZ = true;
                     while (canExtendZ && maxZ + 1 < height)
                     {
-                        for (int cx = x; cx <= maxX; cx++)
+                        for (int extensionColumn = columnIndex; extensionColumn <= maxX; extensionColumn++)
                         {
-                            if (!grid[cx, maxZ + 1] || used[cx, maxZ + 1])
+                            if (!grid[extensionColumn, maxZ + 1] || used[extensionColumn, maxZ + 1])
                             {
                                 canExtendZ = false;
                                 break;
@@ -1430,11 +1430,11 @@ namespace SeamlessInteriors
                     }
 
                     // Mark the cells as consumed.
-                    for (int cx = x; cx <= maxX; cx++)
-                        for (int cz = z; cz <= maxZ; cz++)
-                            used[cx, cz] = true;
+                    for (int cellColumn = columnIndex; cellColumn <= maxX; cellColumn++)
+                        for (int cellRow = rowIndex; cellRow <= maxZ; cellRow++)
+                            used[cellColumn, cellRow] = true;
 
-                    rectangles.Add(new System.Tuple<int, int, int, int>(gxMin + x, gzMin + z, gxMin + maxX, gzMin + maxZ));
+                    rectangles.Add(new System.Tuple<int, int, int, int>(gxMin + columnIndex, gzMin + rowIndex, gxMin + maxX, gzMin + maxZ));
                 }
             }
 
@@ -1445,12 +1445,12 @@ namespace SeamlessInteriors
             // renderer list is walked ONCE and each renderer written straight into its own
             // rectangle: O(renderers + cells).
             var cellToRect = new Dictionary<long, int>(occupiedCells.Count);
-            for (int ri = 0; ri < rectangles.Count; ri++)
+            for (int rectangleIndex = 0; rectangleIndex < rectangles.Count; rectangleIndex++)
             {
-                var rectangle = rectangles[ri];
-                for (int cx = rectangle.Item1; cx <= rectangle.Item3; cx++)
-                    for (int cz = rectangle.Item2; cz <= rectangle.Item4; cz++)
-                        cellToRect[(long)cx * 100000L + cz] = ri;
+                var rectangle = rectangles[rectangleIndex];
+                for (int cellColumn = rectangle.Item1; cellColumn <= rectangle.Item3; cellColumn++)
+                    for (int cellRow = rectangle.Item2; cellRow <= rectangle.Item4; cellRow++)
+                        cellToRect[(long)cellColumn * 100000L + cellRow] = rectangleIndex;
             }
 
             int rectCount = rectangles.Count;
@@ -1458,50 +1458,50 @@ namespace SeamlessInteriors
             var rectMax = new Vector3[rectCount];
             var rectHits = new int[rectCount];
 
-            for (int ri = 0; ri < rectCount; ri++)
+            for (int rectangleIndex = 0; rectangleIndex < rectCount; rectangleIndex++)
             {
-                rectMin[ri] = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
-                rectMax[ri] = new Vector3(float.MinValue, float.MinValue, float.MinValue);
+                rectMin[rectangleIndex] = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
+                rectMax[rectangleIndex] = new Vector3(float.MinValue, float.MinValue, float.MinValue);
             }
 
             for (int index = 0; index < valid.Count; index++)
             {
                 RendererCell rendererCell = valid[index];
 
-                int ri;
-                if (!cellToRect.TryGetValue((long)rendererCell.gx * 100000L + rendererCell.gz, out ri)) continue;
+                int rectangleIndex;
+                if (!cellToRect.TryGetValue((long)rendererCell.gx * 100000L + rendererCell.gz, out rectangleIndex)) continue;
 
-                Vector3 c = rendererCell.world.center;
-                Vector3 e = rendererCell.world.extents;
+                Vector3 cellCenter = rendererCell.world.center;
+                Vector3 cellExtents = rendererCell.world.extents;
 
                 // The eight world corners are converted to local space, since the clone can
                 // be rotated relative to the world.
                 for (int deepIndex = 0; deepIndex < 8; deepIndex++)
                 {
-                    Vector3 corner = c + new Vector3(
-                        ((deepIndex & 1) == 0) ? e.x : -e.x,
-                        ((deepIndex & 2) == 0) ? e.y : -e.y,
-                        ((deepIndex & 4) == 0) ? e.z : -e.z);
+                    Vector3 corner = cellCenter + new Vector3(
+                        ((deepIndex & 1) == 0) ? cellExtents.x : -cellExtents.x,
+                        ((deepIndex & 2) == 0) ? cellExtents.y : -cellExtents.y,
+                        ((deepIndex & 4) == 0) ? cellExtents.z : -cellExtents.z);
 
                     Vector3 local = rootTransform.InverseTransformPoint(corner);
-                    rectMin[ri] = Vector3.Min(rectMin[ri], local);
-                    rectMax[ri] = Vector3.Max(rectMax[ri], local);
+                    rectMin[rectangleIndex] = Vector3.Min(rectMin[rectangleIndex], local);
+                    rectMax[rectangleIndex] = Vector3.Max(rectMax[rectangleIndex], local);
                 }
 
-                rectHits[ri]++;
+                rectHits[rectangleIndex]++;
             }
 
             var subBounds = new List<Bounds>();
-            for (int ri = 0; ri < rectCount; ri++)
+            for (int rectangleIndex = 0; rectangleIndex < rectCount; rectangleIndex++)
             {
                 // Skip rectangles with very few renderers (noise filter).
-                if (rectHits[ri] < 3) continue;
+                if (rectHits[rectangleIndex] < 3) continue;
 
-                Vector3 size = rectMax[ri] - rectMin[ri];
+                Vector3 size = rectMax[rectangleIndex] - rectMin[rectangleIndex];
                 if (size.x < 1f || size.z < 1f) continue;
 
                 Bounds regionBounds = new Bounds();
-                regionBounds.SetMinMax(rectMin[ri], rectMax[ri]);
+                regionBounds.SetMinMax(rectMin[rectangleIndex], rectMax[rectangleIndex]);
                 subBounds.Add(regionBounds);
             }
 
@@ -1533,8 +1533,8 @@ namespace SeamlessInteriors
             {
                 if (merged[index]) continue;
 
-                Bounds b = bounds[index];
-                float vol = b.size.x * b.size.y * b.size.z;
+                Bounds currentBounds = bounds[index];
+                float vol = currentBounds.size.x * currentBounds.size.y * currentBounds.size.z;
 
                 if (vol < minVolume)
                 {
@@ -1545,14 +1545,14 @@ namespace SeamlessInteriors
                     for (int innerIndex = 0; innerIndex < bounds.Count; innerIndex++)
                     {
                         if (index == innerIndex || merged[innerIndex]) continue;
-                        float distance = Vector3.Distance(b.center, bounds[innerIndex].center);
+                        float distance = Vector3.Distance(currentBounds.center, bounds[innerIndex].center);
                         if (distance < minDistance) { minDistance = distance; closestIndex = innerIndex; }
                     }
 
                     if (closestIndex >= 0)
                     {
                         Bounds target = bounds[closestIndex];
-                        target.Encapsulate(b);
+                        target.Encapsulate(currentBounds);
                         bounds[closestIndex] = target;
                         merged[index] = true;
                     }
@@ -1616,11 +1616,11 @@ namespace SeamlessInteriors
                 var mesh = meshFilter.sharedMesh;
                 if (mesh == null) { meshesSkipped++; continue; }
 
-                Bounds mb = mesh.bounds;
+                Bounds meshBounds = mesh.bounds;
                 Matrix4x4 localToWorld = meshFilter.transform.localToWorldMatrix;
 
-                Vector3 c = mb.center;
-                Vector3 e = mb.extents;
+                Vector3 meshCenter = meshBounds.center;
+                Vector3 meshExtents = meshBounds.extents;
 
                 // All eight corners, because the piece can sit at any rotation relative to
                 // the clone root. World first, so the outlier test below can be made against
@@ -1630,10 +1630,10 @@ namespace SeamlessInteriors
 
                 for (int deepIndex = 0; deepIndex < 8; deepIndex++)
                 {
-                    Vector3 corner = c + new Vector3(
-                        ((deepIndex & 1) == 0) ? e.x : -e.x,
-                        ((deepIndex & 2) == 0) ? e.y : -e.y,
-                        ((deepIndex & 4) == 0) ? e.z : -e.z);
+                    Vector3 corner = meshCenter + new Vector3(
+                        ((deepIndex & 1) == 0) ? meshExtents.x : -meshExtents.x,
+                        ((deepIndex & 2) == 0) ? meshExtents.y : -meshExtents.y,
+                        ((deepIndex & 4) == 0) ? meshExtents.z : -meshExtents.z);
 
                     Vector3 world = localToWorld.MultiplyPoint3x4(corner);
                     wMin = Vector3.Min(wMin, world);
@@ -1659,10 +1659,10 @@ namespace SeamlessInteriors
                 // corners is cheaper than the scratch array that would avoid it.
                 for (int deepIndex = 0; deepIndex < 8; deepIndex++)
                 {
-                    Vector3 corner = c + new Vector3(
-                        ((deepIndex & 1) == 0) ? e.x : -e.x,
-                        ((deepIndex & 2) == 0) ? e.y : -e.y,
-                        ((deepIndex & 4) == 0) ? e.z : -e.z);
+                    Vector3 corner = meshCenter + new Vector3(
+                        ((deepIndex & 1) == 0) ? meshExtents.x : -meshExtents.x,
+                        ((deepIndex & 2) == 0) ? meshExtents.y : -meshExtents.y,
+                        ((deepIndex & 4) == 0) ? meshExtents.z : -meshExtents.z);
 
                     Vector3 local = worldToLocal.MultiplyPoint3x4(localToWorld.MultiplyPoint3x4(corner));
                     minimumCorner = Vector3.Min(minimumCorner, local);

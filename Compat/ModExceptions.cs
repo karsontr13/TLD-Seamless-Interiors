@@ -71,10 +71,10 @@ namespace SeamlessInteriors
 
         private static int CountDecorations(GameObject[] roots)
         {
-            int n = 0;
+            int decorationCount = 0;
             foreach (GameObject root in roots)
-                if (root != null) n += root.GetComponentsInChildren<DecorationItem>(true).Length;
-            return n;
+                if (root != null) decorationCount += root.GetComponentsInChildren<DecorationItem>(true).Length;
+            return decorationCount;
         }
 
         // SC+ switches off the original of a moved object when it loads the save, before SI has built the room,
@@ -255,10 +255,10 @@ namespace SeamlessInteriors
         // SplitSCPlusRecords cuts between record starts, so a piece can end with "," or the list's "]".
         private static string TrimSCPlusRecord(string raw)
         {
-            string r = raw.TrimEnd();
-            if (r.EndsWith("]")) r = r.Substring(0, r.Length - 1).TrimEnd();
-            if (r.EndsWith(",")) r = r.Substring(0, r.Length - 1).TrimEnd();
-            return r;
+            string trimmedRecord = raw.TrimEnd();
+            if (trimmedRecord.EndsWith("]")) trimmedRecord = trimmedRecord.Substring(0, trimmedRecord.Length - 1).TrimEnd();
+            if (trimmedRecord.EndsWith(",")) trimmedRecord = trimmedRecord.Substring(0, trimmedRecord.Length - 1).TrimEnd();
+            return trimmedRecord;
         }
 
         // The room a record's scene object belongs to: its original spot lies inside that room. Rooms of one
@@ -311,14 +311,14 @@ namespace SeamlessInteriors
             catch { }
         }
 
-        private static string Vector3Json(Vector3 v)
+        private static string Vector3Json(Vector3 vector)
         {
-            return "{\"@type\":\"UnityEngine.Vector3\",\"x\":" + F(v.x) + ",\"y\":" + F(v.y) + ",\"z\":" + F(v.z) + "}";
+            return "{\"@type\":\"UnityEngine.Vector3\",\"x\":" + F(vector.x) + ",\"y\":" + F(vector.y) + ",\"z\":" + F(vector.z) + "}";
         }
 
-        private static string F(float v)
+        private static string F(float inputValue)
         {
-            return v.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+            return inputValue.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
         }
 
         private static string SetJsonString(string json, string field, string value)

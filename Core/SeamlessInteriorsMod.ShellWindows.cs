@@ -131,21 +131,21 @@ namespace SeamlessInteriors
         {
             var hull = new List<Vector2>();
             if (points == null || points.Count < 3) return hull;
-            var p = new List<Vector2>(points);
-            p.Sort((a, b) => a.x != b.x ? a.x.CompareTo(b.x) : a.y.CompareTo(b.y));
+            var sortedPoints = new List<Vector2>(points);
+            sortedPoints.Sort((firstPoint, secondPoint) => firstPoint.x != secondPoint.x ? firstPoint.x.CompareTo(secondPoint.x) : firstPoint.y.CompareTo(secondPoint.y));
             for (int pass = 0; pass < 2; pass++)
             {
                 int start = hull.Count;
-                for (int innerIndex = 0; innerIndex < p.Count; innerIndex++)
+                for (int innerIndex = 0; innerIndex < sortedPoints.Count; innerIndex++)
                 {
-                    Vector2 q = pass == 0 ? p[innerIndex] : p[p.Count - 1 - innerIndex];
+                    Vector2 candidate = pass == 0 ? sortedPoints[innerIndex] : sortedPoints[sortedPoints.Count - 1 - innerIndex];
                     while (hull.Count >= start + 2)
                     {
-                        Vector2 a = hull[hull.Count - 2], b = hull[hull.Count - 1];
-                        if ((b.x - a.x) * (q.y - a.y) - (b.y - a.y) * (q.x - a.x) > 1e-9f) break;
+                        Vector2 secondLastPoint = hull[hull.Count - 2], lastPoint = hull[hull.Count - 1];
+                        if ((lastPoint.x - secondLastPoint.x) * (candidate.y - secondLastPoint.y) - (lastPoint.y - secondLastPoint.y) * (candidate.x - secondLastPoint.x) > 1e-9f) break;
                         hull.RemoveAt(hull.Count - 1);
                     }
-                    hull.Add(q);
+                    hull.Add(candidate);
                 }
                 hull.RemoveAt(hull.Count - 1);
             }
@@ -155,7 +155,7 @@ namespace SeamlessInteriors
         internal static float AreaOf(List<Vector2> polygon)
         {
             float area = 0f;
-            for (int index = 0; index < polygon.Count; index++) { Vector2 a = polygon[index], b = polygon[(index + 1) % polygon.Count]; area += a.x * b.y - b.x * a.y; }
+            for (int index = 0; index < polygon.Count; index++) { Vector2 currentPoint = polygon[index], nextPoint = polygon[(index + 1) % polygon.Count]; area += currentPoint.x * nextPoint.y - nextPoint.x * currentPoint.y; }
             return Mathf.Abs(area) * 0.5f;
         }
 
@@ -224,13 +224,13 @@ namespace SeamlessInteriors
             if (vertices.Length > 0) middle /= vertices.Length;
 
             var clusters = new List<ShellWindowCluster>();
-            for (int t = 0; t + 2 < triangles.Length; t += 3)
+            for (int triangleStart = 0; triangleStart + 2 < triangles.Length; triangleStart += 3)
             {
-                Vector3 p0 = local[triangles[t]], p1 = local[triangles[t + 1]], p2 = local[triangles[t + 2]];
-                Vector3 n = Vector3.Cross(p1 - p0, p2 - p0);
-                if (n.sqrMagnitude < 1e-10f) continue;
-                n.Normalize();
-                if (Mathf.Abs(n.y) > 0.3f) continue;        // a skylight is not a window to look into
+                Vector3 firstCorner = local[triangles[triangleStart]], secondCorner = local[triangles[triangleStart + 1]], thirdCorner = local[triangles[triangleStart + 2]];
+                Vector3 normal = Vector3.Cross(secondCorner - firstCorner, thirdCorner - firstCorner);
+                if (normal.sqrMagnitude < 1e-10f) continue;
+                normal.Normalize();
+                if (Mathf.Abs(normal.y) > 0.3f) continue;        // a skylight is not a window to look into
 
                 // Which way the pane faces. A window in a square wall is snapped to the shell's own axis,
                 // so leaning glass (Safe House A's leans a degree) and float noise move nothing. A pane
@@ -239,27 +239,27 @@ namespace SeamlessInteriors
                 // wide instead of 0.70, each split in two because a slanted pane's corners do not share
                 // a depth along the wall's axis, with the view drawn on a plane the glass is not on
                 // (owner, 2026-09-19: "Oh boy. The farmhouse has angled windows.").
-                Vector3 axis = Mathf.Abs(n.x) > Mathf.Abs(n.z) ? new Vector3(Mathf.Sign(n.x), 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign(n.z));
-                Vector3 level = new Vector3(n.x, 0f, n.z).normalized;
+                Vector3 axis = Mathf.Abs(normal.x) > Mathf.Abs(normal.z) ? new Vector3(Mathf.Sign(normal.x), 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign(normal.z));
+                Vector3 level = new Vector3(normal.x, 0f, normal.z).normalized;
                 if (Vector3.Dot(level, axis) < SHELL_WINDOW_SQUARE_TO_WALL_COSINE) axis = level;
-                Vector3 center = (p0 + p1 + p2) / 3f;
+                Vector3 center = (firstCorner + secondCorner + thirdCorner) / 3f;
                 Vector3 fromMiddle = center - middle; fromMiddle.y = 0f;
                 if (Vector3.Dot(fromMiddle, axis) < 0f) continue;       // an inner face
 
                 Vector3 right = Vector3.Cross(Vector3.up, axis);
                 float plane = Vector3.Dot(center, axis);
                 float uLo = float.MaxValue, uHi = float.MinValue, vLo = float.MaxValue, vHi = float.MinValue;
-                for (int c = 0; c < 3; c++)
+                for (int cornerIndex = 0; cornerIndex < 3; cornerIndex++)
                 {
-                    Vector3 p = c == 0 ? p0 : c == 1 ? p1 : p2;
-                    float u = Vector3.Dot(p, right);
-                    if (u < uLo) uLo = u; if (u > uHi) uHi = u;
-                    if (p.y < vLo) vLo = p.y; if (p.y > vHi) vHi = p.y;
+                    Vector3 corner = cornerIndex == 0 ? firstCorner : cornerIndex == 1 ? secondCorner : thirdCorner;
+                    float rightCoordinate = Vector3.Dot(corner, right);
+                    if (rightCoordinate < uLo) uLo = rightCoordinate; if (rightCoordinate > uHi) uHi = rightCoordinate;
+                    if (corner.y < vLo) vLo = corner.y; if (corner.y > vHi) vHi = corner.y;
                 }
 
                 ShellWindowCluster hit = null;
-                for (int w = 0; w < clusters.Count && hit == null; w++)
-                    if (ShellWindowTouches(clusters[w], axis, plane, uLo, uHi, vLo, vHi)) hit = clusters[w];
+                for (int clusterIndex = 0; clusterIndex < clusters.Count && hit == null; clusterIndex++)
+                    if (ShellWindowTouches(clusters[clusterIndex], axis, plane, uLo, uHi, vLo, vHi)) hit = clusters[clusterIndex];
 
                 if (hit == null)
                 {
@@ -273,10 +273,10 @@ namespace SeamlessInteriors
                     hit.VLo = Mathf.Min(hit.VLo, vLo); hit.VHi = Mathf.Max(hit.VHi, vHi);
                 }
                 hit.Triangles++;
-                for (int c = 0; c < 3; c++)
+                for (int cornerIndex = 0; cornerIndex < 3; cornerIndex++)
                 {
-                    Vector3 p = c == 0 ? p0 : c == 1 ? p1 : p2;
-                    hit.Corners.Add(new Vector2(Vector3.Dot(p, right), p.y));
+                    Vector3 corner = cornerIndex == 0 ? firstCorner : cornerIndex == 1 ? secondCorner : thirdCorner;
+                    hit.Corners.Add(new Vector2(Vector3.Dot(corner, right), corner.y));
                 }
             }
 
@@ -297,24 +297,24 @@ namespace SeamlessInteriors
             var notRectangular = new HashSet<int>();
             var outlines = new Dictionary<int, Vector3[]>();
             string odd = "";
-            for (int w = 0; w < clusters.Count; w++)
+            for (int clusterIndex = 0; clusterIndex < clusters.Count; clusterIndex++)
             {
-                var shellWindowCluster = clusters[w];
+                var shellWindowCluster = clusters[clusterIndex];
                 float box = (shellWindowCluster.UHi - shellWindowCluster.ULo) * (shellWindowCluster.VHi - shellWindowCluster.VLo);
                 var hull = OutlineOf(shellWindowCluster.Corners);
                 float outline = AreaOf(hull);
                 if (box > 1e-4f && outline / box < SHELL_WINDOW_RECTANGLE_SHARE)
                 {
-                    notRectangular.Add(w);
+                    notRectangular.Add(clusterIndex);
                     Vector3 hullRight = Vector3.Cross(Vector3.up, shellWindowCluster.Normal);
                     var corners = new Vector3[hull.Count];
-                    for (int h = 0; h < hull.Count; h++) corners[h] = shellWindowCluster.Normal * shellWindowCluster.Plane + hullRight * hull[h].x + Vector3.up * hull[h].y;
-                    outlines[w] = corners;
-                    odd += (odd.Length > 0 ? ", " : "") + w + " (" + (outline / box * 100f).ToString("F0") + "%)";
+                    for (int hullIndex = 0; hullIndex < hull.Count; hullIndex++) corners[hullIndex] = shellWindowCluster.Normal * shellWindowCluster.Plane + hullRight * hull[hullIndex].x + Vector3.up * hull[hullIndex].y;
+                    outlines[clusterIndex] = corners;
+                    odd += (odd.Length > 0 ? ", " : "") + clusterIndex + " (" + (outline / box * 100f).ToString("F0") + "%)";
                 }
                 Vector3 right = Vector3.Cross(Vector3.up, shellWindowCluster.Normal);
                 Vector3 center = shellWindowCluster.Normal * shellWindowCluster.Plane + right * ((shellWindowCluster.ULo + shellWindowCluster.UHi) * 0.5f) + Vector3.up * ((shellWindowCluster.VLo + shellWindowCluster.VHi) * 0.5f);
-                result[w] = new WindowSpot(center.x, center.y, center.z, shellWindowCluster.Normal.x, shellWindowCluster.Normal.z, shellWindowCluster.UHi - shellWindowCluster.ULo, shellWindowCluster.VHi - shellWindowCluster.VLo);
+                result[clusterIndex] = new WindowSpot(center.x, center.y, center.z, shellWindowCluster.Normal.x, shellWindowCluster.Normal.z, shellWindowCluster.UHi - shellWindowCluster.ULo, shellWindowCluster.VHi - shellWindowCluster.VLo);
             }
 
             // THE SELF-CHECK, once per shell. Compare with the room's windows, found independently.
@@ -356,7 +356,7 @@ namespace SeamlessInteriors
             var renderers = instance.ExteriorShell.GetComponentsInChildren<MeshRenderer>(true);
 
             bool any = false; Bounds whole = new Bounds();
-            var owners = new List<Transform>(); var ownerMesh = new List<Mesh>(); var ownerMeshTransform = new List<Transform>();
+            var owners = new List<Transform>(); var ownerMesh = new List<Mesh>(); var ownerMeshTransforms = new List<Transform>();
             var ownerSubmesh = new List<int>(); var ownerTriangles = new List<int>();
             int unreadable = 0;
             BuildingWindowOverride gpuRow;
@@ -371,16 +371,16 @@ namespace SeamlessInteriors
                 // Of a believable size only: one oversize piece (a ground plane) drags the middle far
                 // to one side, and then both side walls of a building read as facing one way
                 // (2026-09-21, the hangar).
-                Bounds rigidbody = renderer.bounds;
-                if (rigidbody.size.x > BAND_ROOM_PIECE_LARGEST || rigidbody.size.y > BAND_ROOM_PIECE_LARGEST || rigidbody.size.z > BAND_ROOM_PIECE_LARGEST) { }
-                else if (!any) { whole = rigidbody; any = true; } else whole.Encapsulate(rigidbody);
+                Bounds rendererBounds = renderer.bounds;
+                if (rendererBounds.size.x > BAND_ROOM_PIECE_LARGEST || rendererBounds.size.y > BAND_ROOM_PIECE_LARGEST || rendererBounds.size.z > BAND_ROOM_PIECE_LARGEST) { }
+                else if (!any) { whole = rendererBounds; any = true; } else whole.Encapsulate(rendererBounds);
 
                 // The listed object this renderer belongs to: itself or an ancestor, inside the shell.
                 Transform owner = null;
                 for (Transform transform = renderer.transform; transform != null && owner == null; transform = transform.parent)
                 {
-                    for (int n = 0; n < objectNames.Length && owner == null; n++)
-                        if (transform.name.StartsWith(objectNames[n], System.StringComparison.Ordinal)) owner = transform;
+                    for (int nameIndex = 0; nameIndex < objectNames.Length && owner == null; nameIndex++)
+                        if (transform.name.StartsWith(objectNames[nameIndex], System.StringComparison.Ordinal)) owner = transform;
                     if (transform == shellTransform) break;
                 }
                 if (owner == null) continue;
@@ -400,8 +400,8 @@ namespace SeamlessInteriors
 
                     int count = filter.sharedMesh.GetSubMesh(deepIndex).indexCount / 3;
                     int at = owners.IndexOf(owner);
-                    if (at < 0) { owners.Add(owner); ownerMesh.Add(filter.sharedMesh); ownerMeshTransform.Add(filter.transform); ownerSubmesh.Add(deepIndex); ownerTriangles.Add(count); }
-                    else if (count > ownerTriangles[at]) { ownerMesh[at] = filter.sharedMesh; ownerMeshTransform[at] = filter.transform; ownerSubmesh[at] = deepIndex; ownerTriangles[at] = count; }
+                    if (at < 0) { owners.Add(owner); ownerMesh.Add(filter.sharedMesh); ownerMeshTransforms.Add(filter.transform); ownerSubmesh.Add(deepIndex); ownerTriangles.Add(count); }
+                    else if (count > ownerTriangles[at]) { ownerMesh[at] = filter.sharedMesh; ownerMeshTransforms[at] = filter.transform; ownerSubmesh[at] = deepIndex; ownerTriangles[at] = count; }
                 }
             }
 
@@ -413,11 +413,11 @@ namespace SeamlessInteriors
 
             var spots = new List<WindowSpot>();
             int glassTriangles = 0;
-            for (int o = 0; o < owners.Count; o++)
+            for (int ownerIndex = 0; ownerIndex < owners.Count; ownerIndex++)
             {
                 Vector3[] vertices; int[] triangles;
-                if (!TryReadSlot(ownerMesh[o], ownerSubmesh[o], out vertices, out triangles)) continue;
-                Transform meshTransform = ownerMeshTransform[o];
+                if (!TryReadSlot(ownerMesh[ownerIndex], ownerSubmesh[ownerIndex], out vertices, out triangles)) continue;
+                Transform meshTransform = ownerMeshTransforms[ownerIndex];
 
                 // The row asks for the object's panes one by one: cut as the room's slot glass is.
                 var pieces = new List<List<Vector3>>();
@@ -425,8 +425,8 @@ namespace SeamlessInteriors
                 else
                 {
                     var allGlass = new List<Vector3>();
-                    for (int t = 0; t + 2 < triangles.Length; t += 3)
-                        for (int c = 0; c < 3; c++) allGlass.Add(meshTransform.TransformPoint(vertices[triangles[t + c]]));
+                    for (int triangleStart = 0; triangleStart + 2 < triangles.Length; triangleStart += 3)
+                        for (int cornerIndex = 0; cornerIndex < 3; cornerIndex++) allGlass.Add(meshTransform.TransformPoint(vertices[triangles[triangleStart + cornerIndex]]));
                     pieces.Add(allGlass);
                 }
 
@@ -460,21 +460,21 @@ namespace SeamlessInteriors
                 bool found = false; Vector3 facing = Vector3.zero;
                 float planeSum = 0f; int planes = 0;
                 float uLo = float.MaxValue, uHi = float.MinValue, vLo = float.MaxValue, vHi = float.MinValue;
-                for (int t = 0; t + 2 < corners.Count; t += 3)
+                for (int triangleStart = 0; triangleStart + 2 < corners.Count; triangleStart += 3)
                 {
-                    Vector3 p0 = shellTransform.InverseTransformPoint(corners[t]);
-                    Vector3 p1 = shellTransform.InverseTransformPoint(corners[t + 1]);
-                    Vector3 p2 = shellTransform.InverseTransformPoint(corners[t + 2]);
-                    Vector3 n = Vector3.Cross(p1 - p0, p2 - p0);
-                    if (n.sqrMagnitude < 1e-10f) continue;
-                    n.Normalize();
-                    if (Mathf.Abs(n.y) > 0.3f) continue;        // a skylight is not a window to look into
+                    Vector3 firstCorner = shellTransform.InverseTransformPoint(corners[triangleStart]);
+                    Vector3 secondCorner = shellTransform.InverseTransformPoint(corners[triangleStart + 1]);
+                    Vector3 thirdCorner = shellTransform.InverseTransformPoint(corners[triangleStart + 2]);
+                    Vector3 normal = Vector3.Cross(secondCorner - firstCorner, thirdCorner - firstCorner);
+                    if (normal.sqrMagnitude < 1e-10f) continue;
+                    normal.Normalize();
+                    if (Mathf.Abs(normal.y) > 0.3f) continue;        // a skylight is not a window to look into
 
                     // The facing, snapped as in the one-mesh measure above.
-                    Vector3 axis = Mathf.Abs(n.x) > Mathf.Abs(n.z) ? new Vector3(Mathf.Sign(n.x), 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign(n.z));
-                    Vector3 level = new Vector3(n.x, 0f, n.z).normalized;
+                    Vector3 axis = Mathf.Abs(normal.x) > Mathf.Abs(normal.z) ? new Vector3(Mathf.Sign(normal.x), 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign(normal.z));
+                    Vector3 level = new Vector3(normal.x, 0f, normal.z).normalized;
                     if (Vector3.Dot(level, axis) < SHELL_WINDOW_SQUARE_TO_WALL_COSINE) axis = level;
-                    Vector3 center = (p0 + p1 + p2) / 3f;
+                    Vector3 center = (firstCorner + secondCorner + thirdCorner) / 3f;
                     Vector3 fromMiddle = center - middle; fromMiddle.y = 0f;
                     if (Vector3.Dot(fromMiddle, axis) < 0f) continue;       // an inner face
 
@@ -484,12 +484,12 @@ namespace SeamlessInteriors
 
                     Vector3 right = Vector3.Cross(Vector3.up, facing);
                     planeSum += Vector3.Dot(center, facing); planes++;
-                    for (int c = 0; c < 3; c++)
+                    for (int cornerIndex = 0; cornerIndex < 3; cornerIndex++)
                     {
-                        Vector3 p = c == 0 ? p0 : c == 1 ? p1 : p2;
-                        float u = Vector3.Dot(p, right);
-                        if (u < uLo) uLo = u; if (u > uHi) uHi = u;
-                        if (p.y < vLo) vLo = p.y; if (p.y > vHi) vHi = p.y;
+                        Vector3 corner = cornerIndex == 0 ? firstCorner : cornerIndex == 1 ? secondCorner : thirdCorner;
+                        float rightCoordinate = Vector3.Dot(corner, right);
+                        if (rightCoordinate < uLo) uLo = rightCoordinate; if (rightCoordinate > uHi) uHi = rightCoordinate;
+                        if (corner.y < vLo) vLo = corner.y; if (corner.y > vHi) vHi = corner.y;
                     }
                     used++;
                 }

@@ -89,10 +89,10 @@ namespace SeamlessInteriors
             s_OutsideInCandidateWanted.Clear();
             int users = 0;
             var groupsSeen = new HashSet<long>();
-            for (int a = 0; a < s_OutsideInCandidates.Count; a++)
+            for (int candidateIndex = 0; candidateIndex < s_OutsideInCandidates.Count; candidateIndex++)
             {
-                var outsideInBuilding = s_OutsideInCandidateBuilding[a];
-                int index = s_OutsideInCandidates[a];
+                var outsideInBuilding = s_OutsideInCandidateBuilding[candidateIndex];
+                int index = s_OutsideInCandidates[candidateIndex];
                 bool wanted = false;
                 if (outsideInBuilding.CamerasOn && users < s_OutsideInSlotCount)
                 {
@@ -101,8 +101,8 @@ namespace SeamlessInteriors
                     {
                         BindOutsideIn(outsideInBuilding);
                         EnsureOutsideInWallGroups(outsideInBuilding);
-                        int g = outsideInBuilding.ApertureWallGroup[index];
-                        if (g >= 0 && outsideInBuilding.WallGroups[g].Members.Count > 1) key = ((long)outsideInBuilding.GetHashCode() << 20) | (long)g;
+                        int groupIndex = outsideInBuilding.ApertureWallGroup[index];
+                        if (groupIndex >= 0 && outsideInBuilding.WallGroups[groupIndex].Members.Count > 1) key = ((long)outsideInBuilding.GetHashCode() << 20) | (long)groupIndex;
                     }
                     if (key < 0 || groupsSeen.Add(key)) users++;
                     wanted = true;
@@ -112,14 +112,14 @@ namespace SeamlessInteriors
 
             // Stable: showing panes first, each half in priority order.
             var order = new List<int>(s_OutsideInCandidates.Count);
-            for (int a = 0; a < s_OutsideInCandidates.Count; a++) if (OutsideInPaneLevel(s_OutsideInCandidateBuilding[a], s_OutsideInCandidates[a]) > 0f) order.Add(a);
-            for (int a = 0; a < s_OutsideInCandidates.Count; a++) if (OutsideInPaneLevel(s_OutsideInCandidateBuilding[a], s_OutsideInCandidates[a]) <= 0f) order.Add(a);
-            var c = new List<int>(order.Count); var outsideInBuildings = new List<OutsideInBuilding>(order.Count); var p = new List<float>(order.Count); var w = new List<bool>(order.Count);
-            foreach (int a in order) { c.Add(s_OutsideInCandidates[a]); outsideInBuildings.Add(s_OutsideInCandidateBuilding[a]); p.Add(s_OutsideInPriority[a]); w.Add(s_OutsideInCandidateWanted[a]); }
-            s_OutsideInCandidates.Clear(); s_OutsideInCandidates.AddRange(c);
+            for (int candidateIndex = 0; candidateIndex < s_OutsideInCandidates.Count; candidateIndex++) if (OutsideInPaneLevel(s_OutsideInCandidateBuilding[candidateIndex], s_OutsideInCandidates[candidateIndex]) > 0f) order.Add(candidateIndex);
+            for (int candidateIndex = 0; candidateIndex < s_OutsideInCandidates.Count; candidateIndex++) if (OutsideInPaneLevel(s_OutsideInCandidateBuilding[candidateIndex], s_OutsideInCandidates[candidateIndex]) <= 0f) order.Add(candidateIndex);
+            var orderedCandidates = new List<int>(order.Count); var outsideInBuildings = new List<OutsideInBuilding>(order.Count); var orderedPriorities = new List<float>(order.Count); var orderedWanted = new List<bool>(order.Count);
+            foreach (int candidateIndex in order) { orderedCandidates.Add(s_OutsideInCandidates[candidateIndex]); outsideInBuildings.Add(s_OutsideInCandidateBuilding[candidateIndex]); orderedPriorities.Add(s_OutsideInPriority[candidateIndex]); orderedWanted.Add(s_OutsideInCandidateWanted[candidateIndex]); }
+            s_OutsideInCandidates.Clear(); s_OutsideInCandidates.AddRange(orderedCandidates);
             s_OutsideInCandidateBuilding.Clear(); s_OutsideInCandidateBuilding.AddRange(outsideInBuildings);
-            s_OutsideInPriority.Clear(); s_OutsideInPriority.AddRange(p);
-            s_OutsideInCandidateWanted.Clear(); s_OutsideInCandidateWanted.AddRange(w);
+            s_OutsideInPriority.Clear(); s_OutsideInPriority.AddRange(orderedPriorities);
+            s_OutsideInCandidateWanted.Clear(); s_OutsideInCandidateWanted.AddRange(orderedWanted);
         }
 
         private static void MarkOutsideInPaneDrawn(OutsideInBuilding outsideInBuilding, int index, bool wanted)
@@ -146,9 +146,9 @@ namespace SeamlessInteriors
             s_OutsideInPoolFullLastFrame = poolFull;
             float step = OutsideInFadeStep();
             int frame = Time.frameCount;
-            for (int h = 0; h < s_OutsideInBuildings.Count; h++)
+            for (int buildingIndex = 0; buildingIndex < s_OutsideInBuildings.Count; buildingIndex++)
             {
-                var outsideInBuilding = s_OutsideInBuildings[h];
+                var outsideInBuilding = s_OutsideInBuildings[buildingIndex];
                 while (outsideInBuilding.PaneLevel.Count < outsideInBuilding.Apertures.Count) outsideInBuilding.PaneLevel.Add(0f);
                 for (int innerIndex = 0; innerIndex < outsideInBuilding.PaneLevel.Count; innerIndex++)
                 {

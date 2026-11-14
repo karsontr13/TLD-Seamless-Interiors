@@ -49,11 +49,11 @@ namespace SeamlessInteriors
                     gimble.m_FollowTod = false;
                     gimble.m_TodIntensity = intensity;
                 }
-                foreach (LightShaftTod tod in set.Tods)
+                foreach (LightShaftTod timeOfDayShaft in set.Tods)
                 {
-                    if (tod == null) continue;
-                    tod.followTod = false;
-                    tod.m_TodIntensity = intensity;
+                    if (timeOfDayShaft == null) continue;
+                    timeOfDayShaft.followTod = false;
+                    timeOfDayShaft.m_TodIntensity = intensity;
                 }
             }
         }
@@ -74,8 +74,8 @@ namespace SeamlessInteriors
 
             foreach (LightShaftGimble gimble in instance.MasterInterior.GetComponentsInChildren<LightShaftGimble>(true))
                 if (gimble != null) set.Gimbles.Add(gimble);
-            foreach (LightShaftTod tod in instance.MasterInterior.GetComponentsInChildren<LightShaftTod>(true))
-                if (tod != null) set.Tods.Add(tod);
+            foreach (LightShaftTod timeOfDayShaft in instance.MasterInterior.GetComponentsInChildren<LightShaftTod>(true))
+                if (timeOfDayShaft != null) set.Tods.Add(timeOfDayShaft);
             return set;
         }
 
@@ -152,10 +152,10 @@ namespace SeamlessInteriors
             if (shaft == null) return;
             Vector3 at = shaft.transform.position;
             int best = -1; float bestSqr = float.MaxValue;
-            for (int w = 0; w < s_WindowPortalOpenings.Count; w++)
+            for (int windowIndex = 0; windowIndex < s_WindowPortalOpenings.Count; windowIndex++)
             {
-                float sqr = (s_WindowPortalOpenings[w].GlassCenter - at).sqrMagnitude;
-                if (sqr < bestSqr) { bestSqr = sqr; best = w; }
+                float sqr = (s_WindowPortalOpenings[windowIndex].GlassCenter - at).sqrMagnitude;
+                if (sqr < bestSqr) { bestSqr = sqr; best = windowIndex; }
             }
             s_RoomShafts.Add(shaft);
             s_RoomShaftWindow.Add(best);
@@ -166,12 +166,12 @@ namespace SeamlessInteriors
         {
             if (already) return;
             var gimble = shaft.TryCast<LightShaftGimble>();
-            var tod = gimble == null ? shaft.TryCast<LightShaftTod>() : null;
-            Light light = gimble != null ? gimble.m_Light : (tod != null ? tod.m_Light : null);
+            var timeOfDayShaft = gimble == null ? shaft.TryCast<LightShaftTod>() : null;
+            Light light = gimble != null ? gimble.m_Light : (timeOfDayShaft != null ? timeOfDayShaft.m_Light : null);
             var was = new DimmedShaft
             {
                 Light = light, LightWasOn = light != null && light.enabled,
-                External = gimble != null ? gimble.m_ExternalIntensity : (tod != null ? tod.m_ExternalIntensity : 1f)
+                External = gimble != null ? gimble.m_ExternalIntensity : (timeOfDayShaft != null ? timeOfDayShaft.m_ExternalIntensity : 1f)
             };
             Il2CppReferenceArray<Renderer> meshes = gimble != null ? gimble.m_LightShaftRenderer : null;
             if (meshes != null)
@@ -204,9 +204,9 @@ namespace SeamlessInteriors
         private static void HoldShaftDark(Component shaft, DimmedShaft was)
         {
             var gimble = shaft.TryCast<LightShaftGimble>();
-            var tod = gimble == null ? shaft.TryCast<LightShaftTod>() : null;
+            var timeOfDayShaft = gimble == null ? shaft.TryCast<LightShaftTod>() : null;
             if (gimble != null) gimble.m_ExternalIntensity = 0f;
-            if (tod != null) tod.m_ExternalIntensity = 0f;
+            if (timeOfDayShaft != null) timeOfDayShaft.m_ExternalIntensity = 0f;
             if (was.Light != null && was.Light.enabled) was.Light.enabled = false;
             foreach (Renderer mesh in was.Meshes)
                 if (mesh != null && mesh.enabled) mesh.enabled = false;
@@ -219,9 +219,9 @@ namespace SeamlessInteriors
             if (s_DimmedShafts.TryGetValue(id, out was) && s_DimmedShaftOwners.TryGetValue(id, out shaft) && shaft != null)
             {
                 var gimble = shaft.TryCast<LightShaftGimble>();
-                var tod = gimble == null ? shaft.TryCast<LightShaftTod>() : null;
+                var timeOfDayShaft = gimble == null ? shaft.TryCast<LightShaftTod>() : null;
                 if (gimble != null) gimble.m_ExternalIntensity = was.External;
-                if (tod != null) tod.m_ExternalIntensity = was.External;
+                if (timeOfDayShaft != null) timeOfDayShaft.m_ExternalIntensity = was.External;
                 if (was.Light != null && was.LightWasOn) was.Light.enabled = true;
                 foreach (Renderer mesh in was.Meshes)
                     if (mesh != null) mesh.enabled = true;

@@ -1023,7 +1023,7 @@ namespace SeamlessInteriors
         private static WindowFit[] ViewStartsFor(int first, int last, float viewStartCm)
         {
             var fits = new WindowFit[last - first + 1];
-            for (int w = first; w <= last; w++) fits[w - first] = new WindowFit(w, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, -1, viewStartCm);
+            for (int windowIndex = first; windowIndex <= last; windowIndex++) fits[windowIndex - first] = new WindowFit(windowIndex, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, -1, viewStartCm);
             return fits;
         }
 

@@ -167,10 +167,10 @@ namespace SeamlessInteriors
                             if (otherInstance == instance) continue;
                             if (__instance.m_SceneToLoad != otherInstance.Config.InteriorSceneBaseName) continue;
 
-                            float d = Vector3.Distance(__instance.transform.position, otherInstance.Config.FallbackPosition);
-                            if (d < bestRedirectDistance)
+                            float redirectDistance = Vector3.Distance(__instance.transform.position, otherInstance.Config.FallbackPosition);
+                            if (redirectDistance < bestRedirectDistance)
                             {
-                                bestRedirectDistance = d;
+                                bestRedirectDistance = redirectDistance;
                                 matchedInstance = otherInstance;
                                 isEntering = true;
                             }
@@ -502,8 +502,8 @@ namespace SeamlessInteriors
                 if (enter != null) return enter.position;
             }
 
-            Transform spot = door.transform.Find("SpawnPoint");
-            return spot != null ? spot.position : door.transform.position;
+            Transform spawnPoint = door.transform.Find("SpawnPoint");
+            return spawnPoint != null ? spawnPoint.position : door.transform.position;
         }
 
         // The outdoor point a clone door lets the player out at, before it is snapped to the ground.
@@ -608,17 +608,17 @@ namespace SeamlessInteriors
                 Vector3 outdoorDoorPosition = clickedDoorPosition - instance.Config.ParkOffset;
                 Transform best = null;
                 float bestDistance = 30f * 30f;
-                for (int s = 0; s < UnityEngine.SceneManagement.SceneManager.sceneCount; s++)
+                for (int sceneIndex = 0; sceneIndex < UnityEngine.SceneManagement.SceneManager.sceneCount; sceneIndex++)
                 {
-                    var scene = UnityEngine.SceneManagement.SceneManager.GetSceneAt(s);
+                    var scene = UnityEngine.SceneManagement.SceneManager.GetSceneAt(sceneIndex);
                     if (!scene.isLoaded || !IsRegionScene(SeamlessInteriorsMod.RealSceneName(scene), instance.Config.ExteriorSceneName)) continue;
                     foreach (GameObject root in SeamlessInteriorsMod.RealRootObjects(scene))
                     {
                         if (root == null || (instance.MasterInterior != null && root == instance.MasterInterior)) continue;
                         Transform transform = FindNamedNearest(root.transform, door.m_ExitPointName, outdoorDoorPosition);
                         if (transform == null) continue;
-                        float d = (transform.position - outdoorDoorPosition).sqrMagnitude;
-                        if (d < bestDistance) { bestDistance = d; best = transform; }
+                        float squaredDistance = (transform.position - outdoorDoorPosition).sqrMagnitude;
+                        if (squaredDistance < bestDistance) { bestDistance = squaredDistance; best = transform; }
                     }
                 }
                 if (best != null)
@@ -628,8 +628,8 @@ namespace SeamlessInteriors
                 }
             }
 
-            Transform spot = door.transform.Find("SpawnPoint");
-            Vector3 fallbackPosition = spot != null ? spot.position : door.transform.position;
+            Transform spawnPoint = door.transform.Find("SpawnPoint");
+            Vector3 fallbackPosition = spawnPoint != null ? spawnPoint.position : door.transform.position;
             // On the way out the door lives in the clone scene, so it is raised on Y.
             // Subtract YOffset to spawn at the outside world's door level.
             fallbackPosition.y -= instance.Config.YOffset;
@@ -700,8 +700,8 @@ namespace SeamlessInteriors
             foreach (var loadScene in instance.MasterInterior.GetComponentsInChildren<LoadScene>(true))
             {
                 if (loadScene == null || !LeadsToARegion(loadScene.m_SceneToLoad) || string.IsNullOrEmpty(loadScene.m_ExitPointName)) continue;
-                float d = Vector3.Distance(loadScene.transform.position, near);
-                if (d < bestD) { bestD = d; best = loadScene.m_ExitPointName; }
+                float distanceToDoor = Vector3.Distance(loadScene.transform.position, near);
+                if (distanceToDoor < bestD) { bestD = distanceToDoor; best = loadScene.m_ExitPointName; }
             }
             return best;
         }
@@ -764,8 +764,8 @@ namespace SeamlessInteriors
             foreach (Transform transform in root.GetComponentsInChildren<Transform>(true))
             {
                 if (transform == null || transform.name != name) continue;
-                float d = (transform.position - near).sqrMagnitude;
-                if (d < bestDistance) { bestDistance = d; best = transform; }
+                float squaredDistance = (transform.position - near).sqrMagnitude;
+                if (squaredDistance < bestDistance) { bestDistance = squaredDistance; best = transform; }
             }
             return best;
         }

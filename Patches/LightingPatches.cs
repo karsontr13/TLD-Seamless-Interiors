@@ -202,9 +202,9 @@ namespace SeamlessInteriors
         private static float s_OwnerSince;
         private static bool s_LateFallbackLogged;
 
-        private static Color ScaleColor(Color c, float f)
+        private static Color ScaleColor(Color color, float factor)
         {
-            return new Color(c.r * f, c.g * f, c.b * f, c.a);
+            return new Color(color.r * factor, color.g * factor, color.b * factor, color.a);
         }
 
         private const float OWNER_FALLBACK_MAX_DISTANCE = 40f;
@@ -235,12 +235,12 @@ namespace SeamlessInteriors
                 if (hasPosition && instance.IsPositionInVolume(position, 1.0f)) return instance;
 
                 // Backup candidate in case the volume test misses.
-                float d = hasPosition
+                float squaredDistance = hasPosition
                     ? NoGarbageMath.SqrLength(NoGarbageMath.Sub(instance.MasterInterior.transform.position, position))
                     : 0f;
-                if (d < nearestDistance)
+                if (squaredDistance < nearestDistance)
                 {
-                    nearestDistance = d;
+                    nearestDistance = squaredDistance;
                     nearestActive = instance;
                 }
             }
@@ -614,8 +614,8 @@ namespace SeamlessInteriors
             // back scaled, so each read-and-write darkened it (at 0.3, x0.073 a time: the room blinked, 2026-10-10).
             public static void SetProbe(UnityEngine.Rendering.SphericalHarmonicsL2 probe)
             {
-                float k = LinearIntensity(RenderSettings.ambientMode, RenderSettings.ambientIntensity);
-                RenderSettings.ambientProbe = k > 1e-6f ? probe * (1f / k) : probe;
+                float intensityScale = LinearIntensity(RenderSettings.ambientMode, RenderSettings.ambientIntensity);
+                RenderSettings.ambientProbe = intensityScale > 1e-6f ? probe * (1f / intensityScale) : probe;
             }
 
             public static float LinearIntensity(UnityEngine.Rendering.AmbientMode mode, float intensity)
@@ -636,10 +636,10 @@ namespace SeamlessInteriors
             }
 
             // Unity's Color ==: the squared length of the difference, as a Vector4, below 9.99999944E-11.
-            private static bool SameColor(Color a, Color b)
+            private static bool SameColor(Color firstColor, Color secondColor)
             {
-                float r = a.r - b.r, g = a.g - b.g, bl = a.b - b.b, al = a.a - b.a;
-                return r * r + g * g + bl * bl + al * al < 9.99999944E-11f;
+                float redDifference = firstColor.r - secondColor.r, greenDifference = firstColor.g - secondColor.g, blueDifference = firstColor.b - secondColor.b, alphaDifference = firstColor.a - secondColor.a;
+                return redDifference * redDifference + greenDifference * greenDifference + blueDifference * blueDifference + alphaDifference * alphaDifference < 9.99999944E-11f;
             }
         }
     }

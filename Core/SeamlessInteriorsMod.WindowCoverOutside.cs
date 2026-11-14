@@ -34,59 +34,59 @@ namespace SeamlessInteriors
             var trace = PerfProbe.Trace.Start();
             // The shell is read only when a window has not been measured yet this session.
             Vector3[] shellWorld = null; int[] shellTriangles = null; bool shellRead = false;
-            double tMeasure = 0, tFrost = 0, tBank = 0; long t0;
-            for (int a = 0; a < s_OutsideInApertures.Count; a++)
+            double tMeasure = 0, tFrost = 0, tBank = 0; long stageStartTimestamp;
+            for (int apertureIndex = 0; apertureIndex < s_OutsideInApertures.Count; apertureIndex++)
             {
                 s_OI.Covers.Add(null);
-                var pane = s_OutsideInApertures[a];
+                var pane = s_OutsideInApertures[apertureIndex];
                 // Pretend panes keep theirs (FarmHouse's half windows were bare, 2026-10-14); the lighthouse
                 // lantern's panes are unpaired since their eye must land in the room.
-                if (!pane.Paired || IsLeftAloneAt(instance.Config.ExteriorShellPrefabName, a)) continue;
-                Vector4 glass = a < s_OutsideInGlassRects.Count ? s_OutsideInGlassRects[a]
+                if (!pane.Paired || IsLeftAloneAt(instance.Config.ExteriorShellPrefabName, apertureIndex)) continue;
+                Vector4 glass = apertureIndex < s_OutsideInGlassRects.Count ? s_OutsideInGlassRects[apertureIndex]
                               : new Vector4(-pane.Width * 0.5f, pane.Width * 0.5f, -pane.Height * 0.5f, pane.Height * 0.5f);
                 float width = glass.y - glass.x, height = glass.w - glass.z;
                 if (width < 0.05f || height < 0.05f) continue;
 
                 // Across runs the room's way (the building's right is the room's left), so the room's
                 // frost pattern lands where it is seen from inside.
-                var layer = new WindowCoverLayer { Opening = a, Seed = a, FrostSize = COVER_OUTSIDE_FROST_SIZE };
+                var layer = new WindowCoverLayer { Opening = apertureIndex, Seed = apertureIndex, FrostSize = COVER_OUTSIDE_FROST_SIZE };
                 Vector3 across = -pane.Right;
                 Vector3 frostCenter = pane.Center + pane.Right * ((glass.x + glass.y) * 0.5f) + pane.Up * ((glass.z + glass.w) * 0.5f)
                                     + pane.Outward * (pane.Toward + OUTSIDE_IN_FROST_PROUD_OF_QUAD);
-                t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-                if (!MakeCoverFrost(layer, "SeamlessInteriors_OutsideFrost_" + a, frostCenter, across, pane.Up, pane.Outward,
+                stageStartTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
+                if (!MakeCoverFrost(layer, "SeamlessInteriors_OutsideFrost_" + apertureIndex, frostCenter, across, pane.Up, pane.Outward,
                                     width, height, WINDOW_VIEW_FADE_RENDER_QUEUE + 10)) continue;
-                tFrost += CoverMs(t0); t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                tFrost += CoverMs(stageStartTimestamp); stageStartTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
 
-                string shapeKey = s_OutsideInInstanceId + ":" + a + ":" + glass.x.ToString("F3") + "," + glass.y.ToString("F3") + "," + glass.z.ToString("F3") + "," + glass.w.ToString("F3");
+                string shapeKey = s_OutsideInInstanceId + ":" + apertureIndex + ":" + glass.x.ToString("F3") + "," + glass.y.ToString("F3") + "," + glass.z.ToString("F3") + "," + glass.w.ToString("F3");
                 OutsideCoverShape shape;
                 if (!s_OutsideCoverShapes.TryGetValue(shapeKey, out shape))
                 {
                     if (!shellRead)
                     {
                         shellRead = true;
-                        long tm = System.Diagnostics.Stopwatch.GetTimestamp();
+                        long modelStartTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
                         TryGetShellWorldMesh(instance, out shellWorld, out shellTriangles);
-                        trace?.Add("model", CoverMs(tm));
+                        trace?.Add("model", CoverMs(modelStartTimestamp));
                     }
-                    shape = MeasureOutsideCoverShape(a, pane, glass, shellWorld, shellTriangles);
+                    shape = MeasureOutsideCoverShape(apertureIndex, pane, glass, shellWorld, shellTriangles);
                     s_OutsideCoverShapes[shapeKey] = shape;
                 }
                 layer.BankDepth = shape.BankDepth; layer.BankReach = shape.BankReach;
                 layer.BankTuck = 0f; layer.BankUnderBar = shape.BankUnderBar;
                 layer.FrostMask = shape.FrostMask;
                 layer.Panes = new List<float[]>();
-                foreach (var p in shape.Panes) layer.Panes.Add((float[])p.Clone());
+                foreach (var paneRectangle in shape.Panes) layer.Panes.Add((float[])paneRectangle.Clone());
                 layer.Center = pane.Center + pane.Outward * pane.Toward; layer.Right = across; layer.Up = pane.Up; layer.Outward = pane.Outward;
                 // The quad is the glass's own rectangle here, so the cut is the fraction itself.
-                if (CleansLowerThirdOnly(s_OutsideInInstanceId, a)) layer.CleanTop = CLEAN_REACH_FRACTION;
-                var opening = a < s_OI.ApertureOpenings.Count ? s_OI.ApertureOpenings[a] : default(InteriorWindowOpening);
-                tMeasure += CoverMs(t0); t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-                MakeCoverBank(layer, CoverBankMaterial(opening), "SeamlessInteriors_OutsideSnow_" + a);
+                if (CleansLowerThirdOnly(s_OutsideInInstanceId, apertureIndex)) layer.CleanTop = CLEAN_REACH_FRACTION;
+                var opening = apertureIndex < s_OI.ApertureOpenings.Count ? s_OI.ApertureOpenings[apertureIndex] : default(InteriorWindowOpening);
+                tMeasure += CoverMs(stageStartTimestamp); stageStartTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
+                MakeCoverBank(layer, CoverBankMaterial(opening), "SeamlessInteriors_OutsideSnow_" + apertureIndex);
                 // Built one a frame from TickOutsideCovers: all at once they stalled the dressing.
-                tBank += CoverMs(t0);
+                tBank += CoverMs(stageStartTimestamp);
                 StartCoverTables(layer, width / height);
-                s_OI.Covers[a] = layer;
+                s_OI.Covers[apertureIndex] = layer;
             }
             if (trace != null)
             {
@@ -106,7 +106,7 @@ namespace SeamlessInteriors
 
         private static readonly Dictionary<string, OutsideCoverShape> s_OutsideCoverShapes = new Dictionary<string, OutsideCoverShape>();
 
-        private static OutsideCoverShape MeasureOutsideCoverShape(int a, ShellAperture pane, Vector4 glass, Vector3[] shellWorld, int[] shellTriangles)
+        private static OutsideCoverShape MeasureOutsideCoverShape(int apertureIndex, ShellAperture pane, Vector4 glass, Vector3[] shellWorld, int[] shellTriangles)
         {
             var shape = new OutsideCoverShape { BankUnderBar = OUTSIDE_BANK_UNDER_BAR };
 
@@ -129,7 +129,7 @@ namespace SeamlessInteriors
                 shape.BankUnderBar = 0f;
                 shape.FrostMask = BarFrostMask(COVER_OUTSIDE_FROST_SIZE, glass, barLow, barHigh);
             }
-            shape.Panes = ShellPanes(a, pane, glass, bar, barLow, barHigh);
+            shape.Panes = ShellPanes(apertureIndex, pane, glass, bar, barLow, barHigh);
             if (shellWorld != null)
             {
                 var posts = MeasureShellPosts(pane, glass, shellWorld, near);
@@ -157,20 +157,20 @@ namespace SeamlessInteriors
         private static int[] TrianglesNearWindow(Vector3[] world, int[] triangles, ShellAperture pane, Vector4 glass)
         {
             s_CoverNearTriangles.Clear();
-            Vector3 c = pane.Center, r = pane.Right, u = pane.Up, o = pane.Outward;
-            float x0 = glass.x - COVER_NEAR_MARGIN, x1 = glass.y + COVER_NEAR_MARGIN;
-            float y0 = glass.z - COVER_NEAR_MARGIN, y1 = glass.w + COVER_NEAR_MARGIN;
-            for (int t = 0; t + 2 < triangles.Length; t += 3)
+            Vector3 paneCenter = pane.Center, paneRight = pane.Right, paneUp = pane.Up, paneOutward = pane.Outward;
+            float minimumAcross = glass.x - COVER_NEAR_MARGIN, maximumAcross = glass.y + COVER_NEAR_MARGIN;
+            float minimumUp = glass.z - COVER_NEAR_MARGIN, maximumUp = glass.w + COVER_NEAR_MARGIN;
+            for (int triangleStart = 0; triangleStart + 2 < triangles.Length; triangleStart += 3)
             {
-                Vector3 a = world[triangles[t]], b = world[triangles[t + 1]], d = world[triangles[t + 2]];
-                float mx = (a.x + b.x + d.x) / 3f - c.x, my = (a.y + b.y + d.y) / 3f - c.y, mz = (a.z + b.z + d.z) / 3f - c.z;
-                float across = mx * r.x + my * r.y + mz * r.z;
-                if (across < x0 || across > x1) continue;
-                float up = mx * u.x + my * u.y + mz * u.z;
-                if (up < y0 || up > y1) continue;
-                float outward = mx * o.x + my * o.y + mz * o.z;
+                Vector3 firstPoint = world[triangles[triangleStart]], secondPoint = world[triangles[triangleStart + 1]], thirdPoint = world[triangles[triangleStart + 2]];
+                float middleOffsetX = (firstPoint.x + secondPoint.x + thirdPoint.x) / 3f - paneCenter.x, middleOffsetY = (firstPoint.y + secondPoint.y + thirdPoint.y) / 3f - paneCenter.y, middleOffsetZ = (firstPoint.z + secondPoint.z + thirdPoint.z) / 3f - paneCenter.z;
+                float across = middleOffsetX * paneRight.x + middleOffsetY * paneRight.y + middleOffsetZ * paneRight.z;
+                if (across < minimumAcross || across > maximumAcross) continue;
+                float up = middleOffsetX * paneUp.x + middleOffsetY * paneUp.y + middleOffsetZ * paneUp.z;
+                if (up < minimumUp || up > maximumUp) continue;
+                float outward = middleOffsetX * paneOutward.x + middleOffsetY * paneOutward.y + middleOffsetZ * paneOutward.z;
                 if (outward > COVER_NEAR_DEPTH || outward < -COVER_NEAR_DEPTH) continue;
-                s_CoverNearTriangles.Add(triangles[t]); s_CoverNearTriangles.Add(triangles[t + 1]); s_CoverNearTriangles.Add(triangles[t + 2]);
+                s_CoverNearTriangles.Add(triangles[triangleStart]); s_CoverNearTriangles.Add(triangles[triangleStart + 1]); s_CoverNearTriangles.Add(triangles[triangleStart + 2]);
             }
             return s_CoverNearTriangles.ToArray();
         }
@@ -192,18 +192,18 @@ namespace SeamlessInteriors
                 var vertices = mesh.vertices;
                 for (int deepIndex = 0; deepIndex + 2 < vertices.Length; deepIndex += 3)
                 {
-                    float r0 = float.MaxValue, r1 = float.MinValue, u0 = float.MaxValue, u1 = float.MinValue;
+                    float minimumRight = float.MaxValue, maximumRight = float.MinValue, minimumUp = float.MaxValue, maximumUp = float.MinValue;
                     for (int innerIndex = 0; innerIndex < 3; innerIndex++)
                     {
-                        var p = vertices[deepIndex + innerIndex] - pane.Center;
-                        float r = -Vector3.Dot(p, pane.Right), u = Vector3.Dot(p, pane.Up);
-                        r0 = Mathf.Min(r0, r); r1 = Mathf.Max(r1, r); u0 = Mathf.Min(u0, u); u1 = Mathf.Max(u1, u);
+                        var cornerOffset = vertices[deepIndex + innerIndex] - pane.Center;
+                        float rightCoordinate = -Vector3.Dot(cornerOffset, pane.Right), upCoordinate = Vector3.Dot(cornerOffset, pane.Up);
+                        minimumRight = Mathf.Min(minimumRight, rightCoordinate); maximumRight = Mathf.Max(maximumRight, rightCoordinate); minimumUp = Mathf.Min(minimumUp, upCoordinate); maximumUp = Mathf.Max(maximumUp, upCoordinate);
                     }
-                    if (u1 - u0 < 0.05f || r1 - r0 < 0.05f) continue;
+                    if (maximumUp - minimumUp < 0.05f || maximumRight - minimumRight < 0.05f) continue;
                     bool seen = false;
-                    foreach (var q in panes)
-                        if (Mathf.Abs(q[0] - r0) < 0.01f && Mathf.Abs(q[1] - r1) < 0.01f && Mathf.Abs(q[2] - u0) < 0.01f && Mathf.Abs(q[3] - u1) < 0.01f) { seen = true; break; }
-                    if (!seen) panes.Add(new[] { r0, r1, u0, u1, 0f });
+                    foreach (var knownPane in panes)
+                        if (Mathf.Abs(knownPane[0] - minimumRight) < 0.01f && Mathf.Abs(knownPane[1] - maximumRight) < 0.01f && Mathf.Abs(knownPane[2] - minimumUp) < 0.01f && Mathf.Abs(knownPane[3] - maximumUp) < 0.01f) { seen = true; break; }
+                    if (!seen) panes.Add(new[] { minimumRight, maximumRight, minimumUp, maximumUp, 0f });
                 }
             }
             if (panes.Count == 0) panes.Add(new[] { -glass.y, -glass.x, glass.z, glass.w, 0f });
@@ -229,11 +229,11 @@ namespace SeamlessInteriors
         {
             var mask = new float[size * size];
             float height = glass.w - glass.z;
-            for (int y = 0; y < size; y++)
+            for (int rowIndex = 0; rowIndex < size; rowIndex++)
             {
-                float up = glass.z + (y + 0.5f) / size * height;
-                float m = up > barLow && up < barHigh ? 0f : 1f;
-                for (int x = 0; x < size; x++) mask[y * size + x] = m;
+                float up = glass.z + (rowIndex + 0.5f) / size * height;
+                float maskValue = up > barLow && up < barHigh ? 0f : 1f;
+                for (int columnIndex = 0; columnIndex < size; columnIndex++) mask[rowIndex * size + columnIndex] = maskValue;
             }
             return mask;
         }
@@ -294,24 +294,24 @@ namespace SeamlessInteriors
 
             // Banks not built yet: one a frame, every frame, so the snow is up a few frames after dressing.
             int banks = 0;
-            for (int a = 0; a < covers.Count && banks < OUTSIDE_BANKS_PER_FRAME; a++)
+            for (int apertureIndex = 0; apertureIndex < covers.Count && banks < OUTSIDE_BANKS_PER_FRAME; apertureIndex++)
             {
-                var layer = covers[a];
+                var layer = covers[apertureIndex];
                 if (layer == null || layer.BankGo == null || layer.SnowShown >= 0f) continue;
-                FollowOutsideBank(layer, a);
+                FollowOutsideBank(layer, apertureIndex);
                 banks++;
             }
 
             bool force = false;
-            for (int a = 0; a < covers.Count; a++)
+            for (int apertureIndex = 0; apertureIndex < covers.Count; apertureIndex++)
             {
-                var layer = covers[a];
+                var layer = covers[apertureIndex];
                 if (layer == null || layer.Shown || !layer.Ready) continue;
                 if (layer.Error != null)
                 {
-                    ModLogger.Warning($"[OUTSIDE-COVER] {s_OutsideInInstanceId} window {a}: {layer.Error}");
+                    ModLogger.Warning($"[OUTSIDE-COVER] {s_OutsideInInstanceId} window {apertureIndex}: {layer.Error}");
                     DestroyCoverLayer(layer);
-                    covers[a] = null;
+                    covers[apertureIndex] = null;
                     continue;
                 }
                 layer.Shown = true;
@@ -327,14 +327,14 @@ namespace SeamlessInteriors
 
             Color light = CoverSnowLight();
             int fills = 0, firstFills = 0;
-            for (int a = 0; a < covers.Count; a++)
+            for (int apertureIndex = 0; apertureIndex < covers.Count; apertureIndex++)
             {
-                var layer = covers[a];
+                var layer = covers[apertureIndex];
                 if (layer == null) continue;
-                if (layer.SnowShown >= 0f) FollowOutsideBank(layer, a);
+                if (layer.SnowShown >= 0f) FollowOutsideBank(layer, apertureIndex);
                 if (!layer.Shown) continue;
                 float frost, snow;
-                GetWindowCover(s_OutsideInInstanceId, a, false, out frost, out snow);
+                GetWindowCover(s_OutsideInInstanceId, apertureIndex, false, out frost, out snow);
                 // One first fill a frame (eight at once stalled the frame); a change at most two a tick.
                 bool fresh = layer.FrostShown < 0f;
                 if (fresh && firstFills >= 1) { s_OI.CoversNextTick = 0f; continue; }
@@ -348,7 +348,7 @@ namespace SeamlessInteriors
                 // sheet has a pane for it. The hangar's sheet covers 1 of its 42 windows, so the other 41 looked
                 // clear from outside while frosted inside (owner, 2026-10-23). Those wear the cover's frost.
                 bool showFrost = live && OutsideInFrostedPane && layer.FrostShown >= 0f
-                                 && (WindowCoverBuildUp || layer.FrostShown == 0f || !HasOldOutsideFrost(a));
+                                 && (WindowCoverBuildUp || layer.FrostShown == 0f || !HasOldOutsideFrost(apertureIndex));
                 if (layer.FrostGo.activeSelf != showFrost) layer.FrostGo.SetActive(showFrost);
             }
         }

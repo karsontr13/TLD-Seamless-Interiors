@@ -12,8 +12,8 @@ namespace SeamlessInteriors
         internal static string ModGuid(Il2Cpp.ObjectGuid objectGuid)
         {
             if (objectGuid == null) return "";
-            string g;
-            return s_ModGuids.TryGetValue(objectGuid.GetInstanceID(), out g) ? g : "";
+            string guid;
+            return s_ModGuids.TryGetValue(objectGuid.GetInstanceID(), out guid) ? guid : "";
         }
 
         internal static void SetModGuid(Il2Cpp.ObjectGuid objectGuid, string guid)

@@ -43,11 +43,11 @@ namespace SeamlessInteriors
         private const float LIFTED_SNOW_BEHIND_BAR_FRONT = 0.0015f;
         private const float LIFTED_SNOW_PROUD_OF_GLASS = 0.002f;
 
-        private static GameObject BuildLiftedWindowSnow(int a, ShellAperture pane, Vector4 glass, Vector3[] shellWorld, int[] shellTriangles, out bool hasBarPart)
+        private static GameObject BuildLiftedWindowSnow(int apertureIndex, ShellAperture pane, Vector4 glass, Vector3[] shellWorld, int[] shellTriangles, out bool hasBarPart)
         {
             hasBarPart = false;
-            if (a >= s_OutsideInApertureOpenings.Count || shellWorld == null || shellTriangles == null) return null;
-            var opening = s_OutsideInApertureOpenings[a];
+            if (apertureIndex >= s_OutsideInApertureOpenings.Count || shellWorld == null || shellTriangles == null) return null;
+            var opening = s_OutsideInApertureOpenings[apertureIndex];
             if (opening.PaneRoot == null) return null;
 
             // The frame that carries a snow submesh.
@@ -78,7 +78,7 @@ namespace SeamlessInteriors
             if (snowTriangles == null || snowTriangles.Length < 3) return null;
 
             // The ROOM's frame for this window: level and upright whatever the building does.
-            Vector3 roomOrigin = s_OutsideInApertureGlass[a];
+            Vector3 roomOrigin = s_OutsideInApertureGlass[apertureIndex];
             Vector3 roomRight = pane.RoomRight, roomUp = Vector3.up, roomOut = pane.RoomOutward;
             Transform frameTransform = frame.transform;
 
@@ -92,10 +92,10 @@ namespace SeamlessInteriors
                 if (!indexOf.TryGetValue(old, out index))
                 {
                     index = room.Count; indexOf[old] = index;
-                    Vector3 p = frameTransform.TransformPoint(vertices[old]) - roomOrigin;
-                    room.Add(new Vector3(Vector3.Dot(p, roomRight), Vector3.Dot(p, roomUp), Vector3.Dot(p, roomOut)));
-                    Vector3 n = normals != null && normals.Length == vertices.Length ? frameTransform.TransformDirection(normals[old]) : roomUp;
-                    roomNormals.Add(new Vector3(Vector3.Dot(n, roomRight), Vector3.Dot(n, roomUp), Vector3.Dot(n, roomOut)));
+                    Vector3 roomPoint = frameTransform.TransformPoint(vertices[old]) - roomOrigin;
+                    room.Add(new Vector3(Vector3.Dot(roomPoint, roomRight), Vector3.Dot(roomPoint, roomUp), Vector3.Dot(roomPoint, roomOut)));
+                    Vector3 roomNormal = normals != null && normals.Length == vertices.Length ? frameTransform.TransformDirection(normals[old]) : roomUp;
+                    roomNormals.Add(new Vector3(Vector3.Dot(roomNormal, roomRight), Vector3.Dot(roomNormal, roomUp), Vector3.Dot(roomNormal, roomOut)));
                     outUvs.Add(uvs != null && uvs.Length == vertices.Length ? uvs[old] : Vector2.zero);
                 }
                 triangles[innerIndex] = index;
@@ -115,10 +115,10 @@ namespace SeamlessInteriors
             float barLo = float.MaxValue, barHi = float.MinValue, barBack = float.MaxValue, barFrontRoom = float.MinValue;
             for (int index = 0; index < room.Count; index++)
             {
-                Vector3 p = room[index]; float outside = -p.z;      // mirrored through the glass
-                acrossLo = Mathf.Min(acrossLo, p.x); acrossHi = Mathf.Max(acrossHi, p.x);
-                if (p.y >= upperFrom) { barLo = Mathf.Min(barLo, p.y); barHi = Mathf.Max(barHi, p.y); barBack = Mathf.Min(barBack, outside); barFrontRoom = Mathf.Max(barFrontRoom, outside); }
-                else { sillLo = Mathf.Min(sillLo, p.y); sillFront = Mathf.Max(sillFront, outside); }
+                Vector3 roomPoint = room[index]; float outside = -roomPoint.z;      // mirrored through the glass
+                acrossLo = Mathf.Min(acrossLo, roomPoint.x); acrossHi = Mathf.Max(acrossHi, roomPoint.x);
+                if (roomPoint.y >= upperFrom) { barLo = Mathf.Min(barLo, roomPoint.y); barHi = Mathf.Max(barHi, roomPoint.y); barBack = Mathf.Min(barBack, outside); barFrontRoom = Mathf.Max(barFrontRoom, outside); }
+                else { sillLo = Mathf.Min(sillLo, roomPoint.y); sillFront = Mathf.Max(sillFront, outside); }
             }
             if (acrossHi - acrossLo < 0.01f || sillLo == float.MaxValue) return null;
             bool roomHasBarPart = barLo != float.MaxValue;
@@ -130,15 +130,15 @@ namespace SeamlessInteriors
             {
                 int[] all = source.triangles;
                 var snowStart = source.GetSubMesh(snowSubmesh);
-                for (int t = 0; t + 2 < all.Length; t += 3)
+                for (int triangleStart = 0; triangleStart + 2 < all.Length; triangleStart += 3)
                 {
-                    if (t >= snowStart.indexStart && t < snowStart.indexStart + snowStart.indexCount) continue;
-                    Vector3 p0 = frameTransform.TransformPoint(vertices[all[t]]) - roomOrigin, p1 = frameTransform.TransformPoint(vertices[all[t + 1]]) - roomOrigin, p2 = frameTransform.TransformPoint(vertices[all[t + 2]]) - roomOrigin;
-                    Vector3 n = Vector3.Cross(p1 - p0, p2 - p0);
-                    if (n.sqrMagnitude < 1e-10f || Vector3.Dot(n.normalized, roomUp) < 0.7f) continue;
-                    float longest = Mathf.Max((p0 - p1).magnitude, Mathf.Max((p1 - p2).magnitude, (p0 - p2).magnitude));
+                    if (triangleStart >= snowStart.indexStart && triangleStart < snowStart.indexStart + snowStart.indexCount) continue;
+                    Vector3 firstPoint = frameTransform.TransformPoint(vertices[all[triangleStart]]) - roomOrigin, secondPoint = frameTransform.TransformPoint(vertices[all[triangleStart + 1]]) - roomOrigin, thirdPoint = frameTransform.TransformPoint(vertices[all[triangleStart + 2]]) - roomOrigin;
+                    Vector3 faceNormal = Vector3.Cross(secondPoint - firstPoint, thirdPoint - firstPoint);
+                    if (faceNormal.sqrMagnitude < 1e-10f || Vector3.Dot(faceNormal.normalized, roomUp) < 0.7f) continue;
+                    float longest = Mathf.Max((firstPoint - secondPoint).magnitude, Mathf.Max((secondPoint - thirdPoint).magnitude, (firstPoint - thirdPoint).magnitude));
                     if (longest < (acrossHi - acrossLo) * 0.5f) continue;
-                    float height = Vector3.Dot(p0 + p1 + p2, roomUp) / 3f;
+                    float height = Vector3.Dot(firstPoint + secondPoint + thirdPoint, roomUp) / 3f;
                     if (height < barLo || height > barHi) continue;
                     if (height > roomBarTop) roomBarTop = height;
                 }
@@ -149,12 +149,12 @@ namespace SeamlessInteriors
             bool shellHasBar = TryMeasureShellBar(pane, shellTriangles, shellWorld, out shellBarLow, out shellBarTop);
             if (shellHasBar)
             {
-                for (int t = 0; t + 2 < shellTriangles.Length; t += 3)
+                for (int triangleStart = 0; triangleStart + 2 < shellTriangles.Length; triangleStart += 3)
                 {
-                    Vector3 p0 = shellWorld[shellTriangles[t]] - pane.Center, p1 = shellWorld[shellTriangles[t + 1]] - pane.Center, p2 = shellWorld[shellTriangles[t + 2]] - pane.Center;
-                    Vector3 n = Vector3.Cross(p1 - p0, p2 - p0);
-                    if (n.sqrMagnitude < 1e-10f || Vector3.Dot(n.normalized, pane.Outward) < 0.7f) continue;
-                    Vector3 middle = (p0 + p1 + p2) / 3f;
+                    Vector3 firstPoint = shellWorld[shellTriangles[triangleStart]] - pane.Center, secondPoint = shellWorld[shellTriangles[triangleStart + 1]] - pane.Center, thirdPoint = shellWorld[shellTriangles[triangleStart + 2]] - pane.Center;
+                    Vector3 faceNormal = Vector3.Cross(secondPoint - firstPoint, thirdPoint - firstPoint);
+                    if (faceNormal.sqrMagnitude < 1e-10f || Vector3.Dot(faceNormal.normalized, pane.Outward) < 0.7f) continue;
+                    Vector3 middle = (firstPoint + secondPoint + thirdPoint) / 3f;
                     float height = Vector3.Dot(middle, pane.Up), depth = Vector3.Dot(middle, pane.Outward);
                     if (height < shellBarLow - 0.002f || height > shellBarTop + 0.002f) continue;
                     if (Mathf.Abs(Vector3.Dot(middle, pane.Right)) > pane.Width * 0.5f || depth < 0.002f || depth > 0.15f) continue;
@@ -165,18 +165,18 @@ namespace SeamlessInteriors
 
             // The front of the building's sill ledge: up-looking faces at the glass's bottom edge.
             float ledgeFront = float.MinValue;
-            for (int t = 0; t + 2 < shellTriangles.Length; t += 3)
+            for (int triangleStart = 0; triangleStart + 2 < shellTriangles.Length; triangleStart += 3)
             {
-                Vector3 p0 = shellWorld[shellTriangles[t]] - pane.Center, p1 = shellWorld[shellTriangles[t + 1]] - pane.Center, p2 = shellWorld[shellTriangles[t + 2]] - pane.Center;
-                Vector3 n = Vector3.Cross(p1 - p0, p2 - p0);
-                if (n.sqrMagnitude < 1e-10f || Vector3.Dot(n.normalized, pane.Up) < 0.7f) continue;
-                Vector3 middle = (p0 + p1 + p2) / 3f;
+                Vector3 firstPoint = shellWorld[shellTriangles[triangleStart]] - pane.Center, secondPoint = shellWorld[shellTriangles[triangleStart + 1]] - pane.Center, thirdPoint = shellWorld[shellTriangles[triangleStart + 2]] - pane.Center;
+                Vector3 faceNormal = Vector3.Cross(secondPoint - firstPoint, thirdPoint - firstPoint);
+                if (faceNormal.sqrMagnitude < 1e-10f || Vector3.Dot(faceNormal.normalized, pane.Up) < 0.7f) continue;
+                Vector3 middle = (firstPoint + secondPoint + thirdPoint) / 3f;
                 float across = Vector3.Dot(middle, pane.Right);
                 if (across < glass.x || across > glass.y) continue;
                 if (Mathf.Abs(Vector3.Dot(middle, pane.Up) - glass.z) > 0.03f) continue;
-                for (int c = 0; c < 3; c++)
+                for (int cornerIndex = 0; cornerIndex < 3; cornerIndex++)
                 {
-                    float depth = Vector3.Dot(c == 0 ? p0 : c == 1 ? p1 : p2, pane.Outward);
+                    float depth = Vector3.Dot(cornerIndex == 0 ? firstPoint : cornerIndex == 1 ? secondPoint : thirdPoint, pane.Outward);
                     if (depth > 0.3f || depth < -0.05f) continue;
                     if (depth > ledgeFront) ledgeFront = depth;
                 }
@@ -185,16 +185,16 @@ namespace SeamlessInteriors
             // Across: as wide as what the frost covers (or the glass) plus the margin, centered on it.
             float slideRight = Vector3.Dot(pane.Center - pane.BaseCenter, pane.Right);
             float coverLeft = glass.x, coverRight = glass.y;
-            if (a < s_OI.FrostRects.Count && s_OI.FrostRects[a].y - s_OI.FrostRects[a].x > 0.01f)
+            if (apertureIndex < s_OI.FrostRects.Count && s_OI.FrostRects[apertureIndex].y - s_OI.FrostRects[apertureIndex].x > 0.01f)
             {
-                coverLeft = s_OI.FrostRects[a].x - slideRight;
-                coverRight = s_OI.FrostRects[a].y - slideRight;
+                coverLeft = s_OI.FrostRects[apertureIndex].x - slideRight;
+                coverRight = s_OI.FrostRects[apertureIndex].y - slideRight;
             }
             float widthWanted = (coverRight - coverLeft) + 2f * (OUTSIDE_IN_DRIFT_PAST_GLASS + Mathf.Max(OutsideInDriftOverlap, 0f));
             float scaleAcross = widthWanted / (acrossHi - acrossLo);
             float acrossMiddleRoom = (acrossLo + acrossHi) * 0.5f, acrossMiddleShell = (coverLeft + coverRight) * 0.5f;
 
-            Vector2 interiorSize = s_OutsideInApertureInteriorSize[a];
+            Vector2 interiorSize = s_OutsideInApertureInteriorSize[apertureIndex];
             // By the pane AS MEASURED: the snow is fitted to the building's frame, which a picture set
             // taller by hand does not make any taller.
             float scaleUp = interiorSize.y > 0.01f ? (pane.BaseHeight > 0f ? pane.BaseHeight : pane.Height) / interiorSize.y : 1f;
@@ -229,35 +229,35 @@ namespace SeamlessInteriors
             var keep = new bool[room.Count];
             for (int index = 0; index < room.Count; index++)
             {
-                Vector3 p = room[index]; bool upper = p.y >= upperFrom;
+                Vector3 roomPoint = room[index]; bool upper = roomPoint.y >= upperFrom;
                 if (upper && !hasBarPart) continue;
                 keep[index] = true;
 
-                float across = acrossMiddleShell + (p.x - acrossMiddleRoom) * scaleAcross;
-                float outside = -p.z, up, depth;
+                float across = acrossMiddleShell + (roomPoint.x - acrossMiddleRoom) * scaleAcross;
+                float outside = -roomPoint.z, up, depth;
                 if (upper)
                 {
-                    up = shellBarTop + (p.y - roomBarTop) * scaleUp;
+                    up = shellBarTop + (roomPoint.y - roomBarTop) * scaleUp;
                     depth = barDepthRoom > 0.0005f ? barBackWanted + (outside - barBack) * ((barFrontWanted - barBackWanted) / barDepthRoom) : barFrontWanted;
                 }
                 else
                 {
-                    up = glass.z + sillRise + (p.y - sillLo) * scaleUp;
+                    up = glass.z + sillRise + (roomPoint.y - sillLo) * scaleUp;
                     depth = outside + sillSlide;
                 }
                 world[index] = pane.Center + pane.Right * across + pane.Up * up + pane.Outward * depth;
 
-                Vector3 n = roomNormals[index];
-                worldNormals[index] = (pane.Right * n.x + pane.Up * n.y - pane.Outward * n.z).normalized;
+                Vector3 roomNormal = roomNormals[index];
+                worldNormals[index] = (pane.Right * roomNormal.x + pane.Up * roomNormal.y - pane.Outward * roomNormal.z).normalized;
             }
 
             // Mirrored, so every triangle is wound the other way round. A triangle of a part that is
             // not built is dropped whole.
             var kept = new List<int>(triangles.Length);
-            for (int t = 0; t + 2 < triangles.Length; t += 3)
+            for (int triangleStart = 0; triangleStart + 2 < triangles.Length; triangleStart += 3)
             {
-                if (!keep[triangles[t]] || !keep[triangles[t + 1]] || !keep[triangles[t + 2]]) continue;
-                kept.Add(triangles[t]); kept.Add(triangles[t + 2]); kept.Add(triangles[t + 1]);
+                if (!keep[triangles[triangleStart]] || !keep[triangles[triangleStart + 1]] || !keep[triangles[triangleStart + 2]]) continue;
+                kept.Add(triangles[triangleStart]); kept.Add(triangles[triangleStart + 2]); kept.Add(triangles[triangleStart + 1]);
             }
             if (kept.Count == 0) return null;
 
@@ -269,7 +269,7 @@ namespace SeamlessInteriors
             mesh.triangles = kept.ToArray();
             mesh.RecalculateBounds();
 
-            var drift = new GameObject("SeamlessInteriors_LedgeDrift_" + a);
+            var drift = new GameObject("SeamlessInteriors_LedgeDrift_" + apertureIndex);
             drift.AddComponent<MeshFilter>().sharedMesh = mesh;
             var driftRenderer = drift.AddComponent<MeshRenderer>();
             driftRenderer.sharedMaterial = frameRenderer.sharedMaterials[snowSubmesh];

@@ -87,10 +87,10 @@ namespace SeamlessInteriors
         public Vector3 ToLocal(Vector3 world) { return WorldToLocal.MultiplyPoint3x4(world); }
         public Quaternion ToLocal(Quaternion world) { return InverseRotation * world; }
 
-        public bool ContainsLocal(Vector3 p, float margin)
+        public bool ContainsLocal(Vector3 point, float margin)
         {
-            return p.x >= BoundsMin.x - margin && p.y >= BoundsMin.y - margin && p.z >= BoundsMin.z - margin
-                && p.x <= BoundsMax.x + margin && p.y <= BoundsMax.y + margin && p.z <= BoundsMax.z + margin;
+            return point.x >= BoundsMin.x - margin && point.y >= BoundsMin.y - margin && point.z >= BoundsMin.z - margin
+                && point.x <= BoundsMax.x + margin && point.y <= BoundsMax.y + margin && point.z <= BoundsMax.z + margin;
         }
     }
 
@@ -141,13 +141,13 @@ namespace SeamlessInteriors
                     if (placeable == null || string.IsNullOrEmpty(placeable.m_Guid) || vanillaRoomFacts.Placeables.ContainsKey(placeable.m_Guid)) continue;
                     if (HasStableGuid(placeable) || IsSpawnedPlaceable(instance, placeable)) continue;
                     var data = placeable.Serialize();
-                    string s = data != null ? Utils.SerializeObject(data) : null;
-                    if (string.IsNullOrEmpty(s)) continue;
+                    string serialized = data != null ? Utils.SerializeObject(data) : null;
+                    if (string.IsNullOrEmpty(serialized)) continue;
                     vanillaRoomFacts.Placeables[placeable.m_Guid] = new VanillaRoomFacts.PlaceableFact
                     {
                         Guid = placeable.m_Guid,
-                        Name = ExtractString(s, "\"m_Name\":\"", "\""),
-                        Addressable = ExtractString(s, "\"m_Addressable\":\"", "\"")
+                        Name = ExtractString(serialized, "\"m_Name\":\"", "\""),
+                        Addressable = ExtractString(serialized, "\"m_Addressable\":\"", "\"")
                     };
                 }
 
@@ -391,18 +391,18 @@ namespace SeamlessInteriors
         // ─── Helpers ───
         private static void AddId(HashSet<string> set, ObjectGuid objectGuid)
         {
-            string g = SceneGuidOf(objectGuid);
-            if (g != null) set.Add(g);
+            string sceneGuid = SceneGuidOf(objectGuid);
+            if (sceneGuid != null) set.Add(sceneGuid);
         }
 
         // The scene's own id of an object: on a clone it often lives in PDID, and containers carry "_CLONE".
         private static string SceneGuidOf(ObjectGuid objectGuid)
         {
             if (objectGuid == null) return null;
-            string g = null;
-            try { g = !string.IsNullOrEmpty(ModGuid(objectGuid)) ? ModGuid(objectGuid) : objectGuid.PDID; } catch { }
-            if (!string.IsNullOrEmpty(g) && g.EndsWith("_CLONE")) g = g.Substring(0, g.Length - "_CLONE".Length);
-            return string.IsNullOrEmpty(g) ? null : g;
+            string sceneGuid = null;
+            try { sceneGuid = !string.IsNullOrEmpty(ModGuid(objectGuid)) ? ModGuid(objectGuid) : objectGuid.PDID; } catch { }
+            if (!string.IsNullOrEmpty(sceneGuid) && sceneGuid.EndsWith("_CLONE")) sceneGuid = sceneGuid.Substring(0, sceneGuid.Length - "_CLONE".Length);
+            return string.IsNullOrEmpty(sceneGuid) ? null : sceneGuid;
         }
 
         // GetComponentInParent skips inactive objects, and the clone is inactive in Run.
@@ -448,9 +448,9 @@ namespace SeamlessInteriors
                   .Append('|').Append(containerFact.PlaceableGuid ?? "").Append('|').Append(V(containerFact.RelativePosition)).Append('|').Append(Q(containerFact.RelativeRotation)).Append('\n');
             var guids = new List<string>(vanillaRoomFacts.Placeables.Keys);
             guids.Sort(System.StringComparer.Ordinal);
-            foreach (string g in guids)
+            foreach (string placeableGuid in guids)
             {
-                var placeableFact = vanillaRoomFacts.Placeables[g];
+                var placeableFact = vanillaRoomFacts.Placeables[placeableGuid];
                 builder.Append("P|").Append(placeableFact.Guid).Append('|').Append(placeableFact.Name ?? "").Append('|').Append(placeableFact.Addressable ?? "").Append('\n');
             }
             foreach (var fire in vanillaRoomFacts.Fires)
@@ -469,46 +469,46 @@ namespace SeamlessInteriors
             {
                 string line = rawLine.TrimEnd('\r');
                 if (line.Length < 2 || line[1] != '|') continue;
-                string[] a = line.Split('|');
+                string[] fields = line.Split('|');
                 try
                 {
                     switch (line[0])
                     {
                         case 'B':
-                            vanillaRoomFacts = new VanillaRoomFacts { Id = a[1], Scene = a[2], Region = a[3], Key = a[4] };
+                            vanillaRoomFacts = new VanillaRoomFacts { Id = fields[1], Scene = fields[2], Region = fields[3], Key = fields[4] };
                             result.Add(vanillaRoomFacts);
                             break;
                         case 'M':
                             {
-                                string[] n = a[1].Split(' ');
-                                var m = new Matrix4x4();
-                                for (int innerIndex = 0; innerIndex < 16; innerIndex++) m[innerIndex] = PF(n[innerIndex]);
-                                vanillaRoomFacts.WorldToLocal = m;
+                                string[] numbers = fields[1].Split(' ');
+                                var matrix = new Matrix4x4();
+                                for (int innerIndex = 0; innerIndex < 16; innerIndex++) matrix[innerIndex] = PF(numbers[innerIndex]);
+                                vanillaRoomFacts.WorldToLocal = matrix;
                                 vanillaRoomFacts.HasTransform = true;
                                 break;
                             }
-                        case 'Q': vanillaRoomFacts.InverseRotation = PQ(a[1]); break;
-                        case 'X': vanillaRoomFacts.BoundsMin = PV(a[1]); vanillaRoomFacts.BoundsMax = PV(a[2]); break;
-                        case 'I': vanillaRoomFacts.SceneIds.Add(a[1]); break;
+                        case 'Q': vanillaRoomFacts.InverseRotation = PQ(fields[1]); break;
+                        case 'X': vanillaRoomFacts.BoundsMin = PV(fields[1]); vanillaRoomFacts.BoundsMax = PV(fields[2]); break;
+                        case 'I': vanillaRoomFacts.SceneIds.Add(fields[1]); break;
                         case 'C':
                             vanillaRoomFacts.Containers.Add(new VanillaRoomFacts.ContainerFact
                             {
-                                Guid = a[1], Name = a[2], Position = PV(a[3]), Rotation = PQ(a[4]),
-                                PlaceableGuid = a[5].Length > 0 ? a[5] : null, RelativePosition = PV(a[6]), RelativeRotation = PQ(a[7])
+                                Guid = fields[1], Name = fields[2], Position = PV(fields[3]), Rotation = PQ(fields[4]),
+                                PlaceableGuid = fields[5].Length > 0 ? fields[5] : null, RelativePosition = PV(fields[6]), RelativeRotation = PQ(fields[7])
                             });
                             break;
-                        case 'P': vanillaRoomFacts.Placeables[a[1]] = new VanillaRoomFacts.PlaceableFact { Guid = a[1], Name = a[2], Addressable = a[3] }; break;
+                        case 'P': vanillaRoomFacts.Placeables[fields[1]] = new VanillaRoomFacts.PlaceableFact { Guid = fields[1], Name = fields[2], Addressable = fields[3] }; break;
                         case 'F':
-                            vanillaRoomFacts.Fires.Add(new VanillaRoomFacts.FireFact { Guid = a[1], StovePosition = PV(a[2]), FirePosition = PV(a[3]), FireRotation = PQ(a[4]) });
+                            vanillaRoomFacts.Fires.Add(new VanillaRoomFacts.FireFact { Guid = fields[1], StovePosition = PV(fields[2]), FirePosition = PV(fields[3]), FireRotation = PQ(fields[4]) });
                             break;
                         case 'D':
                             {
                                 var door = new VanillaRoomFacts.DoorFact
                                 {
-                                    Guid = a[1], Instanced = a[2] == "1",
-                                    VariantPdid = a[3].Length > 0 ? a[3] : null, VariantName = a[4].Length > 0 ? a[4] : null
+                                    Guid = fields[1], Instanced = fields[2] == "1",
+                                    VariantPdid = fields[3].Length > 0 ? fields[3] : null, VariantName = fields[4].Length > 0 ? fields[4] : null
                                 };
-                                if (a.Length > 5 && a[5].Length > 0) { door.Position = PV(a[5]); door.HasPosition = true; }
+                                if (fields.Length > 5 && fields[5].Length > 0) { door.Position = PV(fields[5]); door.HasPosition = true; }
                                 vanillaRoomFacts.Doors.Add(door);
                                 break;
                             }
@@ -519,21 +519,21 @@ namespace SeamlessInteriors
             return result;
         }
 
-        private static string Fl(float v) { return v.ToString("R", CultureInfo.InvariantCulture); }
-        private static string V(Vector3 v) { return Fl(v.x) + " " + Fl(v.y) + " " + Fl(v.z); }
-        private static string Q(Quaternion q) { return Fl(q.x) + " " + Fl(q.y) + " " + Fl(q.z) + " " + Fl(q.w); }
-        private static float PF(string s) { return float.Parse(s, NumberStyles.Float, CultureInfo.InvariantCulture); }
+        private static string Fl(float inputValue) { return inputValue.ToString("R", CultureInfo.InvariantCulture); }
+        private static string V(Vector3 vector) { return Fl(vector.x) + " " + Fl(vector.y) + " " + Fl(vector.z); }
+        private static string Q(Quaternion rotation) { return Fl(rotation.x) + " " + Fl(rotation.y) + " " + Fl(rotation.z) + " " + Fl(rotation.w); }
+        private static float PF(string text) { return float.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture); }
 
-        private static Vector3 PV(string s)
+        private static Vector3 PV(string text)
         {
-            string[] n = s.Split(' ');
-            return new Vector3(PF(n[0]), PF(n[1]), PF(n[2]));
+            string[] numbers = text.Split(' ');
+            return new Vector3(PF(numbers[0]), PF(numbers[1]), PF(numbers[2]));
         }
 
-        private static Quaternion PQ(string s)
+        private static Quaternion PQ(string text)
         {
-            string[] n = s.Split(' ');
-            return new Quaternion(PF(n[0]), PF(n[1]), PF(n[2]), PF(n[3]));
+            string[] numbers = text.Split(' ');
+            return new Quaternion(PF(numbers[0]), PF(numbers[1]), PF(numbers[2]), PF(numbers[3]));
         }
     }
 }

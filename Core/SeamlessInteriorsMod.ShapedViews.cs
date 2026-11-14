@@ -27,10 +27,10 @@ namespace SeamlessInteriors
         private static readonly List<Vector2> s_ShapedPolyB = new List<Vector2>();
 
         private static void WriteViewSurface(Mesh mesh, Vector3 firstPoint, Vector3 right, Vector3 up,
-                                             float u0, float u1, float v0, float v1, Vector3[] outline)
+                                             float minimumRight, float maximumRight, float minimumUp, float maximumUp, Vector3[] outline)
         {
-            Vector3 otherFirstPoint = firstPoint + right * u0 + up * v0, secondPoint = firstPoint + right * u1 + up * v0;
-            Vector3 thirdPoint = firstPoint + right * u0 + up * v1, fourthPoint = firstPoint + right * u1 + up * v1;
+            Vector3 otherFirstPoint = firstPoint + right * minimumRight + up * minimumUp, secondPoint = firstPoint + right * maximumRight + up * minimumUp;
+            Vector3 thirdPoint = firstPoint + right * minimumRight + up * maximumUp, fourthPoint = firstPoint + right * maximumRight + up * maximumUp;
             int id = mesh.GetInstanceID();
 
             if (outline == null || outline.Length < 3)
@@ -52,15 +52,15 @@ namespace SeamlessInteriors
             s_ShapedPoly.Clear();
             for (int index = 0; index < outline.Length; index++)
             {
-                Vector3 d = outline[index] - firstPoint;
-                s_ShapedPoly.Add(new Vector2(Vector3.Dot(d, right), Vector3.Dot(d, up)));
+                Vector3 offset = outline[index] - firstPoint;
+                s_ShapedPoly.Add(new Vector2(Vector3.Dot(offset, right), Vector3.Dot(offset, up)));
             }
-            ClipShaped(0, u0, true); ClipShaped(0, u1, false); ClipShaped(1, v0, true); ClipShaped(1, v1, false);
+            ClipShaped(0, minimumRight, true); ClipShaped(0, maximumRight, false); ClipShaped(1, minimumUp, true); ClipShaped(1, maximumUp, false);
 
             s_ShapedViewSurfaces.Add(id);
             mesh.Clear();
-            int n = s_ShapedPoly.Count;
-            if (n < 3 || u1 - u0 < 1e-5f || v1 - v0 < 1e-5f) { mesh.RecalculateBounds(); return; }
+            int pointCount = s_ShapedPoly.Count;
+            if (pointCount < 3 || maximumRight - minimumRight < 1e-5f || maximumUp - minimumUp < 1e-5f) { mesh.RecalculateBounds(); return; }
 
             // Clockwise across and up, as the four-cornered surface winds (bottom left, top left, top
             // right), so it faces the same way; a surface is drawn from its front only. The order is
@@ -68,18 +68,18 @@ namespace SeamlessInteriors
             // way from the viewer's, the room's with the viewer's, so assuming one order hid the
             // building's triangles from outside while the room's showed (2026-10-01).
             float signedArea = 0f;
-            for (int index = 0; index < n; index++) { Vector2 a = s_ShapedPoly[index], b = s_ShapedPoly[(index + 1) % n]; signedArea += a.x * b.y - b.x * a.y; }
+            for (int index = 0; index < pointCount; index++) { Vector2 currentPoint = s_ShapedPoly[index], nextPoint = s_ShapedPoly[(index + 1) % pointCount]; signedArea += currentPoint.x * nextPoint.y - nextPoint.x * currentPoint.y; }
             bool reverse = signedArea > 0f;      // counter-clockwise
-            var vertices = new Vector3[n];
-            var uvs = new Vector2[n];
-            for (int index = 0; index < n; index++)
+            var vertices = new Vector3[pointCount];
+            var uvs = new Vector2[pointCount];
+            for (int index = 0; index < pointCount; index++)
             {
-                Vector2 p = s_ShapedPoly[reverse ? n - 1 - index : index];
-                vertices[index] = firstPoint + right * p.x + up * p.y;
-                uvs[index] = new Vector2((p.x - u0) / (u1 - u0), (p.y - v0) / (v1 - v0));
+                Vector2 point = s_ShapedPoly[reverse ? pointCount - 1 - index : index];
+                vertices[index] = firstPoint + right * point.x + up * point.y;
+                uvs[index] = new Vector2((point.x - minimumRight) / (maximumRight - minimumRight), (point.y - minimumUp) / (maximumUp - minimumUp));
             }
-            var triangles = new int[(n - 2) * 3];
-            for (int index = 0; index < n - 2; index++) { triangles[index * 3] = 0; triangles[index * 3 + 1] = index + 1; triangles[index * 3 + 2] = index + 2; }
+            var triangles = new int[(pointCount - 2) * 3];
+            for (int index = 0; index < pointCount - 2; index++) { triangles[index * 3] = 0; triangles[index * 3 + 1] = index + 1; triangles[index * 3 + 2] = index + 2; }
             mesh.vertices = vertices;
             mesh.uv = uvs;
             mesh.triangles = triangles;
@@ -91,14 +91,14 @@ namespace SeamlessInteriors
         private static void ClipShaped(int axis, float value, bool keepAbove)
         {
             s_ShapedPolyB.Clear();
-            int n = s_ShapedPoly.Count;
-            for (int index = 0; index < n; index++)
+            int pointCount = s_ShapedPoly.Count;
+            for (int index = 0; index < pointCount; index++)
             {
-                Vector2 a = s_ShapedPoly[index], b = s_ShapedPoly[(index + 1) % n];
-                float da = (keepAbove ? 1f : -1f) * ((axis == 0 ? a.x : a.y) - value);
-                float db = (keepAbove ? 1f : -1f) * ((axis == 0 ? b.x : b.y) - value);
-                if (da >= 0f) s_ShapedPolyB.Add(a);
-                if ((da >= 0f) != (db >= 0f)) s_ShapedPolyB.Add(Vector2.Lerp(a, b, da / (da - db)));
+                Vector2 currentPoint = s_ShapedPoly[index], nextPoint = s_ShapedPoly[(index + 1) % pointCount];
+                float currentSide = (keepAbove ? 1f : -1f) * ((axis == 0 ? currentPoint.x : currentPoint.y) - value);
+                float nextSide = (keepAbove ? 1f : -1f) * ((axis == 0 ? nextPoint.x : nextPoint.y) - value);
+                if (currentSide >= 0f) s_ShapedPolyB.Add(currentPoint);
+                if ((currentSide >= 0f) != (nextSide >= 0f)) s_ShapedPolyB.Add(Vector2.Lerp(currentPoint, nextPoint, currentSide / (currentSide - nextSide)));
             }
             s_ShapedPoly.Clear();
             s_ShapedPoly.AddRange(s_ShapedPolyB);
@@ -107,17 +107,17 @@ namespace SeamlessInteriors
         // A sheet in the outline's shape, both windings, for the dark backing behind a view.
         private static void BuildOutlineSheet(Mesh mesh, Vector3[] outline, Vector3 center, Vector3 right, Vector3 up)
         {
-            int n = outline.Length;
-            var vertices = new Vector3[n];
-            var uvs = new Vector2[n];
-            for (int index = 0; index < n; index++)
+            int pointCount = outline.Length;
+            var vertices = new Vector3[pointCount];
+            var uvs = new Vector2[pointCount];
+            for (int index = 0; index < pointCount; index++)
             {
                 vertices[index] = outline[index];
-                Vector3 d = outline[index] - center;
-                uvs[index] = new Vector2(Vector3.Dot(d, right), Vector3.Dot(d, up));
+                Vector3 offset = outline[index] - center;
+                uvs[index] = new Vector2(Vector3.Dot(offset, right), Vector3.Dot(offset, up));
             }
             var triangles = new List<int>();
-            for (int index = 0; index < n - 2; index++)
+            for (int index = 0; index < pointCount - 2; index++)
             {
                 triangles.Add(0); triangles.Add(index + 1); triangles.Add(index + 2);
                 triangles.Add(0); triangles.Add(index + 2); triangles.Add(index + 1);

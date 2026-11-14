@@ -19,8 +19,8 @@ namespace SeamlessInteriors
             catch { }
 
             // Less than ~3 minutes of played time means this is a fresh game.
-            var tod = GameManager.GetTimeOfDayComponent();
-            if (tod != null && tod.GetHoursPlayedNotPaused() < 0.05f)
+            var timeOfDay = GameManager.GetTimeOfDayComponent();
+            if (timeOfDay != null && timeOfDay.GetHoursPlayedNotPaused() < 0.05f)
             {
                 SetLootGenerated(instance.Config, false);
 
@@ -232,9 +232,9 @@ namespace SeamlessInteriors
                 string key = ModGuid(guid);
                 if (string.IsNullOrEmpty(key) || !insideKeys.Contains(key)) continue;
 
-                int c;
-                counts.TryGetValue(key, out c);
-                counts[key] = c + 1;
+                int count;
+                counts.TryGetValue(key, out count);
+                counts[key] = count + 1;
             }
 
             // Count > 1 means the key exists outside the clone too: drop the clone's copy.
@@ -245,8 +245,8 @@ namespace SeamlessInteriors
                 string key = ModGuid(objectGuid);
                 if (string.IsNullOrEmpty(key)) continue;
 
-                int c;
-                if (!counts.TryGetValue(key, out c) || c <= 1) continue;
+                int count;
+                if (!counts.TryGetValue(key, out count) || count <= 1) continue;
                 if (objectGuid.GetComponent<Il2Cpp.GearItem>() == null) continue;
 
                 UnityEngine.Object.Destroy(objectGuid.gameObject);
@@ -446,10 +446,10 @@ namespace SeamlessInteriors
                     gameObject.SetActive(false);
                     candidates.Add(gameObject);
 
-                    int w = 1;
+                    int weight = 1;
                     if (rawWeights != null && index < rawWeights.Length && rawWeights[index] > 0)
-                        w = rawWeights[index];
-                    weights.Add(w);
+                        weight = rawWeights[index];
+                    weights.Add(weight);
                 }
 
                 if (candidates.Count == 0) return false;
@@ -645,34 +645,34 @@ namespace SeamlessInteriors
             return raw.Replace("(Clone)", "").Trim();
         }
 
-        private static long DedupCellKey(Vector3 p)
+        private static long DedupCellKey(Vector3 position)
         {
             return PackCell(
-                Mathf.FloorToInt(p.x / DEDUP_RADIUS),
-                Mathf.FloorToInt(p.y / DEDUP_RADIUS),
-                Mathf.FloorToInt(p.z / DEDUP_RADIUS));
+                Mathf.FloorToInt(position.x / DEDUP_RADIUS),
+                Mathf.FloorToInt(position.y / DEDUP_RADIUS),
+                Mathf.FloorToInt(position.z / DEDUP_RADIUS));
         }
 
         // 21 bits per axis: collision free up to +-52 km.
-        private static long PackCell(int x, int y, int z)
+        private static long PackCell(int cellX, int cellY, int cellZ)
         {
-            return ((long)(x & 0x1FFFFF) << 42) | ((long)(y & 0x1FFFFF) << 21) | (long)(z & 0x1FFFFF);
+            return ((long)(cellX & 0x1FFFFF) << 42) | ((long)(cellY & 0x1FFFFF) << 21) | (long)(cellZ & 0x1FFFFF);
         }
 
         // Checks the 3x3x3 cell neighbourhood, since a match can sit just across a cell border.
         private static bool HasDuplicateNear(Dictionary<long, List<DedupEntry>> grid,
                                              string name, Vector3 position, float sqrRadius)
         {
-            int bx = Mathf.FloorToInt(position.x / DEDUP_RADIUS);
-            int by = Mathf.FloorToInt(position.y / DEDUP_RADIUS);
-            int bz = Mathf.FloorToInt(position.z / DEDUP_RADIUS);
+            int cellX = Mathf.FloorToInt(position.x / DEDUP_RADIUS);
+            int cellY = Mathf.FloorToInt(position.y / DEDUP_RADIUS);
+            int cellZ = Mathf.FloorToInt(position.z / DEDUP_RADIUS);
 
-            for (int dx = -1; dx <= 1; dx++)
-                for (int dy = -1; dy <= 1; dy++)
-                    for (int dz = -1; dz <= 1; dz++)
+            for (int offsetX = -1; offsetX <= 1; offsetX++)
+                for (int offsetY = -1; offsetY <= 1; offsetY++)
+                    for (int offsetZ = -1; offsetZ <= 1; offsetZ++)
                     {
                         List<DedupEntry> bucket;
-                        if (!grid.TryGetValue(PackCell(bx + dx, by + dy, bz + dz), out bucket)) continue;
+                        if (!grid.TryGetValue(PackCell(cellX + offsetX, cellY + offsetY, cellZ + offsetZ), out bucket)) continue;
 
                         for (int deepestIndex = 0; deepestIndex < bucket.Count; deepestIndex++)
                         {

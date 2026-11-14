@@ -94,9 +94,9 @@ namespace SeamlessInteriors
                     BorrowSceneFacts(facts);
                     if (facts == null || !facts.HasTransform || string.IsNullOrEmpty(facts.Key))
                     {
-                        int n;
-                        missing.TryGetValue(config.ExteriorSceneName, out n);
-                        missing[config.ExteriorSceneName] = n + 1;
+                        int missingCount;
+                        missing.TryGetValue(config.ExteriorSceneName, out missingCount);
+                        missing[config.ExteriorSceneName] = missingCount + 1;
                         ModLogger.Warning($"[UNINSTALL] {id}: no index for this building, skipped.");
                         continue;
                     }
@@ -400,7 +400,7 @@ namespace SeamlessInteriors
         private static string BuildSpawnedInOldSavesList(VanillaRoomFacts facts)
         {
             var items = new List<string>(facts.SceneIds.Count);
-            foreach (var g in facts.SceneIds) items.Add(JsonString(g));
+            foreach (var sceneId in facts.SceneIds) items.Add(JsonString(sceneId));
             return "[" + string.Join(",", items) + "]";
         }
 
@@ -449,9 +449,9 @@ namespace SeamlessInteriors
                 foreach (var gearSaveEntry in ParseGearFile(SaveStore.Read(entryName)))
                 {
                     if (gearSaveEntry == null || string.IsNullOrEmpty(gearSaveEntry.name) || string.IsNullOrEmpty(gearSaveEntry.serialized)) continue;
-                    string s = SetTopVector(gearSaveEntry.serialized, "m_Position", Vec(gearSaveEntry.position));
-                    s = SetTopVector(s, "m_Rotation", Quat(gearSaveEntry.rotation));
-                    items.Add($"{{\"m_PrefabName\":\"{EscapeJson(CleanGearPrefabName(gearSaveEntry.name))}\",\"m_SearializedGear\":\"{EscapeJson(s)}\"}}");
+                    string serializedGear = SetTopVector(gearSaveEntry.serialized, "m_Position", Vec(gearSaveEntry.position));
+                    serializedGear = SetTopVector(serializedGear, "m_Rotation", Quat(gearSaveEntry.rotation));
+                    items.Add($"{{\"m_PrefabName\":\"{EscapeJson(CleanGearPrefabName(gearSaveEntry.name))}\",\"m_SearializedGear\":\"{EscapeJson(serializedGear)}\"}}");
                 }
             }
             count = items.Count;
@@ -543,10 +543,10 @@ namespace SeamlessInteriors
                 placed++;
 
                 // Curing box / photo state, keyed by the id the game recreates the object with.
-                string cs = ReadEscapedField(spawnRecord.Element, "\"cs\":\"");
-                if (!string.IsNullOrEmpty(cs)) curingStates.Add(SetTopString(cs, "m_GUID", spawnRecord.Guid));
-                string fp = ReadEscapedField(spawnRecord.Element, "\"fp\":\"");
-                if (!string.IsNullOrEmpty(fp)) photoStates.Add(SetTopString(fp, "m_GUID", spawnRecord.Guid));
+                string curingState = ReadEscapedField(spawnRecord.Element, "\"cs\":\"");
+                if (!string.IsNullOrEmpty(curingState)) curingStates.Add(SetTopString(curingState, "m_GUID", spawnRecord.Guid));
+                string photoState = ReadEscapedField(spawnRecord.Element, "\"fp\":\"");
+                if (!string.IsNullOrEmpty(photoState)) photoStates.Add(SetTopString(photoState, "m_GUID", spawnRecord.Guid));
             }
 
             // 2. The scene's furniture with the transform the mod keeps for it; without a record it was taken.
@@ -580,10 +580,10 @@ namespace SeamlessInteriors
         private static int BuildExportStates(string entryName, VanillaRoomFacts facts,
                                              out string breakDowns, out string harvestables, out string openClosers, out string brokenDecor)
         {
-            var bd = new List<string>();
-            var hv = new List<string>();
-            var oc = new List<string>();
-            var br = new List<string>();
+            var breakDownEntries = new List<string>();
+            var harvestableEntries = new List<string>();
+            var openCloserEntries = new List<string>();
+            var brokenDecorations = new List<string>();
 
             if (SaveStore.Exists(entryName))
             {
@@ -591,36 +591,36 @@ namespace SeamlessInteriors
                 {
                     int bar = pair.Key.IndexOf('|');
                     string tag = bar > 0 ? pair.Key.Substring(0, bar) : pair.Key;
-                    string d = pair.Value;
-                    if (string.IsNullOrEmpty(d)) continue;
+                    string data = pair.Value;
+                    if (string.IsNullOrEmpty(data)) continue;
 
                     // The mod's records were taken from the parked clone, in world space.
                     Vector3 world;
-                    if (TryReadTopVector(d, "m_Position", out world))
-                        d = SetTopVector(d, "m_Position", Vec(facts.ToLocal(world)));
+                    if (TryReadTopVector(data, "m_Position", out world))
+                        data = SetTopVector(data, "m_Position", Vec(facts.ToLocal(world)));
 
                     switch (tag)
                     {
-                        case TAG_BREAKDOWN: bd.Add(JsonString(d)); break;
-                        case TAG_HARVESTABLE: hv.Add(JsonString(d)); break;
-                        case TAG_OPENCLOSE: oc.Add(JsonString(d)); break;
+                        case TAG_BREAKDOWN: breakDownEntries.Add(JsonString(data)); break;
+                        case TAG_HARVESTABLE: harvestableEntries.Add(JsonString(data)); break;
+                        case TAG_OPENCLOSE: openCloserEntries.Add(JsonString(data)); break;
                         case TAG_BROKENDECO:
                             {
-                                string guid = ExtractGuidFromSerialized(d);
+                                string guid = ExtractGuidFromSerialized(data);
                                 if (string.IsNullOrEmpty(guid)) break;
-                                string state = d.Contains("\"Repaired\"") ? "Repaired" : "Broken";
-                                br.Add($"{{\"m_State\":\"{state}\",\"m_ItemId\":\"{EscapeJson(guid)}\"}}");
+                                string state = data.Contains("\"Repaired\"") ? "Repaired" : "Broken";
+                                brokenDecorations.Add($"{{\"m_State\":\"{state}\",\"m_ItemId\":\"{EscapeJson(guid)}\"}}");
                                 break;
                             }
                     }
                 }
             }
 
-            breakDowns = "{\"strings\":[" + string.Join(",", bd) + "]}";
-            harvestables = hv.Count > 0 ? "{\"strings\":[" + string.Join(",", hv) + "]}" : null;
-            openClosers = oc.Count > 0 ? "{\"strings\":[" + string.Join(",", oc) + "]}" : null;
-            brokenDecor = "{\"m_DataList\":[" + string.Join(",", br) + "]}";
-            return bd.Count + hv.Count + oc.Count + br.Count;
+            breakDowns = "{\"strings\":[" + string.Join(",", breakDownEntries) + "]}";
+            harvestables = harvestableEntries.Count > 0 ? "{\"strings\":[" + string.Join(",", harvestableEntries) + "]}" : null;
+            openClosers = openCloserEntries.Count > 0 ? "{\"strings\":[" + string.Join(",", openCloserEntries) + "]}" : null;
+            brokenDecor = "{\"m_DataList\":[" + string.Join(",", brokenDecorations) + "]}";
+            return breakDownEntries.Count + harvestableEntries.Count + openCloserEntries.Count + brokenDecorations.Count;
         }
 
         // What the region's own entry in the save says: its RandomSpawnObject choices (town layouts) and its
@@ -672,11 +672,11 @@ namespace SeamlessInteriors
             bool inString = false;
             for (int index = start; index < json.Length; index++)
             {
-                char c = json[index];
-                if (inString) { if (c == '\\') index++; else if (c == '"') inString = false; continue; }
-                if (c == '"') inString = true;
-                else if (c == '[') depth++;
-                else if (c == ']' && --depth == 0) return json.Substring(start, index - start + 1);
+                char character = json[index];
+                if (inString) { if (character == '\\') index++; else if (character == '"') inString = false; continue; }
+                if (character == '"') inString = true;
+                else if (character == '[') depth++;
+                else if (character == ']' && --depth == 0) return json.Substring(start, index - start + 1);
             }
             return "[]";
         }
@@ -713,11 +713,11 @@ namespace SeamlessInteriors
             var items = new List<string>();
             foreach (var fire in facts.Fires)
             {
-                string s;
-                if (!regionFires.TryGetValue(fire.Guid, out s)) continue;
-                s = SetTopVector(s, "m_Position", Vec(fire.FirePosition));
-                s = SetTopVector(s, "m_Rotation", Quat(fire.FireRotation));
-                items.Add("{\"m_Position\":" + Vec(fire.StovePosition) + ",\"m_InWoodStove\":true,\"m_SearializedFire\":" + JsonString(s) +
+                string serializedFire;
+                if (!regionFires.TryGetValue(fire.Guid, out serializedFire)) continue;
+                serializedFire = SetTopVector(serializedFire, "m_Position", Vec(fire.FirePosition));
+                serializedFire = SetTopVector(serializedFire, "m_Rotation", Quat(fire.FireRotation));
+                items.Add("{\"m_Position\":" + Vec(fire.StovePosition) + ",\"m_InWoodStove\":true,\"m_SearializedFire\":" + JsonString(serializedFire) +
                           ",\"m_Guid\":" + JsonString(fire.Guid) + "}");
             }
             count = items.Count;
@@ -735,19 +735,19 @@ namespace SeamlessInteriors
             return "\"" + EscapeJson(value ?? "") + "\"";
         }
 
-        private static string F(float v)
+        private static string F(float inputValue)
         {
-            return v.ToString("R", CultureInfo.InvariantCulture);
+            return inputValue.ToString("R", CultureInfo.InvariantCulture);
         }
 
-        private static string Vec(Vector3 v)
+        private static string Vec(Vector3 vector)
         {
-            return "[" + F(v.x) + "," + F(v.y) + "," + F(v.z) + "]";
+            return "[" + F(vector.x) + "," + F(vector.y) + "," + F(vector.z) + "]";
         }
 
-        private static string Quat(Quaternion q)
+        private static string Quat(Quaternion rotation)
         {
-            return "[" + F(q.x) + "," + F(q.y) + "," + F(q.z) + "," + F(q.w) + "]";
+            return "[" + F(rotation.x) + "," + F(rotation.y) + "," + F(rotation.z) + "," + F(rotation.w) + "]";
         }
 
         // Index of `"field":` at the object's own level. Nested payloads are escaped
@@ -785,18 +785,18 @@ namespace SeamlessInteriors
             return result;
         }
 
-        private static bool TryReadTopVector(string json, string field, out Vector3 v)
+        private static bool TryReadTopVector(string json, string field, out Vector3 vector)
         {
-            var n = ReadTopNumbers(json, field);
-            v = n != null && n.Length == 3 ? new Vector3(n[0], n[1], n[2]) : Vector3.zero;
-            return n != null && n.Length == 3;
+            var numbers = ReadTopNumbers(json, field);
+            vector = numbers != null && numbers.Length == 3 ? new Vector3(numbers[0], numbers[1], numbers[2]) : Vector3.zero;
+            return numbers != null && numbers.Length == 3;
         }
 
-        private static bool TryReadTopQuat(string json, string field, out Quaternion q)
+        private static bool TryReadTopQuat(string json, string field, out Quaternion rotation)
         {
-            var n = ReadTopNumbers(json, field);
-            q = n != null && n.Length == 4 ? new Quaternion(n[0], n[1], n[2], n[3]) : Quaternion.identity;
-            return n != null && n.Length == 4;
+            var numbers = ReadTopNumbers(json, field);
+            rotation = numbers != null && numbers.Length == 4 ? new Quaternion(numbers[0], numbers[1], numbers[2], numbers[3]) : Quaternion.identity;
+            return numbers != null && numbers.Length == 4;
         }
 
         // Sets a top-level string field, adding it when missing.
@@ -810,8 +810,8 @@ namespace SeamlessInteriors
             }
             int brace = json.IndexOf('{');
             if (brace < 0) return json;
-            string sep = json.Substring(brace + 1).TrimStart().StartsWith("}") ? "" : ",";
-            return json.Substring(0, brace + 1) + "\"" + field + "\":" + JsonString(value) + sep + json.Substring(brace + 1);
+            string separator = json.Substring(brace + 1).TrimStart().StartsWith("}") ? "" : ",";
+            return json.Substring(0, brace + 1) + "\"" + field + "\":" + JsonString(value) + separator + json.Substring(brace + 1);
         }
     }
 }

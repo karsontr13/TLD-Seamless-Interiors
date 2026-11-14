@@ -174,10 +174,10 @@ namespace SeamlessInteriors
                 var builder = new StringBuilder();
                 for (int index = (int)Section.PortalHydrate; index < (int)Section.Count; index++)
                 {
-                    long d = s_Ticks[index] - before[index];
-                    if (d <= 0) continue;
+                    long ticks = s_Ticks[index] - before[index];
+                    if (ticks <= 0) continue;
                     builder.Append(' ').Append(s_SectionNames[index]).Append('=')
-                      .Append((d * 1000.0 / Stopwatch.Frequency).ToString("F1", CultureInfo.InvariantCulture));
+                      .Append((ticks * 1000.0 / Stopwatch.Frequency).ToString("F1", CultureInfo.InvariantCulture));
                 }
                 ModLogger.Info(string.Format(CultureInfo.InvariantCulture, "[PERF-DOOR] {0:F1} ms |{1}", total, builder));
             }
@@ -324,9 +324,9 @@ namespace SeamlessInteriors
 
                 float fps = s_Frames / s_FrameSeconds;
                 string place = PlayerInteriorId ?? "outside";
-                int gc0 = GC.CollectionCount(0) - s_Gc0;
-                int gc1 = GC.CollectionCount(1) - s_Gc1;
-                int gc2 = GC.CollectionCount(2) - s_Gc2;
+                int generationZeroCollections = GC.CollectionCount(0) - s_Gc0;
+                int generationOneCollections = GC.CollectionCount(1) - s_Gc1;
+                int generationTwoCollections = GC.CollectionCount(2) - s_Gc2;
 
                 // The collider debt: what the repair pass actually has to walk.
                 int debt = s_CollidersWeDisabled.Count;
@@ -336,7 +336,7 @@ namespace SeamlessInteriors
                 long heapMb = GC.GetTotalMemory(false) / 1048576;
 
                 ModLogger.Info(FormattableString.Invariant(
-                    $"[PERF] {place} | fps {fps:F1} (en kotu kare {s_WorstFrame * 1000f:F1} ms) | SI {totalMs:F3} ms/kare:{sections} | cagri/kare:{hits} | collider-borc {debt} | gc {gc0}/{gc1}/{gc2}"));
+                    $"[PERF] {place} | fps {fps:F1} (en kotu kare {s_WorstFrame * 1000f:F1} ms) | SI {totalMs:F3} ms/kare:{sections} | cagri/kare:{hits} | collider-borc {debt} | gc {generationZeroCollections}/{generationOneCollections}/{generationTwoCollections}"));
 
                 ModLogger.Info(FormattableString.Invariant(
                     $"[PERF-MEMORY] {selfKb + otherKb:F0} KB allocated per frame: SI {selfKb:F0} KB, others {otherKb:F0} KB | heap {heapMb} MB"));

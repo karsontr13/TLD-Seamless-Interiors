@@ -31,20 +31,20 @@ namespace SeamlessInteriors
 
             var position = probes.positions;
             var baked = probes.bakedProbes;
-            int n = Mathf.Min(position.Length, baked.Length);
-            if (n == 0) return;
+            int probeCount = Mathf.Min(position.Length, baked.Length);
+            if (probeCount == 0) return;
 
-            var set = new ProbeSet { Positions = new Vector3[n], Coeffs = new float[n * 27] };
-            for (int index = 0; index < n; index++)
+            var set = new ProbeSet { Positions = new Vector3[probeCount], Coeffs = new float[probeCount * 27] };
+            for (int index = 0; index < probeCount; index++)
             {
                 set.Positions[index] = position[index];
                 SphericalHarmonicsL2 sphericalHarmonics = baked[index];
-                for (int c = 0; c < 3; c++)
+                for (int channel = 0; channel < 3; channel++)
                     for (int deepIndex = 0; deepIndex < 9; deepIndex++)
-                        set.Coeffs[index * 27 + c * 9 + deepIndex] = sphericalHarmonics[c, deepIndex];
+                        set.Coeffs[index * 27 + channel * 9 + deepIndex] = sphericalHarmonics[channel, deepIndex];
             }
             s_InteriorProbes[sceneName] = set;
-            ModLogger.Info($"[INTERIOR-PROBES] {sceneName}: {n} probes read.");
+            ModLogger.Info($"[INTERIOR-PROBES] {sceneName}: {probeCount} probes read.");
         }
 
         // Does this room light its own objects from its baked probes (TickInteriorProbes)? Then the ambient
@@ -55,18 +55,18 @@ namespace SeamlessInteriors
         }
 
         // Inverse-distance blend of the 4 nearest probes, plain managed math.
-        private static void SampleProbes(ProbeSet set, Vector3 q, float[] outCoeffs)
+        private static void SampleProbes(ProbeSet set, Vector3 samplePoint, float[] outCoeffs)
         {
             int[] best = { -1, -1, -1, -1 };
-            float[] bd = { float.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue };
+            float[] bestDistances = { float.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue };
             var position = set.Positions;
             for (int index = 0; index < position.Length; index++)
             {
-                float d = (position[index] - q).sqrMagnitude;
-                if (d >= bd[3]) continue;
+                float squaredDistance = (position[index] - samplePoint).sqrMagnitude;
+                if (squaredDistance >= bestDistances[3]) continue;
                 int deepIndex = 3;
-                while (deepIndex > 0 && d < bd[deepIndex - 1]) { bd[deepIndex] = bd[deepIndex - 1]; best[deepIndex] = best[deepIndex - 1]; deepIndex--; }
-                bd[deepIndex] = d; best[deepIndex] = index;
+                while (deepIndex > 0 && squaredDistance < bestDistances[deepIndex - 1]) { bestDistances[deepIndex] = bestDistances[deepIndex - 1]; best[deepIndex] = best[deepIndex - 1]; deepIndex--; }
+                bestDistances[deepIndex] = squaredDistance; best[deepIndex] = index;
             }
 
             System.Array.Clear(outCoeffs, 0, 27);
@@ -74,10 +74,10 @@ namespace SeamlessInteriors
             for (int deepIndex = 0; deepIndex < 4; deepIndex++)
             {
                 if (best[deepIndex] < 0) continue;
-                float w = 1f / (Mathf.Sqrt(bd[deepIndex]) + 0.05f);
-                wsum += w;
-                int o = best[deepIndex] * 27;
-                for (int innerIndex = 0; innerIndex < 27; innerIndex++) outCoeffs[innerIndex] += set.Coeffs[o + innerIndex] * w;
+                float weight = 1f / (Mathf.Sqrt(bestDistances[deepIndex]) + 0.05f);
+                wsum += weight;
+                int offset = best[deepIndex] * 27;
+                for (int innerIndex = 0; innerIndex < 27; innerIndex++) outCoeffs[innerIndex] += set.Coeffs[offset + innerIndex] * weight;
             }
             if (wsum > 0f) for (int innerIndex = 0; innerIndex < 27; innerIndex++) outCoeffs[innerIndex] /= wsum;
         }
@@ -92,18 +92,18 @@ namespace SeamlessInteriors
         private static readonly int s_ProbesOcclusion = Shader.PropertyToID("unity_ProbesOcclusion");
 
         // The shader-side layout Unity itself writes for a probe (vectors, no struct arrays).
-        private static void WriteShVectors(MaterialPropertyBlock mpb, float[] s)
+        private static void WriteShVectors(MaterialPropertyBlock propertyBlock, float[] coefficients)
         {
-            int[] a = { s_SHAr, s_SHAg, s_SHAb };
-            int[] b = { s_SHBr, s_SHBg, s_SHBb };
-            for (int c = 0; c < 3; c++)
+            int[] bandAPropertyIds = { s_SHAr, s_SHAg, s_SHAb };
+            int[] bandBPropertyIds = { s_SHBr, s_SHBg, s_SHBb };
+            for (int channel = 0; channel < 3; channel++)
             {
-                int o = c * 9;
-                mpb.SetVector(a[c], new Vector4(s[o + 3], s[o + 1], s[o + 2], s[o + 0] - s[o + 6]));
-                mpb.SetVector(b[c], new Vector4(s[o + 4], s[o + 5], s[o + 6] * 3f, s[o + 7]));
+                int offset = channel * 9;
+                propertyBlock.SetVector(bandAPropertyIds[channel], new Vector4(coefficients[offset + 3], coefficients[offset + 1], coefficients[offset + 2], coefficients[offset + 0] - coefficients[offset + 6]));
+                propertyBlock.SetVector(bandBPropertyIds[channel], new Vector4(coefficients[offset + 4], coefficients[offset + 5], coefficients[offset + 6] * 3f, coefficients[offset + 7]));
             }
-            mpb.SetVector(s_SHC, new Vector4(s[8], s[17], s[26], 1f));
-            mpb.SetVector(s_ProbesOcclusion, Vector4.one);
+            propertyBlock.SetVector(s_SHC, new Vector4(coefficients[8], coefficients[17], coefficients[26], 1f));
+            propertyBlock.SetVector(s_ProbesOcclusion, Vector4.one);
         }
 
         private const int PROBE_RENDERERS_PER_FRAME = 40;
@@ -135,12 +135,12 @@ namespace SeamlessInteriors
             if (s_ProbeQueue == null || s_ProbeCursor >= s_ProbeQueue.Length) return;
             if (s_ProbeMpb == null) s_ProbeMpb = new MaterialPropertyBlock();
 
-            Transform transform = instance.MasterInterior.transform;
+            Transform masterTransform = instance.MasterInterior.transform;
             int end = System.Math.Min(s_ProbeQueue.Length, s_ProbeCursor + PROBE_RENDERERS_PER_FRAME);
             for (; s_ProbeCursor < end; s_ProbeCursor++)
             {
                 Renderer renderer = s_ProbeQueue[s_ProbeCursor];
-                try { ApplyInteriorProbe(instance, set, transform, renderer); }
+                try { ApplyInteriorProbe(instance, set, masterTransform, renderer); }
                 catch (System.Exception exception)
                 {
                     ModLogger.Warning($"[INTERIOR-PROBES] {instance.Config.ResolvedInstanceId}: {exception.Message}");
@@ -150,7 +150,7 @@ namespace SeamlessInteriors
             }
         }
 
-        private static void ApplyInteriorProbe(SeamlessInteriorInstance instance, ProbeSet set, Transform transform, Renderer renderer)
+        private static void ApplyInteriorProbe(SeamlessInteriorInstance instance, ProbeSet set, Transform masterTransform, Renderer renderer)
         {
             // Runs on 40 renderers a frame, every frame, so no Unity "== null" and no Unity vector math: each
             // leaves garbage in the game (NoGarbageMath.cs). TryCast answers a C# null when the cast fails.
@@ -158,7 +158,7 @@ namespace SeamlessInteriors
             if ((object)renderer.TryCast<MeshRenderer>() == null && (object)renderer.TryCast<SkinnedMeshRenderer>() == null) return;
 
             int id = renderer.GetInstanceID();
-            Vector3 local = transform.InverseTransformPoint(renderer.bounds.m_Center);
+            Vector3 local = masterTransform.InverseTransformPoint(renderer.bounds.m_Center);
 
             ProbedRenderer done;
             if (instance.ProbedRenderers.TryGetValue(id, out done))
