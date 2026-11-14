@@ -6,45 +6,9 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── TIME INSIDE A CLOSED CLONE ───
-        //
-        // PROBLEM: leaving a building closes the clone with MasterInterior.SetActive(false).
-        // Unity then stops calling Update on everything underneath it, and the two things in
-        // a building that measure time in Update stop with it:
-        //   * CookingPotItem - m_CookingElapsedHours (cooking, melting snow, boiling water)
-        //   * Fire           - m_ElapsedOnTODSeconds (how much of the fire's life is spent)
-        //   * KeroseneLampItem, TorchItem, FlareItem - the fuel and burn time of a light left lit
-        //
-        // So a pot left boiling in the camp office made no progress at all while the player
-        // was outside: come back half an hour later and the timer sits exactly where it was.
-        //
-        // The vanilla game never hits this because leaving a building UNLOADS the interior
-        // scene: the pot and the fire are serialised together with the hours played at that
-        // moment (CookingPotItemSaveDataProxy.m_HoursPlayedWhenSerialized,
-        // FireSaveDataProxy.m_HoursPlayed) and Deserialize catches the missing hours up when
-        // the scene comes back. This mod deliberately skips that scene transition, so the
-        // catch-up has to happen here instead.
-        //
-        // WHAT THIS DOES: on every frame in which a clone is closed, the time the game would
-        // have given those components is added to their accumulators by hand. The amount
-        // comes from TimeOfDay.GetTODSeconds(Time.deltaTime) - the same conversion the
-        // components' own Update uses - so accelerated time (sleeping, or passing time in a
-        // snow shelter while a stove burns indoors) is followed automatically.
-        //
-        // Derived values are deliberately NOT computed here: m_PercentCooked, the cooking
-        // state and whether the fire goes out are all recomputed by the components
-        // themselves from these accumulators on the first Update after the clone opens
-        // again. This code only has to make sure the accumulators are not missing any hours.
-        //
-        // WHY IT CANNOT DOUBLE COUNT: the work is done ONLY while the clone is inactive,
-        // which is exactly when Unity is not calling the components' own Update. The brief
-        // activate / work / deactivate cycles the save and hydration code performs are seen
-        // here as "open" and skipped, so those frames are counted once, by the game.
+        // Time inside a closed clone: Unity stops Update under an inactive clone, so cooking, fire and lamp timers are advanced here by hand.
 
-        // Rebuilding the component lists is cheap but not free, so a closed clone is
-        // re-scanned only this often. Nothing new can appear inside a closed clone while the
-        // player is outside; this interval is a safety net for the save/load paths that do
-        // put objects into a closed clone (DelayedFireRestore).
+        // A closed clone's component lists are rebuilt at most this often, as a safety net for save/load paths that put objects into it.
         private const float CLOSED_INTERIOR_RESCAN_INTERVAL = 60f;
 
         public static void TickClosedInteriorTime()
@@ -70,10 +34,7 @@ namespace SeamlessInteriors
                 GameObject master = instance.MasterInterior;
                 if (master == null) continue;
 
-                // A clone parked for another region is left to the game's own catch-up for its
-                // timers: changing region writes a save and reloads it, and FireManager.Deserialize
-                // then advances these same fires from the save's timestamp. Ticking them here as
-                // well would count those hours twice. Only the heat keeps running (see below).
+                // A clone parked for another region is left to the game's catch-up for its timers; only the heat keeps running here.
                 if (instance.InteriorPersisted)
                 {
                     try { AdvanceParkedInteriorHeat(instance, timeOfDaySeconds); }
@@ -101,10 +62,7 @@ namespace SeamlessInteriors
                                    || Time.time >= instance.ClosedTimeNextRescan;
                 instance.ClosedTimeWasOpen = false;
 
-                // This runs every frame and calls into IL2CPP on components whose
-                // GameObject is switched off. Without the guard a single unexpected throw
-                // would come out of OnUpdate and take the terrain holes and the lighting
-                // guard down with it, every frame, for the rest of the session.
+                // Runs every frame and calls into IL2CPP on switched-off objects; the guard keeps one throw from taking down the rest of OnUpdate.
                 try
                 {
                     // Just closed (the player walked out), or first sight of an already
@@ -115,9 +73,7 @@ namespace SeamlessInteriors
                 }
                 catch (System.Exception exception)
                 {
-                    // Drop the lists - whatever is in them is what threw - and hold off
-                    // until the next scheduled rescan instead of retrying (and logging)
-                    // every single frame.
+                    // Drop the lists (they caused the throw) and wait for the next scheduled rescan instead of retrying every frame.
                     instance.ClosedFires.Clear();
                     instance.ClosedCookingPots.Clear();
                     instance.ClosedLamps.Clear();
@@ -132,13 +88,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // ─── HEAT WHILE PARKED FOR ANOTHER REGION ───
-        //
-        // In the vanilla game a fire left burning in an interior keeps warming that interior
-        // after its scene is gone: a temperature mod takes the fire's remaining life with it when
-        // the scene unloads and heats from that. Here nothing unloads, so the same thing is done
-        // by keeping the heat source running - for exactly as long as the fire had life left.
-        // The fire's own timers stay untouched; the game advances them when the region returns.
+        // Heat while parked for another region: keeps the heat source running for exactly as long as the fire had life left; the fire's own timers are untouched.
         private static void AdvanceParkedInteriorHeat(SeamlessInteriorInstance instance, float timeOfDaySeconds)
         {
             if (!instance.ParkedHeatCacheBuilt) BuildParkedInteriorHeat(instance);
@@ -217,9 +167,7 @@ namespace SeamlessInteriors
             GameObject master = instance.MasterInterior;
             if (master == null) return;
 
-            // Only what is UNDER MasterInterior matters: that is exactly the set Unity stops
-            // updating when the clone closes. A fire or a pot that was never adopted into
-            // the clone stays active in the world and keeps ticking on its own.
+            // Only what is under MasterInterior matters, since that is what Unity stops updating when the clone closes.
             var fires = InteriorScan.Components<Il2Cpp.Fire>(master);
             foreach (var fire in fires)
                 if (fire != null) instance.ClosedFires.Add(fire);
@@ -268,10 +216,7 @@ namespace SeamlessInteriors
                     continue;
                 }
 
-                // Mirrors what Fire.Update accumulates. The weather adjustment
-                // (Fire.GetWeatherAdjustedElapsedDuration) is deliberately skipped: it
-                // reacts to cold and wind, and a fire inside a building is sheltered from
-                // both, so the unmodified duration is the right answer here.
+                // Mirrors what Fire.Update accumulates; the weather adjustment is skipped because a fire inside a building is sheltered.
                 fire.m_ElapsedOnTODSeconds += timeOfDaySeconds;
                 fire.m_ElapsedOnTODSecondsUnmodified += timeOfDaySeconds;
                 fire.m_BurningTimeTODHours += timeOfDayHours;
@@ -295,20 +240,14 @@ namespace SeamlessInteriors
                 {
                     pot.m_CookingElapsedHours += timeOfDayHours;
 
-                    // The two countdowns the interface reads are normally derived from
-                    // m_CookingElapsedHours on the next Update, which makes these two lines
-                    // a no-op. They are written anyway so the numbers are already right on
-                    // the frame the clone re-opens, before that Update has run.
+                    // The two countdowns the interface reads are normally derived on the next Update; they are also written here so they are right on the frame the clone re-opens.
                     float minutes = timeOfDayHours * 60f;
                     pot.m_MinutesUntilCooked = Mathf.Max(0f, pot.m_MinutesUntilCooked - minutes);
                     pot.m_MinutesUntilRuined = Mathf.Max(0f, pot.m_MinutesUntilRuined - minutes);
                 }
                 else
                 {
-                    // Fire out: the game gives interrupted cooking a grace period before it
-                    // is cancelled (CookingPotItem.CheckForFireBurntOut). Letting that run
-                    // too is what keeps "the fire died while I was away" from turning into
-                    // free, indefinitely paused cooking.
+                    // With the fire out, the cooking grace period keeps counting too, so a dead fire does not turn into free paused cooking.
                     pot.m_GracePeriodElapsedHours += timeOfDayHours;
                 }
             }
@@ -346,13 +285,7 @@ namespace SeamlessInteriors
             return false;
         }
 
-        // Lamps, torches and flares burning inside the closed building. Only their fuel and burn
-        // time are moved on - the same fields the vanilla save's catch-up writes (KeroseneLampItem
-        // .Deserialize calls this very ReduceFuel). Their Update is deliberately NOT called: it
-        // also re-enables renderers and objects, moves audio sources, drives the player's hands,
-        // animation and control mode, and runs the ignite / extinguish paths - none of which
-        // belongs to a building nobody is in. Whether the torch is spent and the lamp is out is
-        // decided by the components themselves on their first Update after the building opens.
+        // Lamps, torches and flares in a closed building only have fuel and burn time advanced; their Update is not called, the components decide spent or out on their first Update.
         private static void AdvanceClosedLightSources(SeamlessInteriorInstance instance, float timeOfDayHours)
         {
             float timeOfDayMinutes = timeOfDayHours * 60f;
@@ -393,10 +326,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // IsBurning() alone is not enough while the clone is closed: it reports the fire's
-        // STATE, and the state is only re-evaluated in Fire.Update, which is not running. A
-        // fire whose life has been used up therefore still says it is burning until the
-        // clone opens again, so the remaining life is checked directly.
+        // IsBurning() is stale while the clone is closed, so the fire's remaining life is checked directly.
         private static bool IsFireStillAlive(Il2Cpp.Fire fire)
         {
             if (fire == null) return false;

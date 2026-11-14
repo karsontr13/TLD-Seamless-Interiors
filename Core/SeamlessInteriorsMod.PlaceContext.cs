@@ -11,9 +11,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── PLACE CONTEXT ───
-        // Components other mods put on world objects (Frozen Food's, for one) run as in the vanilla game: where the
-        // player is not, SI runs them once a second with that place's indoor state, scene and temperature.
+        // Place context: components other mods put on world objects run as in the vanilla game; where the player is not, SI runs them once a second with that place's indoor state, scene and temperature.
 
         private const string REGION_PLACE = "";
         private const float PLACE_TICK_SECONDS = 1f;
@@ -276,9 +274,7 @@ namespace SeamlessInteriors
             s_NewModComponents.Clear();
         }
 
-        // ─── Objects that belong to mods ───
-        // A world root carrying another mod's component is that mod's content (an Architect wall), never scenery.
-        // Gear and placeables keep SI's own handling; clones, the player and DontDestroyOnLoad are not the world's.
+        // Objects that belong to mods: a world root carrying another mod's component is that mod's content, never scenery.
 
         private static HashSet<int> s_ModOwnedRootCache = new HashSet<int>();
         private static float s_ModOwnedRootCacheTime = -1f;

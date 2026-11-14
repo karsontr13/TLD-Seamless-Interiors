@@ -4,10 +4,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    // A save made in a parked room stores a door's outdoor exit point, not the room 80 m up, so a game
-    // loaded without SI starts at the building's door instead of falling to death. SI itself puts the
-    // player back in the room from its own record (SavePlayerInsideState), so nothing changes with it.
-    // The player is moved only for the length of PlayerManager.Serialize, which reads the transform.
+    // A save made in a parked room stores a door's outdoor exit point instead of the room 80 m up, so a game loaded without SI starts at the door; the player is moved only for the length of PlayerManager.Serialize.
     [HarmonyLib.HarmonyPatch(typeof(PlayerManager), nameof(PlayerManager.Serialize))]
     public class SafeSavePositionPatch
     {

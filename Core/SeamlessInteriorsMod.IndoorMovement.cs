@@ -6,9 +6,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── INDOOR PLAYER CAPSULE ───
-        // A vanilla interior gives the player a 0.3 m capsule and a 60° slope limit (Weather.ForceIndoorEnvironment).
-        // A clone stands in an outdoor scene, so the 0.5 m / 45° outdoor capsule stuck in doorways and on stair ramps.
+        // Indoor player capsule: a vanilla interior gives a 0.3 m capsule and 60 degree slope limit, so clones use it instead of the outdoor 0.5 m / 45 degrees.
 
         private static bool s_IndoorCapsuleApplied;
         private static bool s_ReportedIndoorCapsule;

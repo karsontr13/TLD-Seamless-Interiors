@@ -8,86 +8,15 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── ONE CLEANED-OR-FROSTED STATE PER WINDOW, SHARED BY BOTH DIRECTIONS ───
-        //
-        // The owner's requirement, 2026-09-18: a window's frosted state must match from inside and
-        // from outside, and an interaction will eventually let the player clean one window, which
-        // must then be clean on both sides.
-        //
-        // Inside-out and outside-in are never live together, so they cannot tell each other
-        // anything. They share this instead. A window is identified by its index in the author's
-        // own s_ShellWindows table for the building's shell: the outside-in apertures are built in
-        // that order, and the inside-out pairing finds that index for each interior opening, so
-        // both sides already agree on it without any new bookkeeping.
-        //
-        // The default for a window nobody has touched is FROSTED, which is how the base game draws
-        // it. The "Windows Start Cleaned" preference turns that round for anyone who wants it. Its
-        // predecessor governed the inside only and defaulted to clear, which is what made the two
-        // sides disagree out of the box: wiped clear from inside, frosted from outside.
-        //
-        // PERSISTED THE WAY THE MOD ALREADY PERSISTS A BUILDING'S JUNK FLAG (see Junk.cs): one small
-        // hand-written file per save per building, <saveName>_<instanceId>_windows.json in
-        // ModPaths.DataDir(), written from the same SaveSceneData patch as everything else. Following
-        // that convention is what buys the protections the author already built: the playthrough
-        // identity check in SaveIdentity.cs and the clean-up in SaveDeletion.cs both work on
-        // "<saveName>_*", so this file is covered by both without either knowing it exists.
-        //
-        //   WRITTEN ONLY WHEN THE GAME SAVES, never at the moment a window changes. Otherwise
-        //   cleaning a window and quitting without saving would leave the file ahead of the save.
-        //
-        //   LOADED ON FIRST USE, not at hydration. Outside-in shows a building's windows from the
-        //   yard, before its contents have been hydrated, and needs the recorded state then.
-        //
-        //   FORGOTTEN AT THE MAIN MENU, which is the author's own rule for anything remembered
-        //   about a save (see OnSceneWasInitialized) and which every route to a different save
-        //   passes through. This state is keyed by building, not by save, so without that it would
-        //   carry one save's windows into the next, including back into the SAME save reloaded
-        //   after quitting without saving. NOT at hydration: that also happens mid-session, and
-        //   would throw away a window changed from the yard and not yet saved.
-        //
-        // Only windows something has actually set are recorded. A building nobody has touched gets
-        // no file, and a save from before this feature loads exactly as it did.
+        // One cleaned-or-frosted state per window shared by both directions, keyed by shell window index, saved with the game's save and forgotten at the main menu.
         private static readonly Dictionary<string, Dictionary<int, bool>> s_WindowCleaned
             = new Dictionary<string, Dictionary<int, bool>>();
 
-        // ROOM WINDOWS WITH NO WINDOW OUTSIDE (owner, 2026-10-01). Barn A's room has 13 windows and
-        // its building 10; room windows 0, 11 and 12 pair with nothing, so they had no record above
-        // and fell back to frosted at every entry while the ten paired ones came back clean: "Some
-        // windows start with them cleared and some start with them not cleared." There is no
-        // outside to match, so they are recorded by their own room window number (the index into
-        // s_WindowPortalOpenings, the number the room tags and the hand pairing use), in the same
-        // file under their own keys. The clean-the-window hover trigger goes through
-        // SetWindowPaneCleared, which routes here for these, so it is remembered by the mod itself.
+        // Room windows with no window outside are recorded by their own room window number in the same file.
         private static readonly Dictionary<string, Dictionary<int, bool>> s_RoomWindowCleaned
             = new Dictionary<string, Dictionary<int, bool>>();
 
-        // ─── A CLEANED WINDOW FROSTS OVER AGAIN ───
-        //
-        // Owner, 2026-10-10: a cleaned window should not stay clean for ever. The game has no frost
-        // of its own to follow (it is painted art), so the mod keeps the game hour each window was
-        // cleaned at and calls it frosted again once "Windows Frost Over Again After" hours have
-        // passed. Game hours played, so sleeping and passing time count and a reload does not.
-        //
-        // DECIDED WHEN THE WINDOW IS ASKED ABOUT, not on a timer: a building nobody is near costs
-        // nothing, and one visited a week later is already frosted when it is first drawn.
-        //
-        // The whole window comes back at once, so it waits until the window is no longer being drawn
-        // (owner, 2026-10-10: "defer changing it until the windows become inactive"). A window that
-        // is due stays clean while it is on the player's screen from inside its room, and from
-        // outside while its own view into the room is showing. It is frosted as soon as neither is.
-        // See IsWindowBeingDrawn.
-        //
-        // Per window inside as well. The rule first held every window of the room the player was
-        // in, and he sat in the Camp Office through a blizzard with a window 204 hours clean
-        // against 48 and it never frosted (read live, 2026-10-10).
-        //
-        // Per window, not per building, from outside. The first rule held every window of a
-        // building while any of its views showed, and the owner walked round and round the Camp
-        // Office with three windows 61 hours clean and none frosting: the building's level never
-        // left 1 (read live, 2026-10-10).
-        //
-        // A window cleaned before this existed has no hour on record. Its hours start counting the
-        // first time it is asked about, so an old save's clean windows do not all frost at load.
+        // A cleaned window frosts over again after the configured game hours, decided when it is asked about and deferred while it is being drawn.
         private static readonly Dictionary<string, Dictionary<int, float>> s_WindowCleanedHour
             = new Dictionary<string, Dictionary<int, float>>();
         private static readonly Dictionary<string, Dictionary<int, float>> s_RoomWindowCleanedHour
@@ -122,17 +51,7 @@ namespace SeamlessInteriors
             return WindowGameHoursNow() + s_WindowFrostBonusHours;
         }
 
-        // ─── HEAVY WEATHER BRINGS THE FROST BACK SOONER ───
-        //
-        // Owner, 2026-10-10. In heavy snow the frost returns twice as fast and in a blizzard four
-        // times (both are preferences). Kept as ONE number for the save, the bonus hours: once a
-        // second, each game hour that passed in heavy weather adds rate - 1 hours to it, and every
-        // window is timed against game hours plus the bonus. So the hours on record per window mean
-        // what they always did, nothing is tracked per building, and every region's windows age
-        // alike under the weather the player is in, which is the only weather the game runs.
-        //
-        // Saved as <saveName>_windowfrost.json with the window files, at the game's own save, and
-        // read on first use for a save. A save without the file has no bonus.
+        // Heavy weather brings the frost back sooner: one saved "bonus hours" number grows by (rate - 1) per game hour of heavy weather, and each window is timed against game hours plus the bonus.
         private static MelonPreferences_Entry<float> s_PrefWindowFrostHeavySnowRate;
         private static MelonPreferences_Entry<float> s_PrefWindowFrostBlizzardRate;
         public static float WindowFrostHeavySnowRate
@@ -306,10 +225,7 @@ namespace SeamlessInteriors
             return true;
         }
 
-        // From inside its room, a window any part of whose opening is inside the player's view (a
-        // wall in the way does not count as looking away). From outside, a window whose own view
-        // into the room is showing or fading. A window out of sight is changed unseen, and shows
-        // what the record then says when it comes into sight.
+        // From inside, a window with any part of its opening in the player's view; from outside, a window whose view into the room is showing or fading; others change unseen.
         private static bool IsWindowBeingDrawn(string instanceId, int window, bool roomWindow)
         {
             if (s_WindowPortalInstanceId == instanceId)
@@ -336,18 +252,7 @@ namespace SeamlessInteriors
             return false;
         }
 
-        // ─── A FIRE HOLDS THE FROST OFF ───
-        //
-        // Owner, 2026-10-10: "if the window's been cleaned, and there's a fire, it stays at zero."
-        // While a fire burns in a building, the hours of every cleaned window of that building are
-        // kept at now, so the count starts when the fire goes out. It cleans nothing: a frosted
-        // window stays frosted beside a fire.
-        //
-        // Once a second, and only for buildings that have a cleaned window on record. The fires
-        // are the Fire components in the building's room, found again every minute, the way the
-        // chimney smoke finds them (ExteriorFireEffects.cs, whose own list is not built when smoke
-        // and glow are switched off). A building in a region that is not loaded has no room to
-        // look in, so its hours run on; a fire left there burns out unseen anyway.
+        // A fire holds the frost off: while a fire burns in a building its cleaned windows' hours are kept at now; checked once a second, fires re-found every minute.
         private class WindowFrostFires
         {
             public UnityEngine.GameObject Room;
@@ -428,9 +333,7 @@ namespace SeamlessInteriors
             }
 
             bool burning = false;
-            // A fire that has caught, not one being lit: the game calls an attempt burning while it
-            // lasts, and a failed one held the windows for its nine seconds (owner, 2026-10-10). A
-            // lit stove reads FullBurn (read live at the Camp Office the same night).
+            // Only a fire that has caught counts, not one being lit; a lit stove reads FullBurn.
             for (int index = 0; index < fires.Fires.Count && !burning; index++)
                 burning = IsFireStillAlive(fires.Fires[index]) && fires.Fires[index].m_FireState == FireState.FullBurn;
 
@@ -476,7 +379,7 @@ namespace SeamlessInteriors
         private static string s_WindowStateSaveName;
 
         // A pretend half drawn by its neighbour's view shares that window's record, so inside and outside
-        // agree: the room window behind both reads only the neighbour (FarmHouse 17/18, 2026-10-14).
+        // agree: the room window behind both reads only the neighbour.
         private static int SharedWindowRecord(string instanceId, int window)
         {
             for (int buildingIndex = 0; buildingIndex < s_OutsideInBuildings.Count; buildingIndex++)
@@ -672,13 +575,13 @@ namespace SeamlessInteriors
                 ReadWindowList(json, "\"frosted\"", false, building);
                 if (building.Count > 0) s_WindowCleaned[instanceId] = building;
 
-                // Absent from files written before 2026-10-01, which then load as they always did.
+                // Absent from files written by older versions, which then load as they always did.
                 var room = new Dictionary<int, bool>();
                 ReadWindowList(json, "\"roomCleaned\"", true, room);
                 ReadWindowList(json, "\"roomFrosted\"", false, room);
                 if (room.Count > 0) s_RoomWindowCleaned[instanceId] = room;
 
-                // Absent from files written before 2026-10-10: those windows' hours start counting
+                // Absent from files written by older versions: those windows' hours start counting
                 // when they are first asked about (HasWindowFrostedOverAgain).
                 var hours = new Dictionary<int, float>();
                 ReadWindowHours(json, "\"cleanedAt\"", building, hours);
@@ -687,7 +590,7 @@ namespace SeamlessInteriors
                 ReadWindowHours(json, "\"roomCleanedAt\"", room, roomHours);
                 if (roomHours.Count > 0) s_RoomWindowCleanedHour[instanceId] = roomHours;
 
-                // Absent from files written before 2026-10-13: those windows count as fully snowed over.
+                // Absent from files written by older versions: those windows count as fully snowed over.
                 var snowFrom = new Dictionary<int, float>();
                 ReadWindowValues(json, "\"snowFrom\"", snowFrom);
                 if (snowFrom.Count > 0) s_WindowSnowFrom[instanceId] = snowFrom;
@@ -695,7 +598,7 @@ namespace SeamlessInteriors
                 ReadWindowValues(json, "\"roomSnowFrom\"", roomSnowFrom);
                 if (roomSnowFrom.Count > 0) s_RoomWindowSnowFrom[instanceId] = roomSnowFrom;
 
-                // Absent from files written before 2026-10-18: every window shut.
+                // Absent from files written by older versions: every window shut.
                 var open = new Dictionary<int, bool>();
                 ReadWindowList(json, "\"roomOpen\"", true, open);
                 if (open.Count > 0) s_RoomWindowOpen[instanceId] = new HashSet<int>(open.Keys);
@@ -728,9 +631,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // Reads  "name":[window,hour,window,hour]  , the game hour each cleaned window was cleaned at.
-        // Kept only for windows the lists above call cleaned. Numbers are written and read with a
-        // point whatever the machine's language, because a comma also separates the entries.
+        // Reads "name":[window,hour,...], the game hour each cleaned window was cleaned at; numbers use a point so the comma can separate entries.
         private static void ReadWindowHours(string json, string name, Dictionary<int, bool> cleaned, Dictionary<int, float> into)
         {
             int at = json.IndexOf(name, System.StringComparison.Ordinal);

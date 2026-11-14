@@ -87,28 +87,7 @@ namespace SeamlessInteriors
             return insideId == null || insideId == PlayerOutsideValue ? "" : insideId;
         }
 
-        // ─── THE SAVE FILE OUTRANKS THE RECORD ───
-        //
-        // The record above is a second copy of something the save file already says, kept in
-        // PlayerPrefs under the save's NAME. The two can come apart: a save file put back from a
-        // backup, a save carried to another computer, a slot name reused. When they did, the load
-        // believed the record, built no room, and the player fell 40 m from where the save had
-        // put them (owner, 2026-09-18, a restored save made in Camp Trailer E).
-        //
-        // For a PARKED building the file settles it alone (owner: "if the player is 40 meters
-        // above, it's pretty obvious where they're supposed to be"). The position the save
-        // carried is still in PlayerManager.m_SaveGamePosition when the region loads, and a spot
-        // ParkOffset over a building is nowhere a player can walk to. Measured in LakeRegion the
-        // same night: the highest ground within 12 m of any of the 15 buildings is 4.6 m over
-        // its shell. THAT MEASUREMENT IS OWED FOR EVERY OTHER REGION before it is trusted there.
-        //
-        // This runs before the shell is bound, so it asks the building's config, not its meshes.
-        // Run asks IsPositionInParkedRoom again, with the real box, before it moves the player.
-        //
-        // When the record disagrees it is REPAIRED here, so everything that reads it afterwards
-        // (the priority load, the wind, the weather) sees a normal save made indoors. The local
-        // position kept with the old record describes some other spot and is dropped; Run puts
-        // the player back at the save's own position instead.
+        // The save file outranks the record: for a parked building the position the save carried (PlayerManager.m_SaveGamePosition) settles it, and a disagreeing record is repaired before anything reads it.
         private const float SAVE_OVER_BUILDING_SIDE = 12f;
         private const float SAVE_OVER_BUILDING_BELOW = 5f;
         private const float SAVE_OVER_BUILDING_ABOVE = 12f;
@@ -290,20 +269,7 @@ namespace SeamlessInteriors
             foreach (var movedPlaceable in movedByGuid.Values)
                 AppendPlaceableEntry(movedPlaceable, interiorTransform, entries, savedGuids, instance.MovedContainers);
 
-            // ─── Moved (non-child) placeables ───
-            //
-            // PERFORMANCE: there used to be three expensive things here, each repeated PER
-            // BUILDING (15 times on Mystery Lake):
-            //   1. a full scene scan via FindObjectsOfType
-            //   2. toggling the clone scene with SetActive(true)/SetActive(false) - which
-            //      sends OnEnable/OnDisable to thousands of components and rebuilds the
-            //      physics broadphase; the main source of the save stall
-            //   3. a ray test for every object
-            //
-            // Now: the scan is shared through SceneScan, the coarse AABB pre-filter drops
-            // ~99% of the objects on the very first line, and SetActive only happens when
-            // there REALLY is a borderline candidate (pending.Count > 0). In practice
-            // buildings the player never visited produce no candidates at all.
+            // Moved (non-child) placeables: the scan is shared through SceneScan, a coarse bounds pre-filter drops most objects, and SetActive happens only when a borderline candidate exists.
             var allPlaceables = SceneScan.PlaceablesAll();
             int movedCount = 0;
 
@@ -371,34 +337,12 @@ namespace SeamlessInteriors
             if (s_DebugBounds)
                 ModLogger.Info($"[PLACEABLE-SAVE] {instance.Config.InteriorSceneBaseName}: {entries.Count} Placeables saved ({movedCount} moved): {path}");
 
-            // Reported at normal level, because this is the number that turns "my things
-            // by the door disappeared" into a fact. Anything counted here was standing
-            // OUTSIDE the clone and has just been written into the building's save file -
-            // if that is wrong, the object is about to be pulled indoors and lost to the
-            // outside world.
+            // Reported at normal level: anything counted was standing outside the clone and has just been written into the building's save file.
             if (movedCount > 0)
                 ModLogger.Info($"[PLACEABLE-SAVE] {instance.Config.ResolvedInstanceId}: {movedCount} objects from outside the clone were adopted.");
         }
 
-        // ─────────────────────────────────────────────────────────────────
-        // SPAWNED PLACEABLES (player-placed furniture and decorations)
-        //
-        // _placeables.json can only REPOSITION objects: it matches by guid against what
-        // the clone already contains and switches off anything it does not recognise.
-        // That is right for the scene template's own furniture, but a chair the player
-        // crafted and put down does not exist in the template at all - once the clone is
-        // rebuilt there is nothing for the position record to attach to.
-        //
-        // So spawned placeables get their own file, holding the game's full
-        // PlaceableSaveData rather than just a transform, and hydration re-creates them
-        // through the game's own Placeable.FindOrCreateAndDeserialize.
-        //
-        // Positions are stored in clone-local space, like everything else the mod
-        // writes, so they survive the clone being rebuilt somewhere else.
-        //
-        // The file is rewritten from the clone on every save, so an item the player
-        // picks up again simply stops being in it.
-        // ─────────────────────────────────────────────────────────────────
+        // Spawned placeables (player-placed furniture and decorations) get their own file with the game's full PlaceableSaveData in clone-local space, re-created through Placeable.FindOrCreateAndDeserialize and rewritten on every save.
         private static string GetSpawnedPlaceableEntryName(SeamlessInteriorInstance instance)
         {
             return GetInstanceEntryName(instance, "_spawn_placeables.json");
@@ -420,11 +364,7 @@ namespace SeamlessInteriors
             return s_SpawnedNameSuffix;
         }
 
-        // Is this a placeable the player put down, rather than one the scene shipped with?
-        //
-        // The guid set is the reliable answer - the mod recorded it when it created the
-        // object. The name suffix is only the fallback, for objects placed during normal
-        // play that the mod has never had to re-create itself.
+        // Is this a placeable the player put down? The guid set is the reliable answer; the name suffix is only the fallback.
         public static bool IsSpawnedPlaceable(SeamlessInteriorInstance instance, Il2CppTLD.Placement.Placeable placeable)
         {
             if (placeable == null || placeable.gameObject == null) return false;
@@ -444,13 +384,7 @@ namespace SeamlessInteriors
             Transform interiorTransform = instance.MasterInterior.transform;
             var entries = new List<string>();
 
-            // ONE RECORD PER OBJECT, KEYED BY WHAT IT IS AND WHERE IT STANDS.
-            //
-            // The guid alone is not enough: a copy created from an old record can come
-            // back carrying a fresh guid, and then the same crate is written twice, three
-            // times, twenty times - the file doubles on every load until the building is
-            // full of stacked duplicates. Name plus position is what a duplicate actually
-            // shares, so that is what is compared.
+            // One record per object, keyed by name and position, since a copy created from an old record can come back with a fresh guid and the file would otherwise double on every load.
             var seen = new HashSet<string>();
             var all = InteriorScan.Placeables(instance.MasterInterior);
             var bestByGuid = BestPlaceablePerGuid(all);
@@ -550,9 +484,7 @@ namespace SeamlessInteriors
             return rank;
         }
 
-        // Re-creates the player-placed furniture. Idempotent: FindOrCreateAndDeserialize
-        // matches on the guid, so an object the game already respawned is repositioned
-        // rather than duplicated.
+        // Re-creates the player-placed furniture; idempotent, since FindOrCreateAndDeserialize matches on the guid.
         public static int RestoreSpawnedPlaceables(SeamlessInteriorInstance instance)
         {
             int applied = 0;
@@ -583,9 +515,7 @@ namespace SeamlessInteriors
             int carried = 0;
             var failedNames = new List<string>();
 
-            // A file written before the de-duplication above can still hold the same
-            // object many times over. Applying every copy would re-create the pile, so
-            // duplicates are dropped on the way in as well.
+            // A file written before the de-duplication can still hold the same object many times, so duplicates are dropped on the way in as well.
             var seenGuids = new HashSet<string>();
             instance.OrphanSpawnEntries.Clear();
 
@@ -610,23 +540,10 @@ namespace SeamlessInteriors
                 string serialized = UnescapeJson(element.Substring(dataStart, dataEnd - dataStart));
                 if (string.IsNullOrEmpty(serialized)) continue;
 
-                // Recorded whatever the outcome: this guid names one of the player's own
-                // objects, and everything downstream has to treat it as such even if this
-                // particular attempt to re-create it failed.
+                // Recorded whatever the outcome: this guid names one of the player's own objects, even if re-creating it failed.
                 instance.SpawnedPlaceableGuids.Add(guid);
 
-                // IT IS IN THE BACKPACK NOW.
-                //
-                // This file was written at the last save, so it still describes the
-                // decoration standing where the player had put it. They have since picked
-                // it up, and handing that record to FindOrCreateAndDeserialize builds a
-                // real, switched-on object for a guid the game knows is on the player -
-                // which the placement registry then parks on the player, visible, moving
-                // with them, until the next save rewrites this file.
-                // (see SeamlessInteriorsMod.CarriedDecorations.cs)
-                //
-                // Nothing to restore and nothing to repair: the object belongs to the
-                // backpack until the player puts it down again.
+                // It is in the backpack now: the record still describes the decoration standing where it was put, so it is not restored (see CarriedDecorations.cs).
                 if (IsCarriedDecoration(guid))
                 {
                     carried++;
@@ -654,10 +571,7 @@ namespace SeamlessInteriors
 
             if (applied > 0) SceneScan.InvalidateVolatile();
 
-            // Logged unconditionally: this is the player's own furniture and decorations,
-            // and a silent shortfall here is indistinguishable from "my things vanished".
-            // The carried count is part of that: those objects are not missing, they are
-            // in the backpack, and saying so is what tells the two apart.
+            // Logged unconditionally, since a silent shortfall of the player's furniture looks like vanished items; the carried count tells the two apart.
             ModLogger.Info($"[SPAWN-PLACEABLE-LOAD] {instance.Config.ResolvedInstanceId}: {applied}/{elements.Count} placed objects restored{(carried > 0 ? $" ({carried} in the player's backpack, skipped)." : ".")}");
 
             if (failedNames.Count > 0)
@@ -674,30 +588,7 @@ namespace SeamlessInteriors
             done?.Invoke(applied);
         }
 
-        // ─────────────────────────────────────────────────────────────────
-        // REPAIRING THE PLAYER'S OWN OBJECTS
-        //
-        // The clone's contents are the mod's business, but the game's scene restore also
-        // has opinions about anything the placement system has ever seen, and it acts on
-        // them AFTER the mod has finished rebuilding the interior. The result was a
-        // building that came out perfect and then lost 174 of the player's decorations
-        // to the reload that followed.
-        //
-        // ApplySpawnedPlaceable now unregisters these objects so the game stops tracking
-        // them, but that only helps from the next save onwards - a save already carrying
-        // those records will still act on them. So the state is also checked back:
-        // anything the mod's own file says should be standing, that is found switched
-        // off, is switched back on.
-        //
-        // Only objects the file marks active are touched, so a decoration the player
-        // deliberately switched off stays off.
-        // ─────────────────────────────────────────────────────────────────
-        // EVERY renderer off, not just one of them.
-        //
-        // "Any renderer disabled" looks like the same question but is not: an object with
-        // LOD levels always has all but one of them switched off, which is how LOD works.
-        // Treating that as damage made the repair pass claim to fix several hundred
-        // perfectly healthy objects on every tick - and force every LOD level on at once.
+        // Repairing the player's own objects: anything the file says should be standing but is found switched off is switched back on, and "hidden" means every renderer off, since LOD objects always have all but one off.
         private static bool IsFullyHidden(GameObject gameObject)
         {
             bool any = false;
@@ -725,19 +616,10 @@ namespace SeamlessInteriors
                 if (!instance.SpawnedShouldBeActive.Contains(placeable.m_Guid)) continue;
                 if (PlayerRefs.IsPlayerRoot(placeable.transform.root)) continue;
 
-                // Picked up since the file was written. "Should be active" describes where
-                // it stood in the building, not what to do with something in the backpack -
-                // switching it on here is how a carried decoration ends up standing in the
-                // world. (see SeamlessInteriorsMod.CarriedDecorations.cs)
+                // Picked up since the file was written: "should be active" describes where it stood, so a carried decoration is skipped (see CarriedDecorations.cs).
                 if (IsCarriedDecoration(placeable)) continue;
 
-                // SWITCHED ON IS NOT THE SAME AS VISIBLE.
-                //
-                // Before the object was adopted into the clone it looked like outdoor
-                // scenery poking into the building, so the hide pass turned its renderers
-                // AND its colliders off as well as deactivating it. Turning the object
-                // back on without those leaves it solid and interactive but completely
-                // invisible - which is exactly how this looked from inside the game.
+                // Switched on is not the same as visible: the hide pass also turned the renderers and colliders off, so they are turned back on too.
                 bool wasOff = !placeable.gameObject.activeSelf;
                 bool dark = interiorOpen && IsFullyHidden(placeable.gameObject);
 
@@ -769,9 +651,7 @@ namespace SeamlessInteriors
         // of the clone's own objects. See PreventPlaceableAutoRegisterPatch.
         public static bool IsCreatingClonePlaceable { get; private set; }
 
-        // Shared by the normal restore and the pre-mod import: takes a PlaceableSaveData
-        // whose position is in CLONE-LOCAL space, moves it into the clone's world space
-        // and hands it to the game.
+        // Shared by the normal restore and the pre-mod import: takes a PlaceableSaveData whose position is in clone-local space, moves it into the clone's world space and hands it to the game.
         private static GameObject ApplySpawnedPlaceable(Transform interiorTransform, string guid, string serializedLocal, out bool onPlayer)
         {
             onPlayer = false;
@@ -790,43 +670,20 @@ namespace SeamlessInteriors
 
                 if (placeable == null || placeable.gameObject == null) return null;
 
-                // Was this object out in the world a moment ago? Then the mod has just
-                // taken something that belonged to the region, and that is worth saying
-                // out loud - it is exactly how the player's furniture goes missing from
-                // outside the building.
+                // Was this object out in the world a moment ago? Then the mod has just taken something that belonged to the region, which is logged.
                 if (!placeable.transform.IsChildOf(interiorTransform) && !IsUnderPlacementRoot(placeable.transform))
                 {
                     ModLogger.Info($"[SPAWN-PLACEABLE] '{placeable.gameObject.name}' was taken from outside the clone (parent='{(placeable.transform.parent != null ? placeable.transform.parent.name : "ROOT")}').");
                 }
 
-                // NARROW ON PURPOSE: only refuse an object the player is actually holding.
-                //
-                // The general IsPlayerOrInventory test also treats anything sitting in
-                // DontDestroyOnLoad as the player's - and a placeable the game has just
-                // created starts life exactly there, under the placement category root.
-                // Using that test here refused to adopt the very objects this function
-                // had just restored.
+                // Narrow on purpose: only refuse an object the player is actually holding, since the general inventory test also treats DontDestroyOnLoad as the player's.
                 if (PlayerRefs.IsPlayerRoot(placeable.transform.root)) { onPlayer = true; return null; }
 
                 // Under the clone, so it hides and shows with the building.
                 if (!placeable.transform.IsChildOf(interiorTransform))
                     placeable.transform.SetParent(interiorTransform, true);
 
-                // TAKE IT BACK OFF THE GAME'S BOOKS.
-                //
-                // FindOrCreateAndDeserialize builds the object outside the clone, so by
-                // the time PlaceableManager.Add runs the mod's own guard cannot tell it
-                // belongs to a clone - and the game adopts it. From then on the object is
-                // in the REGION's placement list, and the game's scene restore applies
-                // that list AFTER the mod has finished rebuilding the interior, switching
-                // objects off according to records the mod knows nothing about.
-                //
-                // Measured: a building came out correct (0 of the player's objects off),
-                // then a save and reload left 174 of them switched off.
-                //
-                // The clone's contents belong to the mod's own save files, so the object
-                // is unregistered and invalidated - the same treatment the clone's
-                // template placeables get in InvalidateInteriorPlaceables.
+                // Take it back off the game's books: the object is unregistered and invalidated like the clone's template placeables, so the game's scene restore does not switch it off from its own records.
                 placeable.m_Invalidated = true;
                 try { Il2CppTLD.Placement.PlaceableManager.Remove(placeable); } catch { }
 
@@ -862,9 +719,7 @@ namespace SeamlessInteriors
                 ModLogger.Info($"[PLACEABLE-SAVE] MOVED object: guid={placeable.m_Guid} parent={placeable.transform.parent?.name ?? "ROOT"} relPos={relativePosition}");
         }
 
-        // Applies the saved placeable positions back onto the freshly built clone.
-        // (static: also called from the hydration coroutine, which is not tied to the
-        //  MelonMod instance.)
+        // Applies the saved placeable positions back onto the freshly built clone (static, since the hydration coroutine also calls it).
         private static void RestorePlaceablePositions(SeamlessInteriorInstance instance)
         {
             if (instance.MasterInterior == null) return;
@@ -923,23 +778,7 @@ namespace SeamlessInteriors
                         continue;
                     }
 
-                    // A SPAWNED OBJECT IS NEVER SWITCHED OFF HERE.
-                    //
-                    // The rule below is about the scene TEMPLATE's own furniture: the
-                    // template always brings it back, so a piece missing from the record
-                    // means the player took it and the copy has to go.
-                    //
-                    // Objects the player PUT here are the opposite case. The template
-                    // knows nothing about them; they exist only because
-                    // RestoreSpawnedPlaceables just created them from
-                    // _spawn_placeables.json, which runs immediately before this. If its
-                    // guid has not made it into _placeables.json - the two files are
-                    // written by different passes and a freshly created object can carry
-                    // a guid the other pass never saw - this would switch off the thing
-                    // that was just correctly restored.
-                    //
-                    // That is what made flags, signs and looted containers disappear on
-                    // the first reload while crafted furniture survived.
+                    // A spawned object is never switched off here: the rule below is about the scene template's own furniture, and a spawned object may carry a guid the other file never saw.
                     if (IsSpawnedPlaceable(instance, placeable))
                     {
                         protectedSpawned++;
@@ -952,40 +791,18 @@ namespace SeamlessInteriors
                         continue;
                     }
 
-                    // CRITICAL: an object missing from the save file was taken into the
-                    // player's inventory through the safehouse feature, or destroyed. The
-                    // Addressables template respawns it, so leaving it in the scene would
-                    // both DUPLICATE the inventory copy and create double records / errors
-                    // while saving. Switch it off.
+                    // An object missing from the save file was taken into the inventory or destroyed, so it is switched off to avoid duplicating the inventory copy.
                     placeable.gameObject.SetActive(false);
                     continue;
                 }
 
-                // IN THE BACKPACK SINCE THE FILE WAS WRITTEN.
-                //
-                // The record says where this decoration stood, because that is where it
-                // stood at the last save - the player has picked it up since. Putting it
-                // back would stand a second copy of something they are carrying in the
-                // building, and the placement registry, which knows the guid is on the
-                // player, then takes that copy and parks it on them: visible, at their
-                // feet, moving with them until the next save.
-                //
-                // Same answer as the "missing from the file" branch above, for the same
-                // reason: the building must not hold what the backpack holds.
-                // (see SeamlessInteriorsMod.CarriedDecorations.cs)
+                // In the backpack since the file was written: restoring the record would stand a second copy in the building, so it is treated like the "missing from the file" branch (see CarriedDecorations.cs).
                 if (IsCarriedDecoration(placeable))
                 {
                     placeable.gameObject.SetActive(false);
                     carriedHidden++;
 
-                    // DEALT WITH - and the "moved objects" pass below must be told so.
-                    //
-                    // That pass looks scene-wide for guids this loop did not restore, and
-                    // a guid left off this list would send it back to this very object,
-                    // which is a child of the clone - the one kind of placeable its
-                    // IsPlayerOrInventory test asks the placement registry about directly.
-                    // The registry has been told to forget the clone's objects, and asking
-                    // it about one anyway is what took the process down.
+                    // Dealt with: the "moved objects" pass must be told, otherwise it would ask the placement registry about a clone placeable, which the registry has been told to forget.
                     restoredGuids.Add(placeable.m_Guid);
                     continue;
                 }
@@ -1018,9 +835,7 @@ namespace SeamlessInteriors
                 }
             }
 
-            // MOVED objects: placeables that were inside the bounds at save time but are not
-            // children of the clone (e.g. furniture the player carried around). These have
-            // to be searched for scene-wide.
+            // Moved objects: placeables inside the bounds at save time that are not children of the clone (such as carried furniture) must be searched for scene-wide.
             if (restoredGuids.Count < guidToPlacement.Count)
             {
                 var allPlaceables = SceneScan.PlaceablesAll();
@@ -1191,25 +1006,14 @@ namespace SeamlessInteriors
                 {
                     RequestFireRestore();
                 }
-                // LoadSceneDataAdditive was removed.
-                // Gear/Container/Placeable data is now managed entirely through JSON.
-                // LoadSceneDataAdditive spawned extra gear from the game's own save data and
-                // duplicated it against the JSON restore.
-                // Fire data is handled separately by FireManagerStealerPatch.
+                // LoadSceneDataAdditive was removed: gear, container and placeable data now come entirely from JSON, and fire data is handled by FireManagerStealerPatch.
             }
         }
 
-        // ─── FIRES IN CLONE SCENES, ACROSS A SAVE/LOAD ───
-        //
-        // Only ONE restore may ever be in flight. Run() calls RequestFireRestore once per
-        // building, and the stolen blob is a single shared payload that the restore
-        // CONSUMES - so a second coroutine would find nothing and a first one running too
-        // early would eat it before the rest of the region exists.
+        // Fires in clone scenes across a save/load: only one restore may be in flight, because the shared blob is consumed by the restore.
         private static bool s_FireRestorePending = false;
 
-        // Cap on the wait below. A little longer than TryBatchUpdateEnvironment's own 30
-        // second cap, so on a stalled load the fires are still restored into whatever did
-        // get built instead of never being restored at all.
+        // Cap on the wait below, a little longer than TryBatchUpdateEnvironment's own 30 seconds, so a stalled load still restores the fires of what was built.
         private const float FIRE_RESTORE_MAXIMUM_WAIT = 35f;
 
         public static void RequestFireRestore()
@@ -1223,25 +1027,7 @@ namespace SeamlessInteriors
         // Re-applies the fire data we stole, looping over every active clone.
         public static IEnumerator DelayedFireRestore()
         {
-            // ─── WAIT FOR EVERY BUILDING, NOT FOR THREE FRAMES ───
-            //
-            // THE BUG THIS FIXES: this used to wait three frames and then consume the blob.
-            // Run() is a per-building coroutine and cloning a region takes the better part
-            // of ten seconds, so three frames after the FIRST building's RestoreSceneSaveData
-            // only that one building existed. Its fires were registered and restored; the
-            // blob was then cleared, and every building cloned after it - all fourteen of
-            // them - got no fire data at all. Their stoves came back from the scene template
-            // cold.
-            //
-            // In play that read as "I lit the stove in the camp office, saved and loaded
-            // inside another building, and the camp office fire was out". It was never about
-            // WHICH building the player saved in: the building that happened to be cloned
-            // first kept its fire (the one the player saved inside is cloned first, which is
-            // why the fire in front of them always looked fine) and every other one lost it.
-            //
-            // Waiting costs nothing the player can see: the screen is held black until every
-            // instance is ready anyway - that is exactly what TryBatchUpdateEnvironment
-            // releases - so this finishes inside the same load.
+            // Wait for every building, not for three frames: the blob must be consumed only after all buildings are cloned (the screen is held black until then anyway).
             float waited = 0f;
             while (waited < FIRE_RESTORE_MAXIMUM_WAIT)
             {
@@ -1271,40 +1057,7 @@ namespace SeamlessInteriors
                 DumpFireBlob(blob, "load");
                 DumpFireState("before-load");
 
-                // ─── NO SECOND FireManager.Deserialize ───
-                //
-                // This used to replay the whole blob through FireManager.Deserialize, on the
-                // grounds that the game's own pass had run before the clones existed. Two
-                // measurements retired that idea.
-                //
-                // 1. IT NEVER DID THE JOB. One load, three clone fires, one blob:
-                //
-                //      kayit-ani       CampOffice 'Fire' yaniyor=True durum=FullBurn  (saved fine)
-                //      yukleme-oncesi  CampOffice 'Fire' elapsed=0.0  durum=Off
-                //      yukleme-sonrasi CampOffice 'Fire' elapsed=0.0  durum=Off       <- untouched
-                //      yukleme-oncesi  SafeHouseA 'Fire' elapsed=0.0
-                //      yukleme-sonrasi SafeHouseA 'Fire' elapsed=115.8                <- updated
-                //
-                //    The only difference: the player had saved inside SafeHouseA, so its clone
-                //    was active and every other clone was SetActive(false). Deserialize walks
-                //    straight past a fire in a switched-off hierarchy - and here every building
-                //    the player is not standing in is switched off. So the replay reached, at
-                //    most, the one building that did not need it, and the fire in the building
-                //    they came from went out every single time.
-                //
-                //    (The save was never at fault: the blob carries FullBurn, the elapsed
-                //    seconds and the remaining life, exactly as it should.)
-                //
-                // 2. IT IS A WHOLE-WORLD REBUILD RUN A SECOND TIME. The game has already
-                //    applied this same blob during the load. Deserialize creates a fresh fire
-                //    for any record it cannot match, and a re-created fire does not carry the
-                //    guid the record was written with - so the next save has two records where
-                //    it had one. A save in this playthrough is already carrying four live
-                //    fires stacked on each of four stove positions.
-                //
-                // What replaces it is below: the same per-fire restore the game itself uses,
-                // applied to exactly the fires this mod owns, matched by guid, creating
-                // nothing. PruneDuplicateFires then clears up what the old replay left behind.
+                // No second FireManager.Deserialize: it skips fires in switched-off hierarchies and re-creates fires with new guids; instead the same per-fire restore is applied to the fires this mod owns, matched by guid, and PruneDuplicateFires clears old duplicates.
                 RestoreCloneFireStates(blob);
                 PruneDuplicateFires();
 
@@ -1314,29 +1067,14 @@ namespace SeamlessInteriors
                 // whether the restore actually reached them.
                 DumpFireState("after-load");
 
-                // A pruned duplicate is a destroyed object, so the "keep the closed clones
-                // ticking" lists may be holding a reference to one.
-                // (see SeamlessInteriorsMod.FrozenTime.cs)
+                // A pruned duplicate is a destroyed object, so the closed-clone time lists may hold a reference to one (see FrozenTime.cs).
                 InvalidateClosedInteriorTimeCaches();
             }
 
             s_FireRestorePending = false;
         }
 
-        // ─── FIRES STACKED ON TOP OF EACH OTHER ───
-        //
-        // Two fires cannot share a spot: a stove has one, a campfire occupies the ground it
-        // stands on. So several Fire objects within a few centimetres of each other are
-        // copies, and every one of them is written into the save on every write. A save in
-        // this playthrough was carrying four on each of four stove positions - sixteen
-        // records where there should have been four.
-        //
-        // WHAT IS SAFE TO REMOVE, AND NOTHING ELSE:
-        //   * never a burning fire - whatever else is true, the player is using it;
-        //   * never a fire inside a clone - those are this mod's own, and the whole fire
-        //     restore above depends on them;
-        //   * never the keeper, which is chosen to be the most "real" of the group.
-        // Anything left is an unlit, unowned copy sitting inside another fire.
+        // Fires stacked on top of each other: fires within a few centimetres are copies, and only unlit, unowned copies that are not the keeper may be removed.
         private const float DUPLICATE_FIRE_RADIUS = 0.05f;
 
         private static int PruneDuplicateFires()
@@ -1418,9 +1156,7 @@ namespace SeamlessInteriors
             return removed;
         }
 
-        // The most "real" member of a stack: one that is alight beats everything, then one
-        // the mod owns, then one actually attached to a stove or a campfire, then anything
-        // with a parent at all. A tie keeps the first, which is the oldest.
+        // The most "real" member of a stack: one that is alight, then one the mod owns, then one attached to a stove or campfire, then anything with a parent; a tie keeps the first.
         private static int ChooseFireToKeep(List<Il2Cpp.Fire> group)
         {
             int best = 0;
@@ -1453,19 +1189,7 @@ namespace SeamlessInteriors
             return best;
         }
 
-        // ─── APPLYING THE SAVED FIRE STATE TO A CLOSED BUILDING'S FIRES ───
-        //
-        // What FireManager.Deserialize will not do for a switched-off clone, done here by
-        // hand: the blob is split back into its per-fire records, each record is matched to
-        // a clone fire by the guid the game itself wrote, and Fire.Deserialize - the game's
-        // own per-fire restore, the same one FireManager would have called - is applied.
-        //
-        // Only fires the save says should be BURNING are touched, and only when they are
-        // not. A fresh clone starts every fire Off, so that is the only direction the error
-        // can go, and leaving everything else alone keeps this out of the way of whatever
-        // the game did manage to restore.
-        // With 'only' set, just that building: a pre-mod save's fire guids repeat in every
-        // copy of the same template.
+        // Applying the saved fire state to a closed building's fires: records are matched to clone fires by guid and the game's own per-fire Fire.Deserialize is applied, only to fires the save says should be burning and are not.
         private static int RestoreCloneFireStates(string blob, SeamlessInteriorInstance only = null)
         {
             if (string.IsNullOrEmpty(blob)) return 0;
@@ -1519,10 +1243,7 @@ namespace SeamlessInteriors
 
             int restored = 0;
 
-            // NO yield, NO coroutine, NOTHING that can end the frame between these two
-            // loops. A clone opened here must be shut again before Unity draws anything,
-            // or the player sees the inside of a building they are standing outside of.
-            // (The same one-frame open/close trick SaveInactiveSceneGearItems uses.)
+            // No yield or coroutine between these two loops: a clone opened here must be shut again before Unity draws anything.
             foreach (var gameObject in toOpen)
                 if (gameObject != null) gameObject.SetActive(true);
 
@@ -1533,13 +1254,7 @@ namespace SeamlessInteriors
                     Il2Cpp.Fire fire = entry.Key;
                     if (fire == null || fire.gameObject == null) continue;
 
-                    // THE CLONE OWNS THE POSITION, THE SAVE OWNS THE STATE.
-                    //
-                    // The record carries the world position the fire had in the PREVIOUS
-                    // session, and a clone is re-aligned to its shell on every load - on the
-                    // camp office the two are already a quarter of a metre apart. Letting the
-                    // record move the fire would walk it out of its stove over a few loads,
-                    // so the transform is put back exactly where the clone had it.
+                    // The clone owns the position, the save owns the state: the fire's transform is put back where the clone had it.
                     Vector3 position = fire.transform.position;
                     Quaternion rotation = fire.transform.rotation;
 
@@ -1578,9 +1293,7 @@ namespace SeamlessInteriors
             return restored;
         }
 
-        // How a fire is addressed in the save. The game writes ObjectGuid's value as the
-        // record's m_Guid, and on a clone that value lives in PDID rather than m_Guid -
-        // both are accepted so neither spelling can miss.
+        // How a fire is addressed in the save: the record's m_Guid, or PDID on a clone; both are accepted.
         internal static string GetFireKey(Il2Cpp.Fire fire)
         {
             try
@@ -1599,10 +1312,7 @@ namespace SeamlessInteriors
         private const string FIRE_REC_PAYLOAD = "\"m_SearializedFire\":\"";
         private const string FIRE_REC_GUID = "\",\"m_Guid\":\"";
 
-        // The blob is one record after another, each laid out as
-        //   "m_SearializedFire":"<escaped per-fire json>","m_Guid":"<guid>"
-        // and the separator cannot occur inside the payload (there it is escaped), so the
-        // pair can be lifted out without a JSON parser.
+        // The blob is one record after another ("m_SearializedFire":"<escaped json>","m_Guid":"<guid>") and the separator cannot occur inside the escaped payload, so pairs can be lifted out without a JSON parser.
         private static Dictionary<string, string> ParseBurningFireRecords(string blob)
         {
             var result = new Dictionary<string, string>();
@@ -1670,11 +1380,7 @@ namespace SeamlessInteriors
             return builder.ToString();
         }
 
-        // FireManager only knows the fires that were registered with it, and that list is
-        // the ONLY thing FireManager.Serialize walks. A clone fire missing from it is
-        // invisible twice over: it cannot be matched when the saved data is applied, and it
-        // is not written into the next save at all - so it would be gone after the save
-        // AFTER this one, even if it looked fine now.
+        // FireManager only knows fires registered with it and Serialize walks only that list, so a clone fire missing from it would be absent from the next save.
         public static int RegisterCloneFiresWithManager()
         {
             int added = 0;
@@ -1702,7 +1408,7 @@ namespace SeamlessInteriors
         }
 
         // Fire.Serialize reads m_HeatSource unchecked, and only Fire.Awake sets it; a fire in a clone
-        // never switched on throws and the whole region's fire data is lost from the save (player log 2026-10-25).
+        // never switched on throws and the whole region's fire data is lost from the save.
         public static void PrepareFiresForSave()
         {
             var fires = RealFires();
@@ -1857,12 +1563,7 @@ namespace SeamlessInteriors
                 entries.Add(BuildGearEntryJson(gear, interiorTransform));
             }
 
-            // ─── Gear inside the bounds but not a child (dropped items, items on a stove) ───
-            //
-            // PERFORMANCE: see the same pattern in SavePlaceablePositions. The scene scan is
-            // shared across all buildings, the coarse AABB pre-filter drops almost every
-            // object on the first line, and the clone scene is only SetActive-toggled when
-            // there really is a borderline candidate.
+            // Gear inside the bounds but not a child (dropped items, items on a stove): the scene scan is shared, a coarse bounds pre-filter drops almost every object, and the clone is toggled only for a borderline candidate.
             int extraCount = 0;
             Transform masterTransform = instance.MasterInterior.transform;
 
@@ -1883,12 +1584,7 @@ namespace SeamlessInteriors
                 if (IsPlayerOrInventory(gear.transform)) continue; // in the player's hands
                 if (IsOnExteriorShell(gear.transform)) continue; // outdoor scenery
 
-                // Only items truly standing in the world (see ShouldPersistGear).
-                // A disabled item was picked up, is in a container, or was eliminated.
-                //
-                // NOTE: only items inside THIS building are counted - otherwise the disabled
-                // items of the other 14 clones in the scene were counted too and the log
-                // showed a meaningless figure like ~900 for every building.
+                // Only items truly standing in the world (see ShouldPersistGear), counted only for this building.
                 if (IsGearSaveFilterEnabled && !gear.gameObject.activeInHierarchy)
                 {
                     if (verdict == StrayVerdict.Inside) skippedCount++;
@@ -1926,10 +1622,7 @@ namespace SeamlessInteriors
             string json = "[\n" + string.Join(",\n", entries) + "\n]";
             SaveStore.Write(path, json);
 
-            // Reported at normal level - see the same note in SavePlaceablePositions.
-            // These items were lying OUTSIDE the clone and have just been written into
-            // this building's file; on the next load they will be destroyed from the
-            // world and respawned inside the building.
+            // Reported at normal level: these items were lying outside the clone and were just written into this building's file.
             if (extraCount > 0)
                 ModLogger.Info($"[GEAR-SAVE] {instance.Config.ResolvedInstanceId}: {extraCount} items from outside the clone were adopted.");
 
@@ -1980,15 +1673,11 @@ namespace SeamlessInteriors
             public Quaternion rotation;
             public Vector3 scale;
             public bool active = true;
-            // The output of the game's own GearItem.SerializeToString(). Older save files
-            // do not have this field; it then stays null and only the transform is
-            // restored (the old behaviour).
+            // The output of the game's own GearItem.SerializeToString(); older files lack it and only the transform is restored.
             public string serialized;
         }
 
-        // Marks the start of a record in the gear save file.
-        // Since the quotes inside the escaped "s" data appear as \", this sequence can
-        // NEVER occur inside a data body - it can safely be used to find record boundaries.
+        // Marks the start of a record in the gear save file; it cannot occur inside an escaped data body.
         private const string GEAR_ENTRY_MARKER = "{\"name\":\"";
 
         private static List<GearSaveEntry> ParseGearFile(string json)
@@ -2069,9 +1758,7 @@ namespace SeamlessInteriors
             catch { return null; }
         }
 
-        // Prefab names Addressables could not resolve. Retrying a miss costs a full
-        // synchronous load attempt and always fails again, so each dead name is only
-        // ever paid for once per session.
+        // Prefab names Addressables could not resolve are remembered, so each dead name is paid for once per session.
         private static readonly HashSet<string> s_MissingGearPrefabs = new HashSet<string>();
 
         // Prefab names already requested this session, so a second building holding the
@@ -2088,9 +1775,7 @@ namespace SeamlessInteriors
             return cleanName;
         }
 
-        // Asks Addressables for every distinct prefab this restore will need, all at
-        // once and without blocking, then waits for them together. See the call site for
-        // why this matters so much.
+        // Asks Addressables for every distinct prefab the restore will need, all at once and without blocking, then waits for them together.
         private static IEnumerator WarmGearPrefabs(List<GearSaveEntry> savedEntries)
         {
             var wanted = new List<string>();
@@ -2154,9 +1839,7 @@ namespace SeamlessInteriors
         // paid for item by item, exactly as before.
         private const float GEAR_WARMUP_TIMEOUT = 20f;
 
-        // Synchronous wrapper, kept so every existing call site behaves exactly as
-        // before. Draining the enumerator ignores its yields, so the whole restore
-        // still finishes inside one frame.
+        // Synchronous wrapper: draining the enumerator ignores its yields, so the restore finishes inside one frame.
         public static void RestoreInactiveSceneGearItems(SeamlessInteriorInstance instance)
         {
             var routine = RestoreInactiveSceneGearItemsRoutine(instance, false);
@@ -2180,19 +1863,7 @@ namespace SeamlessInteriors
 
             if (savedEntries.Count == 0)
             {
-                // AN EMPTY FILE IS MEANINGFUL, NOT A REASON TO BAIL OUT.
-                //
-                // It means the player stripped this building bare. The clone was just
-                // rebuilt from the scene template, so it is standing there full of raw
-                // template loot; returning here would hand that loot straight back and
-                // the emptied house would refill itself on every load. The cleanup below
-                // has to run so the template loot is cleared - the spawn loop then simply
-                // has nothing to spawn. (The same reasoning is spelled out further down
-                // for the ghost-record case.)
-                //
-                // GUARD: a file that clearly HAS records but parsed to none is corrupt,
-                // not empty. Wiping the building's contents on a parse failure would be
-                // unrecoverable, so that case keeps the old bail-out.
+                // An empty file is meaningful (the player stripped the building bare), so the template loot is cleared; a file that has records but parsed to none is corrupt and keeps the old bail-out.
                 if (fileText.IndexOf(GEAR_ENTRY_MARKER, System.StringComparison.Ordinal) >= 0)
                 {
                     ModLogger.Warning($"[GEAR-RESTORE] {instance.Config.InteriorSceneBaseName}: the gear file could not be read (a save appears to exist but could not be parsed), the items are being left alone.");
@@ -2212,11 +1883,7 @@ namespace SeamlessInteriors
             foreach (var gearSaveEntry in savedEntries)
                 if (gearSaveEntry != null && (gearSaveEntry.active || !IsGearSaveFilterEnabled)) instance.OrphanGearEntries.Add(GearRecordJson(gearSaveEntry));
 
-            // BACKWARDS COMPATIBILITY / CLEANUP: old save files also hold container
-            // contents, items the player took and eliminated loot candidates, as "disabled"
-            // (a:false). Those were respawned into the scene on every load and grew the file
-            // forever. Disabled records are now skipped - container contents come back
-            // through RestoreContainerData anyway.
+            // Backwards compatibility: old files also hold disabled records (container contents, taken items, eliminated loot), which are now skipped.
             int ghostCount = IsGearSaveFilterEnabled
                 ? savedEntries.RemoveAll(gearSaveEntry => gearSaveEntry != null && !gearSaveEntry.active)
                 : 0;
@@ -2226,13 +1893,7 @@ namespace SeamlessInteriors
             // NOTE: the cleanup below MUST run even when savedEntries ends up empty -
             // otherwise the raw loot from the scene template stays in place.
 
-            // Delete every existing GearItem in the clone scene before restoring
-            // (de-duplication). DestroyImmediate is used because Destroy is deferred and
-            // would clash with the gear spawned in the same frame.
-            //
-            // CONTAINER CONTENTS ARE LEFT ALONE: RestoreContainerData owns them
-            // (Container.Deserialize overwrites the existing contents). Deleting them here
-            // would lose the contents entirely whenever a container does not match the save.
+            // Delete every existing GearItem in the clone before restoring (DestroyImmediate, since Destroy is deferred); container contents are left to RestoreContainerData.
             var existingGear = InteriorScan.Gear(instance.MasterInterior);
             int deletedCount = 0;
             foreach (var gear in existingGear)
@@ -2244,9 +1905,7 @@ namespace SeamlessInteriors
                 deletedCount++;
             }
 
-            // Loose gear in the room is never destroyed here: what this save did not record, the game's
-            // own save brought back. Exact copies of recorded items are removed by identity after the
-            // restore (PurgeLeakedCloneGearDuplicates).
+            // Loose gear in the room is never destroyed here; exact copies of recorded items are removed by identity after the restore (PurgeLeakedCloneGearDuplicates).
 
             // DestroyImmediate changed the hierarchy INSTANTLY: the shared scan cache now
             // holds dead references and has to be refreshed.
@@ -2255,20 +1914,7 @@ namespace SeamlessInteriors
             if (s_DebugBounds)
                 ModLogger.Info($"[GEAR-RESTORE] {instance.Config.InteriorSceneBaseName}: {deletedCount} existing gear items deleted (duplicate prevention).");
 
-            // ─── WARM THE ASSET CACHE FIRST ───
-            //
-            // Spawning an item loads its prefab through Addressables SYNCHRONOUSLY. Cold,
-            // that costs tens of milliseconds each; warm, well under one. Measured on a
-            // real save: the same 736 items took 48.7 seconds on the first load and 1.5
-            // seconds on the second, purely because of this.
-            //
-            // A building holds many copies of few prefabs, so asking for the DISTINCT
-            // names up front - asynchronously, all at once, while the frames keep
-            // running - turns almost all of those cold loads into warm ones.
-            //
-            // The handles are intentionally not released: the items about to be spawned
-            // reference these very assets, and the game keeps gear prefabs loaded for the
-            // session anyway.
+            // Warm the asset cache first: asking for the distinct prefab names asynchronously turns almost all cold synchronous loads into warm ones; the handles are not released.
             if (spread)
             {
                 IEnumerator warm = WarmGearPrefabs(savedEntries);
@@ -2283,13 +1929,7 @@ namespace SeamlessInteriors
 
             foreach (var entry in savedEntries)
             {
-                // Frame spreading: only active when the caller asked for it (the lazy
-                // hydration path). The synchronous wrapper drains this enumerator, so
-                // these yields cost nothing there.
-                //
-                // Budget rather than a fixed count: spawn cost per item varies by two
-                // orders of magnitude depending on whether Addressables has the asset
-                // warm (see FrameBudget).
+                // Frame spreading (lazy hydration only): budgeted rather than a fixed count, since spawn cost per item varies by two orders of magnitude (see FrameBudget).
                 if (spread && FrameBudget.Exceeded())
                 {
                     yield return null;
@@ -2327,19 +1967,12 @@ namespace SeamlessInteriors
         // One saved loose item back into the clone; null when it could not be created.
         private static GameObject SpawnGearRecord(SeamlessInteriorInstance instance, GearSaveEntry entry, Transform interiorTransform, ref bool stateful)
         {
-            // Strip "(Clone)" and the trailing numbers from the name to get the
-            // Addressables key. Shared with the warm-up above so both ask for
-            // exactly the same key - a mismatch there would warm the wrong asset and
-            // leave every spawn cold.
+            // Strip "(Clone)" and trailing numbers to get the Addressables key, shared with the warm-up so both ask for the same key.
             string cleanName = CleanGearPrefabName(entry.name);
 
             GameObject spawned = null;
 
-            // 1) PREFERRED: the game's own "spawn + deserialize" path.
-            //    It also restores the item's internal state (condition, decay,
-            //    liquid/food state and the CookingPotItem data). A plain Instantiate
-            //    resets the item to its prefab defaults and, for instance, the water
-            //    boiling in the pot on the stove disappears.
+            // 1) Preferred: the game's own spawn-and-deserialize path, which restores the item's internal state (condition, decay, liquids, cooking pot data).
             if (!string.IsNullOrEmpty(entry.serialized))
             {
                 try
@@ -2362,16 +1995,12 @@ namespace SeamlessInteriors
                 if (spawned != null) stateful = true;
             }
 
-            // 2) FALLBACK: the old path - prefab + transform only.
-            //    Used when the record has no "s" field (an old file) or the
-            //    deserializing spawn failed.
+            // 2) Fallback: prefab and transform only, used when the record has no "s" field or the deserializing spawn failed.
             if (spawned == null)
             {
                 GameObject prefab = null;
 
-                // A name Addressables has already failed on is not retried. Each miss
-                // costs a full synchronous WaitForCompletion, and the same handful of
-                // dead prefab names recurs in every building and on every load.
+                // A name Addressables has already failed on is not retried, since each miss costs a full synchronous wait.
                 if (!s_MissingGearPrefabs.Contains(cleanName))
                 {
                     try
@@ -2395,10 +2024,7 @@ namespace SeamlessInteriors
 
                 spawned = UnityEngine.Object.Instantiate(prefab);
 
-                // The record says this item is standing here, so the prefab's spawn
-                // chance must not get a say once the building opens (see
-                // PreRollGearSpawnChance). The stateful path above carries the flag in
-                // its serialized data.
+                // The record says this item is standing here, so the prefab's spawn chance must not decide once the building opens (see PreRollGearSpawnChance).
                 var spawnedGear = spawned.GetComponent<Il2Cpp.GearItem>();
                 if (spawnedGear != null) spawnedGear.m_RolledSpawnChance = true;
             }
@@ -2424,10 +2050,7 @@ namespace SeamlessInteriors
             spawned.transform.position = worldPosition;
             spawned.transform.rotation = worldRotation;
 
-            // A zero scale means the record has none - leave what the game's own
-            // deserialize produced. Items attached to a place point on a shelf or a
-            // workbench inherit that anchor's scale, and overwriting it with 1 makes
-            // them balloon. (Records the mod writes itself always carry a real scale.)
+            // A zero scale means the record has none: keep what the game's deserialize produced, since overwriting it would balloon items parented to scaled anchors.
             if (entry.scale.sqrMagnitude > 1e-8f)
                 spawned.transform.localScale = entry.scale;
 
@@ -2550,10 +2173,7 @@ namespace SeamlessInteriors
                 if (!nameCounter.ContainsKey(containerName)) nameCounter[containerName] = 0;
                 int nameIndex = nameCounter[containerName]++;
 
-                // The name+index key is kept so files written by older versions of the mod
-                // still load, but it is NO LONGER what the restore matches on. See the
-                // note above RestoreContainerDataRoutine: enumeration order is not stable
-                // once the player can put their own containers in the building.
+                // The name+index key is kept for files written by older versions; the restore no longer matches on it, since enumeration order is not stable.
                 string matchKey = $"{containerName}###{nameIndex}";
 
                 string serialized = "";
@@ -2598,27 +2218,7 @@ namespace SeamlessInteriors
             while (routine.MoveNext()) { }
         }
 
-        // ─────────────────────────────────────────────────────────────────
-        // MATCHING A SAVED CONTAINER TO A CONTAINER IN THE CLONE
-        //
-        // This used to be keyed on "<name>###<index>", where the index counted equal
-        // names in GetComponentsInChildren order. That works only while the set of
-        // containers is fixed - and it is not. A player's base is full of containers
-        // THEY put there: crates, lockers, suitcases, and the drawers built into placed
-        // furniture. Those are created by the restore itself, and some of them the game
-        // respawns from its own save first, so the order they appear in the hierarchy
-        // differs from one load to the next.
-        //
-        // When the order shifts, every index past the shift points at the wrong
-        // container and the contents are poured into the wrong box or dropped entirely.
-        // On a real save this emptied almost an entire building on the first reload.
-        //
-        // Position is the stable identity - it is what the game's own lookup uses
-        // (ContainerManager.FindContainerByPosition), and the pre-mod import matched 59
-        // of 59 containers on it while matching 0 on guid. So position comes first,
-        // name+nearest second, and the old key only as a fallback for files written
-        // before this change.
-        // ─────────────────────────────────────────────────────────────────
+        // Matching a saved container to a clone container: position is the stable identity (the game's own lookup), then name and nearest, and the old name+index key only as a fallback.
         private class ContainerRecord
         {
             public string key;
@@ -2629,9 +2229,7 @@ namespace SeamlessInteriors
             public string raw;   // the record as written, for carrying it forward unmatched
         }
 
-        // Tolerance for calling two container positions the same object. The clone is an
-        // exact copy of the scene and the furniture is put back before this runs, so this
-        // only has to absorb float round-tripping.
+        // Tolerance for calling two container positions the same object; it only absorbs float round-tripping.
         private const float CONTAINER_RESTORE_RADIUS = 0.25f;
 
         // Looser radius for the "same prefab, nearest one" fallback.
@@ -2775,9 +2373,7 @@ namespace SeamlessInteriors
                 }
             }
 
-            // 3) Same prefab, nearest one. A container that moved slightly is far better
-            //    served by putting its contents in the same kind of box a metre away than
-            //    by losing them.
+            // 3) Same prefab, nearest one: better than losing the contents.
             for (int recordIndex = 0; recordIndex < records.Count; recordIndex++)
             {
                 if (target[recordIndex] >= 0 || string.IsNullOrEmpty(records[recordIndex].name)) continue;
@@ -2832,13 +2428,7 @@ namespace SeamlessInteriors
                     instance.OrphanContainerEntries.Add(records[recordIndex].raw);
                 }
 
-                // Frame spreading (lazy hydration path only).
-                //
-                // ONE CONTAINER PER FRAME, UNCONDITIONALLY. Deserializing a container
-                // spawns everything inside it in a single call that cannot be split, and
-                // a well used base has containers holding a couple of hundred items -
-                // over 200KB of save data for one of them. Asking the frame budget
-                // afterwards is too late: the frame is already gone.
+                // Frame spreading (lazy hydration only): one container per frame, unconditionally, since deserializing one container cannot be split.
                 if (spread)
                 {
                     yield return null;
@@ -2855,16 +2445,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // Helper: decides whether a non-child item (dropped on the floor, placed on a table)
-        // is inside the clone scene.
-        //
-        // FIX: only a raycast used to be used, with its origin lifted 2.5m. For items on a
-        // table or shelf that origin ends up above the ceiling, the ceiling ray is missed
-        // and the item looked like it was "outside" - which is why those items were not
-        // hidden when the player went out and appeared to float in mid-air.
-        //
-        // The purely geometric volume test now comes FIRST (it needs no raycast and no
-        // collider and is unaffected by height), with the raycast as a backup.
+        // Decides whether a non-child item is inside the clone: the geometric volume test comes first (no ray or collider needed), with the raycast as a backup.
         public static bool IsPositionInsideFull(SeamlessInteriorInstance instance, Vector3 position)
         {
             if (instance == null || instance.MasterInterior == null) return false;
@@ -2883,25 +2464,7 @@ namespace SeamlessInteriors
                     // change that.
                     if (!instance.IsPositionInVolume(position, -0.7f)) return false;
 
-                    // INSIDE THE VOLUME IS NOT ENOUGH.
-                    //
-                    // The volume is an axis-aligned box around a building that is not
-                    // axis aligned, so it reaches past the walls. Meat left by the door,
-                    // a bed against the outside wall, a rock cache by the corner - all of
-                    // them sit inside the box while being unmistakably outdoors, and
-                    // claiming them meant they were pulled into the clone and vanished
-                    // from the world the moment the player walked away.
-                    //
-                    // A ROOF ALONE DOES NOT SETTLE IT either: the clone carries the
-                    // building's own roof, and its eaves hang out past the walls, so
-                    // something standing against the wall does have clone geometry
-                    // overhead. What it does NOT have is clone FLOOR underneath - it is
-                    // standing on the region's terrain.
-                    //
-                    // So both are required. The old objection to the floor test was the
-                    // 2.5m ray origin, which cleared low ceilings; at the 0.15m item lift
-                    // an object on a table still finds the floor, because the ray passes
-                    // through gear and placeables on its way down.
+                    // Inside the volume is not enough (the box reaches past the walls) and a roof alone does not settle it (eaves), so both a roof overhead and clone floor underneath are required.
                     return instance.IsPositionInsideRaycastOnly(position, SeamlessInteriorInstance.ITEM_RAY_ORIGIN_LIFT);
                 }
 

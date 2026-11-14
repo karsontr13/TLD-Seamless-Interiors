@@ -37,46 +37,13 @@ namespace SeamlessInteriors
             }
         }
 
-        // ─── Hiding outside-world objects (a decision shared by all instances) ───
-        //
-        // PROBLEM: each instance used to enable/disable its own
-        // ResolvedExternalHiddenObjects list SEPARATELY. When two clones' lists
-        // overlapped, whichever ran last won. Overlap is the rule, not the exception:
-        // while adding a renderer to the list, AutoResolveOverlappingExternalObjects
-        // also adds the GameObjects of its ANCESTOR colliders, and those ancestors are
-        // usually objects shared by the house and the terrain. So the basement's list
-        // and the farmhouse's list largely contain the same objects.
-        //
-        // Walking from the basement up into the farmhouse (sub-interior -> parent) the
-        // order was:
-        //   1) parent list -> SetActive(false)  (correct)
-        //   2) child list  -> SetActive(true)   (re-enables the shared objects)
-        // Result: outside-world objects poking into the house stayed visible; leaving
-        // and re-entering fixed it because (1) ran again.
-        //
-        // FIX: the decision is made per object and INDEPENDENTLY OF ORDER: an object
-        // stays hidden if it is in the hide list of ANY clone scene that is currently
-        // active, and is shown if it is in none of them. Every transition calls this
-        // one function.
+        // Hiding outside-world objects is decided per object independently of order: an object stays hidden if it is in the hide list of any active clone and is shown if it is in none.
         private static readonly System.Collections.Generic.HashSet<int> s_ExternalHideSet =
             new System.Collections.Generic.HashSet<int>();
 
         public static void SyncExternalHiddenObjects()
         {
-            // 0) DROP ANYTHING THAT HAS SINCE BECOME PART OF A CLONE.
-            //
-            // The hide list is built in Run(), and at that moment the game's own scene
-            // restore has already spawned the player's decorations - standing inside the
-            // building, but not yet parented to the clone, because the mod fills the
-            // interior later. They look exactly like outdoor scenery poking through a
-            // wall, so they end up on the hide list and get switched off.
-            //
-            // Hydration then adopts them into the clone, but the stale list entry stays,
-            // and every later sync switches them off again. Measured: 172 of the player's
-            // decorations, switched off and re-enabled in a loop.
-            //
-            // Once an object is under a clone it is interior content and this system has
-            // no business touching it, so the entry is removed for good.
+            // Drop anything that has since become part of a clone: such decorations were added to the hide list before adoption and would be switched off again on every sync.
             foreach (var instance in ActiveInteriors.Values)
             {
                 if (instance == null || instance.ResolvedExternalHiddenObjects == null) continue;
@@ -162,9 +129,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // Full visibility setup used right after loading: decides inside/outside and
-        // puts the interior, the shell, the particle killers and the audio flags into
-        // a consistent state.
+        // Full visibility setup used right after loading: decides inside or outside and puts the interior, shell, particle killers and audio flags into a consistent state.
         public static void ApplyInitialSyncState(SeamlessInteriorInstance instance, Vector3? overridePosition = null)
         {
             Vector3 position;
@@ -177,11 +142,7 @@ namespace SeamlessInteriors
             }
 
             if (instance.MasterInterior == null) return;
-            // ExteriorShell may be null (sub-interiors can share a shell or have none).
-            //
-            // ResolvePlayerInside: after a load the saved state outranks geometry.
-            // When the player saved just OUTSIDE a door, the bounds fallback in
-            // IsPositionInside gave a false positive and the interior started visible.
+            // ExteriorShell may be null (sub-interiors can share a shell or have none); ResolvePlayerInside lets the saved state outrank geometry after a load.
             bool isInside = ResolvePlayerInside(instance, position);
 
             // Particle killers are only registered while the player is inside.
@@ -197,9 +158,7 @@ namespace SeamlessInteriors
 
             if (isInside)
             {
-                // The player is about to be looking at the inside of this building, so
-                // its contents cannot wait for the prefetch queue. Normally a no-op:
-                // entering through a door already forced it (see PortalPatches).
+                // The player is about to see the inside, so contents cannot wait for the prefetch queue; normally a no-op because entering through a door already forced it.
                 EnsureHydratedNow(instance, "visibility sync: player inside");
 
                 instance.MasterInterior.SetActive(true);
@@ -244,13 +203,7 @@ namespace SeamlessInteriors
             ApplyParticleKillers(instance, instance.IsPositionInside(position));
         }
 
-        // Adds or removes this building's kill zones from the weather manager.
-        //
-        // Split out of ApplyVisibilityState so a door transition can apply them on the
-        // spot. The watchdog is the only thing that used to register them, and it stands
-        // back for PORTAL_SUPPRESS_WINDOW right after a door is used, so walking inside
-        // left the blizzard falling in the room until that suppression expired: the whole
-        // two second window plus up to one more watchdog interval.
+        // Adds or removes this building's kill zones from the weather manager, split out so a door transition can apply them on the spot instead of waiting for the watchdog.
         public static void ApplyParticleKillers(SeamlessInteriorInstance instance, bool isInside)
         {
             if (instance == null || instance.CustomKillers == null || instance.CustomKillers.Count == 0) return;
@@ -258,9 +211,7 @@ namespace SeamlessInteriors
             var uniStorm = GetCachedUniStorm();
             if (uniStorm == null || uniStorm.m_WeatherParticleManager == null) return;
 
-            // Only touch the manager's list when the state actually changed.
-            // The first killer stands in for the whole set - they are always
-            // added and removed together.
+            // Only touch the manager's list when the state actually changed; the first killer stands in for the whole set, which is added and removed together.
             bool isCurrentlyApplied = uniStorm.m_WeatherParticleManager.m_AllParticleKillers.Contains(instance.CustomKillers[0]);
 
             if (isInside && !isCurrentlyApplied)
@@ -275,37 +226,10 @@ namespace SeamlessInteriors
             }
         }
 
-        // ─────────────────────────────────────────────────────────────────────
-        // THE TEN-SECOND CHECK: ONE TIMER FOR THE REGION, NOT ONE PER BUILDING
-        //
-        // Ten seconds after a load, every building is verified once: the game's own
-        // restore has finished by then and may have switched the player's decorations off,
-        // and GearManager.Deserialize has put the game's own copies of interior loot back
-        // into the region.
-        //
-        // EACH BUILDING USED TO RUN ITS OWN, with its own whole-scene searches. Measured on
-        // a 15-building Mystery Lake save that came to 12 gear searches and 12 placeable
-        // searches costing 1031 ms, landing about ten seconds after the load - exactly when
-        // the player has just got control back.
-        //
-        // Batching them as they arrive was tried and does not work: the clones finish at
-        // different points of a 26-second loading screen, so per-building timers come due
-        // across a 15-second spread and each building forms a batch of one. The count
-        // stayed at 14 pairs of searches.
-        //
-        // What the check waits for is not a building, it is the region - "the restore is
-        // definitely finished" is one moment, not fifteen. So it waits for the region to
-        // settle, then the ten seconds, then walks every building inside a single scan
-        // scope: one pair of searches instead of fourteen.
-        //
-        // A clone that finishes after the batch has run schedules a fresh one, because the
-        // flag is clear again by then.
-        // ─────────────────────────────────────────────────────────────────────
+        // The ten-second check: one timer for the region, not one per building. Ten seconds after a load every building is verified once, inside a single scan scope; a clone finishing later schedules a fresh batch.
         private static bool s_InitialCheckScheduled = false;
 
-        // A region change bumps this, the same way WatchdogGeneration retires a watchdog.
-        // Without it, clearing the flag on a region change would let the next region start
-        // a second coroutine while the first is still waiting, and both would run.
+        // A region change bumps this, as WatchdogGeneration retires a watchdog, so the next region does not start a second coroutine while the first is waiting.
         private static int s_InitialCheckGeneration = 0;
 
         // Safety cap on waiting for the region to settle: a load interrupted halfway must
@@ -332,19 +256,7 @@ namespace SeamlessInteriors
 
             s_InitialCheckScheduled = false;
 
-            // SHARE THE SEARCHES, SPREAD THE WORK.
-            //
-            // Collecting the buildings into one pass got the whole-scene searches down from
-            // fourteen pairs to one - and put all fifteen buildings' work in a single
-            // frame, measured at 2735 ms. One 2.7-second freeze is worse for the player
-            // than the fifteen ~180 ms hitches it replaced, even though it is less work in
-            // total.
-            //
-            // So the scan scope stays open across frames, which is what the load window
-            // already does with the same snapshot, while the per-building work yields on a
-            // frame budget. One pair of searches, and no frame carries more than its share.
-            // Its own list, not the stray sweep's: this loop spans frames and the sweep
-            // ticks in between, so sharing one buffer would have them overwrite each other.
+            // Share the searches, spread the work: the scan scope stays open across frames while the per-building work yields on a frame budget; it has its own list because the stray sweep ticks in between.
             s_InitialCheckTargets.Clear();
             foreach (var interiorInstance in ActiveInteriors.Values)
             {
@@ -371,11 +283,7 @@ namespace SeamlessInteriors
                     // player's decorations off.
                     RepairSpawnedPlaceables(interiorInstance);
 
-                    // The game's OWN copies of this building's loot. Standing inside, the
-                    // player would be looking at doubled loot; stepping outside, at loot
-                    // hanging in mid-air. Either way the copies go now rather than waiting
-                    // for the stray sweep, which only runs while the building is closed.
-                    // (see SeamlessInteriorsMod.GearLeak.cs)
+                    // The game's own copies of this building's loot are purged now rather than waiting for the stray sweep, which only runs while the building is closed (see GearLeak.cs).
                     PurgeLeakedCloneGearDuplicates(interiorInstance);
 
                     Transform playerTransform = GameManager.GetPlayerTransform();
@@ -403,29 +311,16 @@ namespace SeamlessInteriors
         private const float WATCHDOG_FAR_INTERVAL = 3.0f;   // far: 3s
         private const float WATCHDOG_SKIP_INTERVAL = 8.0f;  // very far: 8s
 
-        // SAFETY NET: periodically collects and hides objects that reappear in the
-        // clone scene while the player is outside (loot dropped by a broken object,
-        // gear respawned after a save/load...). FindObjectsOfType is expensive, so
-        // this only runs when nearby, and rarely.
+        // Safety net: periodically collects and hides objects that reappear in the clone scene while the player is outside; only when nearby, and rarely, since FindObjectsOfType is expensive.
         private const float STRAY_SWEEP_INTERVAL = 5.0f;
 
-        // How many CONSECUTIVE checks must say "player is outside" before an open
-        // clone scene is force-closed. Several confirmations are required so a single
-        // missed raycast never throws the player out of the building.
+        // How many consecutive "player is outside" checks must agree before an open clone scene is force-closed, so one missed raycast never throws the player out.
         private const int FORCE_HIDE_CONFIRMATIONS = 6;
 
-        // The interactivity repair interval widens gradually while repairs find nothing.
-        //
-        // WHY: the repair scan builds a collider list for EVERY item in the clone scene
-        // (hundreds of IL2CPP calls). With the player sitting indoors that meant a few
-        // hundred calls per second even when nothing was broken. A scan that repairs
-        // nothing delays the next one; the moment something is repaired the interval
-        // snaps back to the shortest value, so the safety net is not weakened.
+        // The interactivity repair interval widens gradually while repairs find nothing and snaps back to the shortest value as soon as something is repaired.
         private const float INTERACTIVITY_REPAIR_MAXIMUM_INTERVAL = 10f;
 
-        // Per-instance loop that keeps visibility, interactivity and stray objects in
-        // order for as long as the instance is alive.
-        // Longest a closed building goes without a stray sweep while the world's item counts stay the same.
+        // Per-instance loop that keeps visibility, interactivity and stray objects in order while the instance is alive; this is the longest a closed building goes without a stray sweep while item counts stay the same.
         private const float STRAY_SWEEP_FALLBACK_INTERVAL = 120f;
 
         // Quiet collider repairs in a row before the watchdog stops repairing until the next door use.
@@ -440,10 +335,7 @@ namespace SeamlessInteriors
             int quietRepairs = 0;
             var repairResult = new int[1];
 
-            // The loop belongs to THIS incarnation of the instance. A region change bumps
-            // the generation, which is what makes this coroutine end - RunCompleted alone
-            // does not, because the persist flow keeps it true on purpose.
-            // (see SeamlessInteriorInstance.WatchdogGeneration)
+            // The loop belongs to this incarnation of the instance: a region change bumps the generation, which ends this coroutine (RunCompleted alone does not).
             int myGeneration = instance.WatchdogGeneration;
 
             while (instance.RunCompleted && instance.WatchdogGeneration == myGeneration)
@@ -459,12 +351,7 @@ namespace SeamlessInteriors
                     {
                         float distance = instance.DistanceFrom(playerTransform.position);
 
-                        // CONTENT PREFETCH: this loop is the only place that already
-                        // knows how far the player is from every building, so the lazy
-                        // content restore rides along on it for free - one float compare
-                        // per tick. Starting at HYDRATE_DISTANCE gives the queue plenty
-                        // of walking time to finish before the player reaches the door.
-                        // (see SeamlessInteriorsMod.Hydration.cs)
+                        // Content prefetch: the lazy content restore rides on this loop, which already knows the distance to every building.
                         MaybeRequestHydrationByDistance(instance, distance);
 
                         if (distance > WATCHDOG_FAR_DISTANCE)
@@ -494,22 +381,13 @@ namespace SeamlessInteriors
 
                             if (instance.MasterInterior != null && instance.MasterInterior.activeSelf)
                             {
-                                // SAFETY NET: while the clone scene is open, periodically
-                                // re-enable item colliders that were left disabled. Item
-                                // renderers are enabled unconditionally in three places; if
-                                // the collider stays off the item is visible but
-                                // non-interactive - it can be neither picked up nor moved
-                                // in placement (Y) mode.
-                                // (see SeamlessInteriorsMod.Interactivity.cs)
+                                // Safety net: while the clone scene is open, periodically re-enable item colliders left disabled (see Interactivity.cs).
                                 if (quietRepairs < INTERACTIVITY_REPAIR_QUIET_LIMIT
                                     && Time.time - lastInteractivityRepair >= interactivityRepairInterval)
                                 {
                                     lastInteractivityRepair = Time.time;
 
-                                    // The game's own scene restore finishes AFTER the mod
-                                    // has rebuilt the interior and can switch the player's
-                                    // decorations off behind its back. This is the pass that
-                                    // catches it, whenever it happens.
+                                    // The game's own scene restore finishes after the mod has rebuilt the interior and can switch the player's decorations off; this pass catches it whenever it happens.
                                     perf = PerfProbe.Begin();
                                     RepairSpawnedPlaceables(instance);
                                     PerfProbe.End(PerfProbe.Section.WatchdogRepair, perf);
@@ -539,11 +417,7 @@ namespace SeamlessInteriors
                                     playerTransform = GameManager.GetPlayerTransform();
                                 }
 
-                                // Clone scene open but the player looks outside by both the
-                                // raycast and the volume test: a door transition was left
-                                // half-finished. The volume test is required as well, and
-                                // several consecutive confirmations are awaited, so a single
-                                // missed raycast never ejects the player from the building.
+                                // Clone scene open but the player looks outside by both the raycast and the volume test: a door transition was left half-finished; several consecutive confirmations are awaited.
                                 if (playerTransform != null && instance.MasterInterior != null && instance.MasterInterior.activeSelf)
                                 {
                                     bool looksOutside = PlayerIsInAnotherParkedBuilding(instance)
@@ -564,9 +438,7 @@ namespace SeamlessInteriors
                             }
                             else
                             {
-                                // Clone scene closed. The stray sweep that used to live here
-                                // now runs once for the whole region instead of once per
-                                // building - see TickStraySweep.
+                                // Clone scene closed: the stray sweep now runs once for the whole region (see TickStraySweep).
                                 outsideConfirmations = 0;
                             }
                         }
@@ -576,9 +448,7 @@ namespace SeamlessInteriors
                 }
                 else
                 {
-                    // A door transition just happened: visibility was changed in bulk, so
-                    // this is the moment a collider is most likely to be left disabled.
-                    // Reset the repair interval to its shortest value.
+                    // A door transition just happened and visibility was changed in bulk, so reset the repair interval to its shortest value.
                     interactivityRepairInterval = INTERACTIVITY_REPAIR_INTERVAL;
                     lastInteractivityRepair = 0f;
                     quietRepairs = 0;
@@ -588,16 +458,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // THE SLICING IS GONE BECAUSE THE WORK IS GONE.
-        //
-        // Spreading this over frames was the right answer while the pass had to walk
-        // thousands of items to find the ones it owed; it kept a 130 ms stall from landing
-        // in one frame. Reading the debt directly costs a null check and an enabled read
-        // per entry - on the measured save about a thousand once the dead entries have
-        // been dropped - which is a fraction of a frame, so it runs in one go. The
-        // coroutine shape is kept only because the watchdog drives it as one.
-        //
-        // result[0] receives the number repaired.
+        // The collider repair is no longer sliced over frames, because reading the debt directly costs a fraction of a frame; result[0] receives the number repaired.
         private static IEnumerator RestoreInteriorItemCollidersSliced(SeamlessInteriorInstance instance, int[] result)
         {
             long perf = PerfProbe.Begin();
@@ -606,31 +467,7 @@ namespace SeamlessInteriors
             yield break;
         }
 
-        // ─────────────────────────────────────────────────────────────────────
-        // ONE STRAY SWEEP FOR THE WHOLE REGION
-        //
-        // Objects the game puts back into the world where a building stands have to be
-        // pulled under that building's clone, or they hang in the air once the player is
-        // outside. Finding them means asking the scene for every GearItem and every
-        // Placeable it has.
-        //
-        // THAT QUESTION USED TO BE ASKED ONCE PER BUILDING. Each closed building near the
-        // player ran its own sweep on its own timer, and each sweep opened its own scan
-        // scope - so in a settlement, five buildings meant five FindObjectsOfType pairs.
-        // Measured on a full Mystery Lake save: one FindObjectsOfType<GearItem> costs
-        // 43-176 ms and <Placeable> up to 132 ms, and the sweep section peaked at 362 ms
-        // inside a single frame.
-        //
-        // The answer is the same for every building, so it is now asked once: one scan
-        // scope, every eligible building processed inside it. Five pairs of scans become
-        // one. The per-building work left over is an AABB compare per object, which is a
-        // float comparison and does not register.
-        //
-        // The scope survives the loop because adoption only REPARENTS. The one step that
-        // destroys, PurgeLeakedCloneGearDuplicates, invalidates the snapshot itself and
-        // only when it actually destroyed something, so the next building reads fresh
-        // references rather than dead ones.
-        // ─────────────────────────────────────────────────────────────────────
+        // One stray sweep for the whole region: objects the game puts back where a building stands are pulled under its clone, with one scan scope for every eligible building instead of one per building.
         private static float s_NextStraySweep = 0f;
         private static float s_LastFullStraySweep = 0f;
         private static bool s_FirstStraySweepDone;
@@ -654,11 +491,7 @@ namespace SeamlessInteriors
             if (Time.time < s_NextStraySweep) return;
             s_NextStraySweep = Time.time + s_StraySweepInterval;
 
-            // Strays are new objects; with the world's item counts unchanged there is
-            // nothing to scan for. The fallback interval covers the case where something
-            // moved without the counts changing.
-            // Only the first sweep after a load searches the whole scene: it is the net for what the
-            // game's save put back without a live collider. Later sweeps use the physics query.
+            // Strays are new objects, so with unchanged item counts there is nothing to scan for; only the first sweep after a load searches the whole scene, later sweeps use the physics query.
             bool full = !s_FirstStraySweepDone;
             bool timed = Time.time - s_LastFullStraySweep >= STRAY_SWEEP_FALLBACK_INTERVAL;
             if (!full && !timed && !HasGamePopulationChanged(s_SweptGearCount, s_SweptPlaceableCount)) return;
@@ -695,10 +528,7 @@ namespace SeamlessInteriors
 
                     adopted += AdoptStrayInteriorObjects(instance);
 
-                    // Copies of this building's own loot that the GAME's save restored into
-                    // the region. They are what stays visible after a load once the player
-                    // steps outside, and adoption only catches part of them.
-                    // (see SeamlessInteriorsMod.GearLeak.cs)
+                    // Copies of this building's own loot that the game's save restored into the region are purged too, since adoption only catches part of them (see GearLeak.cs).
                     purged += PurgeLeakedCloneGearDuplicates(instance);
                     SceneScan.SetLocal(null, null);
                 }
@@ -715,9 +545,7 @@ namespace SeamlessInteriors
             s_SweptPlaceableCount = CountGamePlaceables();
             s_SweepTargets.Clear();
 
-            // Something was found: go back to the shortest interval, because whatever put
-            // it there may still be doing so. Nothing for several sweeps in a row: widen,
-            // the same way the collider repair does.
+            // Something was found: go back to the shortest interval; nothing for several sweeps in a row: widen it, as the collider repair does.
             if (adopted > 0 || purged > 0)
             {
                 s_StraySweepInterval = STRAY_SWEEP_INTERVAL;
@@ -732,9 +560,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // A region change invalidates the counts and the backoff: the new region's
-        // buildings have never been swept. The ten-second check is released too, so the
-        // new region schedules its own instead of inheriting a spent flag.
+        // A region change invalidates the counts and the backoff, and releases the ten-second check so the new region schedules its own.
         public static void ResetStraySweep()
         {
             s_InitialCheckGeneration++;
@@ -796,9 +622,7 @@ namespace SeamlessInteriors
             if (s_DebugBounds)
                 ModLogger.Info($"[SAVE-LOAD-FIX] {instance.Config.InteriorSceneBaseName} isInside={isInside} | pos={playerTransform.position}");
 
-            // Shell and interior must be exact opposites of each other.
-            // ...unless the building is PARKED, where the shell stays on with the player inside so the
-            // porch can be seen from the windows. See KeepParkedShellOn in WindowPortals.cs.
+            // Shell and interior must be exact opposites, unless the building is parked, where the shell stays on with the player inside (see KeepParkedShellOn in WindowPortals.cs).
             bool parked = instance.Config != null && instance.Config.ParkOffset != Vector3.zero;
             bool shellActiveWrong = instance.ExteriorShell != null
                                  && instance.ExteriorShell.activeSelf == isInside
@@ -814,12 +638,7 @@ namespace SeamlessInteriors
 
             if (isInside && instance.MasterInterior != null)
             {
-                // Restore from the saved local-space position (the most reliable source).
-                //
-                // CRITICAL: only used when the save belongs to THIS instance. Otherwise,
-                // even for a player who saved outside (the geometric isInside test can
-                // give a false positive in a doorway), they would be teleported to the
-                // point stored for a previous clone scene.
+                // Restore from the saved local-space position (the most reliable source), only when the save belongs to this instance.
                 string instanceId = instance.Config.ResolvedInstanceId;
                 Vector3? savedLocalPosition = GetSavedPlayerLocalPosition(instanceId);
                 Quaternion? savedLocalRotation = GetSavedPlayerLocalRotation(instanceId);

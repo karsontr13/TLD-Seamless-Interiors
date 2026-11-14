@@ -6,35 +6,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── SEVERAL BUILDINGS AT ONCE ───
-        //
-        // The outside-in portals were written for one building, the nearest, and everything they
-        // own was a static. That was enough at the Camp Office, which stands alone. At the lake
-        // cabins it was not (owner, 2026-09-18, between Lake Cabins E and F, 16.4 and 16.6 m away):
-        // "when buildings are close together like this, it flips between them often and closely",
-        // and "it causes a significant frame hitch whenever it happens." Each flip tore down one
-        // building's dressing, switched its room off, dressed the other and switched that room on.
-        // Timed the same day over six flips: teardown 43 to 51 ms, dressing 17 to 26, switching the
-        // room on 48 to 76, so 110 to 147 ms in ONE frame, as often as every 0.8 s. And the building
-        // that lost had nothing behind its glass while the player was looking straight at it.
-        //
-        // So (owner): "keep them all loaded and enable just the outside-in camera portals for the
-        // one the player is looking at the most."
-        //
-        //   - Every supported shell within OUTSIDE_IN_DRESSING_RANGE stays DRESSED. The dressing is
-        //     static geometry; it costs nothing to keep and 20 ms to make.
-        //   - The rooms of the nearest few within portal range are HELD OPEN, all at once. How many
-        //     is a preference, because a held room is a switched-on room and not everyone has the
-        //     owner's machine. One reproduces the old behavior.
-        //   - THE CAMERAS ARE NOT PER BUILDING AND NEVER WERE. The pool is per window, and every
-        //     held room's windows compete for it by apparent size (RenderOutsideInPortals). Two
-        //     cabins side by side cost no more cameras than one.
-        //
-        // HOW THE STATICS BECAME PER BUILDING WITHOUT REWRITING 2,000 LINES THAT WORK. Each one is
-        // now a property forwarding to s_OI, the building currently BOUND, and every function in
-        // OutsideInPortals.cs works on the bound building exactly as it worked on the only one.
-        // The tick binds each building in turn. Code outside this system that asks about "the"
-        // building (cleaning a window) finds the nearest one bound, which is what it always meant.
+        // Several buildings at once: every supported shell in range stays dressed, the nearest few rooms are held open, and the statics forward to s_OutsideIn, the building currently bound.
 
         // A blank building is bound when there is none, so nothing here is ever null.
         private static readonly OutsideInBuilding s_OutsideInNone = new OutsideInBuilding();
@@ -45,30 +17,14 @@ namespace SeamlessInteriors
         // everything else.
         private static readonly HashSet<string> s_OutsideInUnsupported = new HashSet<string>();
 
-        // A dressed building is kept this much past the range it was dressed at, for the reason a
-        // held room is: a player pacing along the line. It was 10 m, and the line found the player
-        // anyway: walking among Lake Cabins E, F and A_2 is walking 150 to 175 m from Lake Cabin A_1,
-        // which was dressed and undressed again and again (owner, 2026-09-18: "a few quick hitches
-        // when walking between the three buildings"; the log had A_1 dressed twice in 30 s, 9.8 ms
-        // each, and a 70.9 ms frame in this system's tick in the period it was dropped, which the
-        // teardown did not log at the time and now does). Dressing costs nothing to keep.
+        // A dressed building is kept this much past the range it was dressed at, so a player pacing along the line does not dress and undress it repeatedly.
         private const float OUTSIDE_IN_DRESSING_RELEASE_MARGIN = 100f;
 
-        // A ROOM IS HELD MUCH FURTHER OUT THAN ITS WINDOWS ARE DRAWN. The portal range exists to stop
-        // paying for cameras too small to read, and it used to switch the room off with them. But a
-        // held room nobody is looking into is nearly free - the whole tick was 0.7 ms with three
-        // held and one camera drawing, and the main camera never draws their layer - while switching
-        // one on or off is about 50 ms. With three cabins side by side the player crossed the 50 m
-        // line for all of them together (owner, 2026-09-18, "still a few frame hitches": the log had
-        // three rooms returned within 0.2 s at 55 m, 44 to 48 ms each, and three opened again at
-        // 50 m). So the cameras keep the portal range and the room keeps this one: the switch then
-        // happens far from the building, seldom, and with nothing on screen to show it.
+        // A room is held much further out than its windows are drawn, since a held room nobody looks into is nearly free and switching one on or off costs about 50 ms.
         private const float OUTSIDE_IN_ROOM_HOLD_RANGE = 100f;
         private const float OUTSIDE_IN_ROOM_RELEASE_MARGIN = 15f;
 
-        // A held room defends its place against a nearer newcomer by this factor of distance, so
-        // that with more buildings in range than rooms allowed, the last place does not change
-        // hands on every step.
+        // A held room defends its place against a nearer newcomer by this factor of distance, so the last place does not change hands on every step.
         private const float OUTSIDE_IN_HELD_ROOM_ADVANTAGE = 0.85f;
 
         private static MelonPreferences_Entry<int> s_PrefOutsideInMaxHeldRooms;
@@ -212,9 +168,7 @@ namespace SeamlessInteriors
             s_OutsideInUnsupported.Clear();
         }
 
-        // Drops buildings that have gone out of range or out of existence, and dresses AT MOST ONE
-        // new one per frame, nearest first. Arriving in a region with ten buildings in range is ten
-        // frames of 20 ms, not one of 200.
+        // Drops buildings that are out of range or gone, and dresses at most one new one per frame, nearest first.
         private static void UpdateOutsideInBuildingSet(Vector3 eye)
         {
             float keepRange = OUTSIDE_IN_DRESSING_RANGE + OUTSIDE_IN_DRESSING_RELEASE_MARGIN;
@@ -264,10 +218,7 @@ namespace SeamlessInteriors
                 float distance = ShellDistanceFrom(instance, eye); distance *= distance;
                 if (distance >= nextDistance) continue;
 
-                // Measured from the shell's own mesh where the author's table has no entry, and only
-                // for a shell that IS the configured one: in a save where a cabin is burnt the mod
-                // binds the ruin, and the intact cabin's windows hung in the air round it (found
-                // 2026-09-18 at burnt Lake Cabin B). See ShellWindows.cs.
+                // Measured from the shell's own mesh where the author's table has no entry, and only for the configured shell (a burnt cabin binds the ruin).
                 WindowSpot[] unused;
                 if (!TryGetShellWindows(instance, out unused)) continue;
 
@@ -302,10 +253,7 @@ namespace SeamlessInteriors
             return false;
         }
 
-        // Which dressed buildings have their rooms held open this frame: within the hold range (and
-        // 15 m more once held), never with the player possibly inside, nearest first, up to the
-        // preference. And which of them are near enough for their windows to be drawn: the portal
-        // range, and 5 m more once drawing. Distances were refreshed by UpdateOutsideInBuildingSet.
+        // Which dressed buildings have rooms held open this frame (within hold range, nearest first, up to the preference) and which are near enough for their windows to be drawn.
         private static readonly List<OutsideInBuilding> s_OutsideInHeldOrder = new List<OutsideInBuilding>();
 
         private static void ChooseOutsideInHeldRooms(Vector3 eye)
@@ -343,9 +291,7 @@ namespace SeamlessInteriors
 
                 var pick = s_OutsideInHeldOrder[best];
                 s_OutsideInHeldOrder.RemoveAt(best);
-                // ROOMS THAT OVERLAP AT PARK HEIGHT ARE NEVER HELD TOGETHER: each camera would draw the
-                // other's walls, and the open one's colliders stand in the other's rooms (Milton H2/F3,
-                // 2026-10-09). The better-ranked one is held, the other keeps its dressing.
+                // Rooms that overlap at park height are never held together; the better-ranked one is held and the other keeps its dressing.
                 if (OverlapsChosenRoom(pick)) { taken--; continue; }
                 pick.WantHeld = true;
                 s_OutsideInChosen.Add(pick);
@@ -370,24 +316,12 @@ namespace SeamlessInteriors
             return false;
         }
 
-        // ─── WHAT IT COSTS, IN THE LOG ───
-        //
-        // Holding several rooms open was chosen without knowing its price per frame, and the owner's
-        // standing requirement is a frame-time pass before release: "Not everyone has a fast computer
-        // and GPU like I do." This is the CPU half of that: this system's own tick, averaged, with
-        // what it was serving, one line every 15 seconds while any room is held. It cannot see the
-        // GPU, or what a switched-on room costs the rest of the game. Only with Verbose Logging on
-        // (F7), like every other routine line of this system: with it off the tick is not timed at
-        // all (owner, 2026-09-18).
+        // Cost report: this system's own tick averaged, with what it served, one line every 15 seconds while any room is held; only with Verbose Logging on.
         private const float OUTSIDE_IN_COST_REPORT_SECONDS = 15f;
         private static double s_OutsideInCostSum, s_OutsideInCostWorst;
         private static int s_OutsideInCostFrames, s_OutsideInCostCameras;
 
-        // THE WHOLE FRAME, not only this system's part of it, because the tick has been under 3 ms
-        // through every hitch the owner has felt since the rooms stopped trading places. A frame
-        // over 25 ms is a dropped frame at 60; over 50 is one anybody notices. Counted alongside:
-        // frames during which the author's content fill was running, the one other heavy thing
-        // known to happen while the player is simply walking about.
+        // Counts whole-frame slow and very slow frames (over 25 ms and over 50 ms) and frames during which the content fill ran.
         private static int s_OutsideInCostSlowFrames, s_OutsideInCostVerySlowFrames, s_OutsideInCostFillFrames;
         private static float s_OutsideInCostLongestFrame;
         private static float s_OutsideInCostReportAt;

@@ -6,11 +6,7 @@ using System.Collections.Generic;
 
 namespace SeamlessInteriors
 {
-    // The heart of the mod: every door that would normally trigger a scene load is
-    // intercepted here and turned into a teleport inside the current region, so the
-    // loading screen never appears.
-    // Arriving back from the mine the game spawns the player at a point the region lacks; the drop before
-    // SI places them in the clone must not hurt (sprained ankle).
+    // The heart of the mod: every door that would trigger a scene load becomes a teleport inside the current region. This patch stops fall damage when arriving back from the mine, where the game spawns the player at a point the region lacks.
     [HarmonyLib.HarmonyPatch(typeof(FallDamage), nameof(FallDamage.ApplyFallDamage))]
     public class ArrivalFallDamagePatch
     {
@@ -103,10 +99,7 @@ namespace SeamlessInteriors
             // The lighting in force now is the side being left; see ParkedRoomDoorLighting.cs.
             SeamlessInteriorsMod.RememberLightingBeforeDoor();
 
-            // ─── SUB-INTERIOR LINK CHECK ───
-            // Transition from inside one interior scene into another
-            // (e.g. the basement door inside FarmHouse, the doors inside Carter Dam).
-            // This has to run BEFORE the normal enter/exit logic.
+            // Sub-interior link check: transition from inside one interior scene into another (the basement door inside FarmHouse, the doors inside Carter Dam); runs before the normal enter/exit logic.
             {
                 var subResult = TryHandleSubInteriorLink(__instance);
                 if (subResult.HasValue)
@@ -118,10 +111,7 @@ namespace SeamlessInteriors
             bool isEntering = false;
             bool isExiting = false;
 
-            // Does this door belong to one of the active buildings?
-            // IMPORTANT: the RunCompleted check was REMOVED. Instances that are not ready
-            // yet must match too, otherwise the game treats the door as an original
-            // scene transition.
+            // Does this door belong to one of the active buildings? Instances that are not ready yet must match too, or the game treats the door as an original scene transition.
             foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 bool isShellDoor = instance.ExteriorShell != null && __instance.transform.IsChildOf(instance.ExteriorShell.transform);
@@ -152,12 +142,7 @@ namespace SeamlessInteriors
                         isExiting = true;
                         break;
                     }
-                    // SHELL CHILD DOOR POINTING AT A DIFFERENT SCENE:
-                    // the door is a child of the shell, but m_SceneToLoad is not this
-                    // instance's scene. It may be another instance's InteriorSceneBaseName
-                    // (e.g. the basement's outer door sits on the FarmHouse shell but
-                    // points at the FarmHouseABasement scene). Find that instance and
-                    // redirect to it.
+                    // Shell child door pointing at a different scene: it may be another instance's InteriorSceneBaseName (the basement's outer door on the FarmHouse shell), so redirect to that instance.
                     else if (isShellDoor)
                     {
                         // Several buildings can share that scene: take the one nearest the door, not the first.
@@ -184,21 +169,13 @@ namespace SeamlessInteriors
                 }
             }
 
-            // A shell door was expected but nothing matched?
-            // Door triggers (LoadScene/InteriorLoadTrigger) are not necessarily children
-            // of the shell - they can exist as their own root objects on the map.
-            // Match those to the right instance by proximity to FallbackPosition.
-            // CRITICAL: the m_SceneToLoad match is MANDATORY. Without it the basement
-            // door matches FarmHouse but neither the enter nor the exit flag can be set,
-            // and it falls through to the original scene transition.
+            // A shell door was expected but nothing matched: door triggers can be root objects on the map, so they are matched to the instance by proximity to FallbackPosition; the m_SceneToLoad match is mandatory.
             if (matchedInstance == null)
             {
                 float bestDistance = float.MaxValue;
                 foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
                 {
-                    // Measured to the nearer half: the exit doors of a parked clone are
-                    // nowhere near FallbackPosition, and matching them on that alone let
-                    // them fall through to a vanilla scene transition.
+                    // Measured to the nearer half of the building, since a parked clone's exit doors are nowhere near FallbackPosition.
                     float distToFallback = instance.DistanceFrom(__instance.transform.position);
                     if (distToFallback < 30f && distToFallback < bestDistance)
                     {
@@ -239,15 +216,7 @@ namespace SeamlessInteriors
 
             if (matchedInstance == null)
             {
-                // Transitioning into an original (unmodded) interior: save the clone data
-                // first so none of it is lost.
-                //
-                // PERFORMANCE: this used to SetActive(true) every clone scene one by one
-                // and close them again after saving - on a 15-building map that was 30
-                // activations per door use, i.e. OnEnable/OnDisable on thousands of
-                // components. No longer needed: the save functions only open a clone
-                // scene briefly when there REALLY is a borderline candidate
-                // (see SavePlaceablePositions / SaveInactiveSceneGearItems).
+                // Transitioning into an original (unmodded) interior: save the clone data first so none of it is lost; the save functions open a clone scene only for a borderline candidate.
                 SceneScan.Begin();
                 try
                 {
@@ -296,13 +265,7 @@ namespace SeamlessInteriors
                 // A shell left in a switched-off variant group would stay up around the player.
                 SeamlessInteriorsMod.RevalidateExteriorShellAtDoor(matchedInstance);
 
-                // LAST CHANCE TO FILL THE BUILDING.
-                //
-                // Content is normally restored by the prefetch while the player walks up
-                // (see SeamlessInteriorsMod.Hydration.cs), but they can arrive without
-                // any warning - a teleport, or a save loaded right on the doorstep. The
-                // door is the point of no return: one frame later they are inside and
-                // looking at the room, so this call blocks until the room is real.
+                // Last chance to fill the building: content is normally restored by the prefetch, but a teleport or a save loaded on the doorstep skips it, so this call blocks until the room is real.
                 long perf = SeamlessInteriorsMod.PerfProbe.Begin();
                 SeamlessInteriorsMod.EnsureHydratedNow(matchedInstance, "entered by the door");
                 SeamlessInteriorsMod.PerfProbe.End(SeamlessInteriorsMod.PerfProbe.Section.PortalHydrate, perf);
@@ -367,19 +330,10 @@ namespace SeamlessInteriors
                 GameManager.GetPlayerManagerComponent().TeleportPlayer(spawnPosition, FacingIntoRoom(matchedInstance, spawnPosition, GameManager.GetPlayerTransform().rotation));
                 SeamlessInteriorsMod.PerfProbe.End(SeamlessInteriorsMod.PerfProbe.Section.PortalMarkInside, perf);
 
-                // AFTER the teleport, so the player is already in the building. The
-                // watchdog would otherwise do this, but NotifyPortalUsed above has just
-                // told it to stand back, so the blizzard kept falling indoors until the
-                // suppression expired.
+                // After the teleport the player is already in the building: apply the particle killers on the spot, since the watchdog stands back after NotifyPortalUsed.
                 SeamlessInteriorsMod.ApplyParticleKillers(matchedInstance, true);
 
-                // A PARKED ROOM IS SWITCHED OVER IN THIS FRAME, NOT THE NEXT. The stand-in eye, and the
-                // fog, snow and snow planes that key on it, are otherwise set by the next OnUpdate, and
-                // this door runs after this frame's. Measured 2026-09-22 with a per-frame probe: the
-                // first frame in the room was drawn with the fog pass on and the eye off, then the next
-                // frame took about 400 ms, so that one wrong frame stayed on screen - the owner's "fog
-                // for a split second". Applied here in the console, the first frame had the eye on and
-                // the fog off, and the owner: "fog flash is gone".
+                // A parked room is switched over in this frame, not the next: the stand-in eye and the fog, snow and snow planes that key on it are otherwise set by the next OnUpdate, one frame late.
                 SeamlessInteriorsMod.TickParkedCullEye();
                 SeamlessInteriorsMod.TickParkedRoomFog(GameManager.GetMainCamera());
 
@@ -394,12 +348,7 @@ namespace SeamlessInteriors
             {
                 Vector3 spawnPosition = ResolveExitPoint(matchedInstance, __instance);
 
-                // ORDER MATTERS: close the building FIRST - hide the items, deactivate
-                // MasterInterior, bring the shell (and a sub-interior's parent shell) back.
-                // Teleporting before that lets the game's own mechanics (or TeleportPlayer)
-                // collide with the still-active clone scene colliders up in the air and
-                // fling the player upwards (the "spawned in mid-air" bug).
-                // The door-less exit runs the very same sequence (PlayerLocation.cs).
+                // Order matters: close the building first (hide the items, deactivate MasterInterior, bring the shell back); teleporting before that lets the still-active clone colliders fling the player upwards.
                 SeamlessInteriorsMod.ExitInteriorState(matchedInstance, "exited by the door", true);
 
                 // Ground is resolved and the teleport performed LAST, so the outside
@@ -409,12 +358,7 @@ namespace SeamlessInteriors
 
                 SeamlessInteriorsMod.ApplyParticleKillers(matchedInstance, false);
 
-                // AND SWITCHED BACK IN THIS FRAME ON THE WAY OUT. The entry above got this on
-                // 2026-09-22; the exit did not, so the first frames outside kept the room's state,
-                // the fog pass off most visibly (owner, 2026-09-28: "going out it was most noticeably
-                // the fog being absent"). Tried in the console as a postfix doing exactly this, then
-                // judged "better". The body and near clip still follow in the next OnUpdate; he: those
-                // can be late, only what is seen matters.
+                // And switched back in this frame on the way out, so the first frames outside do not keep the room's state (the fog pass off).
                 SeamlessInteriorsMod.TickParkedCullEye();
                 SeamlessInteriorsMod.TickParkedRoomFog(GameManager.GetMainCamera());
                 SeamlessInteriorsMod.TickParkedSnowEmitters();
@@ -427,13 +371,7 @@ namespace SeamlessInteriors
             return true;
         }
 
-        // ARRIVING INDOORS, THE PLAYER FACES INTO THE ROOM, straight away from the room door they came in
-        // by, as the game's own spawn points do. The config holds entry positions only, so the facing
-        // used to be whatever it was outside, which is into the room only while the room's door stands
-        // square to the building's. At Barn A, turned to its barn, the side door's room door is on a
-        // wall a quarter turn round and the player arrived facing the wall to their left (owner,
-        // 2026-09-30). The direction is from the room door to the landing spot, which the entries place
-        // just in front of each door; no door within reach, and the facing is left as it was.
+        // Arriving indoors, the player faces into the room: the direction is from the room door to the landing spot; with no door within reach the facing is left as it was.
         private const float ENTRY_FACING_DOOR_REACH = 3f;
 
         private static Quaternion FacingIntoRoom(SeamlessInteriorInstance instance, Vector3 spawnPos, Quaternion asWas)
@@ -464,9 +402,7 @@ namespace SeamlessInteriors
 
                 foreach (var dsp in instance.Config.DoorSpawnPoints)
                 {
-                    // The NAME CHECK WAS DROPPED ENTIRELY: in The Long Dark the name of
-                    // the clicked trigger usually differs from the prefab name.
-                    // Matching is done on XZ distance only.
+                    // The name check was dropped entirely, since the clicked trigger's name usually differs from the prefab name; matching is on XZ distance only.
                     float distance = Vector2.Distance(new Vector2(clickedDoorPosition.x, clickedDoorPosition.z), new Vector2(dsp.DoorTransformPosition.x, dsp.DoorTransformPosition.z));
 
                     if (distance < minimumDistance)
@@ -482,11 +418,7 @@ namespace SeamlessInteriors
                     if (SeamlessInteriorsMod.s_DebugBounds)
                         ModLogger.Info($"[DEBUG-DOOR] ENTRY OK - clicked object: {door.gameObject.name}, matched door: {closestDoor.DoorName}, distance: {minimumDistance}");
 
-                    // The CONFIG coordinates only are carried to the parked room. They were
-                    // authored against a clone standing on its shell, so a parked clone has
-                    // moved, and perhaps turned, out from under them. Positions read from
-                    // objects in the clone (below) have already moved with it and must not be
-                    // carried a second time.
+                    // The config coordinates are carried to the parked room, since they were authored against a clone standing on its shell; positions read from objects in the clone have already moved with it.
                     return SeamlessInteriorsMod.ParkedInteriorPoint(instance, closestDoor.EntryPosition);
                 }
             }
@@ -512,9 +444,7 @@ namespace SeamlessInteriors
         {
             Vector3 spawnPosition = GetDoorExitPosition(instance, door, out bool vanillaExitPoint);
 
-            // DYNAMIC ELEVATION CORRECTION (guards against config mistakes).
-            // If the author raised ExitPosition by hand instead of using YOffset,
-            // spawnPos.y ends up hanging in the air. The game's own exit points are on the ground already.
+            // Dynamic elevation correction: if the author raised ExitPosition by hand instead of using YOffset, the spawn point would hang in the air; the game's own exit points are already on the ground.
             if (!vanillaExitPoint && instance.ExteriorShell != null && instance.MasterInterior != null)
             {
                 float yDelta = instance.MasterInterior.transform.position.y - instance.ExteriorShell.transform.position.y;
@@ -524,9 +454,7 @@ namespace SeamlessInteriors
                     float distToHigh = Mathf.Abs(spawnPosition.y - instance.MasterInterior.transform.position.y);
                     float distToLow = Mathf.Abs(spawnPosition.y - instance.ExteriorShell.transform.position.y);
 
-                    // Closer to the RAISED clone scene (MasterInterior) means that lift
-                    // (yDelta) is baked into spawnPos. Subtract it to bring the point
-                    // down to the exterior shell's ground level.
+                    // Closer to the raised clone scene (MasterInterior) means that lift (yDelta) is baked into spawnPos, so it is subtracted to reach the shell's ground level.
                     if (distToHigh < distToLow)
                     {
                         spawnPosition.y -= yDelta;
@@ -558,11 +486,7 @@ namespace SeamlessInteriors
 
                 foreach (var dsp in instance.Config.DoorSpawnPoints)
                 {
-                    // NOTE: when exiting, the player is INSIDE. So the clicked door is
-                    // compared against the interior 'EntryPosition', not the outdoor
-                    // 'DoorTransformPosition'.
-                    // The clicked door is inside the clone, so the interior coordinate it is
-                    // compared against has to be moved with it.
+                    // When exiting, the player is inside, so the clicked door is compared against the interior 'EntryPosition' (moved along with the parked clone), not the outdoor 'DoorTransformPosition'.
                     Vector3 entryPosition = SeamlessInteriorsMod.ParkedInteriorPoint(instance, dsp.EntryPosition);
                     float distance = Vector2.Distance(new Vector2(clickedDoorPosition.x, clickedDoorPosition.z), new Vector2(entryPosition.x, entryPosition.z));
 
@@ -599,9 +523,7 @@ namespace SeamlessInteriors
                 }
             }
 
-            // Entrances outside the shell keep their exit point elsewhere in the region
-            // (Milton trailer: Design/Transitions/MiltonTrailer). Whole-scene search, once per exit.
-            // The region's sub-scenes too: the mine concentrator's exit points live in MiningRegion_SANDBOX.
+            // Entrances outside the shell keep their exit point elsewhere in the region (and in its sub-scenes, such as MiningRegion_SANDBOX); a whole-scene search, once per exit.
             if (!string.IsNullOrEmpty(door.m_ExitPointName))
             {
                 // Measured from where the door stands outdoors: a parked clone's door is ParkOffset up.
@@ -683,7 +605,7 @@ namespace SeamlessInteriors
             if (door == null || string.IsNullOrEmpty(door.m_SceneToLoad)) return;
             var instance = SeamlessInteriorsMod.FindInstanceOwning(door.transform);
             // Marked only where the game should load the scene: marked always, the Riken's hull zones sent its
-            // doors in and out to the game, loading the original ship or the region again (2026-10-14).
+            // doors in and out to the game, loading the original ship or the region again.
             if (instance == null) { if (TryRedirectIntoClone(door)) MarkDecided(door); return; }
             if (!LeadsToARegion(door.m_SceneToLoad) && door.m_SceneToLoad != instance.Config.InteriorSceneBaseName
                 && (instance.Config.DoorSpawnPoints == null || instance.Config.DoorSpawnPoints.Count == 0)
@@ -796,38 +718,14 @@ namespace SeamlessInteriors
                 }
             }
 
-            // ONE CENTIMETER ABOVE THE SURFACE, NOT FIVE. It was 5 cm, and the owner could see it:
-            // "When exiting, the player visibly jumps downwards." Measured 2026-09-18 with a
-            // frame-by-frame probe across two exits from the Camp Office: the teleport lands on the
-            // right surface (the shell's own porch), grounded from the first frame, camera a constant
-            // 1.750 m above the feet, so no fall and no landing dip; and the feet arrive exactly
-            // 0.050 m above the porch and drop it within 91 ms, touching 3 m/s downward for a frame.
-            // That drop was the whole of the "jump". The same 5 cm showed on the way in.
-            //
-            // ZERO, AND THE VALUE WAS FOUND IN THE RUNNING GAME, NOT GUESSED. A first fix guessed 1 cm
-            // "so the controller never starts inside the floor" and was staged untested. A console
-            // trial then teleported the player onto the floor under them at 5, 1 and 0 cm and
-            // watched 75 frames each: 5 cm dropped 5.0, 1 cm dropped 1.0 at 0.6 m/s, 0 cm dropped
-            // 0.0, never read below the surface and never left the ground. The margin guards
-            // against nothing, so there is none.
+            // The landing is exactly on the surface with no margin: a margin of centimetres made the player visibly drop on arrival, and zero never read below the surface.
             if (bestHit.HasValue)
                 return new Vector3(pos.x, bestHit.Value.point.y + SNAP_LIFT, pos.z);
 
             return pos;
         }
 
-        // ─── THROUGH BLACK AT THE DOOR ───
-        //
-        // Owner, 2026-09-30, after more pop-in at the doors: "Instead of chasing this more and more
-        // like we've already done, I think we should just add a short fade in and out to black."
-        // Settled live on a console prototype the same day: a quarter of a second to black, a
-        // quarter held, a quarter back. Only where this mod moves the player itself: a door the
-        // game handles (an unmodded interior) keeps the game's own fade. Meant to go again once
-        // the doors show the other side (door portals).
-        //
-        // The first use of the door starts the fade and stops there; the fade uses the door again
-        // with s_DoorFadeThrough set, which does the move exactly as a door with no fade does.
-        // Clicks while a fade runs do nothing. The screen always comes back, even after an error.
+        // Through black at the door: a short fade to black, hold and fade back (0.25 s each) wherever this mod moves the player itself; the first use of the door starts the fade and the fade then uses it again with s_DoorFadeThrough set.
         private const float DOOR_FADE_OUT_SECONDS = 0.25f, DOOR_FADE_HOLD_SECONDS = 0.25f, DOOR_FADE_IN_SECONDS = 0.25f;
         private static bool s_DoorFadeThrough, s_DoorFadeBusy;
 
@@ -871,13 +769,7 @@ namespace SeamlessInteriors
             Vector3 doorPosition = door.transform.position;
             string sceneToLoad = door.m_SceneToLoad;
 
-            // 1) PARENT -> CHILD: the player is inside the parent instance, going down.
-            //    CRITICAL FILTER: the door's m_SceneToLoad MUST point at the child scene,
-            //    otherwise FarmHouse's normal exit doors (leading to RuralRegion) are
-            //    caught too.
-            //    EXTRA FILTER: the door MUST be a child of the parent MasterInterior.
-            //    Outside doors (on the shell or on the map) must not enter this flow -
-            //    they are routed straight to the basement instance by the normal flow.
+            // 1) Parent to child: the player is inside the parent instance going down; the door's m_SceneToLoad must point at the child scene and the door must be a child of the parent MasterInterior.
             foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (!instance.RunCompleted) continue;
@@ -931,11 +823,7 @@ namespace SeamlessInteriors
                     }
                     if (targetInstance.ExteriorShell != null) targetInstance.ExteriorShell.SetActive(false);
 
-                    // ORDER MATTERS: close the parent FIRST, then show the child's items.
-                    // The parent's closing step scans the items in its own volume and, in
-                    // nested buildings (basement/upper floor), also covers the child's
-                    // items. In the reverse order the child's colliders were switched off
-                    // again immediately.
+                    // Order matters: close the parent first, then show the child's items, since the parent's closing step also covers the child's items in nested buildings.
                     SeamlessInteriorsMod.HideInteriorCompletely(instance);
                     if (instance.ExteriorShell != null) instance.ExteriorShell.SetActive(false);
 
@@ -957,12 +845,7 @@ namespace SeamlessInteriors
                 }
             }
 
-            // 2) CHILD -> PARENT: the player is inside the child instance, going back up.
-            //    CRITICAL FILTER: the door's m_SceneToLoad MUST point at the parent scene.
-            //    The basement's outside door has m_SceneToLoad = "RuralRegion", which is
-            //    not the parent scene "FarmHouseA", so it does not match here.
-            //    The basement's upstairs door has m_SceneToLoad = "FarmHouseA", so it
-            //    matches and teleports to the parent.
+            // 2) Child to parent: the player is inside the child going back up; the door's m_SceneToLoad must point at the parent scene (the basement's outside door points at the region and does not match).
             foreach (var parentInstance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (!parentInstance.RunCompleted) continue;
@@ -990,9 +873,7 @@ namespace SeamlessInteriors
 
                     SeamlessInteriorsMod.PlayDoorTransitionSound();
 
-                    // Coming back up: the parent may have been closed long enough that it
-                    // was never filled (or was torn down and rebuilt), so make sure of it
-                    // before it is shown again.
+                    // Coming back up: the parent may never have been filled or may have been rebuilt, so make sure of it before it is shown again.
                     SeamlessInteriorsMod.EnsureHydratedNow(parentInstance, "return from sub-space");
 
                     // Activate the parent and force all of its renderers on.
@@ -1010,11 +891,7 @@ namespace SeamlessInteriors
                     SeamlessInteriorsMod.HideInteriorCompletely(childInstance);
                     if (childInstance.ExteriorShell != null) childInstance.ExteriorShell.SetActive(true);
 
-                    // Outside-world objects: the child's list OVERLAPS heavily with the
-                    // parent's (shared ancestor colliders). The child's list used to be
-                    // re-enabled unconditionally here, bringing back the objects the
-                    // parent had just hidden. The decision is now made in one place, based
-                    // on which clones are currently open.
+                    // Outside-world objects: the child's hide list overlaps the parent's, so the decision is made in one place based on which clones are currently open.
                     SeamlessInteriorsMod.SyncExternalHiddenObjects();
 
                     SeamlessInteriorsMod.SetInteriorItemsVisible(parentInstance, true);

@@ -4,14 +4,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─────────────────────────────────────────────────────────────────
-        // CLONE VOLUME PRE-FILTERING (shared helpers)
-        //
-        // Every scene-wide flow (saving, visibility, adoption) asks the same two
-        // questions: "does this object fall inside this clone's volume" and "does
-        // answering that need an expensive ray test". The same code had been copied
-        // by hand into four places; it lives here now.
-        // ─────────────────────────────────────────────────────────────────
+        // Clone volume pre-filtering: shared helpers for "does this object fall inside the clone's volume" and "does answering need a ray test".
 
         public enum StrayVerdict
         {
@@ -54,17 +47,7 @@ namespace SeamlessInteriors
             return false;
         }
 
-        // Which interior this scene belongs to: "CampOffice_SANDBOX" -> "CampOffice".
-        // Null when the scene is not one of the mod's interiors at all.
-        //
-        // The mod pulls each interior in as three additive scenes - the base name plus
-        // the "_SANDBOX" and "_DLC01" variants - and empties them into the clone.
-        //
-        // THERE IS DELIBERATELY NO "IsInteriorSceneName" ANY MORE. A bare yes/no on the
-        // name reads as "this belongs to the mod", and it does not: the original room
-        // the player walks into through a loading screen carries the very same name.
-        // One caller made that assumption and it cost the player every piece of
-        // furniture they moved indoors. Ask IsInteriorLoadedAsCloneTemplate instead.
+        // Which interior this scene belongs to ("CampOffice_SANDBOX" gives "CampOffice"), null when it is not one of the mod's interiors; there is deliberately no bare yes/no name test (use IsInteriorLoadedAsCloneTemplate).
         public static string GetInteriorBaseName(string sceneName)
         {
             if (string.IsNullOrEmpty(sceneName)) return null;
@@ -85,35 +68,7 @@ namespace SeamlessInteriors
             return null;
         }
 
-        // ─────────────────────────────────────────────────────────────────
-        // TEMPLATE, OR THE ROOM THE PLAYER IS STANDING IN?
-        //
-        // An interior scene reaches the game in two completely different ways and the
-        // mod has to treat them as opposites:
-        //
-        //   TEMPLATE - the mod loads it additively, next to the region, purely to copy
-        //              its contents into a clone. Nothing in it belongs to the world and
-        //              nothing in it may reach the game's own save.
-        //
-        //   THE REAL ROOM - the game itself takes the player inside through a loading
-        //              screen, exactly as it would with no mod installed. Everything in
-        //              it is the player's real surroundings and the game's save is the
-        //              only thing recording it.
-        //
-        // Telling them apart by scene NAME alone is impossible, and treating the second
-        // as the first is not a cosmetic mistake: it silently threw away every piece of
-        // furniture the player moved while standing in an original interior.
-        //
-        // Two things separate them, and either one is enough to prove "real room":
-        //
-        //   1. The mod only ever pulls a template in while the REGION is loaded around
-        //      it. Walking into an original interior unloads the region first, so with
-        //      no supported exterior loaded there is no cloning going on at all.
-        //
-        //   2. During the changeover both can briefly be loaded at once - and in that
-        //      moment the game is restoring the interior's own save. The ACTIVE scene is
-        //      what settles it: the game makes the room the player is entering active,
-        //      while a template is only ever an additive passenger.
+        // Template, or the room the player is standing in? An interior scene is a template when the mod loads it additively next to a loaded region, and the real room when the active scene is the interior or no supported region is loaded.
         public static bool IsInteriorLoadedAsCloneTemplate(string sceneName)
         {
             string interiorBase = GetInteriorBaseName(sceneName);
@@ -127,10 +82,7 @@ namespace SeamlessInteriors
             return activeBase != interiorBase;
         }
 
-        // Is a region the mod clones into currently loaded?
-        //
-        // Cached for the frame: every placeable in a template scene asks this as it
-        // wakes up, and that is hundreds of calls inside one loading frame.
+        // Is a region the mod clones into currently loaded? Cached for the frame, since every placeable in a template asks as it wakes up.
         private static int s_ExteriorLoadedFrame = -1;
         private static bool s_ExteriorLoadedAnswer;
 
@@ -187,21 +139,10 @@ namespace SeamlessInteriors
             if (instance.IsPositionInParkedRoom(position, 0f))
                 return BelongsToAnotherInstance(instance, candidate) ? StrayVerdict.Outside : StrayVerdict.Inside;
 
-            // Purely geometric volume test - needs no colliders, works while the clone
-            // is switched off. The volume is shrunk slightly so outdoor items standing
-            // in a doorway are not swept in.
+            // Purely geometric volume test: needs no colliders and works while the clone is off, shrunk slightly so doorway items are not swept in.
             if (!instance.IsPositionInVolume(position, -0.7f)) return StrayVerdict.Outside;
 
-            // PASSING THE VOLUME TEST NO LONGER MEANS "INSIDE".
-            //
-            // The volume is an axis-aligned box around a building that is not axis
-            // aligned, so it reaches past the walls and swallows whatever the player
-            // left by the door. Claiming those into the building's save file made them
-            // disappear from the world on the next load.
-            //
-            // Everything the box accepts is now verified with a ray instead. The callers
-            // already batch that: they collect the pending candidates, open the clone
-            // ONCE, and test them together - so this costs no extra scene toggling.
+            // Passing the volume test no longer means "inside": everything the box accepts is verified with a ray by callers that batch the candidates.
             return StrayVerdict.NeedsRaycast;
         }
 
@@ -265,11 +206,7 @@ namespace SeamlessInteriors
             return s_PlacementRootName;
         }
 
-        // Is this object parked under the game's own placement root?
-        //
-        // Everything the player sets down in the world lives there, and the object's own
-        // name says nothing about it - only its parent does. Anything under that root is
-        // the player's property and the mod must never destroy it.
+        // Is this object parked under the game's own placement root? Everything the player sets down lives there and the mod must never destroy it.
         public static bool IsUnderPlacementRoot(Transform transform)
         {
             if (transform == null) return false;
@@ -293,9 +230,7 @@ namespace SeamlessInteriors
             Transform root = transform.root;
             if (root != null)
             {
-                // Player root: by cached InstanceID, without reading strings.
-                // (This method is called for thousands of objects during save/restore,
-                //  and under IL2CPP reading .name allocates a new managed string each time.)
+                // Player root: by cached InstanceID, without reading strings, since .name allocates under IL2CPP.
                 if (PlayerRefs.IsPlayerRoot(root)) return true;
 
                 if (root.name.IndexOf("WorldView", System.StringComparison.OrdinalIgnoreCase) >= 0)
@@ -351,9 +286,7 @@ namespace SeamlessInteriors
         public static System.Collections.Generic.Dictionary<string, TerrainHoleData> TerrainHoleCache = new System.Collections.Generic.Dictionary<string, TerrainHoleData>();
         public static System.Collections.Generic.Dictionary<string, bool> IsTerrainHoleActive = new System.Collections.Generic.Dictionary<string, bool>();
 
-        // Is a terrain hole WANTED for this instance (i.e. explicitly configured)?
-        // Computed once per building and cached here, to avoid running
-        // transform.Find("TerrainHoleBox") every frame.
+        // Is a terrain hole wanted for this instance (explicitly configured)? Computed once per building and cached.
         public static System.Collections.Generic.Dictionary<string, bool> TerrainHoleEnabled = new System.Collections.Generic.Dictionary<string, bool>();
 
         public static bool IsTerrainHoleWanted(SeamlessInteriorInstance instance)
@@ -372,9 +305,7 @@ namespace SeamlessInteriors
                 return true;
             }
 
-            // Option 2: a dedicated "TerrainHoleBox" object inside the prefab.
-            // If MasterInterior is not ready yet we do NOT decide and do not cache,
-            // so the question can be revisited once the scene is built.
+            // Option 2: a dedicated "TerrainHoleBox" object inside the prefab; if MasterInterior is not ready the question is neither decided nor cached.
             if (instance.MasterInterior == null) return false;
 
             bool hasBox = instance.MasterInterior.transform.Find("TerrainHoleBox") != null;
@@ -414,9 +345,7 @@ namespace SeamlessInteriors
             return last;
         }
 
-        // Buildings whose terrain hole could not be read or written this session. The state is
-        // only recorded after a successful write, so a failure used to repeat on every frame the
-        // player stood inside: a log line per frame, and the rest of OnUpdate aborted with it.
+        // Buildings whose terrain hole could not be read or written this session, so a failure is not repeated every frame.
         private static readonly System.Collections.Generic.HashSet<string> s_TerrainHoleFailed =
             new System.Collections.Generic.HashSet<string>();
 
@@ -449,26 +378,15 @@ namespace SeamlessInteriors
             if (IsTerrainHoleActive.TryGetValue(key, out currentState) && currentState == makeHole)
                 return;
 
-            // Never dug means there is nothing to fill back in.
-            // IMPORTANT: this check must come BEFORE Terrain.activeTerrain - otherwise
-            // every never-visited building paid for a pointless IL2CPP property read
-            // every frame (15 buildings x 60 fps = 900 calls per second).
+            // Never dug means nothing to fill back in; this check comes before Terrain.activeTerrain so never-visited buildings do not pay an interop read per frame.
             TerrainHoleData cache;
             bool hasCache = TerrainHoleCache.TryGetValue(key, out cache);
             if (!hasCache && !makeHole) return;
 
-            // OPT-IN GATE: never dig for buildings with no hole configured.
-            // (The fill path stays outside this gate so an already dug hole can always
-            //  be filled back in.)
+            // Opt-in gate: never dig for buildings with no hole configured; the fill path stays outside the gate so a dug hole can always be filled.
             if (makeHole && !IsTerrainHoleWanted(instance)) return;
 
-            // A PARKED ROOM NEEDS NO HOLE IN THE GROUND. The hole lets a room that stands INSIDE its
-            // building dip below the terrain (the Airfield hangar is the one building configured for
-            // it). A parked room stands 40 m up; a hole dug under its empty shell would only be a pit
-            // outdoors, for wildlife and dropped items to fall into. It also cannot be dug there at
-            // all: TerrainData.GetHeights throws inside the interop in the Airfield, before the state
-            // below is recorded, so it was tried again every frame: 255 exceptions in the 4.4 seconds
-            // the owner first stood in the hangar, 2026-09-20. Filling stays allowed, as above.
+            // A parked room needs no hole in the ground, and one cannot be dug in the Airfield anyway (TerrainData.GetHeights throws); filling stays allowed.
             if (makeHole && instance.Config.IsParked) return;
 
             Terrain terrain = Terrain.activeTerrain;
@@ -559,9 +477,7 @@ namespace SeamlessInteriors
             if (heights == System.IntPtr.Zero || Il2CppInterop.Runtime.IL2CPP.il2cpp_array_length(heights) < (uint)totalElements)
                 throw new System.InvalidOperationException("TerrainData.GetHeights beklenen boyutta dizi dondurmedi");
 
-            // The IL2CPP 2D float array is written through a raw pointer: the
-            // managed wrapper would allocate and copy on every element access.
-            // The +32 offset skips the IL2CPP array header.
+            // The IL2CPP 2D float array is written through a raw pointer, since the managed wrapper would allocate and copy per element; the +32 offset skips the array header.
             unsafe
             {
                 float* data = (float*)((byte*)heights + 32);
@@ -635,11 +551,7 @@ namespace SeamlessInteriors
             IsTerrainHoleActive[key] = makeHole;
         }
 
-        // TerrainData.GetHeights / SetHeightsDelayLOD, invoked on the native methods. The heightmap
-        // travels as a float[,], and not every Il2CppInterop version can wrap a two-dimensional
-        // IL2CPP array: the managed GetHeights threw a NullReferenceException inside
-        // Il2CppObjectPool after the native call had already returned the array. Here the array is
-        // only ever handled as a pointer.
+        // TerrainData.GetHeights / SetHeightsDelayLOD are invoked on the native methods, with the heightmap handled only as a pointer, since not every Il2CppInterop version can wrap a 2D array.
         private static System.IntPtr s_TerrainGetHeights = System.IntPtr.Zero;
         private static System.IntPtr s_TerrainSetHeightsDelayLOD = System.IntPtr.Zero;
 

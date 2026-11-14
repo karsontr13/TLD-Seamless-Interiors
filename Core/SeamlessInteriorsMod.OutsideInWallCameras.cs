@@ -8,82 +8,20 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── ONE CAMERA PER WALL FOR THE VIEWS INTO A ROOM, TOO ───
-        //
-        // The views out of a parked room draw a wall's windows with one camera (WallCameras.cs). The
-        // views in did not, and from outside the hangar 25 panes wanted a view while the limit of 10
-        // gave one to 10 and left 15 on the dark backing (owner, 2026-09-26: "Many of the outside-in
-        // cameras aren't rendering"). This is the same scheme turned round:
-        //
-        // - A pane's camera stands where the player's eye lands when it is carried from the building
-        //   into the room (RenderOutsideInPane): the room window's offset, the room's own axes, and
-        //   the fit across and up. That carry is one affine map per pane. Panes whose maps agree, to
-        //   tighter allowances than the views out (2 cm sideways and up, 5 cm along the view, and
-        //   the fits within 1 percent), share one camera.
-        // - That camera is the player's lens with the map folded into its view matrix, narrowed to
-        //   the screen rectangle round the group's visible panes. Each pane is a grid whose texture
-        //   coordinates are its points' screen positions, so the picture lines up with every hole.
-        // - Drawn in the postfix on vp_FPSCamera.LateUpdate, after the zoom, like the views out; the
-        //   mod's tick only hands the group a slot. Rendered by hand, like every view in, inside the
-        //   room's own ambient.
-        // - The per-pane camera cut its picture at the pane, so nothing between the eye and the room
-        //   window was ever drawn. The group camera draws from the eye, so the room's pieces standing
-        //   wholly outside its windows (on the viewer's side of the glass) are switched off while it
-        //   renders. The room's walls are seen from behind from there and draw nothing.
-        // - A pane alone in its group keeps the per-pane camera, as it does looking out. A failed
-        //   group camera leaves its panes on the backing, never on the per-pane cameras, and the
-        //   failure is logged once. OutsideInWallCameras off brings the per-pane cameras back at once.
+        // One camera per wall for the views into a room too: panes whose carry maps agree within tight allowances share a camera that draws from the eye, hiding the room's pieces on the viewer's side.
 
         private const float OUTSIDE_IN_WALL_SAME_FIT = 0.01f;
-        // TIGHTER THAN THE VIEWS OUT, because a view in shows the room's own window frame right behind
-        // the building's, so an eye in the wrong place shows as a frame beside a frame. With the views
-        // out's 10 cm and 25 cm, the hangar's eight front doors, on four staggered planes, shared one
-        // camera whose eye stood up to 9.8 cm from where a door's own would; up close and zoomed the
-        // room's frames stood visibly off the doors', and gone with each door on its own camera
-        // (owner, 2026-09-26: "The interior frames are obvious", then, per door, "Yeah that looks
-        // great"). At 2 cm and 5 cm the hangar keeps 8 wall cameras, the long sides mostly whole.
-        // LIVE LEVERS, in meters, so the old and new allowances can be compared at one standing spot
-        // (0.10 and 0.25 are the views out's). A change regroups every building on its next frame.
+        // Tighter allowances than the views out (2 cm sideways and up, 5 cm along the view), since a view in shows the room's frame right behind the building's; live levers in meters.
         internal static float OutsideInWallSameAcross = 0.02f;
         internal static float OutsideInWallSameAlong = 0.05f;
 
-        // THE PICTURE STARTS AT THE NEAREST GLASS, a cut square to the gaze at the closest point of the
-        // group's visible panes, so the room's pieces reaching out past its windows are not drawn,
-        // as the per-pane camera, whose picture starts at its own pane, never drew them. The hangar's
-        // front doors are thick: paired on one camera, 0+35 and 36+40 "look bad from off-angle" while
-        // 37, 38, 39 and 41 on their own "look great from any angle" (owner, 2026-09-26), with the
-        // pairs' eyes within 0.9 cm of their own. Only the near distance moves, so the far edge and
-        // the depth of what is drawn are the player's (the turned cut, rejected for the views out,
-        // moved the far edge). A lever for the owner's A/B: false = from the eye, as before.
+        // The picture starts at the nearest glass, a cut square to the gaze, so room pieces reaching past its windows are not drawn; false draws from the eye.
         internal static bool OutsideInWallCutAtGlass = true;
 
-        // ─── THE PLANE CAMERA: ONE CAMERA LOOKING SQUARE AT A PLANE, THE DEFAULT SINCE 2026-09-26 ───
-        //
-        // The owner's plan from the start, one camera per plane, taken literally. It is the per-pane
-        // camera he tuned (RenderOutsideInPane) stretched over the rectangle round every visible pane
-        // of the group: the eye carried into the room by the group's map, the camera looking along the
-        // room's facing, and an off-axis frustum whose near plane IS the plane, so the picture starts
-        // on the glass at any angle and the room's frames in front of it are never drawn. Each pane is
-        // a four-corner quad on its own glass taking its own part of the rectangle; with the near plane
-        // on the plane, the picture is linear in the plane's coordinates, so no grid is needed.
-        //
-        // Why it replaced the screen-aligned camera for the views in: that camera draws from the eye,
-        // and a cut square to the gaze cannot follow a plane seen at an angle; at X 137.11, Z -637.88
-        // its cut stood at 6.72 m while pane 35's glass was 9.44 m out along the gaze, and the room's
-        // thick door frames showed on 35 and 0 (owner: "35/0 show visible interior frames", 0926-25).
-        // Drawn in the mod's tick, like the per-pane camera. The known cost: seen at a steep angle,
-        // the far end of a long plane gets more texels than it needs; sized, as the per-pane camera
-        // is, from the rectangle's on-screen footprint. Rollback: OutsideInWallMode = 1.
+        // The plane camera: one camera looking square at a plane with an off-axis frustum whose near plane is the plane; mode 1 is the screen-aligned rollback.
         internal static int OutsideInWallMode = 0;     // 0 plane camera, 1 screen-aligned (a1ffc65 to 6712d91)
 
-        // ─── GROUPS MADE BY HAND, PER BUILDING (BuildingWindowOverride.ViewInGroups) ───
-        //
-        // A building's row may force panes onto one camera that the rules would split, with room
-        // objects to switch off while it renders. Such a group is drawn by the screen-aligned camera
-        // whatever OutsideInWallMode says, in the late postfix after the zoom, from the mean of its
-        // panes' eyes, with no per-pane correction (see the row's comment for why). The hangar's
-        // front: one camera for eight doors in place of seven (2026-09-26). Live lever; a change
-        // regroups every building on its next frame. False = the rules alone, as before.
+        // Groups made by hand per building (ViewInGroups) are drawn by the screen-aligned camera in the late postfix; false uses the rules alone.
         internal static bool OutsideInHandGroups = true;
         private static readonly List<MeshRenderer> s_OutsideInPlaneShown = new List<MeshRenderer>();
         private static readonly List<int> s_OutsideInPlaneOnScreen = new List<int>();
@@ -439,18 +377,7 @@ namespace SeamlessInteriors
             return proj;
         }
 
-        // ─── A WINDOW'S FAR-AWAY MODEL MUST NOT COVER ITS VIEW ───
-        //
-        // The mod hides the painted glass of the building's window models, but only on the model it
-        // measured, the detailed one. From about 45 m the game swaps a window for its far-away model,
-        // whose glass is untouched and stands over the view: at the hangar panes 25 and 26 at 47 and
-        // 50 m and five more past 66 m showed the vanilla window while their wall camera drew them
-        // (2026-09-26). His rule: a wall camera's panes are not dropped by distance. So while the
-        // building's cameras are on, each window model is held at its detailed version, and let go
-        // the moment they switch off, when the far-away model's painted glass is what the building
-        // should show again: held past the camera range, the pin left the hole with nothing in it
-        // and the inside of the shell showing through (owner, the same day). Only a model whose
-        // detailed version is the renderer the mod hides is held.
+        // While a building's cameras are on, each window model is held at its detailed version so the far-away model's glass does not cover the view; released when they switch off.
         private static void PinOutsideInWindowModels(OutsideInBuilding outsideInBuilding, bool pin)
         {
             if (!pin)
@@ -478,15 +405,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // ─── THE ROOM'S PAINTED OUTSIDE IS NOT DRAWN INTO A VIEW IN ───
-        //
-        // Every room carries a glowing sheet of "daylight" just outside its windows, so they look
-        // bright from inside; it wears a material of the GLB_GlowExt family (BACKDROP_MATERIAL_PREFIX,
-        // the same rule the window finder uses). Seen from outside at a steep angle, it showed as
-        // bright white strips between the room window's bars: at the hangar with the per-pane and the
-        // wall cameras alike, and gone with the two STR_AF_Hangar_Interior_Side_Window_Glow_Prefab
-        // switched off (owner, 2026-09-26: "White is gone"). Switched off only while a view-in camera
-        // renders, so the room keeps it for everything else.
+        // The room's painted outside (GLB_GlowExt backdrop) is switched off only while a view-in camera renders.
         private static List<Renderer> OutsideInBackdrops(OutsideInBuilding outsideInBuilding)
         {
             if (outsideInBuilding.Backdrops != null) return outsideInBuilding.Backdrops;
@@ -577,12 +496,7 @@ namespace SeamlessInteriors
             return name == wanted || (name.StartsWith(wanted) && name.Length > wanted.Length + 2 && name[wanted.Length] == ' ' && name[wanted.Length + 1] == '(');
         }
 
-        // The hand-made group's NearestCopyOf: of the room pieces with that name (or its "(n)" copies),
-        // the one whose middle is nearest the middle of the group's room glass. Its named children join
-        // the group's hidden list; its named materials become slots cleared while the group renders.
-        // The hangar's sides, 2026-09-27: each side's copy of STR_AF_Hangar_Interior_Side_Prefab,
-        // whose window frames are its material GLB_MetalRed_A01 alone (all 1496 of that material's
-        // triangles lie within 30 cm of a side window; LOG-2026-09-27 0927-06).
+        // For a hand-made group, picks the room piece named with the middle nearest the group's glass; its named children are hidden and its named materials cleared while the group renders.
         private static void FindNearestCopyPieces(OutsideInBuilding outsideInBuilding, OutsideInWallGroup group)
         {
             group.ClearOn = null; group.ClearSlots = null;
@@ -646,10 +560,7 @@ namespace SeamlessInteriors
             return saved;
         }
 
-        // The room's pieces standing wholly on the viewer's side of any member's room window, near it.
-        // KNOWN TO MISS A TURNED ROOM: Renderer.bounds is a world-axis box, and at the hangar (turned
-        // about 30 degrees) every door object's box straddles its glass by meters while all of its
-        // vertices stand in front of it (0926-28). A hand-made group names its objects instead.
+        // The room's pieces wholly on the viewer's side of any member's window, near it; Renderer.bounds misses a turned room, so hand-made groups name their objects.
         private static void FindOutsideInWallHidden(OutsideInBuilding outsideInBuilding, OutsideInWallGroup group)
         {
             group.Hidden = new List<Renderer>();
@@ -685,9 +596,7 @@ namespace SeamlessInteriors
             s_OutsideInWallFrame = Time.frameCount;
         }
 
-        // 1: the pane's group took this slot. 0: the pane is in a group but takes no slot (its group
-        // has one already, or it is off screen, or the group cameras have failed). -1: not grouped,
-        // the per-pane camera draws it.
+        // 1: the pane's group took this slot. 0: grouped but takes no slot. -1: not grouped, the per-pane camera draws it.
         private static int ClaimOutsideInWallSlot(OutsideInBuilding outsideInBuilding, int index, int slot, bool wanted)
         {
             EnsureOutsideInWallGroups(outsideInBuilding);
@@ -713,9 +622,7 @@ namespace SeamlessInteriors
             }
             if (OutsideInWallMode == 0 && !group.ScreenAligned)
             {
-                // The plane camera draws now, in the tick, as the per-pane camera does; the late
-                // postfix has nothing to do for this slot. A hand-made group is screen-aligned
-                // whatever the mode and is drawn in the postfix instead.
+                // The plane camera draws now, in the tick; a hand-made group is screen-aligned and drawn in the postfix instead.
                 s_OutsideInSlotWallGroup[slot] = -1;
                 s_OutsideInSlotWallBuilding[slot] = null;
                 Camera main = GameManager.GetMainCamera();

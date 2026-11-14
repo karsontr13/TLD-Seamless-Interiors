@@ -6,30 +6,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── THE PARKED ROOM'S OWN SHADOW, KEPT OUT OF THE VIEWS FROM ITS WINDOWS ───
-        //
-        // A parked room stands 40 m over its building, in the same world and under the same sun, so
-        // it casts a shadow on the ground some 30 m away, and the view out of a window looks at
-        // that ground. The owner, from inside the Camp Office on 2026-09-18: "it seems I can see the
-        // shadow of the interior building on the ground", and again at Safe House A on 2026-09-19
-        // when the hour made it plain. Proved both ways that day: the room's casters switched off,
-        // the shadow went; switched back, it returned.
-        //
-        // The room cannot simply stop casting, because its own roof and walls shade it inside. And
-        // no layer mask separates its casters from the world's: they sit on nine layers the world
-        // shares. But Unity gathers shadow casters PER CAMERA at cull time, so they are silenced
-        // in Camera.onPreCull for the window cameras only and put back in onPostRender of the same
-        // camera. The player's own view never sees the switch.
-        //
-        // TWO KINDS OF CASTER, AND THE SECOND BITES. An ordinary object is set to cast nothing. A
-        // SHADOWS-ONLY stand-in (Safe House A has 21, 'Shadow_Caster' and the chairs' own) must
-        // NOT be: ShadowCastingMode.Off on one of those does not silence it, it makes the rough
-        // black mesh VISIBLE. The first test did that and the owner saw "2 chairs ... clipping into
-        // themselves with a black copy". Those are switched off whole instead.
-        //
-        // Two IL2CPP traps, both paid for before (see _dev/portal-diagnostics-console.cs): a lambda
-        // will not convert to Camera.CameraCallback, and the Camera handed to the callback is a
-        // different wrapper round the same native object, so cameras are compared by instance id.
+        // The parked room's own shadow is silenced for the window cameras only, in Camera.onPreCull and restored in onPostRender; shadows-only stand-ins are switched off whole.
         private static readonly List<Renderer> s_RoomShadowCasters = new List<Renderer>();
         private static readonly List<UnityEngine.Rendering.ShadowCastingMode> s_RoomShadowCasterModes = new List<UnityEngine.Rendering.ShadowCastingMode>();
         private static readonly List<Renderer> s_RoomShadowStandIns = new List<Renderer>();
@@ -128,12 +105,7 @@ namespace SeamlessInteriors
                 if (IsAliveDirect(s_RoomShadowStandIns[index])) SetRendererEnabledDirect(s_RoomShadowStandIns[index], true);
         }
 
-        // THE SWITCHES ARE CALLED STRAIGHT INTO THE ENGINE. Through the usual property setters each switch
-        // left about 32 bytes of the game's garbage, and the room's 1,320 casters and 102 stand-ins at the
-        // hangar are switched off and back every frame a window view draws: about 80 KB a frame, a garbage
-        // collection every 5 s and a skipped frame with each, seen as a jump (owner, 2026-10-24). The
-        // engine's own functions, resolved once, leave none (measured: 0 KB for the same 50 rounds).
-        // If either cannot be resolved, the setters are used as before.
+        // The caster switches are called straight into the engine, resolved once, because the property setters leave garbage every frame; the setters remain the fallback.
         [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.Cdecl)]
         private delegate void RendererIntSetter(System.IntPtr renderer, int value);
         [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.Cdecl)]
@@ -152,10 +124,7 @@ namespace SeamlessInteriors
                 ModLogger.Info($"[ROOM-SHADOW] Direct engine switches: shadow casting {(s_SetShadowCastingNative != null ? "found" : "not found, setter used")}, renderer on/off {(s_SetRendererEnabledNative != null ? "found" : "not found, setter used")}.");
         }
 
-        // A Unity object's "!= null" is a call into the game too, and left about 30 bytes of garbage each:
-        // the same again as the switches it guards (2026-10-24). The game's own test is whether the object
-        // still holds its native object (m_CachedPtr), which is read here straight from memory. Checked
-        // against Unity's answer on all 1,320 casters, on a new object and on a destroyed one: all agree.
+        // A Unity object's "!= null" is a call into the game too, so liveness is read straight from the cached native pointer (m_CachedPtr).
         private static int s_CachedPointerOffset = -2;
 
         private static bool IsAliveDirect(Object targetObject)

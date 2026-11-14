@@ -8,69 +8,17 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── ONE CAMERA PER WALL, NOT ONE PER WINDOW ───
-        //
-        // Every group of room windows standing on ONE plane with ONE room-to-building offset is drawn
-        // by one camera: the player's own lens, moved by the group's offset and narrowed to the screen
-        // rectangle round the group's visible windows at one texel per screen pixel. Each window is a
-        // grid whose texture coordinates are its own points' screen positions, so the picture lines up
-        // with the hole exactly without a frustum per window. Proven in the console as SIWall7
-        // (_dev/wall-camera-screen-aligned-v7-console.cs) on the hangar's outer front door pair in a
-        // blizzard; owner, 2026-09-22: "It looked great under all conditions."
-        //
-        // WHAT HAD TO BE TRUE FOR IT TO WORK, each learned the hard way (evidence 0922-24 to 0922-55):
-        // - No tilted near plane. The oblique matrix pulled the far cutoff in to a few meters and broke
-        //   the fog's depth. So the camera draws from the lens outward, and the building's own shell
-        //   between the lens and the glass has to be kept out of it: its pieces reaching up to
-        //   WALL_SHELL_HIDE_DEPTH inside the glass are drawn as shadows only while this camera renders.
-        //   (The console hid them by layer, which also took their shadows off the ground outside.)
-        // - Far distance is the player's, every frame. The borrowed lens carries the player's far (445.5 m
-        //   in a blizzard) and the fog turns depth into meters with the camera's near and far; saying
-        //   15000 made the fog 34 times too thin, a flat white window.
-        // - Drawn after the light absorbers (WINDOW_VIEW_OUT_RENDER_QUEUE), like the other views out.
-        // - The texture coordinates must be the frame's own: the camera is placed in the postfix on
-        //   vp_FPSCamera.LateUpdate, after the zoom, not in the mod's tick.
-        //
-        // A WINDOW ALONE IN ITS GROUP is drawn by the per-window camera instead (BuildWallGroups), at the
-        // same moment and from the same slots, so a building like the Camp Office, whose room windows
-        // are spaced unlike its building's, looks exactly as it did.
-        //
-        // ONLY FOR PARKED ROOMS. The lens draws everything from the eye outward, which in a parked room
-        // is the empty air under the room and then the building. In a room left standing in its
-        // building, the eye plus the offset is inside the room, and the room's own walls would be drawn
-        // over the glass. Those rooms keep the per-window cameras.
-        //
-        // A stopped or undrawn wall leaves its windows on the painted pane, never on the per-window
-        // cameras (owner's rule). WindowWallCameras off brings the per-window cameras back for the
-        // frame-time comparison he asked for; it takes effect at once.
+        // One camera per wall for the views out of a parked room: the player's own lens moved by the group's offset and narrowed to the windows' screen rectangle; a lone window keeps its own camera.
 
         private const int WALL_GRID = 96;                      // what passed in the console
-        // GROUPED BY PLANE AND BY WHERE THE CAMERA MUST STAND (see WallSamePlane below; the plane
-        // test was dropped on 2026-09-23 and restored on 2026-09-26). The texture
-        // coordinates are screen positions, so members on different planes cost nothing; only the eye
-        // has to be shared. Sideways and up, an eye in the wrong place shifts the picture against the
-        // hole one for one, so that allowance is tight. Along the view it only changes the scale of
-        // what is close outside, by a few percent at 25 cm, so that one is loose. The first two tries
-        // grouped by plane: 2 cm split every mirrored pair of the hangar's front doors, 5 cm put door 5
-        // with 1 and 6 and left its mirror 2 alone, and the view start inside the offset pushed 3 and
-        // 4 11.7 cm apart along the view (2026-09-23).
+        // Groups by plane and by where the camera must stand; sideways and up allowances are tight, along the view loose.
         private const float WALL_SAME_FACING = 0.999f;
         private const float WALL_SAME_OFFSET_ACROSS = 0.10f;   // sideways and up, every member against every other
         private const float WALL_SAME_OFFSET_ALONG = 0.25f;    // along the facing
-        // ONE CAMERA PER PLANE, the owner's rule from the start (agreed 2026-09-22), restored on
-        // 2026-09-26 after the agent had dropped it on 2026-09-23 without his agreement ("the plan was
-        // always one wall camera per plane, where more than one window matches that plane, and then
-        // use masking ... it was wrong"). Every member within this of every other along the facing.
-        // The hangar's front doors are four planes in mirror pairs 0.5 to 3.1 cm apart, the nearest
-        // doors on different planes 3.9 cm apart (0922-20). Views in and out alike; a live lever.
+        // Every member must be within this distance of every other along the facing to share a plane camera.
         internal static float WallSamePlane = 0.035f;
 
-        // WINDOWS ARE OFFERED TO THE GROUPS IN ORDER OF PLACE, NOT OF INDEX (2026-09-26). The groups
-        // fill first come, first served, and a member must agree with every other; taken by index,
-        // the hangar's pane 12 (1.3 cm from 23) and 25 (0.7 cm from 24) were shut out of groups that
-        // had already taken members they do not match. Sorted by facing, then plane, then where the
-        // camera stands across and up the wall, neighbors meet first. The rules are unchanged: only
-        // the order. A lever for rollback: false = by index, as before.
+        // Windows are offered to the groups in order of place (facing, plane, position) instead of index; false restores index order.
         internal static bool WallGroupingSorted = true;
 
         // The order in which windows are offered to the groups. `valid` false = not grouped at all.
@@ -125,9 +73,7 @@ namespace SeamlessInteriors
             public int HandIndex = -1;             // which of the row's ViewOutGroups this is; -1 for a group made by the rules
         }
 
-        // Groups made by hand from the building's row (BuildingWindowOverride.ViewOutGroups) come first;
-        // the rules group what is left. Live lever, in force at the next entry into a room. False = the
-        // rules alone, as before. The views in have OutsideInHandGroups.
+        // Hand-made groups from the building's row come first, then the rules group the rest; false uses the rules alone.
         internal static bool WindowHandGroups = true;
 
         private static bool s_WallCamerasActive, s_WallCamerasFaulted;
@@ -140,14 +86,7 @@ namespace SeamlessInteriors
         private static readonly List<Il2CppStructArray<Vector2>> s_WallTextureCoordinate = new List<Il2CppStructArray<Vector2>>();
         private static readonly List<float[]> s_WallUVF = new List<float[]>();
 
-        // THE TEXTURE COORDINATES ARE WRITTEN IN ONE BLOCK, NOT ONE BY ONE. Every element written
-        // through the interop array's indexer crosses into the game's memory on its own: 0.23 ms for
-        // one window's 9409 points, two thirds of the whole cost, and the wall tick took 10.1 ms a
-        // frame at the hangar with 9 cameras drawing (2026-09-23, evidence 0923-09). So the points are
-        // worked out in a plain float array and copied in with one Marshal.Copy, 0.0013 ms. Uploading
-        // a managed array instead is as quick but allocates a new game-side array every time. The
-        // data starts after the array's header, four pointers on this runtime; checked once at
-        // setup, and the indexer is used if the check ever fails.
+        // Texture coordinates are computed in a plain float array and copied in with one Marshal.Copy, since every interop indexer write crosses into the game.
         private static Il2CppStructArray<int> s_WallGridTriangles;
         private static int s_WallTextureCoordinateBlockCopy;   // 0 unchecked, 1 works, -1 use the indexer
         private static readonly List<bool> s_WallMemberOnScreen = new List<bool>();
@@ -159,7 +98,7 @@ namespace SeamlessInteriors
         private static bool WallCamerasWanted(SeamlessInteriorInstance instance)
         {
             // Not the fault flag: a failed wall camera leaves its windows on the painted pane, never on
-            // the per-window cameras (owner's rule), so a fault must not switch the mode.
+            // the per-window cameras, so a fault must not switch the mode.
             if (s_PrefWindowWallCameras == null || !s_PrefWindowWallCameras.Value) return false;
             return instance != null && instance.Config != null && instance.Config.IsParked;
         }
@@ -188,15 +127,11 @@ namespace SeamlessInteriors
             return quad;
         }
 
-        // A flat grid of WALL_GRID x WALL_GRID cells over the rectangle corner + across + up, with its
-        // points kept in plain float arrays for WriteScreenGridUVs. Shared by the wall cameras
-        // looking out and looking in (OutsideInWallCameras.cs).
+        // A flat grid of WALL_GRID x WALL_GRID cells over the rectangle, with points kept in float arrays for WriteScreenGridTextureCoordinates; shared by views out and in.
         private static Mesh BuildScreenGridMesh(Vector3 corner, Vector3 across, Vector3 upSpan,
                                                 out float[] gridX, out float[] gridY, out float[] gridZ, out Il2CppStructArray<Vector2> textureCoordinates)
         {
-            // PLAIN FLOATS, NOT Vector3 ARITHMETIC. Each Vector3 operation is a native call in this
-            // build: the same loop written with them took 3.29 ms a grid against 0.14, and the 42
-            // grids of the hangar held the door's frame for 174 ms of a 271 ms setup (2026-09-23).
+            // Plain floats instead of Vector3 arithmetic, since each Vector3 operation is a native call in this build.
             float cornerX = corner.x, cornerY = corner.y, cornerZ = corner.z;
             float rightStepX = across.x / WALL_GRID, rightStepY = across.y / WALL_GRID, rightStepZ = across.z / WALL_GRID;
             float upStepX = upSpan.x / WALL_GRID, upStepY = upSpan.y / WALL_GRID, upStepZ = upSpan.z / WALL_GRID;
@@ -237,9 +172,7 @@ namespace SeamlessInteriors
             return mesh;
         }
 
-        // Every grid point's own screen position, in the render target's texture coordinates: the
-        // target covers screen pixels px0..px0+tw, py0..py0+th of the lens vp.
-        // Plain floats: Unity's vector arithmetic is a native call per operation in this build.
+        // Every grid point's screen position in the render target's texture coordinates, using plain floats.
         private static void WriteScreenGridUVs(float[] gridX, float[] gridY, float[] gridZ, float[] fractions, Il2CppStructArray<Vector2> uvs,
                                                Matrix4x4 viewProjection, int screenWidth, int screenHeight, int pixelLeft, int pixelBottom, int textureWidth, int textureHeight)
         {
@@ -281,11 +214,7 @@ namespace SeamlessInteriors
         private static void BuildWallGroups(string id)
         {
             s_WallGroups.Clear();
-            // The room-to-building offset alone. The view start is the per-window cameras' way of
-            // leaving the building's own frame out: they start their picture past it. A wall camera
-            // hides the frame instead (FindWallShellPieces), so its eye goes exactly where the player's
-            // would stand at the building. The console version added the view start; on the pair it
-            // was tried on that was 4 and 6 cm, and on the hangar's inner doors it is 52 and 61.
+            // The room-to-building offset alone; the wall camera hides the frame instead of starting its picture past it.
             var offsets = new List<Vector3>(s_WindowPortalOpenings.Count);
             for (int index = 0; index < s_WindowPortalOpenings.Count; index++) offsets.Add(s_WindowPortalDelta[index]);
 
@@ -352,13 +281,7 @@ namespace SeamlessInteriors
                 home.Members.Add(index);
             }
 
-            // A WINDOW ALONE IN ITS GROUP KEEPS THE PER-WINDOW CAMERA. It gains nothing from a wall
-            // camera, and the wall camera's way of keeping the building out of its view, hiding the
-            // building's pieces between the lens and the glass, hides whole meshes: the Camp Office's
-            // walls, porch roof and roof snow are one, STR_CampOfficeBase, 12 x 9.4 x 11.9 m, and its
-            // front windows lost the porch with its icicles left floating (owner, 2026-09-23). The
-            // per-window camera starts its picture at the glass and never had that problem. Its quad is
-            // the plain four-corner one that camera draws on.
+            // A window alone in its group keeps the per-window camera, whose picture starts at the glass and needs no hiding of building pieces.
             foreach (var group in s_WallGroups)
             {
                 if (group.Members.Count != 1) continue;
@@ -408,10 +331,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // The shell's pieces standing between the lens and any of this group's panes: from just outside
-        // a pane's glass to WALL_SHELL_HIDE_DEPTH inside it, and near that pane. Each member is looked
-        // at on its own plane, since a group's windows may stand on several (the hangar's staggered
-        // front doors). Read on first draw, when KeepParkedShellOn has certainly had the shell on.
+        // The shell's pieces between the lens and any pane of the group, from just outside the glass to WALL_SHELL_HIDE_DEPTH inside it; found on first draw.
         private static void FindWallShellPieces(WallGroup group, SeamlessInteriorInstance instance)
         {
             group.Hidden = new List<Renderer>();
@@ -449,9 +369,7 @@ namespace SeamlessInteriors
             AddViewOutHides(group, instance);
         }
 
-        // The building row's ViewOutHides: world objects by name prefix, near this group's glass, hidden
-        // from this camera like the shell pieces above. Searched once, on first draw, and only for a row
-        // that asks, so no other building pays for the search.
+        // The building row's ViewOutHides: world objects near this group's glass hidden from this camera; searched once and only for rows that ask.
         private static void AddViewOutHides(WallGroup group, SeamlessInteriorInstance instance)
         {
             if (instance.Config == null) return;
@@ -607,28 +525,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // ─── THE FOG IN A VIEW OUT COUNTS FROM THE WALL, NOT FROM THE PLAYER'S EYE ───
-        //
-        // The wall camera stands where the player's eye is, which the perspective needs, and Unity's
-        // fog grows with depth from the camera, so the room's own air was fogging the view: from
-        // 44.7 m back, something 50 m past the glass carried 16% fog instead of 5%, and a blizzard
-        // (0.055) turned the glass white (owner, 2026-09-27: "the fog density is including the volume
-        // of the room I'm in... not starting at the window"). A room has no fog.
-        //
-        // WHAT THE FOG READS: F = k (n . P - h), for P in the player's view space: n the group's
-        // outward, h the depth along n of the group's INNERMOST glass (all members, on screen or not,
-        // so it never jumps), k = 1 / (n . gaze) so the middle of the view is exact, clamped at a
-        // cosine of 0.2. A first version counted from the nearest ON-SCREEN member's glass, and the
-        // fog jumped as windows left or entered the screen: "The fog now changes with zoom level",
-        // "a sharp cuttof ... by panning up and back down". The wall version: "This looks good enough
-        // that I can't see any transition" (LOG-2026-09-27 0927-16, 0927-17). What it costs: at a
-        // slant, the fog is exact only at the middle of the view, and a group whose windows stand on
-        // two planes (the hangar's sides) fogs its outer row by the planes' distance.
-        //
-        // Until 2026-09-28 this bent the camera's projection so forward shader fog read F; a bent
-        // camera is rendered forward by Unity, so it now only returns the depth for the fog pass
-        // (WindowViewFog.cs), which subtracts it. A window alone on its own camera needs none of this:
-        // that camera's near plane is the window, and the pass already counts from it.
+        // Fog in a view out counts from the wall, not the player's eye: the depth along the group's outward to its innermost glass, clamped at a cosine of 0.2.
         private const float FOG_FROM_WALL_MINIMUM_COS = 0.2f;
 
         // Returns the view depth the fog counts from, h / cos (0: from the camera), for the fog pass
@@ -655,16 +552,7 @@ namespace SeamlessInteriors
             return System.Math.Max(WALL_TARGET_STEP, ((need + WALL_TARGET_STEP - 1) / WALL_TARGET_STEP) * WALL_TARGET_STEP);
         }
 
-        // ─── A VIEW'S TEXTURE IS REPLACED A FEW TIMES A MINUTE, NOT SIX TIMES A SECOND ───
-        //
-        // The texture matches the windows' rectangle on screen, so a camera draws only the pixels that
-        // show. With WallTargetSize it was replaced whenever the rectangle grew by one pixel past it or
-        // shrank 256 below it, and strafing at the hangar on a 4K screen crossed those lines constantly:
-        // 357 replacements in a minute, each a new texture and a new TAA pair for its camera, and one
-        // of the five hitches that minute sat on a burst of them (2026-10-24, owner: "Build the coarser
-        // texture sizing"). Now a texture grows to the next quarter of the screen, and shrinks only
-        // when the rectangle has needed a whole quarter less for WALL_TARGET_SHRINK_SECONDS. The cost:
-        // up to a quarter of the screen drawn beyond the windows' rectangle until then.
+        // A view's texture grows to the next quarter of the screen and shrinks only after it has needed less for WALL_TARGET_SHRINK_SECONDS, to avoid constant replacement.
         private const float WALL_TARGET_SHRINK_SECONDS = 2f;
         private static float[] s_WallTargetShrinkSince = new float[0];
 
@@ -699,14 +587,7 @@ namespace SeamlessInteriors
             return System.Math.Max(need, System.Math.Min(up, screen));
         }
 
-        // THE WALL CAMERA DRAWS NOTHING NEARER THAN ITS WINDOWS. It stands where the player's eye is, carried
-        // over to the building, and a room is deeper than its building: from the back of Thompson's Store the
-        // lens stood 11.4 m behind the front wall, out in the yard, and everything between was drawn and slid
-        // against the strafe (owner, 2026-10-10: "parts of the exterior shell are still visible zooming by").
-        // The hide list cannot cover that: it holds whole pieces of the building's own body within 3 m. So the
-        // view starts at the nearest point of the group's panes on screen. Only the near distance changes, in
-        // the two terms that carry it, so the projection is not bent. One on and off pair at the store showed
-        // it; his look from the back of the room is owed. NOT CHECKED: fog and falling snow in these views.
+        // The wall camera draws nothing nearer than its windows: the view starts at the nearest on-screen pane of the group; only the near distance changes.
         internal static bool WallCameraStartsAtItsWindows = true;
         private const float WALL_VIEW_STARTS_BEFORE_THE_PANE = 0.05f;
 
@@ -761,11 +642,7 @@ namespace SeamlessInteriors
             // ORDER MATTERS: these reset an explicit projection matrix, so they go first.
             camera.fieldOfView = s_LateFieldOfView;
             camera.aspect = main.aspect;
-            // THE CAMERA IS TOLD WHERE ITS VIEW STARTS. Unity turns the depth buffer back into distance from
-            // the camera's own near and far, not from the matrix. With the view starting at the windows and
-            // the camera still holding the player's near, the far scenery read as a few meters away and the
-            // fog left it (owner, 2026-10-10: "the fog is mostly absent from the far distant scenery. It
-            // partially comes back if you get right up to the window", "View angle also changes it").
+            // The camera is told where its view starts, because Unity turns the depth buffer into distance from the camera's own near and far.
             float startsAt;
             Matrix4x4 lens = StartingAtTheWindows(group, main, eye, NoGarbageMath.Mul(narrow, proj), out startsAt);
             camera.nearClipPlane = startsAt;
@@ -798,10 +675,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // ─── THE SHELL BETWEEN THE LENS AND THE GLASS, KEPT OUT OF EACH WALL CAMERA ───
-        //
-        // Per camera, in onPreCull and put back in onPostRender, the same way the parked room's shadow
-        // is kept out of the views (ParkedRoomShadow.cs, which also explains the two IL2CPP traps).
+        // The shell between the lens and the glass is kept out of each wall camera in onPreCull and restored in onPostRender (see ParkedRoomShadow.cs).
 
         private static int WallSlotOf(Camera camera)
         {

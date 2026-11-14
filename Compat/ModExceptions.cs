@@ -8,9 +8,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    // ─── MOD EXCEPTIONS ───
-    // The places where no vanilla answer can fit, patched by name only while that mod is loaded.
-    // Everything else other mods see comes from the vanilla view (SeamlessInteriorsMod.VanillaView.cs).
+    // Special cases where no vanilla answer fits; patched by name only while that mod is loaded.
     internal static class ModExceptions
     {
         private const string TAG = "[MOD-EXCEPTION]";
@@ -342,9 +340,7 @@ namespace SeamlessInteriors
             return end < 0 ? json : json.Substring(0, start) + value + json.Substring(end + 1);
         }
 
-        // SC+ keeps a moved object under the region, so in a parked room it would hang in the air seen from outside.
-        // Only its look and collision follow the room: SC+ saves an inactive object as removed, losing its contents.
-        // While the room is held for the views in from outside, the object is drawn on the room's layer, like the room.
+        // SC+ keeps a moved object under the region; in a parked room only its look and collision follow the room.
         private const int SCPLUS_HIDDEN = 0, SCPLUS_SHOWN = 1, SCPLUS_ROOM_LAYER = 2;
         private static IList s_SCPlusCarryables;
         private static float s_SCPlusNextTick;

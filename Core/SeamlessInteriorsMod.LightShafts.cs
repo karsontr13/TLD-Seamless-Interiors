@@ -7,9 +7,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── WINDOW LIGHT SHAFTS ───
-        // Outdoor lighting removes a clone's shaft meshes and its InteriorLightingManager; the gimbles aiming the window
-        // spotlights then fail on the missing meshes and stay at daytime strength. SI keeps them as the manager would.
+        // Window light shafts: outdoor lighting removes a clone's shaft meshes and manager, so SI keeps the gimbles aiming the window spotlights as the manager would.
 
         private const float SHAFT_MESH_CHECK_SECONDS = 1f;
 
@@ -96,10 +94,7 @@ namespace SeamlessInteriors
             gimble.m_LightShaftRenderer = kept;
         }
 
-        // ─── A WINDOW SNOWED UP LETS NO SUNLIGHT IN ───
-        // Owner, 2026-10-14: once snow covers more than 60% of a window, the patch of light and window shadow it
-        // throws on the floor goes. Each shaft (gimble or the simpler TOD one) belongs to the room window nearest
-        // it; past the line its external intensity is held at 0 and its spotlight off, and given back below it.
+        // A window snowed up lets no sunlight in: past this snow cover its shaft's external intensity is held at 0 and its spotlight off.
         private const float SNOWED_UP_WINDOW = 0.6f;
 
         private sealed class DimmedShaft
@@ -161,7 +156,7 @@ namespace SeamlessInteriors
             s_RoomShaftWindow.Add(best);
         }
 
-        // The game turns the shaft back on every frame; a once-a-second dim flickered (owner, 2026-10-18).
+        // The game turns the shaft back on every frame; a once-a-second dim flickered.
         private static void DimShaft(Component shaft, int id, bool already)
         {
             if (already) return;

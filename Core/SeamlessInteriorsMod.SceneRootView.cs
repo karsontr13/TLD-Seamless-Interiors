@@ -11,9 +11,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── SCENE ROOT VIEW ───
-        // Mods walking the loaded scenes find what a vanilla game has loaded: inside a building only its interior,
-        // outdoors the region without buildings, and never the interior scenes SI emptied into its clones.
+        // Scene root view: mods walking the loaded scenes find what a vanilla game has loaded, never the interior scenes SI emptied into its clones.
 
         private static readonly List<object> s_RootViewHooks = new List<object>();
         private static bool s_RootViewFailed;

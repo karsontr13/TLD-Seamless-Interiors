@@ -17,24 +17,15 @@ namespace SeamlessInteriors
 
     public partial class SeamlessInteriorsMod
     {
-        // ─── OPENING A WINDOW ───
-        //
-        // Owner, 2026-10-18: windows of a sash model (SLIDE_UP_WINDOW_MODELS), or listed in the building's row, open and close by
-        // holding the interact key on the glass; the frost stays as it was. The game's window has no
-        // sash of its own (frame and meeting rail are one mesh), so the lower sash is built here from
-        // the frame's measure and slides up on the room side; the frame's rail keeps its outer half.
-        // Prototyped live on Camp Office window 4 and passed by the owner's eye the same day.
-        //
-        // The glass and the frost layer are cut at the meeting rail: the upper half stays, the lower
-        // half rides on the sash. Open or closed is kept per room window with the window record.
+        // Opening a window: sash-model windows open and close by holding interact on the glass; the lower sash is built here from the frame's measure and slides up, and the glass and frost are cut at the meeting rail.
 
         private const float SASH_SLIDE_SECONDS = 1.2f;
         private const float SASH_BAR = 0.045f, SASH_TOP_RAIL = 0.06f, SASH_RAIL_OVER_SEAM = 0.05f;
-        // Off the frame's faces: coplanar faces flickered at the jambs, sill and corners (owner, live).
+        // Off the frame's faces: coplanar faces flickered at the jambs, sill and corners.
         private const float SASH_INSET = 0.002f, SASH_DEPTH_GAP = 0.006f;
         // Rides up this share of the lower half's height.
         private const float SASH_SLIDE_SHARE = 0.95f;
-        // 6 mm still showed a strip from below; 3 cm passed by the owner's eye (2026-10-18).
+        // 3 cm clear of the glass edge; 6 mm still showed a strip from below.
         private const float SASH_GLASS_INTO_RAIL = 0.03f;
         // The farmhouse WindowC frame read 4 cm out on both sides.
         private const float SASH_EDGE_OFF_GLASS = 0.035f;
@@ -114,7 +105,7 @@ namespace SeamlessInteriors
 
         private static int StateOf(WindowSash sash) { return sash.StateId >= 0 ? sash.StateId : sash.Opening; }
 
-        // Any of the window's sashes open: the hall's casement is its own state (owner, 2026-10-19: no snow wiped through it).
+        // Any of the window's sashes open: the hall's casement is its own state.
         private static bool IsAnySashOpen(int opening)
         {
             foreach (var sash in s_WindowSashes) if (sash.Opening == opening && IsRoomWindowOpen(s_WindowPortalInstanceId, StateOf(sash))) return true;
@@ -135,9 +126,7 @@ namespace SeamlessInteriors
             {
                 // Turned off in the settings, the sashes go and every window stays shut.
                 string key = s_WindowPortalInstanceId == null || !OpenableWindows ? null : s_WindowPortalInstanceId + ":" + s_WindowPortalOpenings.Count;
-                // The cover layers measure the game's own window (glass panes, bars, posts), so the sash
-                // waits until they are built and steps aside while they are built again: measured with the
-                // sash in place, its stiles read as posts and its cut glass lost the lower pane (2026-10-18).
+                // The cover layers measure the game's own window, so the sash waits until they are built and steps aside while they are rebuilt.
                 if (key != null && WindowCoverLayers && (s_CoverLayersInstance != s_WindowPortalInstanceId || s_CoverLayersBuilt < s_CoverLayers.Count))
                     key = null;
                 // Nor while the view from outside still wears its resized copy of this room's frames.
@@ -255,9 +244,7 @@ namespace SeamlessInteriors
             return BuildSlideUpSash(opening, index, cutFrame, out why);
         }
 
-        // Window objects that are only glass, two panes meeting edge to edge, their frame part of the room's walls
-        // (Iron Road lighthouse keeper cabin, 2026-11-06). The lower pane rides up on a sash on the room side; the
-        // walls are not cut. The glass may be unreadable: it is cut from a copy read back from the GPU.
+        // Glass-only window objects: the lower pane rides up on a sash on the room side without cutting the walls; unreadable glass is cut from a GPU copy.
         private static WindowSash BuildGlassOnlySash(InteriorWindowOpening opening, int index, out string why)
         {
             why = null;
@@ -356,10 +343,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // Windows with a pane per sash and the frame in the building's window mesh (Coastal Highway): the
-        // left or lower pane goes on a sash that slides in front of the frame's face. A is the way it
-        // slides, B across it; a side slider's sash has its axes turned (its Up is the window's right).
-        // The frame is found by its post between the panes.
+        // Windows with a pane per sash and the frame in the building's window mesh: the pane goes on a sash sliding in front of the frame's face; A is the slide direction, B across it.
         private static WindowSash BuildPaneSash(InteriorWindowOpening opening, int index, bool up, out string why)
         {
             why = null;
@@ -427,7 +411,7 @@ namespace SeamlessInteriors
                     }
                 }
             if (frameMeshFilter == null) { why = "no frame post between the panes"; return null; }
-            // A corner's colour lay on the texture's dark outline (owner, 2026-10-18: too dark); the post's middle is the frame's.
+            // A corner's colour lay on the texture's dark outline; the post's middle is the frame's.
             frameTextureCoordinate = FaceTextureCoordinateAt(frameMeshFilter, origin, firstAxis, secondAxis, outwardDirection, new Vector2(seam, (glassBottom + glassTop) * 0.5f), frameTextureCoordinate);
 
             // Over the frame round the moving pane by a few centimetres, so no gap shows at its edges.
@@ -445,7 +429,7 @@ namespace SeamlessInteriors
             sash.GameObject.transform.SetParent(paneRoot, false);
             sash.SashMesh = BuildSashMesh(paneRoot, origin, secondAxis, firstAxis, outwardDirection, sash.EdgeLeft, sash.EdgeRight, sash.EdgeBottom, sash.RailTop, backOffset, frontOffset);
             // Each bar is laid on the post's face as the frame textures it, along and across, so it carries the
-            // frame's grain and wear: one point was a flat colour, and one line of it streaked (owner, 2026-10-18).
+            // frame's grain and wear: one point was a flat colour, and one line of it streaked.
             LayBarsOnFrame(sash.SashMesh, paneRoot, frameMeshFilter, origin, firstAxis, secondAxis, outwardDirection, postLeft, postRight, sash.EdgeLeft + 0.04f, frameTextureCoordinate);
             sash.GameObject.AddComponent<MeshFilter>().sharedMesh = sash.SashMesh;
             var frameRenderer = frameMeshFilter.GetComponent<MeshRenderer>();
@@ -472,9 +456,7 @@ namespace SeamlessInteriors
             return sash;
         }
 
-        // Each bar is laid on the frame's face as the frame textures it, along and across, so it carries the
-        // frame's grain and wear: one point was a flat colour, and one line of it streaked (owner, 2026-10-18).
-        // A is across the post or rail (it spans postLow..postHigh), B along it from bStart; both from the sash's centre.
+        // Each bar is laid on the frame's face using the frame's own texture coordinates so it carries the frame's grain and wear.
         private static void LayBarsOnFrame(Mesh sashMesh, Transform paneRoot, MeshFilter frameMeshFilter, Vector3 origin, Vector3 firstAxis, Vector3 secondAxis, Vector3 outwardDirection,
                                            float postLow, float postHigh, float bStart, Vector2 fallback)
         {
@@ -615,7 +597,7 @@ namespace SeamlessInteriors
             if (glassMeshFilter == null || glassRenderer == null) { why = "no readable glass"; return null; }
 
             Vector3 origin = opening.GlassCenter, rightDirection = opening.Right, upDirection = opening.Up, outwardDirection = opening.Outward;
-            // Coastal House H: each pane is its own glass object, one over the other (owner, 2026-10-18). The
+            // Coastal House H: each pane is its own glass object, one over the other. The
             // lower one rides on the sash whole; the upper one is left as it is.
             MeshFilter upperGlassMeshFilter = null;
             float paneGapLow = 0f, paneGapHigh = 0f;
@@ -640,7 +622,7 @@ namespace SeamlessInteriors
                 }
             }
             // The farmhouse parlour's bay: its three windows are one glass mesh and one frame mesh beside it
-            // (owner, 2026-10-18). Each window takes its own part of them; its sash is named for it.
+            //. Each window takes its own part of them; its sash is named for it.
             var glassSource = OriginalGlassMesh(glassMeshFilter.sharedMesh);
             // Shared glass leaves the window's plane (the bay's side windows stand at an angle). Most farmhouse
             // windows report no glass width, so reach is only set when there is one.
@@ -692,9 +674,7 @@ namespace SeamlessInteriors
                 if (rightCoordinate < 0f) left = Mathf.Max(left, rightCoordinate); else right = Mathf.Min(right, rightCoordinate);
                 if (upCoordinate < seam) bottom = Mathf.Max(bottom, upCoordinate);
             }
-            // Trapper's frame is not one flat face on the room side: its room-most points stand at one side
-            // only, so the edges read from them missed the glass by 10 cm one way and 20 cm the other. An edge
-            // more than a few centimetres off the glass's own is taken from the glass instead.
+            // A frame's room-most points can stand on one side only, so an edge more than a few centimetres off the glass's own is taken from the glass instead.
             float glassLeft = float.MaxValue, glassRight = float.MinValue;
             foreach (var vertex in glassVerts)
             {
@@ -702,7 +682,7 @@ namespace SeamlessInteriors
                 glassLeft = Mathf.Min(glassLeft, rightCoordinate); glassRight = Mathf.Max(glassRight, rightCoordinate);
             }
             // A double window (farmhouse) has its glass in two bays with a post between: each bay is a sash,
-            // and both ride up together (owner, 2026-10-18). Its sides are the glass's own.
+            // and both ride up together. Its sides are the glass's own.
             float[] bays = GlassBays(glassMeshFilter, origin, rightDirection, outwardDirection, sharedGlass ? reach : float.MaxValue);
             if (bays != null) { left = glassLeft; right = glassRight; }
             if (left == float.MinValue || Mathf.Abs(left - glassLeft) > SASH_EDGE_OFF_GLASS) left = glassLeft;
@@ -733,7 +713,7 @@ namespace SeamlessInteriors
             float sashTop = seam + SASH_RAIL_OVER_SEAM;
             if (railLow < railHigh) { seam = (railLow + railHigh) * 0.5f; sashTop = railHigh; }
             // A bay's sides are where its rail meets the jamb or post: the glass runs 2 cm into them, and a
-            // sash that wide stood in the jamb (owner, 2026-10-18).
+            // sash that wide stood in the jamb.
             if (bays != null)
             {
                 for (int bayIndex = 0; bayIndex < bays.Length; bayIndex += 2)
@@ -756,9 +736,7 @@ namespace SeamlessInteriors
 
             var sash = new WindowSash { Opening = index, PaneRoot = paneRoot, Up = upDirection, Right = rightDirection, Outward = outwardDirection, Seam = seam };
             float backOffset = roomFace + SASH_DEPTH_GAP, frontOffset = -SASH_DEPTH_GAP;
-            // A double window's frame has no faces behind its rail: cut, the rail left holes by the jambs and
-            // the post (owner, 2026-10-18). Its sashes stand in front of the rail instead, between the jambs;
-            // so does a sash whose frame stands beside the glass, shared with other windows.
+            // A double window's frame has no faces behind its rail, so its sashes stand in front of the rail between the jambs; so does a sash whose frame is beside the glass.
             if (bays != null || frameBeside)
             {
                 float railFace = 0f;
@@ -776,10 +754,9 @@ namespace SeamlessInteriors
             }
             sash.SashMid = (backOffset + frontOffset) * 0.5f;
             sash.Slide = (seam - bottom) * SASH_SLIDE_SHARE;
-            // The glass runs on below the frame's sill, so raised it showed a strip under the rail (owner,
-            // 2026-10-18): it goes up until its bottom edge is behind the rail.
+            // The glass runs on below the frame's sill, so raised it showed a strip under the rail: it goes up until its bottom edge is behind the rail.
             if (railLow < railHigh) sash.Slide = Mathf.Min(Mathf.Max(sash.Slide, railLow + SASH_GLASS_INTO_RAIL - lowest), seam - bottom + 0.03f);
-            // Trapper's upper pane is shorter than the lower, so raised it ran past the head (owner, 2026-10-18).
+            // Trapper's upper pane is shorter than the lower, so raised it ran past the head.
             sash.Slide = Mathf.Min(sash.Slide, highest - SASH_GLASS_INTO_RAIL - sashTop);
 
             // The frame's rail keeps its outer half, so the sash passes it on the room side.
@@ -836,7 +813,7 @@ namespace SeamlessInteriors
             sash.GlassOwn = glassSource;
             sash.GlassUpper = CutMeshAtSeam(sash.GlassOwn, glassMeshFilter.transform, origin, upDirection, seam, true);
             sash.GlassLower = CutMeshAtSeam(sash.GlassOwn, glassMeshFilter.transform, origin, upDirection, seam, false);
-            // The glass runs on into the frame; on the sash it would show past it as the sash moves (owner, 2026-10-18).
+            // The glass runs on into the frame; on the sash it would show past it as the sash moves.
             KeepInsideSash(sash.GlassLower, glassMeshFilter.transform, origin, rightDirection, upDirection, sash);
             if (sharedGlass) KeepOwnTriangles(sash.GlassLower, glassSource, glassMeshFilter.transform, origin, rightDirection, outwardDirection, reach);
             glassMeshFilter.sharedMesh = sash.GlassUpper;
@@ -970,9 +947,7 @@ namespace SeamlessInteriors
             return false;
         }
 
-        // The stretches across the window that glass covers, as left/right pairs, when there are two or more
-        // with a post of at least 5 cm between; otherwise null.
-        // reach: for glass shared with other windows, how far across this window's part goes; the rest is skipped.
+        // The stretches across the window that glass covers, as left/right pairs when two or more are separated by a post of at least 5 cm; otherwise null.
         private static float[] GlassBays(MeshFilter glassMeshFilter, Vector3 origin, Vector3 rightDirection, Vector3 outwardDirection, float reach)
         {
             var vertices = OriginalGlassMesh(glassMeshFilter.sharedMesh).vertices;
@@ -1142,7 +1117,7 @@ namespace SeamlessInteriors
             if (seamFraction <= 0.01f || seamFraction >= 0.99f) return;
 
             // The upper part starts at the rail's top: from the seam it lay over the rail, hidden by the shut
-            // sash's top rail, and showed below the raised one (owner, 2026-10-18).
+            // sash's top rail, and showed below the raised one.
             float upperBottom = Mathf.Max(sash.Seam, sash.RailTop);
             sash.FrostOwn = meshFilter.sharedMesh;
             sash.FrostUpper = Object.Instantiate(sash.FrostOwn);
@@ -1160,7 +1135,7 @@ namespace SeamlessInteriors
             meshFilter.sharedMesh = sash.FrostUpper;
 
             // The lower half on the sash, at the sash's depth, cut to the sash's edges: wider or lower, its
-            // rim showed past the sash and moved with it (owner, 2026-10-18).
+            // rim showed past the sash and moved with it.
             float left = Mathf.Max(secondMinimum, sash.EdgeLeft), right = Mathf.Min(secondMaximum, sash.EdgeRight), bottom = Mathf.Max(firstMinimum, sash.EdgeBottom);
             // A side slider's sash ends short of the seam, at the post.
             float top = Mathf.Min(sash.Seam, sash.RailTop);
@@ -1274,24 +1249,19 @@ namespace SeamlessInteriors
             ModLogger.Info($"[WINDOW-SASH] {s_WindowPortalInstanceId}: room window {opening} {((open ? "opened." : "closed."))}");
         }
 
-        // ─── AN OPEN WINDOW SEEN FROM OUTSIDE ───
-        // The raised sash stands behind the upper pane, so from outside an open window is its lower pane
-        // with no frost on it (owner, 2026-10-18: it looked shut). The outside frost is cut between the
-        // building's own two panes; the snow on the sill stays.
+        // An open window seen from outside: the raised sash stands behind the upper pane, so the outside frost is cut between the building's two panes.
         private class OutsideOpenCut { public GameObject Frost; public Mesh Own, Cut; public float Seam; public int Mask; }   // Seam: up the texture, 0..1; Mask: the hall's open panes
         private static readonly Dictionary<WindowCoverLayer, OutsideOpenCut> s_OutsideOpenCuts = new Dictionary<WindowCoverLayer, OutsideOpenCut>();
         private static readonly List<WindowCoverLayer> s_OutsideOpenStale = new List<WindowCoverLayer>();
         private static bool s_OutsideOpenFailed;
 
-        // The raised sash itself, in a room borrowed for the view from outside (owner, 2026-10-18: "show the
-        // raised sash"). Built like the room's own, glass and all, but the frame is left to that view.
-        // Null Sash: tried and failed, not tried again while the room stays borrowed.
+        // The raised sash itself in a room borrowed for the view from outside, built like the room's own; a null Sash means it failed and is not retried.
         private class OutsideSash
         {
             public string InstanceId; public int RoomWindow; public WindowSash Sash; public bool Wanted; public float RetryAt;
             public List<WindowSash> Extra;   // the hall's sashes, Sash first
             public List<GameObject> HallCovers; public List<Mesh> HallCoverMeshes; public int CoverMask;
-            // The sash's pane, the lower part of the window's outside cover (owner, 2026-10-18: like cleaned glass).
+            // The sash's pane, the lower part of the window's outside cover.
             public GameObject Cover, CoverFor; public Mesh CoverMesh;
         }
         private static readonly List<OutsideSash> s_OutsideSashes = new List<OutsideSash>();
@@ -1323,13 +1293,11 @@ namespace SeamlessInteriors
 
                         var layer = apertureIndex < outsideInBuilding.Covers.Count ? outsideInBuilding.Covers[apertureIndex] : null;
 
-                        // Open or shut: the sash is part of the window (owner, 2026-10-18).
+                        // Open or shut: the sash is part of the window.
                         bool sashHere = roomShown && room >= 0 && apertureIndex < outsideInBuilding.ApertureOpenings.Count && IsOpenableWindow(row, room, outsideInBuilding.ApertureOpenings[apertureIndex])
                                      && KeepOutsideSash(outsideInBuilding.InstanceId, room, outsideInBuilding.ApertureOpenings[apertureIndex], layer, open);
 
-                        // Open, the building's cover is cut at the rail and the sash carries its lower part up. Shut, the
-                        // whole cover is the glass: it stands on the snow bank's plane, and the sash's own pane drawn
-                        // back in the room left a gap behind the bank that no fill closed well (owner, 2026-10-18).
+                        // Open, the building's cover is cut at the rail and the sash carries its lower part up; shut, the whole cover is the glass on the snow bank's plane.
                         bool hall = room >= 0 && apertureIndex < outsideInBuilding.ApertureOpenings.Count && IsHingedWindow(outsideInBuilding.ApertureOpenings[apertureIndex]);
                         bool layerFrostAlive = layer != null && IsAliveDirect(layer.FrostGameObject);   // Unity's != leaves garbage (NoGarbageMath.cs)
                         if (layerFrostAlive && hall)
@@ -1375,9 +1343,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // Window models that are sash windows sliding up, wherever they stand (owner, 2026-10-18): Camp
-        // Office's, Trapper's tall one and the farmhouse windows, its doubles with both sashes as one; Trapper's single Obj_WindowCabinB stays shut (owner). Matched on
-        // the window object or a child of it, so LOD names count.
+        // Window models that are upward-sliding sash windows, matched on the window object or a child of it so LOD names count.
         private static readonly string[] SLIDE_UP_WINDOW_MODELS =
         {
             "OBJ_LakeCabinWindowA", "OBJ_LakeCabinWindowB", "Obj_WindowCabinA2", "STR_FarmHouseWindowA", "STR_FarmHouseWindowB", "STR_FarmHouseWindowC",
@@ -1385,11 +1351,11 @@ namespace SeamlessInteriors
             "STR_CoastalHouseHWindowsGlass", "STR_GreyMothersHouseInt",
         };
 
-        // Two panes side by side; the left one slides right (owner, 2026-10-18, Coastal Highway house).
+        // Two panes side by side; the left one slides right.
         private static readonly string[] SLIDE_RIGHT_WINDOW_MODELS = { "STR_GlassPane_Single" };
-        // Two panes one over the other, a pane per sash; the lower one slides up (owner, 2026-10-18).
+        // Two panes one over the other, a pane per sash; the lower one slides up.
         private static readonly string[] PANE_SLIDE_UP_WINDOW_MODELS = { "STR_GlassPaneVertical_Single" };
-        // Glass-only windows whose frame is the room's walls; see BuildGlassOnlySash (owner, 2026-11-06).
+        // Glass-only windows whose frame is the room's walls; see BuildGlassOnlySash.
         private static readonly string[] GLASS_ONLY_SLIDE_UP_MODELS = { "STR_LighthouseB_IntWindow" };
         // Panes this close count as meeting edge to edge; the sash stands this far into the room off the glass.
         private const float GLASS_ONLY_SEAM_TOUCH = 0.003f, GLASS_ONLY_SASH_IN = 0.01f;
@@ -1551,7 +1517,7 @@ namespace SeamlessInteriors
         }
 
         // seamShare: where the panes meet edge to edge the shell's panes merge into one and give no seam; the
-        // room's sash then says where it is, as a share of the glass (keeper cabin, 2026-11-06).
+        // room's sash then says where it is, as a share of the glass.
         private static void CutOutsideFrost(WindowCoverLayer layer, float seamShare = -1f)
         {
             float seam = float.NaN;
@@ -1621,7 +1587,7 @@ namespace SeamlessInteriors
             try
             {
                 // The view from outside resized the cut frame on the way out and keeps it to give back:
-                // it gets the game's own mesh instead, or it would give back a destroyed one (owner, 2026-10-18).
+                // it gets the game's own mesh instead, or it would give back a destroyed one.
                 if (sash.FrameCut != null)
                     foreach (var outsideInBuilding in s_OutsideInBuildings)
                         if (outsideInBuilding != null)

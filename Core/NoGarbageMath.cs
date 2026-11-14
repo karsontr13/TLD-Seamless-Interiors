@@ -2,17 +2,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    // ─── VECTOR AND MATRIX MATH THAT LEAVES NO GARBAGE IN THE GAME ───
-    //
-    // In this game every one of Unity's own math operations is a call into the game that comes back boxed:
-    // Vector3 +, -, *, Dot, Cross, magnitude, normalized, Mathf.Max, Matrix4x4 * Vector4 or * Matrix4x4,
-    // Quaternion * Vector3, even Vector3.zero and Matrix4x4.identity each leave one object for the game's
-    // collector. The views out of the windows did about 1,900 of them a frame at the hangar, a collection
-    // every few seconds and a dropped frame with each, seen as a jump (owner, 2026-10-24). Measured with the
-    // runtime's own count of objects created: one per operation; none for `new Vector3(...)`, for reading
-    // or writing a field (.x, .m03), or for System.Math (2026-10-24, LOG 1024-21 and 1024-22).
-    //
-    // So per-frame code does its arithmetic here, on the fields, and calls Unity only to read or set state.
+    // Vector and matrix math that leaves no garbage: every Unity math operation allocates in this game, so per-frame code does its arithmetic on fields here.
     internal static class NoGarbageMath
     {
         internal static Vector3 Add(Vector3 firstVector, Vector3 secondVector) { return new Vector3(firstVector.x + secondVector.x, firstVector.y + secondVector.y, firstVector.z + secondVector.z); }

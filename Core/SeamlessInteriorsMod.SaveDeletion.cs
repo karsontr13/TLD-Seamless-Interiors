@@ -7,78 +7,17 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─────────────────────────────────────────────────────────────────────
-        // THE SAVE IS GONE - THE MOD'S DATA GOES WITH IT
-        //
-        // THE PROBLEM
-        // Deleting a save removes the game's own slot and nothing else. Everything the
-        // mod wrote for that playthrough - "sandbox29_CampOffice_containers.json" and the
-        // twenty files beside it - stays in Mods\SeamlessInteriorsData forever, because
-        // the mod is never told the save is gone.
-        //
-        // That would be merely untidy if slot names were unique. They are not: the game
-        // hands out the LOWEST FREE id to every new game (SaveGameSlots.GetUnusedGameId),
-        // so the next game started after deleting "sandbox29" is called "sandbox29" too -
-        // and it finds a full set of interior files waiting for it under its own name.
-        //
-        // SaveIdentity.cs already catches that AFTER the fact: the new save carries a
-        // different stamp, so the leftovers are quarantined on the next load. That is the
-        // safety net, and it stays. This file removes the reason to ever need it, which is
-        // also what the player expects when they delete a save.
-        //
-        // TWO WAYS IN, BECAUSE ONE IS NEVER ENOUGH
-        //
-        //   1. THE GAME TELLS US (OnGameDeletedSave). SaveGameSystem.DeleteSaveFiles and
-        //      SaveGameSlotHelper.DeleteSaveSlotInfo both name the save they are erasing,
-        //      so there is nothing to guess: those files go in the same breath.
-        //
-        //   2. NOBODY TOLD US (SweepDeletedSaveData). Data can outlive its save without
-        //      the mod ever seeing the deletion - the save was deleted while the mod was
-        //      not installed, or through a path that reaches neither of the two calls
-        //      above. So whenever the game refreshes its save list, every save name the
-        //      data directory still carries is put back to the game: "does this save
-        //      exist?" The ones that do not are cleaned out.
-        //
-        // WHAT IS NEVER TOUCHED
-        //
-        //   - The save that is currently BEING PLAYED. m_CurrentSaveName is left behind
-        //     when the player quits to the main menu, so the name matching on its own
-        //     proves nothing; a game has to actually be on screen for the guard to hold
-        //     (IsSaveCurrentlyBeingPlayed).
-        //   - Anything, while the game is in the middle of a save or a restore.
-        //   - Anything, when the game's slot list cannot be read. "The save does not
-        //     exist" and "I cannot see the save list" are different statements, and only
-        //     the first one is evidence (see SlotListReadable - the same reasoning as the
-        //     canary in SaveIdentity.cs).
-        //   - Mods\SeamlessInteriorsData\BayatVeri. That folder IS the recovery net; it
-        //     is the one place data is kept precisely because something went wrong.
-        // ─────────────────────────────────────────────────────────────────────
+        // The save is gone, the mod's data goes with it: the game's deletion hooks name the save, and a sweep checks saved names against the game's slot list; the currently played save, saves during a save or restore, an unreadable slot list and BayatVeri are never touched.
 
         // The list sweep runs off the game's own save-list refresh, which fires several
         // times while the player walks around the menus. One pass per interval is plenty.
         private const float ORPHAN_SWEEP_MINIMUM_INTERVAL = 2f;
         private static float s_LastOrphanSweepAt = -999f;
 
-        // TWO SWEEPS HAVE TO AGREE BEFORE THE SWEEP DELETES ANYTHING.
-        //
-        // The explicit hooks act on a statement - "I am deleting this save". The sweep acts
-        // on an absence, and an absence can be a lie: the save list is refilled from disk,
-        // and a list caught halfway through that refill is missing saves that are really
-        // there. Acting on the first such reading would delete a live playthrough's
-        // interiors, which is not a mistake anybody can undo.
-        //
-        // So the first sweep only remembers the name, and the second one - a different
-        // refresh, at least ORPHAN_SWEEP_MIN_INTERVAL later - is what acts on it. A name
-        // that comes back (the list had simply not finished loading) drops off the list.
+        // Two sweeps must agree before anything is deleted: the first only remembers the name, and a later refresh at least ORPHAN_SWEEP_MIN_INTERVAL away acts on it.
         private static readonly HashSet<string> s_MissingOnce = new HashSet<string>();
 
-        // THE SWEEP NEEDS A SECOND LOOK, AND THE MENU DOES NOT ALWAYS OFFER ONE.
-        //
-        // SaveGameSlotHelper.RefreshSaveSlots is what drives the sweep, and the player can
-        // easily open the save list once and start a game - one refresh, one reading, and
-        // the two-reading rule above means nothing is ever concluded. So while the main
-        // menu is up the sweep is also given a turn of its own every few seconds, which is
-        // where a leftover from a save deleted in an earlier session actually gets cleared.
+        // While the main menu is up the sweep is also given a turn of its own every few seconds, since the menu does not always offer a second refresh.
         private const float MENU_SWEEP_INTERVAL = 3f;
         private static float s_NextMenuSweepAt;
 
@@ -95,12 +34,10 @@ namespace SeamlessInteriors
             try { if (!GameManager.IsMainMenuActive()) return; }
             catch { return; }
 
-            SweepDeletedSaveData("ana menu", false);
+            SweepDeletedSaveData("main menu", false);
         }
 
-        // ─────────────────────────────────────────────────────────────────────
-        // 1. THE GAME NAMED THE SAVE IT IS DELETING
-        // ─────────────────────────────────────────────────────────────────────
+        // 1. The game named the save it is deleting.
         public static void OnGameDeletedSave(string saveName, string why)
         {
             if (!IsDeleteDataWithSaveEnabled) return;
@@ -108,9 +45,7 @@ namespace SeamlessInteriors
 
             if (IsSaveCurrentlyBeingPlayed(saveName))
             {
-                // The game is rewriting the slot it is playing (a migration, a rename).
-                // Deleting this save's files here would throw away the interiors of the
-                // playthrough that is running.
+                // The game is rewriting the slot it is playing; deleting this save's files would throw away the running playthrough's interiors.
                 ModLogger.Warning($"[SAVE-DELETE] '{saveName}' is the save currently being played - the mod data was NOT TOUCHED ({why}).");
                 return;
             }
@@ -118,9 +53,7 @@ namespace SeamlessInteriors
             DeleteModDataFor(saveName, why);
         }
 
-        // ─────────────────────────────────────────────────────────────────────
-        // 2. NOBODY TOLD US - ASK THE GAME ABOUT EVERY SAVE WE STILL HOLD DATA FOR
-        // ─────────────────────────────────────────────────────────────────────
+        // 2. Nobody told us: ask the game about every save the mod still holds data for.
         public static void SweepDeletedSaveData(string why, bool force)
         {
             if (!IsDeleteDataWithSaveEnabled) return;
@@ -172,9 +105,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // ─────────────────────────────────────────────────────────────────────
-        // THE ACTUAL REMOVAL
-        // ─────────────────────────────────────────────────────────────────────
+        // The actual removal.
         private static int DeleteModDataFor(string saveName, string why)
         {
             string dataDirectory;
@@ -237,14 +168,7 @@ namespace SeamlessInteriors
             return deleted;
         }
 
-        // The "loot was generated" flags and the "player was inside" record live in
-        // PlayerPrefs and are addressed by save name, so they are exactly as stale as the
-        // files - and left behind they are worse, because the new game would read them as
-        // "this building has already been rolled" and never roll its loot at all.
-        //
-        // Nothing is written unless something is actually there: this runs on every slot
-        // the game deletes, autosave rotation included, and PlayerPrefs.Save() is a
-        // registry write.
+        // The "loot was generated" flags and the "player was inside" record live in PlayerPrefs by save name, so they are cleared as well; nothing is written unless something is there.
         private static bool ClearSaveScopedPrefsIfAny(string saveName)
         {
             bool any = false;
@@ -271,14 +195,7 @@ namespace SeamlessInteriors
             return true;
         }
 
-        // ─────────────────────────────────────────────────────────────────────
-        // WHAT THE GAME CAN TELL US
-        // ─────────────────────────────────────────────────────────────────────
-        //
-        // "This save is the one being played" is only true while a game is actually on
-        // screen. m_CurrentSaveName survives the trip back to the main menu, and that is
-        // precisely the moment the player deletes saves - so the name on its own would
-        // protect the one save the player just asked to be rid of.
+        // What the game can tell us: "this save is the one being played" is only true while a game is on screen, since m_CurrentSaveName survives the trip to the main menu.
         private static bool IsSaveCurrentlyBeingPlayed(string saveName)
         {
             string current = null;
@@ -289,17 +206,13 @@ namespace SeamlessInteriors
 
             try { if (GameManager.IsMainMenuActive()) return false; } catch { }
 
-            // No player object means no playthrough on screen. If even this cannot be
-            // answered the name match is left standing, because keeping data that should
-            // have gone is the recoverable mistake.
+            // No player object means no playthrough on screen; if even this cannot be answered the name match stands, since keeping data is the recoverable mistake.
             try { if (GameManager.GetPlayerTransform() == null) return false; } catch { }
 
             return true;
         }
 
-        // Does the game still have this save? Two different questions are asked, and only
-        // both of them answering "no" counts - anything throwing is read as "yes, keep the
-        // data", never as permission to delete it.
+        // Does the game still have this save? Both questions must answer "no", and anything throwing is read as "yes, keep the data".
         private static bool SaveStillExists(string saveName)
         {
             try { if (SaveGameSlots.HasSaveSlot(saveName)) return true; }
@@ -319,11 +232,7 @@ namespace SeamlessInteriors
             return false;
         }
 
-        // THE CANARY. An empty save list is the same answer whether the player really has
-        // no saves or the list simply is not loaded yet, and acting on the second one
-        // would wipe every playthrough's interiors at once. A list that is still being
-        // read, or that cannot show a single save it definitely has, is treated as
-        // unreadable - and so is any of these three questions refusing to answer.
+        // The canary: an empty or still-loading save list, or any refused question, is treated as unreadable.
         private static readonly SaveSlotType[] SLOT_TYPES =
         {
             SaveSlotType.SANDBOX, SaveSlotType.STORY, SaveSlotType.CHALLENGE,
@@ -348,9 +257,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // ─────────────────────────────────────────────────────────────────────
-        // WHICH SAVES DOES THE DATA DIRECTORY STILL SPEAK FOR?
-        // ─────────────────────────────────────────────────────────────────────
+        // Which saves does the data directory still speak for?
         private static List<string> CollectSaveNamesWithData()
         {
             var names = new List<string>();
@@ -365,9 +272,7 @@ namespace SeamlessInteriors
             {
                 string file = Path.GetFileName(path);
 
-                // Everything the mod writes is "<save>_<building><suffix>", so the save
-                // name is what stands before the first underscore. The diagnostic dumps
-                // start with one and are skipped by the same rule.
+                // Everything the mod writes is "<save>_<building><suffix>", so the save name is what stands before the first underscore.
                 int cut = file.IndexOf('_');
                 if (cut <= 0) continue;
 
@@ -379,10 +284,7 @@ namespace SeamlessInteriors
             return names;
         }
 
-        // A slot name is what SaveGameSlots.BuildSlotName produces: a type prefix followed
-        // by the game id, "sandbox29" / "story4" / "challenge6". Nothing else is ever
-        // offered to the game as a save name, so nothing else is deleted on the strength
-        // of the game answering "I have no such save".
+        // A slot name is a type prefix followed by the game id ("sandbox29", "story4"); nothing else is offered to the game as a save name.
         private static bool LooksLikeSlotName(string name)
         {
             if (string.IsNullOrEmpty(name) || name.Length > 32) return false;

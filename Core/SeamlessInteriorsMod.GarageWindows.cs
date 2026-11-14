@@ -5,9 +5,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── QUONSET GARAGE WINDOWS ───
-        // Owner, 2026-10-19: the square two-by-two windows open as a pair of casements from their outer jambs, on the
-        // window's own hold. The mullion stays; each casement carries its half of the transom, so shut they look as before.
+        // Quonset garage windows: the square two-by-two windows open as a pair of casements from their outer jambs; each casement carries its half of the transom.
 
         private static readonly string[] GARAGE_GLASS_MODELS = { "STR_GarageWindowsGlass" };
         private const string GARAGE_FRAMES = "STR_GarageWindowsDoors_Prefab";
@@ -189,9 +187,7 @@ namespace SeamlessInteriors
             if (hidden.Count > 0) HideFrameTriangles(mesh, sash, hidden);
         }
 
-        // ─── THE TRANSOM OUTSIDE ───
-        // The building's own transom stood across the opened pair (owner, 2026-10-19): it becomes a piece of its own,
-        // shown while the casements are shut, as the hall's upper mullion is.
+        // The building's own transom becomes a piece of its own, shown while the casements are shut.
         private const float GARAGE_SHELL_TRANSOM_BAND = 0.08f, GARAGE_SHELL_TRANSOM_OUT = 0.1f;
 
         private static void SplitGarageShellTransoms(SeamlessInteriorInstance instance, List<ShellAperture> apertures, List<int> roomWindows, List<InteriorWindowOpening> roomOpenings)

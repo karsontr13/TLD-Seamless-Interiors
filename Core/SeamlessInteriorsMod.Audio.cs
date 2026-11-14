@@ -11,9 +11,7 @@ namespace SeamlessInteriors
         // Global audio occlusion state - toggled on door transitions.
         private static bool s_IsGlobalAudioOccluded = false;
 
-        // Is the player inside a cloned scene? Wind shelter and wind occlusion checks read
-        // this flag. Written only through MarkPlayerInside / MarkPlayerOutside, which also
-        // record WHICH building and tell other mods (see SeamlessInteriorsMod.PlayerLocation.cs).
+        // True while the player is inside a cloned scene; set only through MarkPlayerInside and MarkPlayerOutside.
         public static bool s_IsPlayerInsideClone { get; private set; }
 
         // Called on every way in and out of a room. The name is historical: it also makes sure the
@@ -31,10 +29,7 @@ namespace SeamlessInteriors
                 return;
             }
 
-            // Deliberately OUTSIDE the balance guard below: that guard exists to keep
-            // GameAudioManager's Enter/Exit counter paired, and the wind loop has no counter. It
-            // must follow the player on every call, or a second Enter while already inside would
-            // leave the loop running.
+            // Runs outside the occlusion balance guard because the wind loop has no counter and must follow the player on every call.
             ApplyOutdoorWindForInsideState(occlude, occlude ? "enter" : "exit");
             try { MakeWindLoopFollowThePlayer(occlude); }
             catch (System.Exception exception) { ModLogger.Info($"[ROOM-SOUND] wind loop: {exception.Message}"); }
@@ -43,23 +38,11 @@ namespace SeamlessInteriors
             s_NextRoomSoundCheckTime = 0f;
             LogRoomSoundscape(occlude ? "enter" : "exit");
 
-            // THE GAME'S OWN FILTER AGAIN, AT A LEVEL THAT CAN BE SET. Up to 2.2.0 this applied the
-            // game's Heavy occlusion on the way in and lifted it on the way out. It was taken out on
-            // 2026-10-11 when the room got the indoor wind loop, and the outdoor sounds were paused
-            // one by one instead. That pause chased every animal sound a second late, and with no
-            // filter at all a flag 150 m off was loud in the Airfield hangar. The owner's rule since
-            // 2026-10-12: the room sounds like the real interior, and the outdoor sounds other than
-            // the wind stay, turned down. By his ear the filter leaves the room's own sounds alone
-            // ("Room's own sounds stayed the same"), and Heavy hides everything under the indoor wind.
+            // Applies the game's occlusion filter at the configured level while the player is inside a room.
             ApplyInsideOcclusion(occlude);
         }
 
-        // How far the outdoors is turned down while the player is in a room: 0 none, 1 mild,
-        // 2 medium, 3 heavy, the game's own levels (measured 2026-10-12 at about 2, 5 and 10 dB,
-        // Heavy also cutting hard above 2 kHz). The game's hand-made in-world buildings use Medium
-        // for a leaky hut and Heavy for a sealed one. Mild is the owner's choice (2026-10-12, in the
-        // Airfield hangar on the first build that had this at Medium: "Medium is too much").
-        // Not a constant, so it can be set by ear.
+        // How far the outdoors is turned down inside a room: 0 none, 1 mild, 2 medium, 3 heavy (the game's own levels).
         private static int s_InsideOcclusionLevel = 1;
         // The level this mod has entered and not yet left, so Enter and Exit stay paired.
         private static int s_InsideOcclusionEntered = 0;
@@ -86,16 +69,7 @@ namespace SeamlessInteriors
             ModLogger.Info($"[ROOM-SOUND] The game's own muffling of the outdoors is now at level {want} (0 none, 1 mild, 2 medium, 3 heavy).");
         }
 
-        // WHAT DOES THE ROOM ITSELF SOUND LIKE?
-        //
-        // Silencing the outdoor wind only helps if the room has a soundscape of its own to hear
-        // instead. The mod carries the interior's LIGHTING across in detail and does nothing at
-        // all with its audio, so before building anything for that, this reports what is actually
-        // there when the player steps in: the nearest reverb zone and whether the player is inside
-        // it. A vanilla in-world cabin reads its own named zone at about 1 m (measured 2026-09-22:
-        // audio_strEmergencyCabinShelter_Reverb, Sundered Pass). A parked room reading the outdoor
-        // zone instead means the player is acoustically outdoors in a sealed building, which would
-        // explain a dead, unreverberant room.
+        // Logs the nearest reverb zone and whether the player is inside it, to show what the room itself sounds like.
         public static void LogRoomSoundscape(string tag)
         {
             if (!s_DebugBounds) return;
@@ -137,21 +111,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // ─── The wind loop while the player is inside a parked room ───
-        //
-        // Up to 2.2.0 the outdoor wind loop kept playing in a parked room and the game's Heavy
-        // occlusion filter lowered it. The room now gets the indoor wind loop and no filter, as a
-        // real interior does: see MakeWindLoopFollowThePlayer in SeamlessInteriorsMod.RoomSound.cs.
-        //
-        // This used to stop the loop outright behind a setting, SilenceOutdoorWindIndoors, on the
-        // belief that the game stops its wind loop in a loading-screen interior. It does not.
-        // Measured 2026-10-11 in the real Airfield hangar with this mod not loaded: the loop slot
-        // holds Play_WindIndoors, not force-stopped, with the full wind speed. Stopping the loop
-        // left a room with no wind at all and froze WINDACTUALSPEED and WINDINTENSITYBLEND at
-        // whatever they were at the door. The setting is gone; the loop is never stopped here. In a
-        // room it is paused, and the indoor loop plays in its place: MakeWindLoopFollowThePlayer.
-        //
-        // What is left: make sure a loop exists. The inside argument is kept for the call sites.
+        // Makes sure a wind loop exists; the indoor loop is handled in MakeWindLoopFollowThePlayer (RoomSound.cs).
         public static void ApplyOutdoorWindForInsideState(bool inside, string tag)
         {
             Il2Cpp.Wind[] winds;
@@ -173,16 +133,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // Resets GameAudioManager's occlusion counters while a scene is unloading.
-        //
-        // GameAudioManager tracks occlusion with a COUNTER, not a bool
-        // (m_InsideHeavyOcclusionTriggerCount): EnterOcclusionTrigger increments,
-        // ExitOcclusionTrigger decrements. Saving and quitting while inside a clone
-        // leaves an Enter without its matching Exit, and GameAudioManager survives
-        // scene changes, so the counter stays stuck at 1. After the load the mod
-        // enters once more (counter 2) and the single Exit on leaving cannot bring it
-        // back to 0, leaving the audio permanently muffled. Zeroing the counters on
-        // unload closes that leak.
+        // Resets the game's occlusion enter/exit counters while a scene unloads, so a saved-inside state cannot leave the audio muffled.
         public static void ResetAudioOcclusionCounters(string tag)
         {
             s_IsGlobalAudioOccluded = false;

@@ -5,9 +5,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // Static definition of every interior the mod clones, grouped by region.
-        // One entry per building; see InteriorConfig (Instances.cs) for what each field
-        // does. Coordinates are world-space positions taken from the live game.
+        // Static definition of every interior the mod clones, grouped by region; see InteriorConfig (Instances.cs) for the fields.
         public static List<InteriorConfig> SupportedInteriors = new List<InteriorConfig>
         {
             // MYSTERY LAKE:
@@ -23,53 +21,7 @@ namespace SeamlessInteriors
                 FallbackPosition = new Vector3(1019.738f, 28.7883f, 440.6331f),
                 ForceExactPosition = false,
 
-                // EXPERIMENTAL, not for release: parks this one building away from its shell
-                // so the behavior can be compared against every other building in the same
-                // save, which stays in place. Set back to Vector3.zero to restore it.
-                //
-                // UP, not down: the game refuses underground player positions and recovers
-                // the player to a fixed point on the surface, measured three times out of
-                // three. Nothing is in the way below - the space there is empty - so this is
-                // a rule about the player, not about geometry. Straight up also keeps every
-                // clone above its own shell, so parked buildings stay as far apart as their
-                // shells already are and no per-building site allocation is needed.
-                // HOW FAR UP: only just clear of the shell, NOT hundreds of metres.
-                //
-                // 600m was measured on 2026-09-14 to put the world into a culled state. With the
-                // player that far from the shell the game drops nearby scenery: of 181 renderers
-                // within 60m of the shell, 61 that are visible from outside are hidden while the
-                // player is inside, and another 32 are not in the scene at all. Zero go the other
-                // way. That is the game's own culling and streaming, not the mod's auto-hide,
-                // whose lists held 55 objects with none of them inactive.
-                //
-                // It is only visible once something looks out of the building. A window portal
-                // renders the world from the shell's frame, so it renders that culled world: an
-                // icicle survived while the rock it hangs on did not, leaving it floating.
-                //
-                // The interior is about 10.7m tall and the shell rather less, so 40m clears both
-                // with room to spare while keeping the player close enough that nothing culls.
-                // CONTROL RUN 2026-09-15: parked height set to ZERO, building on the ground.
-                //
-                // Isolates parking from the disappearing-trees bug. At 40m a live census measured
-                // 14,099 of 21,064 in-scene renderers inactive, so "close enough that nothing
-                // culls" above is not true as written. On the ground the portal delta collapses to
-                // the interior-versus-shell window offset alone and the player is where the world
-                // expects them, so if distant trees still drop out of a portal view here, parking
-                // is exonerated and the cause is in the portal render itself.
-                //
-                // That control ran, and what it showed was the portal drawing the cabin's own walls.
-                //
-                // TEST RUN 2026-09-18: parked 40m up again, to reproduce the disappearing trees and
-                // test the instanced-renderer explanation against them (see Main.cs OnLateUpdate).
-                // That run found the cause (the game culls trees, rocks and wildlife for FPSCamera
-                // alone; see ParkedCullEye.cs), so the census above was the game's culling answering
-                // to the wrong eye, not a reason against parking.
-                //
-                // 2026-09-18, LATER: PARKING IS NOW THE DEFAULT FOR EVERY BUILDING (owner: "I think we
-                // can set them all to 40 meters. We'll just have to go around and check each one."),
-                // so this building no longer sets it itself; see InteriorConfig.ParkOffset. Everything
-                // above was learned on the Camp Office and is why the default is what it is. A
-                // building that turns out not to tolerate parking sets ParkOffset = Vector3.zero here.
+                // Experimental: parks this building away from its shell; set back to Vector3.zero to restore.
 
                 ObjectsToDestroy = new List<string> { "FX_LightShaft_B", "WindowLight", "InteriorLightingManager_Prefab", "CONTAINER_InaccessibleGear", "Daytime" },
                 ObjectsToDisable = new List<string> { "OBJ_LakeCabinInteriorWindow" },
@@ -465,9 +417,7 @@ namespace SeamlessInteriors
                  ScaleAdjustment = new Vector3(1f, 1f, 1f),
                  FallbackPosition = new Vector3(1915.77f, 200.9601f, 635.4105f),
                  ForceExactPosition = true,
-                 // Switched off, not destroyed: the room's DarkLightingManager holds the glow planes and the
-                 // day lights, and destroying them threw a null reference every frame (6,416 in one session,
-                 // 2026-10-02; rebuilding its lists live stopped it). Off looks the same and keeps the references.
+                 // Switched off, not destroyed: the room's DarkLightingManager holds the glow planes and day lights, and destroying them threw errors every frame.
                  ObjectsToDestroy = new List<string> { "CONTAINER_InaccessibleGear" },
                  ObjectsToDisable = new List<string> { "STR_RadioControlHutInteriorWindowGlow_Prefab", "Beam Geometry", "Glow_Plane", "Glow_Plane (1)", "Glow_Plane (2)", "Day Lights" },
                  EntrySpawnPosition = new Vector3(1916.541f, 202.7901f, 631.2899f),
@@ -486,9 +436,7 @@ namespace SeamlessInteriors
                  ScaleAdjustment = new Vector3(1f, 1f, 1f),
                  FallbackPosition = new Vector3(1675.61f, 43.42f, 1841.659f),
                  ForceExactPosition = true,
-                 // InteriorLightingManager_Prefab as at every other building: with the lighting prefab
-                 // destroyed, the second manager (under "Lighting (1)") threw a null reference every
-                 // frame, 93,000 in one session (2026-09-30); switched off live, it stopped at once.
+                 // Keep InteriorLightingManager_Prefab as at every other building; destroying it made the second manager throw every frame.
                  ObjectsToDestroy = new List<string> { "FX_LightShaft_B", "FX_LightShaft_E", "FX_LightShaft_C", "BarnHouseA_Lighting_Prefab", "InteriorLightingManager_Prefab", "CONTAINER_InaccessibleGear" },
                  ObjectsToDisable = new List<string> { "STR_BarnHouseAWindowsGlow_Prefab" },
                  EntrySpawnPosition = new Vector3(1675.586f, 45.17f, 1833.239f),
@@ -497,14 +445,7 @@ namespace SeamlessInteriors
                  DoorSpawnPoints = new List<DoorSpawnPoint>
                 {
 
-                    // Door and way-out positions read from the game's own objects (2026-09-30). As first
-                    // written, neither DoorTransformPosition stood at a door (each was a copy of its entry
-                    // position), both real doors were nearer the side entry, and both led to the same spot;
-                    // the two ExitPositions were each other's. The game's triggers: front X 1677.27, Z 1828.16
-                    // with BarnHouseAFrontExitPoint at X 1677.71, Z 1827.86; side X 1682.98, Z 1839.58 with
-                    // BarnHouseASideExitPoint at X 1683.94, Z 1840.87. The exits keep the values first
-                    // written, each moved to the door it stands at. The entries are as first written: with
-                    // the room turned square to the barn, the front door's entry is by the room's front door.
+                    // Door and exit positions read from the game's own door triggers and exit points; each exit is placed at the door it belongs to.
                     new DoorSpawnPoint {
                     DoorName = "BarnHouseAFrontEnterPoint",
                     DoorTransformPosition = new Vector3(1677.27f, 43.65f, 1828.16f),
@@ -534,9 +475,7 @@ namespace SeamlessInteriors
                  ScaleAdjustment = new Vector3(1f, 1f, 1f),
                  FallbackPosition = new Vector3(2443.04f, 54.5864f, 2256.31f),
                  ForceExactPosition = true,
-                 // InteriorLightingManager_Prefab as at Barn A: with the lighting prefab destroyed, the manager
-                 // under "Lighting (1)" kept 30 destroyed lights and threw a null reference every frame
-                 // (2026-10-02); switched off live, it stopped at once.
+                 // Keep InteriorLightingManager_Prefab as at Barn A; destroying it left the manager with destroyed lights.
                  ObjectsToDestroy = new List<string> { "FX_LightShaft_B", "FX_LightShaft_E", "RuralStoreA_Lighting_Prefab", "InteriorLightingManager_Prefab", "CONTAINER_InaccessibleGear" },
                  ObjectsToDisable = new List<string> { "STR_RuralStoreAInteriorWindowsGlow_Prefab" },
                  EntrySpawnPosition = new Vector3(2439.719f, 56.4164f, 2253.688f),
@@ -751,7 +690,7 @@ namespace SeamlessInteriors
                  RotationOffset = new Vector3(0f, 180f, 0f),
 
             },
-            // 14. CoastalHouseA (SIConfigTool 2026-10-04: 1 door(s), lift 1.35 m)
+            // 14. CoastalHouseA (SIConfigTool: 1 door(s), lift 1.35 m)
             new InteriorConfig
             {
                 InstanceId = "ThompsonHouse_5",
@@ -1115,7 +1054,7 @@ namespace SeamlessInteriors
             //13. Coastal House 
             new InteriorConfig
             {
-                InstanceId = "CoastalHouse_12", //BİTTİ ///////////////////////////////////////////////////////
+                InstanceId = "CoastalHouse_12",
                 ExteriorSceneName = "CoastalRegion",
                 InteriorSceneBaseName = "CoastalHouseB",
                 ExteriorShellPrefabName = "STRSPAWN_HouseExteriorB_Prefab",
@@ -1533,7 +1472,7 @@ namespace SeamlessInteriors
                 ExitSpawnPosition = new Vector3(366.2148f, 59.0428f, 224.5376f),
                 RotationOffset = new Vector3(0f, 221.5674f, 0f),
             },
-            // 34. CoastalHouseH (SIConfigTool 2026-10-04: 2 door(s), lift 1.10 m)
+            // 34. CoastalHouseH (SIConfigTool: 2 door(s), lift 1.10 m)
             new InteriorConfig
             {
                 InstanceId = "CoastalHouse_18",
@@ -1550,7 +1489,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 61.68f, 0f),
             },
 
-            // 35. FishingCabinD (SIConfigTool 2026-10-04: 1 door(s), lift 2.50 m)
+            // 35. FishingCabinD (SIConfigTool: 1 door(s), lift 2.50 m)
             new InteriorConfig
             {
                 InstanceId = "LakeCabinD_5",
@@ -1582,10 +1521,7 @@ namespace SeamlessInteriors
                 ForceExactPosition = true,
 
                 ObjectsToDestroy = new List<string> { "CONTAINER_InaccessibleGear", "DLM_AFHangar_LGT_Prefab" },
-                // The painted outside behind the END wall stays off: real views stand there (see
-                // s_BuildingWindowOverrides). The one behind the two leaning SIDE bands is left ON, as
-                // the game has it, because those bands get no view and without it they show open sky
-                // from where the room is parked (owner, 2026-09-20: "All the windows are 40m up").
+                // The painted outside behind the end wall stays off (real views stand there); the one behind the two leaning side bands stays on, as in the game.
                 ObjectsToDisable = new List<string> { "STR_AF_Hangar_Interior_Main_Windows_Glow_Prefab" },
                 EntrySpawnPosition = new Vector3(162.8583f, 162.56f, -618.6203f),
                 ExitSpawnPosition = new Vector3(163.1478f, 161.594f, -617.2457f),
@@ -1620,7 +1556,7 @@ namespace SeamlessInteriors
                     },
                 },
             },
-            // 2. AirfieldTrailerB (SIConfigTool 2026-10-04: 1 door(s), lift 0.85 m)
+            // 2. AirfieldTrailerB (SIConfigTool: 1 door(s), lift 0.85 m)
             new InteriorConfig
             {
                 InstanceId = "AirfieldTrailerB_1",
@@ -1638,7 +1574,7 @@ namespace SeamlessInteriors
                 // review by hand: DLM_AirfieldTrailerB_LGT_Prefab
             },
 
-            // 3. AirfieldWoodCabinA (SIConfigTool 2026-10-04: 1 door(s), lift 0.50 m)
+            // 3. AirfieldWoodCabinA (SIConfigTool: 1 door(s), lift 0.50 m)
             new InteriorConfig
             {
                 InstanceId = "AirfieldWoodCabinA_1",
@@ -1655,7 +1591,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 73.12f, 0f),
             },
 
-            // 4. TrailerE (SIConfigTool 2026-10-04: 1 door(s), lift 0.40 m)
+            // 4. TrailerE (SIConfigTool: 1 door(s), lift 0.40 m)
             new InteriorConfig
             {
                 InstanceId = "TrailerE_1",
@@ -1691,7 +1627,7 @@ namespace SeamlessInteriors
                  ExitSpawnPosition = new Vector3(1104.889f, 269.7428f, 1783.645f),
                  RotationOffset = new Vector3(0f, 0f, 0f),
             },
-            // 2. BankA (SIConfigTool 2026-10-04: 1 door(s), lift 1.20 m, CHECK ROTATION IN GAME)
+            // 2. BankA (SIConfigTool: 1 door(s), lift 1.20 m, CHECK ROTATION IN GAME)
             new InteriorConfig
             {
                 InstanceId = "BankA_1",
@@ -1708,7 +1644,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 336.26f, 0f),
             },
 
-            // 3. ChurchB (SIConfigTool 2026-10-04: 1 door(s), lift 2.10 m, CHECK ROTATION IN GAME)
+            // 3. ChurchB (SIConfigTool: 1 door(s), lift 2.10 m, CHECK ROTATION IN GAME)
             new InteriorConfig
             {
                 InstanceId = "ChurchB_1",
@@ -1725,7 +1661,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 0f, 0f),
             },
 
-            // 4. FarmHouseB (SIConfigTool 2026-10-04: 1 door(s), lift 0.90 m, CHECK ROTATION IN GAME)
+            // 4. FarmHouseB (SIConfigTool: 1 door(s), lift 0.90 m, CHECK ROTATION IN GAME)
             new InteriorConfig
             {
                 InstanceId = "FarmHouseB_1",
@@ -1742,7 +1678,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 308.02f, 0f),
             },
 
-            // 5. MiltonHouseA (SIConfigTool 2026-10-04: 1 door(s), lift 0.40 m)
+            // 5. MiltonHouseA (SIConfigTool: 1 door(s), lift 0.40 m)
             new InteriorConfig
             {
                 InstanceId = "MiltonHouseA_1",
@@ -1759,7 +1695,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 174.5f, 0f),
             },
 
-            // 6. MiltonHouseA (SIConfigTool 2026-10-04: 1 door(s), lift 2.85 m)
+            // 6. MiltonHouseA (SIConfigTool: 1 door(s), lift 2.85 m)
             new InteriorConfig
             {
                 InstanceId = "MiltonHouseA_2",
@@ -1776,7 +1712,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 73.85f, 0f),
             },
 
-            // 7. MiltonHouseA (SIConfigTool 2026-10-04: 1 door(s), lift 0.60 m)
+            // 7. MiltonHouseA (SIConfigTool: 1 door(s), lift 0.60 m)
             new InteriorConfig
             {
                 InstanceId = "MiltonHouseA_3",
@@ -1793,7 +1729,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 338.19f, 0f),
             },
 
-            // 8. MiltonHouseC (SIConfigTool 2026-10-04: 2 door(s), lift 1.55 m)
+            // 8. MiltonHouseC (SIConfigTool: 2 door(s), lift 1.55 m)
             // not generated: HouseBasementC
             new InteriorConfig
             {
@@ -1811,7 +1747,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 159.35f, 0f),
             },
 
-            // 9. MiltonHouseC (SIConfigTool 2026-10-04: 2 door(s), lift 1.45 m)
+            // 9. MiltonHouseC (SIConfigTool: 2 door(s), lift 1.45 m)
             // not generated: HouseBasementC
             new InteriorConfig
             {
@@ -1829,7 +1765,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 166.74f, 0f),
             },
 
-            // 10. MiltonHouseC (SIConfigTool 2026-10-04: 2 door(s), lift 1.85 m)
+            // 10. MiltonHouseC (SIConfigTool: 2 door(s), lift 1.85 m)
             // not generated: HouseBasementC
             new InteriorConfig
             {
@@ -1847,7 +1783,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 74.09f, 0f),
             },
 
-            // 11. MiltonHouseD (SIConfigTool 2026-10-04: 2 door(s), lift 0.95 m)
+            // 11. MiltonHouseD (SIConfigTool: 2 door(s), lift 0.95 m)
             new InteriorConfig
             {
                 InstanceId = "MiltonHouseD_1",
@@ -1864,7 +1800,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 62.09f, 0f),
             },
 
-            // 12. MiltonHouseD (SIConfigTool 2026-10-04: 2 door(s), lift 1.20 m)
+            // 12. MiltonHouseD (SIConfigTool: 2 door(s), lift 1.20 m)
             new InteriorConfig
             {
                 InstanceId = "MiltonHouseD_2",
@@ -1881,7 +1817,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 156.98f, 0f),
             },
 
-            // 13. MiltonHouseD (SIConfigTool 2026-10-04: 2 door(s), lift 2.85 m)
+            // 13. MiltonHouseD (SIConfigTool: 2 door(s), lift 2.85 m)
             new InteriorConfig
             {
                 InstanceId = "MiltonHouseD_3",
@@ -1898,7 +1834,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 345.94f, 0f),
             },
 
-            // 14. MiltonHouseF1 (SIConfigTool 2026-10-04: 1 door(s), lift 3.35 m)
+            // 14. MiltonHouseF1 (SIConfigTool: 1 door(s), lift 3.35 m)
             new InteriorConfig
             {
                 InstanceId = "MiltonHouseF1_1",
@@ -1915,7 +1851,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 257.54f, 0f),
             },
 
-            // 15. MiltonHouseF1 (SIConfigTool 2026-10-04: 1 door(s), lift 1.30 m)
+            // 15. MiltonHouseF1 (SIConfigTool: 1 door(s), lift 1.30 m)
             new InteriorConfig
             {
                 InstanceId = "MiltonHouseF1_2",
@@ -1932,7 +1868,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 76.27f, 0f),
             },
 
-            // 16. MiltonHouseF1 (SIConfigTool 2026-10-04: 1 door(s), lift 1.95 m)
+            // 16. MiltonHouseF1 (SIConfigTool: 1 door(s), lift 1.95 m)
             new InteriorConfig
             {
                 InstanceId = "MiltonHouseF1_3",
@@ -1949,7 +1885,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 157.67f, 0f),
             },
 
-            // 17. MiltonHouseF2 (SIConfigTool 2026-10-04: 1 door(s), lift 1.00 m)
+            // 17. MiltonHouseF2 (SIConfigTool: 1 door(s), lift 1.00 m)
             // 2 variant groups
             new InteriorConfig
             {
@@ -1967,7 +1903,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 156.92f, 0f),
             },
 
-            // 18. MiltonHouseF2 (SIConfigTool 2026-10-04: 1 door(s), lift 2.15 m)
+            // 18. MiltonHouseF2 (SIConfigTool: 1 door(s), lift 2.15 m)
             new InteriorConfig
             {
                 InstanceId = "MiltonHouseF2_2",
@@ -1984,7 +1920,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 249.8f, 0f),
             },
 
-            // 19. MiltonHouseF3 (SIConfigTool 2026-10-04: 1 door(s), lift 1.00 m)
+            // 19. MiltonHouseF3 (SIConfigTool: 1 door(s), lift 1.00 m)
             new InteriorConfig
             {
                 InstanceId = "MiltonHouseF3_1",
@@ -2001,7 +1937,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 71.83f, 0f),
             },
 
-            // 20. MiltonHouseH1 (SIConfigTool 2026-10-04: 2 door(s), lift 0.75 m)
+            // 20. MiltonHouseH1 (SIConfigTool: 2 door(s), lift 0.75 m)
             new InteriorConfig
             {
                 InstanceId = "MiltonHouseH1_1",
@@ -2018,7 +1954,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 153.43f, 0f),
             },
 
-            // 21. MiltonHouseH1 (SIConfigTool 2026-10-04: 2 door(s), lift 0.40 m)
+            // 21. MiltonHouseH1 (SIConfigTool: 2 door(s), lift 0.40 m)
             // 2 variant groups
             new InteriorConfig
             {
@@ -2036,7 +1972,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 153.15f, 0f),
             },
 
-            // 22. MiltonHouseH2 (SIConfigTool 2026-10-04: 2 door(s), lift 0.75 m)
+            // 22. MiltonHouseH2 (SIConfigTool: 2 door(s), lift 0.75 m)
             new InteriorConfig
             {
                 InstanceId = "MiltonHouseH2_1",
@@ -2053,7 +1989,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 153.43f, 0f),
             },
 
-            // 23. MiltonHouseH2 (SIConfigTool 2026-10-04: 2 door(s), lift 0.70 m)
+            // 23. MiltonHouseH2 (SIConfigTool: 2 door(s), lift 0.70 m)
             new InteriorConfig
             {
                 InstanceId = "MiltonHouseH2_2",
@@ -2070,7 +2006,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 152.44f, 0f),
             },
 
-            // 24. MiltonHouseH2 (SIConfigTool 2026-10-04: 2 door(s), lift 1.45 m)
+            // 24. MiltonHouseH2 (SIConfigTool: 2 door(s), lift 1.45 m)
             new InteriorConfig
             {
                 InstanceId = "MiltonHouseH2_3",
@@ -2087,7 +2023,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 251.51f, 0f),
             },
 
-            // 25. MiltonHouseH3 (SIConfigTool 2026-10-04: 2 door(s), lift 0.95 m)
+            // 25. MiltonHouseH3 (SIConfigTool: 2 door(s), lift 0.95 m)
             new InteriorConfig
             {
                 InstanceId = "MiltonHouseH3_1",
@@ -2104,7 +2040,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 120.49f, 0f),
             },
 
-            // 26. PostOfficeA (SIConfigTool 2026-10-04: 1 door(s), lift 0.35 m)
+            // 26. PostOfficeA (SIConfigTool: 1 door(s), lift 0.35 m)
             new InteriorConfig
             {
                 InstanceId = "PostOfficeA_1",
@@ -2121,7 +2057,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 69.67f, 0f),
                 // review by hand: DarkLightingManager_Prefab
             },
-            // 27. MiltonTrailerB (SIConfigTool 2026-10-04: 1 door(s), lift 0.20 m)
+            // 27. MiltonTrailerB (SIConfigTool: 1 door(s), lift 0.20 m)
             new InteriorConfig
             {
                 InstanceId = "MiltonTrailerB_1",
@@ -2137,7 +2073,7 @@ namespace SeamlessInteriors
                 ObjectsToDisable = new List<string> { "OBJ_TrailerWindow" },
                 RotationOffset = new Vector3(0f, 36.53f, 0f),
             },
-            // 28. ConvenienceStoreA (SIConfigTool 2026-10-04: 2 door(s), lift 2.30 m)
+            // 28. ConvenienceStoreA (SIConfigTool: 2 door(s), lift 2.30 m)
             new InteriorConfig
             {
                 InstanceId = "ConvenienceStoreA_1",
@@ -2159,7 +2095,7 @@ namespace SeamlessInteriors
 
             //DESOLATION POINT:
 
-            // 1. LighthouseA (SIConfigTool 2026-10-04: 2 door(s), lift 0.00 m, CHECK ROTATION IN GAME)
+            // 1. LighthouseA (SIConfigTool: 2 door(s), lift 0.00 m, CHECK ROTATION IN GAME)
             new InteriorConfig
             {
                 InstanceId = "LighthouseA_1",
@@ -2176,7 +2112,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 41.63f, 0f),
             },
 
-            // 2. TrailerB (SIConfigTool 2026-10-04: 1 door(s), lift 0.70 m)
+            // 2. TrailerB (SIConfigTool: 1 door(s), lift 0.70 m)
             new InteriorConfig
             {
                 InstanceId = "CampTrailerB_3",
@@ -2193,7 +2129,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 270f, 0f),
             },
 
-            // 3. TrailerD (SIConfigTool 2026-10-04: 1 door(s), lift 1.65 m)
+            // 3. TrailerD (SIConfigTool: 1 door(s), lift 1.65 m)
             new InteriorConfig
             {
                 InstanceId = "CampTrailerD_2",
@@ -2209,7 +2145,7 @@ namespace SeamlessInteriors
                 ObjectsToDisable = new List<string> { "OBJ_TrailerWindow" },
                 RotationOffset = new Vector3(0f, 150.37f, 0f),
             },
-            // 4. WhalingShipA (SIConfigTool 2026-10-04: 2 door(s), lift 1.90 m, CHECK ROTATION IN GAME)
+            // 4. WhalingShipA (SIConfigTool: 2 door(s), lift 1.90 m, CHECK ROTATION IN GAME)
             new InteriorConfig
             {
                 InstanceId = "WhalingShipA_1",
@@ -2226,7 +2162,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 258.89f, 0f),
             },
 
-            // 5. WhalingWarehouseA (SIConfigTool 2026-10-04: 2 door(s), lift 2.50 m, CHECK ROTATION IN GAME)
+            // 5. WhalingWarehouseA (SIConfigTool: 2 door(s), lift 2.50 m, CHECK ROTATION IN GAME)
             new InteriorConfig
             {
                 InstanceId = "WhalingWarehouseA_1",
@@ -2242,7 +2178,7 @@ namespace SeamlessInteriors
                 ObjectsToDisable = new List<string> { "STR_WarehouseWindowsA_Prefab" },
                 RotationOffset = new Vector3(0f, 90f, 0f),
             },
-            // 6. TrailerSShape (SIConfigTool 2026-10-04: 3 door(s), lift 1.40 m)
+            // 6. TrailerSShape (SIConfigTool: 3 door(s), lift 1.40 m)
             new InteriorConfig
             {
                 InstanceId = "TrailerSShape_1",
@@ -2264,7 +2200,7 @@ namespace SeamlessInteriors
 
             //BLEAK INLET:
 
-            // 1. CanneryTrailerA (SIConfigTool 2026-10-04: 1 door(s), lift 0.90 m)
+            // 1. CanneryTrailerA (SIConfigTool: 1 door(s), lift 0.90 m)
             new InteriorConfig
             {
                 InstanceId = "CanneryTrailerA_1",
@@ -2281,7 +2217,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 79.67f, 0f),
             },
 
-            // 2. RadioControlHutB (SIConfigTool 2026-10-04: 1 door(s), lift 1.35 m)
+            // 2. RadioControlHutB (SIConfigTool: 1 door(s), lift 1.35 m)
             new InteriorConfig
             {
                 InstanceId = "RadioControlHutB_1",
@@ -2299,7 +2235,7 @@ namespace SeamlessInteriors
                 // review by hand: DLM_RadioControlHutB_SURVIVAL_LGT_Prefab
             },
 
-            // 3. TrailerB (SIConfigTool 2026-10-04: 1 door(s), lift 0.00 m)
+            // 3. TrailerB (SIConfigTool: 1 door(s), lift 0.00 m)
             new InteriorConfig
             {
                 InstanceId = "CampTrailerB_4",
@@ -2316,7 +2252,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 85.95f, 0f),
             },
 
-            // 4. TrailerC (SIConfigTool 2026-10-04: 1 door(s), lift 0.55 m)
+            // 4. TrailerC (SIConfigTool: 1 door(s), lift 0.55 m)
             new InteriorConfig
             {
                 InstanceId = "CampTrailerC_4",
@@ -2333,7 +2269,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 184.41f, 0f),
             },
 
-            // 5. TrailerD (SIConfigTool 2026-10-04: 1 door(s), lift 0.90 m)
+            // 5. TrailerD (SIConfigTool: 1 door(s), lift 0.90 m)
             new InteriorConfig
             {
                 InstanceId = "CampTrailerD_3",
@@ -2350,7 +2286,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 152.95f, 0f),
             },
 
-            // 7. WoodCabinA (SIConfigTool 2026-10-04: 1 door(s), lift 0.00 m)
+            // 7. WoodCabinA (SIConfigTool: 1 door(s), lift 0.00 m)
             new InteriorConfig
             {
                 InstanceId = "WoodCabinA_1",
@@ -2367,7 +2303,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 349.35f, 0f),
             },
 
-            // 8. WoodCabinC (SIConfigTool 2026-10-04: 1 door(s), lift 0.40 m)
+            // 8. WoodCabinC (SIConfigTool: 1 door(s), lift 0.40 m)
             new InteriorConfig
             {
                 InstanceId = "WoodCabinC_1",
@@ -2383,7 +2319,7 @@ namespace SeamlessInteriors
                 ObjectsToDisable = new List<string> { "STR_WoodCabinInteriorCGlow_Prefab" },
                 RotationOffset = new Vector3(0f, 141.21f, 0f),
             },
-            // 8. MaintenanceShedB (SIConfigTool 2026-10-04: 1 door(s), lift 0.00 m, CHECK ROTATION IN GAME)
+            // 8. MaintenanceShedB (SIConfigTool: 1 door(s), lift 0.00 m, CHECK ROTATION IN GAME)
             new InteriorConfig
             {
                 InstanceId = "MaintenanceShedB_1",
@@ -2404,7 +2340,7 @@ namespace SeamlessInteriors
 
             //BROKEN RAILROAD:
 
-            // 1. HuntingLodgeA (SIConfigTool 2026-10-04: 4 door(s), lift 0.55 m, CHECK ROTATION IN GAME)
+            // 1. HuntingLodgeA (SIConfigTool: 4 door(s), lift 0.55 m, CHECK ROTATION IN GAME)
             new InteriorConfig
             {
                 InstanceId = "HuntingLodgeA_1",
@@ -2424,7 +2360,7 @@ namespace SeamlessInteriors
                 TerrainHoleYaw = 118.11f,
             },
 
-            // 2. MaintenanceShedA (SIConfigTool 2026-10-04: 3 door(s), lift 2.15 m, CHECK ROTATION IN GAME)
+            // 2. MaintenanceShedA (SIConfigTool: 3 door(s), lift 2.15 m, CHECK ROTATION IN GAME)
             new InteriorConfig
             {
                 InstanceId = "MaintenanceShedA_1",
@@ -2444,7 +2380,7 @@ namespace SeamlessInteriors
 
             //ASH CANYON:
 
-            // 1. AshCabinD (SIConfigTool 2026-10-04: 1 door(s), lift 0.70 m)
+            // 1. AshCabinD (SIConfigTool: 1 door(s), lift 0.70 m)
             new InteriorConfig
             {
                 InstanceId = "AshCabinD_1",
@@ -2461,7 +2397,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 35.33f, 0f),
             },
 
-            // 2. AshCabinF (SIConfigTool 2026-10-04: 1 door(s), lift 1.10 m)
+            // 2. AshCabinF (SIConfigTool: 1 door(s), lift 1.10 m)
             new InteriorConfig
             {
                 InstanceId = "AshCabinF_1",
@@ -2479,7 +2415,7 @@ namespace SeamlessInteriors
                 // review by hand: DarkLightingManager_Prefab
             },
 
-            // 3. AshWoodCabinA (SIConfigTool 2026-10-04: 1 door(s), lift 2.20 m)
+            // 3. AshWoodCabinA (SIConfigTool: 1 door(s), lift 2.20 m)
             new InteriorConfig
             {
                 InstanceId = "AshWoodCabinA_1",
@@ -2496,7 +2432,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 39.76f, 0f),
             },
 
-            // 4. WoodCabinB (SIConfigTool 2026-10-04: 1 door(s), lift 0.60 m)
+            // 4. WoodCabinB (SIConfigTool: 1 door(s), lift 0.60 m)
             new InteriorConfig
             {
                 InstanceId = "WoodCabinB_1",
@@ -2516,7 +2452,7 @@ namespace SeamlessInteriors
 
             //BLACKROCK:
 
-            // 1. BlackrockPowerplantA (SIConfigTool 2026-10-04: 2 door(s), lift 0.00 m, CHECK ROTATION IN GAME)
+            // 1. BlackrockPowerplantA (SIConfigTool: 2 door(s), lift 0.00 m, CHECK ROTATION IN GAME)
             new InteriorConfig
             {
                 InstanceId = "BlackrockPowerplantA_1",
@@ -2534,7 +2470,7 @@ namespace SeamlessInteriors
                 // review by hand: DLM_BlackrockPowerplantA_LGT_Prefab
             },
 
-            // 2. RadioControlHutC (SIConfigTool 2026-10-04: 1 door(s), lift 1.35 m)
+            // 2. RadioControlHutC (SIConfigTool: 1 door(s), lift 1.35 m)
             new InteriorConfig
             {
                 InstanceId = "RadioControlHutC_1",
@@ -2552,7 +2488,7 @@ namespace SeamlessInteriors
                 // review by hand: DLM_RadioControlHutC_SURVIVAL_LGT_Prefab
             },
 
-            // 3. TrailerB (SIConfigTool 2026-10-04: 1 door(s), lift 0.80 m)
+            // 3. TrailerB (SIConfigTool: 1 door(s), lift 0.80 m)
             // not generated: BlackRockTrailerB
             new InteriorConfig
             {
@@ -2570,7 +2506,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 280.37f, 0f),
             },
 
-            // 4. TrailerD (SIConfigTool 2026-10-04: 1 door(s), lift 1.00 m)
+            // 4. TrailerD (SIConfigTool: 1 door(s), lift 1.00 m)
             new InteriorConfig
             {
                 InstanceId = "CampTrailerD_4",
@@ -2590,7 +2526,7 @@ namespace SeamlessInteriors
 
             //SUNDERED PASS:
 
-            // 1. MountainPassBasement (SIConfigTool 2026-10-04: 1 door(s), underground: no lift, terrain hole instead)
+            // 1. MountainPassBasement (SIConfigTool: 1 door(s), underground: no lift, terrain hole instead)
             new InteriorConfig
             {
                 InstanceId = "MountainPassBasement_1",
@@ -2610,7 +2546,7 @@ namespace SeamlessInteriors
                 TerrainHoleYaw = 3.12f,
             },
 
-            // 2. MountainPassCabinA (SIConfigTool 2026-10-04: 1 door(s), lift 0.00 m)
+            // 2. MountainPassCabinA (SIConfigTool: 1 door(s), lift 0.00 m)
             new InteriorConfig
             {
                 InstanceId = "MountainPassCabinA_1",
@@ -2627,7 +2563,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 68.54f, 0f),
             },
 
-            // 3. RadarBuilding (SIConfigTool 2026-10-04: 1 door(s), lift 0.40 m)
+            // 3. RadarBuilding (SIConfigTool: 1 door(s), lift 0.40 m)
             new InteriorConfig
             {
                 InstanceId = "RadarBuilding_1",
@@ -2647,7 +2583,7 @@ namespace SeamlessInteriors
 
             //MININGREGION:
 
-            // 1. MineConcentratorBuilding: left out of SI on purpose (owner, 2026-11-06); the vanilla mine stays.
+            // 1. MineConcentratorBuilding: left out of SI on purpose; the vanilla mine stays.
             // To bring it back, remove the #if false / #endif pair around the config below.
 #if false
             new InteriorConfig
@@ -2680,7 +2616,7 @@ namespace SeamlessInteriors
             },
 #endif
 
-            // 2. PumpHouse (SIConfigTool 2026-10-04: 2 door(s), lift 1.65 m, CHECK ROTATION IN GAME)
+            // 2. PumpHouse (SIConfigTool: 2 door(s), lift 1.65 m, CHECK ROTATION IN GAME)
             new InteriorConfig
             {
                 InstanceId = "PumpHouse_1",
@@ -2698,7 +2634,7 @@ namespace SeamlessInteriors
                 // review by hand: DLM_PumpHouse_SURVIVAL_LGT_Prefab, AMB_sun
             },
 
-            // 3. TrailerD (SIConfigTool 2026-10-04: 1 door(s), lift 0.30 m)
+            // 3. TrailerD (SIConfigTool: 1 door(s), lift 0.30 m)
             new InteriorConfig
             {
                 InstanceId = "CampTrailerD_5",
@@ -2717,7 +2653,7 @@ namespace SeamlessInteriors
 
             //PORTREMNANTREGION:
 
-            // 1. ChurchCIronRoad (SIConfigTool 2026-11-06: 1 door(s), lift 1.40 m)
+            // 1. ChurchCIronRoad (SIConfigTool: 1 door(s), lift 1.40 m)
             new InteriorConfig
             {
                 InstanceId = "ChurchCIronRoad_1",
@@ -2734,7 +2670,7 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 339.33f, 0f),
             },
 
-            // 2. MountainPassCabinAIronRoad (SIConfigTool 2026-11-06: 1 door(s), lift 2.00 m)
+            // 2. MountainPassCabinAIronRoad (SIConfigTool: 1 door(s), lift 2.00 m)
             new InteriorConfig
             {
                 InstanceId = "MountainPassCabinAIronRoad_1",
@@ -2752,7 +2688,7 @@ namespace SeamlessInteriors
                 // review by hand: DLM_MountainPassCabinA_IronRoad_LGT_Prefab
             },
 
-            // 3. WoodCabinAIronRoad (SIConfigTool 2026-11-06: 1 door(s), lift 0.00 m)
+            // 3. WoodCabinAIronRoad (SIConfigTool: 1 door(s), lift 0.00 m)
             new InteriorConfig
             {
                 InstanceId = "WoodCabinAIronRoad_1",
@@ -2768,7 +2704,7 @@ namespace SeamlessInteriors
                 ObjectsToDisable = new List<string> { },
                 RotationOffset = new Vector3(0f, 353.93f, 0f),
             },
-            // 4. LighthouseKeeperCabin (SIConfigTool 2026-11-06: 1 door(s), lift 1.60 m)
+            // 4. LighthouseKeeperCabin (SIConfigTool: 1 door(s), lift 1.60 m)
             new InteriorConfig
             {
                 InstanceId = "LighthouseKeeperCabin_1",
@@ -2789,7 +2725,7 @@ namespace SeamlessInteriors
 
             //ISLANDATRACKSECTION1:
 
-            // 1. LakeCabinDIronRoad (SIConfigTool 2026-11-06: 1 door(s), lift 0.35 m)
+            // 1. LakeCabinDIronRoad (SIConfigTool: 1 door(s), lift 0.35 m)
             new InteriorConfig
             {
                 InstanceId = "LakeCabinDIronRoad_1",
@@ -2808,7 +2744,7 @@ namespace SeamlessInteriors
 
             //ISLANDATRACKSECTION3:
 
-            // 1. WoodCabinCIronRoad (SIConfigTool 2026-11-06: 1 door(s), lift 0.05 m)
+            // 1. WoodCabinCIronRoad (SIConfigTool: 1 door(s), lift 0.05 m)
             new InteriorConfig
             {
                 InstanceId = "WoodCabinCIronRoad_1",
@@ -2827,7 +2763,7 @@ namespace SeamlessInteriors
 
             //ISLANDATRACKSECTION5:
 
-            // 1. CoastalHouseH1IronRoad (SIConfigTool 2026-11-06: 2 door(s), lift 1.35 m)
+            // 1. CoastalHouseH1IronRoad (SIConfigTool: 2 door(s), lift 1.35 m)
             new InteriorConfig
             {
                 InstanceId = "CoastalHouseH1IronRoad_1",

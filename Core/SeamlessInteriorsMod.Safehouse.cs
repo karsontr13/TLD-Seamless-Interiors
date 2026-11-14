@@ -46,20 +46,12 @@ namespace SeamlessInteriors
             }
         }
 
-        // One-slot cache for repeated queries within the same frame.
-        //
-        // WHY: SIX safehouse/placement patches (InCustomizableSafehouse,
-        // IsDecorationItemInsideSafehouse, IsIndoorEnvironment, ObjectToPlaceOverlaps...,
-        // HasCollisionPenetration, IsHitPointOutOfBounds) call this for the same player
-        // position in the same frame. While placing an item that meant repeating the
-        // same ray test 5-6 times every frame.
+        // One-slot cache for repeated queries within the same frame, since six safehouse/placement patches ask the same question for the same position.
         private static int s_InsideAnyFrame = -1;
         private static Vector3 s_InsideAnyPosition;
         private static bool s_InsideAnyResult;
 
-        // Central check: is the player inside any active, fully built instance?
-        // Optimization: a distance pre-filter skips the raycast for instances more
-        // than 80m away from their FallbackPosition.
+        // Central check: is the player inside any active, fully built instance? A distance pre-filter skips the raycast for instances more than 80 m from their FallbackPosition.
         public static bool IsPositionInsideAnyInstance(Vector3 position)
         {
             int frame = Time.frameCount;
@@ -95,7 +87,7 @@ namespace SeamlessInteriors
         }
 
         // Only the loaded region's rooms: ActiveInteriors keeps rooms of regions loaded earlier in the
-        // session, which never finish again, so every wait on this ran to its cap (measured 2026-10-25).
+        // session, which never finish again, so every wait on this ran to its cap.
         public static bool AreAllInstancesReady()
         {
             string region = ReadReal(() => GameManager.m_ActiveScene);

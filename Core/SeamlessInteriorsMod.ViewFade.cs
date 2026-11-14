@@ -7,22 +7,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── EVERY VIEW FADES IN AND OUT ───
-        //
-        // Owner, 2026-09-26: "We need a smooth fade-in fade-out for all windows at the transitions.
-        // Let's start with 2 seconds." Two transitions are faded for the views into a room:
-        //
-        // - THE CAMERA RANGE. Crossing it inward, the building keeps its own glass while the views
-        //   fade in over it, and only then is the glass hidden. Crossing it outward, the glass comes
-        //   back at once and the views, still drawing, fade out over it. See UpdateOutsideInDressing.
-        // - A PANE GAINING OR LOSING ITS CAMERA. His own design of 2026-09-22: a pane that loses its
-        //   place keeps its camera and fades out, and the pane that outranks it waits for the slot and
-        //   fades in, so a handover is sequential and needs no extra cameras. A pane that goes off
-        //   screen has nothing to fade and stops at once.
-        //
-        // A view part way through a fade is drawn with Sprites/Default, which blends by its color's
-        // alpha, after the transparent queue so the building's glass is under it and not over it; a
-        // view fully in keeps the opaque material it always had.
+        // Every view fades in and out: on crossing the camera range, and when a pane gains or loses its camera (the old pane fades out while the new one waits for the slot).
         internal static float OutsideInFadeSeconds = 2f;
         private const int WINDOW_VIEW_FADE_RENDER_QUEUE = 3050;
 
@@ -80,10 +65,7 @@ namespace SeamlessInteriors
 
         // ─── THE TICK'S PART: WHO IS WANTED, WHO KEEPS A SLOT WHILE FADING ───
 
-        // After the candidates are sorted by priority: which of them would get a slot on priority
-        // alone (a wall group counted once), and only while the building's cameras are on. Then the
-        // panes already showing are moved to the front, in priority order, so a pane fading out keeps
-        // its slot until it is gone.
+        // After sorting by priority, moves the panes already showing to the front so a pane fading out keeps its slot until it is gone.
         private static void OrderOutsideInCandidatesForFade(bool wallCameras)
         {
             s_OutsideInCandidateWanted.Clear();
@@ -133,13 +115,7 @@ namespace SeamlessInteriors
             outsideInBuilding.PaneWanted[index] = wanted;
         }
 
-        // After the draw loop. A pane drawn this frame moves toward in if wanted and toward out if not;
-        // a pane not drawn has nothing on screen to fade and is at zero. A pane that STARTS drawing
-        // shows at once at the building's level, unless every slot was taken the frame before (a
-        // handover), when it fades in. Without that, every pane turned into view faded in over the
-        // whole fade, close to the building with half the slots free (owner, 2026-09-26: "windows
-        // are fading in/out .. I'm close enough to where that shouldn't be happening"; read: 8 panes
-        // on screen, 8 wanted, 4 of 10 slots in use, nothing part way faded).
+        // After the draw loop: a drawn pane moves toward in if wanted and out if not; a pane starting to draw shows at once unless every slot was taken the frame before.
         private static void UpdateOutsideInPaneLevels(bool poolFull)
         {
             bool handover = s_OutsideInPoolFullLastFrame;

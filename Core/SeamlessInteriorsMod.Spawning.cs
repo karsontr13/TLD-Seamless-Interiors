@@ -68,9 +68,7 @@ namespace SeamlessInteriors
                 }
                 instance.JunkCleared = false;
 
-                // The pre-mod import marker and its backup belong to the PREVIOUS save
-                // that happened to reuse this slot name. Leaving them behind would make
-                // the new game look like an already-decided import.
+                // The pre-mod import marker and its backup belong to the previous save that reused this slot name, so they are cleared.
                 ClearLegacyImportFiles(instance);
 
                 if (s_DebugBounds)
@@ -104,13 +102,7 @@ namespace SeamlessInteriors
             RememberRoomPlaceableGuids(instance, InteriorScan.Placeables(instance.MasterInterior));
         }
 
-        // Is there a record on disk of what is lying around inside this building?
-        //
-        // The gear JSON is that record. An EMPTY file counts: it means the player
-        // stripped the place bare (the same reasoning is spelled out in
-        // RestoreInactiveSceneGearItemsRoutine). A pending pre-mod import counts too -
-        // the file does not exist yet, but the game's own save holds this building's
-        // real contents and they are about to replace whatever the template provides.
+        // Is there a record on disk of what is lying around inside this building? The gear JSON is that record, an empty file counts, and so does a pending pre-mod import.
         public static bool HasPersistedLootRecord(SeamlessInteriorInstance instance)
         {
             if (instance == null) return false;
@@ -121,31 +113,12 @@ namespace SeamlessInteriors
             return IsLegacyImportPending(instance);
         }
 
-        // Decides whether this building's loot still has to be generated, then removes
-        // duplicated items and duplicated GUIDs.
-        // Run()'s trace while it is inside ProcessSpawnsAndDeduplication, for the step breakdown.
+        // Decides whether this building's loot still has to be generated, then removes duplicated items and guids; s_LoadTrace is Run()'s trace for the step breakdown.
         internal static PerfProbe.Trace s_LoadTrace;
 
         private void ProcessSpawnsAndDeduplication(SeamlessInteriorInstance instance)
         {
-            // THE FLAG ALONE IS NOT ENOUGH - THE SAVED CONTENTS HAVE TO EXIST TOO.
-            //
-            // The flag is written for EVERY building in the region the moment its clone is
-            // built: PerformInitialLootRoll runs from Run(), for all fifteen of them. The
-            // content files are NOT. Lazy hydration only fills a building once the player
-            // comes within HYDRATE_DISTANCE, and CanPersistContent deliberately refuses to
-            // write anything for a building that was never filled.
-            //
-            // So for every building that was cloned but never approached before a save, the
-            // two disagreed. The flag said "the loot is already in the save, throw the
-            // template copy away"; the disk held nothing to put back. The cleanup below
-            // emptied the building, and the hydration that came later found no file to
-            // restore from and left it that way - permanently. One save/load was enough to
-            // strip every building the player had not yet walked past.
-            //
-            // Containers were unaffected, because the game rolls their contents itself the
-            // first time they are searched. That is exactly what it looked like in play:
-            // searchable containers in a house with nothing lying around them.
+            // The flag alone is not enough: the saved contents have to exist too, since lazy hydration writes no content file for a building never filled.
             bool hasSavedContents = HasPersistedLootRecord(instance);
             bool lootFlagSet = IsLootGenerated(instance.Config);
             bool isAlreadyGenerated = lootFlagSet && hasSavedContents;
@@ -187,9 +160,7 @@ namespace SeamlessInteriors
 
                 if (IsInitialLootRollEnabled)
                 {
-                    // The flag is NOT written here; PerformInitialLootRoll writes it once
-                    // the roll is done. Writing it early caused the filter
-                    // (RandomSpawnObject) to be destroyed before it could ever run.
+                    // The flag is not written here; PerformInitialLootRoll writes it after the roll, since writing it early destroyed the filter before it ran.
                     instance.PendingInitialLootRoll = true;
                 }
                 else
@@ -269,22 +240,7 @@ namespace SeamlessInteriors
             int quotaTotal = 0;        // total the game wants for this difficulty
             int preInactiveTotal = 0;  // candidates already disabled before the roll
 
-            // ─── THE SAME BUILDING MUST ROLL THE SAME LOOT EVERY TIME ───
-            //
-            // A building is only rolled while it has no saved contents, and it keeps no
-            // saved contents until the player has been near it and saved. So every load
-            // in between rolls it again - and with the global RNG that meant a different
-            // cabin every time the player reloaded, which is a reload away from picking
-            // the loot you want.
-            //
-            // Seeding from the playthrough's identity plus the building's id makes the
-            // roll a property of THIS building in THIS game: stable across reloads,
-            // different in the next playthrough, and different for two buildings sharing
-            // one interior scene.
-            //
-            // The global stream is put back afterwards - the game rolls everything else
-            // (weather, wildlife, its own spawns) through it, and leaving it seeded from
-            // a fixed value would make all of that repeat too.
+            // The same building must roll the same loot every time: the roll is seeded from the playthrough identity plus the building id, and the global random state is restored afterwards.
             var rngStateBefore = UnityEngine.Random.state;
             UnityEngine.Random.InitState(GetLootRollSeed(instance));
 
@@ -316,32 +272,7 @@ namespace SeamlessInteriors
             instance.PendingInitialLootRoll = false;
         }
 
-        // ─────────────────────────────────────────────────────────────────
-        // THE PER-ITEM SPAWN CHANCE, ROLLED BEFORE ANYONE CAN SEE IT
-        //
-        // RandomSpawnObject is not the only thing that thins out a building's loot. Every
-        // GearItem carries its own m_SpawnChance, and the game rolls it in
-        // GearItem.ManualStart - the first time GearManager's staggered update reaches the
-        // item. That update skips anything that is not isActiveAndEnabled, and a closed
-        // clone is inactive, so none of its items roll until the player opens the door. A
-        // second or two later the roll lands, and the lantern the player is looking at
-        // switches itself off.
-        //
-        // (Measured, not guessed: the xref cache and a disassembly of GameAssembly.dll,
-        // 2026-09-12. ManualStart is RollSpawnChance inlined plus
-        // InitializeLastUpdatedTodHours; UpdateItems gates on isActiveAndEnabled.)
-        //
-        // So the roll is made here, while the clone is still closed, through the game's own
-        // GearItem.RollSpawnChance: the same skip rules, the same experience-mode scale, and
-        // GameManager.RollSpawnChance seeds from the item's world position, so a building
-        // rolls the same way on every load. It sets m_RolledSpawnChance, which is what makes
-        // the later ManualStart skip the roll. A miss is SetActive(false) - exactly what an
-        // eliminated RandomSpawnObject candidate gets, so the save filter treats both alike.
-        //
-        // Only the roll is taken over, not ManualStart itself: its other half stamps the
-        // item's last-update time, and doing that in the middle of a load would start the
-        // item's decay from the wrong hour.
-        // ─────────────────────────────────────────────────────────────────
+        // The per-item spawn chance is rolled before anyone can see it: GearItem.RollSpawnChance is called while the clone is closed (seeded from the item's position) and a miss is SetActive(false); ManualStart itself is not taken over.
         private static void PreRollGearSpawnChance(SeamlessInteriorInstance instance, out int rolled, out int removed)
         {
             rolled = 0;
@@ -372,10 +303,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // Which playthrough + which building. The save identity tag is preferred over the
-        // save NAME, because the game hands out the lowest free slot name to every new
-        // game - "sandbox29" alone would give a deleted playthrough's layout back to its
-        // replacement (the whole reason SaveIdentity.cs exists).
+        // Which playthrough and which building: the save identity tag is preferred over the save name, because slot names are reused.
         private static int GetLootRollSeed(SeamlessInteriorInstance instance)
         {
             string playthrough = !string.IsNullOrEmpty(s_CurrentSaveTag)
@@ -492,17 +420,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // ─────────────────────────────────────────────────────────────────
-        // SCENE-WIDE CLEANUPS
-        //
-        // These two cleanups are NOT building specific - they concern the whole scene.
-        // Because they are called from Run(), they used to repeat 15 times on a
-        // 15-building map, rescanning the scene each time.
-        //
-        // They now run once per scene, and are forced once more at the end of loading
-        // (when all buildings are ready) so the boxes produced by the game's own save
-        // restore during loading are caught as well.
-        // ─────────────────────────────────────────────────────────────────
+        // Scene-wide cleanups run once per scene, and are forced once more at the end of loading to catch boxes produced by the game's own save restore.
 
         public static int s_SceneGeneration = 0;
 
@@ -729,13 +647,7 @@ namespace SeamlessInteriors
                 // NEVER delete items on the player, in their hands or in their inventory.
                 if (IsPlayerOrInventory(placeable.transform)) continue;
 
-                // NEVER delete anything sitting under the game's own placement root.
-                //
-                // IsPlayerOrInventory only looks at the object's OWN name, and a placed
-                // object is called something like "OBJ_BandSaw_Prefab (PLACED)" - the
-                // "DesignPlaceables" it hangs under is its PARENT. So the guard above
-                // misses every one of them, and this cleanup would happily destroy the
-                // furniture the player set down outside the building.
+                // Never delete anything under the game's own placement root: IsPlayerOrInventory only looks at the object's own name.
                 if (IsUnderPlacementRoot(placeable.transform))
                 {
                     ModLogger.Info($"[ORPHAN-CLEANUP] '{placeable.gameObject.name}' preserved - it is under the game's own placement root.");
@@ -759,59 +671,7 @@ namespace SeamlessInteriors
             return false;
         }
 
-        // ─────────────────────────────────────────────────────────────────
-        // ONLY SWITCH BACK ON WHAT THIS MOD SWITCHED OFF
-        //
-        // A combination safe inside a clone could not be clicked at all: no icon, no
-        // hover line, nothing. Everything readable on it was healthy - the interaction
-        // reported IsEnabled and CanInteract, produced its hover text, and performing it
-        // by hand opened the safe - and the game's own pick for the crosshair was still
-        // NULL. The answer came from comparing it against the SAME safe in Carter Dam,
-        // which the mod does not clone and where it works:
-        //
-        //   working : MeshCollider(off)  BoxCollider(on)
-        //   broken  : MeshCollider(ON)   BoxCollider(on)
-        //
-        // The game ships that safe with its MeshCollider DISABLED and drives the
-        // interaction off the box. The pass below used to switch every collider of every
-        // GearItem and Placeable on, and the safe is a Placeable - so the mesh came back,
-        // and with it in the way the crosshair never settled on the object.
-        //
-        // "visible = true" cannot mean "enable everything": this code has no idea why a
-        // collider was off, and half the time the answer is "because the game wanted it
-        // off". So the ones it disables are written down, and those are the only ones it
-        // ever puts back. Anything the scene shipped disabled stays disabled, which is
-        // what it was for.
-        //
-        // RENDERERS ARE LEFT AS THEY WERE. The same argument applies to them - an object
-        // with LOD levels always has all but one switched off - but that is a separate
-        // symptom with a separate blast radius, and this fix is for the one that was
-        // measured.
-        // ─────────────────────────────────────────────────────────────────
-        // KEPT FOR THE WHOLE SESSION, ON PURPOSE.
-        //
-        // The obvious thing is to clear this when the region changes, since the colliders
-        // it names are destroyed with the old scene. That is the dangerous thing. A
-        // building can be HIDDEN when a scene reset lands - its colliders switched off and
-        // written down here - and clearing the record would mean the mod no longer knows
-        // it owes them, so they would stay off for good. That is precisely the "visible
-        // but not interactive" defect this whole repair pass was written for.
-        //
-        // Left alone, the record holds a few thousand integers over a session and its only
-        // failure mode is an instance id being handed out again to a different collider,
-        // which would re-enable one object the scene shipped disabled - the old behaviour,
-        // for one object, rarely. That is the cheaper mistake by a wide margin.
-        // THE COLLIDER ITSELF IS KEPT, NOT JUST ITS ID.
-        //
-        // The id alone answers "do we owe this one?", which is all the hide pass needs.
-        // The repair pass asks the opposite question - "which ones do we owe?" - and with
-        // only ids it could not answer it: it had to walk every GearItem and every
-        // Placeable in the building and ask about each collider in turn. On a base with
-        // 3700 items that was 8500 component scans and 220 ms per door transition,
-        // to switch a handful of colliders back on.
-        //
-        // Holding the reference makes the debt directly iterable, so the repair costs what
-        // the debt costs instead of what the building costs.
+        // Only switch back on what this mod switched off: colliders the mod disabled are written down in s_CollidersWeDisabled (kept for the whole session, with the collider itself) and only those are ever put back; renderers are left as they were.
         internal static readonly Dictionary<int, Collider> s_CollidersWeDisabled = new Dictionary<int, Collider>();
 
         // True when this mod is the reason the collider is off.
@@ -825,10 +685,7 @@ namespace SeamlessInteriors
             if (collider != null) s_CollidersWeDisabled.Remove(collider.GetInstanceID());
         }
 
-        // Sets the visibility and collision of an object (and all its children).
-        // NOTE: Renderer, not MeshRenderer - SkinnedMeshRenderer, ParticleSystemRenderer
-        // and LineRenderer have to be switched off too, otherwise part of the item stays
-        // visible from outside.
+        // Sets the visibility and collision of an object and all its children; Renderer, not MeshRenderer, so skinned, particle and line renderers are covered.
         internal static void SetObjectVisualState(GameObject gameObject, bool visible)
         {
             if (gameObject == null) return;
@@ -869,23 +726,11 @@ namespace SeamlessInteriors
 
             Transform interiorTransform = instance.MasterInterior.transform;
 
-            // The coarse world AABB is computed once and applied to every candidate:
-            // nearly all of the thousands of items in the scene are rejected with a single
-            // float comparison, without walking any parent chain.
+            // The coarse world bounds are computed once and applied to every candidate, rejecting nearly all items with one float comparison.
             Bounds filter;
             bool hasFilter = TryGetWorldFilterBounds(instance, out filter);
 
-            // TWO PHASES, because the deciding test needs the clone to be OPEN.
-            //
-            // The cheap filters run first and reject essentially everything. Whatever
-            // survives is then checked for a roof overhead - the test that separates a
-            // crate genuinely standing indoors from one on the porch, which the
-            // axis-aligned volume cannot tell apart. Adopting the latter dragged the
-            // player's meat, beds and chairs into the building, where they vanished from
-            // the world the moment the clone closed.
-            //
-            // Collecting first means the clone is toggled at most ONCE per sweep rather
-            // than once per candidate.
+            // Two phases because the deciding test needs the clone open: cheap filters first, then a roof-overhead check on the survivors, so the clone is toggled at most once per sweep.
             var candidates = new List<Transform>();
 
             foreach (var gear in SceneScan.GearAll())
@@ -930,10 +775,7 @@ namespace SeamlessInteriors
                     if (!standsInParkedRoom && !instance.IsPositionInsideRaycastOnly(at, SeamlessInteriorInstance.ITEM_RAY_ORIGIN_LIFT)) continue;
                     if (carried && !CarryStrayIntoParkedRoom(instance, transform, at)) continue;   // a leaked copy: the purge's
 
-                    // Named at normal level for the first few. Adoption is what physically
-                    // moves an object out of the world and into the building, so when
-                    // something the player left by the door goes missing, this line is
-                    // where it went.
+                    // The first few adoptions are logged at normal level, since adoption is what moves an object out of the world and into the building.
                     if (adopted < 10)
                         ModLogger.Info($"[ADOPT] {instance.Config.ResolvedInstanceId}: '{transform.gameObject.name}' was attached to the clone scene.");
 
@@ -979,28 +821,17 @@ namespace SeamlessInteriors
             return false;
         }
 
-        // Decides whether a transform is a "stray" object that can be adopted into the
-        // clone scene.
-        //
-        // CONDITION ORDER IS FOR PERFORMANCE: they are all ANDed so the result is the
-        // same, but the cheapest and most discriminating tests come first. For the vast
-        // majority of the thousands of items in the scene no parent chain is walked and
-        // no string is read.
+        // Decides whether a transform is a stray object that can be adopted into the clone; the cheapest and most discriminating tests come first.
         private static bool IsAdoptableStray(SeamlessInteriorInstance instance, bool hasFilter, Bounds filter, Transform transform)
         {
             if (transform == null) return false;
 
             Vector3 position = transform.position;
 
-            // 1) Coarse AABB - a single float comparison.
-            //    ...and for a parked room, the same comparison where the room USED to stand. See
-            //    TryCarryStrayToParkedRoom: the rest of the tests then judge the carried position.
+            // 1) Coarse bounds: a single float comparison, also applied where a parked room used to stand (see TryCarryStrayToParkedRoom).
             if (hasFilter && !filter.Contains(position) && !TryCarryStrayToParkedRoom(instance, transform, filter, ref position)) return false;
 
-            // 2) Geometric volume test - does not rely on raycasts, so items on tables and
-            //    shelves or near the ceiling are caught too. The volume is shrunk slightly
-            //    so outdoor items in a doorway or against a wall are not swept in.
-            //    A parked room hangs alone above its building, so its whole box counts.
+            // 2) Geometric volume test, without raycasts, shrunk slightly so doorway items are not swept in; a parked room's whole box counts.
             if (!instance.IsPositionInParkedRoom(position, 0f) && !instance.IsPositionInVolume(position, -0.7f)) return false;
 
             // 3) Already under this clone?
@@ -1012,9 +843,7 @@ namespace SeamlessInteriors
             // 5) NEVER touch objects on the player, in their hands or in their inventory.
             if (IsPlayerOrInventory(transform)) return false;
 
-            // 6) If it is part of another clone scene, or inside the volume of another
-            //    clone that is currently OPEN (a basement and the floor above can overlap),
-            //    leave it to that instance.
+            // 6) If it is part of another clone scene, or inside the volume of another open clone, leave it to that instance.
             return !BelongsToAnotherInstance(instance, transform);
         }
 
@@ -1033,14 +862,7 @@ namespace SeamlessInteriors
         {
             if (instance == null || instance.MasterInterior == null) return;
 
-            // Hot path, called on door transitions. The whole block runs inside one scan
-            // scope: AdoptStrayInteriorObjects and the "non-child items" safety net below
-            // share the same scene scan (2 full scans instead of 4).
-            //
-            // Sharing is safe because the block never CREATES anything. The one step that
-            // destroys - PurgeLeakedCloneGearDuplicates - calls
-            // SceneScan.InvalidateVolatile() itself, so the snapshot the rest of the block
-            // reads is taken again after it, never over dead references.
+            // Hot path on door transitions: the whole block runs inside one scan scope shared by the adoption and the non-child safety net; the destroying step invalidates the snapshot itself.
             if (visible) SettlePendingGear(instance);
 
             SceneScan.Begin();
@@ -1062,15 +884,7 @@ namespace SeamlessInteriors
             if (visible) SyncBoxSectors(instance);
         }
 
-        // ─── QUICK SEARCH ON THE WAY OUT ───
-        //
-        // The hide pass only needs the loose objects around this building, but finding them
-        // walked every item in the region: 150-400 ms a door on a full Camp Office, measured.
-        // A physics query over the building's box finds them for the cost of what stands there.
-        //
-        // It sees only objects with a live collider. Tested 2026-10-12 on a crowded pre-mod
-        // Camp Office: the first exit adopted the same items the whole-scene search did, once
-        // the parked room's old spot was queried too. The stray sweep still searches the scene.
+        // Quick search on the way out: a physics query over the building's box finds the loose objects for the cost of what stands there, but sees only objects with a live collider; the stray sweep still searches the scene.
         private const int QUICK_EXIT_BUFFER = 16384;
         private static Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<Collider> s_QuickExitHits;
 
@@ -1093,9 +907,7 @@ namespace SeamlessInteriors
             int count = CollectLooseInBox(box.center, box.extents, masterTransform, gear, placeables, seen);
             if (count < 0) return false;
 
-            // A PARKED ROOM ALSO HAS ITS OLD SPOT, at the building, where a pre-mod save's
-            // items and the game's leaked copies lie (see TryCarryStrayToParkedRoom). Missed
-            // here in a test: six items there were only adopted by the stray sweep a load later.
+            // A parked room also has its old spot at the building, where a pre-mod save's items and the game's leaked copies lie, so it is queried too.
             if (instance.Config.IsParked)
             {
                 // ParkedInteriorPoint maps the old spot to the room; walk it back a few steps.
@@ -1146,22 +958,14 @@ namespace SeamlessInteriors
 
         private static void SetInteriorItemsVisibleCore(SeamlessInteriorInstance instance, bool visible)
         {
-            // WHEN HIDING: adopt the stray objects first. After that everything in the
-            // clone scene is under MasterInterior and SetActive(false) switches it all off
-            // at once - no item is left hanging outside.
+            // When hiding: adopt the stray objects first, so everything is under MasterInterior and SetActive(false) switches it all off at once.
             if (!visible)
             {
                 long perfAdopt = PerfProbe.Begin();
                 AdoptStrayInteriorObjects(instance);
                 PerfProbe.End(PerfProbe.Section.ExitAdopt, perfAdopt);
 
-                // ...and then throw away the copies of this building's own loot that the
-                // GAME's save put back into the region. Adoption cannot be relied on for
-                // those: it needs a roof and a floor inside a shrunk volume, which a
-                // trailer-sized interior barely has. Left behind they are not children of
-                // MasterInterior, so the SetActive(false) below cannot hide them and they
-                // stay hanging in the air once the player is outside.
-                // (see SeamlessInteriorsMod.GearLeak.cs)
+                // ...then throw away the copies of this building's own loot that the game's save put back into the region (see GearLeak.cs), since adoption cannot be relied on for those.
                 long perfPurge = PerfProbe.Begin();
                 PurgeLeakedCloneGearDuplicates(instance);
                 PerfProbe.End(PerfProbe.Section.ExitPurge, perfPurge);
@@ -1169,49 +973,10 @@ namespace SeamlessInteriors
 
             Transform masterTransform = instance.MasterInterior.transform;
 
-            // ─────────────────────────────────────────────────────────────
-            // THE BUILDING'S OWN CONTENTS ARE HIDDEN BY DEACTIVATING THE BUILDING
-            //
-            // Every object handled below is a child of MasterInterior, and the only
-            // caller that hides (HideInteriorCompletely) calls MasterInterior
-            // .SetActive(false) on the very next line. Unity then stops drawing and
-            // colliding the whole subtree on its own, whatever each object's individual
-            // enabled flags say. Switching those flags off first changes nothing that is
-            // visible - and every flag switched off has to be switched back on when the
-            // player returns, which is the other half of the cost.
-            //
-            // MEASURED on a 15-building Mystery Lake save: 4958 gear and placeables under
-            // the clones, each asked for its Renderers and its Colliders on the way in and
-            // again on the way out - about 10000 component searches per door. The door
-            // took 885 ms, 446 of it here.
-            //
-            // WHAT STILL HAPPENS, AND WHY IT HAS TO:
-            //   * the adoption and purge above, which decide WHICH objects are children
-            //     in the first place - SetActive can only hide what it owns;
-            //   * the safety net below, for objects inside the building's volume that are
-            //     NOT children of it. Deactivating the clone cannot touch those, so they
-            //     keep their explicit switch-off, and RepairSpawnedPlaceables still
-            //     depends on that being how they got hidden;
-            //   * paying back what earlier versions (or the safety net) switched off -
-            //     RestoreInteriorItemColliders reads that debt directly and the door
-            //     calls it, so a save upgraded mid-play gets its colliders back.
-            //
-            // Turned off by the FastInteriorToggle preference, which restores the old
-            // object-by-object behaviour exactly.
-            // ─────────────────────────────────────────────────────────────
+            // The building's contents are hidden by deactivating the building: per-object renderer and collider switching is skipped (FastInteriorToggle), while adoption, purge, the non-child safety net and the collider debt payback still run.
             if (!IsFastInteriorToggleEnabled)
             {
-                // WHY THERE IS NO "activeInHierarchy" FILTER: re-enabling (visible=true)
-                // used to skip items whose hierarchy was inactive. Their colliders had
-                // been disabled while hiding, so they STAYED disabled. Renderers, on the
-                // other hand, are re-enabled in bulk unconditionally in three places (end
-                // of Run(), TryBatchUpdateEnvironment, PortalPatches), so once the item
-                // became visible again it was "visible but not interactive": neither
-                // pickable nor selectable in placement (Y) mode.
-                //
-                // Enabling the collider/renderer of a disabled GameObject is harmless -
-                // while the object is off it is neither drawn nor part of physics - and
-                // leaves it in the right state for when it is switched on.
+                // No activeInHierarchy filter when re-enabling: colliders were disabled while hiding and would otherwise stay disabled; enabling the parts of a disabled GameObject is harmless.
                 var childGear = InteriorScan.Gear(instance.MasterInterior);
                 foreach (var gear in childGear)
                 {
@@ -1231,23 +996,7 @@ namespace SeamlessInteriors
                 }
             }
 
-            // ─────────────────────────────────────────────────────────────
-            // OBJECTS IN THE BUILDING THAT THE CLONE DOES NOT OWN
-            //
-            // Items dropped just inside a doorway, furniture the adoption pass could not
-            // claim (found while InteriorTrigger was missing). Deactivating the clone
-            // cannot hide these, so they are the one set that still needs switching off
-            // and on by hand.
-            //
-            // GIVING THEM BACK DOES NOT NEED A SEARCH. Finding them costs two
-            // whole-scene searches - FindObjectsOfType over roughly 5000 gear and 1300
-            // placeables, 43-176 ms each - and after Faz 3 that was most of what a door
-            // still cost. The hide pass already knows which objects it touched, so it
-            // writes them down and the show pass reads the list instead.
-            //
-            // The search still runs on the way OUT, because that is when they have to be
-            // found, and it shares its scan with the adoption above.
-            // ─────────────────────────────────────────────────────────────
+            // Objects in the building that the clone does not own (items dropped just inside a doorway, unclaimed furniture) are switched off and on by hand; the hide pass writes them down so the show pass needs no search.
             if (visible && instance.OutsidersRecorded)
             {
                 for (int index = 0; index < instance.HiddenOutsiders.Count; index++)
@@ -1261,9 +1010,7 @@ namespace SeamlessInteriors
                 return;
             }
 
-            // CONDITION ORDER: the AABB pre-filter now comes FIRST. It used to be last, so
-            // every item in the scene first ran IsChildOf + IsPlayerOrInventory +
-            // BelongsToAnotherInstance (15 instances x 2 IsChildOf).
+            // The bounds pre-filter comes first, so most items skip the child, inventory and other-instance tests.
             Bounds filterBounds;
             if (TryGetWorldFilterBounds(instance, out filterBounds, 1.2f))
             {

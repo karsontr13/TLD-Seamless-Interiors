@@ -2,10 +2,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    // One window's hand-set fit, for a building whose windows cannot be measured right. Every
-    // length is in CENTIMETERS, because these rows are read off sliders and pasted here by hand.
-    // "Right" and "up" are as seen from OUTSIDE, facing the window, from the center the mod
-    // measured for that pane.
+    // One window's hand-set fit, in centimetres, with right and up as seen from outside facing the window.
     public struct WindowFit
     {
         public int Window;                                  // the mod's own window index for the shell
@@ -14,19 +11,13 @@ namespace SeamlessInteriors
         public float FrostRight, FrostUp;                   // where the frost's middle stands
         public float FrostWidth, FrostHeight;               // its size; 0 = as built from the glass
         public int FrostSource;                             // window whose frost layout this one wears; -1 = the mod decides, -2 = always its own
-        // Where THIS window's view from outside starts, from the ROOM's own glass (or, where the room
-        // has no glass there, from where the game's painted outside stood): + toward outdoors,
-        // - into the room. Only where HasViewStart; otherwise the building's row or the mod decides.
-        // The one lever that keeps a view's start out of the wall beside a deep opening.
+        // Where this window's view from outside starts, from the room's own glass: + toward outdoors, - into the room.
         public float ViewStartCentimeters;
         public bool HasViewStart;
         // The same point slid sideways and up IN THE ROOM: where the camera stands indoors, not where
         // the picture hangs on the building (PortalRight and PortalUp are that). 0 = as measured.
         public float RoomRightCentimeters, RoomUpCentimeters;
-        // The room seen through the hole made taller or wider, in percent, without resizing the hole:
-        // the view's computed fit (the room window's size over the building's) divided by 1 + this.
-        // For a room window that is a different shape from the building's, where no fit of the two
-        // frames can be right (the Camp Office's window 0). 0 = as computed.
+        // The room seen through the hole made taller or wider, in percent, without resizing the hole; 0 means as computed.
         public float RoomTallerPercent, RoomWiderPercent;
 
         public WindowFit(int window, float portalRight, float portalUp, float portalWidth, float portalHeight,
@@ -47,13 +38,7 @@ namespace SeamlessInteriors
 
     public partial class SeamlessInteriorsMod
     {
-        // ─── WINDOWS SET BY HAND, FOR THE BUILDINGS THAT NEED IT ───
-        //
-        // The rows themselves, the hand fits and the windows left alone, live with every other
-        // per-building exception in s_BuildingWindowOverrides (BuildingWindowOverrides.cs). What
-        // is here reads them.
-        // Left alone by the row, or a window that is not a rectangle and has nothing to show: its view
-        // is cut to its outline when it has one (ShapedViews.cs), but alone it gets no dark sheet.
+        // Windows set by hand: the rows live in s_BuildingWindowOverrides (BuildingWindowOverrides.cs); this reads them, and a window left alone is not given a dark sheet.
         internal static bool IsLeftAloneAt(string shellName, int window)
         {
             if (HasNoView(shellName, window)) return true;
@@ -80,9 +65,7 @@ namespace SeamlessInteriors
             return false;
         }
 
-        // The picture of the room, slid and sized. Delta is left as it was measured, so sliding the
-        // picture slides the window along the wall: the rectangle looked through on the room's side
-        // moves with it. That is how the owner's numbers were set, so that is what they mean.
+        // The picture of the room, slid and sized; Delta is left as measured, so sliding the picture slides the window along the wall.
         private static void ApplyWindowFitsToApertures(string shellName)
         {
             for (int apertureIndex = 0; apertureIndex < s_OutsideInApertures.Count; apertureIndex++)
@@ -99,19 +82,14 @@ namespace SeamlessInteriors
                     if (fit.PortalHeight > 0f) pane.Height = fit.PortalHeight * 0.01f;
                 }
 
-                // WHERE THE VIEW STARTS IS TAKEN AGAIN HERE, every time the windows are fitted. It used
-                // to be taken once, when the windows were paired, so nothing set afterwards could move
-                // it: a console slider on 2026-09-19 wrote its number where nothing read it again
-                // ("I moved the slider but nothing changed"). The same expression as at the pairing.
+                // The view start is taken again here every time the windows are fitted, so values set afterwards take effect.
                 if (pane.Paired && !pane.Pretend && apertureIndex < s_OutsideInApertureOpenings.Count && s_OutsideInApertureOpenings[apertureIndex].PaneRoot != null)
                     pane.Delta = RoomPointBehindPane(s_OutsideInApertureOpenings[apertureIndex], shellName, apertureIndex) - pane.BaseCenter;
                 s_OutsideInApertures[apertureIndex] = pane;
             }
         }
 
-        // The frost laid over a rectangle given by hand: the layout's own outline, as built or as
-        // borrowed, is carried onto it. Returns the rectangle the frost covers either way, from the
-        // pane's MEASURED center, in meters (x, y = left and right; z, w = bottom and top).
+        // The frost laid over a hand-given rectangle: the layout's outline is carried onto it, returning the rectangle in meters (x, y = left, right; z, w = bottom, top).
         private static Vector4 FitOutsideInFrostLayout(string shellName, int apertureIndex, Vector3[] layout)
         {
             var pane = s_OutsideInApertures[apertureIndex];

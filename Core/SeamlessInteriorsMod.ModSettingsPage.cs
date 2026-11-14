@@ -6,27 +6,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── THE IN-GAME SETTINGS PAGE (ModSettings) ───
-        //
-        // Approved by the mod's author (2026-10-01). Before this, every option was a MelonPreferences
-        // entry a player could only change by editing UserData/MelonPreferences.cfg.
-        //
-        // MELONPREFERENCES STAYS THE ONLY STORE. The page derives from ModSettingsBase, not
-        // JsonModSettings, so ModSettings writes no file of its own: the fields below are copied in
-        // from the entries before the page is shown and copied back out on Confirm. Two stores would
-        // disagree the first time F7 or F8 changed an entry behind the page's back, and a JSON file's
-        // saved key always beats a new code default (TLD-Knowledge, ModSettings traps), which would
-        // have frozen every default at whatever the first build wrote.
-        //
-        // ONLY WHAT A PLAYER SHOULD TOUCH IS ON THE PAGE. The author's "turn off only for
-        // troubleshooting" save switches (loot roll, gear filter, legacy import, save identity,
-        // deletion, lazy content, removed objects, fast toggle), the per-wall camera switches, the
-        // frost strengths and range tuned by eye, the log language and the snow-killer display stay in
-        // the preferences file, where they always were.
-        //
-        // OPTIONAL. Without ModSettings.dll installed the mod runs exactly as before; nothing outside
-        // this file names a ModSettings type, and the call that does is kept out of line so the JIT
-        // never has to resolve it unless the library is loaded.
+        // The in-game settings page (ModSettings): MelonPreferences stays the only store, only player-facing options are shown, and the library is optional.
 
         public static bool IsModSettingsLoaded()
         {
@@ -186,9 +166,7 @@ namespace SeamlessInteriors
             [ModSettings.Description("Writes a performance summary to the log every 5 seconds. Turn on when reporting frame drops (Shift+F6).")]
             public bool PerformanceReport = false;
 
-            // Slider ranges are checked against the field's value when the page is added, so a value
-            // set by hand in the file outside the page's range is shown clamped, and only written
-            // back clamped if the player confirms the page.
+            // Slider ranges are checked when the page is added, so an out-of-range value in the file is shown clamped and written back clamped only on confirm.
             internal void CopyFromPreferences()
             {
                 DoorFade = s_PrefDoorFade?.Value ?? true;
@@ -230,9 +208,7 @@ namespace SeamlessInteriors
                 Set(s_PrefClearWindowPanes, WindowsStartClean);
                 Set(s_PrefInsideOutShowSnowSlab, SnowInWindowFrames);
                 Set(s_PrefWindowPortalResolutionScale, WindowViewSharpness);
-                // The cameras for the views into rooms are made once at this size, so a new number
-                // lets them go here and they are made again on the next frame that needs them. The
-                // views out of a room take the new number the next time a room is entered.
+                // The cameras for the views into rooms are made once at this size, so a changed limit makes them again on the next frame that needs them.
                 bool limitChanged = s_PrefWindowPortalLimit != null && s_PrefWindowPortalLimit.Value != WindowsDrawnAtOnce;
                 Set(s_PrefWindowPortalLimit, WindowsDrawnAtOnce);
                 if (limitChanged) { DestroyOutsideInSlots(); DestroyOutsideInFadeMaterials(); }

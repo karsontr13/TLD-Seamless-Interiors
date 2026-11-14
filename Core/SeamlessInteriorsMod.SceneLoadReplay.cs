@@ -12,9 +12,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── BUILDING LOAD EVENTS ───
-        // For other mods, walking into a building is its interior scene loading and walking out is it unloading,
-        // as with TLD's additive sub-scenes. Their patches on the vanilla load hooks run then; the game's code does not.
+        // Building load events: for other mods, walking into a building is its interior scene loading and walking out is it unloading; their patches on the vanilla load hooks run then.
 
         private sealed class ReplayTarget
         {

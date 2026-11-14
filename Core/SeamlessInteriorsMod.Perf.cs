@@ -6,22 +6,7 @@ using Probe = SeamlessInteriors.SeamlessInteriorsMod.PerfProbe;
 
 namespace SeamlessInteriors
 {
-    // ─────────────────────────────────────────────────────────────────────────
-    // PERFORMANCE INFRASTRUCTURE
-    //
-    // The mod manages 15+ cloned interiors at once. In an earlier version each
-    // instance scanned the ENTIRE scene independently while doing its own work:
-    // FindObjectsOfType 15 times, the GameObject list 15 times, and raycasts sorted
-    // through LINQ, allocating fresh arrays every frame.
-    //
-    // The helpers here reduce those repetitions to one pass:
-    //   SceneScan        — shared FindObjectsOfType results (scope based)
-    //   SceneObjectIndex — name -> GameObject index (for the shell lookup)
-    //   PlayerRefs       — "is this transform the player's" without strings
-    //   ModPaths         — computes the save folder path once
-    //   JsonWriteCache   — skips rewriting JSON files whose content did not change
-    //   RayScan          — LINQ-free, allocation-free raycast scanner
-    // ─────────────────────────────────────────────────────────────────────────
+    // Performance infrastructure: shared helpers (SceneScan, SceneObjectIndex, PlayerRefs, ModPaths, RayScan) that replace per-instance scene scans and LINQ raycasts.
 
     internal static class SceneScan
     {
@@ -149,24 +134,7 @@ namespace SeamlessInteriors
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // WHAT IS INSIDE ONE BUILDING
-    //
-    // Every "walk this clone's contents" in the mod goes through here instead of
-    // calling GetComponentsInChildren at the call site. Two reasons:
-    //
-    //   1. MEASUREMENT. These walks are what scales with how full a base is - a
-    //      thousand-day base is thousands of objects, and the same walk is done by
-    //      the watchdog, the door, the save and the stray sweep. One funnel makes
-    //      the report say which of them is spending the time.
-    //
-    //   2. ONE PLACE TO FIX. Caching the result per building is the actual
-    //      optimisation; it can only be done once every caller reads from the same
-    //      function. Today these are straight pass-throughs.
-    //
-    // The shape is deliberately the array GetComponentsInChildren returns, so no
-    // call site has to change when the body behind it does.
-    // ─────────────────────────────────────────────────────────────────────────
+    // Every walk of a clone's contents goes through here instead of GetComponentsInChildren at the call site, so costs can be measured and cached in one place.
     internal static class InteriorScan
     {
         public static Il2Cpp.GearItem[] Gear(GameObject master)
@@ -314,10 +282,7 @@ namespace SeamlessInteriors
         private static int s_PlayerRootId;
         private static float s_ResolvedAt = -999f;
 
-        // Resolve interval. THE THROTTLE APPLIES IN BOTH CASES: without it, while there
-        // is no player yet (id == 0) this method would make an interop call to
-        // GameManager on every invocation - and it is called from loops over thousands
-        // of objects. During that window the name test is used; the result is still correct.
+        // Resolve interval: the throttle applies in both cases, so the name test is used while there is no player yet.
         private const float RESOLVE_INTERVAL = 1f;
 
         public static void Reset()
@@ -378,27 +343,10 @@ namespace SeamlessInteriors
     }
 
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // FRAME TIME BUDGET
-    //
-    // Spreading work with a fixed "N items per frame" count only works when every
-    // item costs the same. Restoring a building's contents is the opposite: one
-    // GearItem might come out of a warm Addressables cache in under a millisecond
-    // while the next one triggers a cold load and costs a hundred. A count of 15
-    // measured 350 ms per frame on a real save - technically spread, and still a
-    // freeze.
-    //
-    // Asking "have I used up my slice of this frame yet" instead makes the cost of
-    // the individual item irrelevant. The first call in a new frame always answers
-    // no, so at least one item is always processed and a loop can never stall.
-    // ─────────────────────────────────────────────────────────────────────────
+    // Frame time budget: asks whether this frame's slice is used up instead of spreading a fixed item count; the first call in a frame always answers no so a loop never stalls.
     internal static class FrameBudget
     {
-        // Milliseconds of a frame the mod may spend on background restore work.
-        //
-        // Deliberately small. This is a floor, not a ceiling: the check can only be made
-        // BETWEEN items, so one expensive item always overshoots it. Keeping the budget
-        // well under a frame leaves room for that overshoot to still land inside one.
+        // Milliseconds of a frame the mod may spend on background restore work; kept small because the check can only be made between items.
         public const float DEFAULT_MILLISECONDS = 2.5f;
 
         private static int s_Frame = -1;

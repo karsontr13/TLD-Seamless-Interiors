@@ -8,51 +8,16 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── CLEANING A WINDOW BY HAND ───
-        //
-        // Owner, 2026-10-01: the player cleans one window at a time, and the mod remembers it. Every
-        // frosted window the player can see the real view through gets an invisible target in front of
-        // its glass: a thin box collider on the InteractiveProp layer carrying the game's own
-        // TimedHoldInteraction, so the crosshair shows the game's hover prompt and the hold fills the
-        // game's own progress ring. No injected class and no patch: the game finds the target by its
-        // own raycast, and HoldEnd calls back into the mod.
-        //
-        // What the hold does goes through the shared frost record (WindowFrostState.cs), so a window
-        // cleaned from inside is clean from outside and the other way round, and it is written with the
-        // next game save. Inside, that is SetWindowPaneCleared, which also records room windows with no
-        // window outside under their own number (1001-02). Outside, SetWindowCleaned on the building
-        // window.
-        //
-        // A target exists only while its window is frosted, so a clean window offers nothing. The
-        // targets follow whatever the mod has dressed: the room the player is in, or the one building
-        // whose room is borrowed for its windows from outside. They are rebuilt when that changes and
-        // removed when the "Clean windows by hand" setting is off.
-        //
-        // Run 2026-10-01: the prompt showed and a full hold cleaned the window (owner: "Cleaning also
-        // works"). Changed the same day by his eye: no hover text, and letting go cancels.
+        // Cleaning a window by hand: a thin collider with the game's TimedHoldInteraction sits in front of each frosted window and writes to the shared frost record.
 
         private const float CLEAN_WINDOW_HOLD_SECONDS = 2f;
         private const float CLEAN_TARGET_PROUD = 0.03f;   // in front of the glass, toward the player
         private const float CLEAN_TARGET_DEPTH = 0.04f;
-        // No hover text (owner, 2026-10-01: "It's very annoying to be looking through even a frosted
-        // window and have that pop up in the middle of your view"). The hold's own "Cleaning" says what
-        // is happening once the player presses.
+        // No hover text; the hold's own "Cleaning" prompt says what is happening once the player presses.
         private const string CLEAN_WINDOW_HOVER = "";
         private const string CLEAN_WINDOW_HOLD = "Cleaning";
 
-        // THE SOUND FOLLOWS THE PROGRESS RING (owner, 2026-10-01: "I just want the sound to match the
-        // progress bar"). Play_RepairingCloth, the game's sewing sound, picked by ear from four cloth
-        // loops, at a quarter of its level from the window's own target (his pick, A/B against full).
-        // It starts with the hold and fades out over the hold's last quarter second, so it ends when
-        // the ring fills; letting go stops it at once.
-        //
-        // Tried first and REVERSED the same day: timing the hold to the sound. The event is a
-        // shuffled container of 11 takes (1.37 to 2.96 s) that loops until stopped; Wwise reports
-        // each take's length as it starts, and the first set the hold's time. The cleaning then ended
-        // with the take, but the ring keeps the time the hold STARTED with, so it ended early or
-        // late (traced: hold set to 1.72 s, ring still on 2 s; a long take made him let go at a full
-        // ring and cancel). Knowing the take before the press meant starting the sound paused on aim,
-        // which he judged too much machinery for the result. See HISTORY 2026-10-01.
+        // The cleaning sound follows the progress ring: a cloth loop at a quarter level that fades over the hold's last quarter second and stops at once on release.
         private const string CLEAN_WINDOW_SOUND = "Play_RepairingCloth";
         private const float CLEAN_WINDOW_SOUND_GAIN = 0.25f;
         private const float CLEAN_WINDOW_SOUND_FADE_SECONDS = 0.25f;
@@ -140,11 +105,7 @@ namespace SeamlessInteriors
                     var cleanTarget = held;
                     bool frosted = cleanTarget.Frosted;
 
-                    // LETTING GO STOPS IT. The game's hold does not cancel on release by itself (its
-                    // CanCancel answered true from a patch did nothing either); the lantern's does, so
-                    // this one is made to. The game's own interact release, which follows the player's
-                    // bindings; proven live with the fire release and the raw mouse button beside it,
-                    // all three seeing the same release (2026-10-01).
+                    // Letting go cancels the hold, using the game's own interact release, since its hold does not cancel on release by itself.
                     if ((frosted || IsSashTarget(cleanTarget)) && cleanTarget.Hold != null && cleanTarget.Hold.IsActive && InputManager.GetInteractReleased(cleanTarget.Hold))
                     {
                         cleanTarget.Cancelled = true;
@@ -169,10 +130,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // A DOOR'S TRIGGER BEHIND THE WALL WINS THE CROSSHAIR. Trapper's door trigger is a 2 x 3 x 2 m box
-        // that takes in the window beside the door, and the game chose it over the nearer target: a click
-        // on the window went in (owner, 2026-10-13). While the crosshair rests on a target, a door trigger
-        // further along the same line is switched off, and on again as soon as it does not.
+        // A door trigger behind the wall would win the crosshair, so it is switched off while the crosshair rests on a clean target.
         private const float CLEAN_DOOR_GUARD_REACH = 4f;
         private static Collider s_CleanDoorSuppressed;
 
@@ -226,9 +184,7 @@ namespace SeamlessInteriors
             s_CleanDoorSuppressed = null;
         }
 
-        // A DOOR'S WINDOW SITS INSIDE THE DOOR'S OWN COLLIDER. Community Hall's front door: a solid
-        // 1.6 x 3 x 2 m box around the glass, so the crosshair always found the door (owner, 2026-10-18).
-        // His pick: a key turns those doors over to cleaning, and pressing it again gives them back.
+        // A door's window sits inside the door's own collider, so a key turns those doors over to cleaning and pressing it again gives them back.
         private static bool s_DoorWindowCleanMode;
         private static readonly List<Collider> s_DoorWindowCleanDoors = new List<Collider>();
 
@@ -295,7 +251,7 @@ namespace SeamlessInteriors
                     var opening = s_WindowPortalOpenings[index];
                     float glassWidth = opening.GlassWidth > 0f ? opening.GlassWidth : opening.Width;
                     float glassHeight = opening.GlassHeight > 0f ? opening.GlassHeight : opening.Height;
-                    // On the window that gets cleaned (owner, 2026-10-24): where its frost stands, not the
+                    // On the window that gets cleaned: where its frost stands, not the
                     // glass behind it. The hangar's doors put it 14 cm behind a frame or 28 cm in the air.
                     Vector3 targetCenter = opening.GlassCenter + opening.Outward * opening.CoverOut;
                     int window = index < s_WindowPortalSpot.Count ? s_WindowPortalSpot[index] : -1;
@@ -320,9 +276,7 @@ namespace SeamlessInteriors
                 ModLogger.Info($"[WINDOW-CLEAN] {s_CleanTargetsKey}: {s_CleanTargets.Count} clean-window targets.");
         }
 
-        // The farmhouse's collider runs flat over its windows 10 cm out from the glass, and the target behind
-        // it was never reached by the game's ray (owner, 2026-10-13). A solid face in front of the glass puts
-        // the target just in front of it.
+        // A solid face in front of the glass puts the clean target just in front of it, so the game's ray reaches it.
         private const float CLEAN_TARGET_PROBE = 0.5f, CLEAN_TARGET_WALL_REACH = 0.2f;
 
         private static float CleanTargetProud(Vector3 glass, Vector3 outward)
@@ -373,7 +327,7 @@ namespace SeamlessInteriors
 
             var gameObject = new GameObject((inside ? "SI_CleanWindow_Room_" : "SI_CleanWindow_Building_") + index);
             // Still found by the interaction ray, but the player walks through it: on InteractiveProp
-            // the box stood out of a corridor window and blocked the way (Milton F3, 2026-10-09).
+            // the box stood out of a corridor window and blocked the way.
             gameObject.layer = vp_Layer.InteractivePropNoCollidePlayer;
             gameObject.transform.position = center;
             gameObject.transform.rotation = Quaternion.LookRotation(outward, up);
@@ -404,10 +358,7 @@ namespace SeamlessInteriors
             return target;
         }
 
-        // THE GAME'S WINDOW SOUND STOPS THE CROSSHAIR. Camp Office window 2 (LakeCabinWindowC) carries its
-        // ambient sound on a solid 0.5 m sphere with a Rigidbody, centred on the glass: the crosshair met it
-        // 46 cm short of the target and the window could not be cleaned (owner, 2026-10-18). Such spheres in
-        // front of a target go to Ignore Raycast while the targets stand; collisions are unchanged.
+        // A sound sphere with a Rigidbody in front of a target goes to Ignore Raycast while the targets stand, so the crosshair reaches the window.
         private const int IGNORE_RAYCAST_LAYER = 2;
         private const float SOUND_SPHERE_REACH = 0.6f;
         private static readonly List<Collider> s_CleanSoundSpheres = new List<Collider>();
@@ -474,7 +425,7 @@ namespace SeamlessInteriors
                 target.Cancelled = false;
                 return;
             }
-            // On a window that opens, the interact hold opens or shuts it; the right button cleans (owner, 2026-10-18).
+            // On a window that opens, the interact hold opens or shuts it; the right button cleans.
             if (IsSashTarget(target))
             {
                 ToggleWindowOpen(TargetState(target), target.GameObject);
@@ -509,7 +460,7 @@ namespace SeamlessInteriors
                     ClearWindowSnow(id, target.Index, false);
                 }
                 if (target.GameObject != null) target.GameObject.SetActive(false);
-                // A cleaned door window gives its door straight back (owner, 2026-10-18: he could not go out after).
+                // A cleaned door window gives its door straight back.
                 if (s_DoorWindowCleanMode && target.Doors.Count > 0)
                 {
                     SetDoorWindowCleanMode(false);
@@ -538,9 +489,7 @@ namespace SeamlessInteriors
             if (target.Hold.HoldTime != SASH_OPEN_HOLD_SECONDS) target.Hold.HoldTime = SASH_OPEN_HOLD_SECONDS;
         }
 
-        // ─── THE RIGHT BUTTON CLEANS ───
-        // Owner, 2026-10-18: held on a frosted window with nothing in hand, the same time and sound as the
-        // interact hold. On a window that opens it is the way to clean; elsewhere both work.
+        // The right button cleans: holding it on a frosted window with nothing in hand takes the same time and sound as the interact hold.
         private const float RIGHT_CLEAN_REACH = 2.5f;
         private static CleanTarget s_RightCleanTarget;
         private static float s_RightCleanStart;
@@ -624,9 +573,7 @@ namespace SeamlessInteriors
             s_CleanTargets.Clear();
         }
 
-        // The game's crosshair ray skips the targets' layer and finds them only when it hits nothing; close to
-        // a Coastal Highway window it hit the room's perimeter blocker behind the glass (owner, 2026-10-18).
-        // Mask read from PlayerManager.GetInteractiveObjectUnderCrosshairs.
+        // The game's crosshair ray skips the targets' layer and finds them only when it hits nothing; the mask is read from PlayerManager.GetInteractiveObjectUnderCrosshairs.
         private const int CROSSHAIR_RAY_MASK = 0x83F9040;
 
         internal static GameObject CleanTargetBeforeCrosshairHit(float range, GameObject found)

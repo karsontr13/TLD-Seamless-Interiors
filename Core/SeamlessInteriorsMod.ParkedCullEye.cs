@@ -7,55 +7,13 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── THE GAME CULLS TREES FOR THE PLAYER'S CAMERA, AND A PARKED PLAYER'S IS IN THE WRONG PLACE ───
-        //
-        // The Long Dark does not draw its trees, large rocks or art objects as ordinary renderers.
-        // RenderObjectInstance owns them - 34,431 trees in Mystery Lake alone - and every frame it
-        // culls each instance on the CPU against ONE camera, then hands the survivors to every
-        // camera that renders that frame. That camera is FPSCamera.
-        //
-        // Inside a parked interior FPSCamera is ParkOffset away from the eye the window portals
-        // render the world from. So the portals were drawing a world culled for somewhere else:
-        // trees on a hillside vanished as the player panned up, and the shadows of trees just out
-        // of view came and went, because the game builds its shadow-caster volume from that same
-        // frustum. This is what retired inside-out portals on 2026-09-15. It was invisible to every
-        // renderer census taken at the time, because an instanced draw has no Renderer.
-        //
-        // THE FIX IS TO CORRECT THE EYE, NOT TO LOOSEN THE CULL. Hinterland ships a switch,
-        // RenderObjectInstance.EnableFrustumTest(false), and it does bring the trees back. It does
-        // it by dropping to a cruder mode that loses off-screen shadow casters, so foliage shadows
-        // pop with view angle even standing outside on the ground. Measured, and it must not be
-        // used here.
-        //
-        // Instead the cull is given a stand-in eye: a camera that never renders, carrying
-        // FPSCamera's rotation and field of view at FPSCamera's position minus ParkOffset, which
-        // is where the portal cameras already stand. Every window's off-axis frustum is a slice of
-        // that eye's view, so one stand-in serves the whole building. Two things have to be
-        // redirected, and the second was found the hard way:
-        //
-        //   1. Each RenderObjectInstance holds m_Camera and m_CameraComponent and reads them every
-        //      frame. That moves the cull's POSITION: distances, LOD and the height adjustment.
-        //   2. Its frustum planes and the corners its shadow volume is built from do NOT come from
-        //      those fields. They come from MainCameraFrustrum, which is handed FPSCamera by
-        //      argument. With only (1) in place the cull measured distance from one eye and built
-        //      its frustum from the other. The patches in Patches/ParkedCullEyePatches.cs swap
-        //      that argument.
-        //
-        // The player's camera, position, physics and saves are untouched. Nothing here runs
-        // unless the player is inside a clone whose config parks it.
-        //
-        // A RECONCILER, for the same three reasons IndoorState.cs gives: s_IsPlayerInsideClone is
-        // written from eight places, it can be set before the clone exists, and a missed release
-        // is the dangerous direction. Left installed with the player outside, the cull's eye would
-        // be ParkOffset under the ground.
+        // The game culls trees for FPSCamera only, so in a parked room a stand-in eye at the portals' position is used for the cull, with the frustum patches swapped; released when the player is outside.
 
         private static GameObject s_ParkedCullEyeObject;
         private static Camera s_ParkedCullEyeCamera;
         private static Vector3 s_ParkedCullEyeOffset;
 
-        // What each instance pointed at before it was redirected, keyed by instance id. The list of
-        // instances is the game's and can grow while the player is inside, so this is filled as
-        // they are met rather than once at setup.
+        // What each instance pointed at before it was redirected, keyed by instance id and filled as they are met.
         private static readonly Dictionary<int, RenderObjectInstance> s_ParkedCullEyeInstances = new Dictionary<int, RenderObjectInstance>();
         private static readonly Dictionary<int, Transform> s_ParkedCullEyeSavedTransforms = new Dictionary<int, Transform>();
         private static readonly Dictionary<int, Camera> s_ParkedCullEyeSavedCameras = new Dictionary<int, Camera>();
@@ -63,35 +21,14 @@ namespace SeamlessInteriors
         // Read by the MainCameraFrustrum patches. Null whenever the stand-in is not in force.
         internal static Camera ParkedCullEyeCamera => s_ParkedCullEyeCamera;
 
-        // A plain managed flag for the patches to test first. They run for every player of the mod
-        // on every frame - the on-screen one once per animal - and comparing a UnityEngine.Object
-        // to null is not a field read, it is a call into the engine to ask whether the native
-        // object is still alive. The common case, not inside a parked clone, should cost a branch.
+        // A plain managed flag for the patches to test first, since comparing a UnityEngine.Object to null calls into the engine.
         internal static bool ParkedCullEyeInForce;
 
         // The displacement from the stand-in eye up to the player's real camera. Only meaningful
         // while ParkedCullEyeCamera is not null.
         internal static Vector3 ParkedCullEyeOffset => s_ParkedCullEyeOffset;
 
-        // ─── LET GO BEFORE THE SCENE COMES DOWN ───
-        //
-        // Exiting to the main menu from INSIDE a parked building threw sixteen exceptions in under
-        // half a second (owner, 2026-09-18, build eec33a8): NullReferenceException in
-        // Component.get_transform, under MainCameraFrustrum.RecalculateFrustumPlanes and
-        // RecalculateFrustumCorners, starting 13 ms after "Exit to Menu" and stopping once the
-        // scene was gone. Ten logs from that day hold one exit to the menu each; only two have the
-        // exceptions, and the one that could be checked was an exit from inside.
-        //
-        // The reading, NOT proven by seeing inside the game's code: the stand-in is
-        // DontDestroyOnLoad, so while the scene is torn down it is the one camera still alive.
-        // With the player's camera destroyed the game skips this work, as it does on every other
-        // exit; pointed at a camera that still answers, it runs those methods against a scene
-        // that is already half gone. The tick only releases once it notices the main camera is
-        // missing, which is a few frames too late.
-        //
-        // So the release happens at the game's own "exit to menu" calls, before anything is
-        // destroyed, and the eye stays suspended until the next scene, because the player still
-        // counts as inside for a moment and the tick would otherwise build it straight back.
+        // Release the stand-in eye at the game's exit-to-menu calls, before anything is destroyed, and keep it suspended until the next scene.
         private static bool s_ParkedCullEyeSuspended;
 
         internal static void SuspendParkedCullEyeForSceneExit()
@@ -136,9 +73,7 @@ namespace SeamlessInteriors
                 s_ParkedCullEyeCamera = s_ParkedCullEyeObject.AddComponent<Camera>();
                 s_ParkedCullEyeCamera.enabled = false;
                 s_ParkedCullEyeCamera.CopyFrom(main);
-                // CopyFrom brings across whatever FPSCamera was rendering into and any explicit
-                // matrices, including its TAA jitter. The cull wants a plain frustum from the
-                // field of view, and this camera must never draw anything.
+                // CopyFrom also copies render targets, matrices and jitter; the cull needs a plain frustum and this camera must never draw.
                 s_ParkedCullEyeCamera.enabled = false;
                 s_ParkedCullEyeCamera.targetTexture = null;
                 s_ParkedCullEyeCamera.ResetProjectionMatrix();
@@ -176,9 +111,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // Called from the tick and again from the frustum patches, at the moment the game asks for
-        // the frustum. The game moves FPSCamera late in the frame, so a pose copied only from the
-        // mod's own update can be a frame behind the head, and the cull's margin is only 5%.
+        // Called from the tick and from the frustum patches, since the game moves FPSCamera late in the frame.
         internal static void SyncParkedCullEye(Camera main)
         {
             if (s_ParkedCullEyeObject == null || s_ParkedCullEyeCamera == null || main == null) return;
@@ -187,9 +120,7 @@ namespace SeamlessInteriors
             s_ParkedCullEyeObject.transform.SetPositionAndRotation(source.position - s_ParkedCullEyeOffset, source.rotation);
             s_ParkedCullEyeCamera.fieldOfView = main.fieldOfView;
             s_ParkedCullEyeCamera.aspect = main.aspect;
-            // The game moves FPSCamera's far plane with the weather (445 m in a blizzard, 15000 m clear, read
-            // in the Airfield hangar 2026-10-12). Copied only when the stand-in was made, a blizzard's short
-            // one stayed after the sky cleared, and the views out kept their far trees and rocks culled.
+            // The far plane follows FPSCamera's, which the game changes with the weather.
             if (s_ParkedCullEyeCamera.farClipPlane != main.farClipPlane) s_ParkedCullEyeCamera.farClipPlane = main.farClipPlane;
             if (s_ParkedCullEyeCamera.nearClipPlane != main.nearClipPlane) s_ParkedCullEyeCamera.nearClipPlane = main.nearClipPlane;
             if (s_ParkedCullEyeCamera.enabled) s_ParkedCullEyeCamera.enabled = false;

@@ -6,48 +6,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── TURNING A PARKED ROOM TO ITS SHELL ───
-        //
-        // In the author's design a room and its shell are never seen together: the shell is
-        // switched off the moment the room is switched on. So a hand-typed RotationOffset was close
-        // enough, and nobody could tell. Window portals show the two TOGETHER, the room through the
-        // shell's glass and the world through the room's, and then the error is the first thing seen.
-        // Measured live on 2026-09-18, angle between a room's window normals and its shell's,
-        // identical on every window of a building: Camp Office 0.0 (which is why everything tuned
-        // there lined up), Lake Cabin A_3 -1.3, E -2.7, Trailer D -4.2, A_1 7.8, F 9.5, Trailer B
-        // -11.6, Trailer C -15.7, C -16.2, SafeHouseA 26.4, Trailer E 35.0, Trailer A 43.0, A_2 54.2.
-        // A snow drift 75 cm wide on a room 9.5 degrees off its wall stands 6 cm proud at one end;
-        // past about 32 degrees the windows cannot pair at all and the building gets no portals.
-        //
-        // PARKING IS WHAT MAKES IT FIXABLE. A room standing on its shell could not be turned without
-        // moving its walls through the shell's. A room 40 m up can be turned freely, about its own
-        // origin, so it does not move.
-        //
-        // THE ANGLE COMES FROM THE WINDOWS, not from the two transforms. For every building but one
-        // the correction equals shell yaw minus room yaw, but SafeHouseA breaks that rule (its
-        // transforms say -90, its windows 26.4), and the windows are the thing that has to line up.
-        // Every (room window, shell window) pair proposes the yaw that would bring their normals
-        // together; a proposal is scored by how many room windows then land near a shell window
-        // facing the same way. Positions are what tell a building's true yaw from the same yaw plus
-        // a quarter or half turn, which the normals of a rectangular building cannot.
-        //
-        // "NEAR" IS LOOSE, AND ACROSS THE GROUND ONLY, and both were learned from a dry run of this
-        // rule against all fifteen LakeRegion buildings on 2026-09-18, before it was allowed to turn
-        // anything. A room is not a copy of its shell: TLD's interiors are larger than the buildings
-        // they are in, so after the right turn a room's windows still stand 0.8 to 2.9 m from their
-        // shell twins, and no single sideways shift brings them together (tried: it matched fewer,
-        // not more). And a room stands about 1.5 m higher than its shell on top of ParkOffset, so
-        // height is left out. With a 6 m reach the right yaw matched every window on every building
-        // and the half turn matched fewer on all but the two trailers whose shells have six windows
-        // to their rooms' four. There the transforms break the tie, which is all they are trusted
-        // for.
-        //
-        // IT FAILS SHUT. Fewer matches than the rule below and the room is left exactly as the
-        // author placed it, with one warning in the log. A building with no measurable shell
-        // windows (a burnt ruin, an unparked building, a sub-interior) is never turned.
-        //
-        // WHAT A SAVE HOLDS IS UNAFFECTED: items, containers and the player's own position inside a
-        // room are all saved in the room's local space and come back through its transform.
+        // Turns a parked room about its own origin to line its windows up with its shell, choosing the yaw that matches the most windows; if too few match, the room is left as authored.
 
         // A room window and a shell window further apart than this across the ground, after the
         // turn, are not the same window. See "NEAR IS LOOSE" above.
@@ -165,9 +124,7 @@ namespace SeamlessInteriors
                 ModLogger.Info($"[ROOM-TURN] {id}: room turned {bestYaw:F1} degrees to match its building, {bestMatched} windows lined up (the room has {openings.Count}, the building {spots.Length}), on average {Mathf.Sqrt(bestMeanSquaredDistance):F2} m from their twins; comparing the two objects' rotations alone would give {transformYaw:F1} degrees.");
         }
 
-        // How well a proposed yaw lands the room's windows on the shell's. cost is the mean squared
-        // distance of the matched windows; refine is the mean angle still left between matched
-        // normals, which takes out the noise of whichever single pair proposed the yaw.
+        // Scores a proposed yaw: cost is the mean squared distance of matched windows, refine the mean remaining angle between matched normals.
         private static void ScoreParkedYaw(float yaw, Vector3 pivot,
                                            List<InteriorWindowOpening> openings, Vector3[] roomNormals,
                                            Vector3[] shellCenters, Vector3[] shellNormals,
@@ -219,12 +176,7 @@ namespace SeamlessInteriors
             return vector.sqrMagnitude > 1e-8f ? vector.normalized : Vector3.forward;
         }
 
-        // WHERE A HAND-TYPED INTERIOR POSITION IS NOW. The config's entry points are world positions
-        // authored against a room standing on its shell at the author's rotation. A parked room has
-        // moved out from under them by ParkOffset, and a turned one has also turned about its own
-        // origin, so the point is carried the same way. With no turn this is exactly the old
-        // "+ ParkOffset". Positions read from objects INSIDE the room have already moved with it and
-        // must not come through here.
+        // Carries a hand-typed world position the same way the parked room was moved and turned; positions read from objects inside the room must not come through here.
         internal static Vector3 ParkedInteriorPoint(SeamlessInteriorInstance instance, Vector3 authored)
         {
             if (instance == null || instance.Config == null) return authored;
@@ -235,13 +187,7 @@ namespace SeamlessInteriors
             Vector3 pivot = instance.MasterInterior.transform.position - park;
             Vector3 fromPivot = authored - pivot;
 
-            // ...AND IT WAS AUTHORED AGAINST A STRETCHED ROOM. A parked room loads at its own size
-            // (see AlignWithExteriorShell), so a point typed for a room 15% wider stands up to a
-            // meter from the same spot of the real one: at Grey Mother's house or the farmhouse that
-            // is the difference between the hall and the inside of a wall, 40 m up. The stretch was
-            // about the room's own origin and along the room's own axes as the author had them, so
-            // it is taken out the same way: into the room's frame before any turn of ours, divided
-            // by the author's scale, and back.
+            // Hand-typed points were authored against a stretched room, so the stretch is taken out in the room's frame before the carry.
             Vector3 stretch = instance.Config.ScaleAdjustment;
             if (instance.Config.IsParked && stretch != Vector3.one && stretch.x > 0.01f && stretch.y > 0.01f && stretch.z > 0.01f)
             {
@@ -255,31 +201,14 @@ namespace SeamlessInteriors
             return pivot + Quaternion.AngleAxis(instance.ParkedYawCorrection, Vector3.up) * fromPivot + park;
         }
 
-        // WHAT THE GAME PUTS BACK WHERE A PARKED ROOM USED TO STAND BELONGS IN THE ROOM.
-        //
-        // The author adopts loose objects found inside a room's volume into the room; the game's own
-        // save restores a building's loose loot at the building, and adoption is how it becomes the
-        // room's. A parked room is not at the building any more, so that loot lay on the ground in
-        // and around the shell and the room stayed bare. Seen 2026-09-18 at Lake Cabin A_3, never
-        // entered in that save: an open book and a paper stack lying outside, a room owning 0 items;
-        // carried the way the room was carried, both stand under its roof at EXACTLY (0.00 m) the
-        // room-local spots of the same two items in its sister cabin A_1. Moved there by hand in the
-        // running game first, and the owner confirmed them inside.
-        //
-        // So an object outside the room's bounds is judged as if carried (up by ParkOffset, and
-        // round with the room if the room was turned). Three guards. Only a FILLED room: before the
-        // fill the room's own items are not there to be compared with. Never an object that has a
-        // twin in the room at the carried spot: that is a leaked COPY, and the purge's to delete,
-        // or the room ends up with two of everything (the same dry run counted 17 such copies round
-        // the 15 LakeRegion buildings). And the caller still demands a roof overhead at the carried
-        // spot, the author's own test, so something left on a porch is not dragged indoors.
+        // Objects the game puts back where a parked room used to stand are judged as if carried by ParkOffset (and the room's turn), only for a filled room and never when a twin exists.
         internal static bool TryCarryStrayToParkedRoom(SeamlessInteriorInstance instance, Transform stray, Bounds filter, ref Vector3 position)
         {
             if (instance == null || instance.Config == null || !instance.Config.IsParked) return false;
             if (instance.MasterInterior == null || !instance.ContentHydrated) return false;
 
             // Only loose objects: one under a parent is the region's own design (the note pinned to
-            // Foreman's Retreat's outside board was carried in and hung in the air, 2026-10-25).
+            // Foreman's Retreat's outside board was carried in and hung in the air).
             if (stray != null && stray.parent != null) return false;
 
             Vector3 carried = ParkedInteriorPoint(instance, position);

@@ -5,20 +5,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── THE VIEW OUT OF A WINDOW IS LIT BY THE OUTDOORS, IN EITHER INTERIOR LIGHTING MODE ───
-        //
-        // Dark Atmosphere puts the room's own ambient light in force for the whole game while the
-        // player is inside (ClonedInteriorLightingGuard, LightingPatches.cs), because ambient light
-        // is one global value. The cameras that look out of the room's windows render the outdoors
-        // in the same frame, so they drew it under the room's dark ambient. Owner, in Thompson's
-        // Store on 2026-10-10 with Dark Atmosphere on: "the outside world doesn't seem as bright as
-        // it should be either even with the windows cleaned", and the rule: "The lighting switch is
-        // for the INDOOR SPACE. It should not be affecting the inside-out cameras at all".
-        //
-        // So for a window camera only, the outdoor ambient is put in force in onPreCull and the
-        // room's is put back in onPostRender of the same camera: the pattern of ParkedRoomShadow.cs,
-        // which also explains the two IL2CPP traps. The guard knows what the outdoor ambient is and
-        // does nothing in Outdoor Lighting, where nothing was swapped to begin with.
+        // The view out of a window is lit by the outdoors in either interior lighting mode: the outdoor ambient is put in force in onPreCull for window cameras and the room's restored in onPostRender.
 
         private static Camera.CameraCallback s_ViewAmbientPreCull;
         private static Camera.CameraCallback s_ViewAmbientPostRender;

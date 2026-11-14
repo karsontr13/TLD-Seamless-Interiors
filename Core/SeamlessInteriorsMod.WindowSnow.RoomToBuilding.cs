@@ -6,38 +6,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── WINDOW SNOW THAT IS PART OF THE FRAME'S MESH, LIFTED OUT AND SET ON THE OUTSIDE ───
-        //
-        // The room-to-building half of the window snow; WindowSnow.BuildingToRoom.cs is the other
-        // direction (the building's snow carried in, and outdoor snow against the glass, for the views out).
-        //
-        // The drift outside a window is a copy of the snow inside it, and the mod knew that snow
-        // only as an OBJECT named '...WindowSnow...'. Safe House A has none, so its windows got no
-        // drifts and the log said "frost and snow set up" all the same. The owner, standing in the
-        // room on 2026-09-19: "every window has snow drifts." They are a SUBMESH of each frame mesh
-        // (Obj_WindowCabinAMain: 146 triangles of wood, 132 of material Obj_WindowCabinSnowA). The
-        // probe that had reported "this room has none" counted objects.
-        //
-        // Such snow comes in up to TWO PARTS, told apart by the gap in height between them: a drift
-        // on the sill, and snow that WRAPS the horizontal bar. They cannot be carried as one piece,
-        // because the room's bar and the building's are not at the same height, and neither are
-        // their depths. What follows is from the owner's sliders on all seven Safe House A windows
-        // (_dev/ROADMAP.md 6zzzn, 6zzzo); each rule landed within 3 cm of his eye:
-        //
-        //   THE SILL PART sits on the sill as the copied slabs do, and is slid out until its front
-        //   edge stands just behind the front of the building's sill ledge.
-        //
-        //   THE BAR PART is seated BAR TOP TO BAR TOP: the room's bar top, which lies inside the
-        //   snow that wraps it, is carried onto the building's. Its BOTTOM edge is not a resting
-        //   edge (the first live attempt seated it by that and he said "You went the wrong way").
-        //   It is built only where the building's pane HAS a bar (Safe House A's upper small pane
-        //   has none). In depth it is squashed to stand between the glass and the front face of
-        //   the building's bar: that bar stands 5.5 cm out on one window and 1.2 to 1.6 on the
-        //   rest, where the snow is 4.8 cm deep, and he thinned it to a skin at the bar's front
-        //   rather than let it overhang ("doesn't seem to stick out enough").
-        //
-        // Built in world space on an identity transform, like the frost overlays, MIRRORED through
-        // the glass so the faces modeled for the room look outward, winding reversed to match.
+        // Room-to-building half of the window snow: snow that is a submesh of the frame is lifted out in sill and bar parts and set on the outside, mirrored through the glass.
         private const float LIFTED_SNOW_PART_GAP = 0.05f;
         private const float LIFTED_SNOW_BEHIND_LEDGE_FRONT = 0.005f;
         private const float LIFTED_SNOW_BEHIND_BAR_FRONT = 0.0015f;

@@ -14,11 +14,7 @@ namespace SeamlessInteriors
         // SI's own cost and hot patch call counts, logged every 5 seconds. Shift+F6 toggles.
         internal static class PerfProbe
         {
-            // ORDER IS LOAD-BEARING. Everything before PortalHydrate is added up into the
-            // per-frame total; everything from PortalHydrate on is a breakdown of a section
-            // that has already been counted, and adding those again would inflate it.
-            // PlaceContext used to sit at the end and was therefore left out of the total
-            // although it is per-frame work of its own; it now sits with the rest.
+            // Order is load-bearing: everything before PortalHydrate is added into the per-frame total, everything from PortalHydrate on is a breakdown of a section already counted.
             internal enum Section
             {
                 LightGuard, FrameTicks, ClosedTime, ExteriorEffects, DoorlessExit, FlagGuard, TerrainHole, LateUpdate,
@@ -36,9 +32,7 @@ namespace SeamlessInteriors
                 LightOwnerLookup, CustomizableSafehouse, DecorationInside, PlacementChecks, CoverFills, CoverBanks, Count
             }
 
-            // Object searches, by what they walk. These are what scales with how full a
-            // base is, so they are counted apart from the sections that contain them:
-            // a section says "the sweep cost 40 ms", a scan says which search spent it.
+            // Object searches counted apart from the sections that contain them, so a scan says which search spent the time.
             internal enum Scan
             {
                 SceneGear, ScenePlaceables, SceneGuids, SceneContainers, SceneRenderers,
@@ -95,22 +89,7 @@ namespace SeamlessInteriors
             private static bool s_LoggedSceneStats;
             private static int s_Gc0, s_Gc1, s_Gc2;
 
-            // ─── MANAGED ALLOCATION ───
-            //
-            // Measured on a full base: 1358 KB allocated PER FRAME, 17 gen0 / 9 gen1 / 1
-            // gen2 collections every six seconds, and a frame rate that tracks the
-            // collection count almost exactly - 9-21 fps inside against 24-47 outside,
-            // with the worst outdoor window (41/16/3) also the slowest at 13 fps.
-            //
-            // So the cost of standing in a full base is garbage, not drawing: switching
-            // off all 54 of the building's lights changed nothing (-0.5 fps) and cutting
-            // the draw distance to 25 m changed nothing (-2.1 fps).
-            //
-            // These two counters say how much of that garbage is this mod's: everything
-            // between the first and last line of OnUpdate is ours, everything else in the
-            // frame is the game, the other mods and the engine. GC.GetTotalMemory(false)
-            // costs 0.04 microseconds, so asking twice a frame does not disturb what it
-            // measures.
+            // Managed allocation: two counters say how much garbage is this mod's, taken between the first and last line of OnUpdate.
             private static long s_MemAtUpdateStart;
             private static long s_MemAtUpdateEnd;
             private static long s_BytesSelf;
@@ -248,23 +227,14 @@ namespace SeamlessInteriors
             {
                 if (!On) return;
 
-                // Switched on by the preference rather than the hotkey: no window has been
-                // opened yet, and reporting against a zero start would print one garbage
-                // line.
+                // Switched on by the preference rather than the hotkey, so no window has been opened yet and a zero start would print a garbage line.
                 if (s_WindowStart <= 0f)
                 {
                     ResetWindow();
                     return;
                 }
 
-                // The scene stats need a region with buildings in it, which the main menu
-                // this was switched on from does not have. Written on the first frame that
-                // does, once per session.
-                //
-                // WAIT FOR THE LOAD TO FINISH. Counted while the region is still coming in,
-                // every interior scene the mod pulls in is still resident and the numbers
-                // are nonsense - measured 48177 renderers across 29 scenes mid-load against
-                // 6646 once settled. A figure that wrong is worse than none.
+                // The scene stats are written once per session on the first frame with buildings, after the load has finished, since counts during the load are meaningless.
                 if (!s_LoggedSceneStats && ActiveInteriors.Count > 0
                     && !s_ScreenHeldBlack && !IsAnyCloningActive())
                 {
@@ -279,10 +249,7 @@ namespace SeamlessInteriors
                 s_FrameSeconds += deltaTime;
                 if (deltaTime > s_WorstFrame) s_WorstFrame = deltaTime;
 
-                // Everything since this mod's last line of OnUpdate belongs to somebody
-                // else. A collection in between makes the difference negative, and a
-                // frame that collected has nothing to say about allocation, so it is
-                // dropped rather than clamped.
+                // Everything since this mod's last line of OnUpdate belongs to somebody else; a frame that collected garbage is dropped rather than clamped.
                 s_MemAtUpdateStart = GC.GetTotalMemory(false);
                 long other = s_MemAtUpdateStart - s_MemAtUpdateEnd;
                 if (other > 0 && s_MemAtUpdateEnd > 0) s_BytesOther += other;
@@ -349,10 +316,7 @@ namespace SeamlessInteriors
                 ResetWindow();
             }
 
-            // Which object searches the window spent its time in. Read as
-            // "name = total ms (calls x average object count, worst single call)":
-            // the cost that grows with how full a base is lives here, not in the
-            // per-frame sections.
+            // Which object searches the window spent its time in, as "name = total ms (calls x average object count, worst single call)".
             private static void LogScans(double millisecondsPerTick)
             {
                 double windowSeconds = Time.realtimeSinceStartup - s_WindowStart;
@@ -462,12 +426,7 @@ namespace SeamlessInteriors
                 }
             }
 
-            // HOW FULL EACH BASE IS - the number every scan cost has to be read against.
-            // A report saying "the sweep costs 40 ms" means nothing without knowing the
-            // building holds 3000 items; this is the line that says so.
-            //
-            // Deliberately expensive: it runs the very scans this work is about to remove,
-            // once, at the moment the probe is switched on.
+            // How full each base is, the number every scan cost must be read against; deliberately expensive and run once when the probe is switched on.
             private static void LogBuildingContents()
             {
                 int totalGear = 0, totalPlaceables = 0;
@@ -486,7 +445,7 @@ namespace SeamlessInteriors
                     totalPlaceables += placeables;
 
                     string state = master.activeInHierarchy ? "ON" : (instance.InteriorPersisted ? "parked" : "off");
-                    string content = instance.ContentHydrated ? "dolu" : "bos";
+                    string content = instance.ContentHydrated ? "filled" : "empty";
                     ModLogger.Info(FormattableString.Invariant(
                         $"[PERF-BUILDING] {instance.Config.ResolvedInstanceId} ({state}) items={gear} furniture={placeables} renderers={renderers} colliders={colliders} content={content}"));
                 }

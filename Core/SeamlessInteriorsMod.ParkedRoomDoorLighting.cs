@@ -8,23 +8,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── THE DOOR'S OWN FRAME IS LIT FOR THE SIDE THE PLAYER IS GOING TO ───
-        //
-        // The game sets RenderSettings.ambientLight and ambientProbe for indoors or outdoors, and does
-        // it for the door's frame from where the player stood when the frame began, rewriting both
-        // later in that frame; the right side's values arrive the frame after. With Interior Lighting
-        // Mode on Outdoor Lighting the two sides are close and nothing shows. On Dark Atmosphere the
-        // indoor ambient is five times darker (Lake Cabin A at 17:00: 0.078 against 0.38 outside, probe
-        // 0.005 against 0.075), so the first frame outside had black grass and the first frame inside
-        // was more than twice as bright as the next (owner, 2026-09-28, and frame captures, LOG
-        // 0928-07). Set at the door, the values were overwritten before the frame was drawn; set in
-        // Camera.onPreCull of that frame they held, and the first frame matched the ones after it.
-        //
-        // The values are the game's own, remembered at the door from the side being left, where they
-        // are right: outdoors as it was on the way in, each room as it was on the way out. Outdoors
-        // changes slowly (0.383 on the way in, 0.384 on the way out a minute later) and the game puts
-        // the live value back the next frame. A room not yet left this session has no remembered
-        // probe; its entry sets the room's authored ambient only.
+        // Sets the door frame's ambient light for the side the player is going to, in Camera.onPreCull, from values remembered at the door.
         private struct DoorLighting
         {
             public Color Ambient;

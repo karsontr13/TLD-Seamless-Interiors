@@ -7,149 +7,22 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── SEEING THE REAL WORLD THROUGH AN INTERIOR WINDOW ───
-        //
-        // A clone is parked away from its shell, so its windows look out at whatever happens to be
-        // where it was parked - open sky, usually. This draws the view from the SHELL's position
-        // onto a quad sitting in each window opening, so the building looks out on the place it
-        // actually stands.
-        //
-        // "Portal" here means a window, not the mod's door transition. The door transition is also
-        // called a portal throughout this codebase (PORTAL_SUPPRESS_WINDOW, NotifyPortalUsed,
-        // Patches/PortalPatches.cs) and the two are unrelated. Everything here says WindowPortal.
-        //
-        // WHERE THE QUAD GOES is decided by FindInteriorWindowOpenings in
-        // SeamlessInteriorsMod.WindowOpenings.cs: between the frost mesh's outer face and the
-        // frame's outer face. That ordering is what makes the frost work with no shader and no
-        // blending - the snow is opaque and nearer the player, so it occludes the view exactly
-        // where it has geometry.
-        //
-        // ─── ONE CAMERA PER VISIBLE OPENING, AND UNITY DRIVES ALL OF THEM ───
-        //
-        // The correctness of a portal view comes from the PROJECTION MATRIX rather than from the
-        // camera object, so in principle one camera could serve every window by being re-aimed and
-        // re-rendered per opening. THAT WAS TRIED FIRST AND IT DOES NOT WORK.
-        //
-        // Re-rendering one camera means calling Camera.Render() by hand, and a hand-driven render
-        // draws a STALE WORLD: the portal shows the lake, the ground and the distant mountains but
-        // NO TREES AND NO ROCK OUTCROPS, a hill with nothing standing on it. TLD settles its
-        // terrain-object and vegetation activation very late in the frame.
-        //
-        // On 2026-09-14 this was diagnosed as a coroutine resuming too early - after Update, before
-        // LateUpdate - which made OnLateUpdate look like the cure. **It is not. Measured from
-        // OnLateUpdate on the same day, in the DLL, the trees and rocks were still missing.** The
-        // problem is not which callback calls Render(); it is that ANY mod-driven render runs
-        // before the game has finished deciding what exists this frame.
-        //
-        // So Unity drives the cameras. A camera with enabled = true and a negative depth is
-        // rendered by the engine at the proper point in its own pipeline, after the game has
-        // settled, and the trees come back. A Unity-driven camera renders exactly once per frame,
-        // which is the whole reason there is a POOL of them: one per tile, one tile per visible
-        // opening. The pool is what "all the windows" costs in camera objects.
-        //
-        // WHAT THIS COSTS LATER: the per-view fog swap wants RenderSettings changed immediately
-        // before a render and restored immediately after, which is trivial when we own the call
-        // and is not available here. The replacement is Camera.onPreRender / onPostRender, which
-        // fire around each camera's engine-driven render. That is a known, solved pattern, and it
-        // is a smaller price than a portal with no forest in it.
-        //
-        // ─── A FULL-RESOLUTION TARGET PER SLOT, ALLOCATED ONLY WHEN ONE IS NEEDED ───
-        //
-        // A portal is only convincing at the pixel density of the screen it is drawn on. Standing
-        // at a window, the opening covers a large part of the view, so anything less than the
-        // game's own resolution is magnified and reads as a blurry panel rather than a hole.
-        //
-        // THIS WAS GOT WRONG ONCE, and the way it was wrong is worth keeping. The first version
-        // packed every opening into TILES of one shared atlas, to avoid allocating a texture per
-        // window. At a 2048 atlas with four tiles that gives each portal 1024 x 1024, against the
-        // 3840 x 2160 the prototype had used - about eight times fewer pixels, stretched across
-        // most of the screen. It looked like a compression artifact, and the owner said so
-        // immediately.
-        //
-        // The trade was not worth making, because it was not even saving anything: four tiles of a
-        // 4096 atlas cost exactly as much memory as four separate 2048 targets. Tiling divides
-        // resolution; it does not divide cost.
-        //
-        // So each slot owns a full-resolution target, and slots are created ON DEMAND. Most of the
-        // time one window is visible and exactly one target exists. The cap is what bounds the
-        // worst case, in cost and in memory together, which is the honest place to bound it.
-        //
-        // RELATED TRAP, PAID FOR THE SAME EVENING: raising a preference's DEFAULT does not change
-        // a value already written to the preferences file. The tile size default went from 1024 to
-        // 2048 and every running game kept 1024, because MelonPreferences only uses a default when
-        // the key is absent. Any setting whose meaning or scale changes needs a NEW KEY, not a new
-        // default - which is why the resolution setting below is a scale under a new name rather
-        // than the old pixel count.
-        //
-        // ─── WHAT BOUNDS THE COST ───
-        //
-        // One VISIBLE opening is one full scene render per frame. Not one existing opening: the
-        // openings behind the player, facing away, or off screen cost a few dot products each. A
-        // room with eight windows typically has one or two in view.
-        //
-        // Both knobs that matter are preferences, so the cost can be measured against them rather
-        // than guessed at: MaxWindowPortals caps how many render at once, and WindowPortalTileSize
-        // trades sharpness for fill rate.
+        // Window portals: draws the world from the shell's position onto a quad in each window opening, one Unity-driven camera and one full-resolution render target per slot, created on demand and capped.
 
-        // Quads live on a layer the portal camera does not draw, so a window can never render
-        // another window. Layer 7 is unused by the game and the main camera already draws it.
-        // NOTE: only objects this mod creates are ever moved onto it. The clone's own renderers
-        // are deliberately left on their real layers - TLD uses layers for interaction raycasts
-        // and collision, so relayering 592 interior objects to hide them from the portal camera
-        // would risk breaking item pickup and containers to fix a rendering detail.
+        // Quads live on a layer the portal camera does not draw, so a window never renders another window; only objects this mod creates are moved onto it.
         private const int WINDOW_PORTAL_QUAD_LAYER = 7;
 
         // Minimum eye-to-opening distance before a portal is drawn. Below this the off-axis
         // frustum degenerates and the near plane swallows the view.
         private const float WINDOW_PORTAL_MINIMUM_EYE_DISTANCE = 0.05f;
 
-        // HOW FAR OUTSIDE THE SHELL'S GLASS THE VIEW OUT STARTS. With the shell kept on for a parked
-        // building (see KeepParkedShellOn), a view starting AT the shell's glass takes in the back
-        // of the shell's own window frame and sash bar. Those are modeled only to be seen from the
-        // yard, so from indoors they are a hollow outline sitting a little off the interior's real
-        // frame; the owner saw it at once: "a window alignment problem similar to the one we had
-        // with the exterior." Settled by the owner with a live slider on 2026-09-18, all eight Camp
-        // Office windows, at 4 cm and nothing else moved. That is the shell frame's own outer face
-        // (4.0 cm proud of the glass; the bar is 3.3), so the view starts where the shell's window
-        // ends and keeps the porch, the posts and the roof. The room already has a whole frame of
-        // its own, so nothing is lost.
-        //
-        // THAT 4 cm WAS A STATEMENT ABOUT THE CAMP OFFICE'S FRAME, and it is now MEASURED PER WINDOW;
-        // this constant is only the fallback for a window whose shell cannot be measured. Owner, in
-        // Lake Cabin A_2, 2026-09-18: "once again we can see part of the outer frame through the
-        // window ... This will be the third time we've had to fix this." It was the third value
-        // tuned by eye at the Camp Office that turned out to describe that building's window and
-        // not windows (the drift's depth and the drift's width were the first two). Lake Cabin A's
-        // outer casing stands 6.7 cm proud of its glass, so a view starting at 4 cm took in the
-        // inner side of 2.7 cm of casing. See MeasureShellFrameRelief.
+        // Fallback distance outside the shell's glass where the view out starts; the real value is measured per window (MeasureShellFrameRelief).
         private const float WINDOW_PORTAL_VIEW_STARTS_OUTSIDE_SHELL_GLASS = 0.04f;
 
-        // Started this far BEFORE the frame's own outer face (negative = before), so that face is
-        // never in the plane. It was 1 mm AFTER, until a closed shutter: Lake Cabin A's casing stands
-        // 66.7 mm proud of the glass and a shutter closed flush over the window has its inward face
-        // at 67.8, so a view starting at 67.7 had that face 0.1 mm in front of it. At X 1674 a float
-        // cannot hold 0.1 mm, the face fell either side of the cut from frame to frame, and the
-        // owner saw the shutter "blinking in and out of existence"; the open shutter's hinge corner,
-        // at 67.3, was cut away outright. There is 1.1 mm between a casing and what is hung on it,
-        // which is no room for a plane, so the plane goes on the near side of the casing's face
-        // instead. What that lets into the view is half a millimeter of the casing's side faces,
-        // seen edge on: under a pixel. Tried live at A_3 first, 2026-09-18; owner: "That fixed it."
+        // The view starts this far before the frame's own outer face (negative = before), so that face is never in the plane.
         private const float WINDOW_PORTAL_VIEW_CLEARS_FRAME_BY = -0.0005f;
 
-        // ...BUT PAST THE CASING'S OWN FACE WHERE NOTHING IS HUNG ON IT. Half a millimeter before the
-        // casing's face lets in that half millimeter of its side faces, which was reckoned "under a
-        // pixel" and is not: the owner, inside the Camp Office on 2026-09-19, "I DID notice a
-        // hairline frame showing through... I think we need a mm adjustment." With a live slider on
-        // all eight windows 0.5 mm further out (the plane ON the face) cleared it, and he set 1.0
-        // "to be safe", which is this half millimeter PAST the face. The casing's face looks
-        // outward, so the view never draws it, and its sides are then wholly behind the plane.
-        //
-        // The shutter that put the plane before the face in the first place still rules where there
-        // is one: if anything of the building stands within WINDOW_PORTAL_VIEW_LOOKS_BEYOND_FRAME of
-        // the face, beyond it (Lake Cabin A: an open shutter's hinge corner at 0.6 mm, a closed
-        // shutter's inward face at 1.1), the plane goes HALFWAY between the face and that, so it
-        // is past the casing and still short of what hangs on it. A cover nearer than the casing's
-        // face (Lake Cabin C's closed shutter) is handled as before: the view starts before it.
+        // ...but past the casing's own face where nothing is hung on it; if something stands within WINDOW_PORTAL_VIEW_LOOKS_BEYOND_FRAME of the face, the plane goes halfway between the two.
         private const float WINDOW_PORTAL_VIEW_PAST_FRAME_BY = 0.0005f;
         private const float WINDOW_PORTAL_VIEW_LOOKS_BEYOND_FRAME = 0.005f;
         private const float WINDOW_PORTAL_VIEW_LOOKS_BESIDE_PANE = 0.6f;
@@ -182,19 +55,7 @@ namespace SeamlessInteriors
         // How far outside the shell's glass each opening's view out starts, by opening.
         private static readonly List<float> s_WindowPortalViewStart = new List<float>();
 
-        // ─── HOW FAR A SHELL WINDOW'S FRAME STANDS PROUD OF ITS GLASS ───
-        //
-        // The proudest outward-facing face of the shell's mesh within 20 cm of the window's glass
-        // and no more than 15 cm out from it: the frame boards and the casing, not the porch.
-        //
-        // THE CONTROL, run read-only in the console against the live game before this was written:
-        // all eight Camp Office windows measured 3.9 to 4.0 cm, which is the 4 cm the owner had
-        // settled by eye with a slider. Lake Cabins A_2, E and F measured 6.7 cm on every large
-        // window and 5.6 on the small ones.
-        //
-        // A FACE ON ITS OWN IS NOT A FRAME. One of A_2's windows also had three stray faces at 9 and
-        // 14.6 cm, something standing near the window that is no part of it. A frame is many faces
-        // at one depth, so a depth counts only if at least four faces share its centimeter.
+        // How far a shell window's frame stands proud of its glass: the proudest outward face within 20 cm of the glass, counted only when at least four faces share its centimetre.
         private const float SHELL_FRAME_SEARCH_SIDE = 0.20f;
         private const float SHELL_FRAME_SEARCH_DEPTH = 0.15f;
         private const int SHELL_FRAME_MINIMUM_FACES = 4;
@@ -234,24 +95,7 @@ namespace SeamlessInteriors
             return -1f;
         }
 
-        // ─── WHAT IS CLOSED OVER THE PANE MAY STAND NEARER THAN THE FRAME'S FACE ───
-        //
-        // Owner, in Lake Cabin C, 2026-09-18: "Missing the flush shutter like the other lake cabin."
-        // On Lake Cabin A's kind a shutter closed over the window has its inward face about 0.6 mm PAST
-        // the casing's face (67.2 to 67.3 against 66.6 to 66.8), so a view starting just before the casing
-        // takes it in. Lake Cabin C's closed leaf sits 3.6 mm INSIDE its casing (63.1 against 66.7),
-        // the view started within the leaf's own thickness, and a slab seen from inside itself is
-        // not drawn at all; its other leaf hangs ajar, further out, and showed.
-        //
-        // So the view starts before whichever comes first: the frame's face, or the nearest face
-        // looking INWARD over the pane. Looked for over the middle nine tenths of the pane only
-        // (the casing's own back stands round the pane, not over it) and no nearer than 3.5 cm,
-        // which clears the sash bar (3.3 at the Camp Office); the shell's bars are modeled without
-        // backs in any case. Dry-run read-only over all 67 LakeRegion windows before it was built:
-        // it found the five closed shutters and nothing else, and only Lake Cabin C's was nearer
-        // than its frame. Tried live there first by hand; owner: "It looks right."
-        //
-        // Returns -1 when nothing is closed over the pane.
+        // What is closed over the pane may stand nearer than the frame's face, so the view starts before the frame's face or the nearest inward-looking face over the pane, whichever comes first; -1 when none.
         private const float SHELL_COVER_SEARCH_FROM = 0.035f;
         private const float SHELL_COVER_PANE_SHARE = 0.45f;
 
@@ -284,47 +128,16 @@ namespace SeamlessInteriors
             return nearest < float.MaxValue ? nearest : -1f;
         }
 
-        // THE FAR PLANE IS THE PLAYER'S, READ EVERY FRAME. Set to a fixed 15000 m on 2026-09-14 to
-        // match the main camera, because a shorter one clipped distant terrain; but the game shortens
-        // the player's far plane in bad weather (445 m in a blizzard, 2026-09-28), and a fixed 15000
-        // drew what the player never sees there: distant trees and rocks drawn by the game's instanced
-        // renderer came out BLACK through the fog in a window view (Camp Office window 7), because
-        // they are made for the player's deferred camera, whose fog pass never reaches them past its
-        // far plane. With the player's far plane in the console, owner: "That fixed it." The wall
-        // cameras already took main.farClipPlane (WallCameras.cs).
+        // The far plane is the player's, read every frame, since the game shortens it in bad weather.
 
-        // The quad must draw AFTER TLD's alpha-tested foliage (2450) and BEFORE transparent
-        // (3000). Unlit/Texture defaults to Geometry (2000), and on a deferred camera an unlit
-        // forward shader does not reliably occlude what is drawn later - so every snow-laden tree
-        // painted itself over the portal, producing a faint second copy of the world offset by the
-        // park height. 2600 also leaves the window glass (3000) and the frost drawing in front,
-        // which is exactly what the slot design needs.
+        // The quad draws after the alpha-tested foliage (2450) and before the transparent queue (3000), so the window glass and frost draw in front of it.
         private const int WINDOW_PORTAL_RENDER_QUEUE = 2600;
 
-        // THE VIEWS OUT OF A ROOM DRAW AFTER THE LIGHT ABSORBERS. `_LongDark/TLD_LightAbsorber`
-        // volumes (80 in AirfieldRegion, queue 3000) drawn after a view at 2600 darken it with the
-        // trees of the PLAYER's world, 40 m up: faint swaying "ghost trees" over the snow in every
-        // window (2026-09-22). Proven by moving the quad (3600 and 3001 clean, 2601 ghost) and by
-        // hiding all 80 absorbers (gone) and showing them again (back); written up in TLD-Knowledge,
-        // Light-Absorber-Volumes-Darken-Portal-Views.md. So these views draw at 3001, and the mod's
-        // frost after them at 3002 (at 3001 the frost vanished behind the view, as predicted).
-        // THE COST, accepted by the owner: anything transparent standing in the room in front of a
-        // window, the game's own glass included, now draws BEHIND the view. The views INTO a room
-        // (OutsideInPortals.cs) keep 2600: this was only tested on the views out.
+        // The views out of a room draw after the light absorbers (queue 3001, frost at 3002), since the absorbers would otherwise darken the view with the player's world.
         private const int WINDOW_VIEW_OUT_RENDER_QUEUE = 3001;
         private const int WINDOW_VIEW_OUT_FROST_QUEUE = 3002;
 
-        // ─── THE VIEWS' RENDER TARGETS OUTLIVE A VISIT BY TWO MINUTES ───
-        //
-        // Measured 2026-09-22 with a per-frame probe at the hangar: the first frame with the window
-        // cameras on took about 350 ms at 10 cameras and about 40 ms at 1, about 35 ms a camera, and
-        // every entry paid it again, because leaving released every target and the GPU allocates a
-        // target only when it is first drawn into (creating 10 of them costs 0 ms on the CPU). That
-        // slow frame held the first frame inside on screen: the owner's "split second" before the
-        // views appear. So leaving now keeps the targets and the next visit takes them back; they are
-        // released for real after WINDOW_TARGETS_KEPT_SECONDS away. The first visit of a session
-        // still pays; creating them during the approach is the fuller fix and belongs with the wall
-        // cameras (see the 2026-09-22 handoff). NOT YET MEASURED IN THE BUILD.
+        // The views' render targets are kept for two minutes after leaving so the next visit does not pay their first-draw cost again.
         private const float WINDOW_TARGETS_KEPT_SECONDS = 120f;
         private static RenderTexture[] s_KeptWindowTargets;
         private static float s_KeptWindowTargetsSince;
@@ -357,38 +170,13 @@ namespace SeamlessInteriors
         // One centimetre. Absolute on purpose: a fraction of the opening is what went wrong.
         private const float WINDOW_PORTAL_SUBRECT_MARGIN_FLOOR = 0.01f;
 
-        // Largest interior-to-exterior pane separation still treated as a pairing. Measured
-        // mismatches on the Camp Office run to 2.28 m; beyond a few metres it is not the same
-        // window and aiming at it would be worse than falling back to the building offset.
+        // Largest interior-to-exterior pane separation still treated as a pairing; beyond it the building offset is used.
         private const float WINDOW_PORTAL_PAIR_MAXIMUM_DISTANCE = 4f;
 
-        // HOW MUCH A CHALLENGER MUST BEAT THE INCUMBENT BY TO TAKE ITS SLOT.
-        //
-        // Priority is solid angle - area over eye distance squared - which is a fine ranking and a
-        // terrible tie-break. Two identical panes side by side on the same wall sit at very nearly
-        // the same distance, so their priorities agree to four decimal places, and which one wins
-        // the last slot is then decided by nothing but list order. Measured live in the Camp
-        // Office on 2026-09-15: openings 4 and 5 both at 0.0116, the loser falling back to the
-        // painted plate. Shifting weight by a few centimetres flipped which was marginally nearer
-        // and the pair swapped the slot back and forth - a window visibly popping between the real
-        // view and a static image while the player stood still.
-        //
-        // Raising the limit hides this whenever there are slots to spare; it does not fix it. In
-        // any building where the cap actually binds the tie comes straight back. So an opening
-        // already drawing keeps its slot unless a rival beats it by this margin, which makes the
-        // assignment stable under the sub-centimetre jitter of simply standing there.
+        // How much a challenger must beat the incumbent by to take its slot, so the assignment stays stable under sub-centimetre jitter.
         private const float WINDOW_PORTAL_HYSTERESIS = 1.25f;
 
-        // A SLOT is one camera, its own full-resolution target, and the material that reads it.
-        // Slots are created on demand and reused; a building where one window is ever visible
-        // allocates exactly one. Which OPENING occupies which slot changes from frame to frame,
-        // which is why the material is per slot and gets handed to whichever quad is using it.
-        //
-        // Separate targets rather than one shared atlas, and that is not a preference. Cameras
-        // sharing a render texture CLEAR THE WHOLE THING, not their own viewport rect, at least
-        // under deferred rendering. Measured 2026-09-14 with three windows on screen: three quads
-        // drawing, three cameras enabled, and only the last one to render had any content - the
-        // other two panes were flat skybox blue, because its clear had wiped them.
+        // A slot is one camera, its own full-resolution target and the material that reads it; separate targets because cameras sharing a render texture clear the whole thing.
         private static Camera[] s_WindowPortalCams;
         private static RenderTexture[] s_WindowPortalSlotTargets;
         private static Material[] s_WindowPortalSlotMaterials;
@@ -409,35 +197,14 @@ namespace SeamlessInteriors
         private static readonly List<Renderer> s_WindowPortalShownBackdrops = new List<Renderer>();
         private static readonly List<GameObject> s_WindowPortalActivatedBackdrops = new List<GameObject>();
 
-        // Which panes have been cleared of glass and frost, by opening index. PER WINDOW on
-        // purpose: the player-facing version of this is a per-pane action, so the state it drives
-        // is per-pane from the start rather than a building-wide flag retrofitted later.
+        // Which panes have been cleared of glass and frost, by opening index.
         private static List<bool> s_WindowPaneCleared = new List<bool>();
 
         // For each interior opening, the index of the shell window it paired with, or -1. That index
         // is the window's identity in the shared cleaned state (see WindowFrostState.cs).
         private static readonly List<int> s_WindowPortalSpot = new List<int>();
 
-        // ─── FROST ON THE GLASS, SEEN FROM INSIDE ───
-        //
-        // A pane that is NOT cleared shows its glass and, if the lever says so, its snow slab. The
-        // glass is given a material of the mod's own, because the one it ships with draws nothing:
-        // Shader Forge/TLD_StandardTransparent was measured on 2026-09-18 contributing no frost and
-        // no tint on the shell's panes, where the same texture on Legacy Shaders/Transparent/Diffuse
-        // drew the game's painted frost at once (see OutsideInPortals.cs). Whether the game's shader
-        // also draws nothing from INSIDE has not been measured; this does not depend on the answer.
-        //
-        // Per pane on purpose. SetWindowPaneCleared is the call a future clean-the-window
-        // interaction will make, and the owner's requirement is that a cleaned window is clean from
-        // both sides, so the outside-in frost has to come to read this same per-window state.
-        //
-        // FULL STRENGTH, WHERE THE OUTSIDE PANE WANTS HALF. Set by eye by the owner on 2026-09-18:
-        // 0.5 looked right from the porch and 1.0 was needed from inside, with the same texture
-        // and the same shader on both. Unmeasured, but the likely reason is contrast rather than
-        // the material: from outside the frost is sunlit against a dark room, from inside it is
-        // pale against a bright snowfield. Keep the two dials separate.
-        // Backed by a preference so a value dialed in from the tuning panel survives the session.
-        // A plain static field went back to this default at every launch.
+        // Frost on the glass seen from inside: an uncleared pane shows its glass (with a mod-owned material) and optionally its snow slab, at a strength kept in a preference.
         private static MelonPreferences_Entry<float> s_PrefInsideOutFrostStrength;
         public static float InsideOutFrostStrength
         {
@@ -445,10 +212,7 @@ namespace SeamlessInteriors
             set { if (s_PrefInsideOutFrostStrength != null) s_PrefInsideOutFrostStrength.Value = value; }
         }
 
-        // The 3D snow slab sitting in the outer frame. Opaque, so it hides the view where it has
-        // geometry. On is how the base game looks.
-        // Backed by a preference so a value dialed in from the tuning panel survives the session.
-        // A plain static field went back to this default at every launch.
+        // The 3D snow slab sitting in the outer frame; opaque, so it hides the view where it has geometry; kept in a preference so a tuned value survives the session.
         private static MelonPreferences_Entry<bool> s_PrefInsideOutShowSnowSlab;
         public static bool InsideOutShowSnowSlab
         {
@@ -461,27 +225,7 @@ namespace SeamlessInteriors
         private static readonly List<Renderer> s_WindowPortalFrostedGlass = new List<Renderer>();
         private static readonly List<Material[]> s_WindowPortalFrostedGlassSaved = new List<Material[]>();
 
-        // ─── THE INTERIOR'S WINDOWS ARE NOT WHERE THE SHELL'S WINDOWS ARE ───
-        //
-        // This, not parking, is the reason a window needs a portal at all. The interior prefab is
-        // physically bigger than the shell it stands in - the Camp Office interior reaches 0.8 m
-        // past it on X-, 1.2 m on X+ and 1.7 m on Z- - and the config scales it by a non-uniform
-        // (1.05, 0.98, 1.05) on top of that. So an interior pane and the exterior pane it
-        // represents are in different places, and no amount of un-parking would line them up.
-        //
-        // Measured by the previous session: one upstairs pane sits at interior local (7.15, 5.71,
-        // 0.40) against exterior local (4.871, 6.339, 0.396). Z agrees to 4 mm, X is out by
-        // 2.28 m. The other upstairs pane is out by 1.21 m. A single building-wide translation
-        // cannot serve both, which is why this is per opening.
-        //
-        // The first working portal used one rigid building delta and was called "plausible". It is
-        // not correct: it renders every window from a viewpoint up to two metres from where that
-        // window actually is, which is a parallax error that grows as the player moves.
-        //
-        // The exterior half is the author's own s_ShellWindows table in ExteriorFireEffects.cs,
-        // measured offline from each shell mesh's STR_WindowGlassMix submesh because shell meshes
-        // are not readable at runtime. 56 panes across the supported shells. It is reused here
-        // rather than re-derived.
+        // The interior's windows are not where the shell's windows are, so each opening has its own delta to its paired exterior pane (from the s_ShellWindows table in ExteriorFireEffects.cs).
         private static List<Vector3> s_WindowPortalDelta = new List<Vector3>();
         private static int s_WindowPortalPairedCount;
 
@@ -531,24 +275,14 @@ namespace SeamlessInteriors
                 if (!SetupWindowPortals(instance, id)) return;
             }
 
-            // A ROOM WITH NO WINDOWS THE MOD CAN READ HAS NOTHING TO DRAW. SetupWindowPortals remembers
-            // such a room by its id so it is not scanned again every frame, which also meant every
-            // later frame came straight here with no cameras made, and RenderWindowPortals threw on
-            // the list that was never built: one exception a frame, 674 in the 11 seconds the owner
-            // stood in the Coastal Highway gas station on 2026-09-19, whose glass is a material the
-            // room finder does not know.
+            // A room with no windows the mod can read has nothing to draw, so the lists are checked before use.
             if (s_WindowPortalCams == null || s_WindowPortalOpenings.Count == 0) return;
 
             Camera main = GameManager.GetMainCamera();
-            // NOT UnityEngine.Camera.main. TLD's FPSCamera carries the MainCamera tag but its
-            // Camera component is DISABLED - the game renders it by hand - and Camera.main only
-            // ever returns enabled cameras. Its transform and matrices are valid while disabled.
+            // Not Camera.main: FPSCamera's Camera component is disabled and Camera.main returns only enabled cameras, but its transform and matrices are valid.
             if (!IsAliveDirect(main)) return;
 
-            // NOTE: everything positional here - the openings, the quads' world-space vertices,
-            // and each opening's paired delta - is captured at setup and assumes the clone does
-            // not move afterwards. That has always been true of the quads; it is written down here
-            // because a clone re-placed at runtime would strand all three together.
+            // Everything positional here (openings, quad vertices, paired deltas) is captured at setup and assumes the clone does not move afterwards.
             KeepParkedShellOn(instance);
             FollowWindowFrostLevers();
             TickGlassSnow();   // one window a frame, see WindowSnow.BuildingToRoom.cs
@@ -557,23 +291,7 @@ namespace SeamlessInteriors
             RenderWindowPortals(main);
         }
 
-        // ─── THE SHELL STAYS ON WHILE THE PLAYER IS INSIDE A PARKED BUILDING ───
-        //
-        // The author switches a building's whole exterior shell off the moment the player steps in,
-        // and in their design that is right: the interior stands INSIDE its shell, which would wrap
-        // round the room. It also removes the porch, the posts, the roof snow, the icicles and the
-        // building's own shadow from every camera, the window cameras included, so looking out of a
-        // window showed the yard with no building in it (owner, 2026-09-18: "Can we make it so we
-        // can see the porch from the inside-out windows?", and, of the cause, "that's probably
-        // because we weren't using parking before").
-        //
-        // A PARKED interior stands ParkOffset away from its shell, so the two cannot touch and the
-        // shell can stay. The window cameras start their view just past the shell's window, so they
-        // never see its walls, only what stands beyond them.
-        //
-        // Re-asserted every frame against the object's real state, for the reason the snow slab is:
-        // the mod switches the shell off from half a dozen places. Leaving is the mod's own
-        // business; every path out switches the shell on.
+        // The shell stays on while the player is inside a parked building so the window cameras see the porch, posts, roof snow and shadow; re-asserted every frame.
         private static void KeepParkedShellOn(SeamlessInteriorInstance instance)
         {
             if (instance == null || !IsAliveDirect(instance.ExteriorShell) || instance.Config == null) return;
@@ -604,27 +322,17 @@ namespace SeamlessInteriors
                                - opening.Right * (opening.Width * 0.5f)
                                - opening.Up * (opening.Height * 0.5f);
 
-                // Is the eye on the inside of this window? Outward points out of the building, so
-                // a positive distance from eye to the opening plane means we are looking out of
-                // it. This also rejects the windows behind the player, which is most of them.
+                // Is the eye on the inside of this window? A positive distance along Outward means looking out of it, which also rejects windows behind the player.
                 float eyeDistance = Vector3.Dot(corner - eye, opening.Outward);
                 if (eyeDistance <= WINDOW_PORTAL_MINIMUM_EYE_DISTANCE) continue;
 
                 if (!IsWindowOpeningOnScreen(opening, corner)) continue;
 
-                // The pane's apparent size: its area, foreshortened by the angle it is seen at, over
-                // the square of the straight-line distance to it. Only used to rank openings when
-                // more are visible than there are slots. It was area over the distance to the wall's
-                // PLANE, which is the same number for every window on one wall: at the hangar's side,
-                // 3 m from the wall, a 5.3 x 1.8 m window 33 m away outranked the 1.65 x 0.9 m one
-                // 4.8 m away that the owner stood beside (2026-09-21, "nearest windows should get
-                // priority rendering").
+                // The pane's apparent size (foreshortened area over squared straight-line distance), used only to rank openings when more are visible than there are slots.
                 float straight = Mathf.Max((opening.PortalCenter - eye).magnitude, 0.1f);
                 float priority = (opening.Width * opening.Height) * (eyeDistance / straight) / (straight * straight);
 
-                // An opening already drawing defends its slot. Without this, two panes of equal
-                // size on one wall tie to four decimal places and swap the last slot on every
-                // sub-centimetre wobble.
+                // An opening already drawing defends its slot, so equal-size panes do not swap the last slot on every wobble.
                 if (index < s_WindowPortalWasDrawn.Count && s_WindowPortalWasDrawn[index])
                     priority *= WINDOW_PORTAL_HYSTERESIS;
 
@@ -667,20 +375,14 @@ namespace SeamlessInteriors
                 }
             }
 
-            // Cameras with no opening this frame must stop rendering, or they keep drawing a full
-            // scene into their tile at whatever projection they were last left with - the cost of
-            // a portal that is not on screen, plus a stale image waiting to be shown.
+            // Cameras with no opening this frame must stop rendering, or they keep drawing a full scene at their last projection.
             for (int deepIndex = drawCount; deepIndex < s_WindowPortalCams.Length; deepIndex++)
                 if (s_WindowPortalCams[deepIndex] != null) s_WindowPortalCams[deepIndex].enabled = false;
 
             for (int deepIndex = 0; deepIndex < drawCount; deepIndex++)
                 DrawOneWindowPortal(s_WindowPortalVisible[deepIndex], deepIndex, main, eye);
 
-            // Record incumbency for next frame's tie-break. Written from the CHOSEN set rather
-            // than from each quad's renderer, because DrawOneWindowPortal can return early - an
-            // opening clipped to nothing, or a slot whose target could not be built - and such an
-            // opening won its slot fairly and should keep defending it rather than silently
-            // surrendering its claim to whichever rival happens to be a rounding error ahead.
+            // Record incumbency from the chosen set, since DrawOneWindowPortal can return early and such an opening should keep defending its slot.
             for (int index = 0; index < s_WindowPortalWasDrawn.Count; index++) s_WindowPortalWasDrawn[index] = false;
             for (int deepIndex = 0; deepIndex < drawCount; deepIndex++)
             {
@@ -695,30 +397,13 @@ namespace SeamlessInteriors
             GameObject quad = s_WindowPortalQuads[openingIndex];
             if (quad == null) return;
 
-            // The quads used to be switched off on a load made inside. The cause was this mod's own
-            // scenery-hiding list taking them for outdoor objects; it is fixed where the list is
-            // built (see IsOwnPortalObject in Environment.cs), so nothing is re-asserted here.
+            // The quads are no longer switched off after a load made inside; the scenery-hiding list excludes them (IsOwnPortalObject in Environment.cs).
 
             Vector3 right = opening.Right;
             Vector3 up = opening.Up;
             Vector3 outward = opening.Outward;
 
-            // ONLY THE PART OF THE OPENING THAT IS ON SCREEN.
-            //
-            // The frustum through a window is already the narrowest it can be in ANGLE - it is the
-            // cone through the aperture and nothing else. What was still being wasted is the part
-            // of that cone hanging off the edge of the screen, which gets fully shaded and then
-            // thrown away. Half a window off screen is half a scene render burnt.
-            //
-            // This was implemented in the prototype and then switched off, because the clipped
-            // rectangle under-covered by about 19% and left a strip of the real elevated view
-            // showing through. That was blamed on the main camera's matrices being stale when read
-            // mid-frame. THAT DIAGNOSIS WAS WRONG: measured 2026-09-14, FPSCamera reports an
-            // aspect of 1.778 against a 3840x2160 screen and a sane FOV, and the clip's verdict
-            // matches what is actually on screen opening for opening. The matrices are fine.
-            //
-            // A margin is still kept, because being slightly too generous costs a few pixels of
-            // shading while being slightly too tight is a visible seam of the wrong world.
+            // Only the part of the opening that is on screen is rendered, clipped against the main camera's frustum with a small safety margin.
             float visibleLeft, visibleRight, visibleBottom, visibleTop;
             if (!TryComputeVisibleSubRectangle(opening, eye, out visibleLeft, out visibleRight, out visibleBottom, out visibleTop)) return;
 
@@ -759,13 +444,7 @@ namespace SeamlessInteriors
                 // A window that is not a rectangle shows the picture only inside its glass's outline.
                 WriteViewSurface(filter.sharedMesh, firstPoint, right, up, visibleLeft, visibleRight, visibleBottom, visibleTop, opening.Outline);
 
-            // The virtual eye is placed so that the player stands in the same relation to the
-            // EXTERIOR pane as they do to the interior one they are looking through. That is what
-            // the per-opening delta carries, and it is why this is not one building-wide offset:
-            // the interior is wider than its shell, so the two panes are metres apart on some
-            // windows and a single translation would render most of them from the wrong place.
-            //
-            // The window travels with the eye, so the eye-to-corner vectors above are unchanged.
+            // The virtual eye is placed so the player stands in the same relation to the exterior pane as to the interior one, using the per-opening delta.
             float viewStart = openingIndex < s_WindowPortalViewStart.Count
                             ? s_WindowPortalViewStart[openingIndex]
                             : WINDOW_PORTAL_VIEW_STARTS_OUTSIDE_SHELL_GLASS;
@@ -774,35 +453,7 @@ namespace SeamlessInteriors
             camera.nearClipPlane = near;
             camera.farClipPlane = main.farClipPlane;
 
-            // FIELD OF VIEW MUST AGREE WITH THE PROJECTION, AND IT IS NOT DECORATIVE.
-            //
-            // Unity computes LOD selection and LODGroup culling from Camera.fieldOfView, NOT from
-            // a custom projectionMatrix. Left at the default 60 while the real frustum through a
-            // window is a few degrees, the camera believes everything in front of it is roughly
-            // ten times smaller than it is. Every object drops several LOD levels, and anything
-            // past its last LOD is culled outright.
-            //
-            // Found 2026-09-14 from a wolf seen through a window with a zoom mod: visible all the
-            // way up, gone at maximum magnification. Zooming narrows the portal frustum further,
-            // so the mismatch grows until the wolf falls off the end of its LOD chain. Measured at
-            // that moment: fieldOfView 60 against frustums of 27.9, 14.6, 12.0 and 5.8 degrees.
-            //
-            // It was degrading every portal view long before anything vanished, by rendering
-            // distant terrain and vegetation at a lower detail level than the same view deserves.
-            //
-            // THE PLAYER'S FIELD OF VIEW, NOT THE WINDOW'S. The fix above first used the angle the
-            // window spans, which is right only by accident: close to a window it is far WIDER than
-            // the player's (111 degrees measured against 67.7 on 2026-09-23), so everything judged
-            // about twice too small, and the angle changes as the player moves. A stump through a
-            // hangar door lost its parts as he moved or zoomed and vanished zoomed out, while it held
-            // from outside. What the player sees through the glass is drawn at the player's own
-            // scale, so the player's field of view gives the same LOD the game would pick outdoors.
-            // It must be the value captured after the zoom (CaptureMainCameraFrustumLate): read here,
-            // it is the unzoomed one on 5 frames in 6, and every LOD in the view flickers.
-            //
-            // ORDER MATTERS. Assigning fieldOfView or aspect RESETS an explicit projection matrix,
-            // so these have to be set first and the matrix last, or the off-axis frustum is thrown
-            // away and the portal renders an ordinary centred view.
+            // Field of view must agree with the projection, because Unity picks LODs from fieldOfView; the player's field of view captured after the zoom is used, set before the projection matrix.
             float frustumHeight = top - bottom;
             float frustumWidth = rightExtent - left;
             if (frustumHeight > 0.0001f && frustumWidth > 0.0001f)
@@ -814,10 +465,7 @@ namespace SeamlessInteriors
             camera.projectionMatrix = Matrix4x4.Frustum(left, rightExtent, bottom, top,
                                                      near, main.farClipPlane);
 
-            // NO Render() CALL. Unity draws this camera itself, later in the frame, once the game
-            // has finished activating its terrain objects and vegetation. Driving it from here
-            // instead is what produces a portal with no trees and no rock outcrops.
-            // The eye was carried to the camera by a plain shift, so the way back is the same shift undone.
+            // No Render() call: Unity draws this camera itself later in the frame; the eye was carried by a plain shift, so the way back is the same shift undone.
             TellTaaHowViewMoves(camera, main, Matrix4x4.Translate(eye - camera.transform.position));   // see ViewMotionVectors.cs
             camera.enabled = true;
 
@@ -825,9 +473,7 @@ namespace SeamlessInteriors
             if (quadRenderer == null) return;
             TellTaaWhichSheet(camera, quadRenderer);
 
-            // Point the quad at the slot it was given this frame. Openings change slots as the
-            // player turns and the priority order shifts, so a quad left on last frame's material
-            // would show another window's view.
+            // Point the quad at the slot it was given this frame, since openings change slots as the priority order shifts.
             if (s_WindowPortalQuadTile[openingIndex] != slot)
             {
                 quadRenderer.sharedMaterial = s_WindowPortalSlotMaterials[slot];
@@ -837,11 +483,7 @@ namespace SeamlessInteriors
             quadRenderer.enabled = true;
         }
 
-        // ─── IS ANY OF THIS OPENING ON SCREEN? ───
-        //
-        // Clipped against the main camera's frustum rather than estimated. An estimate that is
-        // slightly too generous costs a wasted scene render; one slightly too tight pops a window
-        // off at the edge of the screen, which is far more noticeable.
+        // Is any of this opening on screen? Clipped against the main camera's frustum rather than estimated.
         private static bool IsWindowOpeningOnScreen(InteriorWindowOpening opening, Vector3 corner)
         {
             // Arithmetic on the fields: Unity's own Vector3 operators each leave garbage (NoGarbageMath.cs).
@@ -865,18 +507,12 @@ namespace SeamlessInteriors
             return s_WindowPortalPoly.Count >= 3;
         }
 
-        // Left, right, bottom, top and near, extracted from the view-projection matrix
-        // (Gribb/Hartmann). Far is deliberately not included: a window is never far enough away
-        // to be clipped by it, and the plane is the least numerically stable of the six.
-        // Set once the planes have been captured after the zoom is applied, which stops the ticks
-        // overwriting them with the pre-zoom frustum. See Patches/PortalFrustumPatch.cs.
+        // Left, right, bottom, top and near planes extracted from the view-projection matrix; far is omitted, and the planes are captured after the zoom (see PortalFrustumPatch.cs).
         private static bool s_FrustumCapturedLate;
         private static Matrix4x4 s_LateViewProjection = Matrix4x4.identity;
         private static float s_LateFieldOfView = 60f;
 
-        // Where a world point lands on screen, according to the frustum that is actually rendered.
-        // Camera.WorldToViewportPoint answers for the camera as it stands RIGHT NOW, which in the
-        // mod's tick is before the zoom has been applied; this answers for the captured one.
+        // Where a world point lands on screen according to the frustum actually rendered (captured after the zoom).
         private static Vector3 LateViewportPoint(Camera main, Vector3 world)
         {
             if (!s_FrustumCapturedLate) return main.WorldToViewportPoint(world);
@@ -888,22 +524,16 @@ namespace SeamlessInteriors
                                clip.w);                       // w > 0 means in front, as viewport.z is used
         }
 
-        // Called from a Harmony postfix on vp_FPSCamera.LateUpdate, which is where the player's
-        // zoom lands. Recorded live 2026-09-22 over 120 consecutive frames with the player zoomed:
-        // the planes described a 68 degree frustum on 100 of them and the correct 17 on 20, while
-        // the camera rendered at 17 throughout. One frame in six was sharp and the rest were not,
-        // which is exactly what the owner reported seeing.
+        // Called from a Harmony postfix on vp_FPSCamera.LateUpdate, where the player's zoom lands, so the captured planes match what the camera renders.
         internal static void CaptureMainCameraFrustumLate()
         {
             var main = GameManager.GetMainCamera();
             if (main == null) return;
-            // The SAME matrix the planes came from. Everything that asks "where is this on screen"
-            // has to use it, or it asks the pre-zoom camera and gets a different answer. The size
-            // of the render target was the second consumer to be caught by that.
+            // The same matrix the planes came from; everything that asks where something is on screen must use it.
             s_LateViewProjection = NoGarbageMath.Mul(main.projectionMatrix, main.worldToCameraMatrix);
             BuildWindowPortalFrustum(s_LateViewProjection);
             // The window cameras pick LOD from this. Read in the mod's own tick instead, it was the
-            // unzoomed value on 5 frames in 6 and everything with a LOD flickered (2026-09-23).
+            // unzoomed value on 5 frames in 6 and everything with a LOD flickered.
             s_LateFieldOfView = main.fieldOfView;
             s_FrustumCapturedLate = true;
         }
@@ -952,11 +582,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // Pairs each interior opening with the exterior pane it represents, and stores the
-        // translation from one to the other. Falls back to the building-wide delta for any opening
-        // that cannot be paired, which is still better than not drawing it.
-        // A room window's view out moved by hand from the spot the pairs agree on (BuildingWindowOverride.ViewOutOffsets),
-        // paired or not.
+        // Pairs each interior opening with its exterior pane and stores the translation between them; falls back to the building-wide delta, plus any hand-set view-out offset.
         private static Vector3 ViewOutOffset(string shellName, int roomWindow, Vector3 outward)
         {
             BuildingWindowOverride row;
@@ -997,10 +623,7 @@ namespace SeamlessInteriors
             bool shellReadable = TryGetShellWorldMesh(instance, out shellWorld, out shellTriangles);
             var viewStartReport = new System.Text.StringBuilder();
 
-            // THE WHOLE BUILDING'S WINDOWS ARE PAIRED AT ONCE, the same fit the view from outside
-            // uses (WindowPairing.cs), so a window shows the same twin from both sides. It used to be
-            // the nearest window facing the same way, one at a time, which took the neighbor at Camp
-            // Trailer E, where the room sits 4 m along from its building.
+            // The whole building's windows are paired at once, with the same fit the view from outside uses (WindowPairing.cs).
             var fitShellCenters = new List<Vector3>(spots.Length); var fitShellOutward = new List<Vector3>(spots.Length);
             for (int spotIndex = 0; spotIndex < spots.Length; spotIndex++)
             {
@@ -1053,14 +676,7 @@ namespace SeamlessInteriors
                 int best = fitted ? roomToShell[index] : -1;
                 if (best < 0)
                 {
-                    // A ROOM WINDOW WITH NO PANE ON THE BUILDING (the gas station's high strip of three).
-                    // It looked out from where it would stand if the room stood exactly on its
-                    // building as configured, which at the gas station is a meter and a half from
-                    // where the room's other windows agree it stands. Owner, 2026-09-20: "as long as
-                    // the camera position is close enough to where the exterior window would be,
-                    // we're good." So it takes the slide the paired windows agree on, which is what a
-                    // building pane with no room window already does in the view from outside.
-                    // fitSlide runs from the building's window to the room's, hence the minus.
+                    // A room window with no pane on the building takes the slide the paired windows agree on; fitSlide runs from the building's window to the room's, hence the minus.
                     if (fitted) s_WindowPortalDelta[index] = buildingDelta - fitSlide + ViewOutOffset(shellName, index, opening.Outward);
                     continue;
                 }
@@ -1068,10 +684,7 @@ namespace SeamlessInteriors
                 taken[best] = true;
                 Vector3 pairedWorld = shell.TransformPoint(new Vector3(spots[best].X, spots[best].Y, spots[best].Z));
 
-                // A DOUBLE WINDOW: one wide window in the room, two panes and a post outside (the
-                // Pleasant Valley farmhouse has five). The room's window was carried onto ONE pane's
-                // middle, so the whole view out stood half a pane-spacing to one side. It is carried
-                // onto the middle of the two panes instead. Same test as AssignOutsideInViews.
+                // A double window: one wide room window and two panes outside; the room window is carried onto the middle of the two panes.
                 Vector3 viewWorld = pairedWorld;
                 if (opening.Width > spots[best].Width * DOUBLE_WINDOW_ROOM_WIDER_BY)
                 {
@@ -1100,7 +713,7 @@ namespace SeamlessInteriors
                         taken[partner] = true;
                     }
                 }
-                // A hand move applies to a paired window as well (2026-10-02); no row moved one before.
+                // A hand move applies to a paired window as well; no row moved one before.
                 s_WindowPortalDelta[index] = viewWorld - opening.UnpushedPortalCenter + ViewOutOffset(shellName, index, opening.Outward);
                 s_WindowPortalSpot[index] = best;
                 s_WindowPortalPairedCount++;
@@ -1130,11 +743,7 @@ namespace SeamlessInteriors
             if (s_DebugBounds)
                 ModLogger.Info($"[WINPORTAL] {shellName}: {s_WindowPortalPairedCount} of {s_WindowPortalOpenings.Count} room windows matched to a window on the outside of the building.");
 
-            // THE WINDOWS OF ONE WALL GROUP LOOK OUT PAST THE OUTERMOST OF THEIR BUILDING PANES. The
-            // hangar's sliding doors stand staggered, 48 cm from the innermost to the outermost, and
-            // overlap sideways: a view starting 4 cm past a middle door's own glass had the neighboring
-            // doors' frames in it. So every member's view starts where the group's outermost pane
-            // does, own pane to outermost plus its own measured start (2026-09-21, his pass).
+            // The windows of one wall group look out past the outermost of their building panes, so every member's view starts where the group's outermost pane does.
             for (int wallGroupNumber = 1; ; wallGroupNumber++)
             {
                 float outermost = float.MinValue; int members = 0;
@@ -1159,20 +768,7 @@ namespace SeamlessInteriors
             LogWallGroupOffsets(shellName, s_WindowPortalOpenings, s_WindowPortalDelta);
         }
 
-        // ─── CLEARING A PANE: GLASS AND FROST OFF ONE WINDOW ───
-        //
-        // This is the mechanism behind the player-facing "clear the windows" action, and it is
-        // deliberately PER PANE. A hover trigger on one window will call
-        // SetWindowPaneCleared(index, true) for that window and nothing else.
-        //
-        // Glass and frost are the two things between the player and the portal. The frost is
-        // opaque and nearer than the quad, so it occludes the view wherever it has geometry; the
-        // glass is transparent and tints what is behind it. Taking both out is what a wiped pane
-        // looks like.
-        //
-        // Renderers are switched off rather than the objects deactivated, because the objects
-        // carry the pane's colliders and the game's own interaction lives on them. A cleared
-        // window must still be a window you can walk into.
+        // Clearing a pane: SetWindowPaneCleared switches off the renderers of one window's glass and frost (not the objects, which carry colliders).
 
         public static int WindowPaneCount
         {
@@ -1302,25 +898,7 @@ namespace SeamlessInteriors
             return true;
         }
 
-        // ─── A PANE OF GLASS FOR AN OPENING THAT HAS NONE ───
-        //
-        // The opening over Grey Mother's front door is a bare hole in the wall. Read as a window it
-        // shows the outdoors, and the owner, the same evening: "It is missing some frost on the
-        // interior view. Could we manufacture some?" and "Can you just flip one sideways?" So: one
-        // flat pane, in the opening, wearing the material of a real pane of the same house, with
-        // that pane's place on the frost sheet laid over it WHOLE, turned on its side when the
-        // opening is wide and the pane tall (or the other way round), and squashed to fit, which he
-        // looked at and passed ("Squishing is fine"): frost along all four edges, as a pane has it.
-        // A strip cut from one edge of the pane, tried first to avoid the squash, puts the pane's
-        // edge frost along the bottom and its clear middle along the top.
-        //
-        // Set by his eye on a console prototype, 2026-09-20: 0.10 cm down, and 2.5 cm past the
-        // measured hole all round, because the hole's rim is stepped (the wall has corners 1.5 and
-        // 2.5 cm below the tightest rectangle and 1 cm above it) and a pane cut to that rectangle
-        // leaves the step bare. The wall hides what reaches past. The lighting normal is the real
-        // pane's, in or out of the room as that pane has it: two-sided triangles sharing corners
-        // with recalculated normals cancel to nothing and the pane renders dark, which the first
-        // prototype did ("it's dark instead of light").
+        // A pane of glass for an opening that has none: one flat pane wearing the material of a real pane of the same house, with that pane's frost laid over it whole, turned and squashed to fit.
         private static readonly List<GameObject> s_WindowPortalMadeGlass = new List<GameObject>();
         private const float MADE_GLASS_PAST_THE_RIM = 0.025f;
         private const float MADE_GLASS_DOWN = 0.001f;
@@ -1328,9 +906,7 @@ namespace SeamlessInteriors
 
         private static Renderer MakeGlassForAnOpeningWithNone(InteriorWindowOpening opening, List<InteriorWindowOpening> all)
         {
-            // The LARGEST plain four-corner pane of this room. At Grey Mother's house that is a lower
-            // pane of a tall ground-floor window, 46 x 120 cm, which is the one the owner looked at
-            // and passed; the narrower upstairs panes would squash less and were not what he saw.
+            // The largest plain four-corner pane of this room is used as the model for the made pane.
             MeshRenderer pane = null; Vector3 paneOutward = Vector3.zero; float largest = 0f;
             Vector3[] paneWorld = null; Vector2[] paneTextureCoordinate = null; Vector3 paneNormal = Vector3.zero;
             for (int openingIndex = 0; openingIndex < all.Count; openingIndex++)
@@ -1443,11 +1019,7 @@ namespace SeamlessInteriors
             {
                 var renderer = glass[index];
                 if (renderer == null) continue;
-                // GLASS THAT SHARES ITS OBJECT WITH SOMETHING ELSE. Only the glass slots are given the frost.
-                // Thompson's Store's door glass is one of three materials on the room's doors, and every slot
-                // used to be replaced: both doors turned to frosted glass from top to bottom, with the world
-                // 82 m below showing through them (owner, 2026-10-09: "Inside is all messed up"). An object
-                // that is glass in every slot, or in none by name, is treated as it always was.
+                // Glass that shares its object with something else: only the glass slots are given the frost.
                 bool mixed = IsGlassSharingItsObject(renderer.sharedMaterials);
                 if (s_WindowPortalFrostedGlass.Contains(renderer))
                 {
@@ -1543,15 +1115,13 @@ namespace SeamlessInteriors
             s_WindowPortalHiddenBackdrops.Clear();
             s_WindowPaneCleared.Clear();
             s_WindowPortalWasDrawn.Clear();
-            // Before anything measures its glass (owner, 2026-10-19).
+            // Before anything measures its glass.
             SquareHallWindows(openings);
 
             for (int index = 0; index < openings.Count; index++)
             {
                 var opening = openings[index];
-                // An opening with no glass of its own gets a pane made for it, so it wears frost like
-                // its neighbors and can be wiped like them. Into the opening's own Glass list, before
-                // anything below reads it. See MakeGlassForAnOpeningWithNone.
+                // An opening with no glass of its own gets a made pane, so it wears frost and can be wiped like its neighbours.
                 if (opening.Glass != null && opening.Glass.Count == 0)
                 {
                     Renderer made = MakeGlassForAnOpeningWithNone(opening, openings);
@@ -1563,13 +1133,7 @@ namespace SeamlessInteriors
                 s_WindowPaneCleared.Add(false);
                 s_WindowPortalWasDrawn.Add(false);
 
-                // A room standing where its building does keeps the old rule: the painted fake
-                // exterior comes off, because the hole behind it shows the real outside from the
-                // right place. A PARKED room does the opposite; see ShowPaintedPanesInParkedRoom.
-                //
-                // Note this checks activeInHierarchy as well as enabled. A MeshRenderer on an
-                // INACTIVE GameObject still reports enabled = true, which is what made an earlier
-                // probe call all eight backdrops visible when none of them were.
+                // A room standing where its building does keeps the old rule (the painted fake exterior comes off); a parked room does the opposite. activeInHierarchy is checked as well as enabled.
                 var backdrop = opening.Backdrop;
                 if (instance.Config.ParkOffset == Vector3.zero
                     && backdrop != null && backdrop.gameObject.activeInHierarchy && backdrop.enabled)
@@ -1581,19 +1145,12 @@ namespace SeamlessInteriors
             if (instance.Config.ParkOffset != Vector3.zero) ShowPaintedPanesInParkedRoom(instance, openings);
             HideRoomObjectsByRow(instance);
 
-            // Pair each opening with the exterior pane it stands for, so every window renders
-            // from where that window actually is rather than from one offset for the whole
-            // building. Needs the openings list populated, so it runs after the loop above.
+            // Pair each opening with the exterior pane it stands for, so every window renders from where that window actually is; needs the openings list, so it runs after the loop above.
             PairWindowOpeningsToShell(instance,
                 ShellPosition(instance) - instance.MasterInterior.transform.position);
             if (s_WallCamerasActive) BuildWallGroups(id);
 
-            // Until the player-facing action exists, this preference is what decides whether a
-            // building starts with its panes wiped. It goes through the same per-pane call the
-            // hover trigger will use, so the two can never drift apart.
-            // Each pane starts in the state its window has on record, which is what makes it match
-            // the outside. A window nobody has touched falls back to the preference. One with no
-            // window outside starts in its own recorded state (WindowFrostState.cs).
+            // Each pane starts in the state its window has on record (matching the outside); an untouched window falls back to the preference, and one with no window outside uses its own record.
             s_WindowPortalSnowSlabApplied = InsideOutShowSnowSlab;
             BuildingWindowOverride glassRow;
             s_WindowPortalKeepsOwnGlass = TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out glassRow) && glassRow.RoomGlassKeepsOwnMaterial;
@@ -1611,24 +1168,7 @@ namespace SeamlessInteriors
             return true;
         }
 
-        // ─── HOW BIG DOES THIS PORTAL ACTUALLY NEED TO BE? ───
-        //
-        // What makes a portal convincing is matching the TEXEL DENSITY of the view beside it, and
-        // that is a property of how much SCREEN the opening covers, not of the display resolution.
-        // Standing at a window it fills most of the view and wants nearly every pixel the screen
-        // has. Seen across the room it covers a fifth of the width, and rendering it at full
-        // resolution throws away about 96% of the work for an image that cannot show it.
-        //
-        // Measured 2026-09-14: one full-resolution portal held 60 fps (vsync-capped), three at
-        // once hammered the GPU. Since cost is per visible opening, the multi-window case is
-        // exactly where the waste concentrates, and it is also where the openings are furthest
-        // away and smallest on screen. Sizing to the footprint takes the worst case apart.
-        //
-        // Sizes are quantized to powers of two so walking toward a window does not reallocate a
-        // render texture every frame. A power-of-two ladder is its own hysteresis: leaving a
-        // bucket takes a factor of two of movement, not a pixel of jitter.
-        // The visible part of an opening, in its own (u, v) coordinates: u along Right from 0 to
-        // Width, v along Up from 0 to Height. Returns false when nothing of it is on screen.
+        // Portal size: matches the opening's footprint on screen in power-of-two sizes, so walking toward a window does not reallocate the render texture every frame. Below: the visible part of an opening in its own (u, v) coordinates, false when none is on screen.
         private static bool TryComputeVisibleSubRectangle(InteriorWindowOpening opening, Vector3 eye,
                                                      out float visibleLeft, out float visibleRight, out float visibleBottom, out float visibleTop)
         {
@@ -1666,19 +1206,7 @@ namespace SeamlessInteriors
                 if (upCoordinate > maximumUp) maximumUp = upCoordinate;
             }
 
-            // Erring outward by a few percent costs a little shading; erring inward shows a seam
-            // of the real, elevated world through the gap. The asymmetry decides the margin.
-            //
-            // A FRACTION OF THE VISIBLE SLICE, NOT OF THE WHOLE OPENING. It used to be
-            // opening.Height * 0.03, which on the hangar's 5.38 m doors is 16.1 cm a side against
-            // a slice that can be 19 cm tall - the margin was bigger than the thing it was padding,
-            // and the render target's pixels went mostly outside the view. Measured 2026-09-22 at a
-            // door, zoomed: 0.327 x 0.188 m visible, 1.185 x 1.013 m rendered, so 1058 texels
-            // across and 402 up landed on a 3840 x 2160 screen. Owner: "This is a major defect.
-            // Players WILL stand at the window and zoom in."
-            //
-            // The floor keeps a sliver from being padded by nothing at all, and it is absolute so
-            // it cannot scale with a tall window again.
+            // Margin is a fraction of the visible slice (with an absolute floor), since a margin of the whole opening could exceed the slice it pads.
             float marginRight = Mathf.Max((maximumRight - minimumRight) * WINDOW_PORTAL_SUBRECT_MARGIN, WINDOW_PORTAL_SUBRECT_MARGIN_FLOOR);
             float marginUp = Mathf.Max((maximumUp - minimumUp) * WINDOW_PORTAL_SUBRECT_MARGIN, WINDOW_PORTAL_SUBRECT_MARGIN_FLOOR);
 
@@ -1702,9 +1230,7 @@ namespace SeamlessInteriors
                 Vector3 point = (index == 0) ? firstPoint : (index == 1) ? secondPoint : (index == 2) ? thirdPoint : fourthPoint;
                 Vector3 viewport = LateViewportPoint(main, point);
 
-                // A corner behind the eye projects to a mirrored, meaningless point. The opening is
-                // already known to be partly on screen, so treating a behind-corner as covering the
-                // whole axis is the safe reading: it can only ask for more resolution, never less.
+                // A corner behind the eye projects to a meaningless point; treat it as covering the whole axis, which can only ask for more resolution.
                 if (viewport.z <= 0f) { minimumX = 0f; maximumX = 1f; minimumY = 0f; maximumY = 1f; break; }
 
                 if (viewport.x < minimumX) minimumX = viewport.x;
@@ -1733,9 +1259,7 @@ namespace SeamlessInteriors
             return result;
         }
 
-        // Builds slot `slot` the first time something needs it, and rebuilds its target when the
-        // size it needs changes. Returns false if the slot cannot be made, which simply means that
-        // opening goes undrawn this frame rather than the system falling over.
+        // Builds slot `slot` the first time it is needed and rebuilds its target when the needed size changes; false means that opening goes undrawn this frame.
         private static bool EnsureWindowPortalSlot(int slot, Camera main, int width, int height)
         {
             if (slot < 0 || slot >= s_WindowPortalSlotCount) return false;
@@ -1756,9 +1280,7 @@ namespace SeamlessInteriors
 
             if (!IsAliveDirect(target))
             {
-                // HDR is required: an LDR target double-tonemaps and blows the sky out. The alpha
-                // channel is not, because the quad is opaque, so prefer the packed float format
-                // and spend half the memory of ARGBHalf for the same result.
+                // HDR is required (an LDR target double-tonemaps); alpha is not, so the packed float format is preferred.
                 RenderTextureFormat format =
                     SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.RGB111110Float)
                         ? RenderTextureFormat.RGB111110Float
@@ -1794,12 +1316,7 @@ namespace SeamlessInteriors
                 var cameraObject = new GameObject("SI_WindowPortalCamera" + slot);
                 camera = cameraObject.AddComponent<Camera>();
 
-                // A COPY OF THE PLAYER'S CAMERA, then only what the view needs to differ. The owner's
-                // rule (2026-09-28): "as close to the same as a player camera as possible." Built
-                // setting by setting before, it drifted (forward rendering, the MSAA, event mask and
-                // render-texture flags); copied in the console at the hangar, every camera setting read
-                // the same as FPSCamera's except the ones below, and "Nothing seems different".
-                // Rendering path, fog and the player's world-drawing buffers: WindowViewFog.cs.
+                // A copy of the player's camera, changing only what the view needs; rendering path, fog and the player's world-drawing buffers are in WindowViewFog.cs.
                 if (main != null)
                 {
                     camera.CopyFrom(main);
@@ -1829,13 +1346,7 @@ namespace SeamlessInteriors
             return true;
         }
 
-        // Room objects the building's row switches off for as long as the room is set up
-        // (BuildingWindowOverride.RoomObjectsHidden), on the same list as the backdrops hidden above,
-        // so the teardown puts them back. The Small Barn's painted outside lit the gaps round a
-        // shuttered window and the door crack like daylight at midnight (owner, 2026-10-01).
-        // Something later in the room's set-up switches them on again (seen 2026-10-01: hidden by the
-        // set-up, on the backdrop list, and back on when the owner looked). Rather than chase it, they
-        // are held off every frame by KeepRowHiddenRoomObjectsOff; a handful of renderers at most.
+        // Room objects the building's row switches off while the room is set up (RoomObjectsHidden), held off every frame because something later switches them on again.
         private static readonly List<Renderer> s_RowHiddenRoomObjects = new List<Renderer>();
 
         internal static void KeepRowHiddenRoomObjectsOff()
@@ -1867,28 +1378,7 @@ namespace SeamlessInteriors
                 ModLogger.Info($"[WINPORTAL] {instance.Config.InstanceId}: {hidden} room objects hidden by the building's row.");
         }
 
-        // ─── A WINDOW WITH NO VIEW SHOWS THE GAME'S PAINTED PANE ───
-        //
-        // A parked room stands ParkOffset above its building, so a window that has no camera this
-        // frame, with its painted backdrop off, is a hole onto the real world seen from 40 m up:
-        // wrong parallax, and a view over things it should not see over. Measured at the hangar on
-        // 2026-09-22: 42 windows, at most 10 drawn, and all three of its painted backdrops off, two
-        // by this mod and one by the building's own config. Owner: "should we be flipping between
-        // the portal view and the texture the vanilla game has on the inside of that window with no
-        // cutout?" Yes, and it needs no flipping.
-        //
-        // EVERY BACKDROP STAYS ON, AND A DRAWN VIEW COVERS ITS OWN. The view's quad stands a couple
-        // of millimeters inside the backdrop (PORTAL_PLANE_CLEARANCE; MANY_PANE_VIEW_OUTSIDE_GLASS on
-        // the many-pane path) and writes depth, so wherever a window is drawn the backdrop behind it
-        // fails the depth test, and wherever it is not, the painted pane shows. This matters because
-        // switching per window is impossible where it counts: the hangar's two side backdrops are
-        // one renderer for 17 windows each. Tried in the console first, owner standing inside with
-        // 10 of 20 visible windows drawn: undrawn windows showed the painted pane, and the drawn
-        // views stayed clean with nothing of the pane showing through them.
-        //
-        // Only objects that are the backdrop itself or named in the building's own disable list are
-        // switched on. Anything else inactive above a backdrop was switched off for another reason
-        // and is left alone, which leaves that backdrop off too.
+        // A window with no view shows the game's painted pane: every backdrop stays on and a drawn view's quad covers its own through depth, so undrawn windows show the painting.
         private static void ShowPaintedPanesInParkedRoom(SeamlessInteriorInstance instance, List<InteriorWindowOpening> openings)
         {
             HashSet<string> disableSet = instance.Config.DisableSet;
@@ -1928,7 +1418,7 @@ namespace SeamlessInteriors
         }
 
         // SEE THROUGH WINDOWS OFF: no views, but a parked room still needs its painted panes, or its
-        // windows show the world 40-80 m up (player report 2026-10-17: "my house appears to be floating").
+        // windows show the world 40-80 m up.
         private static string s_PaintedPanesOnlyId;
 
         private static void TickPaintedPanesOnly()
@@ -2137,15 +1627,7 @@ namespace SeamlessInteriors
             return !(negative && positive);
         }
 
-        // A ROOM IS COPIED FROM ANOTHER ROOM, AND THE COPY TAKES WHATEVER THE FIRST ONE IS WEARING.
-        // Buildings that share an interior (Lake Cabins A_1, A_2, A_3) are Instantiate copies of the
-        // first one loaded. On a save made INSIDE that first one, the views out of its windows are
-        // set up before the copies are taken, so the copies' glass wore this file's frost material.
-        // The window finder knows glass by the game's own material, so it found 0 windows in them:
-        // no room turn, no windows from outside. When the player then walked out the frost material
-        // was destroyed and the copies' glass held no material at all, for the rest of the session.
-        // Seen 2026-09-18 in A_1 and A_3 on a save made in A_2. Taking the views down first hands
-        // the copy the room as the game made it; TickWindowPortals sets them up again next frame.
+        // A room is copied from another room and the copy takes whatever the first is wearing, so the views are taken down before the copy is made and set up again on the next frame.
         public static void ReleaseRoomBeforeItIsCopied(GameObject room)
         {
             string wearerId = s_WindowPortalInstanceId ?? s_PaintedPanesOnlyId;
@@ -2162,9 +1644,7 @@ namespace SeamlessInteriors
 
         public static void TeardownWindowPortals()
         {
-            // Each step stands alone. One shared try/catch would abandon the rest of the cleanup
-            // at the first failure, and a half-removed portal system - backdrops still hidden, say,
-            // with the camera already gone - is a worse state than either end of the operation.
+            // Each cleanup step stands alone, so one failure does not abandon the rest and leave a half-removed portal system.
 
             try { EndHidingParkedRoomShadow(); } catch { }
             try { EndWindowViewAmbient(); } catch { }
@@ -2177,9 +1657,7 @@ namespace SeamlessInteriors
             for (int index = 0; index < s_WindowPortalHiddenBackdrops.Count; index++)
             {
                 var backdrop = s_WindowPortalHiddenBackdrops[index];
-                // Unity's overloaded == is what detects a destroyed native object, so this is
-                // deliberately not a null-reference check: the clone may have been torn down with
-                // its backdrops still on our list.
+                // Unity's overloaded == detects a destroyed native object, so a null-reference check is not used: the clone may be torn down with backdrops still listed.
                 if (backdrop != null) backdrop.enabled = true;
             }
             s_WindowPortalHiddenBackdrops.Clear();
@@ -2211,12 +1689,7 @@ namespace SeamlessInteriors
             }
             s_WindowPortalMadeGlass.Clear();
 
-            // Put the glass and frost back on every pane this cleared. The clone outlives the
-            // portal system - it is only closed, not destroyed - so a pane left cleared here is a
-            // window that stays wiped for the rest of the save with nothing tracking it.
-            //
-            // EVERY pane, not only the cleared ones: the snow slab lever can hide the slab on a pane
-            // that was never cleared, and that pane has to get it back too.
+            // Put the glass and frost back on every pane, not only the cleared ones, since the clone outlives the portal system and the snow slab lever can hide slabs on uncleared panes.
             for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
             {
                 SetRenderersEnabled(s_WindowPortalOpenings[index].Glass, true);
@@ -2248,9 +1721,7 @@ namespace SeamlessInteriors
                 {
                     var camera = s_WindowPortalCams[index];
                     if (camera == null) continue;
-                    // Cleared before destroying the camera: a camera still pointing at a render
-                    // texture that is about to be released is the ordering that produces a
-                    // "RenderTexture in use" warning and, on some drivers, a frame of garbage.
+                    // Clear targetTexture before destroying the camera, to avoid the "RenderTexture in use" warning.
                     camera.targetTexture = null;
                     Object.Destroy(camera.gameObject);
                 }

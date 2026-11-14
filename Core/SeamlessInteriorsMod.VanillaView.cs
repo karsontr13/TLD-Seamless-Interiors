@@ -278,9 +278,7 @@ namespace SeamlessInteriors
             return (object)il2CppObjectBase != null && (object)otherIl2CppObjectBase != null && il2CppObjectBase.Pointer == otherIl2CppObjectBase.Pointer;
         }
 
-        // ─── SCENE EVENT SHIELD ───
-        // Interior scenes loaded only to be copied never reach other mods' scene callbacks.
-        // MelonLoader drops Harmony patches on itself, so each subscriber is wrapped in its event list.
+        // Scene event shield: interior scenes loaded only to be copied never reach other mods' scene callbacks; MelonLoader drops Harmony patches on itself, so each subscriber is wrapped in its event list.
 
         private const BindingFlags SHIELD_FIELD_FLAGS = BindingFlags.Instance | BindingFlags.NonPublic;
         private static readonly FieldInfo s_EventActions =
@@ -451,9 +449,7 @@ namespace SeamlessInteriors
             return answer;
         }
 
-        // ─── SCENE VIEW ───
-        // Inside a building, mod code asking for the scene gets the interior, as in the vanilla game.
-        // Hooks sit on the managed wrappers only, so the game and MelonLoader keep reading the region.
+        // Scene view: inside a building, mod code asking for the scene gets the interior, as in vanilla; hooks sit on the managed wrappers only.
 
         private static bool s_SceneViewInstalled;
         private static bool s_ReportedSceneView;
@@ -637,9 +633,7 @@ namespace SeamlessInteriors
             finally { s_BypassSceneView = previous; }
         }
 
-        // ─── WORLD VIEW ───
-        // Mod code gets FireManager's lists as in the vanilla game: inside a building only that building's fires,
-        // outdoors none of the buildings'. The game and SI keep the full lists.
+        // World view: mod code gets FireManager's lists as in vanilla (inside a building only its fires, outdoors none of the buildings'); the game and SI keep the full lists.
 
         private static object s_FiresHook;
         private static object s_WoodStovesHook;
@@ -741,9 +735,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // ─── SAVE NAME GUARD ───
-        // A mod handing a building's scene name back to the game as the loaded scene would save the region
-        // under the interior's name. The guard writes the loaded region's name instead.
+        // Save name guard: if a mod hands a building's scene name back to the game as the loaded scene, the loaded region's name is written instead.
 
         private const int SAVE_NAME_LOG_LIMIT = 20;
         private static object s_SaveGameHook;
@@ -787,9 +779,7 @@ namespace SeamlessInteriors
             originalFunction(self, LoadedSceneFor(value, "m_SceneSaveFilenameCurrent"));
         }
 
-        // ─── MOD SCENE LOADS ───
-        // A mod loading a scene while the player is in a building is a transition, as a door is:
-        // the mod decides where the player comes out, so the saved "inside" state must not pull them back.
+        // Mod scene loads: a mod loading a scene while the player is in a building is a transition, as a door is, so the saved "inside" state must not pull the player back.
 
         private const float MOD_LOAD_WINDOW_SECONDS = 180f;
         private static string s_ModLoadScene;

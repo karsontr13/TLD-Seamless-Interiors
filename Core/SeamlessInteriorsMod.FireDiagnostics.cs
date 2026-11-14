@@ -8,33 +8,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─────────────────────────────────────────────────────────────────────
-        // FIRE DIAGNOSTICS - temporary, verbose-only
-        //
-        // WHY THIS EXISTS: "the stove in the camp office is out after a save/load" has
-        // survived one fix already. The timing defect that fix addressed was real - the
-        // restore used to consume the fire blob three frames into a ten second region
-        // clone, so every building but the first got nothing - but the symptom outlived
-        // it, and the log proved why the fix could not have been the whole story:
-        //
-        //   [FIRE-RESTORE] 6.00 sn beklendi, 0 klon ates objesi FireManager'a kaydedildi
-        //
-        // Zero. The clone fires register themselves when the clone is activated, so the
-        // restore was already running with every fire present, against a full 17 KB blob,
-        // and the fire still came back out.
-        //
-        // That leaves three possibilities, and no amount of reading the code from the
-        // outside separates them:
-        //   1. the fire is not in the blob    -> the SAVE side drops it;
-        //   2. it is in the blob but Deserialize cannot match it to the clone's object;
-        //   3. it is restored correctly and something afterwards puts it out.
-        //
-        // So this dumps the fire state on both sides of the restore, and the blob itself
-        // to a file, which tells all three apart in a single run.
-        //
-        // All of it is behind s_DebugBounds (Verbose Logging / F7) and writes nothing the
-        // mod reads back. It is meant to be deleted once the cause is known.
-        // ─────────────────────────────────────────────────────────────────────
+        // Fire diagnostics (temporary, verbose only): dumps the fire state on both sides of the restore and the blob to a file; writes nothing the mod reads back.
 
         public static void DumpFireState(string phase)
         {
@@ -110,20 +84,11 @@ namespace SeamlessInteriors
             try { position = fire.transform.position; } catch { }
 
             return $"{id} '{name}' parent={parent} pos=({position.x:F2},{position.y:F2},{position.z:F2}) " +
-                   $"guid={guid} yaniyor={burning} kalanOmur={life}sn elapsed={elapsed} " +
+                   $"guid={guid} burning={burning} remainingLifeSeconds={life} elapsed={elapsed} " +
                    $"state={state} registered={registered} active={activeSelf}";
         }
 
-        // The blob itself, so the records can be read against the dump above: does a record
-        // for this stove exist at all, and if it does, what guid / position does it carry?
-        //
-        // ONE FILE PER SIDE, OVERWRITTEN.
-        //
-        // The name used to carry the time of day, which meant a new file on every single
-        // save and every single load - hundreds of them piling up in the data directory
-        // over a playthrough, all but the last two of no use to anybody. The question this
-        // answers ("what did the game write for the fire THIS time?") is only ever asked
-        // of the most recent one, so the previous answer is simply replaced.
+        // Writes the fire blob to one file per side, overwritten each time, so each record can be read against the dump.
         public static void DumpFireBlob(string blob, string tag)
         {
             if (!s_DebugBounds) return;
@@ -144,10 +109,7 @@ namespace SeamlessInteriors
 
         private const string FIRE_DUMP_PREFIX = "_ates_dokumu_";
 
-        // The timestamped dumps written by earlier versions, swept once at startup so the
-        // data directory cleans itself up instead of needing the player to do it by hand.
-        // Only the old shape is touched: "_ates_dokumu_<tag>_<HHmmss>.txt" ends in a digit,
-        // the two files written now ("..._kayit.txt", "..._yukleme.txt") never do.
+        // Sweeps the timestamped dumps of earlier versions once at startup; only the old file name shape is touched.
         public static void CleanUpOldFireDumps()
         {
             int removed = 0;

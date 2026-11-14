@@ -9,25 +9,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    // ─────────────────────────────────────────────────────────────────────
-    // PREPARE A SAVE FOR UNINSTALL
-    //
-    // The reverse of LegacyImport.cs. Every building the mod holds data for, in any region, is
-    // written into the game's save under the key the base game reads for that interior scene,
-    // as a SceneSaveGameFormat, so loading the save without the mod finds the player's things in
-    // the real interiors.
-    //
-    // Built from the mod's own files (the player's state), the building's facts
-    // (VanillaIndex.cs: the scene's ids and the clone's place) and the region's game save
-    // (fires), so the building's region does not have to be loaded.
-    //
-    // Only on the player's request (settings page). The mod never reads these keys again for a
-    // building it owns (its _legacy.json marker says so), so a save that goes on being played
-    // with the mod is not changed by them; it only holds an older copy.
-    //
-    // Clone-local space IS interior-scene space (see LegacyImport.cs), so positions are only
-    // copied, except where the mod's own records hold world positions.
-    // ─────────────────────────────────────────────────────────────────────
+    // Prepares a save for uninstall: writes every building's data into the game's save under the key the base game reads for that interior scene.
     public partial class SeamlessInteriorsMod
     {
         private static bool s_VanillaExportArmed;

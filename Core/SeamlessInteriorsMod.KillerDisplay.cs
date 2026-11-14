@@ -7,24 +7,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── DEVELOPER DISPLAY: THE SNOW KILLERS, DRAWN LIVE ───
-        //
-        // A snow killer is invisible, so whether one covers a room could only be argued about. With
-        // ShowSnowKillers on, every killer in the region is drawn as a see-through box colored by its state (below), from anywhere: those in the game's own list
-        // (WeatherParticleManager.m_AllParticleKillers) and the mod's room killers held out of it, every frame. Nothing is built by hand, and a
-        // killer added, moved or removed by anyone shows at once.
-        //
-        // Drawing the 72 slices of the hangar this way on 2026-09-22 is what showed them spread over
-        // about 135 x 135 m round an 86 x 89 m room.
-        //
-        // THE COLOR SAYS WHETHER IT IS IN FORCE:
-        //   green   the game is killing snow in it this frame (its own ShouldBeActive test, against
-        //           the camera position, is true)
-        //   yellow  in the game's list, but that test is false at the moment
-        //   red     a room killer the mod is holding OUT of the list, the player being outside
-        //
-        // Off by default. The boxes have no collider, cast no shadow, and are destroyed as soon as
-        // the setting is switched off.
+        // Developer display: every snow killer drawn as a see-through box coloured green (in force), yellow (in the game's list but inactive) or red (held out by the mod); off by default.
         private static readonly Color KILLER_COLOR_ACTIVE = new Color(0f, 1f, 0f, 0.25f);
         private static readonly Color KILLER_COLOR_IDLE = new Color(1f, 1f, 0f, 0.25f);
         private static readonly Color KILLER_COLOR_HELD_OUT = new Color(1f, 0f, 0f, 0.25f);
@@ -48,9 +31,7 @@ namespace SeamlessInteriors
                 Camera main = GameManager.GetMainCamera();
                 if (uniStorm == null || uniStorm.m_WeatherParticleManager == null || main == null) { HideKillerBoxesFrom(0); return; }
 
-                // Each checked: a region load unloads assets nothing in the scene uses, and on 2026-09-22 it
-                // destroyed the yellow and red materials while green survived, so boxes in those states
-                // drew Unity's magenta "missing material" color. They are now also kept from unloading.
+                // Each material is checked, because a region load can unload assets nothing in the scene uses; they are also kept from unloading.
                 if (s_KillerMaterialActive == null || s_KillerMaterialIdle == null || s_KillerMaterialHeldOut == null)
                 {
                     s_KillerMaterialActive = MakeKillerMaterial(KILLER_COLOR_ACTIVE);
@@ -67,9 +48,7 @@ namespace SeamlessInteriors
                     PlaceKillerBox(ref shown, particleKillerInstance.m_Bounds, particleKillerInstance.ShouldBeActive(cameraPosition) ? s_KillerMaterialActive : s_KillerMaterialIdle);
                 }
 
-                // The mod takes a room's killers OUT of the game's list while the player is outside
-                // it (ApplyParticleKillers, Visibility.cs). Draw those too, so every killer that
-                // exists shows from anywhere, not only the ones in force at this moment.
+                // The mod takes a room's killers out of the game's list while the player is outside; draw those too.
                 foreach (var instance in ActiveInteriors.Values)
                 {
                     if (instance == null || instance.CustomKillers == null || instance.CustomKillers.Count == 0) continue;

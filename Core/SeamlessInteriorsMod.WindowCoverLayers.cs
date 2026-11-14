@@ -8,8 +8,8 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // The frost and snow drawn on the glass of the room the player is in (owner's look, 2026-10-13,
-        // Tools/WindowFrostPrototype.md). Replaces the game's painted frost; the cover comes from WindowCover.cs.
+        // The frost and snow drawn on the glass of the room the player is in (prototype notes: Tools/WindowFrostPrototype.md).
+        // Replaces the game's painted frost; the cover comes from WindowCover.cs.
         public static bool WindowCoverLayers = true;
 
         // The player's setting. Off: no growth and no banks; only a cleaned pane is drawn by the layers.
@@ -20,12 +20,12 @@ namespace SeamlessInteriors
         private const float COVER_FROST_STEP = 1f / 256f;
         private const float COVER_SNOW_STEP = 1f / 256f;
 
-        // The snow bank outside each pane (owner's reference photo, 2026-10-13): metres and shape factors.
+        // The snow bank outside each pane: metres and shape factors.
         private const int BANK_COLUMNS = 48, BANK_ROWS = 8, BANK_ROUND_ROWS = 5;
         // How far at most the rounded outer face bulges past the top's edge.
         private const float BANK_ROUND_REACH = 0.016f;
         private const float BANK_DEPTH = 0.018f, BANK_SLUMP = 0.45f;
-        // Seen from the room, a 1.8 cm bank read as a thin cut-out: a 10 cm mound with a gentle top (owner's "C", 2026-10-20).
+        // Seen from the room, a 1.8 cm bank read as a thin cut-out: a 10 cm mound with a gentle top.
         private const float BANK_ROOM_VIEW_DEPTH = 0.075f, BANK_ROOM_VIEW_REACH = 0.025f, BANK_ROOM_VIEW_SLUMP = 0.12f;
         // Texture per metre, as the buildings' own snow is laid (0.09; at 2 the blots of the texture showed).
         private const float BANK_TEXTURE_COORDINATE_SCALE = 0.09f;
@@ -88,9 +88,7 @@ namespace SeamlessInteriors
         // The room the layers failed in; another room or save tries again.
         private static string s_CoverFailedIn;
 
-        // Plain managed math: Mathf and Color calls cross into the game per call and are far too slow per pixel.
-        // MethodImplOptions.AggressiveOptimization (512): this project builds against a framework that does not
-        // name it, while the game's .NET 6 runtime honours it.
+        // Plain managed math, since Mathf and Color calls cross into the game per call; AggressiveOptimization (512) is set by value.
         internal const MethodImplOptions CoverOptimised = (MethodImplOptions)512;
 
         private static float C01(float inputValue) { return inputValue < 0f ? 0f : (inputValue > 1f ? 1f : inputValue); }
@@ -127,9 +125,7 @@ namespace SeamlessInteriors
         private static bool CoverRectangle(InteriorWindowOpening opening, out Vector3 center, out float width, out float height)
         {
             center = opening.GlassCenter; width = 0f; height = 0f;
-            // A band's windows share one glass object: each is its own measured rectangle. Read from the glass,
-            // seven of the hangar's eight front doors had none and got no frost layer, and the one that held
-            // the glass switched it off for all eight (owner, 2026-10-23: "Inside is still messed up").
+            // A band's windows share one glass object, so each window uses its own measured rectangle.
             if (opening.FromBand && opening.GlassWidth > 0f && opening.GlassHeight > 0f)
             {
                 width = opening.GlassWidth; height = opening.GlassHeight;
@@ -218,9 +214,7 @@ namespace SeamlessInteriors
             int window = index < s_WindowPortalSpot.Count ? s_WindowPortalSpot[index] : -1;
             var layer = new WindowCoverLayer { Opening = index, Seed = window >= 0 ? window : 100 + index };
 
-            // Where the view of the outdoors stands in front of the bank's place (Community Hall's at 2.5 mm,
-            // 2026-10-13), the bank would stand behind the picture. It moves to the room side, behind the
-            // frost, turned to face the room (owner's choice "A").
+            // Where the outdoor view stands in front of the bank, the bank moves to the room side behind the frost and faces the room.
             Vector3 portal = opening.PortalCenter != Vector3.zero ? opening.PortalCenter : opening.GlassCenter + opening.Outward * opening.PortalOffsetLocal;
             bool roomSide = Vector3.Dot(portal - center, opening.Outward) < COVER_BANK_OUTSIDE_NEEDS;
             float frostIn = roomSide ? COVER_ROOM_SIDE_FROST_IN : 0.008f;
@@ -228,7 +222,7 @@ namespace SeamlessInteriors
                                 width, height, WINDOW_VIEW_OUT_FROST_QUEUE + 2)) return null;
 
             // Snow is a real bank outside the glass in the game's own window snow; drawn flat on the glass
-            // it looked like a cut-out from the side (owner, 2026-10-13).
+            // it looked like a cut-out from the side.
             layer.Center = center; layer.Right = opening.Right; layer.Up = opening.Up; layer.Outward = opening.Outward;
             layer.Panes = CoverPanes(opening, center, width, height);
             if (CleansLowerThirdOnly(s_WindowPortalInstanceId, window))
@@ -238,7 +232,7 @@ namespace SeamlessInteriors
                 float cutUp = Vector3.Dot(opening.GlassCenter - center, opening.Up) - glassHeight * 0.5f + glassHeight * CLEAN_REACH_FRACTION;
                 layer.CleanTop = Mathf.Clamp01(cutUp / height + 0.5f);
             }
-            // A shaped pane's frost stops at its glass (Coastal House E's gable window, owner 2026-10-19).
+            // A shaped pane's frost stops at its glass.
             Vector3 offset = center - opening.GlassCenter;
             layer.FrostMask = ShapedGlassFrostMask(opening, layer.FrostSize, Vector3.Dot(offset, opening.Right), Vector3.Dot(offset, opening.Up), width, height, false);
             if (roomSide)
@@ -269,7 +263,7 @@ namespace SeamlessInteriors
             return layer;
         }
 
-        // Looked up once: a search by name each window, and the first one in a session took 387 ms (2026-10-14).
+        // Looked up once: a search by name each window, and the first one in a session took 387 ms.
         private static Shader s_CoverFrostShader;
 
         internal static Shader CoverFrostShader()
@@ -356,7 +350,7 @@ namespace SeamlessInteriors
         }
 
         // Made once a session per size, seed and shape: the same room's windows came back with every entry and
-        // were worked out again, 0.7 to 1 s each in the background and 8 MB of arrays a window (2026-10-14).
+        // were worked out again, 0.7 to 1 s each in the background and 8 MB of arrays a window.
         private const int COVER_TABLES_KEEP = 48;
         private static readonly Dictionary<string, CoverTables> s_CoverTablesMade = new Dictionary<string, CoverTables>();
         private static readonly Queue<string> s_CoverTablesOrder = new Queue<string>();
@@ -451,7 +445,7 @@ namespace SeamlessInteriors
                 }
             }
 
-            // Every edge gets stems in proportion to its length (the owner found the bottom-heavy first try uneven).
+            // Every edge gets stems in proportion to its length.
             public void Grow()
             {
                 const float piConstant = 3.14159f;
@@ -528,10 +522,7 @@ namespace SeamlessInteriors
             return CoverTables.Encode(size, veinTime, vein, glow, hazeTime, grain, glassAlpha, glassRedValues, glassGreenValues, glassBlueValues);
         }
 
-        // The glass under the frost, painted like the game's own panes but see-through (owner and Lycanthor,
-        // 2026-10-17: the old shine band and wipe arcs did not fit). Navy blotches and strokes, mist left at
-        // the sides and corners, a few pale specks and chips; colours measured on STR_WindowGlassMixExtApha_A.
-        // Plain floats, not Color: this runs off the main thread, where Color's methods call into the game.
+        // The see-through glass painted under the frost: blotches, strokes, edge mist, specks and chips; plain floats because it runs off the main thread.
         private static readonly float[] s_GlassDark = { 0.19f, 0.24f, 0.28f }, s_GlassLight = { 0.34f, 0.43f, 0.50f };
         private static readonly float[] s_GlassSpeck = { 0.59f, 0.66f, 0.72f }, s_GlassMist = { 0.62f, 0.70f, 0.75f };
         private static readonly float[] s_GlassChip = { 0.49f, 0.57f, 0.63f };   // speck toward light, 0.4
@@ -604,7 +595,7 @@ namespace SeamlessInteriors
         private static void FillCoverFrost(WindowCoverLayer layer, float frost)
         {
             // Asked for here, made a few rows a frame by PumpCoverFills: a room window's 512 x 512 in one go was
-            // 23 ms (2026-10-14). The texture keeps the old frost until the new one is whole.
+            // 23 ms. The texture keeps the old frost until the new one is whole.
             if (layer == null || layer.Tables == null) return;
             if (layer.FillNext >= 0 ? layer.FillTarget == frost : layer.FrostShown == frost) return;
             // A fill under way is not restarted for a smaller step than shows: it would never finish.
@@ -653,9 +644,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // Optimised from the first call: .NET runs a method's first calls unoptimised, and a fill comes seldom
-        // enough to stay that way (16 ms first, 5 ms from the tenth on, 2026-10-14). The pixels go straight into
-        // the texture's own bytes, mips made here: SetPixels32 copied a whole array into the game each fill.
+        // Optimised from the first call; pixels are written straight into the texture bytes and the mips are built here.
         [MethodImpl(CoverOptimised)]
         private static void FillCoverRange(WindowCoverLayer layer, float frost, int from, int to)
         {
@@ -726,7 +715,7 @@ namespace SeamlessInteriors
                 var mesh = filter != null ? filter.sharedMesh : null;
                 if (mesh == null) continue;
                 // Managed copies, once: indexing the game's arrays and TransformPoint were a call per vertex.
-                // Unreadable glass is read from the GPU: skipped, it left the keeper cabin with no panes and no bank (2026-11-06).
+                // Unreadable glass is read from the GPU: skipped, it left the keeper cabin with no panes and no bank.
                 int[] triangles; Vector3[] vertices;
                 if (!TryReadMesh(mesh, out vertices, out triangles)) continue;
                 Vector3[] world = CoverToWorld(renderer.transform, vertices);
@@ -828,7 +817,7 @@ namespace SeamlessInteriors
             return world;
         }
         // UPRIGHT POSTS. The side faces of a frame that run most of the glass's height, inside its width, as
-        // places along `right` from `center`. A sheet of glass behind a post is two panes (Thompson's Store, 2026-10-13).
+        // places along `right` from `center`. A sheet of glass behind a post is two panes.
         [System.Runtime.CompilerServices.MethodImpl(CoverOptimised)]
         private static void CollectPostSides(Vector3[] world, int[] triangles, Vector3 center, Vector3 right, Vector3 up, Vector3 outward,
                                              float left, float rightEdge, float bottom, float top, List<float> sides)
@@ -866,7 +855,7 @@ namespace SeamlessInteriors
         }
 
         // A pane running on behind a post is two panes, meeting behind its middle: cut at its sides, the
-        // gap behind the post showed dark from the side (owner, 2026-10-13).
+        // gap behind the post showed dark from the side.
         private static void SplitPanesAtPosts(List<float[]> panes, List<Vector2> posts)
         {
             foreach (var post in posts)
@@ -927,7 +916,7 @@ namespace SeamlessInteriors
         }
 
         // The room frame's horizontal bar across the glass, as heights from center: the frame's flat
-        // top and underside faces that run most of the glass's width (Trapper's frame, 2026-10-13).
+        // top and underside faces that run most of the glass's width.
         [System.Runtime.CompilerServices.MethodImpl(CoverOptimised)]
         private static bool TryMeasureRoomBar(InteriorWindowOpening opening, Vector3 center, float width, float height, out float low, out float high)
         {
@@ -966,14 +955,7 @@ namespace SeamlessInteriors
 
         private static Material s_FrameSnowHiddenMaterial;
 
-        // Snow modelled into the frame itself (Trapper's Obj_WindowCabinSnowA, a second material on the frame):
-        // the bank stands in for it, and a slot of a renderer can only be hidden by a see-through material.
-        //
-        // Only snow assets, never a building surface. The game's wall, roof and concrete materials are GLB_ and
-        // about 80 of them carry "Snow" in the name (GLB_ConcreteRust_A01_FlatSnow, GLB_WoodWallBlue_B01_Snow_Blend):
-        // the surface itself, with snow on its top faces. Where a pane root is a whole building part, as the hangar's
-        // front is (STR_AF_Hangar_Interior_Main_Split_Prefab), hiding those made all eight front doors invisible
-        // from inside and took a slot each off the roof, stairs and wall (2.3.1 to 2.4.0, read live 2026-10-16).
+        // Frame snow materials are hidden only when they are snow assets, never building surfaces that merely have "Snow" in their name.
         private static bool IsBuildingSurfaceSnow(Material material)
         {
             return material.name.StartsWith("GLB_", System.StringComparison.OrdinalIgnoreCase);
@@ -1026,9 +1008,7 @@ namespace SeamlessInteriors
         // The game's own window snow (TRN_GroundSnowPaintyA on the frame's slab), lit like the rest of the scene.
         private static Material s_CoverBankMaterial;
 
-        // The look the owner picked (2026-10-13, Community Hall): the snow modelled on the buildings themselves,
-        // sills, chimneys and stairs alike, where the painted ground snow showed big blots. Kept as a copy of our
-        // own once seen, so a region without it still has it.
+        // The preferred bank snow look; kept as a copy once seen so a region without it still has it.
         private const string COVER_BANK_PREFERRED = "TRN_Snow_A07";
         private static Material s_CoverBankPreferred;
         private static float s_CoverBankSearchAt;
@@ -1126,7 +1106,7 @@ namespace SeamlessInteriors
                     float shape = (leftEdgeFalloff * sideLeft + rightEdgeFalloff * sideRight) * BANK_SIDE_RISE
                                 + (CoverFbm(scaledX * 1.4f + seed, snow * BANK_DRIFT, 3) - 0.5f) * 1.8f
                                 + (CoverFbm(scaledX * 9f + seed, 3.5f + snow * BANK_DRIFT * 2f, 2) - 0.5f) * 0.15f;
-                    // Even a full pane keeps small gaps along its top (owner, 2026-10-13).
+                    // Even a full pane keeps small gaps along its top.
                     float gap = layer.BankNoise[noiseBase + (rows + 1) * columns + innerIndex];
                     float level = snow * (fullTop + 0.03f - gap) + shape * roll;
                     float cap = fullTop - gap * snow;
@@ -1149,7 +1129,7 @@ namespace SeamlessInteriors
                     }
 
                 // The top slumps away from the glass, then rolls over in a rounded face down to the sill:
-                // the face seen from outside (owner, 2026-10-13).
+                // the face seen from outside.
                 int top = vertexCursor;
                 for (int innerIndex = 0; innerIndex <= rows; innerIndex++)
                     for (int deepIndex = 0; deepIndex <= columnCount; deepIndex++)
@@ -1204,9 +1184,7 @@ namespace SeamlessInteriors
 
         private static readonly float[] s_BankTops = new float[BANK_COLUMNS + 1];
 
-        // The parts of the bank's shape that do not change with the snow, once a window: the wobble of its top
-        // across each row and the gaps along a full pane's top. Worked out again on every rebuild, they made a
-        // wide window's bank 20 to 34 ms (2026-10-14).
+        // The bank's shape parts that do not change with the snow, computed once per window instead of on every rebuild.
         [System.Runtime.CompilerServices.MethodImpl(CoverOptimised)]
         private static void PrepareBankNoise(WindowCoverLayer layer)
         {
@@ -1232,9 +1210,7 @@ namespace SeamlessInteriors
             layer.BankNoise = noise;
         }
 
-        // Where the snow texture is read for a point of the bank. Laid straight on, it tiled twice a metre and
-        // a long window showed the same blots five times over (owner, Thompson's Store, 2026-10-13): each pane
-        // starts somewhere of its own.
+        // Where the snow texture is read for a bank point; each pane starts at its own offset so long windows do not repeat blots.
         private static Vector2 BankTextureCoordinate(float textureOffsetX, float textureOffsetY, float across, float up)
         {
             var textureCoordinate = default(Vector2);
@@ -1263,7 +1239,7 @@ namespace SeamlessInteriors
             Color fog = RenderSettings.fogColor;
             Color ambient = RenderSettings.ambientLight;
             float level = (ambient.r + ambient.g + ambient.b) / 3f;
-            // Under a skybox ambient the flat colour is not the light (Trapper's read 0.04 at 15:00, 2026-10-13):
+            // Under a skybox ambient the flat colour is not the light:
             // the day's level is taken from the fog then.
             if (RenderSettings.ambientMode == UnityEngine.Rendering.AmbientMode.Skybox)
                 level = Mathf.Max(level, (fog.r + fog.g + fog.b) / 3f * 0.8f);
@@ -1272,12 +1248,7 @@ namespace SeamlessInteriors
             return snowColor;
         }
 
-        // Inside, the frost and the bank take the outdoor ambient the window views are drawn with (owner,
-        // 2026-10-13). Read off the views themselves first, it jumped with what each view happened to show:
-        // 0.17 to 0.7 within a tenth of a second at Community Hall, the frost flickering with every step.
-        // The bank as bright as the frost: three times over-lit it white with blue blots, unlike the same bank seen
-        // from outside (owner, Community Hall at night, 2026-10-19).
-        // The thick mound's room-facing side read dark grey at 1x; 2.2x with a little more blue (owner's "C", 2026-10-20).
+        // Indoors the frost and bank use the outdoor ambient the window views are drawn with, scaled per layer.
         private const float COVER_OUTDOOR_FROST = 0.85f, COVER_OUTDOOR_BANK = 2.2f, COVER_OUTDOOR_BANK_BLUE = 2.4f;
         private const float COVER_BANK_TINT_MAXIMUM = 1.2f, COVER_BANK_TINT_MAXIMUM_BLUE = 1.3f;
         // The last light, for layers made between two reads.
@@ -1334,7 +1305,7 @@ namespace SeamlessInteriors
             {
                 string id = WindowCoverLayers ? s_WindowPortalInstanceId : null;
                 // The raised sash made for the view from outside holds the glass cut in half until it is
-                // taken down; measured then, the lower pane got no frost (owner, 2026-10-18).
+                // taken down; measured then, the lower pane got no frost.
                 if (id != null && id != s_CoverLayersInstance && HasOutsideSashes(id)) return;
                 if (id != s_CoverLayersInstance || (id != null && s_CoverLayers.Count != s_WindowPortalOpenings.Count))
                 {
@@ -1377,7 +1348,7 @@ namespace SeamlessInteriors
                 s_CoverDirty = false;
                 s_CoverNextTick = real + 1f;
 
-                // Taken as read, not eased in: the slow follow made the frost brighten over half a minute (owner, 2026-10-18).
+                // Taken as read, not eased in: the slow follow made the frost brighten over half a minute.
                 Color light, bankTint;
                 CoverRoomLight(out light, out bankTint);
                 s_CoverLight = light; s_CoverBankLight = bankTint;
@@ -1408,9 +1379,7 @@ namespace SeamlessInteriors
             float frost, snow;
             GetRoomPaneCover(index, out frost, out snow);
             var layer = s_CoverLayers[index];
-            // Build-up off: an uncleaned pane is the game's frost as before the layers; a cleaned one falls through.
-            // A window cleaned only part way up always falls through: the hangar's eight doors share one room
-            // glass object, which cannot be shown for one door and hidden for the next.
+            // With build-up off an uncleaned pane shows the game's frost; a partly cleaned window always falls through.
             bool partClean = layer != null && layer.CleanTop < 1f && layer.Shown;
             if (!WindowCoverBuildUp && !partClean && (frost > 0f || layer == null || !layer.Shown))
             {
@@ -1503,7 +1472,7 @@ namespace SeamlessInteriors
             if (unity != null) Object.Destroy(unity);
         }
 
-        // Once a session, while a region loads: the first frost a session makes took 387 ms (2026-10-14), so a
+        // Once a session, while a region loads: the first frost a session makes took 387 ms, so a
         // layer of each size is made and handed back to the pool behind the loading screen.
         private static bool s_CoverPrewarmed;
 

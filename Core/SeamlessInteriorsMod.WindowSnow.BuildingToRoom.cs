@@ -6,42 +6,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── OUTDOOR SNOW THAT TOUCHES A WINDOW, SEEN FROM INSIDE ───
-        //
-        // The building-to-room half of the window snow; WindowSnow.RoomToBuilding.cs is the other
-        // direction (a room's frame snow carried out onto the building, for the views in).
-        //
-        // A view out starts at the glass. Any outdoor surface that crosses the glass (a ground drift
-        // piled against the wall, the building's own snow on a sill) is then seen from INSIDE the
-        // solid: its back faces are culled and it shows as floating shards (owner, 2026-09-28, the
-        // Quonset gas station: "the inside-out ledge snow ... doesn't have a back face", then "It's the
-        // ground! This window has a giant ground snow drift against it"). Two pieces, both prototyped
-        // in the console with the owner's eye (evidence LOG-2026-09-28 0928-26):
-        //
-        //   THE FILL, in the building, seen by the window cameras: a flat piece of snow on the glass,
-        //   facing the room, in the exact outline of where outdoor snow meets the glass. A point of the
-        //   glass is in snow when it is below the terrain, or when the first snow surface straight out
-        //   from it is a BACK face, which is the renderer's own rule for "looking out from inside".
-        //   Traced on a grid, outline refined by bisection, one mesh with shared vertices (no seams),
-        //   the building's snow material at its measured texel scale. 0.5 mm outside the glass: at
-        //   0.1 mm it flickered in vertical bars (float precision some 800 m from the world origin);
-        //   2 cm of padding upward only, so the top overlaps where the snow meets the glass (sideways
-        //   padding carried the middle's height to the ends and flattened the contour); 15 cm past
-        //   the frame so no crack shows. Owner: "Good enough for now."
-        //
-        //   THE DRIFT'S BACK SIDE, in the room, seen by the player: the building's snow within 35 cm
-        //   outside the glass, mirrored through it (the Camp Office's lifted snow, backwards) and
-        //   squashed to 3.5% of its depth and set just outside the room's glass (DriftDistanceOutside), so it reads as the back of the drift pressed on the window.
-        //   Owner: "It needs to be flattened so it's just the backside of the exterior drift"; 0.04
-        //   from his slider (0.05 z-fought), then 0.035 with the clamp when it clipped the pane.
-        //
-        // Built once per room, one window per frame from a queue, and removed with the views.
-        // Windows with nothing against the glass cost one quick check.
-        //
-        // ONLY FOR A BUILDING WHOSE ROW ASKS FOR IT (BuildingWindowOverride.GlassSnow), since 2026-10-02:
-        // the Quonset gas station, the one building found with the ground piled against a window. Owner:
-        // "it should only be working at the Quonset garage", the rest kept for another building like it.
-        // This switch stays the master: off, no building gets it.
+        // Outdoor snow that touches a window, seen from inside: a fill piece in the building (seen by window cameras) and the drift's flattened back side in the room, built once per room, one window per frame.
         public static bool GlassSnow = true;
 
         private const float GLASS_SNOW_GAP = 0.0005f;
@@ -50,12 +15,7 @@ namespace SeamlessInteriors
         private const float GLASS_SNOW_REACH = 1.5f;
         private const float GLASS_SNOW_DRIFT_DEPTH = 0.35f;
         private const float GLASS_SNOW_DRIFT_SQUASH = 0.035f;
-        // Where a drift seen from inside sits: OUTSIDE the room's glass, where snow on a window really is,
-        // from half a millimetre out to 2.5 mm out, and never nearer than half a millimetre to the plane the
-        // view starts on. Measured 2026-09-28: the Quonset's view starts 2.5 mm outside its glass, the Camp
-        // Office's 9.3 cm. The first placement, on the view's start plane, stood the Camp Office's drifts
-        // "outside the frame"; the second, on the glass from 0.5 mm out to 2 mm in (the owner's value at
-        // the Camp Office), put the Quonset's "inside past the glass". Outside the glass fits both.
+        // Where a drift seen from inside sits: outside the room's glass from half a millimetre to 2.5 mm, never nearer than half a millimetre to the view's start plane.
         private const float GLASS_SNOW_DRIFT_NEAREST = 0.0005f, GLASS_SNOW_DRIFT_FURTHEST = 0.0025f, GLASS_SNOW_DRIFT_BEFORE_VIEW = 0.0005f;
         private const float GLASS_SNOW_TEXTURE_COORDINATE_PER_METRE_FALLBACK = 0.264f;
         private const int GLASS_SNOW_GRID_X = 64, GLASS_SNOW_GRID_Y = 32, GLASS_SNOW_BUCKETS_X = 16, GLASS_SNOW_BUCKETS_Y = 8;
@@ -86,17 +46,12 @@ namespace SeamlessInteriors
 
             s_GlassSnowSources = new List<GlassSnowSource>();
             Bounds area = new Bounds(ShellPosition(instance), Vector3.zero);
-            // Mesh renderers only. The Community Hall's shell carries eight particle effects (smoke, snow
-            // sheets) whose bounds stand at the world origin while idle, which stretched this box to
-            // 2.4 x 2.3 km, half of Pleasant Valley: 712 snow meshes read in one frame, a 738 ms freeze on
-            // every entry (2026-10-02). Its meshes alone give 22 x 21 m.
+            // Mesh renderers only: particle effects have bounds at the world origin while idle, which would stretch this box over half the region.
             foreach (var meshRenderer in instance.ExteriorShell.GetComponentsInChildren<MeshRenderer>(true)) area.Encapsulate(meshRenderer.bounds);
             area.Expand(8f);
             Transform room = instance.MasterInterior != null ? instance.MasterInterior.transform : null;
 
-            // Switched off or inactive counts too: at setup the mod may still be holding parts of the
-            // building off (the Quonset's own snow was missed that way on the first run, 2026-09-28),
-            // and what matters here is where the snow is, not whether it is drawn this frame.
+            // Switched-off or inactive renderers count too: what matters is where the snow is, not whether it is drawn this frame.
             foreach (var meshRenderer in Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
                 if (meshRenderer == null || !area.Intersects(meshRenderer.bounds)) continue;
@@ -205,10 +160,7 @@ namespace SeamlessInteriors
                 s_GlassSnowFills++;
             }
 
-            // Anchored to the room's GLASS, not to the plane the view starts on: at the Camp Office that
-            // plane is 9.3 cm outside the glass and a drift placed on it stood out in the frame. Clamped
-            // to 2 mm in, so it never reaches the pane's far side and its room-facing side is a true plane
-            // (owner, 2026-09-28: "a slight bit of z-clip with the window pane").
+            // Anchored to the room's glass rather than the view's start plane, and clamped to 2 mm in so it never reaches the pane's far side.
             float portalToGlass = Vector3.Dot(opening.PortalCenter - opening.GlassCenter, outward);
             Mesh driftMesh; Material driftMaterial;
             if (BuildGlassSnowDrift(glassCorner, acrossAxis, upAxis, outward, glassWidth, glassHeight, -toBuilding - outward * portalToGlass, portalToGlass, out driftMesh, out driftMaterial))
@@ -221,9 +173,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // Which snow the drift's back side takes: on this window's sill, within reach outside the glass.
-        // The fill skips exactly these, so the two never draw the same snow twice (owner, 2026-09-28:
-        // "both the ground snow detection and the window drift detection are competing").
+        // Which snow the drift's back side takes: on this window's sill within reach outside the glass; the fill skips exactly these so the two never draw the same snow.
         private static bool IsGlassSnowDriftTriangle(Vector3 firstPoint, Vector3 secondPoint, Vector3 thirdPoint, Vector3 glassCorner, Vector3 acrossAxis, Vector3 upAxis, Vector3 outward, float glassWidth, float glassHeight)
         {
             Vector3 centre = (firstPoint + secondPoint + thirdPoint) / 3f;
@@ -266,14 +216,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // Where a point of a drift is shown, as a distance OUTSIDE the room's glass: its own depth (outside
-        // the glass for the building's snow, inside for the room's own) squashed, starting half a millimetre
-        // out, and clamped before the furthest plane and before the plane the view starts on.
-        // A window with no glass has one made up from its frame or painted sheet, and some start their view
-        // right on it (owner, 2026-09-28: "I thought some buildings don't have actual glass?"). So the band
-        // hugs the glass where there is room before the view, and otherwise sits just on the room's side of
-        // the view: the Quonset (view 2.5 mm out) 0 to 2 mm out, the Camp Office (9.3 cm) 0.5 to 2.5 mm
-        // out, a window whose view starts at its glass 2.5 to 0.5 mm in.
+        // Where a drift point is shown, as a distance outside the room's glass: its depth squashed, starting half a millimetre out and clamped before the furthest plane and the view's start plane.
         private static float DriftDistanceOutside(float depth, float viewStartsOutside)
         {
             float furthest = Mathf.Min(GLASS_SNOW_DRIFT_FURTHEST, viewStartsOutside - GLASS_SNOW_DRIFT_BEFORE_VIEW);
@@ -281,12 +224,7 @@ namespace SeamlessInteriors
             return Mathf.Clamp(nearest + Mathf.Max(depth, 0f) * GLASS_SNOW_DRIFT_SQUASH, nearest, furthest);
         }
 
-        // ─── AND THE ROOM'S OWN WINDOW DRIFTS, PRESSED FLAT THE SAME WAY ───
-        //
-        // Some rooms model a drift on the inside sill (the Camp Office's OBJ_LakeCabinWindowSnowA to C,
-        // 6 cm deep). Owner, 2026-09-28: "Can the window drifts here get the same treatment so they're
-        // flat against the glass?" Each gets a flattened copy of its mesh while the views out are up,
-        // and its own mesh back when they come down.
+        // The room's own window drifts are pressed flat the same way: each gets a flattened mesh copy while the views out are up, and its own mesh back when they come down.
         private static readonly List<MeshFilter> s_FlattenedRoomDrifts = new List<MeshFilter>();
         private static readonly List<Mesh> s_FlattenedRoomDriftMeshes = new List<Mesh>();
 

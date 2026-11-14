@@ -5,9 +5,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── SINGLE-PANE CASEMENTS ───
-        // Owner, 2026-10-19 (Coastal House E): a square window of one pane opens as one casement, hinged on its left
-        // jamb, on the window's own hold. It stands in the frame's reveal; the frame is the room's mesh around it.
+        // Single-pane casements: a square one-pane window opens as one casement hinged on its left jamb, standing in the frame's reveal.
 
         private static readonly string[] SINGLE_CASEMENT_MODELS = { "STR_GlassPaneSquare_Single" };
         private const float SINGLE_CASEMENT_BAR = 0.04f;
@@ -41,9 +39,7 @@ namespace SeamlessInteriors
             return new List<WindowSash> { sash };
         }
 
-        // ─── RADAR STATION ───
-        // Owner, 2026-10-19: the tall narrow windows' upper pane swings in from its left jamb; the small one under the
-        // transom stays. The room's glass and frames are not readable: copies are read back from the GPU.
+        // Radar station: the tall narrow windows' upper pane swings in from its left jamb; glass and frames are read back from the GPU.
 
         private static readonly string[] RADAR_GLASS_MODELS = { "STR_RadarStation_InteriorWindowGlass" };
         private const string RADAR_FRAMES = "STR_RadarStation_InteriorMetalFrames";

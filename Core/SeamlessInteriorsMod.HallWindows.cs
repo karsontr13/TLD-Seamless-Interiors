@@ -6,9 +6,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── COMMUNITY HALL WINDOWS ───
-        // Owner, 2026-10-19: the lower three panes tilt in as hoppers, the upper middle one swings in as
-        // a casement, each on its own hold. First the frame is squared: its mullions lean 4 cm, its transom slopes 3 cm.
+        // Community Hall windows: the lower three panes tilt in as hoppers and the upper middle one swings in as a casement, after the frame is squared.
 
         private const string HALL_FRAMES = "STR_CommunityHallA_Interior_WinDoors_Prefab";
         private static readonly string[] HALL_GLASS_MODELS = { "STR_CommunityHallA_GlassWin" };
@@ -101,8 +99,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // The building's own window frames, seen from outside, squared like the room's (owner, 2026-10-19: from
-        // outside they still leaned). On copies, so the scene's meshes stay the game's.
+        // The building's own window frames, seen from outside, are squared like the room's, on copies so the scene's meshes stay the game's.
         private const string HALL_SHELL_WINDOWS = "STR_CommunityHallWindowsA_LOD";
 
         private static void SquareHallShell(SeamlessInteriorInstance instance, List<ShellAperture> apertures, List<int> roomWindows, List<InteriorWindowOpening> roomOpenings)
@@ -147,7 +144,7 @@ namespace SeamlessInteriors
                     {
                         int[] triangles = meshFilter.sharedMesh.GetTriangles(0);
                         // The glass sheet: its upper panes meet on the middle, so the frost painted from it outside
-                        // runs across where the mullion stood (owner, 2026-10-19: a bare strip showed there).
+                        // runs across where the mullion stood.
                         var glass = new HashSet<int>();
                         if (meshFilter.sharedMesh.subMeshCount > 1) foreach (int index in meshFilter.sharedMesh.GetTriangles(1)) glass.Add(index);
                         bool isLodZero = meshFilter.name.EndsWith("LOD0");
@@ -271,9 +268,7 @@ namespace SeamlessInteriors
             return moved;
         }
 
-        // ─── THE NARROW WINDOWS ───
-        // Two columns under a transom. Owner, 2026-10-19: the upper pair open as French casements, with nothing left
-        // standing between them: the mullion ends at the transom and the casements' meeting stiles stand in for it.
+        // The narrow windows: two columns under a transom; the upper pair open as French casements and the mullion ends at the transom.
         private const float NARROW_MULLION_REACH = 0.25f, NARROW_MULLION_ZONE = 0.11f, NARROW_TRANSOM_LOW = -0.33f, NARROW_TRANSOM_HIGH = -0.11f;
         // The glass's inner edges from the middle: under the mullion below, under the meeting stiles above.
         private const float NARROW_LOWER_GLASS_IN = 0.045f, NARROW_UPPER_GLASS_IN = 0.033f;
@@ -461,8 +456,7 @@ namespace SeamlessInteriors
                 return Vector2.Lerp(textureCoordinates[otherHallPoint.Index], textureCoordinates[hallPoint.Index], share);
             };
 
-            // The part above the transom, kept as a piece of its own: shown while the casements are shut (owner,
-            // 2026-10-19: from outside the frame needs its mullion).
+            // The part above the transom, kept as a piece of its own and shown while the casements are shut, since from outside the frame needs its mullion.
             if (pieces != null && tallTris.Count > 0 && uvs[pts[tallTris[0]].Set] != null)
             {
                 var piece = new MullionPiece { Vertex = pts[tallTris[0]].Index };
@@ -633,7 +627,7 @@ namespace SeamlessInteriors
                 {
                     var existingRectangle = rectangles[innerIndex];
                     // Two halves of one pane share most of their box.
-                    // 10 cm: window 6's glass is skewed and its halves differ by 6 (owner, 2026-10-19).
+                    // 10 cm: window 6's glass is skewed and its halves differ by 6.
                     if (Mathf.Abs(existingRectangle.x - box.x) < 0.1f && Mathf.Abs(existingRectangle.y - box.y) < 0.1f && Mathf.Abs(existingRectangle.z - box.z) < 0.1f && Mathf.Abs(existingRectangle.w - box.w) < 0.1f)
                     { rectangles[innerIndex] = new Vector4(Mathf.Min(existingRectangle.x, box.x), Mathf.Max(existingRectangle.y, box.y), Mathf.Min(existingRectangle.z, box.z), Mathf.Max(existingRectangle.w, box.w)); merged = true; break; }
                 }
@@ -744,7 +738,7 @@ namespace SeamlessInteriors
             sash.GameObject.transform.SetParent(paneRoot, false);
             sash.SashMesh = BuildSegmentedSashMesh(paneRoot, origin, rightDirection, upDirection, outwardDirection, bays, minimumUp, maximumUp, backOutward, frontOutward, bar);
             // Textured from the left mullion's face, its middle half: the transom's strip is narrow and edged with
-            // painted lines, which streaked the bars (owner, 2026-10-19).
+            // painted lines, which streaked the bars.
             LayBarFacesOnFrame(sash.SashMesh, paneRoot, frameMeshFilter, origin, rightDirection, upDirection, outwardDirection, mullionLeft + 0.02f, mullionBottom + 0.06f, bar != SASH_BAR ? barSpan : 0f);
             sash.GameObject.AddComponent<MeshFilter>().sharedMesh = sash.SashMesh;
             var frameRenderer = frameMeshFilter.GetComponent<MeshRenderer>();
@@ -752,8 +746,7 @@ namespace SeamlessInteriors
             sashRenderer.sharedMaterial = frameRenderer.sharedMaterial;
             sashRenderer.lightProbeUsage = frameRenderer.lightProbeUsage;
 
-            // A strip on the hinge jamb, where the turned sash leaves it: a sliver of the view showed there (owner,
-            // 2026-10-19). Shut, it lies inside the sash.
+            // A strip on the hinge jamb, where the turned sash leaves it, so no sliver of the view shows there; shut, it lies inside the sash.
             {
                 var barVertices = new List<Vector3>(); var barTextureCoordinates = new List<Vector2>(); var stris = new List<int>();
                 float edge = side ? (hingeRight ? bays[bays.Length - 1] : bays[0]) : minimumUp;
@@ -806,14 +799,14 @@ namespace SeamlessInteriors
         }
 
         // Each face of each bar laid on the frame's face from (a0, b0), along it and across it by the face's own
-        // size: wrapping the texture across a narrow strip tore it inside faces (owner, 2026-10-19).
+        // size: wrapping the texture across a narrow strip tore it inside faces.
         private static void LayBarFacesOnFrame(Mesh sashMesh, Transform paneRoot, MeshFilter frameMeshFilter, Vector3 origin, Vector3 firstAxis, Vector3 secondAxis, Vector3 outwardDirection, float firstAxisStart, float secondAxisStart, float span = 0f)
         {
             var frame = new FrameFaces(frameMeshFilter, origin, firstAxis, secondAxis, outwardDirection);
             int triangle;
             Vector2 baseTextureCoordinate = Vector2.zero, perSecondAxis = Vector2.zero, perFirstAxis = Vector2.zero;
             // Taken from one face: where the sample's step across reached the next face, the texture jumped and
-            // streaked the bars (radar station, owner 2026-10-19). The point moves along until it holds.
+            // streaked the bars. The point moves along until it holds.
             foreach (float shift in new[] { 0f, -0.02f, 0.02f, -0.04f, 0.04f, -0.06f, 0.06f })
             {
                 int centerTriangle, alongTriangle, acrossTriangle;
@@ -829,7 +822,7 @@ namespace SeamlessInteriors
             for (int index = 0; index < local.Length; index++) world[index] = paneRoot.TransformPoint(local[index]) - origin;
             var textureCoordinates = new Vector2[local.Length];
             // Continuous: each piece starts where the one before it ended, wrapped within the mullion's clear lower part, and
-            // whole: a wrap inside a piece stretched it (garage, owner 2026-10-19).
+            // whole: a wrap inside a piece stretched it.
             float lowestFirst = float.MaxValue, lowestSecond = float.MaxValue;
             for (int index = 0; index < world.Length; index++) { lowestFirst = Mathf.Min(lowestFirst, Vector3.Dot(world[index], firstAxis)); lowestSecond = Mathf.Min(lowestSecond, Vector3.Dot(world[index], secondAxis)); }
             // 24 points a box, 4 a face; a box runs along whichever of A and B it is longer in.
@@ -1103,9 +1096,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // ─── SEEN FROM OUTSIDE ───
-        // Owner, 2026-10-19: opened, neither hopper nor casement showed from outside. The borrowed room gets both,
-        // turned as their states say, and the building's cover loses the cells of the open panes.
+        // Seen from outside: the borrowed room gets both the hopper and the casement turned as their states say, and the building's cover loses the cells of open panes.
 
         private static bool KeepOutsideHallSashes(string instanceId, int roomWindow, InteriorWindowOpening opening)
         {
@@ -1140,7 +1131,7 @@ namespace SeamlessInteriors
         }
 
         // An open sash carries its panes' part of the cover cut from the building, so it reads as glass from outside
-        // (owner, 2026-10-19: only its frame showed).
+        //.
         private static void KeepHallSashCovers(string instanceId, int roomWindow, WindowCoverLayer layer, InteriorWindowOpening opening)
         {
             OutsideSash kept = null;
@@ -1251,7 +1242,7 @@ namespace SeamlessInteriors
                 var row = new Vector4(float.MaxValue, float.MinValue, float.MaxValue, float.MinValue);
                 foreach (var pane in layer.Panes)
                     if (!(pane.Length > 4 ? pane[4] > 0.5f : pane[3] < 0f)) row = new Vector4(Mathf.Min(row.x, pane[0]), Mathf.Max(row.y, pane[1]), Mathf.Min(row.z, pane[2]), Mathf.Max(row.w, pane[3]));
-                // Out to the cover's sides and top: the panes stop short of them and left a frosted rim (owner, 2026-10-19).
+                // Out to the cover's sides and top: the panes stop short of them and left a frosted rim.
                 if (row.x < row.y) open.Add(new Vector4(float.MinValue, float.MaxValue, row.z, float.MaxValue));
             }
             else if ((mask & 2) != 0 && upperMiddle != null) open.Add(new Vector4(upperMiddle[0], upperMiddle[1], upperMiddle[2], upperMiddle[3]));

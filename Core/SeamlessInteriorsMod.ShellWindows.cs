@@ -6,32 +6,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── WHERE A SHELL'S WINDOWS ARE: MEASURED, WITH THE AUTHOR'S TABLE AS THE OVERRIDE ───
-        //
-        // s_ShellWindows (ExteriorFireEffects.cs) was measured offline by the author, from the asset
-        // bundles, for four shells, on the understanding that shell meshes cannot be read at runtime.
-        // They can, at least in LakeRegion: all fifteen buildings' glass submeshes read on 2026-09-18.
-        // So a shell with no entry there is measured here, once, the first time it is needed, by the
-        // method that table's own header describes: the glass submesh's triangles, outside faces
-        // only, clustered into panes, in the shell root's space.
-        //
-        // THE CONTROL: run against the Camp Office, this reproduced the author's eight rows digit for
-        // digit and in the same order. Pane counts were then compared with the room's windows, found
-        // independently: they agreed on nine of the thirteen LakeRegion buildings outside the table,
-        // and where they did not, the game's own art differs (Lake Cabin D: shell 3, room 4; trailers
-        // B and E: shell 6, room 4).
-        //
-        // THE OWNER'S REASON, 2026-09-18: "It would sure be nice if we could do this automatically. It
-        // would allow for automatic windows for new buildings that are added without having to author
-        // all of this information." The morning of the same day the decision had gone the other way,
-        // to a hand-authored table, because measuring at runtime fails SILENTLY on a building it was
-        // not tuned on. That objection is answered, not dropped: every measurement is logged once per
-        // shell as a self-check, and a shell that cannot be measured gets NO windows and a warning,
-        // never guessed ones.
-        //
-        // THE TABLE STILL WINS where it has an entry. One is known to need it: on
-        // STRSPAWN_CabinAExterior_Prefab this splits the glass into eleven panes where the author,
-        // and the room, have seven.
+        // Where a shell's windows are: measured once from the shell's glass submesh (outside faces clustered into panes), with the author's s_ShellWindows table winning where it has an entry; every measurement is logged and an unmeasurable shell gets no windows and a warning.
         private static readonly Dictionary<string, WindowSpot[]> s_MeasuredShellWindows = new Dictionary<string, WindowSpot[]>();
 
         // Panes nearer together than this, in one plane, are one window: glazing bars split a
@@ -84,9 +59,7 @@ namespace SeamlessInteriors
             return spots != null && spots.Length > 0;
         }
 
-        // The row's ExtraShellGlassObjects, one window each, after the mesh's own windows so those keep
-        // their numbers. The by-object measure caches its own result under the shell's name; the caller
-        // overwrites that with the whole list straight after.
+        // The row's ExtraShellGlassObjects, one window each, after the mesh's own windows so those keep their numbers.
         private static WindowSpot[] AddExtraShellGlass(SeamlessInteriorInstance instance, string shellName, WindowSpot[] spots)
         {
             BuildingWindowOverride byHand;
@@ -112,17 +85,7 @@ namespace SeamlessInteriors
             public List<Vector2> Corners = new List<Vector2>();   // the glass's corners across and up, for its outline
         }
 
-        // ─── WINDOWS THAT ARE NOT RECTANGLES ───
-        //
-        // A view is drawn on a rectangle, so a triangular or other odd-shaped building window got a
-        // rectangle over its slanted edges (the Radio Control Hut's end-wall triangles, 2026-10-01,
-        // owner: "number four and five are also incorrectly rectangular"). A window whose OUTLINE (the
-        // convex hull round all its glass corners) covers less than this share of its rectangle keeps
-        // that outline, and its view and dark backing are cut to it (ShapedViews.cs); with no room
-        // window to show it is left alone, its own pane as the game made it. The outline, not the
-        // glass's area, so the bars between the panes of a many-pane window cannot make a rectangular
-        // window look odd. A triangle covers half. Checked in the console: rectangle 100%, triangle
-        // 50%, four panes with bars 100%.
+        // Windows that are not rectangles: one whose outline covers less than this share of its rectangle keeps the outline, and its view and dark backing are cut to it (ShapedViews.cs).
         private const float SHELL_WINDOW_RECTANGLE_SHARE = 0.8f;
         private static readonly Dictionary<string, HashSet<int>> s_NotRectangularShellWindows = new Dictionary<string, HashSet<int>>();
 
@@ -232,13 +195,7 @@ namespace SeamlessInteriors
                 normal.Normalize();
                 if (Mathf.Abs(normal.y) > 0.3f) continue;        // a skylight is not a window to look into
 
-                // Which way the pane faces. A window in a square wall is snapped to the shell's own axis,
-                // so leaning glass (Safe House A's leans a degree) and float noise move nothing. A pane
-                // in a SLANTED wall keeps its own facing: the Pleasant Valley farmhouse's bay has two
-                // side panes 39 degrees off their wall, and snapped to the wall they came out 0.54 m
-                // wide instead of 0.70, each split in two because a slanted pane's corners do not share
-                // a depth along the wall's axis, with the view drawn on a plane the glass is not on
-                // (owner, 2026-09-19: "Oh boy. The farmhouse has angled windows.").
+                // Which way the pane faces: in a square wall it is snapped to the shell's own axis; in a slanted wall it keeps its own facing.
                 Vector3 axis = Mathf.Abs(normal.x) > Mathf.Abs(normal.z) ? new Vector3(Mathf.Sign(normal.x), 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign(normal.z));
                 Vector3 level = new Vector3(normal.x, 0f, normal.z).normalized;
                 if (Vector3.Dot(level, axis) < SHELL_WINDOW_SQUARE_TO_WALL_COSINE) axis = level;
@@ -336,20 +293,7 @@ namespace SeamlessInteriors
             return result;
         }
 
-        // ─── A BUILDING WHOSE GLASS IS SPREAD OVER MANY OBJECTS ───
-        //
-        // The measure above reads ONE mesh, the one with the most glass, which is the whole building
-        // at all nineteen buildings looked at before the Airfield hangar. The hangar's glass is on 76
-        // renderers. Here the table names the objects whose glass is a window, and each such object is
-        // one window: all of its outward glass in one rectangle, whatever bars divide it (a hangar
-        // door panel holds three panes stacked, and the owner, 2026-09-20: "I think we can probably
-        // just make each one a single camera portal"). Of an object's levels of detail the one with
-        // the most glass triangles is read.
-        //
-        // Two things differ from the one-mesh measure, both because the glass no longer surrounds the
-        // building: the middle that tells an outside face from an inner one is the middle of the whole
-        // SHELL, not of the glass (the hangar's listed glass is all at one end, and its own middle
-        // stands in that end wall); and nothing is joined across objects.
+        // A building whose glass is spread over many objects: the table names the objects, each one window with all its outward glass in one rectangle; the middle that tells outside from inside faces is the whole shell's.
         private static WindowSpot[] MeasureShellWindowsByObject(SeamlessInteriorInstance instance, string shellName, string[] objectNames)
         {
             Transform shellTransform = instance.ExteriorShell.transform;
@@ -368,9 +312,7 @@ namespace SeamlessInteriors
                 var filter = renderer != null ? renderer.GetComponent<MeshFilter>() : null;
                 if (filter == null || filter.sharedMesh == null) continue;
 
-                // Of a believable size only: one oversize piece (a ground plane) drags the middle far
-                // to one side, and then both side walls of a building read as facing one way
-                // (2026-09-21, the hangar).
+                // Only pieces of a believable size count, since one oversize piece drags the middle to one side.
                 Bounds rendererBounds = renderer.bounds;
                 if (rendererBounds.size.x > BAND_ROOM_PIECE_LARGEST || rendererBounds.size.y > BAND_ROOM_PIECE_LARGEST || rendererBounds.size.z > BAND_ROOM_PIECE_LARGEST) { }
                 else if (!any) { whole = rendererBounds; any = true; } else whole.Encapsulate(rendererBounds);
@@ -439,9 +381,7 @@ namespace SeamlessInteriors
                 }
             }
 
-            // Cached BEFORE the self-check: a room whose windows are carried from the building's asks
-            // for these spots from inside FindInteriorWindowOpenings, and without the cache that is
-            // this measure calling itself for ever.
+            // Cached before the self-check, since a room whose windows are carried from the building asks for these spots and would otherwise call this measure recursively.
             s_MeasuredShellWindows[shellName] = spots.ToArray();
             int roomWindows = -1;
             try { roomWindows = FindInteriorWindowOpenings(instance).Count; } catch { }

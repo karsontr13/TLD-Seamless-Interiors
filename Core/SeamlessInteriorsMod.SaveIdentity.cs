@@ -7,68 +7,9 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─────────────────────────────────────────────────────────────────────
-        // WHICH PLAYTHROUGH DOES THIS DATA BELONG TO?
-        //
-        // THE PROBLEM
-        // Every file the mod writes is named after SaveGameSystem.m_CurrentSaveName -
-        // "sandbox29_CampOffice_containers.json" and so on. That name is NOT unique to a
-        // playthrough: it is "sandbox" + the slot's game id, and the game hands out the
-        // LOWEST FREE id to every new game (SaveGameSlots.GetUnusedGameId). Delete the
-        // save that was using sandbox29 and the next new game is called sandbox29 too.
-        //
-        // The mod's files are not deleted with the save, so the new game inherits the old
-        // one's interiors: furniture back where the previous character left it, containers
-        // holding the previous character's things, objects that were harvested 300 days
-        // ago in a game that no longer exists still missing.
-        //
-        // It is worse than it first looks, because those leftovers also SILENCE the
-        // pre-mod import: ProbeLegacySave sees an "_inactive_scene_gear.json" for this
-        // save name and concludes "this save has already been played with the mod", so
-        // what the player really did in the original interior scenes is never read
-        // (result "mod-data-exists" in the _legacy.json marker).
-        //
-        // The only guard used to be CheckNewGameLootLock's "less than 0.05 hours played"
-        // test. That catches a save created WITH the mod already installed and loaded
-        // immediately. It cannot catch the ordinary case: a few minutes - or a few days -
-        // played before the mod goes in. By then the clock is past the threshold and the
-        // stale files are treated as this save's own history.
-        //
-        // THE FIX
-        // Give every playthrough an identity of its own and refuse data that does not
-        // carry it:
-        //
-        //   1. A random tag is written INTO THE GAME'S OWN SAVE SLOT, under the mod's own
-        //      key, every time the game saves (StampSaveIdentity, called from the
-        //      SaveSceneData patch that already writes the rest of the mod's data).
-        //   2. The same tag is written next to the mod's JSON files, as
-        //      "<save>_save_id.json".
-        //
-        // Both are written in the same save operation, so they can only disagree when the
-        // files and the save belong to two different games. At load time the two are
-        // compared (EnsureSaveIdentity, first thing in Run()):
-        //
-        //   tags match          -> this really is the same playthrough, carry on
-        //   slot has no tag     -> the save was started or continued without the mod
-        //   tags differ         -> a different game is using this slot name now
-        //
-        // In the last two cases the files are NOT deleted. They are MOVED to
-        // "BayatVeri\<save>_<date>\", the loot locks for that save name are cleared and
-        // the building starts from scratch - which also lets the pre-mod import run
-        // properly, because there is no longer a mod file pretending this save has
-        // history. Moving rather than deleting matters: if this check is ever wrong, the
-        // player's interiors are one folder move away from coming back.
-        //
-        // A save the mod has never stamped has no "<save>_save_id.json" yet, so there is
-        // nothing to compare and nothing is thrown away - the first save writes the tag
-        // and the protection starts from the load after that. Such a save is only warned
-        // about, in case its interiors are already wrong from before this check existed
-        // (Tools\ResetInteriorLoot.ps1 clears one by hand).
-        // ─────────────────────────────────────────────────────────────────────
+        // Which playthrough does this data belong to? A random tag is written into the game's own save slot and next to the mod's files on every save; at load a mismatch moves the files to "BayatVeri\<save>_<date>\" instead of deleting them.
 
-        // The key the tag lives under inside the game's own save slot. It is not a scene
-        // name, so nothing in the game or in the legacy-import key matching can mistake
-        // it for one.
+        // The key the tag lives under inside the game's own save slot; it is not a scene name, so nothing can mistake it for one.
         private const string SAVE_TAG_SLOT_KEY = "SeamlessInteriors_SaveTag";
 
         // Where quarantined data goes, under the mod's data directory.
@@ -84,23 +25,7 @@ namespace SeamlessInteriors
 
         private const string SaveIdentityEntry = "save_id.json";
 
-        // ─────────────────────────────────────────────────────────────────────
-        // BACK TO THE MAIN MENU - FORGET WHAT WAS DECIDED FOR THE LAST SAVE
-        //
-        // The memo above exists so the check costs one slot query per save instead of
-        // one per building. It was keyed on the save NAME alone and never cleared, which
-        // quietly disabled the entire guard for the case it was written for:
-        //
-        //   play "sandbox30" -> main menu -> delete it -> start a new game
-        //
-        // The new game is handed the same name, so the memo still matched, the check
-        // returned immediately, and the PREVIOUS playthrough's tag was then stamped into
-        // the new save. Both sides agreed forever after, and the stale files - including
-        // the pre-mod import markers - were never quarantined.
-        //
-        // The main menu is the one place where no save is loaded, so it is the honest
-        // moment to forget. s_CurrentSaveTag goes with it: a tag belongs to the save it
-        // was decided for and must never be carried into the next one.
+        // Back to the main menu: forget what was decided for the last save, since the memo was keyed on the save name and a new game can be handed the same name.
         public static void ForgetSaveIdentity(string why)
         {
             if (s_SaveIdentityCheckedFor == null && s_CurrentSaveTag == null) return;
@@ -112,9 +37,7 @@ namespace SeamlessInteriors
             s_CurrentSaveTag = null;
         }
 
-        // ─────────────────────────────────────────────────────────────────────
-        // THE CHECK - called at the top of Run(), before anything is restored
-        // ─────────────────────────────────────────────────────────────────────
+        // The check, called at the top of Run() before anything is restored.
         public static void EnsureSaveIdentity()
         {
             string saveName = SaveGameSystem.m_CurrentSaveName;
@@ -143,10 +66,7 @@ namespace SeamlessInteriors
             // why the decision below went the way it did.
             ModLogger.Info($"[SAVE-IDENTITY] '{saveName}' slot probe: {probe} (save={Shorten(slotTag)}, files={(haveFile ? Shorten(fileTag) : "(yok)")}).");
 
-            // ── Never stamped before ──────────────────────────────────────────
-            // Either a genuinely new save, or one played with a mod version from before
-            // this check existed. Nothing can be proven, so nothing is touched; the tag
-            // is only settled so the next save can write it down.
+            // Never stamped before: nothing can be proven, so nothing is touched and the tag is only settled so the next save can write it.
             if (!haveFile)
             {
                 s_CurrentSaveTag = string.IsNullOrEmpty(slotTag) ? NewSaveTag() : slotTag;
@@ -162,26 +82,12 @@ namespace SeamlessInteriors
                 return;
             }
 
-            // ── Stamped before: the two must agree ────────────────────────────
-            //
-            // ONLY A PROVEN MISMATCH MAY THROW ANYTHING AWAY.
-            //
-            // This used to read "no tag came back from the slot" as "the save carries no
-            // tag", and those are not the same statement. The slot's own storage is not
-            // always readable from inside a region load, and when it was not, a perfectly
-            // healthy playthrough was declared stale: every interior the player had was
-            // quarantined on EVERY game restart, silently, mid-load. The stamp was on both
-            // sides of the disk the whole time - it simply could not be read back.
-            //
-            // ProbeSlotTag now separates the two with a canary (see there), and anything
-            // short of a proven mismatch leaves the player's data exactly where it is.
+            // Stamped before: the two must agree, and only a proven mismatch may throw anything away (ProbeSlotTag separates "unreadable" from "absent" with a canary).
             string reason = null;
 
             if (probe == SlotTagProbe.Unstamped)
             {
-                // The slot's storage IS readable and our key is genuinely not in it. The
-                // save was replaced by one made without the mod - which is exactly what
-                // happens when the slot name is recycled by a new game.
+                // The slot's storage is readable and our key is not in it: the save was replaced by one made without the mod.
                 reason = "the game's save file has no mod stamp";
             }
             else if (probe == SlotTagProbe.Tagged && slotTag != fileTag)
@@ -206,9 +112,7 @@ namespace SeamlessInteriors
             {
                 s_CurrentSaveTag = fileTag;
 
-                // Not a reason to throw anything away - loading an earlier save of the
-                // SAME game legitimately puts the clock back - but worth seeing in the
-                // log when interiors look ahead of the world.
+                // Not a reason to throw anything away (loading an earlier save of the same game puts the clock back), but worth logging.
                 if (hoursNow > 0f && fileHours > 0f && hoursNow + 0.5f < fileHours)
                 {
                     ModLogger.Warning($"[SAVE-IDENTITY] '{saveName}': the played time went backwards ({fileHours:F2}h -> {hoursNow:F2}h). An older save of the same game may have been loaded; the interiors may be ahead of the world.");
@@ -225,20 +129,11 @@ namespace SeamlessInteriors
 
             QuarantineSaveData(saveName, reason);
 
-            // The new game gets its own identity from here on. If the slot already had a
-            // tag (another game that WAS played with the mod), that tag is the correct
-            // one to keep - the files were the stale side, not the save.
+            // The new game gets its own identity from here on; an existing slot tag is kept, since the files were the stale side.
             s_CurrentSaveTag = string.IsNullOrEmpty(slotTag) ? NewSaveTag() : slotTag;
         }
 
-        // ─────────────────────────────────────────────────────────────────────
-        // THE STAMP - called from the SaveSceneData patch, with the slot the game
-        // is about to write to disk.
-        //
-        // The tag goes into the game's slot first and the matching file is written
-        // straight after, in the same save operation, so the pair cannot drift apart
-        // through anything short of the save itself failing.
-        // ─────────────────────────────────────────────────────────────────────
+        // The stamp, called from the SaveSceneData patch: the tag goes into the game's slot first and the matching file straight after, in the same save operation.
         public static void StampSaveIdentity(SlotData slot)
         {
             if (!IsSaveIdentityGuardEnabled) return;
@@ -247,16 +142,7 @@ namespace SeamlessInteriors
             string saveName = SaveGameSystem.m_CurrentSaveName;
             if (string.IsNullOrEmpty(saveName)) return;
 
-            // THE TAG AND THE FILES MUST END UP IN THE SAME PLACE.
-            //
-            // Everything the mod writes is named after m_CurrentSaveName. If the game is
-            // writing to some OTHER slot here (a checkpoint, an autosave, a migration),
-            // stamping that slot would leave the file claiming a tag the save the player
-            // actually reloads does not carry - and the next load would read that as
-            // another game's data and quarantine perfectly good interiors.
-            //
-            // So a slot that is not this save is left alone. That costs nothing but the
-            // protection for that one write, which is the right way round to be wrong.
+            // The tag and the files must end up in the same place: a slot that is not this save is left alone, since stamping another slot would make the next load quarantine good interiors.
             if (!SlotBelongsToSave(slot, saveName))
             {
                 if (s_DebugBounds)
@@ -264,9 +150,7 @@ namespace SeamlessInteriors
                 return;
             }
 
-            // Run() has not happened yet (the player saved before any building was built,
-            // or in a region the mod does not touch): settle the identity now so the save
-            // is stamped anyway.
+            // Run() has not happened yet (saved before any building was built, or in an unsupported region): settle the identity now so the save is stamped anyway.
             if (s_SaveIdentityCheckedFor != saveName) EnsureSaveIdentity();
             if (string.IsNullOrEmpty(s_CurrentSaveTag)) return;
 
@@ -283,9 +167,7 @@ namespace SeamlessInteriors
                 return;
             }
 
-            // The companion file is only written when the slot really took the tag.
-            // Writing it regardless would leave a file claiming a tag the save does not
-            // have, and the next load would read that as "another game's data".
+            // The companion file is only written when the slot really took the tag, so it never claims a tag the save does not have.
             if (!stamped)
             {
                 ModLogger.Warning("[SAVE-IDENTITY] The game did not accept the stamp, the identity file is not being written.");
@@ -295,10 +177,7 @@ namespace SeamlessInteriors
             WriteSaveIdentityFile(saveName, s_CurrentSaveTag, GetHoursPlayedSafe());
         }
 
-        // ─────────────────────────────────────────────────────────────────────
-        // QUARANTINE - move, never delete
-        // ─────────────────────────────────────────────────────────────────────
-        // Copies every entry of this save to a folder on disk, then clears it from ModData.
+        // Quarantine, move never delete: copies every entry of this save to a folder on disk, then clears it from ModData.
         private static void QuarantineSaveData(string saveName, string reason)
         {
             string stamp = System.DateTime.Now.ToString("yyyyMMdd_HHmmss");
@@ -368,15 +247,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // ─────────────────────────────────────────────────────────────────────
-        // READ / WRITE
-        // ─────────────────────────────────────────────────────────────────────
-        // WHAT THE GAME'S SAVE SLOT CAN TELL US ABOUT OUR STAMP.
-        //
-        // The distinction that matters is between "this save has no stamp" and "I cannot
-        // read this save's storage". Only the first one is evidence of anything, and
-        // treating the second as if it were the first quarantined healthy playthroughs on
-        // every single game restart.
+        // What the game's save slot can tell us about our stamp: "no stamp" is evidence, "cannot read the storage" is not.
         private enum SlotTagProbe
         {
             Unreadable,  // the slot's storage cannot be read from here - prove nothing
@@ -394,12 +265,7 @@ namespace SeamlessInteriors
             // a plain yes/no question and never has to decode anything.
             if (SlotHasKey(saveName, SAVE_TAG_SLOT_KEY)) return SlotTagProbe.Stamped;
 
-            // THE CANARY.
-            //
-            // "Our key is not there" is only meaningful if the slot would have told us
-            // about a key that IS there. Every real save carries the game's own entries,
-            // so asking for one of those with the SAME call separates "the slot has no
-            // stamp" from "this call cannot see the slot".
+            // The canary: "our key is not there" only means something if the slot would have shown a key that is there, so one of the game's own entries is asked for with the same call.
             return SlotStorageReadable(saveName) ? SlotTagProbe.Unstamped : SlotTagProbe.Unreadable;
         }
 
@@ -435,21 +301,7 @@ namespace SeamlessInteriors
             return SlotKeyListContains(saveName, key);
         }
 
-        // SECOND WAY TO ASK THE SAME QUESTION.
-        //
-        // HasFilenameInSlot answers "no" for every key on this build - including the
-        // game's own boot/global/info - so the canary above never fired and the probe
-        // returned Unreadable on every single load. That is the "prove nothing, touch
-        // nothing" branch, which meant the stale-data guard had quietly been doing
-        // nothing at all since it was written.
-        //
-        // GetSceneKeysForCurrentSaveSlot does work: the F6 dump lists the real key set,
-        // the mod's own SeamlessInteriors_SaveTag among them. It only speaks for the
-        // CURRENTLY LOADED slot, which is the only slot this check ever asks about.
-        //
-        // An empty or missing list still means "cannot see the slot", never "the key is
-        // absent" - the canary in ProbeSlotTag is what turns absence into evidence, and
-        // it goes through this same call.
+        // Second way to ask the same question: HasFilenameInSlot answers "no" for every key on this build, so GetSceneKeysForCurrentSaveSlot is used; an empty list means "cannot see the slot".
         private static bool SlotKeyListContains(string saveName, string key)
         {
             try
@@ -471,10 +323,7 @@ namespace SeamlessInteriors
             return false;
         }
 
-        // The generic argument decides how the game hands the value back, and which
-        // instantiation works is not something to bet a player's save on - so both are
-        // tried. The first one that yields a tag wins; neither one failing is an answer
-        // in itself (that is what the canary above is for).
+        // The generic argument decides how the game hands the value back, so both instantiations are tried and the first that yields a tag wins.
         private static string ReadSaveTagFromSlot(string saveName)
         {
             // Neither generic read ever returned the tag (2.55-2.60): the raw bytes are unpacked instead.
@@ -565,9 +414,7 @@ namespace SeamlessInteriors
             SaveStore.Write(SaveIdentityEntry, json);
         }
 
-        // Both sides store {"v":1,"tag":"..."}, but the game is free to wrap what it is
-        // handed (a bare string comes back quoted on some versions), so the value is
-        // pulled out by name and a bare tag is still accepted.
+        // Both sides store {"v":1,"tag":"..."}, but the game may wrap the value, so it is pulled out by name and a bare tag is still accepted.
         private static string ExtractTag(string raw)
         {
             if (string.IsNullOrEmpty(raw)) return null;
@@ -596,9 +443,7 @@ namespace SeamlessInteriors
             return true;
         }
 
-        // The slot carries a couple of names depending on how it was created. Any of them
-        // matching is enough; a slot that names itself nothing at all cannot be judged, so
-        // it is accepted rather than silently skipped forever.
+        // The slot carries a couple of names depending on how it was created; any matching is enough, and a slot naming itself nothing is accepted.
         private static bool SlotBelongsToSave(SlotData slot, string saveName)
         {
             string internalName = null;

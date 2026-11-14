@@ -4,18 +4,12 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    // One interior window aperture, with the plane a portal quad should sit on.
-    //
-    // Everything is world space except PortalOffsetLocal, because the renderer works in world
-    // space and the clone carries a non-uniform ScaleAdjustment (1.05, 0.98, 1.05 on the Camp
-    // Office) that would otherwise have to be undone at every use site.
+    // One interior window aperture with the plane a portal quad sits on; everything is in world space except PortalOffsetLocal.
     public struct InteriorWindowOpening
     {
         public Transform PaneRoot;
 
-        // A view out and nothing else: never offered to a building window, from either side. Glass named by
-        // the building's row in RoomGlassViewOutOnly (the panes over a room's doors, where the building's
-        // door has no glass of its own to show a view in).
+        // A view out and nothing else: never offered to a building window, from either side.
         public bool ViewOutOnly;
 
         public Vector3 GlassCenter;     // centre of the glass plane
@@ -33,19 +27,11 @@ namespace SeamlessInteriors
         // visible at all, and it is the single largest occluder in the opening.
         public Renderer Backdrop;
 
-        // The pane itself and the frost sitting on it, in draw order outward from the room. Both
-        // are deliberately left alone by default: the frost is opaque and nearer the player than
-        // the portal quad, so it occludes the view exactly where it has geometry, which is how a
-        // window gets frost over a real view with no shader and no blending.
-        //
-        // They are collected because clearing them is a thing the player should be able to do,
-        // and because judging the portal itself means being able to take them out of the way.
+        // The pane and the frost on it, in draw order outward; left alone by default because the frost is opaque and nearer the player than the portal quad.
         public List<Renderer> Glass;
         public List<Renderer> Frost;
 
-        // What else belongs to this window but does not hang under PaneRoot, or null. A bay in one
-        // bent glass keeps its frame as a SIBLING of the glass (the farmhouse's
-        // STR_FarmHouseParlourRoomWindowFrames_Prefab), so nothing that walks PaneRoot finds it.
+        // What else belongs to this window but does not hang under PaneRoot (for example a frame that is a sibling of the glass), or null.
         public List<Renderer> Companions;
 
         public float PortalOffsetLocal; // finally used offset from the glass, clone-local units
@@ -55,16 +41,10 @@ namespace SeamlessInteriors
         public bool HadSnow;
         public Vector3[] Outline;       // the glass's own outline, world points, when it is not a rectangle; null for a rectangle
 
-        // Windows cut from ONE band of glass in the room (see BuildingWindowOverride.RoomBands) carry
-        // the same number here, from 1 up, and their Outward, Right and Up are the band's own, copied
-        // and not measured again, so they are exactly equal: they stand in one plane on one wall, and
-        // a view shared between them can rely on it. 0 = a window by itself, which is every other one.
+        // Windows cut from one band of glass carry the same number from 1 up and share the band's Outward, Right and Up; 0 means a window by itself.
         public int WallGroup;
 
-        // How far this window's own frame in the room stands from its glass, in meters, + into the
-        // room and - outboard of it, read from the frame's box where the mesh cannot be read. Known
-        // only for a band strip; every other window measures its frame's reach from its mesh
-        // (TryMeasureRoomFrameReach). A bool and not NaN: the struct's default must mean not known.
+        // How far this window's frame stands from its glass in meters (+ into the room); known only for a band strip, others measure it from the mesh.
         public float FrameDepthIntoRoom;
         public bool FrameDepthKnown;
 
@@ -73,7 +53,7 @@ namespace SeamlessInteriors
         public bool FromBand;
 
         // Meters out from the glass where its frost and snow stand; 0 = on the glass. Set for a hand opening
-        // whose picture stands past boards, so the cover is behind them (Milton bank, 2026-10-14).
+        // whose picture stands past boards, so the cover is behind them.
         public float CoverOut;
 
         // Meters the building's row moved the picture out (RoomViewOutsideGlassCm). Pairing and the eye
@@ -85,25 +65,7 @@ namespace SeamlessInteriors
 
     public partial class SeamlessInteriorsMod
     {
-        // ─── FINDING A WINDOW APERTURE, AND WHERE A PORTAL QUAD SITS IN IT ───
-        //
-        // A window is a four-layer stack. Outward from the room, measured across all 8 Camp
-        // Office panes on 2026-09-14:
-        //
-        //   frame   OBJ_LakeCabinWindow*_LOD0     opaque, q2000, inner and outer in one mesh
-        //   glass   OBJ_LakeCabinGlass*           q3000 TRANSPARENT, zero thickness
-        //   snow    OBJ_LakeCabinWindowSnow*      opaque, q2000, 87mm out, 54mm thick
-        //   backdrop OBJ_LakeCabinInteriorWindow  q2900, 287mm deep, the painted "outside"
-        //
-        // The quad belongs BETWEEN the snow and the frame's outer face. That ordering is what
-        // makes the frost work with no shader and no blending: the snow is opaque and nearer to
-        // the player than the quad, so it occludes the view exactly where it has geometry and
-        // the view shows through everywhere else. The glass is nearer still and transparent, so
-        // it tints the result like real glass.
-        //
-        // Seven of the eight Camp Office panes are literally the same asset - glass 1.05 x 1.13,
-        // glass-to-snow 87mm, slot 13.7 to 13.9mm - so a fixed offset is right for the common
-        // case. The clamp exists for the eighth, and for other buildings.
+        // A window is a four-layer stack (frame, glass, snow, painted backdrop); the portal quad sits between the snow and the frame's outer face so opaque snow occludes the view where it has geometry.
 
         // Default distance out from the glass, in clone-local units. 87mm to clear the snow plus
         // 6mm, which lands inside every matched Camp Office pane's 13.7mm slot.
@@ -114,32 +76,10 @@ namespace SeamlessInteriors
 
         private const string GLASS_MATERIAL_PREFIX = "STR_WindowGlassMix";
 
-        // ─── A BENT GLASS: ONE OBJECT, SEVERAL WINDOWS ───
-        //
-        // The Pleasant Valley farmhouse's bay is ONE glass object in the room
-        // (STR_FarmHouseParlourRoomWindowGlass_Prefab: 12 triangles, three panes, the side ones
-        // slanted), and it hangs directly under the room's 'Structure' rather than in a window
-        // prefab of its own. Everything above assumes a window is one flat pane square to the
-        // room's axes inside its own root, so the walk up the hierarchy stopped at 'Structure',
-        // which holds all 18 of that room's glass pieces, and declared ONE window 18.4 m wide and
-        // 23 m tall. It paired with nothing and drew nothing, and the owner, inside on
-        // 2026-09-19: "Inside-out bay windows are up at 40m."
-        //
-        // A glass whose triangles face more than one way is split here into one window per
-        // facing, measured from the triangles themselves. Which side is OUT comes from the bend:
-        // a bay bulges outward, so every other pane lies on a pane's INNER side. The room stands
-        // upright, so up is up.
+        // A bent glass (one object, several panes facing different ways) is split into one window per facing, with the outward side taken from the bend.
         private const float BENT_GLASS_SAME_FACING_COSINE = 0.985f;   // 10 degrees
 
-        // WHERE A BENT GLASS'S VIEWS STAND AND HOW LARGE THEY ARE, settled by the owner with sliders on
-        // the farmhouse's bay, 2026-09-19. Three planes each pushed out from the glass pull apart at
-        // the bends (at the usual 9.3 cm and 39 degrees, 6.6 cm of gap), so each view is widened
-        // toward its neighbor by what the distance and the angle between them call for, plus a
-        // little overlap. Nearer the glass closes the gaps too but hides the room's own outer
-        // casing, which shows on every ordinary window ("since it's missing the outer frame, it
-        // doesn't match the other non-bay windows"); 5 cm kept the casing and looked right. The
-        // glass itself is modeled about a centimeter smaller than the flat panes beside it, hence
-        // the half centimeter past its edge all round.
+        // Where a bent glass's views stand and how large they are: each view is widened toward its neighbour at the bends, with a small overlap past the glass edge.
         private const float BENT_GLASS_VIEW_OUTSIDE_GLASS = 0.05f;
         private const float BENT_GLASS_VIEW_PAST_EDGE = 0.005f;
         private const float BENT_GLASS_BEND_OVERLAP = 0.002f;
@@ -299,34 +239,10 @@ namespace SeamlessInteriors
             return true;
         }
 
-        // ─── A MANY-PANE GLASS: ONE OBJECT, EVERY WINDOW OF THE ROOM ───
-        //
-        // The Coastal Highway gas station's room has ONE glass object for all its windows
-        // (STR_GarageWindowsGlass, material GLB_GlassWindowCTrans_Mat): 20 flat pieces on four walls,
-        // none of them in a window prefab of its own, and none wearing STR_WindowGlassMix. The finder
-        // saw no window at all, nothing outside was paired, and the owner, 2026-09-19: "The outside
-        // ones show blackend view inside the outer shell like they couldn't find the interior
-        // counterparts."
-        //
-        // The pieces are found as triangles joined at their corners. Pieces that are ONE window with
-        // bars between them (a pair of 52 and 53 cm, a strip of three) are joined when they stand on
-        // the same wall at the same depth, share a bottom and a top, and are no further apart along
-        // the wall than a bar is wide: measured there, 7 to 9 cm. That gave 9 windows, eight of them
-        // the building's eight by size (log 0919-37).
-        //
-        // WHICH SIDE IS OUT comes from the painted backdrop (GLB_GlowExt), which stood 10 cm from the
-        // glass on the same side at all nine, the room's middle on the other. A glass with no
-        // backdrop near it is NOT a window and is left alone: this material family is also worn by
-        // things that are not windows, and a guess here would give a cabinet door a view of the yard.
+        // A many-pane glass (one object for every window of a room): pieces are found as triangles joined at their corners and joined into windows on one wall; a glass with no backdrop nearby is not a window.
         private const float WINDOW_LARGEST = 6f;
         private const string MANY_PANE_GLASS_MATERIAL_PREFIX = "GLB_GlassWindow";
-        // Where the picture of the outdoors stands, outside the room's glass. These windows used the
-        // bent glass's 5 cm until 2026-09-20, a number judged on a bay and never here. A picture
-        // the size of the hole standing 5 cm BEHIND the hole looks smaller than the hole from close
-        // up: a band of the raw view showed all round it at arm's length and nothing from across
-        // the room. Owner, at the gas station, close to the glass, by slider: 0.25 cm. Where the
-        // view of the outdoors STARTS does not move with this: the eye's offset is taken from this
-        // plane to the building's pane, so the start stays in front of the building's own frame.
+        // Where the picture of the outdoors stands outside the room's glass for these windows; the view's start does not move with it.
         private const float MANY_PANE_VIEW_OUTSIDE_GLASS = 0.0025f;
         private const float MANY_PANE_SAME_DEPTH = 0.05f;
         private const float MANY_PANE_SAME_EDGE = 0.03f;
@@ -343,11 +259,7 @@ namespace SeamlessInteriors
             public int Group;
             public Renderer Source;         // the glass object this piece is part of
 
-            // Across and depth of THIS piece's corners in ANOTHER piece's frame, from that piece's first
-            // corner. Never as plain dot products of world positions: those run to a thousand meters,
-            // and two panes of one wall modeled a hundredth of a degree apart then differ by 17 cm of
-            // "depth" that is not there. It kept one of the gas station's three like pairs apart on
-            // the first run (10 windows for 9, and a 1.06 m pane paired to a 0.54 m half).
+            // Across and depth of this piece's corners in another piece's frame, from that piece's first corner, never as dot products of far-away world positions.
             public void MeasureIn(GlassPiece frame, out float lowerBound, out float upperBound, out float depth)
             {
                 lowerBound = float.MaxValue; upperBound = float.MinValue; depth = 0f;
@@ -362,10 +274,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // joinStacked: a window here is two panes HIGH as well as wide. Off for the gas station's
-        // glass, where each pane is its own window; on for a sheet named by RoomManyPaneObjects,
-        // because the hangar's side sheets cut each tall window into two stacked strips - 26 quads
-        // that are 17 windows (measured from the GPU, 2026-09-22).
+        // joinStacked: a window here is two panes high as well as wide; off for the gas station glass, on for sheets named by RoomManyPaneObjects.
         private static int TryAddManyPaneGlassOpenings(MeshRenderer glassRenderer, MeshRenderer[] all, List<InteriorWindowOpening> result, bool joinStacked = false)
         {
             var filter = glassRenderer.GetComponent<MeshFilter>();
@@ -446,14 +355,7 @@ namespace SeamlessInteriors
             return false;
         }
 
-        // ONE WALL GROUP PER TIER, derived rather than hand-numbered.
-        //
-        // A shared wall camera can only serve windows that are CO-PLANAR and share a facing, so the
-        // group has to be the plane, not the object. The hangar's side sheet is one object holding
-        // two tiers 7.3 m apart in depth - the walls are stepped, not curved - so one group for the
-        // sheet would be wrong and a group per window would be useless. Bucketing the openings by
-        // their distance along their own outward gives two groups a side, four for the building,
-        // with no number typed anywhere.
+        // One wall group per tier, derived by bucketing the openings by their distance along their own outward, since a shared wall camera needs co-planar windows.
         private static void GroupOpeningsByTier(List<InteriorWindowOpening> openings, int from, ref int wallGroups, string label)
         {
             if (from < 0 || from >= openings.Count) return;
@@ -481,24 +383,7 @@ namespace SeamlessInteriors
                 ModLogger.Info($"[WINDOW-WALL] {label}: {openings.Count - from} windows, sorted into {groupOfPlane.Count} wall groups by the plane they stand on.");
         }
 
-        // ─── THE THIRD KIND OF ROOM GLASS: EVERY PANE ITS OWN OBJECT, ALL UNDER ONE PARENT ───
-        //
-        // Grey Mother's house in Mountain Town, first visited 2026-09-20: 34 objects named
-        // STR_GreyMothersHouse_GlassPane001 to 034, four to nine corners each, all hanging directly
-        // under the room's one Geo object. A window's panes are told from another window's by the
-        // parent they share (FindWindowRoot), and here every pane in the house shares one, so the
-        // whole house came out as ONE window: 13.2 m wide, 16.8 m tall and, the flattest way through
-        // 34 panes on four walls being down, facing straight up. From outside nothing paired ("All
-        // the ground level windows look into the outdoor shell") and the set-up was tried again
-        // every second; from inside a picture of the outdoors the size of the house lay flat across
-        // the room ("Most of the upstairs is gone when I'm downstairs").
-        //
-        // The panes are pieces of glass like the gas station's, only handed over one object at a
-        // time, so they go through the same joining. One thing is added for them: a window here is
-        // two panes wide AND two high, so a piece also joins the piece standing on it. Dry run in
-        // the running game before this was written: 34 panes, 12 windows, five of 122 x 241 cm on
-        // the ground floor and seven of 68 x 112 upstairs, against the author's table of 14 panes
-        // on the building (six tall, seven upstairs, one small and wide) wall for wall.
+        // Third kind of room glass: every pane its own object under one parent; the panes go through the same joining, and a piece also joins the piece standing on it.
         private const int LOOSE_PANES_AT_LEAST = 3;
         private const float LOOSE_PANES_DIFFERENT_WALL_COSINE = 0.5f;
         private const float MANY_PANE_STACKED_GAP = 0.15f;
@@ -615,9 +500,7 @@ namespace SeamlessInteriors
                     }
             }
 
-            // The row's wider joining (RoomManyPaneJoinWithinCm), on whole windows as joined above: side
-            // by side on one wall, the gap at most the row's, sharing half the shorter one's height. The
-            // group keeps the lower index, so the windows after it move down and nothing before it moves.
+            // The row's wider joining (RoomManyPaneJoinWithinCm) on whole windows side by side on one wall, keeping the lower index.
             if (s_ScanManyPaneJoinWithin >= 0f)
             {
                 joined = true;
@@ -662,12 +545,7 @@ namespace SeamlessInteriors
                 if (!MatchesWindowRole(3, meshRenderer.gameObject.name, materialName)) continue;
                 var meshFilter = meshRenderer.GetComponent<MeshFilter>();
                 if (meshFilter == null || meshFilter.sharedMesh == null) continue;
-                // THE BACKDROP HAS TO BE READ THE SAME WAY THE GLASS IS. This is how a window's
-                // outside is told from its inside, so a backdrop that cannot be read means every
-                // pane in front of it is thrown away as "no painted outside behind it". The
-                // hangar's side glass read 17 panes from the GPU on the first live run and then
-                // lost all 17 here, because its backdrop (1386 vertices) is unreadable too and
-                // this line still asked the mesh directly (2026-09-22).
+                // The backdrop must be read the same way as the glass (GPU readback when unreadable), or every pane in front of it is discarded.
                 Vector3[] local;
                 int[] unusedTriangles;
                 if (!TryReadMesh(meshFilter.sharedMesh, out local, out unusedTriangles)) continue;
@@ -728,25 +606,7 @@ namespace SeamlessInteriors
                     continue;
                 }
 
-                // THE OUTSIDE IS NEVER THE SIDE TOWARD THE MIDDLE OF THE ROOM'S GLASS. The side comes from where the
-                // backdrop stands, and what passes for a backdrop is not always the painted outside: at Thompson's
-                // Store it was the room's own window frames (STR_RuralStoreAInteriorWindows_Prefab), which stand
-                // on the ROOM side of the glass, so six of its seven windows were recorded facing into the room.
-                // Each then paired with whatever faced the same way across the room: its three tall windows,
-                // which sit directly behind the building's three tall ones, went unpaired, the views started
-                // meters into the room and the views out stood at the parked room's height (owner, 2026-10-09:
-                // "Why aren't they pairing though?"). Read live: the room's windows sit wall for wall where the
-                // building's do, 7 for 7, and only their facing was wrong. The Community Hall and the two Thompson
-                // houses loaded at the time have none facing in, so this changes nothing there. Glass all in one
-                // wall is within half a meter of its own middle and is left as the backdrop says.
-                //
-                // NOR IS A PANE TURNED TO FACE THE MIDDLE OF THE ROOM. A sheet that is one stepped wall has its
-                // middle between the steps: each of the hangar's two side sheets is 11 windows on the wall and 6
-                // on the tier above, 7.3 m further in, so the upper 6 stood on the room side of their own sheet's
-                // middle (about 4.7 m by that split) and all 12 were turned to face in (read live 2026-10-12:
-                // 19.9 m from the room's middle, facing it). They drew no view out. From outside the owner saw
-                // the wall going by in the side windows; that those 12 paired with the far side's panes is what
-                // the pairing rule would do with them and was not read before the fix.
+                // The outside is never simply the side toward the middle of the room's glass: the side comes from where the backdrop stands, and stepped walls are judged per tier.
                 Vector3 outwardSide = side > 0f ? lead.Normal : -lead.Normal;
                 {
                     Vector3 sheetMiddle = Vector3.zero;
@@ -764,14 +624,7 @@ namespace SeamlessInteriors
                 added++;
             }
 
-            // THE ROW'S WINDOWS WITH NO BACKDROP, LAST, so the room windows found by the rule keep the
-            // numbers they had before the row named any (the owner had already passed them by number).
-            // With nothing painted behind the glass to say which side is outside, the side is taken
-            // from the window already found nearest in the same wall: parallel glass, the nearest plane,
-            // within a meter. With none, the side facing away from the middle of the room's glass: the
-            // Radio Control Hut's middle end-wall pane (2026-10-01) stands between two triangles, which are
-            // left out, so no window shares its wall. All the glass in one wall leaves the middle on that
-            // wall, which cannot say, and the window is left out and said so.
+            // The row's windows with no backdrop come last so earlier numbers are unchanged; their side comes from the nearest window already found on the same wall.
             int beforeNamed = result.Count;
             Vector3 glassMiddle = Vector3.zero; int glassCount = 0;
             for (int deepIndex = 0; deepIndex < list.Count; deepIndex++) { glassMiddle += list[deepIndex].Corners[0]; glassCount++; }
@@ -849,15 +702,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // ─── WINDOW GLASS WITH NO BACKDROP ───
-        //
-        // A room pane counts as a window only with one of the game's painted outsides behind it, which
-        // keeps glass that is not a window out. The Small Barn (2026-10-01) is the first building where
-        // Hinterland left a real window without one, so a row can name such panes. Every building also
-        // says, once a session, which window glass it left out for this reason, so how common it is gets
-        // counted building by building before the rule itself is touched (owner's call, same day).
-        // The row's RoomViewOutsideGlassCm: each view moves out to it and grows by the same on every side,
-        // so a picture standing further behind the hole still fills it seen at a slant.
+        // Window glass with no backdrop: a row can name such panes, each building logs the glass it left out, and RoomViewOutsideGlassCm moves each view out and grows it.
         private static void PushRoomViewsOut(List<InteriorWindowOpening> openings, SeamlessInteriorInstance instance)
         {
             BuildingWindowOverride row;
@@ -933,13 +778,7 @@ namespace SeamlessInteriors
             return index;
         }
 
-        // ─── A ROOM'S WINDOWS ARE FOUND ONCE, NOT ONCE PER VIEW ───
-        //
-        // The view into a room sets up on the approach and the views out of it on the door frame, and
-        // each scanned the whole room for its windows: 48 to 52 ms at the hangar every time, twice a
-        // visit, both as a hitch (2026-09-23, evidence 0923-13). The answer is kept per room and handed
-        // out as a copy, because the views out add panes to their own list. It is thrown away when the
-        // room is not the same object any more, or has moved or turned: the openings are in world space.
+        // A room's windows are found once, not once per view; the answer is kept per room and returned as a copy, and dropped when the room moves or changes.
         private class WindowOpeningsFound
         {
             public GameObject Room;
@@ -948,9 +787,7 @@ namespace SeamlessInteriors
         }
         private static readonly Dictionary<int, WindowOpeningsFound> s_WindowOpeningsFound = new Dictionary<int, WindowOpeningsFound>();
 
-        // A room window whose glass is not a rectangle gets its outline, so its view is cut to the glass
-        // (ShapedViews.cs). Measured from the glass's own mesh, in the window's plane, against the
-        // rectangle the window was given; the same 80% test as the building's windows.
+        // A room window whose glass is not a rectangle gets its outline, so its view is cut to the glass (ShapedViews.cs).
         private static void MeasureRoomWindowOutlines(List<InteriorWindowOpening> openings, string id)
         {
             string odd = "";
@@ -990,12 +827,7 @@ namespace SeamlessInteriors
             BuildingWindowOverride byHand;
             if (openings == null || instance == null || instance.Config == null) return;
             if (!TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out byHand) || byHand.RoomGlassViewOutOnly == null) return;
-            // STRIPS ARE NOT WINDOWS. Glass set into a door comes with thin pieces besides the pane one looks
-            // through: Thompson's Store's doors gave two panes of 83 x 44 cm and three strips 11 and 20 cm
-            // wide, one of them 267 cm tall, and each strip became a numbered window with a view of its own in
-            // the middle of the room (owner, 2026-10-09: "You have window number 11 in the middle of the
-            // building"). Anything of such glass narrower than this is dropped. They come after the room's real
-            // windows in the list, so dropping them moves no number the owner has judged.
+            // Strips are not windows: glass narrower than this is dropped, and comes after the real windows so no judged number moves.
             const float VIEW_OUT_ONLY_NARROWEST = 0.30f;
             int marked = 0, strips = 0;
             for (int index = openings.Count - 1; index >= 0; index--)
@@ -1071,16 +903,11 @@ namespace SeamlessInteriors
             Transform rootTransform = instance.MasterInterior.transform;
             Matrix4x4 worldToLocal = rootTransform.worldToLocalMatrix;
 
-            // The glass is the aperture: a zero-thickness plane carrying the STR_WindowGlassMix
-            // material, which is the same material family the author used offline to build the
-            // exterior s_ShellWindows table. Finding it by MATERIAL rather than by object name is
-            // what lets one rule serve both halves.
+            // The glass is the aperture: a zero-thickness plane carrying the STR_WindowGlassMix material, found by material rather than by object name.
             var seenPaneRoots = new HashSet<int>();
             var renderers = instance.MasterInterior.GetComponentsInChildren<MeshRenderer>(true);
 
-            // LOOSE PANES FIRST: a parent holding glass on more than one wall is not a window, it is
-            // a house. Its panes are joined into windows by where they stand, and the loop below
-            // leaves them alone. See TryAddLoosePaneOpenings.
+            // Loose panes first: a parent holding glass on more than one wall is a house, not a window; its panes are joined into windows by where they stand.
             var loosePanes = new HashSet<int>();
             {
                 var byRoot = new Dictionary<int, List<MeshRenderer>>();
@@ -1122,13 +949,9 @@ namespace SeamlessInteriors
                 if (glassRenderer == null) continue;
                 if (loosePanes.Contains(glassRenderer.GetInstanceID())) continue;
                 // Glass the game itself keeps switched off is no window: Milton house A's sheet copies
-                // every pane in one 13 m mesh and was read as an 11 m window mid-room (2026-10-10).
+                // every pane in one 13 m mesh and was read as an 11 m window mid-room.
                 if (!glassRenderer.gameObject.activeSelf) continue;
-                // A SHEET NAMED BY A ROW: read it whether or not the mesh is readable, and cut it
-                // into windows by its own geometry. Named per building so no building already
-                // looked at gains or loses a window: the hangar's side sheets wear the ordinary
-                // glass material, so without a row they take the single-window path and measure as
-                // one pane 34.4 x 9.3 m, which the size limit rightly refuses.
+                // A sheet named by a row is read whether or not the mesh is readable and cut into windows by its own geometry.
                 if (IsRoomManyPaneObject(instance, glassRenderer.gameObject.name))
                 {
                     int before = result.Count;
@@ -1143,15 +966,7 @@ namespace SeamlessInteriors
                 if (material.name.StartsWith(MANY_PANE_GLASS_MATERIAL_PREFIX)) { TryAddManyPaneGlassOpenings(glassRenderer, renderers, result); continue; }
                 if (!material.name.StartsWith(GLASS_MATERIAL_PREFIX)) continue;
 
-                // THE WINDOW'S ROOT IS THE NEAREST ANCESTOR THAT OWNS A BACKDROP, not always the
-                // glass's parent. Three window styles were surveyed live on 2026-09-18 across all
-                // fifteen LakeRegion buildings. The lake-cabin style (Camp Office, Lake Cabins A to F)
-                // hangs glass, snow, frame and backdrop directly under one prefab. The Cabin A style
-                // (SafeHouseA) does the same with other names and no snow. The trailer style puts
-                // the glass one level further down, under its own holder. Taking the parent found 0
-                // openings in SafeHouseA and in all five trailers; this finds 7, and 6, 4, 7, 6, 4,
-                // with the nine buildings that already worked unchanged (the control).
-                // A glass that is bent (a bay in one piece) is several windows. See TryAddBentGlassOpenings.
+                // The window's root is the nearest ancestor that owns a backdrop, not always the glass's parent; a bent glass is several windows.
                 if (TryAddBentGlassOpenings(glassRenderer, renderers, result)) continue;
 
                 Transform paneRoot = FindWindowRoot(glassRenderer.transform, rootTransform);
@@ -1172,12 +987,7 @@ namespace SeamlessInteriors
                 if (glassSize.y < glassSize.x && glassSize.y < glassSize.z) axis = 1;
                 else if (glassSize.z < glassSize.x && glassSize.z < glassSize.y) axis = 2;
 
-                // OUTWARD COMES FROM GLASS-TO-SNOW, NOT FROM THE ROOM'S CENTRE. The snow always
-                // sits outboard of the glass, so that vector gives the sign directly. A centroid
-                // comparison fails on a window near the middle of a room: the Camp Office's
-                // WindowC glass sits at local X 0.015 against a room centre of 0.49, and the
-                // centroid rule reported it facing the wrong way, contradicting the author's own
-                // s_ShellWindows normal for that pane.
+                // Outward comes from the glass-to-snow vector, since the snow always sits outboard of the glass; a centroid comparison fails for a window near the room's middle.
                 float sign;
                 if (hasSnow)
                 {
@@ -1191,9 +1001,7 @@ namespace SeamlessInteriors
                 }
                 else
                 {
-                    // Nothing to orient against. Skipping is better than guessing: a portal facing
-                    // into the room renders the world backwards and looks like a rendering bug
-                    // rather than a placement one.
+                    // Nothing to orient against: skip rather than guess, since a portal facing into the room renders the world backwards.
                     if (s_DebugBounds)
                         ModLogger.Info($"[WINDOW] {paneRoot.name}: could not tell which way it faces (no snow and no backdrop), skipped.");
                     continue;
@@ -1202,9 +1010,7 @@ namespace SeamlessInteriors
                 float glassPlane = glass.center[axis];
                 float target = glassPlane + sign * PORTAL_DEFAULT_OFFSET_FROM_GLASS;
 
-                // Clamp into whatever this pane actually has. Erring inwards only loses snow,
-                // which nobody notices; erring outwards slices through a deeper drift or pushes
-                // the quad out past the wall, which reads as a bug.
+                // Clamp into what this pane has: erring inwards only loses snow, erring outwards slices through a drift or pushes the quad past the wall.
                 float inner = glassPlane + sign * PORTAL_PLANE_CLEARANCE;
                 if (hasSnow)
                 {
@@ -1236,9 +1042,7 @@ namespace SeamlessInteriors
                 if (hasOuterLimit && (sign > 0f ? chosen > outer : chosen < outer)) { chosen = outer; clampedIn = true; }
                 if (sign > 0f ? chosen < inner : chosen > inner) { chosen = inner; clampedOut = true; }
 
-                // A pane whose limits cross - snow already past the frame - cannot be satisfied.
-                // Falling back to the default keeps the portal roughly right rather than putting
-                // the quad somewhere arbitrary, and the warning says a building needs a look.
+                // A pane whose limits cross cannot be satisfied; fall back to the default and warn so the building gets a look.
                 if (clampedIn && clampedOut)
                 {
                     chosen = target;
@@ -1257,15 +1061,7 @@ namespace SeamlessInteriors
                 opening.HadFrame = hasFrame;
                 opening.HadSnow = hasSnow;
 
-                // Local -> world. The in-plane axes are the two that are not the normal, but WHICH
-                // of them is "up" cannot be decided by index order: for an X-facing window that
-                // would make world Z the up axis, i.e. horizontal. Pick the one actually closest
-                // to world up instead.
-                //
-                // The error is invisible on a square pane, because the camera renders a rotated
-                // image and the quad maps it back through the same rotated axes, so the two
-                // cancel - and every Camp Office pane is 1.11 x 1.11. On a non-square window the
-                // swapped aspect shows immediately.
+                // Local to world: the in-plane axes are the two that are not the normal, and "up" is the one closest to world up, not decided by index order.
                 int rightAxis = (axis + 1) % 3, upAxis = (axis + 2) % 3;
                 Vector3 candidate0 = Vector3.zero; candidate0[rightAxis] = 1f;
                 Vector3 candidate1 = Vector3.zero; candidate1[upAxis] = 1f;
@@ -1286,9 +1082,7 @@ namespace SeamlessInteriors
                 opening.Outward = rootTransform.TransformDirection(localNormal).normalized;
                 opening.Up = rootTransform.TransformDirection(localUp).normalized;
 
-                // Right is DERIVED, not taken from an axis index, so that cross(Right, Up) is
-                // Outward. An off-axis projection built from these vectors assumes that
-                // handedness; get it wrong and the view comes out mirrored.
+                // Right is derived so that cross(Right, Up) is Outward, which an off-axis projection assumes; otherwise the view is mirrored.
                 opening.Right = Vector3.Cross(opening.Up, opening.Outward).normalized;
 
                 // Sizes go through the transform too: the clone's scale is non-uniform, so a
@@ -1296,10 +1090,7 @@ namespace SeamlessInteriors
                 opening.Width = (rootTransform.TransformVector(localRight * glassSize[rightAxis])).magnitude;
                 opening.Height = (rootTransform.TransformVector(localUp * glassSize[upAxis])).magnitude;
 
-                // NOT A WINDOW: it does not stand upright, or it is larger than any window is. Before
-                // the loose panes were told apart, Grey Mother's whole house came through here as
-                // one window 13.2 x 16.8 m facing straight up, and a picture of the outdoors that
-                // size lay across the room. A grouping mistake should cost a missing view, never that.
+                // Not a window: it does not stand upright or is larger than any window; a grouping mistake should cost a missing view.
                 if (TryAddBandOfWindows(instance, opening, result, ref wallGroups)) continue;
                 if (TryAddWindowsCarriedFromBuilding(instance, opening, result)) continue;
 
@@ -1331,7 +1122,7 @@ namespace SeamlessInteriors
         }
 
         // "Parent/prefix" also asks for the parent's name: same-named windows of a switched-off room ride along
-        // in the keeper cabin's scene (2026-11-06). A plain prefix matches as before.
+        // in the keeper cabin's scene. A plain prefix matches as before.
         private static bool SlotObjectNamed(Transform transform, string name)
         {
             int slash = name.IndexOf('/');
@@ -1342,7 +1133,7 @@ namespace SeamlessInteriors
         }
 
         // A "Parent/prefix" row faces its panes away from that parent's middle: the switched-off rooms beside the
-        // keeper cabin pulled the whole scene's middle past its south window, turning it inward (2026-11-06).
+        // keeper cabin pulled the whole scene's middle past its south window, turning it inward.
         private static Transform SlotScope(string[] names, MeshRenderer[] all)
         {
             foreach (var name in names)
@@ -1412,18 +1203,16 @@ namespace SeamlessInteriors
                 ModLogger.Info($"[WINDOW] {id}: {added} window(s) the row names measured from the glass slot they share with their frame.");
         }
 
-        // A glass submesh can hold several windows and roof lights (the maintenance shed: two garage-door
-        // strips of five panes, and skylights). Upright triangles only; pieces joined on one wall across bars
-        // and across the shed's cardboarded panes (0.76 m), its two doors standing 7.6 m apart.
+        // A glass submesh can hold several windows and roof lights; only upright triangles are used, and pieces are joined on one wall across bars and cardboarded panes.
         private const float SLOT_GLASS_BAR_GAP = 1.0f;
         // The frame's opening stands past the glass: the view is drawn this much wider and taller in all
-        // (the room's frame hides the rest). Set by eye on the shed's garage strips, 2026-10-10.
+        // (the room's frame hides the rest). Set by eye on the shed's garage strips.
         private const float SLOT_GLASS_VIEW_EXTRA_WIDTH = 0.20f;
         private const float SLOT_GLASS_VIEW_EXTRA_HEIGHT = 0.08f;
         private const float SLOT_GLASS_OWN_MIDDLE_ABOVE = 30f;
 
         // One submesh's triangles; an unreadable mesh is read from the GPU, whose index buffer is cut by the
-        // submesh's own range (the mine's conveyor connectors, 2026-10-10).
+        // submesh's own range.
         private static bool TryReadSlot(Mesh mesh, int slot, out Vector3[] vertices, out int[] triangles)
         {
             vertices = null; triangles = null;
@@ -1632,19 +1421,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // ─── AN OPENING WITH NO GLASS IN IT ───
-        //
-        // Grey Mother's house has one over its front door: a hole in the wall, 146 x 35 cm, and a
-        // piece of the game's painted outside standing in it, 5 cm in from the wall's outer face.
-        // There is no glass to read it by, so it is read from the three things that are there: the
-        // painted piece says WHERE (a connected piece of a painted sheet with none of the windows
-        // found so far within a meter of it), a window on the same wall says which way is out, and
-        // the wall's own corners say HOW LARGE, by growing a rectangle from the piece's middle until
-        // a corner of the wall stands in the way. Measured in the running game before this was written; the width came
-        // out 1.10 times the building's pane, which is what every other window of that house is.
-        //
-        // The picture of the outdoors stands in the hole, on the glass plane of the windows beside it,
-        // and a view from outside starts there too: in the hole, not in the wall beside it.
+        // An opening with no glass: found from the painted piece (where), a window on the same wall (which way is out) and the wall's corners (how large).
         private const float NO_GLASS_NEAR_A_WINDOW = 1.0f;
         private const float NO_GLASS_SMALLEST_PIECE = 0.3f;
         private const float NO_GLASS_WALL_EITHER_SIDE = 0.30f;       // of the same wall's glass plane
@@ -1652,10 +1429,7 @@ namespace SeamlessInteriors
         private const float NO_GLASS_MIDDLE_BAND = 0.10f, NO_GLASS_CLEAR_OF_THE_SIDES = 0.05f;
         private const float NO_GLASS_WIDEST = 4f, NO_GLASS_TALLEST = 3f, NO_GLASS_SMALLEST_HOLE = 0.15f;
 
-        // The windows of one wall group each carry their own offset from the room to the building,
-        // and a view shared between them will use one offset for all. So how far they disagree is
-        // said once per group, when they are paired: in the wall's own frame, in centimeters, across
-        // and up and outward, never as a world position. Called from PairWindowOpeningsToShell.
+        // The windows of one wall group each carry their own room-to-building offset and a shared view uses one; their disagreement is logged once per group in the wall's own frame, in centimetres.
         internal static void LogWallGroupOffsets(string shellName, List<InteriorWindowOpening> openings, List<Vector3> offsets)
         {
             if (openings == null || offsets == null) return;
@@ -1688,17 +1462,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // ─── ROOM GLASS WHOSE WINDOWS ARE THE BUILDING'S, CARRIED IN ───
-        //
-        // The hangar's side walls are glazed in the room by one unreadable sheet a side, each a box
-        // round two tiers of windows of five sizes (26 quads, 17 windows). No count and width can cut
-        // that. The building's side windows CAN be read, all 34 upright, and the building has said
-        // where the room's windows are before: the front band stood within 0.6 m of the door panels
-        // and the room's door frames within 2 cm of them. So every window measured on the building
-        // is carried into the parked room the way the room itself was carried, and one that lands in
-        // this sheet's box is a window of the sheet: that place, that size, facing that way, its
-        // picture at the carried point. The depth of the room's own glass there is NOT known, and the
-        // carried point may stand some centimeters off it; his eye is the instrument for that.
+        // Room glass whose windows are the building's: every window measured on the building is carried into the parked room, and one landing in the sheet's box is a window of the sheet.
         private const float CARRIED_WINDOW_BOX_MARGIN = 0.8f;     // m past the sheet's box a carried window may land
         private static bool TryAddWindowsCarriedFromBuilding(SeamlessInteriorInstance instance, InteriorWindowOpening sheet, List<InteriorWindowOpening> result)
         {
@@ -1754,19 +1518,7 @@ namespace SeamlessInteriors
             return true;
         }
 
-        // ─── ONE BAND OF GLASS THAT IS SEVERAL WINDOWS, AND CANNOT BE READ ───
-        //
-        // The Airfield hangar's end wall is glazed by one object, 23.88 m x 538 cm, whose mesh is not
-        // readable: only its box is, and the size limit below rightly refuses a window that size. The
-        // building it stands in shows what the band is: eight door panels, the glass in each 121 cm
-        // wide, 324 cm from one to the next, and 7 x 324 + 121 = 2389 against the band's 2388, with
-        // the heights and the bottoms equal to the centimeter (2026-09-20). So the table says the
-        // band is N windows of a width, and the box is cut: first and last flush with its ends, the
-        // rest evenly between. Every strip keeps the band's own frame, exactly.
-        //
-        // The band's glass and frost stay with the FIRST strip only. They are one renderer, and what
-        // is done to a window's glass (the frost material on the way in, given back on the way out)
-        // must be done to it once.
+        // One band of glass that is several windows and cannot be read: the table says it is N windows of a width, and the box is cut evenly, first and last flush with its ends.
         private const float BAND_FRAME_DEPTH = 0.6f;                  // m either side of the glass a room frame may stand
         private const float BAND_FRAME_ABOVE_BELOW = 1.5f;            // m a frame's middle may sit above or below the glass's
         private const float BAND_PICTURE_PAST_OUTBOARD_FRAME = 0.04f; // his: the picture 4 cm past a frame standing outside the glass
@@ -1791,17 +1543,7 @@ namespace SeamlessInteriors
                 return true;        // named in the table and wrong: no windows, never one 24 m picture
             }
 
-            // WHICH WAY IS OUT. The ordinary path above read it from where the snow piece sits, and at
-            // the hangar that put the whole band facing INTO the room: measured live 2026-09-21, the
-            // building's eight panels facing +Z in the building's frame and the room's eight strips
-            // -Z, positions agreeing to 0.6 m, and the pairing refuses a pair that faces apart, so it
-            // found none. A band that glazes a whole wall stands at the edge of its room, and the
-            // room's own middle is a safe judge of which side is out, which it is not for a single
-            // window near a room's middle (see the ordinary path). Flipped: outward and right, so the
-            // frame stays right-handed, and the portal plane put back on the outer side of the glass.
-            // The middle is of the room's MESHES of a believable size. Every renderer together gave a
-            // box 253 x 228 x 742 m at the hangar, its middle 200 m away, from one particle system or
-            // sky piece with enormous bounds, and against that the band looked as if it faced out.
+            // Which way is out for a band: the middle of the room's believable meshes decides, since a band glazing a whole wall stands at the edge of its room.
             Vector3 roomMiddle = band.GlassCenter; bool anyRenderer = false; Bounds room = new Bounds();
             if (instance.MasterInterior != null)
                 foreach (var meshRenderer in instance.MasterInterior.GetComponentsInChildren<MeshRenderer>(true))
@@ -1824,18 +1566,7 @@ namespace SeamlessInteriors
             wallGroups++;
             float pitch = (band.Width - width) / (row.Windows - 1);
 
-            // WHERE THE WINDOWS ARE, AND HOW DEEP THEIR FRAMES STAND: from the room's own frames. The
-            // hangar's eight interior door panels stand at the building's uneven pitch (311 to 350 cm)
-            // and staggered in depth like its sliding doors, 22 cm inside the glass sheet behind the
-            // middle doors to 24 cm outside it behind the outer ones. An even cut put pictures up to
-            // 27 cm off their frames, and one picture plane for all hid the outer frames or floated
-            // behind the middle ones (2026-09-21, six failures in a row, each caught by his eye). His
-            // rule: the picture just past the room's frame, the view from just outside the building's.
-            // The frames' meshes cannot be read; their box CENTERS can be trusted (equal to the
-            // building's paired panes within 2 cm) and their extents cannot (a 3.53 m panel reads
-            // 1 m deep once the building's yaw inflates its box), so only centers are used, and the
-            // margins past a frame are his: 4 cm where the frame stands outside the glass, 8 cm where
-            // it stands inside.
+            // Window positions and frame depths come from the room's own frame centres, which can be trusted, with the stated margins past a frame.
             var frameAcross = new List<float>(); var frameDepth = new List<float>();
             if (anyRenderer)
                 foreach (var meshRenderer in instance.MasterInterior.GetComponentsInChildren<MeshRenderer>(true))
@@ -1879,9 +1610,7 @@ namespace SeamlessInteriors
                     strip.PortalCenter = strip.GlassCenter + band.Outward * plane;
                     strip.PortalOffsetLocal = plane;
                     strip.FrameDepthIntoRoom = depthIn; strip.FrameDepthKnown = true;
-                    // The frost stands on this window's own picture, not the band's one glass sheet: on the
-                    // sheet it hung in the room before the outer doors and hid behind the middle doors'
-                    // pictures (owner, 2026-10-24). At the picture the cover goes to the room side of it.
+                    // The frost stands on this window's own picture rather than the band's single glass sheet, on the room side of the picture.
                     strip.CoverOut = plane;
                 }
                 strip.Width = width;
@@ -1960,16 +1689,7 @@ namespace SeamlessInteriors
                         if (pieceBounds.SqrDistance(result[windowIndex].GlassCenter) < NO_GLASS_NEAR_A_WINDOW * NO_GLASS_NEAR_A_WINDOW) byAWindow = true;
                     if (byAWindow) continue;
 
-                    // WHICH WAY THE WALL FACES COMES FROM A WINDOW ON THE SAME WALL, never from the painted
-                    // piece. The first version took the piece's first triangle, and the piece over
-                    // Grey Mother's door is not flat: it is a bowl, its triangles facing fifty ways
-                    // and its corners spread 111 cm in depth. The console trial happened on a
-                    // triangle facing nearly right and measured 146 x 35 cm; the mod's own run took
-                    // one 40 degrees off, searched a skewed slab of the wall and measured 208 x 143,
-                    // which the size check below refused. Same method, a lucky and an unlucky start.
-                    // The window whose glass plane passes nearest the piece's middle is on its wall
-                    // (here an upstairs window right above, 8 cm); its outward is the wall's, and its
-                    // glass plane is where this opening's picture stands, in line with its neighbors.
+                    // Which way the wall faces comes from a window on the same wall, never from the painted piece, whose triangles can face many ways.
                     Vector3 pieceMiddle = pieceBounds.center;
                     int sameWall = -1; float nearestPlane = float.MaxValue;
                     for (int windowIndex = 0; windowIndex < found; windowIndex++)
@@ -2003,9 +1723,7 @@ namespace SeamlessInteriors
                         var wallFilter = wall.GetComponent<MeshFilter>();
                         if (wallFilter == null || wallFilter.sharedMesh == null || !wallFilter.sharedMesh.isReadable) continue;
                         Transform wallTransform = wall.transform;
-                        // Only a mesh that CONTAINS the hole. By the mesh's own box: a renderer's bounds
-                        // cannot be trusted while the room is switched off, which it is when a building
-                        // is set up from outside.
+                        // Only a mesh that contains the hole, judged by the mesh's own box, since renderer bounds cannot be trusted while the room is switched off.
                         if (wallFilter.sharedMesh.bounds.SqrDistance(wallTransform.InverseTransformPoint(middle)) > 0.01f) continue;
                         Vector3[] wallVertices = wallFilter.sharedMesh.vertices;
                         for (int vertexIndex = 0; vertexIndex < wallVertices.Length; vertexIndex++)
@@ -2067,12 +1785,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // THE BACKDROP IS KNOWN BY ITS MATERIAL. Every style's painted "outside" wears a material
-        // of the GLB_GlowExt family (GLB_GlowExt_B01 on the lake-cabin style, GLB_GlowExt_C on the
-        // other two), while its object is named OBJ_LakeCabinInteriorWindow, Obj_WindowCabinABG or
-        // OBJ_TrailerWindow. The backdrop is what tells which way a window faces when it carries no
-        // snow, which is every window in SafeHouseA and the trailers, so matching it by one
-        // style's name is what left those buildings with no windows at all.
+        // The backdrop is known by its material family (GLB_GlowExt), not by one style's object name; it tells which way a window faces when it has no snow.
         private const string BACKDROP_MATERIAL_PREFIX = "GLB_GlowExt";
 
         // role: 0 glass, 1 snow, 2 frame, 3 backdrop.
@@ -2086,9 +1799,7 @@ namespace SeamlessInteriors
                 || materialName.StartsWith(BACKDROP_MATERIAL_PREFIX);
         }
 
-        // The nearest ancestor of a glass pane, at most three levels up and never the clone's own
-        // root, that has a backdrop somewhere beneath it. Falls back to the glass's parent, which
-        // is what this used before, so a window with no backdrop is handled exactly as it was.
+        // The nearest ancestor of a glass pane, at most three levels up and never the clone root, that has a backdrop beneath it; falls back to the glass's parent.
         private static Transform FindWindowRoot(Transform glass, Transform cloneRoot)
         {
             Transform current = glass.parent;
@@ -2106,9 +1817,7 @@ namespace SeamlessInteriors
             return glass.parent;
         }
 
-        // Every renderer of one role under a pane. A pane can carry more than one of each: the
-        // frost is a separate mesh per variant, and taking out only the first would clear part of
-        // a window and leave the rest of it iced over.
+        // Every renderer of one role under a pane, since a pane can carry several (for example one frost mesh per variant).
         private static List<Renderer> CollectRoleRenderers(Transform paneRoot, int role)
         {
             var found = new List<Renderer>();
@@ -2129,11 +1838,7 @@ namespace SeamlessInteriors
             return found;
         }
 
-        // role: 0 glass (by material), 1 snow, 2 frame, 3 backdrop.
-        //
-        // Mesh bounds through the transform rather than Renderer.bounds, because a clone spends
-        // most of its life inactive and Renderer.bounds on an inactive object reports a box at
-        // the world origin.
+        // role: 0 glass (by material), 1 snow, 2 frame, 3 backdrop; mesh bounds through the transform, because renderer bounds of an inactive object are at the origin.
         private static bool TryLocalBoundsOfRole(Transform paneRoot, Transform rootTransform, Matrix4x4 worldToLocal,
                                                  int role, out Bounds bounds, out Renderer roleRenderer)
         {

@@ -26,56 +26,7 @@ namespace SeamlessInteriors
 
     public partial class SeamlessInteriorsMod
     {
-        // ─────────────────────────────────────────────────────────────────────
-        // BACKWARDS COMPATIBILITY WITH PRE-MOD SAVES
-        //
-        // THE PROBLEM
-        // A player with a 1000 day save has spent those 1000 days in the ORIGINAL
-        // interior scenes: the loading-screen Camp Office, a separate scene the game
-        // saves under its own key. Everything they did in there - items dropped on the
-        // floor, container contents, harvested furniture, opened lockers, placed
-        // decorations, cleared junk - lives in that scene's SceneSaveGameFormat.
-        //
-        // The mod never reads it. It builds a fresh clone from the scene template and
-        // restores only its own JSON files, which for such a save do not exist. The
-        // result: a pristine, never-visited Camp Office, and (worse) a FRESH LOOT ROLL,
-        // so the building the player emptied 900 days ago is full again.
-        //
-        // THE KEY INSIGHT THAT MAKES THIS CHEAP
-        // LoadInteriorScenes reparents the interior scene roots with
-        // SetParent(MasterInterior, worldPositionStays: false) while MasterInterior is
-        // still at identity. So every child's local position IS its original
-        // interior-scene world position, and MasterInterior.InverseTransformPoint(w)
-        // gives that coordinate back after the clone has been moved onto the shell.
-        //
-        // The mod's own JSON files already store positions in exactly that space - and
-        // so does the game's own scene save data. The two formats are in the SAME
-        // COORDINATE SYSTEM. No transform maths is needed, only a transcode.
-        //
-        // THE DESIGN
-        // This file is a TRANSCODER, not a second restore path:
-        //
-        //   vanilla SceneSaveGameFormat  ->  the mod's own JSON files
-        //
-        // Once the files are written, the ordinary RestoreInactiveSceneGearItems /
-        // RestoreContainerData / RestoreInteractiveState / RestoreJunkState do all the
-        // actual work, completely unchanged. From the second load onwards this building
-        // is indistinguishable from one that was always played with the mod.
-        //
-        // Placed furniture is the one exception: those objects do not exist in the
-        // scene template at all, so a transform-only record has nothing to attach to.
-        // They go into the mod's own _spawn_placeables.json and are re-created through
-        // the game's Placeable.FindOrCreateAndDeserialize
-        // (see ApplyLegacyPlaceablesRoutine and RestoreSpawnedPlaceables).
-        //
-        // Everything is gated on a per-instance marker file, so the import can only
-        // ever happen once per building per save.
-        //
-        // The marker records a FACT ABOUT THE PLAYTHROUGH - "already imported", "the mod
-        // owns this building", "never visited". A statement that is merely true right now
-        // is not one of those and must not be written down; see the "brand new game" step
-        // in ProbeLegacySave for what persisting one costs.
-        // ─────────────────────────────────────────────────────────────────────
+        // Backwards compatibility with pre-mod saves: a transcoder from the vanilla SceneSaveGameFormat into the mod's own data (same coordinate system), done once per building per save and recorded by a marker.
 
         // Marker: written once the import has been decided, whatever the outcome.
         // Its existence alone stops the import from ever being attempted again.
@@ -91,19 +42,7 @@ namespace SeamlessInteriors
             return GetInstanceEntryName(instance, "_legacy_backup.json");
         }
 
-        // ─────────────────────────────────────────────────────────────────────
-        // PROBE - runs during Run(), must stay cheap
-        //
-        // Only decides WHETHER there is anything to import. The expensive JSON parse
-        // and the transcode happen later, during hydration.
-        //
-        // The result feeds one important decision at Run() time: a building the player
-        // visited before must NOT roll fresh loot (see the LegacyImportPending check in
-        // Run()).
-        // ─────────────────────────────────────────────────────────────────────
-        // finalAttempt: called from hydration, after every building has been probed once.
-        // Nothing more will be learned by waiting, so an unresolved building is settled
-        // here instead of being asked about again.
+        // Probe: only decides whether there is anything to import (cheap, during Run()); finalAttempt settles an unresolved building at hydration time.
         public static void ProbeLegacySave(SeamlessInteriorInstance instance, bool finalAttempt = false)
         {
             if (instance == null || instance.MasterInterior == null) return;
@@ -121,10 +60,7 @@ namespace SeamlessInteriors
             string saveName = SaveGameSystem.m_CurrentSaveName;
             if (string.IsNullOrEmpty(saveName)) return;
 
-            // 1) Already decided for this building in this save.
-            //
-            //    ...with ONE exception, and it is the exception that used to eat a whole
-            //    playthrough's worth of interior history. See ShouldHonourMarker.
+            // 1) Already decided for this building in this save, with one exception (see ShouldHonourMarker).
             string markerPath = GetLegacyMarkerEntryName(instance);
             if (markerPath == null) return;
             if (SaveStore.Exists(markerPath))
@@ -155,19 +91,7 @@ namespace SeamlessInteriors
                 return;
             }
 
-            // 3) Brand new game: there is no history to inherit YET.
-            //    (CheckNewGameLootLock uses the same threshold.)
-            //
-            //    DELIBERATELY NOT WRITTEN TO DISK. "This game is three minutes old" is a
-            //    statement about this moment, not about the save, and it stops being true
-            //    a few minutes later - unlike "mod-data-exists" or "never-visited", which
-            //    are facts about the playthrough and are safe to record forever.
-            //
-            //    Persisting it cost a whole test session: the player started a new game,
-            //    spawned INSIDE the original loading-screen Camp Office, spent hours in
-            //    there filling the vanilla scene save with real history, walked out - and
-            //    met a pristine clone, because a marker written at minute zero had already
-            //    answered the question for good.
+            // 3) Brand new game: no history to inherit yet; deliberately not written to disk because it is true only for this moment.
             if (IsBrandNewGame())
             {
                 if (s_DebugBounds)
@@ -175,20 +99,13 @@ namespace SeamlessInteriors
                 return;
             }
 
-            // 4) Does the save actually contain this interior?
-            //    A building the player never entered in 1000 days has no entry at all -
-            //    and that is exactly right: the mod then does its normal first-time loot
-            //    roll, so the house is found untouched, as it should be.
+            // 4) Does the save contain this interior? A building never entered has no entry, and the normal first-time loot roll applies.
             bool ambiguous;
             if (!ResolveLegacySource(instance, out ambiguous))
             {
                 if (ambiguous && !finalAttempt)
                 {
-                    // Buildings are probed in config order, so a sibling sharing this
-                    // scene may simply not have claimed its key yet. Deciding now would
-                    // be deciding on incomplete information, so no marker is written and
-                    // the question is asked again at hydration time, by which point every
-                    // sibling has been probed (see HydrateRoutine).
+                    // Buildings are probed in config order, so a sibling sharing this scene may not have claimed its key yet; no marker is written and the question is asked again at hydration.
                     instance.LegacyImport = LegacyImportState.Unknown;
                     return;
                 }
@@ -216,10 +133,7 @@ namespace SeamlessInteriors
             return instance != null && instance.LegacyImport == LegacyImportState.Pending;
         }
 
-        // Under ~3 minutes of played time means the save was made moments ago. The same
-        // threshold CheckNewGameLootLock uses; the two must agree, because one decides
-        // whether the previous playthrough's files are wiped and the other whether this
-        // one has any history to inherit.
+        // Under about three minutes of played time means a brand new game; the same threshold CheckNewGameLootLock uses.
         private static bool IsBrandNewGame()
         {
             try
@@ -230,29 +144,7 @@ namespace SeamlessInteriors
             catch { return false; }
         }
 
-        // ─────────────────────────────────────────────────────────────────────
-        // IS AN EXISTING MARKER STILL AN ANSWER?
-        //
-        // Normally yes - that is the whole point of the marker, and re-importing over
-        // the mod's own data would be far worse than not importing at all.
-        //
-        // The exception is a marker that says "new-game". Older builds wrote that at
-        // minute zero of a playthrough and treated it as final, which is wrong twice
-        // over:
-        //
-        //   * within one playthrough, the player can walk into an ORIGINAL interior
-        //     scene afterwards (the spawn point put them there, or the mod's own
-        //     fall-back portal did) and fill it with real history that then had to be
-        //     imported - and never was;
-        //
-        //   * across playthroughs, the game hands the slot name of a deleted save to the
-        //     next new game, and the mod's files are not deleted with the save. A
-        //     "new-game" marker from the previous occupant of "sandbox30" answered for
-        //     its replacement.
-        //
-        // So a "new-game" marker is honoured only while the game really is still new.
-        // Once the clock has moved on it is deleted and the question asked properly.
-        // Every other result stays final.
+        // Is an existing marker still an answer? Yes, except a "new-game" marker, which is honoured only while the game really is still new.
         private static bool ShouldHonourMarker(SeamlessInteriorInstance instance, string markerPath)
         {
             string result = ReadLegacyMarkerResult(markerPath);
@@ -291,16 +183,7 @@ namespace SeamlessInteriors
             return $"'{ReadLegacyMarkerResult(entryName) ?? "?"}'";
         }
 
-        // ─────────────────────────────────────────────────────────────────────
-        // SOURCE RESOLUTION
-        //
-        // Several buildings can share one interior scene (LakeCabinA_1/2/3 all use the
-        // "LakeCabinA" scene). The game keeps them apart by storing INSTANCED scene
-        // saves addressed by the entrance door's LoadScene GUID, so that is tried
-        // first. The plain scene name is only accepted when this region has exactly ONE
-        // building using that scene - otherwise three identical cabins would all import
-        // the same data.
-        // ─────────────────────────────────────────────────────────────────────
+        // Source resolution: several buildings can share one interior scene, so the instanced scene key (door GUID) is tried first and the plain scene name only when exactly one building uses it.
         private static bool ResolveLegacySource(SeamlessInteriorInstance instance, out bool ambiguous)
         {
             ambiguous = false;
@@ -319,12 +202,7 @@ namespace SeamlessInteriors
 
             string baseName = instance.Config.InteriorSceneBaseName;
 
-            // 1) The entrance door's GUID (handles instanced scenes exactly).
-            //
-            // The game stores an instanced scene under the key "<SceneName>_<door GUID>"
-            // - confirmed against a real save's key list. The plain key name is tried
-            // first because it needs no guid->file map to be intact, with the dedicated
-            // guid lookup as a second chance.
+            // 1) The entrance door's GUID: the game stores an instanced scene under "<SceneName>_<door GUID>"; the plain key is tried first, the guid lookup second.
             string doorGuid = FindLegacyDoorGuid(instance);
             if (!string.IsNullOrEmpty(doorGuid))
             {
@@ -347,13 +225,7 @@ namespace SeamlessInteriors
                 }
             }
 
-            // 2) LAST UNCLAIMED INSTANCED KEY.
-            //
-            // Door resolution can fail for one building out of a set - the trigger may be
-            // a loose object on the map rather than a child of the shell, or sit further
-            // from the building than the search radius. When every OTHER building sharing
-            // this scene has already claimed its key and exactly one key and one building
-            // are left over, the pairing is forced and there is nothing to guess.
+            // 2) Last unclaimed instanced key: when exactly one key and one building are left over, the pairing is forced.
             string leftover = FindLastUnclaimedInstancedKey(instance, baseName);
             if (leftover != null && TryLoadSlotString(saveName, leftover, false, out raw))
             {
@@ -394,9 +266,7 @@ namespace SeamlessInteriors
             return false;
         }
 
-        // When exactly one instanced key and one building are left unpaired, that pairing
-        // is the only one possible. Returns null in every other case - a guess between
-        // two candidates would put one house's belongings in another.
+        // When exactly one instanced key and one building are left unpaired that pairing is the only one possible; null in every other case.
         private static string FindLastUnclaimedInstancedKey(SeamlessInteriorInstance instance, string baseName)
         {
             if (string.IsNullOrEmpty(baseName)) return null;
@@ -500,11 +370,7 @@ namespace SeamlessInteriors
             return count;
         }
 
-        // Finds the exterior door that WOULD have loaded this interior in the vanilla
-        // game, and returns its LoadScene GUID.
-        //
-        // The doors inside a clone are skipped: their m_SceneToLoad points back at the
-        // region, not at the interior.
+        // Finds the exterior door that would have loaded this interior in the vanilla game and returns its LoadScene GUID; doors inside a clone are skipped.
         private static string FindLegacyDoorGuid(SeamlessInteriorInstance instance)
         {
             string wanted = instance.Config.InteriorSceneBaseName;
@@ -542,11 +408,7 @@ namespace SeamlessInteriors
             return best;
         }
 
-        // Reads one entry out of the current save slot as a raw string.
-        //
-        // The game stores scene data either as a JSON string or as the serialized
-        // object itself depending on version, so both are tried. Whichever works, the
-        // caller ends up with the JSON text of a SceneSaveGameFormat.
+        // Reads one entry out of the current save slot as a raw string; scene data is stored as a JSON string or as the object itself depending on version, so both are tried.
         private static bool TryLoadSlotString(string saveName, string id, bool byGuid, out string raw)
         {
             raw = null;
@@ -559,9 +421,7 @@ namespace SeamlessInteriors
                     ? SaveGameSlots.TryLoadDataFromSlotUsingGuid<string>(saveName, id, out asString)
                     : SaveGameSlots.TryLoadDataFromSlot<string>(saveName, id, out asString);
 
-                // The result is only trusted when it actually looks like scene save data.
-                // Asking for a string back can succeed and still hand over something
-                // useless, depending on how the slot stored the entry.
+                // The result is only trusted when it looks like scene save data.
                 if (succeeded && LooksLikeSceneSave(asString))
                 {
                     raw = asString;
@@ -597,9 +457,7 @@ namespace SeamlessInteriors
             return false;
         }
 
-        // A scene save is a JSON object carrying the SceneSaveGameFormat fields. This is
-        // deliberately loose - the exact field set varies between game versions - but
-        // strict enough to reject a value that is not scene data at all.
+        // A scene save is a JSON object carrying the SceneSaveGameFormat fields; deliberately loose across game versions but strict enough to reject other values.
         private static bool LooksLikeSceneSave(string text)
         {
             if (string.IsNullOrEmpty(text)) return false;
@@ -627,13 +485,7 @@ namespace SeamlessInteriors
                 out raw);
         }
 
-        // ─────────────────────────────────────────────────────────────────────
-        // TRANSCODE - vanilla scene save -> the mod's own JSON files
-        //
-        // Runs inside the hydration coroutine, so the work is spread over frames: a
-        // 1000 day building can hold a few hundred entries and parsing them all in one
-        // frame would be a visible hitch.
-        // ─────────────────────────────────────────────────────────────────────
+        // Transcode: vanilla scene save to the mod's own data, spread over frames inside the hydration coroutine.
         public static IEnumerator TranscodeLegacySaveRoutine(SeamlessInteriorInstance instance)
         {
             if (instance == null || instance.MasterInterior == null)
@@ -677,23 +529,7 @@ namespace SeamlessInteriors
 
             int gearCount = 0, containerCount = 0, stateCount = 0, placeableCount = 0;
 
-            // ─── 1. Placed furniture and decorations ───
-            //
-            // THIS MUST COME FIRST, AND THE REASON IS NOT OBVIOUS.
-            //
-            // In The Long Dark a container IS a placeable: lockers, crates and drawers
-            // can all be picked up and put down somewhere else. In a base the player has
-            // lived in for a thousand days most of them HAVE been moved.
-            //
-            // The vanilla container records address a container by the position it ended
-            // up at. The clone, freshly built from the scene template, still has every
-            // container at its original factory position - so matching them before the
-            // furniture has been moved compares two completely different layouts and
-            // almost everything misses. (Measured on a real save: 5 matched, 68 missed.)
-            //
-            // Moving the furniture first puts the clone into the layout the save is
-            // describing, and the container pass then lines up. It also creates the
-            // containers the player crafted, which do not exist in the template at all.
+            // 1. Placed furniture and decorations come first, since containers are addressed by their moved position and crafted containers do not exist in the template.
             IEnumerator placeRoutine = ApplyLegacyPlaceablesRoutine(instance, saveFormat, count => placeableCount = count);
             while (placeRoutine.MoveNext()) yield return placeRoutine.Current;
 
@@ -743,16 +579,7 @@ namespace SeamlessInteriors
             ModLogger.Info($"[LEGACY] {id}: old save imported - {gearCount} items, {containerCount} containers, {stateCount} interaction states, {placeableCount} placed objects.");
         }
 
-        // The import was promised but could not be delivered.
-        //
-        // SELF-HEALING: Run() suppressed this building's initial loot roll because the
-        // import was going to provide the real contents. That promise is now broken, so
-        // the "loot already generated" flag is cleared again. The marker written here
-        // stops the import from being retried, so the NEXT region load takes the ordinary
-        // first-time path and rolls the building's loot properly.
-        //
-        // For this session the building is left with the scene template's full candidate
-        // set, i.e. too much loot rather than none - the harmless direction to fail in.
+        // The import was promised but could not be delivered: the "loot already generated" flag is cleared again so the next region load rolls the building's loot normally.
         private static void FailLegacyImport(SeamlessInteriorInstance instance, string result, string why)
         {
             string id = instance.Config.ResolvedInstanceId;
@@ -767,27 +594,7 @@ namespace SeamlessInteriors
             instance.LegacyRawBlob = null;
         }
 
-        // ─────────────────────────────────────────────────────────────────────
-        // RANDOM SPAWN CANDIDATES
-        //
-        // A RandomSpawnObject is not a spawner, it is a FILTER: the scene ships with
-        // every candidate object present and enabled, and at runtime the component
-        // leaves only as many enabled as the difficulty allows.
-        //
-        // Because a pre-mod building must not re-roll its loot, Run() suppresses the roll
-        // and destroys the filter components - which leaves EVERY candidate enabled. For
-        // gear that does not matter, since all loose gear is destroyed and respawned from
-        // the imported list anyway. For everything else that is not gear it very much
-        // does: the room fills up with objects the player's real save never had.
-        //
-        // The vanilla save records exactly which object each filter settled on, so that
-        // decision can simply be replayed.
-        //
-        // MUST BE CALLED FROM Run(), BEFORE THE FILTER COMPONENTS ARE DESTROYED - once
-        // they are gone there is no way to tell which objects were candidates.
-        //
-        // Deliberately conservative: without a usable record nothing is touched at all,
-        // so a format surprise can only ever leave the old behaviour, never empty a room.
+        // Random spawn candidates: a RandomSpawnObject is a filter, so the vanilla save's recorded choice is replayed before Run() destroys the filter components; without a usable record nothing is touched.
         public static int ApplyLegacyRandomSpawns(SeamlessInteriorInstance instance)
         {
             if (!IsLegacyImportPending(instance)) return 0;
@@ -796,9 +603,7 @@ namespace SeamlessInteriors
             string raw = instance.LegacyRawBlob;
             if (string.IsNullOrEmpty(raw)) return 0;
 
-            // Only this one field is pulled out of the blob: parsing the whole
-            // SceneSaveGameFormat here would put the cost of the entire import back into
-            // the loading screen, which is exactly what hydration exists to avoid.
+            // Only this one field is extracted from the blob, so the whole SceneSaveGameFormat is not parsed during the loading screen.
             string blob = ExtractNestedJsonField(raw, "m_RandomSpawnObjectManagerSerialized");
             if (string.IsNullOrEmpty(blob)) return 0;
 
@@ -876,14 +681,10 @@ namespace SeamlessInteriors
             return kept;
         }
 
-        // How far a candidate may sit from the position recorded for it and still be the
-        // same object. The clone is an exact copy of the scene, so this only absorbs
-        // float round-tripping.
+        // How far a candidate may sit from its recorded position and still be the same object; it only absorbs float round-tripping.
         private const float RANDOM_SPAWN_OBJECT_MATCH_RADIUS = 0.35f;
 
-        // Pulls one nested "…Serialized" string out of a SceneSaveGameFormat blob without
-        // deserializing the whole thing. The game escapes those payloads, so the value is
-        // unescaped on the way out.
+        // Pulls one nested "...Serialized" string out of a SceneSaveGameFormat blob without deserializing the whole thing, unescaping it on the way out.
         private static string ExtractNestedJsonField(string blob, string fieldName)
         {
             string marker = "\"" + fieldName + "\"";
@@ -902,15 +703,7 @@ namespace SeamlessInteriors
             return UnescapeJson(blob.Substring(openingQuote + 1, closingQuote - openingQuote - 1));
         }
 
-        // ─── 1. Gear ───────────────────────────────────────────────────────────
-        //
-        // Vanilla: GearSaveList { m_SerializedItems: [ { m_PrefabName, m_SearializedGear } ] }
-        // The position and rotation live inside m_SearializedGear as a
-        // GearItemSaveDataProxy, already in interior-scene space = clone-local space.
-        //
-        // The mod's format keeps the serialized payload verbatim in "s", so the item's
-        // full internal state (condition, decay, food/liquid, cooking pot contents)
-        // survives untouched - exactly as it would have in the original scene.
+        // 1. Gear: the vanilla list's position and rotation are already in clone-local space, and the serialized payload is kept verbatim in "s".
         private static int TranscodeGear(SeamlessInteriorInstance instance, SceneSaveGameFormat saveFormat)
         {
             string blob = saveFormat.m_GearManagerSerialized;
@@ -958,16 +751,7 @@ namespace SeamlessInteriors
                     if (bare.Length > 0 && bare[0] != '{' && bare[0] != '[') guid = bare.Trim('"');
                 }
 
-                // SCALE IS DELIBERATELY WRITTEN AS ZERO, MEANING "DO NOT TOUCH IT".
-                //
-                // The vanilla gear record has no scale field at all, and writing 1 in its
-                // place is not a harmless default: the game parents some items to a place
-                // point on a shelf or workbench, and those anchors carry their own scale.
-                // Forcing localScale to 1 threw that away and the item ballooned - a
-                // hacksaw the height of the player, a bandage bigger than the player.
-                //
-                // The restore skips the assignment for a zero scale, leaving whatever the
-                // game's own deserialize produced, which is by definition correct.
+                // Scale is written as zero, meaning "do not touch it": the vanilla record has no scale and forcing 1 would inflate items parented to scaled anchors.
                 entries.Add(
                     $"{{\"name\":\"{EscapeJson(prefabName)}\",\"guid\":\"{EscapeJson(guid ?? "")}\"," +
                     $"\"px\":{position.x:R},\"py\":{position.y:R},\"pz\":{position.z:R}," +
@@ -979,22 +763,12 @@ namespace SeamlessInteriors
             string path = GetInactiveSceneGearEntryName(instance);
             if (path == null) return 0;
 
-            // NOTE: the file is written even when it ends up empty. An empty gear file
-            // is meaningful - it tells RestoreInactiveSceneGearItems to clear the raw
-            // template loot out of a building the player already stripped bare.
+            // The file is written even when empty, since an empty gear file tells the restore to clear the template loot out of a building the player stripped bare.
             SaveStore.Write(path, "[\n" + string.Join(",\n", entries) + "\n]");
             return entries.Count;
         }
 
-        // ─── 2. Containers ─────────────────────────────────────────────────────
-        //
-        // Vanilla addresses a container by GUID or by its world position in the
-        // original scene. The mod addresses it by "<name>###<index>", where the index
-        // counts equal names in GetComponentsInChildren order.
-        //
-        // So the vanilla entries are matched against the clone's own containers - by
-        // guid where possible, by local position otherwise - and rewritten under the
-        // mod's key.
+        // 2. Containers: vanilla entries are matched to the clone's containers by guid or local position and rewritten under the mod's "<name>###<index>" key.
         private static int TranscodeContainers(SeamlessInteriorInstance instance, SceneSaveGameFormat saveFormat)
         {
             string blob = saveFormat.m_ContainerManagerSerialized;
@@ -1070,9 +844,7 @@ namespace SeamlessInteriors
                     if (target >= 0) byGuid++;
                 }
 
-                // 2) Position. By now the furniture has been moved into the layout the
-                //    save describes (see the ordering note in TranscodeLegacySaveRoutine),
-                //    so this is an almost exact comparison.
+                // 2) Position: the furniture has already been moved into the saved layout, so this is an almost exact comparison.
                 if (target < 0)
                 {
                     float bestSquaredDistance = CONTAINER_MATCH_RADIUS * CONTAINER_MATCH_RADIUS;
@@ -1085,9 +857,7 @@ namespace SeamlessInteriors
                     if (target >= 0) byPosition++;
                 }
 
-                // 3) Same prefab, nearest one. Last resort for a container whose exact
-                //    position could not be reproduced - putting its contents in the same
-                //    kind of container a metre away is far better than losing them.
+                // 3) Same prefab, nearest one: a last resort so contents are not lost.
                 if (target < 0 && !string.IsNullOrEmpty(csd.m_PrefabName))
                 {
                     string wanted = CleanGearName(csd.m_PrefabName);
@@ -1105,10 +875,7 @@ namespace SeamlessInteriors
 
                 if (target < 0)
                 {
-                    // The first few misses are reported at normal log level, together with
-                    // the closest thing the clone does have. Without that pairing a
-                    // mismatch is impossible to diagnose from a log - the numbers alone
-                    // never say whether the positions, the names or the guids drifted.
+                    // The first few misses are logged with the closest thing the clone has, so a mismatch can be diagnosed from the log.
                     if (missed < CONTAINER_MISS_SAMPLES)
                     {
                         int nearest = -1;
@@ -1144,9 +911,7 @@ namespace SeamlessInteriors
             int matched = byGuid + byPosition + byName;
             ModLogger.Info($"[LEGACY-CONTAINER] {instance.Config.ResolvedInstanceId}: {matched}/{list.m_SerializedContainers.Count} containers matched (guid={byGuid}, position={byPosition}, name={byName}), {missed} did not match. The clone has {containers.Length} containers.");
 
-            // When most of them missed, the numbers alone cannot say why. Showing what
-            // the clone actually holds next to what the save expected is what turns
-            // "68 missed" into an answer.
+            // When most containers missed, show what the clone holds next to what the save expected.
             if (missed > matched && containers.Length > 0)
             {
                 int shown = 0;
@@ -1165,9 +930,7 @@ namespace SeamlessInteriors
             return matched;
         }
 
-        // How close a vanilla container position has to be to a clone container's local
-        // position to count as the same object. The furniture has already been moved into
-        // the saved layout, so this only has to absorb float round-tripping.
+        // How close a vanilla container position must be to a clone container's local position to count as the same object.
         private const float CONTAINER_MATCH_RADIUS = 0.25f;
 
         // Radius for the "same prefab, nearest one" fallback. Generous on purpose: it is
@@ -1177,16 +940,7 @@ namespace SeamlessInteriors
         // How many unmatched containers to describe in the log before going quiet.
         private const int CONTAINER_MISS_SAMPLES = 6;
 
-        // ─── 3. Interaction state ──────────────────────────────────────────────
-        //
-        // Harvestables, open/closers and broken-down objects. Locks and smashables need
-        // no work of their own: the game nests them inside the OpenClose and GearItem
-        // payloads, so they come along for free.
-        //
-        // The mod's key scheme is "<TAG>|g:<guid>", built by BuildStateKey from the
-        // guid inside the serialized payload. The vanilla proxies carry the same guid
-        // (the clone inherits the scene template's ObjectGuid values), so the key can be
-        // written directly without touching the clone at all.
+        // 3. Interaction state: harvestables, open/closers and broken-down objects are written under the mod's "<TAG>|g:<guid>" keys straight from the vanilla proxies' guids.
         private static int TranscodeInteractiveStates(SeamlessInteriorInstance instance, SceneSaveGameFormat saveFormat)
         {
             var entries = new List<string>();
@@ -1242,10 +996,7 @@ namespace SeamlessInteriors
                 string guid = ExtractGuidFromSerialized(element);
                 if (string.IsNullOrEmpty(guid))
                 {
-                    // Without a guid the mod's fallback key needs the object's NAME,
-                    // which the vanilla proxy does not carry. Skipping is the only safe
-                    // choice: an ambiguous entry applied to the wrong object is worse
-                    // than a missing one (BuildStateKey makes the same trade-off).
+                    // Without a guid the fallback key needs the object's name, which the vanilla proxy lacks; skipping is safer than applying to the wrong object.
                     if (s_DebugBounds)
                         ModLogger.Info($"[LEGACY-STATE] {typeTag}: record without a guid skipped.");
                     continue;
@@ -1261,9 +1012,7 @@ namespace SeamlessInteriors
             return count;
         }
 
-        // ─── 6. Fires ──────────────────────────────────────────────────────────
-        // The old scene's FireManager records, put on the clone's fires by guid. The fires
-        // are registered first, or the region's next save would not write them.
+        // 6. Fires: the old scene's FireManager records are put on the clone's fires by guid, with the fires registered first so the region's next save writes them.
         private static void TranscodeFires(SeamlessInteriorInstance instance, SceneSaveGameFormat saveFormat)
         {
             if (string.IsNullOrEmpty(saveFormat.m_FireManagerSerialized) || instance.MasterInterior == null) return;
@@ -1290,26 +1039,7 @@ namespace SeamlessInteriors
             SaveStore.Write(path, $"{{\"cleared\":{(cleared ? "true" : "false")}}}");
         }
 
-        // ─── 5. Placed furniture and decorations ───────────────────────────────
-        //
-        // The vanilla placement list holds two very different kinds of thing, and they
-        // need opposite treatment:
-        //
-        //   a) SCENE FURNITURE THE PLAYER MOVED. The object exists in the clone already
-        //      (same guid, straight from the scene template), so only its transform has
-        //      to be corrected - in place, right now. It must NOT be handed to the
-        //      game's placement system: the clone's template placeables are deliberately
-        //      invalidated so the vanilla save never adopts them.
-        //
-        //   b) FURNITURE THE PLAYER PUT DOWN. There is nothing in the clone to match, so
-        //      the object has to be re-created. Those entries are written into the mod's
-        //      own _spawn_placeables.json, which is re-applied on every load from then on
-        //      (see SaveSpawnedPlaceables / RestoreSpawnedPlaceables). Handing them to
-        //      the vanilla registry instead would not survive: PlaceableManager.Add is
-        //      blocked while any building is still cloning.
-        //
-        // The vanilla positions are already in interior-scene space, which IS the mod's
-        // clone-local space, so the spawn file can be written without any conversion.
+        // 5. Placed furniture and decorations: (a) scene furniture the player moved is corrected in place, (b) furniture the player put down is re-created through the mod's own spawn file.
         private static IEnumerator ApplyLegacyPlaceablesRoutine(SeamlessInteriorInstance instance,
                                                                 SceneSaveGameFormat saveFormat,
                                                                 System.Action<int> onDone)
@@ -1347,15 +1077,7 @@ namespace SeamlessInteriors
                 try { info = list[index]; }
                 catch { }
 
-                // NOTE: only the guid is required here.
-                //
-                // A "removed" record carries NOTHING ELSE - no name, no position, no
-                // payload at all; m_Serialized is null. It is a tombstone, and the guid is
-                // the whole of its content. Demanding a payload up front (as this loop
-                // originally did) silently threw away every one of them - 406 of the 849
-                // records in a real thousand-day save - which is precisely why the
-                // imported building looked like the player's belongings dropped into an
-                // untouched room.
+                // Only the guid is required: a "removed" record is a tombstone that carries nothing else.
                 if (info == null || string.IsNullOrEmpty(info.m_Guid)) continue;
 
                 try
@@ -1377,16 +1099,10 @@ namespace SeamlessInteriors
                     if (info.m_Serialized != null) withPayload++;
                     if (inClone) guidHits++;
 
-                    // NEVER touch something the player is holding or carrying. A guid can
-                    // resolve to an object that has since ended up on the player, and
-                    // moving or disabling that would take an item out of their hands.
+                    // Never touch something the player is holding or carrying.
                     if (inClone && IsPlayerOrInventory(target.transform)) continue;
 
-                    // ─── (c) THINGS THAT ARE NO LONGER IN THE BUILDING ───
-                    //
-                    // The player picked this chair up, carried it away, or broke it down.
-                    // The clone was built from the untouched scene template, so it still
-                    // HAS that chair. The template copy has to be switched off.
+                    // (c) Things no longer in the building: the template copy of a chair the player picked up or broke down is switched off.
                     if (state == Il2CppTLD.Placement.PlacementState.Removed ||
                         state == Il2CppTLD.Placement.PlacementState.OnPlayer)
                     {
@@ -1435,9 +1151,7 @@ namespace SeamlessInteriors
                         {
                             spawnEntries.Add($"{{\"g\":\"{EscapeJson(info.m_Guid)}\",\"d\":\"{EscapeJson(serialized)}\"}}");
 
-                            // Mark it as the player's own from the moment it is imported,
-                            // so the passes that follow never mistake it for scene
-                            // furniture and switch it off or drop it from the save.
+                            // Mark it as the player's own from the moment it is imported, so later passes never mistake it for scene furniture.
                             instance.SpawnedPlaceableGuids.Add(info.m_Guid);
 
                             spawnCount++;
@@ -1466,20 +1180,10 @@ namespace SeamlessInteriors
 
             ModLogger.Info($"[LEGACY-PLACEABLE] {instance.Config.ResolvedInstanceId}: {movedCount} moved, {spawnCount} placed by the player, {removedCount} removed (disabled in the clone), {missingRemovals} removed but not present in the clone (total records {list.Count}).");
 
-            // WHAT THE SAVE ACTUALLY HANDED OVER.
-            //
-            // "0 tasinmis" has two completely different causes and the counts above
-            // cannot tell them apart: either the records were there and none of them
-            // matched a guid in the clone, or the save carried no transforms in the
-            // first place (every record a bare Removed tombstone). Only the second is
-            // normal, and only this breakdown says which one happened.
+            // Record dump: tells whether the records were there but matched nothing in the clone, or the save carried no transforms at all.
             ModLogger.Info($"[LEGACY-PLACEABLE] {instance.Config.ResolvedInstanceId}: record dump - Active={activeStateCount} Removed={removedStateCount} OnPlayer={onPlayerStateCount} Inactive={inactiveStateCount} Unregistered={unregisteredStateCount} | records carrying a position={withPayload}, guid found in the clone={guidHits}.");
 
-            // A save with records but no transforms among them is the signature of one
-            // specific regression: something refusing the game's own
-            // PlaceableManager.Add while the player was inside the original interior, so
-            // the save kept every "picked up" and lost every "put down".
-            // (see PreventPlaceableAutoRegisterPatch / IsInteriorLoadedAsCloneTemplate)
+            // A save with records but no transforms means the game's PlaceableManager.Add was refused while the player was inside the original interior.
             if (withPayload == 0 && list.Count > 0)
                 ModLogger.Warning($"[LEGACY-PLACEABLE] {instance.Config.ResolvedInstanceId}: the placement list in the old save holds {list.Count} records but none of them carries a position (all 'removed'). The placements in the original scene were never written to the game's save - furniture positions cannot be imported.");
 
@@ -1517,10 +1221,7 @@ namespace SeamlessInteriors
 
         // ─── JSON helpers ──────────────────────────────────────────────────────
 
-        // Splits a top-level JSON array into its element substrings, without
-        // deserializing anything. Quote and escape aware, so a payload that itself
-        // contains an escaped JSON document (which the game's nested "*Serialized"
-        // fields all do) cannot break the split.
+        // Splits a top-level JSON array into element strings without deserializing, aware of quotes and escapes.
         private static List<string> SplitJsonArray(string json)
         {
             var result = new List<string>();
@@ -1601,9 +1302,7 @@ namespace SeamlessInteriors
             if (trimmed.Length > 0) target.Add(trimmed);
         }
 
-        // The game writes these aggregate lists either as an array of objects or as an
-        // array of already-serialized strings, depending on the type. A string element
-        // is unwrapped so the caller always sees the object text itself.
+        // Aggregate lists are either arrays of objects or arrays of serialized strings; a string element is unwrapped so the caller sees the object text.
         private static string UnwrapJsonStringElement(string element)
         {
             if (string.IsNullOrEmpty(element) || element[0] != '"') return element;
@@ -1614,13 +1313,7 @@ namespace SeamlessInteriors
             return UnescapeJson(element.Substring(1, end - 1));
         }
 
-        // ─────────────────────────────────────────────────────────────────────
-        // F6 DIAGNOSTIC
-        //
-        // The scene keys a save really contains cannot be guessed from outside the
-        // game. This dumps them, plus what the mod resolved for every building, so a
-        // mismatch can be spotted and fixed with LegacySceneKeyOverride.
-        // ─────────────────────────────────────────────────────────────────────
+        // F6 diagnostic: dumps the scene keys a save really contains and what the mod resolved for every building, so a mismatch can be fixed with LegacySceneKeyOverride.
         public static void DumpLegacySaveDiagnostics()
         {
             string saveName = SaveGameSystem.m_CurrentSaveName;
@@ -1652,12 +1345,7 @@ namespace SeamlessInteriors
                 string doorGuid = null;
                 try { doorGuid = FindLegacyDoorGuid(instance); } catch { }
 
-                // WHY the state is what it is, not just what it is.
-                //
-                // "durum=NotNeeded kaynak=None" on its own is unreadable: it is the same
-                // line whether the building was never visited, was already imported, or
-                // was silenced by a leftover marker from a deleted playthrough. The
-                // marker file holds the actual reason, so it is printed with it.
+                // The marker file holds the reason for the state, so it is printed with it.
                 ModLogger.Info($"[LEGACY-DIAG] {instance.Config.ResolvedInstanceId}: scene='{instance.Config.InteriorSceneBaseName}' state={instance.LegacyImport} source={instance.LegacySource} id='{instance.LegacySourceId ?? "-"}' doorGUID='{doorGuid ?? "-"}' hydrated={instance.ContentHydrated} marker={DescribeLegacyMarker(instance)}");
             }
 
@@ -1665,12 +1353,7 @@ namespace SeamlessInteriors
             DumpOversizedItemDiagnostics();
         }
 
-        // ─── Carried weight ───
-        //
-        // The backpack listing and the carried-weight readout come from different places:
-        // the list shows each item, the readout sums what the game believes is being
-        // carried. When they disagree - items adding up to 27kg while the readout says 2 -
-        // the interesting values are the override flag and the decoration total.
+        // Carried weight: compares the backpack listing with the carried-weight readout, showing the override flag and the decoration total.
         private static void DumpCarriedWeightDiagnostics()
         {
             try
@@ -1694,9 +1377,7 @@ namespace SeamlessInteriors
                     ModLogger.Warning("[WEIGHT-DIAG] The weight override is ON - the HUD is showing a fixed value, not the real load.");
                 }
 
-                // How many of the player's carried decorations the placement registry
-                // still knows about. If the backpack shows furniture but this is 0, the
-                // records were lost and their weight cannot be counted.
+                // How many of the player's carried decorations the placement registry still knows about.
                 int onPlayer = 0;
                 var dictionary = Il2CppTLD.Placement.PlaceableManager.s_Placeables;
                 if (dictionary != null)
@@ -1715,11 +1396,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // ─── Oversized items ───
-        //
-        // Reports anything in the building the player is standing in whose world scale is
-        // far from its prefab's, which is what "a bandage bigger than the player" looks
-        // like from code.
+        // Oversized items: reports anything in the player's building whose world scale is far from its prefab's.
         private static void DumpOversizedItemDiagnostics()
         {
             var instance = GetInstancePlayerIsIn();
@@ -1736,9 +1413,7 @@ namespace SeamlessInteriors
             {
                 if (gear == null || gear.gameObject == null) continue;
 
-                // Items inside a container are scaled by the game itself so they fit the
-                // drawer or box they sit in - a fish at 0.35 in a fridge door is correct,
-                // not a bug. Reporting those buries the real cases in noise.
+                // Items inside a container are scaled by the game to fit and are not reported.
                 if (IsInsideContainer(gear.transform, interiorTransform)) continue;
 
                 checked_++;
@@ -1764,27 +1439,12 @@ namespace SeamlessInteriors
             DumpMissingObjectDiagnostics(instance);
         }
 
-        // ─── Why is something in this building not on screen? ───
-        //
-        // "It is gone" has three completely different causes and they need different
-        // fixes, so the report separates them:
-        //
-        //   the GameObject is switched off        - something decided it should not exist
-        //   switched on but every renderer is off - the visibility pass never reached it
-        //   neither                               - it is fine, look elsewhere
-        //
-        // For a switched-off object it also says WHO switched it off, which is the part
-        // no amount of staring at the hierarchy can tell you.
+        // Why is something not on screen? Separates a switched-off GameObject (and who switched it off), a switched-on object with every renderer off, and neither.
         private static void DumpMissingObjectDiagnostics(SeamlessInteriorInstance instance)
         {
             int inactive = 0, invisible = 0, fine = 0;
 
-            // Counted separately, because they mean completely different things.
-            //
-            // A dark piece of SCENE furniture is usually correct - the player broke it
-            // down for wood or cleared it as junk, and the interior is supposed to come
-            // back stripped. A dark object the PLAYER PUT THERE is always a bug, and it
-            // is the one worth reading about, so those are the ones listed.
+            // Counted separately: dark scene furniture is usually correct (broken down or cleared as junk), but a dark object the player put there is a bug and is listed.
             int offTemplate = 0, offSpawned = 0, offBrokenDown = 0;
             int shown = 0;
 
@@ -1810,9 +1470,7 @@ namespace SeamlessInteriors
                 string guid = placeable.m_Guid ?? "";
                 bool spawned = instance.SpawnedPlaceableGuids.Contains(guid);
 
-                // Did the game itself hide this because the player broke it down? That is
-                // the single most common legitimate reason for scene furniture to be dark,
-                // and until it is ruled out every count here is unreadable.
+                // Did the game itself hide this because the player broke it down?
                 bool brokenDown = false;
                 try
                 {
@@ -1846,7 +1504,7 @@ namespace SeamlessInteriors
                 else if (brokenDown)
                     why = "broken down by the player (BreakDown), correct";
                 else
-                    why = "sablon objesi, kapatani bilmiyoruz";
+                    why = "template object, what switched it off is unknown";
 
                 ModLogger.Info($"[MISSING-DIAG] {(isOff ? "KAPALI  " : "GORUNMEZ")} '{placeable.gameObject.name}' renderer={enabledRenderers}/{renderers} guid={guid} | {why}");
             }

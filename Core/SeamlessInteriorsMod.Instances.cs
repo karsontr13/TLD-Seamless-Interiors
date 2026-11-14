@@ -42,9 +42,7 @@ namespace SeamlessInteriors
     // Static configuration of one interior.
     public class InteriorConfig
     {
-        // UNIQUE ID: several buildings can share the same scene/shell, so every
-        // config needs its own id.
-        // Left empty, InteriorSceneBaseName is used instead (backwards compatibility).
+        // Unique id: several buildings can share a scene or shell, so every config needs its own id; empty falls back to InteriorSceneBaseName.
         public string InstanceId;
 
         // Returns InstanceId when set, otherwise InteriorSceneBaseName.
@@ -72,32 +70,7 @@ namespace SeamlessInteriors
         // Rotation applied to the clone so it lines up with the exterior shell.
         public Vector3 RotationOffset;
 
-        // Moves the clone away from its shell instead of standing it on top of it.
-        // Zero keeps the author's original behavior: clone on the shell's footprint.
-        //
-        // The two halves never have to overlap, because the player is teleported between
-        // them and only ever stands in one of them. Separating them removes the whole class
-        // of problems caused by two buildings occupying one volume (z-fighting, poke-through,
-        // outdoor props inside the room, the terrain hole, the scale fudge factors).
-        //
-        // THE DEFAULT IS PARKED, STRAIGHT UP, since 2026-09-18, by the owner's decision. Why up is
-        // written out in the Camp Office's config, where it was learned. 40 m until 2026-09-28, then
-        // 80 m: at 40 m a tree top beside Lake Cabin A swayed in the wind into the parked room's
-        // corner (owner). Tree crowns have no collider, so no ray check sees this; 80 m clears any
-        // tree in the game. Checked by downward rays on a 1 m grid for all 15 Mystery Lake rooms:
-        // no terrain or rock inside any of them at 80 m. Other regions are unchecked at 80 m. By that
-        // day parking was carrying: the real view out of the windows and the cull eye that makes
-        // it correct, the porch seen from inside, an exact test for "is the player in this room",
-        // no outdoor-scenery scan, and it would have prevented both of that day's 40 m falls.
-        //
-        // IT HAS ONLY BEEN JUDGED ON THE CAMP OFFICE. Every other building is unchecked. Known
-        // things to look for when checking one: neighbors close enough that two parked rooms, each
-        // about 5% larger than its shell, overlap; terrain or cliffs standing 80 m above the
-        // building; sub-interiors (the farmhouse basement has no shell and a fixed position; the
-        // links between it and the farmhouse already add the target's offset). Vector3.zero on a
-        // config restores the author's original placement for that building.
-        //
-        // The author has not agreed to this. It is how this fork is tested, and the case for it.
+        // Moves the clone away from its shell by this offset (default 80 m straight up) so the two never overlap; Vector3.zero restores the original placement.
         public Vector3 ParkOffset = new Vector3(0f, 80f, 0f);
 
         public bool IsParked => ParkOffset != Vector3.zero;
@@ -125,22 +98,10 @@ namespace SeamlessInteriors
         // SaveKeyPrefix is InstanceId based, so buildings sharing a scene never clash.
         public string SaveKeyPrefix => $"{ResolvedInstanceId}Gen_";
 
-        // OPTIONAL: the key this building's data is stored under in the game's own
-        // (pre-mod) save slot. Normally resolved automatically from the door's GUID or
-        // from InteriorSceneBaseName - see SeamlessInteriorsMod.LegacyImport.cs.
-        // Only set this by hand when automatic resolution picks the wrong entry
-        // (F6 in game lists the keys the current save really contains).
+        // Optional key this building's data is stored under in the pre-mod save slot; set by hand only when automatic resolution picks the wrong entry (F6 lists the keys).
         public string LegacySceneKeyOverride;
 
-        // ─── Caches for name lookups ───
-        //
-        // PrepareMasterInterior searches these two lists for EVERY transform in the
-        // cloned scene. List.Contains means a linear scan with string comparisons:
-        // 5,000 objects x 20 entries x 2 lists = 200,000 string comparisons per
-        // building, times 15 buildings. A HashSet makes it constant time.
-        //
-        // The lists never change after the config is built, so the sets are created
-        // lazily on first use.
+        // Caches for name lookups: HashSets built lazily on first use replace linear list scans per transform.
         private HashSet<string> _destroySet;
         private HashSet<string> _disableSet;
 
@@ -180,26 +141,13 @@ namespace SeamlessInteriors
         public bool IsCloningRoutineActive = false;
         public bool InteriorPersisted = false;
 
-        // This building's loot has NOT been generated for this save yet; the
-        // RandomSpawnObject selection (DisableAll + ActivateRandomObject) is still due.
-        //
-        // WHY THIS EXISTS: the "loot generated" flag (PlayerPrefs SaveKeyPrefix) used to
-        // be written at the same time as the GUID assignment - i.e. BEFORE the clone
-        // scene was activated. Once MasterInterior went active, RandomSpawnObject.Start()
-        // ran, RandomSpawnBlockerPatch saw the flag as 1 and DESTROYED the spawner.
-        // RandomSpawnObject is not a "spawner" but a "filter": the scene file contains
-        // ALL candidate items and it leaves only a few of m_ObjectList enabled according
-        // to the difficulty mode. With the filter never running, EVERY candidate in the
-        // scene stayed enabled -> far too much loot, and two different items in the same
-        // spot (e.g. an axe plus a knife). See PerformInitialLootRoll.
+        // This building's loot has not been generated for this save yet; the RandomSpawnObject selection is still due (see PerformInitialLootRoll).
         public bool PendingInitialLootRoll = false;
 
         public GameObject ExteriorShell = null;
         public GameObject MasterInterior = null;
 
-        // Degrees about the vertical that a parked room was turned, on top of the author's
-        // rotation, to face the way its shell does. Zero when it was not turned. See
-        // TurnParkedRoomToShell.
+        // Degrees about the vertical that a parked room was turned on top of the author's rotation, to face its shell; zero when not turned.
         public float ParkedYawCorrection = 0f;
         public BoxCollider InteriorTrigger = null;
 
@@ -212,71 +160,25 @@ namespace SeamlessInteriors
 
         public bool WatchdogStarted = false;
 
-        // Which generation of this instance the running watchdog belongs to.
-        //
-        // WHY: MelonLoader coroutines are not bound to a scene, and the watchdog loops on
-        // "while (RunCompleted)" - which the persist flow deliberately leaves true. So the
-        // old loop kept running after the region had been torn down, and the reattach
-        // started a SECOND one: one more watchdog per region round trip, for ever.
-        //
-        // That is not only wasted work. A parked clone sits in DontDestroyOnLoad at its
-        // region coordinates, and the stale loop keeps measuring the distance from the
-        // player - who is now standing in a completely different scene - against those
-        // coordinates. Close enough and it runs the stray sweep, which ADOPTS whatever it
-        // finds inside the clone's volume into the building, i.e. takes objects out of the
-        // scene the player is actually in.
-        //
-        // Bumping this makes the old loop exit on its next tick.
+        // Which generation of this instance the running watchdog belongs to; bumping it makes the old watchdog loop exit on its next tick.
         public int WatchdogGeneration = 0;
 
-        // ─── LAZY CONTENT HYDRATION ───
-        //
-        // The expensive part of building a clone is not the geometry, it is the
-        // CONTENT: every loose GearItem is destroyed and respawned from JSON, and
-        // every container's contents are deserialized. On a 1000 day save that can be
-        // hundreds of items PER BUILDING, and a region has up to 15 buildings - so a
-        // region load used to pay for thousands of item spawns nobody can see.
-        //
-        // Content is now restored only when the player actually comes near
-        // (see SeamlessInteriorsMod.Hydration.cs). Until then the clone keeps the raw
-        // scene template content, which is invisible: the clone is SetActive(false)
-        // while the player is outside.
-        //
-        // CRITICAL INVARIANT: while ContentHydrated is false the mod must NEVER write
-        // this instance's content save files. The clone does not hold the player's
-        // items yet, so saving would overwrite the JSON with the template contents.
-        // Every Save* function checks this flag first.
+        // Lazy content hydration: while ContentHydrated is false the mod must never write this instance's content save files; every Save* function checks this flag first.
         public bool ContentHydrated = false;
         public bool HydrationInProgress = false;
 
         // Decorations filed under the BoxSector they stand in (see BoxSectors.cs); cleared when positions are restored.
         public bool BoxSectorsSynced = false;
 
-        // Guids of the placeables the MOD created in this building - the player's own
-        // furniture, decorations and looted containers, which do not exist in the scene
-        // template at all.
-        //
-        // Their identity has to be tracked explicitly rather than guessed from the
-        // object's name: the name is what the "(PLACED)" test reads, and an object the
-        // game re-creates does not reliably keep it. Getting that wrong is expensive in
-        // both directions - RestorePlaceablePositions switches off anything it does not
-        // recognise, and SaveSpawnedPlaceables drops anything it does not recognise.
+        // Guids of the placeables the mod created in this building (the player's own furniture, decorations and looted containers), tracked explicitly rather than guessed from names.
         public readonly System.Collections.Generic.HashSet<string> SpawnedPlaceableGuids =
             new System.Collections.Generic.HashSet<string>();
 
-        // Guids the pre-mod import switched off because the game's own save listed them
-        // as Removed. Kept so the diagnostics can say WHY an object in the building is
-        // dark - "the import decided the player had taken this away" is a very different
-        // answer from "something lost track of it".
+        // Guids the pre-mod import switched off because the game's save listed them as Removed, kept so diagnostics can say why an object is dark.
         public readonly System.Collections.Generic.HashSet<string> LegacyRemovedGuids =
             new System.Collections.Generic.HashSet<string>();
 
-        // Of the player's own objects, the ones the save file says should be STANDING
-        // here. Anything in this set that turns up switched off has been switched off by
-        // something outside the mod, and is repaired (see RepairSpawnedPlaceables).
-        //
-        // Kept separate from SpawnedPlaceableGuids because the player is allowed to
-        // switch their own decorations off, and that has to survive.
+        // Of the player's own objects, the ones the save says should be standing here; any that turns up switched off is repaired (RepairSpawnedPlaceables).
         public readonly System.Collections.Generic.HashSet<string> SpawnedShouldBeActive =
             new System.Collections.Generic.HashSet<string>();
 
@@ -342,35 +244,20 @@ namespace SeamlessInteriors
             PlaceableSaveBlocked = false;
         }
 
-        // The hydration coroutine while it is running, so a player who reaches the door
-        // before the background restore finishes can take it over and drain it to
-        // completion on the spot instead of walking into a half-filled building.
+        // The hydration coroutine while it is running, so a player reaching the door early can take it over and drain it to completion.
         public System.Collections.IEnumerator HydrationRoutine = null;
 
-        // ─── LEGACY (PRE-MOD) SAVE IMPORT ───
-        //
-        // Set while probing whether this building has data in the game's OWN save from
-        // before the mod was installed. See SeamlessInteriorsMod.LegacyImport.cs.
+        // Set while probing whether this building has data in the game's own pre-mod save (see LegacyImport.cs).
         public LegacyImportState LegacyImport = LegacyImportState.Unknown;
 
         // How the vanilla scene save data for this building is addressed in the slot.
         public LegacySourceKind LegacySource = LegacySourceKind.None;
         public string LegacySourceId = null;
 
-        // The blob the probe already pulled out of the slot, held until the transcode
-        // consumes it. Reading it is what proves there is anything to import, so keeping
-        // it saves reading and parsing the same few hundred KB a second time. Released
-        // the moment the import finishes.
+        // The blob the probe already pulled out of the slot, held until the transcode consumes it and released when the import finishes.
         public string LegacyRawBlob = null;
 
-        // ─── TIME WHILE THE CLONE IS CLOSED ───
-        //
-        // Unity stops updating everything under MasterInterior once the clone closes, which
-        // freezes the cooking pots and fires inside it. SeamlessInteriorsMod.FrozenTime.cs
-        // keeps them running by hand; these fields are its bookkeeping.
-        //
-        // The component lists are collected the moment the clone closes. Nothing new can be
-        // put into a building the player is not in, so they stay valid until it opens again.
+        // Time while the clone is closed: component lists collected when the clone closes, used by FrozenTime.cs to advance timers by hand.
         public readonly List<Il2Cpp.Fire> ClosedFires = new List<Il2Cpp.Fire>();
         public readonly List<Il2Cpp.CookingPotItem> ClosedCookingPots = new List<Il2Cpp.CookingPotItem>();
 
@@ -383,19 +270,12 @@ namespace SeamlessInteriors
         // Curing items (saplings, hides, guts): their evolve time runs on as well.
         public readonly List<Il2Cpp.EvolveItem> ClosedEvolveItems = new List<Il2Cpp.EvolveItem>();
 
-        // ─── HEAT WHILE THE CLONE IS PARKED FOR ANOTHER REGION ───
-        //
-        // A parked clone's fires keep heating the building, as the vanilla mod bookkeeping does
-        // once the interior scene is gone. Each fire is given the life it had left when it was
-        // parked and heats until that runs out; the fire's own timers are left to the game's
-        // catch-up on the way back. The list is dropped when the clone is reattached.
+        // Heat while the clone is parked for another region: each fire is given the life it had left and heats until it runs out; dropped when the clone is reattached.
         public readonly List<Il2Cpp.Fire> ParkedFires = new List<Il2Cpp.Fire>();
         public readonly List<float> ParkedFireSecondsLeft = new List<float>();
         public bool ParkedHeatCacheBuilt = false;
 
-        // Was the clone open the last time the tick looked? The open -> closed edge is what
-        // triggers the rescan, and it is detected here rather than in the many places that
-        // call SetActive(false), so no path can be forgotten.
+        // Was the clone open the last time the tick looked? The open-to-closed edge triggers the rescan.
         public bool ClosedTimeWasOpen = true;
 
         // Forces a rescan even without that edge (a clone that was already closed the first
@@ -403,44 +283,20 @@ namespace SeamlessInteriors
         public bool ClosedTimeCacheDirty = true;
         public float ClosedTimeNextRescan = 0f;
 
-        // ─── EXTERIOR FIRE EFFECTS ───
-        //
-        // The chimneys and window glass on this building's shell, and which fire smokes through
-        // which chimney. Built for one shell and rebuilt whenever ExteriorShell is replaced;
-        // see SeamlessInteriorsMod.ExteriorFireEffects.cs.
+        // Exterior fire effects: the chimneys and window glass on this building's shell and which fire smokes through which chimney; rebuilt whenever ExteriorShell is replaced.
         public ExteriorFireEffect ExteriorEffects = null;
 
-        // Has the safehouse "clear junk" (R) action been used on this building?
-        // The game's own flag is per scene and cannot cover clone scenes;
-        // see SeamlessInteriorsMod.Junk.cs
+        // Has the safehouse "clear junk" (R) action been used on this building? The game's own flag is per scene (see Junk.cs).
         public bool JunkCleared = false;
 
-        // Junk objects switched off by clearing this building - by the mod, or by the
-        // game's own ClearJunk while the player was customizing here.
-        // Only these may be re-enabled: touching objects the scene template itself
-        // left disabled would break the look of the interior.
+        // Junk objects switched off by clearing this building (by the mod or the game's own ClearJunk); only these may be re-enabled, so objects the template left disabled are not touched.
         public List<GameObject> JunkClearedObjects = new List<GameObject>();
 
-        // Objects standing inside this building that are NOT children of its clone -
-        // items dropped on the porch side of a doorway, furniture the adoption pass could
-        // not claim. Deactivating the clone cannot hide those, so the hide pass switches
-        // their renderers and colliders off by hand.
-        //
-        // Written down so the SHOW pass does not have to search for them again. Finding
-        // them costs two whole-scene searches (FindObjectsOfType over ~5000 gear and
-        // ~1300 placeables, 43-176 ms each); giving them back costs a walk of this list,
-        // which normally holds a handful of objects.
-        //
-        // OutsidersRecorded says whether this list can be trusted yet. Straight after a
-        // load nothing has been hidden, so there is nothing written down, and a building
-        // entered for the first time still has to search once - something outside the
-        // mod may have left an object dark in there.
+        // Objects inside this building that are not children of its clone, switched off by hand when the clone closes; recorded so the show pass avoids two whole-scene searches (OutsidersRecorded says whether the list can be trusted).
         public readonly List<GameObject> HiddenOutsiders = new List<GameObject>();
         public bool OutsidersRecorded = false;
 
-        // When the ParticleKiller trigger is built, the real interior bounds are
-        // expanded by (1, 3, 1) (SetupWeatherAndParticles / ReattachPersistedInterior).
-        // Shrinking by the same amount recovers the true volume.
+        // The ParticleKiller trigger bounds are expanded by (1, 3, 1) when built; shrinking by the same amount recovers the true volume.
         private static readonly Vector3 TRIGGER_EXPANSION = new Vector3(1.0f, 3.0f, 1.0f);
 
         public SeamlessInteriorInstance(InteriorConfig config)
@@ -448,13 +304,7 @@ namespace SeamlessInteriors
             Config = config;
         }
 
-        // Distance from a world position to this building, measured to whichever of its
-        // two halves is nearer.
-        //
-        // With the clone standing on its shell both halves are the same place and this is
-        // simply the distance to the building. With Config.ParkOffset set they are not: a
-        // player INSIDE the clone is then arbitrarily far from FallbackPosition, and every
-        // proximity test that reads that number alone concludes they have left the area.
+        // Distance from a world position to this building, measured to whichever of its two halves (clone and shell) is nearer.
         public float DistanceFrom(Vector3 worldPosition)
         {
             float distance = Vector3.Distance(worldPosition, Config.FallbackPosition);
@@ -509,37 +359,7 @@ namespace SeamlessInteriors
 
         private const float RAY_EARLY_REJECT_PADDING = 12f;
 
-        // ─── THE ONE QUESTION, FOR A PARKED BUILDING: IS THIS POSITION IN THE ROOM? ───
-        //
-        // Owner, 2026-09-18, after two 40 m falls: "We need a function that determines if you're
-        // inside of the spawned interior prefab. Use that for everything."
-        //
-        // Until then "inside" was something that HAPPENED to the player: a door transition set a
-        // flag, a saved record re-armed it after a load, a guard cleared it when it went stale, and
-        // four different geometric tests answered for everything else, two of them by casting rays
-        // at colliders that another system switches off. Any path that skipped the event or undid
-        // it left the mod holding the wrong answer, and that day it did, twice.
-        //
-        // A PARKED room makes the question exact. Its box stands ParkOffset away from anything the
-        // player can reach outdoors and is entered only by teleport, so there is no doorway to
-        // flicker in and no wall for the box to reach past. It needs no colliders, no active clone
-        // and no memory. The three tests below and ResolvePlayerInside all defer to it for a parked
-        // building, so every existing caller asks the same question and gets the same answer.
-        //
-        // A co-located room cannot be settled this way: its axis-aligned box reaches out past the
-        // walls to where a player can stand. There the author's tests still answer. Park every
-        // building and this is the only test left.
-        //
-        // WHERE THE ROOM WILL BE IS KNOWN WITHOUT THE ROOM (owner, 2026-09-18: "the key is where
-        // will the prefab be spawned. We know it's going to be 40 meters above the exterior, and I
-        // think we have zero offset with the other two coords, so that should be deterministic").
-        // Measured the same day: the interior's origin 42.0 m above the shell's, 0.00 m to the
-        // side. So the first answer comes from the SHELL, which never moves and exists from the
-        // moment the region loads: its mesh bounds, carried up by ParkOffset, with room for the
-        // floor alignment and for an interior built 5% wider than its shell. The built room's own
-        // box is the second answer. Asking only the built room is what failed on the second fall:
-        // at that instant the clone had not yet been moved up to its parked place, so it said "no"
-        // about a player standing exactly where it was about to be.
+        // The one question for a parked building: is this position in the room? Answered first from the shell's mesh bounds carried up by ParkOffset (with allowances), then from the built room's own box; needs no colliders, active clone or memory.
         private const float PARKED_ROOM_SIDE_ALLOWANCE = 1.5f;
         private const float PARKED_ROOM_HEIGHT_ALLOWANCE = 3f;
         private bool _shellBoundsCached;
@@ -563,9 +383,7 @@ namespace SeamlessInteriors
             return IsPositionInVolume(position, padding);
         }
 
-        // From the meshes through their transforms, not Renderer.bounds, which reports a box at the
-        // world origin for an inactive object, and the shell is inactive exactly when this matters.
-        // Cached: a shell does not move.
+        // From the meshes through their transforms, not Renderer.bounds (a box at the origin for an inactive object); cached, since a shell does not move.
         private bool TryGetShellMeshBounds(out Bounds bounds)
         {
             bounds = _shellBounds;
@@ -616,8 +434,6 @@ namespace SeamlessInteriors
             if (!MasterInterior.activeSelf) return false;
 
             // Cheap geometric pre-rejection: no rays for points well outside the volume.
-            // (AutoResolveOverlappingExternalObjects calls this for thousands of
-            //  renderer corners; this line removes most of those rays.)
             if (InteriorTrigger != null && !IsPositionInVolume(position, RAY_EARLY_REJECT_PADDING))
                 return false;
 
@@ -635,9 +451,7 @@ namespace SeamlessInteriors
             // definitely inside.
             if (roofHit && floorHit) return true;
 
-            // FALLBACK: raycasts can fail (sloped roofs, thin colliders, large hangar
-            // structures...). Inside the InteriorTrigger bounds still counts as inside,
-            // which compensates for those misses.
+            // Fallback: raycasts can fail (sloped roofs, thin colliders, large hangars), so inside the InteriorTrigger bounds still counts as inside.
             if (InteriorTrigger != null)
             {
                 Vector3 localPosition = InteriorTrigger.transform.InverseTransformPoint(position);
@@ -651,16 +465,7 @@ namespace SeamlessInteriors
             return false;
         }
 
-        // Is there a piece of THIS building directly overhead?
-        //
-        // The volume test is an axis-aligned box around a building that is not axis
-        // aligned, so it reaches past the walls - a crate on the porch, a bed leaning
-        // against the outside wall and a body dropped by the door all land inside it.
-        // Asking for a roof separates them from anything genuinely indoors, and unlike
-        // the full inside test it does not also demand a floor, so an item resting on a
-        // table or a high shelf still answers yes.
-        //
-        // Needs the clone to be OPEN - with it switched off there are no colliders to hit.
+        // Is there a piece of this building directly overhead? Separates objects on the porch from genuinely indoor ones without demanding a floor; needs the clone open.
         public bool IsUnderInteriorRoof(Vector3 position, float originLift = ITEM_RAY_ORIGIN_LIFT)
         {
             if (MasterInterior == null || !MasterInterior.activeSelf) return false;
@@ -676,9 +481,7 @@ namespace SeamlessInteriors
             if (MasterInterior == null) return false;
             if (!MasterInterior.activeSelf) return false;
 
-            // Generous pre-rejection (see RAY_EARLY_REJECT_PADDING). This is a REJECT
-            // test, not an ACCEPT test - it only skips rays for distant points, so it
-            // does not break the "no bounds fallback" rule.
+            // Generous pre-rejection; a reject test only, so it skips rays for distant points and does not break the "no bounds fallback" rule.
             if (InteriorTrigger != null && !IsPositionInVolume(position, RAY_EARLY_REJECT_PADDING))
                 return false;
 
@@ -688,9 +491,7 @@ namespace SeamlessInteriors
             return roofHit && floorHit;
         }
 
-        // Ray lift to use for items (GearItem / Placeable). Only 0.15m: enough that the
-        // downward ray does not start inside the collider of an item resting on the
-        // floor, small enough not to clear the ceiling for an item on a table or shelf.
+        // Ray lift for items: 0.15 m is enough that the downward ray does not start inside the item's collider and small enough not to clear the ceiling.
         public const float ITEM_RAY_ORIGIN_LIFT = 0.15f;
 
         private bool CheckDirectionForInterior(Vector3 origin, Vector3 direction, float maximumDistance)

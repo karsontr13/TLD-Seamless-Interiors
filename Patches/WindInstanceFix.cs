@@ -10,10 +10,7 @@ namespace SeamlessInteriors
     [HarmonyPatch(typeof(Il2Cpp.Wind), "Start")]
     public class WindStartFixPatch
     {
-        // Clear the ForceStopped flag BEFORE Wind.Start() runs so it can start its
-        // audio loop normally. If the player saved and reloaded inside a clone,
-        // Wind.Start() would be entered with ForceStopped=true, the loop would never
-        // start and the wind sound would be gone for the rest of the session.
+        // Clear the ForceStopped flag before Wind.Start() runs, so a player who saved and reloaded inside a clone still gets the wind loop.
         public static void Prefix(Il2Cpp.Wind __instance)
         {
             if (__instance == null) return;
@@ -75,9 +72,7 @@ namespace SeamlessInteriors
                 yield break;
             }
 
-            // Indoors: make sure a wind loop exists. This call never stops one. Which loop plays in a
-            // room, the outdoor one paused and the indoor one started, is decided in
-            // MakeWindLoopFollowThePlayer (SeamlessInteriorsMod.RoomSound.cs).
+            // Indoors: make sure a wind loop exists; this call never stops one (see MakeWindLoopFollowThePlayer in RoomSound.cs).
             SeamlessInteriorsMod.ApplyOutdoorWindForInsideState(true, "wind-start-postfix");
 
             if (SeamlessInteriorsMod.s_DebugBounds)

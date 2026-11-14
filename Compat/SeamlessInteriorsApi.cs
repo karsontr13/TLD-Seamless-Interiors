@@ -5,27 +5,12 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    // ─── PUBLIC SURFACE FOR OTHER MODS ───
-    //
-    // Seamless Interiors puts a building's interior INTO the region scene instead of loading it
-    // as a scene of its own. Everything a mod would normally ask to find out whether the player
-    // is indoors - the active scene's name, Weather.IsIndoorScene, a scene load - keeps
-    // answering "outdoors, in the region" the whole time the player is inside.
-    //
-    // This class is the replacement. It is static, never throws, and is safe to call from the
-    // main menu. A mod that does not want a hard reference can reach it by reflection:
-    //   Type.GetType("SeamlessInteriors.SeamlessInteriorsApi, SeamlessInteriors")
-    //
-    // An "interior id" is a building's ResolvedInstanceId: "CampOffice", "LakeCabinA_2".
-    // Several buildings can share one interior scene, so a scene name is not an id;
-    // GetInteriorSceneName maps an id back to its vanilla scene ("LakeCabinA").
+    // Public surface for other mods: answers the indoor questions that vanilla scene checks cannot, since interiors live inside the region scene.
     public static class SeamlessInteriorsApi
     {
         public const int ApiVersion = 1;
 
-        // Raised after the player has entered a building (its clone is already open) and after
-        // the player has left one. Moving straight from one building into another - a farmhouse
-        // into its basement - raises both, the exit first.
+        // Raised after the player enters a building and after the player leaves one; moving between buildings raises both, exit first.
         public static event Action<string> PlayerEnteredInterior;
         public static event Action<string> PlayerExitedInterior;
 
@@ -44,10 +29,7 @@ namespace SeamlessInteriors
             return GetInteriorSceneName(SeamlessInteriorsMod.PlayerInteriorId);
         }
 
-        // True for an interior scene this mod is loading additively only to copy it into a
-        // clone. Such a scene still raises OnSceneWasInitialized in every mod - and while it
-        // loads, Weather.IsIndoorScene() can answer true - yet the player is not in it. A mod
-        // that reacts to scene loads should ignore these.
+        // True for an interior scene this mod loads only to copy it into a clone; mods that react to scene loads should ignore it.
         public static bool IsCloneTemplateScene(string sceneName)
         {
             try { return SeamlessInteriorsMod.IsInteriorLoadedAsCloneTemplate(sceneName); }
@@ -82,9 +64,7 @@ namespace SeamlessInteriors
             catch { return new string[0]; }
         }
 
-        // False while the mod is still building the interiors of the region that just loaded
-        // (its loading screen is up). A mod that scans the scene once after a load should wait
-        // for this, or the buildings' contents are not there yet.
+        // False while the mod is still building the interiors of the region that just loaded; scan only after it turns true.
         public static bool AreInteriorsReady
         {
             get
@@ -140,9 +120,7 @@ namespace SeamlessInteriors
             catch { return null; }
         }
 
-        // The building an object belongs to: the clone it is part of or, for something standing
-        // in the world (a campfire the player built indoors), the building it stands in.
-        // Null outdoors.
+        // The building an object belongs to (its clone, or the building it stands in); null outdoors.
         public static string GetInteriorIdOf(GameObject go)
         {
             if (go == null) return null;

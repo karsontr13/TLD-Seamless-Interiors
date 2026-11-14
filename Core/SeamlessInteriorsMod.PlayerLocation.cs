@@ -6,25 +6,11 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── WHERE IS THE PLAYER ───
-        //
-        // s_IsPlayerInsideClone used to be written directly from nine places - the doors, the
-        // sub-interior links, the load paths, the unload, the stuck-flag guard and the wind
-        // fix-up - and none of them recorded WHICH building the player was in. Other mods need
-        // exactly that: Dynamic Temperature keeps a heat store per building, Major Miseries
-        // keys its carbon monoxide state by it. So every write now goes through the two
-        // functions below, which also record the building and announce the change through
-        // SeamlessInteriorsApi.PlayerEnteredInterior / PlayerExitedInterior.
-        //
-        // The events fire only on a real change (entering the building the player is already
-        // in is silent), and a handler that throws is logged and skipped, so no other mod can
-        // break a door transition.
+        // Where is the player: every write of s_IsPlayerInsideClone goes through two functions that also record which building and announce the change through SeamlessInteriorsApi events; handlers that throw are logged and skipped.
 
         private static string s_PlayerInteriorId = null;
 
-        // ─── ARRIVING FROM ANOTHER SCENE ───
-        // A door in a scene SI does not clone (the concentrator's mine) that leads back into a cloned
-        // building loads the region instead (PortalPatches); the player then arrives at this point in the clone.
+        // Arriving from another scene: a door in a scene SI does not clone leads back into a cloned building by loading the region, and the player then arrives at this point in the clone.
         internal static string s_PendingArrivalInstance;
         internal static string s_PendingArrivalPoint;
         internal static float s_ArrivalGraceUntil;
@@ -86,7 +72,7 @@ namespace SeamlessInteriors
         }
 
         // The door put the player in ANOTHER parked building, not linked to this one. Neighbors' rooms
-        // overlap at park height (Milton H2/F3, 2026-10-09), so this one's box must not count then.
+        // overlap at park height, so this one's box must not count then.
         internal static bool PlayerIsInAnotherParkedBuilding(SeamlessInteriorInstance instance)
         {
             string inRoom = PlayerInteriorId;
@@ -153,22 +139,7 @@ namespace SeamlessInteriors
             SyncVanillaIndoorSpace();
         }
 
-        // ─── LEAVING A BUILDING ───
-        //
-        // Everything the exit door does apart from moving the player: close the clone, put the
-        // shell (and a sub-interior's parent shell) back, restore the outside-world objects,
-        // lift the audio occlusion and clear the inside state.
-        //
-        // Three callers:
-        //   * the exit door (PortalPatches), which teleports the player afterwards,
-        //   * the door-less exit below, for a player something else has already moved out,
-        //   * the visibility watchdog, which closes clones on its own schedule.
-        //
-        // playerIsLeaving says the caller KNOWS the player has left this building. The
-        // watchdog does not know that - it may be closing a clone the player never entered -
-        // so for it the player-side work only happens when the player is recorded in THIS
-        // building. That matters for sub-interiors: closing a basement must not also close the
-        // farmhouse the player is standing in.
+        // Leaving a building: closes the clone, puts the shell back, restores outside objects, lifts audio occlusion and clears the inside state; playerIsLeaving says the caller knows the player left.
         public static void ExitInteriorState(SeamlessInteriorInstance instance, string reason, bool playerIsLeaving)
         {
             if (instance == null) return;
@@ -210,18 +181,7 @@ namespace SeamlessInteriors
             if (wind != null) wind.m_WindAudioForceStopped = false;
         }
 
-        // ─── LEAVING WITHOUT A DOOR ───
-        //
-        // The inside state follows the doors, so anything that moved the player out of a
-        // building some other way left it behind: Major Miseries' sleepwalking (which writes
-        // the player's position directly), a console teleport, any teleporting mod. The player
-        // then stood in the snow sheltered from wind, at indoor temperature, with muffled audio
-        // and the building's shell switched off. The watchdog only rescued them within 80 m or
-        // beyond 200 m of the building.
-        //
-        // This check closes that gap. It asks for the same evidence the watchdog's force-close
-        // does - outside the padded volume AND not inside by the ray test - several checks in a
-        // row, and it stands back while a door transition, a load or a clone build owns the state.
+        // Leaving without a door: closes the gap for players moved out by sleepwalking, a teleport or a console, using the watchdog's evidence several checks in a row.
         private const float DOORLESS_EXIT_CHECK_INTERVAL = 0.25f;
         private const int DOORLESS_EXIT_CONFIRMATIONS = 3;
         private const float DOORLESS_EXIT_VOLUME_PADDING = 3f;
@@ -255,9 +215,7 @@ namespace SeamlessInteriors
                 return;
             }
 
-            // The building belongs to a region that is not loaded - parked for another region,
-            // or left behind by a scene change the player made from inside it. Nobody can be
-            // standing in it, and the saved entry that says otherwise is stale.
+            // The building belongs to a region that is not loaded, so nobody can be standing in it and the saved entry is stale.
             if (instance.InteriorPersisted || !IsExteriorSceneLoaded(instance))
             {
                 if (++s_DoorlessExitConfirmations < DOORLESS_EXIT_CONFIRMATIONS) return;

@@ -5,7 +5,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // How much of a window is covered, 0 to 1, in two layers (owner, 2026-10-13). Frost: the hours
+        // How much of a window is covered, 0 to 1, in two layers. Frost: the hours
         // since it was cleaned over WindowFrostReturnHours. Snow: weighted snow hours since cleaned from outside.
 
         // Weighted snow hours for the whole save; a window keeps the value it was cleaned at.
@@ -33,7 +33,7 @@ namespace SeamlessInteriors
             return s_WindowSnowHours;
         }
 
-        // Cleaning from outside wipes the snow too; from inside it does not (owner, 2026-10-13).
+        // Cleaning from outside wipes the snow too; from inside it does not.
         public static void ClearWindowSnow(string instanceId, int window, bool roomWindow)
         {
             if (instanceId == null || window < 0) return;

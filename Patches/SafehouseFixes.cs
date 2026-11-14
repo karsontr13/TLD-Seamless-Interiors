@@ -22,15 +22,7 @@ namespace SeamlessInteriors
         }
     }
 
-    // ─── "CLEAR JUNK" (R) — see Core/SeamlessInteriorsMod.Junk.cs ───
-    //
-    // The game keeps ONE "junk cleared" flag, and a clone lives inside the region scene.
-    // These patches keep that flag answering for the clone the player is customizing in,
-    // keep the clone's value out of the region's save, and keep ClearJunk from reaching
-    // into any other clone.
-    //
-    // There is deliberately no patch on CanClearJunk or MaybeClearJunk any more: with the
-    // flag right, the game's own gates give the right answer by themselves.
+    // "Clear junk" (R), see Junk.cs: the game keeps one junk flag, so these patches keep it answering for the clone the player is customizing in, keep the clone's value out of the region's save and keep ClearJunk from reaching other clones.
 
     // StartCustomizing asks CanClearJunk for the "R" prompt inside the same call, so the
     // clone's state has to be in the flag before it runs.
@@ -44,11 +36,7 @@ namespace SeamlessInteriors
         }
     }
 
-    // ClearJunk switches off every JunkTag in every loaded scene, inactive ones included.
-    // Junk it had no business touching is switched back on afterwards.
-    //
-    // Every clear goes through here: MaybeClearJunk (the player's action), the console and
-    // LoadSceneData all CALL ClearJunk, and nothing inlines it (measured, see Junk.cs).
+    // ClearJunk switches off every JunkTag in every loaded scene, inactive ones included; junk it had no business touching is switched back on afterwards.
     [HarmonyLib.HarmonyPatch(typeof(Il2Cpp.JunkManager), nameof(Il2Cpp.JunkManager.ClearJunk))]
     public class KeepClearJunkInsideOneClonePatch
     {
@@ -142,10 +130,7 @@ namespace SeamlessInteriors
         }
     }
 
-    // ─── FREE PLACEMENT INSIDE CLONES ───
-    // Cloned geometry overlaps the region's own colliders, so the vanilla
-    // placement validation rejects almost every spot. The next three patches
-    // short-circuit those checks while the player is inside an instance.
+    // Free placement inside clones: cloned geometry overlaps the region's own colliders, so the next three patches short-circuit the vanilla placement validation while the player is inside an instance.
 
     // No blocking-collider test.
     [HarmonyLib.HarmonyPatch(typeof(PlayerManager), nameof(PlayerManager.ObjectToPlaceOverlapsWithObjectsThatBlockPlacement))]

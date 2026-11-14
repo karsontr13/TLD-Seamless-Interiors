@@ -7,12 +7,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── INTERIOR LIGHT PROBES (dark mode) ───
-        // In the vanilla interior, doors, stoves and items take their indirect light from the
-        // scene's baked probes. A clone sits in the region scene, which has none, so everything
-        // that is not lightmapped went black. The interior's probes are read once at load and
-        // fed to each renderer of the building the player is in, sampled at its clone-local
-        // position (= the interior scene's own coordinates).
+        // Interior light probes: the interior's baked probes are read once at load and fed to each renderer of the current building at its clone-local position.
 
         private class ProbeSet
         {
@@ -186,7 +181,7 @@ namespace SeamlessInteriors
         }
 
         // Safehouse customization swaps each outlined renderer's block for its own, dropping our probe:
-        // decorations went black (player report, 2026-10-20). Put the probe back into its block.
+        // decorations went black. Put the probe back into its block.
         private static MaterialPropertyBlock s_ProbeMergeMpb;
 
         // The vanilla callers inline their own helpers; Utils.ApplyPropertyBlockToRenderers is where the blocks land.

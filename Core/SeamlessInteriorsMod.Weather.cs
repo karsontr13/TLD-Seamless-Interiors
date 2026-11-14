@@ -7,58 +7,24 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // Margin added to the real interior bounds when building the ParticleKiller
-        // trigger. 3m extra on Y (stops snow leaking through sloped/curved roofs),
-        // 1m on XZ.
-        // NOTE: SeamlessInteriorInstance.TRIGGER_EXPANSION is the inverse of this
-        // value - the two must be changed together.
+        // Margin added to the real interior bounds when building the ParticleKiller trigger (3 m extra on Y, 1 m on XZ); SeamlessInteriorInstance.TRIGGER_EXPANSION is its inverse and the two change together.
         private static readonly Vector3 TRIGGER_PADDING = new Vector3(1.0f, 3.0f, 1.0f);
 
-        // Padding for the WEATHER KILL VOLUMES ONLY, deliberately separate from
-        // TRIGGER_PADDING above. The trigger box is also the safehouse collider and the
-        // volume IsPositionInVolume tests against (it subtracts TRIGGER_EXPANSION back
-        // out to recover the true room), so widening the kill volumes through the shared
-        // constant would push the safehouse 4.7m out past every exterior wall.
-        //
-        // The values come from what the base game gives its own indoor spaces, measured
-        // in the Mindful Cabin (Forsaken Airfield) against its 12.0 x 10.2 x 11.7m
-        // IndoorSpace trigger during a blizzard:
-        //
-        //   FallingSnowParticleKiller  14.49 x 10.00 x 14.25  -> 1.25m past the room on XZ
-        //   BlowingSnowParticleKiller  21.39 x 11.00 x 21.12  -> 4.70m past the room on XZ
-        //
-        // Blowing snow travels sideways and needs the far bigger catch volume; falling
-        // snow does not, and an oversized falling volume would carve a visible snow-free
-        // bubble around the building that the player can see through the windows.
-        // Bounds.Expand adds to the TOTAL size, so these are twice the per-side figure.
-        //
-        // Y keeps the author's original 3m rather than vanilla's, which is barely any:
-        // vanilla's falling volume is actually SHORTER than its room on Y. 3m is the
-        // margin that stops snow leaking through sloped and curved roofs.
+        // Padding for the weather kill volumes only, separate from TRIGGER_PADDING: blowing snow gets a much bigger catch volume than falling snow, as in the base game's own indoor spaces; Bounds.Expand adds to the total size, so these are twice the per-side figure.
         private static readonly Vector3 FALLING_KILLER_PADDING = new Vector3(2.5f, 3.0f, 2.5f);
         private static readonly Vector3 BLOWING_KILLER_PADDING = new Vector3(9.4f, 3.0f, 9.4f);
 
         // Below this much rotation the clone is axis-aligned with the world.
         private const float KILLER_ROTATION_EPSILON_DEGREES = 0.5f;
 
-        // Builds this clone's weather kill volumes: the dimensions of the prefab we brought
-        // into the world, plus padding on every side.
-        //
-        // The bounds are measured HERE rather than taken from the caller. Every caller used
-        // to pass the ComputeLocalInteriorBounds result, which is a floor-plan approximation
-        // that drops sparse and thin rectangles and so comes back short on a long building
-        // (see TryComputePrefabLocalBounds for what it discards and why). A kill volume that
-        // is short is a hole snow falls through, so it takes the prefab's real extent and
-        // the approximation is left to the callers that actually want a room shape.
+        // Builds this clone's weather kill volumes from the prefab's own measured bounds plus padding, not the floor-plan approximation, since a short volume is a hole snow falls through.
         private static void BuildParticleKillerSlices(SeamlessInteriorInstance instance,
                                                       GameObject particleKillerGameObject,
                                                       Bounds fallbackLocalBounds)
         {
             var uniStorm = GetCachedUniStorm();
 
-            // Out of the game's list BEFORE the set is rebuilt. Clearing only the mod's copy left a
-            // set that was in force orphaned in the game's list for good: at the hangar on
-            // 2026-09-22 the list held 144 killers at room height, two full sets of 72.
+            // Remove the old set from the game's list before the set is rebuilt, otherwise a set in force is orphaned there for good.
             if (uniStorm != null && uniStorm.m_WeatherParticleManager != null)
             {
                 var inForce = uniStorm.m_WeatherParticleManager.m_AllParticleKillers;
@@ -89,9 +55,7 @@ namespace SeamlessInteriors
                 ModLogger.Warning($"[KILL-BOUNDS] {instance.Config.ResolvedInstanceId}: no usable meshes, falling back to the floor-plan bounds for the kill volumes.");
             }
 
-            // Two families with different reach, as the base game does it. Previously one
-            // set carried both flags at TRIGGER_PADDING, which is 0.5m per side on XZ -
-            // roughly a ninth of the room the game gives itself for blowing snow.
+            // Two families with different reach, as the base game does it: falling snow and blowing snow.
             AddKillerFamily(instance, particleKillerGameObject, localBounds, FALLING_KILLER_PADDING,
                             killsFalling: true, killsBlowing: false);
             AddKillerFamily(instance, particleKillerGameObject, localBounds, BLOWING_KILLER_PADDING,
@@ -110,16 +74,7 @@ namespace SeamlessInteriors
 
             Transform killerTransform = particleKillerGameObject.transform;
 
-            // WHY SLICE AT ALL: a killer takes a WORLD-SPACE AABB, so a rotated clone's
-            // volume has to be approximated by an axis-aligned one. Cutting it into a grid
-            // first and enveloping each piece separately tracks the rotated volume far more
-            // tightly than one envelope around the whole thing, which for a 45 degree
-            // building overshoots by about 40 percent on each horizontal axis.
-            //
-            // With NO rotation that reasoning disappears entirely: the union of a grid
-            // partition of a box is exactly the box, so the slices were only ever costing
-            // per-particle tests for identical coverage. Most configs are unrotated, so
-            // emit one killer for those instead of up to 36.
+            // Why slice at all: a killer takes a world-space AABB, so a rotated clone is covered by a grid of slices; with no rotation one killer covers the box exactly.
             bool rotated = Quaternion.Angle(killerTransform.rotation, Quaternion.identity) > KILLER_ROTATION_EPSILON_DEGREES;
 
             int sliceCountX = 1;
@@ -127,16 +82,7 @@ namespace SeamlessInteriors
 
             if (rotated)
             {
-                // Slice on both Z and X to form a 2D grid. A single axis is not enough
-                // for wide or irregular buildings (e.g. the hangar).
-                //
-                // AT MOST 2 x 2 PER FAMILY, not the 6 x 6 it was. The game runs at most 32 killers at
-                // once (WeatherParticleManager.MAX_ACTIVE_PARTICLE_KILLERS, from the dump), and one
-                // rotated building held up to 72, so part of its cover could never be in force. The
-                // owner, 2026-09-22, after seeing the hangar's 72 drawn live: "It needs to be at most a
-                // few Rectangular prisms." Vanilla covers its L-shaped control tower with two boxes.
-                // A 2 x 2 grid of a room turned 45 degrees overshoots each side by about a fifth of the
-                // room's width, against none at 6 x 6 and nearly half with one box.
+                // Slice on both Z and X, at most 2 x 2 per family, since the game runs at most 32 killers at once.
                 sliceCountZ = 2;
                 sliceCountX = Mathf.Max(1, Mathf.CeilToInt(expandedBounds.size.x / expandedBounds.size.z * sliceCountZ));
                 if (sliceCountX > 2) sliceCountX = 2;   // cap the slice count
@@ -186,17 +132,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // ─── A PARKED ROOM GETS NO KILLER ───
-        //
-        // From 2026-09-22 a parked room had one killer, the world box round the room plus 5 m (the
-        // hangar's set by the owner's eye), replacing slices that spread over 135 x 135 m at the
-        // hangar. It turned out to do nothing. While the player is in a parked room the snow is born
-        // at the ground (ParkedWeather.cs) and kept in a box moved down to the window cameras
-        // (Patches/ParkedSnowBoxPatches.cs), so no flake exists at the room's height to kill.
-        // Tested 2026-09-28 in a Mystery Lake blizzard with no killer registered for any room: the
-        // Camp Office with its killer removed, then Lake Cabin A, which never had one; owner, both
-        // times: no snow inside. The game also holds at most 32 killers in force and the region's
-        // own filled all 32. Rooms left in place still get the slices above.
+        // A parked room gets no killer: while the player is in it the snow is born at the ground and kept in a box moved down to the window cameras, so no flake exists at the room's height; rooms left in place still get the slices.
 
         // Rebuilds only the particle killers for an instance whose trigger object
         // already exists (used after a reload).
@@ -289,14 +225,7 @@ namespace SeamlessInteriors
 
             ModLogger.Info($"[WIND-RESTORE] {winds.Length} Wind components found, insideClone={s_IsPlayerInsideClone}, occl=({DescribeAudioOcclusion()})");
 
-            // ONLY RESTART A LOOP THAT IS ACTUALLY DEAD.
-            //
-            // This used to stop and repost every Wind on every load, OUTDOORS INCLUDED, a few
-            // lines after the mod had logged "the player is outside, the wind was left alone".
-            // Measured 2026-09-22: the two region loads where this ran (Forsaken Airfield, twice)
-            // came up with a long silence and then an abrupt loud gust, while the two loads where
-            // it did not run (Timberwolf Mountain, Sundered Pass) gave the game's normal low
-            // continuous bed. Throwing away a healthy loop to post a replacement is not free.
+            // Only restart a wind loop that is actually dead; restarting a healthy loop gave a silence followed by an abrupt gust.
             foreach (var wind in winds)
             {
                 if (wind == null) continue;
@@ -313,9 +242,7 @@ namespace SeamlessInteriors
             // Then put the loop where the player's current inside/outside state says it belongs.
             ApplyOutdoorWindForInsideState(s_IsPlayerInsideClone, "after-load");
 
-            // Diagnostics: watch for the state degrading over the next 10 seconds.
-            // Verbose logging only - doing 5 FindObjectOfType + log passes after
-            // every load has no value in normal play.
+            // Diagnostics: watch for the state degrading over the next 10 seconds; verbose logging only.
             if (!s_DebugBounds) yield break;
 
             for (int index = 0; index < 5; index++)
@@ -342,14 +269,7 @@ namespace SeamlessInteriors
 
             bool playerInside = s_IsPlayerInsideClone;
 
-            // Fallback: if the flag was wrongly left false, trust the saved state - but only
-            // once the saved state is corroborated by where the player actually IS.
-            //
-            // Trusting the saved id on its own was a way for the flag to get stuck on: the
-            // PlayerPrefs entry is addressed by save name, the game reuses slot names, and a
-            // leftover entry from another save turned a player standing in the open into a
-            // permanently wind-sheltered one at indoor temperature. The three tests below
-            // are what tells a real "I saved indoors" from a leftover entry.
+            // Fallback: if the flag was wrongly left false, trust the saved state only once it is corroborated by where the player actually is.
             if (!playerInside)
             {
                 string savedId = GetSavedPlayerInsideInstanceId();
@@ -382,9 +302,7 @@ namespace SeamlessInteriors
                 yield break;
             }
 
-            // Indoors: make sure a wind loop exists. This call never stops one. Which loop plays in a
-            // room, the outdoor one paused and the indoor one started, is decided in
-            // MakeWindLoopFollowThePlayer (SeamlessInteriorsMod.RoomSound.cs).
+            // Indoors: make sure a wind loop exists; which loop plays is decided in MakeWindLoopFollowThePlayer (RoomSound.cs).
             ApplyOutdoorWindForInsideState(true, "post-run");
 
             if (s_DebugBounds) ModLogger.Info($"[WIND-POST-RUN] The player is inside; the outdoor wind loop was set by the indoor rule, id={wind.m_WindLoopAudioInstance}");

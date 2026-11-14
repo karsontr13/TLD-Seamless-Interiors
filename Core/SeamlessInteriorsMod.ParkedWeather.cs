@@ -7,26 +7,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── A PARKED ROOM HAS NO FOG, AND ITS WINDOWS STILL DO ───
-        //
-        // The game's fog is global: RenderSettings.fog, ExponentialSquared, 0.055 in a blizzard. Vanilla
-        // never switches it off indoors and gets away with it because its same-scene rooms are a few
-        // meters across. The hangar is not: standing in it in a blizzard it was a whiteout
-        // (2026-09-22). Weather.m_IsIndoors = Indoors does clear it, found 2026-09-14, but it clears it
-        // by driving the GLOBAL density to zero, which took the fog out of the window views too.
-        // Tried again 2026-09-22, owner: "that cleared the camera view too."
-        //
-        // FPSCamera renders deferred, and in deferred the fog on anything opaque is drawn by one pass
-        // of its PostProcessLayer, switched by fog.enabled. The window cameras run their own copy of
-        // that pass, counted from the glass (WindowViewFog.cs), which this flag does not touch. So
-        // switching off only the player's pass clears the room and leaves the fog in the views. Tried in the console
-        // with the owner standing in the hangar in a blizzard: "That worked beautifully."
-        //
-        // NOT PostProcessLayer.enabled. Switching the whole layer off on FPSCamera broke the view and
-        // forced a relaunch the same afternoon. Only the fog member is touched.
-        //
-        // Only while the stand-in eye is in force, that is inside a PARKED room. A room left in place
-        // has real openings onto the outdoors in the player's own view, and those must keep the fog.
+        // A parked room has no fog of its own: only the player's post-process fog pass is switched off, because the window cameras run their own copy.
         private static PostProcessLayer s_ParkedFogLayer;
         private static bool s_ParkedFogSavedEnabled;
 
@@ -52,16 +33,7 @@ namespace SeamlessInteriors
             HookParkedSheetFog();
         }
 
-        // ─── AND THE WINDOW SHEETS: THE PLAYER'S CAMERA PAINTS A PARKED ROOM WITH NO FOG AT ALL ───
-        //
-        // The pass above clears the room's OPAQUE surfaces. The window sheets the views are shown on
-        // are Unlit/Texture at queue 3001, drawn forward, and take Unity's built-in fog by the
-        // player's distance to the glass: from 22.8 m in a blizzard (0.055) that laid 79% fog over
-        // the whole window, on top of the fog already in the picture, and it cleared as he walked
-        // closer (owner, 2026-09-27: "Fog clears as I walk closer"; switching the snow off changed
-        // nothing). So while FPSCamera paints in a parked room, RenderSettings.fog is off, and it is
-        // put back straight after, before any window camera paints its outdoor view with it. Tried
-        // in the console first: "I think you got it!" (LOG-2026-09-27 0927-13).
+        // The window sheets take built-in fog by distance, so RenderSettings.fog is off while FPSCamera paints a parked room and restored before the window cameras paint.
         private static Camera.CameraCallback s_SheetFogPreCull, s_SheetFogPostRender;
         private static bool s_SheetFogHooked, s_SheetFogOff, s_SheetFogWas;
 
@@ -117,20 +89,7 @@ namespace SeamlessInteriors
             catch (System.Exception exception) { s_SheetFogOff = false; ModLogger.Warning($"[PARK-FOG] The fog could not be switched back on after the player's camera: {exception.Message}"); }
         }
 
-        // ─── THE SNOW IS BORN AT THE GROUND, NOT IN THE ROOM ───
-        //
-        // Moving the game's snow box down (Patches/ParkedSnowBoxPatches.cs) decides where flakes are
-        // KEPT. Where they are BORN is the emitter: Snow_Falling is a child of FPSCamera, and
-        // Snow_Blowing is placed at the player's feet, so in a parked room both kept making flakes
-        // 40 m up, in the room. Owner, 2026-09-22, after the box fix: snow still visible at the far
-        // end of the room, "because, like I said, it's still up here where the prefab is parked",
-        // and "we wouldn't need the stand-in if we just moved the snow down to the ground where it's
-        // supposed to be." Measured in the console with both emitters moved: flakes centered 39.7 m
-        // below the eye, emitter 40.0 m below. In use since, and the room is clear of snow (2ef6eee).
-        //
-        // Placed here, from OnLateUpdate, after the game has positioned its snow for the frame and
-        // before the particle update emits: world-space particles are born where the emitter
-        // stands at that moment. Both go back on the player when the stand-in eye is released.
+        // Snow is born at the ground: the falling and blowing snow emitters are moved down by ParkOffset each LateUpdate and put back with the stand-in eye.
         private static bool s_ParkedSnowEmittersMoved;
 
         internal static void TickParkedSnowEmitters()
@@ -161,19 +120,7 @@ namespace SeamlessInteriors
             TickParkedFlakeSize();
         }
 
-        // ─── IN A PARKED ROOM THE FALLING FLAKES ARE BORN AT HALF SIZE ───
-        //
-        // Seen through a window, the snow has no foreground: everything from the eye to the glass is
-        // room, so only flakes out past the glass show, and at the game's 0.3 m they looked far too
-        // big from across the room (owner, 2026-09-27: "when I'm looking at a distant window, the slow
-        // flakes appear as big as they would be if I was against the glass"). Neither the snow's
-        // settings, its job, its shader, its simulation space nor the window cameras size flakes by
-        // distance (LOG-2026-09-27 0927-19 to 0927-22), so the cause is not pinned down; the size is
-        // simply what he judged. Half size, 0.15 m, from about 36 m back: "It looks pretty good!", and
-        // a distance-based size was offered and declined: "it looks pretty good the way it is now."
-        // Only while the stand-in eye is in force: the player's own view shows no snow inside a
-        // parked room, so only the window views change, and the game's size is put back on leaving.
-        // New flakes take the size as they are born; old ones live out their 12 s.
+        // In a parked room the falling flakes are born at half size, only while the stand-in eye is in force.
         private const float PARKED_FLAKE_SIZE_SCALE = 0.5f;
         private static float s_ParkedFlakeGameSize = -1f, s_ParkedFlakeApplied = -1f;
 
@@ -208,23 +155,7 @@ namespace SeamlessInteriors
             return IsAliveDirect(uniStorm) && uniStorm.m_WeatherParticleManager != null ? uniStorm.m_WeatherParticleManager.m_FallingSnowSystem : null;
         }
 
-        // ─── THE SNOW PLANES ARE SWITCHED OFF IN A PARKED ROOM ───
-        //
-        // SnowPlaneManager draws sheets of snowflakes at fixed depths round the player's camera
-        // (m_LayerDepths), on the TransparentFX layer. In a parked room they stood in the room, so
-        // the owner saw "normal snowflakes just inside the building and only in a thin region of
-        // depth that's far away", which disappeared when he looked up. It was NOT the falling snow
-        // (hidden with no change), not reachable by a killer (the room's killer shrunk from 115 m to
-        // 1 m with no change), and not the window views (switched off with no change). Found on
-        // 2026-09-22 by hiding the camera's layers by halves: gone with TransparentFX hidden, and
-        // gone with only the Planes renderer hidden.
-        //
-        // Moving the planes down to the stand-in eye each LateUpdate did NOT work in the console:
-        // the snow was back on the far wall. The game places or draws them somewhere that override
-        // does not reach (it has OnRenderObject and a command buffer). So in a parked room they are
-        // simply off, and they come back to what the game wants (SnowPlaneManager.IsEnabled) when
-        // the room is left. The blizzard in the window views comes from the falling and blowing
-        // snow and the fog, and was approved before the planes were touched.
+        // The snow planes are switched off in a parked room and return to the game's IsEnabled state when the room is left.
         private static SnowPlaneManager s_SnowPlanes;
         private static bool s_SnowPlanesHidden;
 
@@ -251,9 +182,7 @@ namespace SeamlessInteriors
             s_SnowPlanesHidden = true;
         }
 
-        // How far forward the snow box starts (Patches/ParkedSnowBoxPatches.cs): the depth along the
-        // gaze of the nearest room window glass on screen, less 0.3 m; 0 when none is in view. On screen
-        // is the wall cameras' own flag, or for a window with none, the glass's middle.
+        // How far forward the snow box starts: the depth along the gaze of the nearest on-screen room window glass less 0.3 m, or 0 when none.
         internal static float NearestWindowGlassAlongGaze(Camera main)
         {
             if (!IsAliveDirect(main) || s_WindowPortalOpenings.Count == 0) return 0f;

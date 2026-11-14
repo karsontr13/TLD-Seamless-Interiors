@@ -6,19 +6,10 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── AN OPEN WINDOW LETS THE OUTDOORS IN ───
-        //
-        // Owner, 2026-10-18. While windows stand open the room's air goes toward the outdoor air, fast:
-        // with one window open it is half way there in about ten game minutes, and each further window
-        // halves that time again. Shut, it comes back the same way. It is the room's own indoor space
-        // that carries it (m_TemperatureDeltaCelsius, which the game adds to the indoor temperature), so
-        // every system that asks the game for the temperature sees it, mods included.
-        //
-        // And near an open window the wind outside is heard as outside: the game's outdoor wind loop
-        // plays on a sound object at the nearest open window, loud beside it and gone a few metres in.
+        // An open window lets the outdoors in: the room's air moves toward the outdoor air through the indoor space's temperature delta, and the outdoor wind loop plays at the nearest open window.
 
         private const float OPEN_AIR_HALF_MINUTES = 10f;
-        // Wide and eased: 0.8 to 4 m in a straight line and a 0.4 s stop were heard as abrupt (owner, 2026-10-18).
+        // Wide and eased: 0.8 to 4 m in a straight line and a 0.4 s stop were heard as abrupt.
         private const float OPEN_AIR_SOUND_FULL_WITHIN = 0.5f;   // metres from the glass
         private const float OPEN_AIR_SOUND_GONE_AT = 6f;
         private const float OPEN_AIR_SOUND_FADE_MILLISECONDS = 1500f;
@@ -135,12 +126,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // ─── ANIMALS OUTSIDE ARE HEARD AT THE WINDOW ───
-        //
-        // The listener is on the player's camera, in the parked room 80 m over the building, so wolves
-        // howling beside the window were all but silent (owner, 2026-10-18). A second listener stands
-        // where the nearest window's view out is taken from, and the animals' sound objects are heard
-        // by it too: fully beside an open window, much less through shut glass (owner), none far in.
+        // Animals outside are heard at the window: a second listener stands where the nearest window's view out is taken from, loud beside an open window and quiet through shut glass.
         private const float WINDOW_EAR_SHUT_GAIN = 0.25f;
         private const float WINDOW_EAR_SCAN_SECONDS = 1f;
         private static GameObject s_WindowEar;
@@ -193,9 +179,7 @@ namespace SeamlessInteriors
             s_WindowEarGain = gain;
         }
 
-        // Every animal's sound objects not yet heard at the window are added to it; true when one was.
-        // From the game's own list of animals: a search of every object in the scene once a second was a
-        // hitch a second inside any room with windows (owner, 2026-10-24, the hangar).
+        // Adds every animal's sound objects not yet heard at the window, from the game's own animal list; true when one was added.
         private static bool ListenToAnimalsAtWindow()
         {
             bool added = false;

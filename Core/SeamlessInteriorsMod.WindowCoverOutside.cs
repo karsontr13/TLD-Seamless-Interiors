@@ -6,10 +6,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // The same frost and snow seen from outside the building (owner, 2026-10-13): the room's frost
-        // pattern on the building's glass, read from the other side, and the same bank outside, both from
-        // the window's own record. They stand in for the building's painted frost overlay and the copied
-        // room slabs (OutsideInPortals.cs), which only knew cleaned or not.
+        // The same frost and snow seen from outside: the room's frost pattern on the building's glass and the same bank, from the window's record.
         private const int COVER_OUTSIDE_FROST_SIZE = 256;
 
         // The bank stays this far behind the frame's outer face, so the frame and bars cover its ends.
@@ -39,7 +36,7 @@ namespace SeamlessInteriors
             {
                 s_OutsideIn.Covers.Add(null);
                 var pane = s_OutsideInApertures[apertureIndex];
-                // Pretend panes keep theirs (FarmHouse's half windows were bare, 2026-10-14); the lighthouse
+                // Pretend panes keep theirs; the lighthouse
                 // lantern's panes are unpaired since their eye must land in the room.
                 if (!pane.Paired || IsLeftAloneAt(instance.Config.ExteriorShellPrefabName, apertureIndex)) continue;
                 Vector4 glass = apertureIndex < s_OutsideInGlassRectangles.Count ? s_OutsideInGlassRectangles[apertureIndex]
@@ -96,7 +93,7 @@ namespace SeamlessInteriors
         }
 
         // What a building window's frame makes of the bank, measured once a session: the shell does not change,
-        // and its dressing is made again each time the player comes near (14 to 20 ms a building, 2026-10-14).
+        // and its dressing is made again each time the player comes near.
         private sealed class OutsideCoverShape
         {
             public float BankDepth, BankReach, BankUnderBar;
@@ -110,16 +107,14 @@ namespace SeamlessInteriors
         {
             var shape = new OutsideCoverShape { BankUnderBar = OUTSIDE_BANK_UNDER_BAR };
 
-            // In front of the picture of the room, and behind the frame's outer face: the frame then
-            // covers the bank's ends from any side. Further out, it stood past the frame and over the
-            // middle bar (owner, 2026-10-13; Camp Office frames stand 3.1 cm out from the glass).
+            // Keeps the bank in front of the room picture and behind the frame's outer face so the frame covers its ends.
             int[] near = shellWorld != null ? TrianglesNearWindow(shellWorld, shellTriangles, pane, glass) : null;
             float relief;
             if (shellWorld == null || !TryMeasureWindowRelief(pane, glass, shellWorld, near, out relief)) relief = 0.03f;
             float room = Mathf.Max(relief - pane.Toward - 0.004f - OUTSIDE_BANK_BEHIND_FRAME, 0.006f);
             shape.BankDepth = room * 0.55f; shape.BankReach = room * 0.45f;
 
-            // Trapper's bar is a single sheet of glass behind a bar 1 cm proud (2026-10-13): the frost
+            // Trapper's bar is a single sheet of glass behind a bar 1 cm proud: the frost
             // and the bank stood in front of it. They are cut at the bar instead of going behind it.
             float barLow = 0f, barHigh = 0f;
             bool bar = shellWorld != null && TryMeasureShellBar(pane, near, shellWorld, out barLow, out barHigh);
@@ -146,9 +141,7 @@ namespace SeamlessInteriors
             return shape;
         }
 
-        // The shell's triangles around one window, as a triangle list of its own. Every measure of a window
-        // (frame depth, bar, posts) walked the whole shell, four or five times a window: 0.3 to 0.4 s at
-        // Community Hall's dressing (2026-10-14). Plain float math; Vector3 calls cost a call into the game each.
+        // The shell's triangles around one window as a list of their own, so each measure does not walk the whole shell.
         private const float COVER_NEAR_MARGIN = 0.3f, COVER_NEAR_DEPTH = 0.16f;
         private static readonly List<int> s_CoverNearTriangles = new List<int>();
 
@@ -177,9 +170,7 @@ namespace SeamlessInteriors
 
         private static double CoverElapsedMilliseconds(long start) { return (System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000.0 / System.Diagnostics.Stopwatch.Frequency; }
 
-        // The building's own panes: the rectangles of its glass triangles (the frost overlay was cut from
-        // them), in the cover's across. The room's panes laid onto the building put the middle bar on the
-        // wrong side on half the Camp Office's windows.
+        // The building's own panes: the rectangles of its glass triangles, in the cover's across direction.
         [System.Runtime.CompilerServices.MethodImpl(CoverOptimised)]
         private static List<float[]> ShellPanes(int aperture, ShellAperture pane, Vector4 glass, bool bar, float barLow, float barHigh)
         {
@@ -213,9 +204,7 @@ namespace SeamlessInteriors
             return panes;
         }
 
-        // The shell's upright posts across one window, as spans in the cover's across (-Right): the side faces
-        // that run most of the glass's height inside its width. Thompson's Store's long window is one sheet
-        // of glass behind a post, and the bank stood in front of the post's lower half (2026-10-13).
+        // The shell's upright posts across one window, as spans in the cover's across direction.
         private static List<Vector2> MeasureShellPosts(ShellAperture pane, Vector4 glass, Vector3[] world, int[] triangles)
         {
             var sides = new List<float>();
@@ -244,10 +233,7 @@ namespace SeamlessInteriors
             return aperture < s_OutsideIn.Covers.Count && s_OutsideIn.Covers[aperture] != null && s_OutsideIn.Covers[aperture].Shown;
         }
 
-        // Whether the building's old frost overlay (frost true) or copied drift shows. The bank is made
-        // with the dressing and needs no tables, so its window never shows the old drift. The frost waits
-        // for its tables; until then the old overlay shows by the record, not by "cleaned": a window
-        // cleaned from inside keeps its snow and may be frosting again (owner, 2026-10-13).
+        // Whether the building's old frost overlay or the copied drift shows; the bank needs no tables, the frost waits for them.
         private static bool OutsideOldDressingShows(int aperture, bool frost)
         {
             // Asked every time: asking is what lets a cleaned window frost over again (WindowFrostState.cs).
@@ -344,9 +330,7 @@ namespace SeamlessInteriors
                     if (fresh) firstFills++; else fills++;
                 }
                 if (layer.FrostMaterial.color != light) layer.FrostMaterial.color = light;
-                // With build-up off the old overlay carries the frost, but only where the building's own glass
-                // sheet has a pane for it. The hangar's sheet covers 1 of its 42 windows, so the other 41 looked
-                // clear from outside while frosted inside (owner, 2026-10-23). Those wear the cover's frost.
+                // With build-up off the old overlay carries the frost only where the building's glass has a pane for it; others show the cover's frost.
                 bool showFrost = live && OutsideInFrostedPane && layer.FrostShown >= 0f
                                  && (WindowCoverBuildUp || layer.FrostShown == 0f || !HasOldOutsideFrost(apertureIndex));
                 if (layer.FrostGameObject.activeSelf != showFrost) layer.FrostGameObject.SetActive(showFrost);

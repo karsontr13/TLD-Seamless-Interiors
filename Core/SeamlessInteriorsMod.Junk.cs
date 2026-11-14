@@ -8,47 +8,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─────────────────────────────────────────────────────────────────
-        // SAFEHOUSE "CLEAR JUNK" (R)
-        //
-        // WHAT THE GAME DOES - measured from GameAssembly.dll (the method xref cache plus
-        // disassembly, 2026-09-12), not guessed from the names:
-        //
-        //   CanClearJunk()   customizing && not placing a mesh or decal && !m_ClearedJunk.
-        //                    Asked by StartCustomizing and the HUD indicator - it is what
-        //                    puts the "R" prompt up.
-        //   MaybeClearJunk() if (m_ClearedJunk) return false; ClearJunk(); return true.
-        //                    The player's action. No code in the game calls it directly.
-        //   ClearJunk()      SetActive(false) on EVERY JunkTag in every loaded scene,
-        //                    inactive ones included, then m_ClearedJunk = true. Called by
-        //                    MaybeClearJunk, the console, and LoadSceneData when a scene's
-        //                    save says its junk was cleared.
-        //
-        // m_ClearedJunk is a single bool on a JunkManager that lives as long as the game,
-        // and it is written into the scene's save. A clone lives inside the region scene,
-        // so:
-        //
-        //   1. Clearing ONE clone set the REGION's flag. From then on every gate above
-        //      refused in every other clone - and the flag went into the region's save, so
-        //      a load did not help either. The prompt could be forced back (the old
-        //      CanClearJunk patch did), but R still did nothing.
-        //   2. The same press hid the junk of EVERY clone in the region, closed ones
-        //      included, because ClearJunk searches inactive objects too.
-        //
-        // The old patches on CanClearJunk and MaybeClearJunk are gone. Nothing in the game
-        // calls MaybeClearJunk directly and its prefix never logged in play, so nothing here
-        // relies on seeing that call.
-        //
-        // THE FIX
-        //   * While the player customizes inside a clone, m_ClearedJunk holds THAT clone's
-        //     state. The region's own value goes back the moment they stop, and around every
-        //     scene save. Every gate reads this one flag, so the game's own R path works as
-        //     it is, whatever calls it.
-        //   * Around ClearJunk, junk the call had no business touching is switched back on:
-        //     only the clone the player is customizing gets cleared.
-        //   * Whether a building's junk has been cleared is stored per instance in its own
-        //     JSON and re-applied once the clone is ready.
-        // ─────────────────────────────────────────────────────────────────
+        // Safehouse "Clear junk" (R): while the player customizes inside a clone, m_ClearedJunk holds that clone's state and the region's value is restored afterwards and around every scene save; junk outside that clone is switched back on after ClearJunk; each building's state is stored in its own JSON.
 
         private static string GetJunkStateEntryName(SeamlessInteriorInstance instance)
         {
@@ -161,9 +121,7 @@ namespace SeamlessInteriors
             if (inside != null) BeginJunkFlagView(inside);
         }
 
-        // StartCustomizing asks CanClearJunk for the "R" prompt inside the same call, so
-        // the clone's state has to be in the flag before it runs - the tick would only get
-        // there a frame later, with the prompt already decided.
+        // StartCustomizing asks CanClearJunk for the "R" prompt in the same call, so the clone's state must be in the flag before it runs.
         public static void OnStartCustomizing()
         {
             SeamlessInteriorInstance inside = GetInstancePlayerIsIn();
@@ -201,9 +159,7 @@ namespace SeamlessInteriors
             s_JunkFlagOwner = null;
         }
 
-        // A scene save writes the flag into the REGION's save, so it has to see the
-        // region's own value, never the clone's. StopCustomizing triggers a save itself,
-        // a frame before the tick notices that customizing has ended.
+        // A scene save writes the flag into the region's save, so it must see the region's own value, never the clone's.
         public static void BeforeSceneSave()
         {
             if (s_JunkFlagOwner == null) return;
@@ -254,9 +210,7 @@ namespace SeamlessInteriors
 
         public static void AfterGameClearJunk()
         {
-            // A clear the player asked for happens in customizing mode, inside the clone
-            // that holds the flag. Anything else - LoadSceneData re-applying a region's saved
-            // flag, the console - clears the scene, and no clone at all.
+            // A clear the player asked for happens in customizing mode inside the clone that holds the flag; anything else clears the scene, not a clone.
             SeamlessInteriorInstance target = s_JunkFlagOwner;
             try
             {

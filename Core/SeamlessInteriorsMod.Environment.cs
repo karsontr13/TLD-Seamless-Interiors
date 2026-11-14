@@ -8,11 +8,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // The game's layer for geometry the character controller collides with but nobody is
-        // meant to see. Resolved BY NAME rather than hardcoded to 26, so a layer reshuffle in a
-        // game update cannot silently start hiding something else; NameToLayer gives -1 if it
-        // ever disappears, which matches no object. See the collision-only pass in ApplyEnvironment.
-        // Unity's placeholder material, worn by a MeshRenderer that was never given one.
+        // The game's layer for geometry the character controller collides with but nobody should see, resolved by name so a layer reshuffle cannot hide the wrong things.
         private const string UNAUTHORED_MATERIAL = "Default-Material";
 
         private static int s_CollideOnlyLayer = -2;
@@ -73,16 +69,12 @@ namespace SeamlessInteriors
                 {
                     ShowCloneRenderers(instance);
 
-                    // Wherever renderers are enabled unconditionally the colliders have to
-                    // be enabled too, otherwise items are visible but non-interactive
-                    // (see SeamlessInteriorsMod.Interactivity.cs).
+                    // Wherever renderers are enabled unconditionally the colliders must be enabled too (see Interactivity.cs).
                     RestoreInteriorItemColliders(instance);
                 }
             }
 
-            // Force the scene-wide cleanups once more at the END of loading: the game's own
-            // save restore may have produced new "InaccessibleGear" boxes / orphaned
-            // (PLACED) items while loading.
+            // Run the scene-wide cleanups once more at the end of loading, since the game's save restore may have produced new lost-and-found boxes or orphaned placed items.
             CleanupLostAndFoundBoxes(true);
             CleanupOrphanPlaceables(true);
 
@@ -156,14 +148,7 @@ namespace SeamlessInteriors
             var cachedLightProbes = UnityEngine.LightmapSettings.lightProbes;
             // ---------------------------------------------------------------
 
-            // All three scenes are requested AT ONCE, then awaited together.
-            //
-            // PERFORMANCE: they used to be loaded in sequence, each awaited frame by frame
-            // on its own. Because of the load lock (s_SceneLoadLock) that waiting
-            // SERIALIZES across buildings: on Mystery Lake 11 different interior scenes x 3
-            // = 33 consecutive loads, each with at least a frame of delay at its start.
-            // Opening the requests together lets Addressables overlap all three.
-            // A mod that subscribed to scene events late is shielded before these loads.
+            // All three scenes are requested at once and awaited together, so Addressables overlaps the loads instead of serializing them behind the load lock.
             RefreshSceneEventShield();
             var mainSceneOperation =UnityEngine.AddressableAssets.Addressables.LoadSceneAsync(baseName, UnityEngine.SceneManagement.LoadSceneMode.Additive);
             var sandboxSceneOperation = UnityEngine.AddressableAssets.Addressables.LoadSceneAsync(baseName + "_SANDBOX", UnityEngine.SceneManagement.LoadSceneMode.Additive);
@@ -239,9 +224,7 @@ namespace SeamlessInteriors
                 UnityEngine.SceneManagement.SceneManager.SetActiveScene(exteriorScene2);
             }
 
-            // The other buildings of this scene copy a snapshot taken now, before this clone's loot roll,
-            // spawn chance, destroy lists and content touch it. Inactive, so nothing in it wakes up; parked
-            // in the emptied interior scene, which other mods are shown as empty.
+            // Other buildings of this scene copy a snapshot taken now, before this clone's loot roll and destroy lists touch it; kept inactive and parked in the emptied scene.
             if (IsSceneSharedInRegion(instance.Config))
             {
                 GameObject snapshot = UnityEngine.Object.Instantiate(instance.MasterInterior);
@@ -306,13 +289,7 @@ namespace SeamlessInteriors
 
             if (instance.MasterInterior == null) return;
 
-            // A PARKED ROOM HAS NOTHING TO HIDE. This list exists because a co-located interior
-            // shares its space with the outdoors: rocks, trees and props near the building end up
-            // inside the room. A parked room stands ParkOffset up in open air, and the only
-            // renderers that can ever be found there are this mod's own portal objects, which is
-            // the bug of 2026-09-18 (see IsOwnPortalObject). So the scan, a pass over every active
-            // renderer in the scene, is skipped, and the list stays empty. Park every building and
-            // this whole system has no work left; that is a conversation for the author.
+            // A parked room has nothing to hide: the outdoor-object scan is skipped and the list stays empty.
             if (instance.Config != null && instance.Config.IsParked) return;
 
             // World AABB grown by 1.2x to allow for rotation (same as the old behaviour).
@@ -354,10 +331,7 @@ namespace SeamlessInteriors
                 // A placeable standing inside the building is its content (the player's furniture), not scenery.
                 if (IsPlaceableInsideBuilding(instance, rendererTransform, placeableInside)) continue;
 
-                // CRITICAL: skip anything that is a child of another instance's
-                // MasterInterior or ExteriorShell. Otherwise the basement meshes
-                // (STR_FarmHouseABasementWalls_Prefab etc.) fall inside the FarmHouse
-                // bounds and get hidden as "outdoor objects".
+                // Skip anything under another instance's MasterInterior or ExteriorShell, or its basement meshes would be hidden as outdoor objects.
                 if (BelongsToAnyOtherInstanceHierarchy(instance, rendererTransform)) continue;
 
                 if (!IsRendererInsideInterior(instance, rendererBounds)) continue;
@@ -379,24 +353,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // THE MOD'S OWN PORTAL OBJECTS ARE NOT OUTDOOR SCENERY.
-        //
-        // This list is for outside-world objects poking into a room: whatever has a renderer
-        // inside the interior's space and belongs to no clone. A window-portal quad is a root
-        // object with a renderer standing in a window opening, which is exactly that description,
-        // so whenever this scan ran while the quads existed they were listed and then switched off
-        // for as long as the room was active. That is a load with the player already inside.
-        //
-        // Found 2026-09-18 after an hour of looking in the wrong place. The windows showed the raw
-        // world from the parked height; all eight quads read activeSelf=False with their cameras,
-        // targets and materials healthy. A Harmony prefix on GameObject.SetActive, installed from
-        // the console and filtered on the quad's name, named the caller on its first hit:
-        // Run -> InitializeVisibilityAndWatchdog -> ApplyInitialSyncState ->
-        // SyncExternalHiddenObjects. An earlier search of this mod for who deactivates root
-        // objects had come up empty because it looked for the text "SetActive(false)", and that
-        // function passes a variable. Search for the call, not for one spelling of it.
-        //
-        // Every object this mod creates for the portals is named with one of these two prefixes.
+        // The mod's own portal objects are not outdoor scenery; they are recognised by name prefix and never hidden by the outdoor-object scan.
         internal static bool IsOwnPortalObject(GameObject gameObject)
         {
             if (gameObject == null) return false;
@@ -522,12 +479,7 @@ namespace SeamlessInteriors
                 "FX_LightShaft_E",
             };
 
-        // "FX_LightShaft_B (2)" is FX_LightShaft_B: Unity numbers the copies of an object placed more than once.
-        // The light shafts are matched by exact name, which missed the numbered ones. Thompson's Store has two,
-        // by its front windows, left switched on in a room whose other five shafts are off; drawn by a window
-        // camera they turn to face the player and not that camera (owner, 2026-10-09: "a weird broken sun beam
-        // effect on the front outside-in view. It moves unnaturally as I move"). Only the light shafts are
-        // matched this way: the destroy and disable lists stay exact, as their comment below explains.
+        // Unity numbers copies of a repeated object ("Name (2)"); light shafts are matched by name without the copy number, other lists stay exact.
         private static string WithoutCopyNumber(string name)
         {
             if (string.IsNullOrEmpty(name) || name[name.Length - 1] != ')') return name;
@@ -623,9 +575,7 @@ namespace SeamlessInteriors
             if (s_DebugBounds && activated == 0)
                 ModLogger.Info($"[DARK-LIGHT] {instance.Config.ResolvedInstanceId}: no disabled lighting manager needed enabling (they were all on already).");
 
-            // The managers must be bound to the clone's own ambient object - see
-            // BindLightingManagersToOwnAmbient. (It is retried when ownership is taken:
-            // DarkLightingManager.Start() may not have run yet at this point.)
+            // Bind the lighting managers to the clone's own ambient object (retried when ownership is taken, since Start may not have run yet).
             BindLightingManagersToOwnAmbient(instance);
         }
 
@@ -743,10 +693,7 @@ namespace SeamlessInteriors
                 "NightTime",
             };
 
-        // Does one of the room's lighting managers use this object, or anything inside it? True when
-        // the object holds a light, a particle effect or a light shaft gimble (the managers list
-        // those from their parents when they start), or when it is, holds, or sits inside something
-        // a manager names outright. A room with no manager has nothing to protect: always false.
+        // True when a lighting manager uses this object or anything inside it (lights, particle effects, light shaft gimbles, or objects it names).
         private static bool LightingManagersUse(Transform candidate, ref List<Transform> parts, SeamlessInteriorInstance instance)
         {
             if (parts == null)
@@ -814,9 +761,7 @@ namespace SeamlessInteriors
             if (gameObject != null) parts.Add(gameObject.transform);
         }
 
-        // Strips the freshly cloned scene: removes/disables the objects listed in the
-        // config, cleans up lights and probes that would leak into the outside world, and
-        // in dark mode brings the interior lighting managers up.
+        // Strips the freshly cloned scene: removes or disables the configured objects, cleans up lights and probes, and brings up the lighting managers in dark mode.
         private void PrepareMasterInterior(SeamlessInteriorInstance instance)
         {
             if (instance.MasterInterior == null) return;
@@ -826,9 +771,7 @@ namespace SeamlessInteriors
             // In dark mode InteriorLightingManager and the light effects must be preserved.
             var darkModeProtectedFromDestroy = s_DarkModeProtectedFromDestroy;
 
-            // Name lookups go through constant-time sets (see InteriorConfig.DestroySet).
-            // Also, t.name is read ONLY ONCE: under IL2CPP every .name read allocates a new
-            // managed string and this loop runs over thousands of objects.
+            // Name lookups use constant-time sets, and each name is read once because every .name read allocates a string under IL2CPP.
             HashSet<string> destroySet = instance.Config.DestroySet;
             HashSet<string> disableSet = instance.Config.DisableSet;
 
@@ -847,25 +790,12 @@ namespace SeamlessInteriors
                 // Light shafts: no need to list them in a config, they are removed mod-wide.
                 if (s_LightShaftObjects.Contains(transformName) || s_LightShaftObjects.Contains(WithoutCopyNumber(transformName)))
                 {
-                    // NEVER Destroy, in either mode. These objects are held by
-                    // LightShaftGimble.m_LightShaftRenderer (an array of Renderer) and by
-                    // InteriorLightingManager's m_LightShaftParent / m_LightShaftGimbleList.
-                    // Destroying them leaves the gimble on the parent calling
-                    // SetPropertyBlock on a destroyed Renderer from Update, once per frame
-                    // per gimble, for the lifetime of the scene. SetActive(false) looks the
-                    // same and keeps every reference intact.
-                    //
-                    // Dark mode already did this. Outdoor lighting, the DEFAULT mode, still
-                    // destroyed them: measured on TLD 2.55 at 161,774 NullReferenceExceptions
-                    // and a 40 MB Player.log within a few minutes of play, 8 per frame while
-                    // stood in one building, every one with a full stack trace.
+                    // Light shaft objects are never destroyed, only deactivated: destroying them leaves gimbles calling SetPropertyBlock on destroyed renderers every frame.
                     transform.gameObject.SetActive(false);
                     continue;
                 }
 
-                // Is this object's name in the config's Destroy list?
-                // FIX: exact match. With Contains(), searching for "OBJ_TrailerWindow" also
-                // matched "OBJ_TrailerWindow_Prefab" (the parent) and closed the parent.
+                // Exact name match, so "OBJ_TrailerWindow" does not also match its parent "OBJ_TrailerWindow_Prefab".
                 bool shouldDestroy = destroySet.Contains(transformName);
 
                 // The dark-mode lighting objects are kept in BOTH modes and switched by
@@ -887,14 +817,7 @@ namespace SeamlessInteriors
 
                 if (shouldDestroy)
                 {
-                    // WHAT A LIGHTING MANAGER STILL USES IS SWITCHED OFF, NEVER DESTROYED, in any
-                    // building and without a row saying so. Same reason as the light shafts above:
-                    // the room's managers keep lists of these lights, and a manager that runs with a
-                    // destroyed entry throws a null reference every frame. 46 rows destroy their
-                    // room's <Scene>_Lighting_Prefab and keep its manager, which dark mode switches
-                    // on: Thompson House 1 and 4 threw about 115 a second between them (2026-10-09,
-                    // 8 and 13 group lights and 44 and 13 loose lights destroyed, read live). An
-                    // inactive object looks the same as a destroyed one and keeps every reference.
+                    // Anything a lighting manager still uses is switched off, never destroyed, in every building, because destroyed entries make the manager throw every frame.
                     if (LightingManagersUse(transform, ref lightingManagerParts, instance))
                     {
                         transform.gameObject.SetActive(false);
@@ -909,10 +832,7 @@ namespace SeamlessInteriors
                 // Is this object's name in the config's Disable list?
                 bool shouldDisable = disableSet.Contains(transformName);
 
-                // Protected objects are not disabled in dark mode either.
-                // (The FarmHouseABasement config puts DarkLightingManager_Prefab in its
-                // Disable list, which killed all of the basement's interior lighting in
-                // dark mode.)
+                // Protected objects are not disabled in dark mode either (the FarmHouse basement's DarkLightingManager_Prefab would lose all its lighting).
                 if (shouldDisable && darkMode && darkModeProtectedFromDestroy.Contains(transformName))
                     shouldDisable = false;
 
@@ -973,25 +893,7 @@ namespace SeamlessInteriors
             foreach (var listener in instance.MasterInterior.GetComponentsInChildren<AudioListener>(true))
                 if (listener != null) UnityEngine.Object.Destroy(listener);
 
-            // --- STATIC BATCHING FIX, AND THE COLLISION-ONLY GEOMETRY ---
-            // The clone is moved after loading, and static renderers cannot move.
-            //
-            // HIDE THE COLLISION HELPERS THAT HAVE NO MATERIAL. An interior scene's own camera
-            // never draws them, so nobody ever had to switch their renderers off; a parked room is
-            // in the OUTDOOR scene, whose camera does draw them, and they appear as flat white
-            // shapes over the real geometry.
-            //
-            // Measured 2026-09-22 in the Airfield hangar, owner: "The steps have a white inclined
-            // plane over top of the steps mesh." THE LAYER IS NOT THE SIGNATURE: six objects named
-            // "STAIR COLLIDER" were on CharacterControllerCollideOnly, but hiding those left the
-            // white plane exactly where it was, because the one he could see was called "Collider"
-            // and sat on layer 8, Ground. Eight of those plus a "Col_tail" were the visible ones.
-            //
-            // What all fifteen share is Unity's Default-Material, the placeholder a MeshRenderer
-            // gets when no material was ever assigned. A shipped art asset never wears it, so it
-            // is a safe signature and a meaningful one: it means nobody intended this to be seen.
-            // The collision-only layer is kept as a second test because it is equally safe by
-            // definition. Owner, after both were hidden live: "Stairs look good now".
+            // Static batching fix and collision-only geometry: hides renderers on the collision-only layer or wearing Unity's Default-Material, which show as white shapes in the outdoor scene.
             int collideOnlyHidden = 0;
             foreach (var meshRenderer in instance.MasterInterior.GetComponentsInChildren<MeshRenderer>(true))
             {
@@ -1018,9 +920,7 @@ namespace SeamlessInteriors
             }
             // ---------------------------------
 
-            // Enable the interior lighting managers that arrive disabled in dark mode.
-            // Must run AFTER the Destroy/Disable steps: otherwise the loop above could
-            // close the object we just enabled.
+            // Enable the interior lighting managers that arrive disabled in dark mode, after the Destroy/Disable steps so they are not closed again.
             ApplyLightingMode(instance, darkMode);
         }
 
@@ -1033,10 +933,7 @@ namespace SeamlessInteriors
 
             if (instance.ExteriorShell == null && !string.IsNullOrEmpty(instance.Config.ExteriorShellPrefabName))
             {
-                // Fallback: any object whose name contains InteriorSceneBaseName + "Prefab".
-                // NOTE: no fallback when ExteriorShellPrefabName is empty (a sub-interior) -
-                // it has no shell.
-                // (The search again uses the name index built once per scene.)
+                // Fallback: any object whose name contains InteriorSceneBaseName + "Prefab"; none for a sub-interior without a shell.
                 var fallbackCandidates = new List<GameObject>();
                 SceneObjectIndex.CollectByContainsBoth(instance.Config.InteriorSceneBaseName, "Prefab", fallbackCandidates);
 
@@ -1073,9 +970,7 @@ namespace SeamlessInteriors
                 if (s_DebugBounds) ModLogger.Info($"[DEBUG-SHELL] {instance.Config.InteriorSceneBaseName} ExteriorShell found. Target: {targetPosition}");
             }
 
-            // Parked buildings stand away from their shell rather than on it. Applied last
-            // so everything above (shell lookup, YOffset, ForceExactPosition) is unchanged,
-            // and so a zero offset reproduces the original placement exactly.
+            // Parked buildings stand ParkOffset away from their shell; applied last so a zero offset reproduces the original placement.
             targetPosition += instance.Config.ParkOffset;
 
             instance.MasterInterior.transform.position = targetPosition;
@@ -1089,17 +984,7 @@ namespace SeamlessInteriors
                 instance.MasterInterior.transform.rotation = Quaternion.Euler(instance.Config.RotationOffset);
             }
 
-            // A PARKED ROOM LOADS AT ITS OWN SIZE. The author's ScaleAdjustment stretches six rooms to
-            // fill their buildings (Grey Mother's house and the farmhouse 1.15 across and deep, the
-            // Camp Office 1.05 x 0.98 x 1.05, the hangar, the gas station, the farmhouse basement),
-            // because their room stands INSIDE the building. A parked room has no building round it
-            // to fill, and the stretch shows: owner, 2026-09-20, in Grey Mother's house, "the
-            // proportions of this are stretched ... All of the interior prefabs should load in with
-            // original dimensions", "that scale adjustment should be one for every building." The
-            // config's numbers are left as the author wrote them and still apply to a room that is
-            // not parked. Everything the mod saves about a room is in the room's own coordinates, so
-            // a save made with the stretch loads onto the same spots without it; the hand-typed
-            // entry points were tuned WITH it and are carried by ParkedInteriorPoint.
+            // A parked room loads at its own size: the config's ScaleAdjustment only applies to rooms standing inside their building.
             instance.MasterInterior.transform.localScale = instance.Config.IsParked ? Vector3.one : instance.Config.ScaleAdjustment;
 
             // Last, because it reads the room's windows where the lines above have just put them.
@@ -1144,16 +1029,7 @@ namespace SeamlessInteriors
             navMeshObstacle.carving = true;
         }
 
-        // Lightmap-stripped material copies: source material InstanceID -> copy.
-        //
-        // WHY IT MATTERS: the old code Instantiated the material SEPARATELY for every
-        // renderer. With 300 renderers sharing the same wall material that produced 300
-        // unique materials - 300 copies during loading, and batching broken for the rest of
-        // the session (a separate draw call per renderer). Across 15 buildings that meant
-        // thousands of pointless materials.
-        //
-        // Sharing the copy is the right behaviour here: all we do is switch off a shader
-        // keyword, so every copy made from the same source is identical anyway.
+        // Lightmap-stripped material copies keyed by source InstanceID, so renderers sharing a material share one copy and batching survives.
         private static readonly Dictionary<int, Material> s_StrippedMaterialCache = new Dictionary<int, Material>();
 
         private static void PruneStrippedMaterialCache()
@@ -1186,9 +1062,7 @@ namespace SeamlessInteriors
         {
             if (instance.MasterInterior == null) return;
 
-            // Every lightmapped renderer is recorded with both looks: baked (dark mode) and
-            // stripped (outdoor mode, lit by the outside world). ApplyLightmapMode picks one.
-            // Recorded once per clone: a second pass would find the stripped state and lose the baked one.
+            // Every lightmapped renderer is recorded with its baked look and its stripped look; ApplyLightmapMode picks one, and recording happens once per clone.
             if (instance.LightmappedRenderers.Count > 0) { ApplyLightmapMode(instance, IsDarkAtmosphereMode); return; }
 
             Renderer[] allRenderersAfter = InteriorScan.Renderers(instance.MasterInterior);
@@ -1269,9 +1143,7 @@ namespace SeamlessInteriors
 
             if (instance.MasterInterior != null)
             {
-                // Aurora electrolizers normally set themselves up and register from Awake/OnEnable,
-                // which a clone kept inactive since it was copied has not run. They are prepared
-                // and registered by hand here.
+                // Aurora electrolizers register from Awake/OnEnable, which a clone kept inactive has not run, so they are prepared and registered by hand.
                 var electrolizers = instance.MasterInterior.GetComponentsInChildren<Il2CppTLD.ModularElectrolizer.AuroraModularElectrolizer>(true);
                 int failed = 0;
                 string firstError = null;
@@ -1294,18 +1166,13 @@ namespace SeamlessInteriors
             }
         }
 
-        // AuroraModularElectrolizer.Initialize (private), looked up by name. It used to be invoked
-        // through a metadata token copied from one build of the game; a token only names the same
-        // method in that build.
+        // AuroraModularElectrolizer.Initialize (private) looked up by name, since a metadata token only names the same method in one game build.
         private static System.IntPtr s_ElectrolizerInitialize = System.IntPtr.Zero;
         private static bool s_ElectrolizerInitializeResolved = false;
 
         private static void PrepareCloneElectrolizer(Il2CppTLD.ModularElectrolizer.AuroraModularElectrolizer electrolizer)
         {
-            // Awake creates the property block the emissives are drawn with, and Initialize already
-            // draws them (through StopAll). On a clone that never ran Awake, Initialize threw there,
-            // before marking the electrolizer initialised; it was registered anyway and then threw
-            // inside AuroraManager on every frame of an aurora.
+            // Awake creates the property block the emissives use; on a clone that never ran Awake, Initialize would throw, so the block is created first.
             if (electrolizer.m_EmissivePropertyBlock == null)
                 electrolizer.m_EmissivePropertyBlock = new UnityEngine.MaterialPropertyBlock();
 
@@ -1344,11 +1211,7 @@ namespace SeamlessInteriors
             Renderer[] renderers = InteriorScan.Renderers(root);
             Transform rootTransform = root.transform;
 
-            // 1. Collect the local-space centres of all renderers (filtered).
-            //
-            // PERFORMANCE: the renderer's WORLD bounds and its grid cell are computed ONCE
-            // here and stored. The old code recomputed them for every rectangle in the loop
-            // below (r.bounds is an IL2CPP call).
+            // Step 1: collect the local-space centres of the filtered renderers; world bounds and grid cell are computed once and stored.
             var valid = new List<RendererCell>(renderers.Length);
             foreach (var renderer in renderers)
             {
@@ -1438,12 +1301,7 @@ namespace SeamlessInteriors
                 }
             }
 
-            // 5. For each rectangle, compute tight bounds from the renderers it contains.
-            //
-            // PERFORMANCE: the whole renderer list used to be rescanned for every rectangle
-            // - O(rectangles x renderers). A cell -> rectangle map is built first, then the
-            // renderer list is walked ONCE and each renderer written straight into its own
-            // rectangle: O(renderers + cells).
+            // Step 5: tight bounds per rectangle from a cell-to-rectangle map, walking the renderer list once instead of once per rectangle.
             var cellToRectangle = new Dictionary<long, int>(occupiedCells.Count);
             for (int rectangleIndex = 0; rectangleIndex < rectangles.Count; rectangleIndex++)
             {
@@ -1571,25 +1429,7 @@ namespace SeamlessInteriors
         // is - a skybox proxy, a backdrop, a stray effect - would swallow the whole answer.
         private const float PREFAB_BOUNDS_OUTLIER_SIZE = 40f;
 
-        // The clone's own bounding box in its local space: literally the dimensions of the
-        // prefab we brought into the world, for callers that need the real extent rather
-        // than a room-shaped approximation of it.
-        //
-        // WHY THIS EXISTS SEPARATELY FROM ComputeInteriorSubBounds: that function is built
-        // to hug an L-shaped or multi-part floor plan, and it pays for that with three
-        // filters that can each throw away real extent - a +/-30m clamp on the renderer's
-        // local centre, a "fewer than 3 renderers" rectangle drop, and a "thinner than 1m"
-        // rectangle drop. The long end of a big building decomposes into exactly the thin,
-        // sparse rectangles those last two discard, so the combined bounds come back short.
-        // That is tolerable for a floor-plan approximation and not tolerable for a weather
-        // kill volume, which has to cover the whole building or snow falls through the part
-        // it missed. Sub-bounds keeps its behaviour; this is a second, blunter measurement.
-        //
-        // MESHES, NOT RENDERER BOUNDS: Renderer.bounds on an INACTIVE object reports a box
-        // at the world origin, and clones spend most of their life inactive - reading them
-        // in that state is what once inflated a probe box to a kilometre. Taking the mesh's
-        // own local bounds through the renderer's transform gives the same answer and does
-        // not care whether anything is currently active.
+        // The clone's own bounding box in local space from mesh bounds, a blunter measure than ComputeInteriorSubBounds, which covers the whole building for weather kill volumes.
         public static bool TryComputePrefabLocalBounds(GameObject root, out Bounds localBounds,
                                                        out int meshesUsed, out int meshesSkipped)
         {
@@ -1622,9 +1462,7 @@ namespace SeamlessInteriors
                 Vector3 meshCenter = meshBounds.center;
                 Vector3 meshExtents = meshBounds.extents;
 
-                // All eight corners, because the piece can sit at any rotation relative to
-                // the clone root. World first, so the outlier test below can be made against
-                // the piece's true axis-aligned world size.
+                // All eight corners, because the piece can sit at any rotation relative to the clone root; world bounds first for the outlier test.
                 Vector3 worldMinimum = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
                 Vector3 worldMaximum = new Vector3(float.MinValue, float.MinValue, float.MinValue);
 
@@ -1640,9 +1478,7 @@ namespace SeamlessInteriors
                     worldMaximum = Vector3.Max(worldMaximum, world);
                 }
 
-                // Reject the outlier on its real world size, with scale and rotation already
-                // applied - a small mesh scaled up is caught, and a long one rotated so its
-                // length is spread across all three axes cannot slip under the threshold.
+                // Reject outliers on their real world size, with scale and rotation applied.
                 Vector3 worldSize = worldMaximum - worldMinimum;
                 if (worldSize.x > PREFAB_BOUNDS_OUTLIER_SIZE ||
                     worldSize.y > PREFAB_BOUNDS_OUTLIER_SIZE ||
@@ -1652,11 +1488,7 @@ namespace SeamlessInteriors
                     continue;
                 }
 
-                // Accumulate from the MESH corners, not from the world AABB just built: that
-                // AABB is already a loose envelope around a rotated piece, and enveloping it
-                // a second time in the root's space would lose more on every rotated child.
-                // It exists only to make the outlier test above exact. Recomputing the eight
-                // corners is cheaper than the scratch array that would avoid it.
+                // Accumulate from the mesh corners rather than the world box, which would loosen the bounds on every rotated child.
                 for (int deepIndex = 0; deepIndex < 8; deepIndex++)
                 {
                     Vector3 corner = meshCenter + new Vector3(
@@ -1815,7 +1647,7 @@ namespace SeamlessInteriors
         private static readonly HashSet<string> s_ShellGroups = new HashSet<string> { "Mine_Buildings" };
 
         // Shells whose pivot stands further from the room's spot than SHELL_MATCH_MAX_DISTANCE allows, with
-        // their own limit (Pleasant Valley's small barn: 11.9 m, so it was never bound, 2026-10-11).
+        // their own limit.
         private static readonly Dictionary<string, float> s_ShellMatchFarther = new Dictionary<string, float>
         {
             { "STR_BarnSmallA_Exterior_Prefab", 15f },

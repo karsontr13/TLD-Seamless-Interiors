@@ -5,23 +5,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── VIEWS CUT TO THE GLASS'S OWN OUTLINE ───
-        //
-        // Every view is drawn on a rectangle: a camera renders the rectangle of the window that is on
-        // screen, and a four-cornered surface shows that picture with picture coordinates 0 to 1. A
-        // window that is not a rectangle (the Radio Control Hut's triangular end-wall windows,
-        // 2026-10-01) got that rectangle over its slanted edges. The owner: "I really wish there was a
-        // quick win for triangular windows", and of the inside-out side, "we're likely going to do the
-        // same thing".
-        //
-        // The camera and its rectangle stay exactly as they are. Only the surface changes: the glass's
-        // outline, clipped to the on-screen rectangle, with each point's picture coordinates taken
-        // from where it stands in that rectangle. The picture inside the outline is the same picture
-        // the rectangle showed, trimmed (proven in the console that day on the hut's front window).
-        // A rectangular window passes no outline and gets the four corners as before.
-        //
-        // The surfaces are shared between windows from frame to frame, so one that last showed an
-        // outline is put back to four corners before a rectangle uses it.
+        // Views cut to the glass's own outline: the camera and its rectangle stay as they are, only the surface changes to the outline clipped to the on-screen rectangle; a rectangle gets four corners.
         private static readonly HashSet<int> s_ShapedViewSurfaces = new HashSet<int>();
         private static readonly List<Vector2> s_ShapedPoly = new List<Vector2>();
         private static readonly List<Vector2> s_ShapedPolyB = new List<Vector2>();
@@ -62,11 +46,7 @@ namespace SeamlessInteriors
             int pointCount = s_ShapedPoly.Count;
             if (pointCount < 3 || maximumRight - minimumRight < 1e-5f || maximumUp - minimumUp < 1e-5f) { mesh.RecalculateBounds(); return; }
 
-            // Clockwise across and up, as the four-cornered surface winds (bottom left, top left, top
-            // right), so it faces the same way; a surface is drawn from its front only. The order is
-            // read from the shape itself: the building's outlines are measured with "right" the other
-            // way from the viewer's, the room's with the viewer's, so assuming one order hid the
-            // building's triangles from outside while the room's showed (2026-10-01).
+            // Winds clockwise across and up as the four-cornered surface does, with the order read from the shape itself.
             float signedArea = 0f;
             for (int index = 0; index < pointCount; index++) { Vector2 currentPoint = s_ShapedPoly[index], nextPoint = s_ShapedPoly[(index + 1) % pointCount]; signedArea += currentPoint.x * nextPoint.y - nextPoint.x * currentPoint.y; }
             bool reverse = signedArea > 0f;      // counter-clockwise

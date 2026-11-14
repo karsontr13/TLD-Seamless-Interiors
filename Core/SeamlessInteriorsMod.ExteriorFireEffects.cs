@@ -5,9 +5,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    // What one building's shell offers for the exterior fire effects, and which fire feeds which
-    // chimney. Everything in here points into the region scene the shell lives in, so the whole
-    // object is thrown away together with the shell.
+    // What one building's shell offers for the exterior fire effects and which fire feeds which chimney; thrown away together with the shell.
     public class ExteriorFireEffect
     {
         public GameObject Shell;
@@ -76,38 +74,7 @@ namespace SeamlessInteriors
 
     public partial class SeamlessInteriorsMod
     {
-        // ─── EXTERIOR FIRE EFFECTS: CHIMNEY SMOKE, WINDOW GLOW, GLOW ON THE GROUND ───
-        //
-        // CHIMNEY SMOKE. The building shells carry Tech/SmokeControl: a Chimney with an
-        // FX_SmokeChimneyA SmokeTrail under it. Chimney.Update runs the smoke on its own - it counts
-        // m_LifetimeGameMinutes down in game time, keeps the trail on while that is above zero and
-        // fades it out over the last half hour. The interior stove's Fire names the chimney it
-        // belongs to (m_ChimneyGuid), and vanilla hands the fire's remaining burn time to that chimney
-        // when the player walks out through the loading screen (FireManager.SerializeChimneyData /
-        // DeserializeChimneyData). That hand-over is skipped whenever the scene did not change, and
-        // this mod never changes the scene, so the chimneys stayed cold. The same number is written
-        // here directly, once a second, for as long as a fire burns.
-        //
-        // WINDOW GLOW. Wintermute lights Grey Mother's windows with TodMaterial: from dusk the glass
-        // slot's _Color goes from grey to warm orange and its emissive strength comes up, and at dawn
-        // both go back. The component is still on the sandbox shells of the Trapper's Cabin and Grey
-        // Mother's house, switched off by m_StoryOnly - and switching it on would light the windows
-        // every night whether anybody is home or not. So its colour and strength are applied here
-        // instead, only between dusk and dawn and only while a fire burns inside, through a
-        // MaterialPropertyBlock on the glass slot: no material is copied or replaced, and an empty
-        // block puts the original look back exactly.
-        //
-        // GLOW ON THE GROUND. This one is not from the game: Wintermute's Grey Mother's house has no
-        // light near it at all (the story scene was checked - the only things around the house are the
-        // TodMaterial, the chimney and set dressing). A spot light sits just outside each ground-floor
-        // window, tilted down onto the snow, and follows the window glow - same night curve, same fire,
-        // same flicker. The window positions cannot be read at runtime (the shell meshes are not
-        // readable), so they were taken offline from each shell mesh's window glass submesh and live
-        // in s_ShellWindows. Neighbouring panes share one light, and the lights only switch on while
-        // the player is close enough to see them.
-        //
-        // None of the effects saves anything. They follow the fires, whose state the mod already saves
-        // and restores - including in closed clones, where FrozenTime.cs keeps their burn time running.
+        // Exterior fire effects: chimney smoke fed from the stove's fire, window glow at dusk while a fire burns, and ground glow lights outside the windows; nothing here is saved.
 
         private const float EXTERIOR_EFFECTS_TICK_INTERVAL = 1f;
         private const float EXTERIOR_EFFECTS_FIRE_RESCAN_INTERVAL = 60f;
@@ -162,10 +129,7 @@ namespace SeamlessInteriors
         private static int s_GlowEmissiveTextureId;
         private static int s_GroundGlowMask = 0;
 
-        // Window panes of the supported shells, keyed by ExteriorShellPrefabName: centre and outward
-        // direction in the shell root's local space, pane width and height. Read out of each shell
-        // mesh's STR_WindowGlassMix submesh (triangles clustered into panes, the winding giving the
-        // outside) from the game's asset bundles.
+        // Window panes of the supported shells keyed by ExteriorShellPrefabName: centre, outward direction, width and height in the shell root's local space.
         private static readonly Dictionary<string, WindowSpot[]> s_ShellWindows = new Dictionary<string, WindowSpot[]>
         {
             // Trapper's Cabin
@@ -205,9 +169,7 @@ namespace SeamlessInteriors
                     new WindowSpot(-4.339f, 2.63f, 8.471f, -1f, 0f, 0.7f, 1.62f),
                     new WindowSpot(-8.897f, 6.812f, -0.729f, -1f, 0f, 0.7f, 1.62f),
                     new WindowSpot(-8.889f, 2.649f, -0.733f, -1f, 0f, 0.7f, 1.62f),
-                    // The bay's two slanted side panes. The table had them facing the wall's way
-                    // (-1, 0) and 0.54 m wide, which is a 0.70 m pane seen at 39 degrees; read from
-                    // the glass itself on 2026-09-19, centers unchanged. See ShellWindows.cs.
+                    // The bay's two slanted side panes, measured from the glass itself; see ShellWindows.cs.
                     new WindowSpot(-9.82f, 2.63f, -3.165f, -0.774f, 0.634f, 0.7f, 1.62f),
                     new WindowSpot(-9.811f, 2.63f, -5.385f, -0.776f, -0.63f, 0.7f, 1.62f),
                     new WindowSpot(-10.196f, 2.635f, -4.263f, -1f, 0f, 0.7f, 1.62f),
@@ -456,9 +418,7 @@ namespace SeamlessInteriors
             return best;
         }
 
-        // Two chimneys of one building can share the building's origin (the camp office's
-        // SmokeControlUp and SmokeControlDown both sit there); where the smoke leaves the roof is
-        // the trail's own position.
+        // Two chimneys of one building can share its origin; the smoke leaves the roof at the trail's own position.
         private static Vector3 ChimneySmokePosition(Il2Cpp.Chimney chimney)
         {
             Il2Cpp.SmokeTrail trail = chimney.m_SmokeTrail;
@@ -557,9 +517,7 @@ namespace SeamlessInteriors
                         Block = new MaterialPropertyBlock(),
                     };
 
-                    // The Trapper's Cabin and Grey Mother's glass carry an emissive texture; the camp
-                    // office and farmhouse glass leave it empty, which gives the strength nothing to
-                    // light. They get their own glass texture - the one the other two use there.
+                    // Glass without an emissive texture gets the glass texture the other shells use, so the glow strength has something to light.
                     if (material.HasProperty(s_GlowEmissiveTextureId) && material.GetTexture(s_GlowEmissiveTextureId) == null)
                         slot.EmissiveTexture = material.mainTexture;
 
@@ -833,11 +791,7 @@ namespace SeamlessInteriors
             return current - maximumDelta <= target ? target : current - maximumDelta;
         }
 
-        // ─── SHIFT+F9: PREVIEW ───
-        //
-        // Lights the nearest building's windows, ground and chimney regardless of fire and time of day
-        // and writes what the shell offers to the log - so the look can be checked without lighting a
-        // stove and waiting for dusk. A second press turns it off.
+        // Shift+F9 preview: lights the nearest building's windows, ground and chimney regardless of fire and time, and logs what the shell offers.
         public static void ToggleExteriorEffectsPreview()
         {
             if (s_ExteriorEffectsPreview != null)

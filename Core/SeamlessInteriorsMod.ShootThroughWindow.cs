@@ -7,13 +7,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── A SHOT THROUGH AN OPEN WINDOW LANDS OUTSIDE ───
-        //
-        // Owner, 2026-10-18. A parked room stands far from its building, so a bullet fired out of an
-        // open window would fly through the empty air round the room. A rifle or revolver bullet does its
-        // whole flight as one ray when it starts, so it is moved before that: to where its line crosses
-        // the open part of the window, carried by that window's view delta to the building's own window,
-        // and on. Arrows, stones and flares fly as bodies, so each is carried the step before it crosses.
+        // A shot through an open window lands outside: a rifle or revolver bullet is moved to where its line crosses the open window and carried to the building's window; bodies are carried the step before they cross.
 
         private const float SHOT_PAST_SHELL_GLASS = 0.03f;   // metres past where the view out starts
         private static bool s_ShotThroughFailed;
@@ -56,14 +50,9 @@ namespace SeamlessInteriors
             return s_WindowPortalDelta[opening] + s_WindowPortalOpenings[opening].Outward * (viewStart + SHOT_PAST_SHELL_GLASS);
         }
 
-        // ─── AND FROM OUTSIDE IN ───
-        // Owner, 2026-10-18: a stone, torch or flare thrown at an open window from outside lands in the room.
-        // The building's window is matched to its room window as the views in are (Apertures, Delta); a
-        // line through the open part of it goes on from just inside the room's glass.
+        // From outside in: a stone, torch or flare thrown at an open window lands in the room, continuing from just inside the room's glass.
         private const float THROWN_IN_PAST_ROOM_GLASS = 0.2f;
-        // A room seen from outside has no collision (DisableInteriorCollisionForOutsideIn), so a stone
-        // thrown in fell through its floor (live, 2026-10-18). Only a parked room is let in, and it is
-        // made solid until what came in lies still; then that thing is laid at rest as gear lies.
+        // A room seen from outside has no collision, so it is made solid while a thrown object comes to rest and the object is then laid at rest as gear lies.
         private const float THROWN_IN_STILL_SPEED = 0.05f;
         private const float THROWN_IN_STILL_SECONDS = 0.5f;
         private const float THROWN_IN_MAXIMUM_SECONDS = 8f;
@@ -85,11 +74,7 @@ namespace SeamlessInteriors
             ShowThrownInView(outsideInBuilding, rigidbody, false);
         }
 
-        // The view in draws only the room's layer, so a flare thrown in lit the room unseen (owner,
-        // 2026-10-18). Its renderers join the room's layer and the room's own record, which gives them
-        // back their layers when the room is handed back. A layer moves the object's collider too, and
-        // two of the room layers do not collide with themselves: in flight only parts with no solid
-        // collider move, the rest once it lies at rest.
+        // The view in draws only the room's layer, so a thrown flare's renderers join the room's layer and record; only parts with no solid collider move while in flight.
         private static void ShowThrownInView(OutsideInBuilding outsideInBuilding, Rigidbody rigidbody, bool atRest)
         {
             if (outsideInBuilding == null || rigidbody == null) return;
@@ -184,7 +169,7 @@ namespace SeamlessInteriors
             return false;
         }
 
-        // The hall's casement opens on its own, apart from the first sash (owner, 2026-10-19: no way in by it).
+        // The hall's casement opens on its own, apart from the first sash.
         private static System.Collections.Generic.IEnumerable<WindowSash> SashesOf(OutsideSash held)
         {
             if (held.Extra != null) { foreach (var windowSash in held.Extra) if (windowSash != null) yield return windowSash; }
@@ -212,9 +197,7 @@ namespace SeamlessInteriors
                 bullet.Range = Mathf.Max(bullet.Range - distanceAlongRay, 1f);
                 ModLogger.Info($"[SHOT] Bullet sent out through open window {best}: {bulletTransform.position}");
 
-                // The game's own fright at a hit judges the shooter by where the player stands, far off
-                // in the parked room, and never comes. A ray cannot tell which animal the game will strike
-                // (it found terrain under a hit wolf), so every animal's health is noted and compared after.
+                // The game judges the shooter by the player's position, so every animal's health is noted and compared afterwards to find what a shot hit.
                 s_ShotSource = bullet.m_GunType == GunType.Revolver ? WeaponSource.Revolver : WeaponSource.Rifle;
                 s_ShotHp.Clear();
                 foreach (var baseAi in Object.FindObjectsOfType<BaseAi>())
@@ -239,9 +222,7 @@ namespace SeamlessInteriors
             s_ShotHeard = false;
             try
             {
-                // The game tells animals of the shot from the player, who stands far off in the room and
-                // counts as unseen to them there, so nothing heard it (owner, 2026-10-18). Told again from
-                // the window's outside, by a source that is not the player, wolves 30 m off ran (live).
+                // Animals are told of the shot again from the window's outside by a source that is not the player.
                 if (s_ShotSoundSource == null)
                 {
                     s_ShotSoundSource = new GameObject("SI_WindowShotSound");
@@ -316,7 +297,7 @@ namespace SeamlessInteriors
                 Vector3 rbVelocity = rigidbody.velocity;
                 Vector3 velocity = isArrow ? arrow.m_LastVelocity : rbVelocity;
                 // Just loosed it has no speed yet, and its first step hits the room's wall over the
-                // window (live, 2026-10-18): it is judged on its release speed along its nose instead.
+                // window: it is judged on its release speed along its nose instead.
                 if (isArrow && NoGarbageMath.SquaredLength(velocity) < 0.25f && NoGarbageMath.SquaredLength(rbVelocity) < 0.25f) velocity = NoGarbageMath.Scale(projTransform.forward, arrow.m_ReleaseVelocity);
                 if (NoGarbageMath.SquaredLength(velocity) < 0.25f && NoGarbageMath.SquaredLength(rbVelocity) < 0.25f) velocity = launch;
                 Vector3 from = current;
@@ -369,9 +350,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // ─── THROWN TORCHES AND FLARES ───
-        // They have no physics step of their own to watch, so each is followed for a few seconds after it
-        // leaves the hand (owner, 2026-10-18: a thrown torch and flare stopped at the open window).
+        // Thrown torches and flares have no physics step to watch, so each is followed for a few seconds after it leaves the hand.
         private const float THROWN_FOLLOW_SECONDS = 4f;
         private const float THROWN_LAUNCH_SPEED = 12f;   // metres a second, only until the throw's force lands
         private static readonly System.Collections.Generic.List<GearItem> s_Thrown = new System.Collections.Generic.List<GearItem>();
@@ -402,9 +381,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // Every frame after the sashes. The game's glass collider fills the whole window whatever the
-        // sash does, so arrows glanced off an open one (owner, 2026-10-18). While open, the glass's collider
-        // is off and the raised sash carries a box of its own; shut, the glass is given back.
+        // Every frame after the sashes: while a window is open the glass collider is off and the raised sash carries a box of its own; shut, the glass is given back.
         private static void TickShotWindowColliders()
         {
             if (s_ShotThroughFailed) return;
@@ -498,9 +475,7 @@ namespace SeamlessInteriors
         public static void Postfix() { SeamlessInteriorsMod.AfterShotThroughWindow(); }
     }
 
-    // ProcessFlee ends a flight as soon as the player is indoors, and the player in a room stands
-    // indoors: an animal shot through a window turned back to wandering within half a second (live,
-    // 2026-10-18). While the player is in a room, a fleeing animal is told the player is outdoors.
+    // ProcessFlee ends a flight as soon as the player is indoors, so while the player is in a room a fleeing animal is told the player is outdoors.
     [HarmonyPatch(typeof(BaseAi), nameof(BaseAi.ProcessFlee))]
     public class BaseAiFleePatch
     {

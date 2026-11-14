@@ -12,9 +12,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── OBJECT VIEW ───
-        // Mods searching with FindObjectsOfType/FindObjectOfType find what a vanilla scene holds: inside a
-        // building its clone and the game's systems, outdoors none of the buildings. SI and the game see all.
+        // Object view: mods searching with FindObjectsOfType find what a vanilla scene holds (inside a building its clone and the game's systems, outdoors no buildings); SI and the game see all.
 
         private const string FIND_ICALL = "UnityEngine.Object::FindObjectsOfType(System.Type,System.Boolean)";
         private const int ARRAY_DATA_OFFSET = 0x20;

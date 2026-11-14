@@ -8,27 +8,11 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─────────────────────────────────────────────────────────────────
-        // CLONE SCENE INTERACTION STATE (BreakDown / Harvestable / Smashable / OpenClose / Lock)
-        //
-        // PROBLEM: all of these components are written into the game's GLOBAL save data
-        // and matched back on load via FindByPosition / FindByGuid. Neither works for a
-        // clone scene:
-        //   - Position: the clone was moved by AlignWithExteriorShell, so it is not at
-        //     the original scene coordinates.
-        //   - Guid: guids are regenerated for the clone.
-        // Result: a broken chair/crate, a harvested plant or an opened door all revert
-        // after a save/load.
-        //
-        // FIX: same pattern as the container data - a separate JSON per instance,
-        // written through the game's own Serialize()/Deserialize() methods.
-        // ─────────────────────────────────────────────────────────────────
+        // Clone scene interaction state (BreakDown, Harvestable, Smashable, OpenClose, Lock): the game's global save matches by position or guid, which a moved clone breaks, so a separate JSON per instance is written through the game's own Serialize()/Deserialize().
 
         private static string GetInteractiveStateEntryName(SeamlessInteriorInstance instance)
         {
-            // v2 = guid based key scheme. v1 files used order-dependent "#N" suffixes
-            // and could apply a state to the wrong object; the file name was changed so
-            // they are never read (old files are silently ignored).
+            // v2 uses guid-based keys; the old order-dependent "#N" files are never read.
             return GetInstanceEntryName(instance, "_interactive_v2.json");
         }
 
@@ -78,9 +62,7 @@ namespace SeamlessInteriors
                 string serialized;
                 try
                 {
-                    // In Il2Cpp, Serialize() is not on a shared interface but declared
-                    // separately on each type, hence the per-type wrapper below rather
-                    // than a dynamic call.
+                    // In Il2Cpp, Serialize() is declared separately on each type, hence the per-type wrapper.
                     serialized = SerializeComponent(component, typeTag);
                 }
                 catch (System.Exception exception)
@@ -94,10 +76,7 @@ namespace SeamlessInteriors
 
                 string uniqueKey = BuildStateKey(typeTag, interiorTransform, component, serialized);
 
-                // On a clash (same name + position on the guid-less fallback path) SKIP
-                // the entry. The old "#N" suffix depended on ordering and could apply a
-                // state to the wrong object. Not writing an ambiguous entry is better
-                // than writing a wrong one.
+                // On a key clash (guid-less fallback path) the entry is skipped, since an ambiguous entry could be applied to the wrong object.
                 if (!usedKeys.Add(uniqueKey))
                 {
                     if (s_DebugBounds)

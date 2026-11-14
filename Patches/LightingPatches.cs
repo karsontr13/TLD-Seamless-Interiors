@@ -19,9 +19,7 @@ namespace SeamlessInteriors
         private static bool s_HasOwnerAmbient;
         private static AmbientState s_OwnerAmbient;
 
-        // The values from just before the player entered the clone (outdoor look).
-        // Re-applied once on the way out, so the screen does not stay on the indoor
-        // ambient until the outdoor system writes its own value again.
+        // The values from just before the player entered the clone (outdoor look), re-applied once on the way out.
         private static bool s_HasExteriorAmbient;
         private static AmbientState s_ExteriorAmbient;
 
@@ -32,33 +30,18 @@ namespace SeamlessInteriors
             return s_HasExteriorAmbient;
         }
 
-        // The owner's "write window": open while a lighting manager's ambient call is in
-        // progress. The Utils.SetAmbientLight* patch inspects this window to tell
-        // whether a call came from the owner or from some other writer.
+        // The owner's write window: open while a lighting manager's ambient call is in progress, so the Utils.SetAmbientLight* patch can tell the owner's writes from other writers'.
         private static int s_OwnerWriteDepth;
         private static int s_OwnerWriteFrame = -1;
 
-        // The ambient state from just before the window opened. If the value is unchanged
-        // when the window closes, the manager did not actually write anything.
-        //
-        // WHY NOT JUST ambientLight: in a scene using Trilight/Gradient ambient mode,
-        // Utils.SetAmbientLight writes the sky/equator/ground fields and ambientLight
-        // never changes. The old test concluded "did not write" in those scenes and never
-        // established ownership; with the outdoor writer unblocked, the interior stayed on
-        // outdoor lighting and only the local spot lights worked.
+        // The ambient state from just before the window opened; if it is unchanged when the window closes, the manager wrote nothing (comparing only ambientLight fails in Trilight/Gradient mode).
         private static AmbientState s_AmbientBeforeOwnerWrite;
 
         // Does the owning clone have NO TodAmbientLight of its own? If so its manager
         // inevitably writes the outside world's ambient, and those writes cannot be trusted.
         private static bool s_OwnerAmbientOrphan;
 
-        // The interior ambient each instance established MOST RECENTLY.
-        //
-        // WHY: when the player leaves an interior and comes back, ownership is
-        // established from scratch and the environment stays on the outdoor value until
-        // the interior's lighting manager writes its ambient again (in some scenes it
-        // never does). The last known value is therefore applied the moment ownership is
-        // taken back.
+        // The interior ambient each instance established most recently, applied the moment ownership is taken back.
         private static readonly System.Collections.Generic.Dictionary<string, AmbientState> s_AmbientByInstance =
             new System.Collections.Generic.Dictionary<string, AmbientState>();
 
@@ -124,22 +107,14 @@ namespace SeamlessInteriors
                 ModLogger.Info($"[LIGHT-OWNER] Ownership handed over: {(previous != null ? previous.Config.ResolvedInstanceId : "?")} -> {next.Config.ResolvedInstanceId}");
             }
 
-            // Ownership taken: bind the managers to the clone's OWN ambient object.
-            // (The clone has just been activated, so DarkLightingManager.Start() has run
-            //  by now; binding at clone time alone is therefore not enough.)
+            // Ownership taken: bind the managers to the clone's own ambient object (DarkLightingManager.Start() has run by now).
             s_OwnerAmbientOrphan = false;
             if (next != null)
             {
                 s_OwnerAmbientOrphan = !SeamlessInteriorsMod.BindLightingManagersToOwnAmbient(next);
             }
 
-            // If this interior established an ambient before, re-apply it right away.
-            //
-            // WHY: waiting for the manager to write again is not reliable - in some scenes
-            // the write is never detected and until then (sometimes permanently) the
-            // outdoor ambient stays in effect, giving the "dark mode on but only spot
-            // lights working" look. If the value is stale, the manager's first write
-            // updates it anyway.
+            // If this interior established an ambient before, re-apply it right away instead of waiting for an unreliable manager write.
             if (next != null)
             {
                 AmbientState cached;
@@ -154,10 +129,7 @@ namespace SeamlessInteriors
                 }
             }
 
-            // LAST RESORT: with no TodAmbientLight of its own, the manager inevitably
-            // writes the outside world's ambient; that value already matches what is on
-            // screen, so ownership is never established and the interior stays bright.
-            // In that case the outdoor ambient is darkened and applied by us.
+            // Last resort: with no TodAmbientLight of its own, the outdoor ambient is darkened and applied by the mod.
             if (next != null && s_OwnerAmbientOrphan && !s_HasOwnerAmbient)
                 ApplyDarkFallbackAmbient(next, "no TodAmbientLight in the clone scene");
         }
@@ -183,9 +155,7 @@ namespace SeamlessInteriors
             s_OwnerAmbient = fallback;
             s_HasOwnerAmbient = true;
 
-            // Deliberately NOT cached: this value was derived from the ambient of the
-            // moment. Cached, a player returning at night would get the darkened noon
-            // value. Recomputing on every entry is more correct.
+            // Deliberately not cached: the value was derived from the ambient of the moment, so it is recomputed on every entry.
 
             if (!s_LateFallbackLogged)
             {
@@ -245,19 +215,7 @@ namespace SeamlessInteriors
                 }
             }
 
-            // The volume test missed but the mod says "the player is inside a clone": the
-            // owner is the nearest OPEN clone.
-            //
-            // WHY the "only one clone open" condition was dropped: in nested buildings
-            // (farmhouse + basement), or during a transition, more than one clone can be
-            // open briefly; the old condition then failed to pick an owner at all and the
-            // outdoor lighting kept overriding the interior. It was also a permanent
-            // source of trouble: after a load (for persisted clones) the InteriorTrigger
-            // volume is computed from an inactive hierarchy, so the volume test can miss.
-            //
-            // SAFETY: only if the player is actually near that clone, so a
-            // s_IsPlayerInsideClone flag wrongly left true (it is restored from the save)
-            // cannot lock out the outside world's lighting.
+            // The volume test missed but the mod says the player is inside a clone: the owner is the nearest open clone, only if the player is actually near it.
             if (SeamlessInteriorsMod.s_IsPlayerInsideClone
                 && nearestActive != null
                 && nearestDistance <= OWNER_FALLBACK_MAXIMUM_DISTANCE * OWNER_FALLBACK_MAXIMUM_DISTANCE)
@@ -306,24 +264,7 @@ namespace SeamlessInteriors
                 ModLogger.Info($"[LIGHT-OWNER] {s_Owner.Config.ResolvedInstanceId}: the interior ambient was installed (mode={s_OwnerAmbient.Mode}, light={s_OwnerAmbient.Light}) - the outside-world writer is now blocked.");
         }
 
-        // ─── The outdoor ambient, for the cameras that look out of the room's windows ───
-        //
-        // The lighting mode is for the indoor space and must not reach the views out of it
-        // (owner, 2026-10-10; see SeamlessInteriorsMod.WindowViewAmbient.cs). Two parts.
-        //
-        // THE SWAP: around one window camera's render the outdoor ambient is put in force and
-        // what was there is put back. Without the probe on the way in (reading it is expensive
-        // and this runs per camera per frame); the owner's probe is set again on the way out.
-        //
-        // THE SAMPLE: the outdoor ambient was captured once, on the way in, so after an hour
-        // indoors the windows would still show the hour the player walked in. The outdoor
-        // writer keeps asking to write and is refused (Utils.SetAmbientLight, see the patch on it at the
-        // end of this file; TodAmbientLight where a scene has one); once a second it is let through,
-        // what it wrote is kept as the outdoor ambient, and the room's is put straight back in
-        // the same call, before anything renders. The frame stamp is the same self-healing as
-        // the owner's write window, and EnforceOwnerAmbient is the backstop behind it.
-        //
-        // A switch, so the two can be compared live from inside a room.
+        // The outdoor ambient for the cameras that look out of the room's windows: swapped in around one window camera's render, and sampled once a second from the outdoor writer; a switch allows live comparison.
         public static bool ExteriorAmbientForViewsOut = true;
 
         private const float EXTERIOR_SAMPLE_INTERVAL = 1f;
@@ -336,27 +277,7 @@ namespace SeamlessInteriors
         private static float s_ExteriorSampledAt = -1000f;
         private static AmbientState s_AmbientBeforeExteriorSample;
 
-        // ─── THE OUTDOOR PROBE STAYS IN FORCE FOR THE WHOLE FRAME ───
-        //
-        // The swap round a window camera reaches the flat ambient values and not the light an object takes
-        // from the ambient probe. That light followed the probe in force OUTSIDE the window camera's own
-        // render, which was the room's. Through the Airfield hangar's windows in Dark Atmosphere the
-        // helicopter, the far hangar, the tower and the shaded ground stood at 41 to 62 percent of their
-        // Outdoor Lighting brightness, nearly black on a dark entry, while every value the window camera
-        // was handed read the same in both modes (owner's matched pairs, 2026-10-12). Shown in the console:
-        // a camera drawn first with the same swap changed nothing (99 to 100 percent); the outdoor probe
-        // set once a frame did (98 to 104 percent of Outdoor Lighting; owner: "Pressed F8. Outdoor view
-        // stayed the same"), and the room stayed as dark as before. Inferred from frames compared cell by
-        // cell; the light one object got cannot be read. When in the frame Unity takes the probe is not
-        // known: before the first camera fits, and so does the frame before.
-        //
-        // The room stayed dark, presumably because its own objects do not use that probe: TickInteriorProbes
-        // hands each one the room's baked light by hand. So this is done only for a room that has such
-        // probes; another room keeps its own probe as before and its views out may still darken (not
-        // looked at). Per-window cameras and wall cameras alike: the probe is held for the frame, not
-        // swapped for a camera.
-        //
-        // A switch, so the two can be compared live from inside a room.
+        // The outdoor probe stays in force for the whole frame, because the swap round a window camera does not reach the light an object takes from the ambient probe; only for a room that has interior probes (TickInteriorProbes).
         public static bool ExteriorProbeAllFrame = true;
 
         private static bool KeepsExteriorProbe
@@ -390,7 +311,7 @@ namespace SeamlessInteriors
             if (s_HasExteriorAmbientForShaders)
                 for (int index = 0; index < 4; index++) Shader.SetGlobalVector(s_AmbientShaderIds[index], s_ExteriorAmbientForShaders[index]);
             // The room's _LightingStrength (black at night in the dark mode) dimmed the ground outside the
-            // windows while the trees stayed lit; the outdoors gets the game's default (2026-10-11).
+            // windows while the trees stayed lit; the outdoors gets the game's default.
             s_ViewOutRoomLightingStrength = Shader.GetGlobalVector(s_ViewOutLightingStrengthId);
             Il2Cpp.LightingManager.SetLightingStrengthDefault();
         }
@@ -398,17 +319,7 @@ namespace SeamlessInteriors
         private static readonly int s_ViewOutLightingStrengthId = Shader.PropertyToID("_LightingStrength");
         private static Vector4 s_ViewOutRoomLightingStrength;
 
-        // THE SHADERS ARE HANDED THE AMBIENT TOO, BECAUSE UNITY HANDS IT OVER TOO LATE. Unity copies the
-        // ambient into its shader values partway through a camera's drawing, so a camera starts with
-        // what the camera before it left. Read per camera in the game on 2026-10-10: the first window
-        // camera of a frame started on the room's 0.047 and the player's own view on the outdoor 0.565.
-        // Trees take that value and nothing else on their shaded side, so through a lone window they
-        // stood black, and lit as soon as a second window came into view (owner: "it's flipping back
-        // and forth depending on my view angle and position"). So the four values go in by hand on both
-        // sides of the swap. Each side's are read back from what Unity itself made of them the frame
-        // before: the room's on the way in, the outdoor ones on the way out. Four reads and four writes
-        // per window camera on each side. Prototyped in the console; owner: "Trees are lit at every
-        // angle now. Room looks fine".
+        // The shaders are handed the ambient too, since Unity copies it into shader values partway through a camera's drawing; the four values go in by hand on both sides of the swap.
         private static readonly int[] s_AmbientShaderIds =
         {
             Shader.PropertyToID("unity_AmbientSky"), Shader.PropertyToID("unity_AmbientEquator"),
@@ -469,9 +380,7 @@ namespace SeamlessInteriors
             bool sameFrame = s_ExteriorSampleFrame == Time.frameCount;
             s_ExteriorSampling = false;
             if (!sameFrame) return;
-            // The outdoor writer wrote nothing: keep the outdoor ambient already held.
-            // The writer sets colours and probe only: mode and intensity stay as captured on the way in (taking the
-            // room's darkened the outdoors on exit, 2026-10-10); its probe is rescaled from the room's intensity.
+            // The outdoor writer wrote nothing: keep the outdoor ambient already held, with mode and intensity as captured on the way in and the probe rescaled.
             if (!s_AmbientBeforeExteriorSample.MatchesCurrent())
             {
                 AmbientState sampled = AmbientState.Capture();
@@ -611,7 +520,7 @@ namespace SeamlessInteriors
             }
 
             // Unity scales a probe it is handed by the linear ambient intensity (Skybox mode) and reads it
-            // back scaled, so each read-and-write darkened it (at 0.3, x0.073 a time: the room blinked, 2026-10-10).
+            // back scaled, so each read-and-write darkened it.
             public static void SetProbe(UnityEngine.Rendering.SphericalHarmonicsL2 probe)
             {
                 float intensityScale = LinearIntensity(RenderSettings.ambientMode, RenderSettings.ambientIntensity);
@@ -656,25 +565,7 @@ namespace SeamlessInteriors
 
             if (instance == null)
             {
-                // Not a clone: the outside world's TodAmbientLight component (or one the
-                // owner picked up by mistake through FindAmbientLighting).
-                //
-                // If the owner's write window is open the call really does come from the
-                // interior - let it through. Otherwise, once the interior ambient is
-                // established, cut the outdoor writer off HERE.
-                //
-                // WHY the Utils patch is not enough: Utils.SetAmbientLight is a small
-                // static wrapper and IL2CPP AOT compilation may inline it into its caller,
-                // in which case the Harmony prefix never runs and the outside world
-                // overwrites the interior ambient every frame. That overwrite races the
-                // LateUpdate safety net, and since the winner depends on Update order the
-                // result differed from scene to scene and after loading: some clones went
-                // dark properly while others stayed on outdoor lighting in dark mode.
-                //
-                // If the owner is "orphan" (the clone has no TodAmbientLight of its own)
-                // the call is not let through even with the window open: it carries the
-                // outside world's ambient, not the clone's, and would overwrite our
-                // last-resort darkening.
+                // Not a clone: the outside world's TodAmbientLight (or one the owner picked up by mistake); a call inside the owner's write window is let through, otherwise the outdoor writer is cut off here because Utils.SetAmbientLight may be inlined.
                 if (ClonedInteriorLightingGuard.IsOwnerWriting
                     && !ClonedInteriorLightingGuard.OwnerAmbientOrphan) return true;
 
@@ -821,14 +712,7 @@ namespace SeamlessInteriors
     [HarmonyLib.HarmonyPatch(typeof(Il2Cpp.Utils), nameof(Il2Cpp.Utils.SetAmbientLight))]
     public class BlockExteriorAmbientWhileInsidePatch
     {
-        // THE OUTDOOR AMBIENT IS SAMPLED HERE. In a region nothing outdoors calls TodAmbientLight: the
-        // outdoors asks through this method, every frame (counted in the game on 2026-10-10: 1500 calls
-        // in 1500 frames, none through TodAmbientLight). So the once-a-second sample that was hung on
-        // TodAmbientLight never ran, and the views out kept the ambient of the moment the player walked
-        // in. Loaded with the player already inside, that moment comes before the outdoors has its
-        // light: the mod held 0.030 against a room at 0.047, and the views out stayed dark until the
-        // lighting mode was flipped. Prototyped in the console; owner, flipping the mode with it on:
-        // "Looks identical when switching."
+        // The outdoor ambient is sampled here, since in a region the outdoors asks through this method every frame and nothing calls TodAmbientLight.
         public static bool Prefix(out bool __state)
         {
             __state = false;

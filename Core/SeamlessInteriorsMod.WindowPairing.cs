@@ -3,23 +3,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    // WHICH ROOM WINDOW IS WHICH WINDOW OF THE BUILDING, DECIDED FOR THE WHOLE BUILDING AT ONCE.
-    //
-    // Both window systems used to pair one window at a time: the nearest window facing the same way.
-    // That is right only while the room stands where the building does. Rooms are larger than their
-    // shells and their origins differ, and at Camp Trailer E the room's windows sit about 4 m along
-    // from the building's, which is further than the windows are apart: "nearest" took the neighbor.
-    // With 6 windows outside and 4 in the room, three were paired, two of them to the wrong window,
-    // and three panes showed the dark backing (owner, 2026-09-18: "a few of them were black ... My
-    // guess is that you have the interior and exterior windows not correlated properly").
-    //
-    // A room is a rigid thing, so its windows are slid as ONE pattern: every way of giving each room
-    // window a building window that faces the same way is tried, and the one that leaves the least
-    // disagreement after a single common slide wins. Measured in the running game before this was
-    // written: Trailers E and B, 48 cm of disagreement for the right layout against 94 cm for the
-    // room turned half a circle, and 55 to 57 cm on Trailers A, C and D, whose counts agree and
-    // whose pairing was never in doubt. (The same fit is what showed Trailer E's 35 degree turn,
-    // until then resting on a tie-break, to be the right way round.)
+    // Which room window is which window of the building, decided for the whole building at once: the room's windows are slid as one pattern and the layout with the least disagreement wins.
     public partial class SeamlessInteriorsMod
     {
         private const float WINDOW_PATTERN_SAME_FACING = 0.85f;
@@ -27,18 +11,7 @@ namespace SeamlessInteriors
         private const float WINDOW_PATTERN_PLAN_TIE = 0.005f;
         private const int WINDOW_PATTERN_SEARCH_BUDGET = 200000;
 
-        // roomCenters must already be in the BUILDING's frame (park offset taken off).
-        // roomToShell[i] is the building window for room window i, or -1. meanSlide is the common
-        // slide, building window to room window, of the pairs that were made.
-        // THE SAME FIT IS NOT WORKED OUT TWICE. The view into a room and the views out of it pair the
-        // same windows, 36 ms at the hangar each time (evidence 0923-13). They hand the room's windows
-        // over from different places (the room parked, or carried onto its building), but the fit
-        // tries the pairs themselves as slides, so moving every room window by one amount gives the
-        // same pairing. So the last answer is kept with the windows it was for, measured from their
-        // first one, and reused when the next call's windows agree to a millimeter; the slide is then
-        // worked out afresh from the caller's own positions. EXCEPT after the step-by-step fallback,
-        // which starts from the nearest windows and so does depend on where the room stands: that
-        // answer is reused only for windows in exactly the same places.
+        // roomCenters are in the building's frame; roomToShell[i] is the building window for room window i or -1; the last fit is cached and reused when the windows agree to a millimetre.
         private static List<Vector3> s_LastFitRoom, s_LastFitRoomOutward, s_LastFitShell, s_LastFitShellOutward;
         private static int[] s_LastFitRoomToShell;
         private static bool s_LastFitResult, s_LastFitByNearness, s_FitByNearness;
@@ -90,10 +63,7 @@ namespace SeamlessInteriors
             meanSlide = Vector3.zero;
             if (roomCenters.Count == 0 || shellCenters.Count == 0) return false;
 
-            // A BIG BUILDING IS NOT SEARCHED EXHAUSTIVELY. The search below is exact and fine for the
-            // 3 to 8 windows it was written for. At the Pleasant Valley farmhouse (18 room windows,
-            // 27 panes) it burned its whole budget, 450 ms in one frame every time the building was
-            // set up, and then fell back to the step-by-step fit anyway (measured 2026-09-19).
+            // A big building is not searched exhaustively; the exact search is only for small window counts.
             if (roomCenters.Count * shellCenters.Count > WINDOW_PATTERN_EXHAUSTIVE_UP_TO)
             {
                 if (!FitWindowPatternByGuesses(roomCenters, roomOutward, shellCenters, shellOutward, roomToShell)) return false;
@@ -110,9 +80,7 @@ namespace SeamlessInteriors
 
             if (search.Budget <= 0 || search.BestPairs <= 0)
             {
-                // Too many same-facing windows to try every layout (a hangar), or nothing faced the
-                // same way. Nearest first, then re-paired after the slide those pairs imply, until
-                // it stops changing: the same idea, without the guarantee.
+                // Too many same-facing windows for every layout: nearest first, re-paired after the implied slide until stable (no guarantee).
                 s_FitByNearness = true;
                 if (!FitWindowPatternBySteps(roomCenters, roomOutward, shellCenters, shellOutward, roomToShell)) return false;
             }
@@ -188,29 +156,7 @@ namespace SeamlessInteriors
             return true;
         }
 
-        // EVERY "THIS ROOM WINDOW IS THAT PANE" IS A GUESS AT THE SLIDE. Under each guess the windows are
-        // paired nearest first, the slide is taken again from those pairs and the pairing repeated
-        // until it holds, and the result is scored exactly as the exhaustive search scores: most
-        // pairs, then least spread on the plan, then least spread in height. At the farmhouse: the
-        // same 17 pairs as before, in milliseconds.
-        //
-        // IT TOOK 5.8 SECONDS AT THE HANGAR, 42 WINDOWS AGAINST 42, measured 2026-09-22 with lap timers
-        // through the outside-in setup, and it froze the game on the way up to the building and again
-        // on the way in. Three things fixed it, each proven in the console against the old version on
-        // the hangar's real windows and on 60 random layouts, half of them grids full of exact ties,
-        // with every pairing identical:
-        //   - THE DISTANCES ARE PLAIN FLOATS. Vector3 arithmetic in this interop build calls into the
-        //     game's native code, and the old loop made hundreds of millions of those calls. This
-        //     alone took the hangar from 3207 ms to 31 ms on the same inputs; the two changes below
-        //     had taken it only to 220.
-        //   - NEAREST FIRST IS ONE SORT, not a fresh scan of every remaining pair for every pick.
-        //     Equal distances are put back in pair order, which is the order the old scan met them
-        //     in and kept the first of, so a tie goes the same way it always did.
-        //   - A GUESS WHOSE FIRST PAIRING HAS ALREADY BEEN SEEN IS SKIPPED. Everything after the first
-        //     pairing follows from it alone, so a repeat can only reach a layout already scored, and
-        //     an equal score never replaces the best. Most guesses at a big building are repeats.
-        //
-        // The scoring still uses Vector3: it runs once per distinct layout, not once per distance.
+        // Each "room window is that pane" guess gives a slide; windows are paired nearest first with plain floats and one sort, and guesses whose first pairing was already seen are skipped.
         private static bool FitWindowPatternByGuesses(List<Vector3> roomCenters, List<Vector3> roomOutward,
                                                       List<Vector3> shellCenters, List<Vector3> shellOutward, int[] roomToShell)
         {
@@ -338,18 +284,7 @@ namespace SeamlessInteriors
                     for (int index = 0; index < Current.Length; index++) if (Current[index] >= 0) error += (Flat(RoomCenters[index] - ShellCenters[Current[index]]) - mean).magnitude;
                     error /= pairsSoFar;
 
-                    // HEIGHT BREAKS A TIE ON THE PLAN, AND ONLY A TIE. The fit is judged flat because a
-                    // room's windows and its building's do not agree in height from one building to
-                    // the next (rooms are scaled, small windows sit at other sill heights), and that
-                    // must not outvote the plan. But Safe House A has two windows ONE OVER THE OTHER
-                    // (building windows 2 and 6: 4 cm apart on the plan, 276 cm apart in height), and
-                    // flat, the two ways of pairing them are the same layout: whichever the search
-                    // met first stood. It met the wrong one. Owner, 2026-09-18: "The top window is
-                    // looking through the bottom and the bottom window is looking through the top."
-                    // Measured: the lower pane had been given the room window 395 cm up and the upper
-                    // pane the one 138 cm up. Between layouts that agree on the plan to within half a
-                    // centimeter, the one whose heights agree better now wins. It is the only building
-                    // of LakeRegion's 15 with stacked windows, so no other pairing there can change.
+                    // Height breaks a tie on the plan, and only a tie: between layouts equal on the plan, the one whose heights agree better wins.
                     float meanUp = 0f;
                     for (int index = 0; index < Current.Length; index++) if (Current[index] >= 0) meanUp += RoomCenters[index].y - ShellCenters[Current[index]].y;
                     meanUp /= pairsSoFar;

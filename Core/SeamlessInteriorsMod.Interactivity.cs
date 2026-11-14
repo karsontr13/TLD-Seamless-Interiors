@@ -7,62 +7,9 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─────────────────────────────────────────────────────────────────
-        // CLONE SCENE ITEM INTERACTION (collider) REPAIR AND DIAGNOSTICS
-        //
-        // PROBLEM: while a clone scene is hidden, SetObjectVisualState disables BOTH
-        // the Renderers AND the Colliders of every GearItem / Placeable
-        // (see SeamlessInteriorsMod.Spawning.cs). But the way back is NOT THE SAME
-        // for the two:
-        //
-        //   - Renderers are re-enabled UNCONDITIONALLY in THREE places:
-        //       * end of Run() (Main.cs)
-        //       * TryBatchUpdateEnvironment (Environment.cs)
-        //       * on walking through a door (PortalPatches)
-        //     All of these say "enable EVERY Renderer under MasterInterior".
-        //
-        //   - Colliders were re-enabled ONLY inside SetInteriorItemsVisible(instance,
-        //     true), and that path skipped any item not activeInHierarchy at the time.
-        //
-        // Result: once an item's collider stays off (another instance thought the item
-        // was in its own volume and disabled it, or its hierarchy was inactive at the
-        // moment of re-enabling), one of the bulk renderer paths still makes it
-        // VISIBLE, but with the collider off the player's crosshair never hits it: the
-        // item can be seen, yet not picked up and not selectable in placement (Y) mode.
-        //
-        // FIX: re-enable colliders as unconditionally as renderers, plus a safety net
-        // that periodically repairs the clone the player is standing in.
-        // ─────────────────────────────────────────────────────────────────
+        // Clone item collider repair: colliders are re-enabled as unconditionally as renderers, plus a periodic safety net for the clone the player is in.
 
-        // ─────────────────────────────────────────────────────────────────
-        // THE REPAIR READS THE DEBT, IT DOES NOT SEARCH FOR IT
-        //
-        // This used to walk every GearItem and every Placeable in the building and ask
-        // each one's colliders "did we switch you off?". The answer was yes for a
-        // handful and no for thousands, and finding that out cost 8500 component scans
-        // and 220 ms per door transition on a full base.
-        //
-        // The question only has one honest source: s_CollidersWeDisabled, which IS the
-        // list of colliders this mod owes. Reading it directly gives the same colliders
-        // - the old scan could never have re-enabled one that was not in the set, since
-        // WeDisabled() gated every single decision - at a cost that follows the debt
-        // instead of the size of the base.
-        //
-        // MEASURED on a 15-building Mystery Lake save: 9627 colliders in the clones, 1190
-        // of them off, 1086 of those owed by this mod (the other 104 the scene ships
-        // disabled - exactly what WeDisabled protects). The list held 4836 entries, so
-        // 3750 were dead: colliders destroyed with the objects the gear restore replaces.
-        //
-        // DEAD ENTRIES ARE DROPPED, LIVE ONES ARE NOT. The set is deliberately kept for
-        // the whole session (see s_CollidersWeDisabled) because a building can be hidden
-        // when a scene reset lands, and forgetting the debt would strand its colliders off
-        // for good. A destroyed collider is the one case where there is genuinely nothing
-        // left to owe, so clearing those keeps the intent and stops the list growing.
-        //
-        // The filters the old pass applied are kept one for one: only this building's
-        // objects, never anything the player is carrying, and - when the caller asks for
-        // it - only objects that are actually live in the hierarchy.
-        // ─────────────────────────────────────────────────────────────────
+        // The repair reads the debt (s_CollidersWeDisabled) instead of scanning the building; destroyed colliders are dropped from it, live ones are kept for the session.
         public static int RestoreInteriorItemColliders(SeamlessInteriorInstance instance, bool onlyActive = false)
         {
             if (instance == null || instance.MasterInterior == null) return 0;
@@ -151,13 +98,7 @@ namespace SeamlessInteriors
             return repaired;
         }
 
-        // ─────────────────────────────────────────────────────────────────
-        // DIAGNOSTICS (F9)
-        //
-        // Answers "why is this item not interactive?" in a single log dump: every
-        // hit in front of the crosshair, plus the active / collider / layer state of
-        // the items around the player.
-        // ─────────────────────────────────────────────────────────────────
+        // Diagnostics (F9): every hit in front of the crosshair plus the active, collider and layer state of items around the player.
 
         private const float DIAG_RADIUS = 4.0f;
 
@@ -187,20 +128,7 @@ namespace SeamlessInteriors
             ModLogger.Info("──────── [DIAG] end ────────");
         }
 
-        // ─────────────────────────────────────────────────────────────────
-        // WHAT DID THE GAME ITSELF PICK?
-        //
-        // The per-object report below says whether an interaction is WILLING. It does not
-        // say whether the game ever OFFERED it, and those are two different failures with
-        // the same symptom on screen. The safe in the clone answers CanInteract=True and
-        // still cannot be clicked, which means the object is not the part that is
-        // refusing - something between the crosshair and it is.
-        //
-        // PlayerManager.ActiveInteraction is the game's own answer to "what is the player
-        // looking at right now". Read while aiming at the object, it splits the problem in
-        // one line: NULL means the object was never chosen, and anything else means it was
-        // chosen and the failure is further along.
-        // ─────────────────────────────────────────────────────────────────
+        // What did the game itself pick? PlayerManager.ActiveInteraction is read while aiming: null means the object was never chosen.
         private static void DescribePlayerInteractionState()
         {
             var playerManager = GameManager.GetPlayerManagerComponent();
@@ -216,9 +144,7 @@ namespace SeamlessInteriors
                 var iInteraction = playerManager.ActiveInteraction;
                 if (iInteraction != null)
                 {
-                    // Naming the OBJECT matters as much as naming the type: "the game
-                    // picked a ContainerInteraction" and "the game picked the safe's
-                    // ContainerInteraction" are different answers.
+                    // Names the object as well as the type of the interaction the game picked.
                     active = "set";
                     try
                     {
@@ -233,9 +159,7 @@ namespace SeamlessInteriors
 
             ModLogger.Info($"[DIAG] Player: activeInteraction={active} nearCrosshair={ReadOrReportFailure(() => playerManager.IsInteractionNearCrosshair.ToString())} controlMode={ReadOrReportFailure(() => playerManager.GetControlMode().ToString())} objectToPlace={ReadOrReportFailure(() => playerManager.m_ObjectToPlace == null ? "yok" : playerManager.m_ObjectToPlace.name)}");
 
-            // The mod forces InCustomizableSafehouse to true inside every clone so that
-            // decorating works there at all. If that is what is putting the crosshair on
-            // the wrong interaction, it shows up here first.
+            // The mod forces InCustomizableSafehouse to true inside every clone; if that puts the crosshair on the wrong interaction it shows up here.
             try
             {
                 var safehouseManager = GameManager.GetSafehouseManager();
@@ -249,30 +173,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // ─────────────────────────────────────────────────────────────────
-        // HOW MANY SAFES ARE THERE, ACTUALLY?
-        //
-        // The setup log answered the question it was asked - SafeCracking.Start is
-        // entered AND left, so the safe's setup runs in full and the empty combination
-        // and missing dial are normal for a safe nobody has started cracking - and it
-        // showed something nobody was looking for:
-        //
-        //   SafeCracking.Awake 'CONTAINER_SafeB'
-        //   SafeCracking.Awake 'CONTAINER_SafeB (1)'
-        //
-        // TWO of them. The locker that works has no twin. A clone is built by merging
-        // the interior scene's variants (base / _SANDBOX / _DLC01) under one
-        // MasterInterior, so an object present in more than one variant ends up in the
-        // building twice, in the same place, both fully alive.
-        //
-        // Two overlapping interactive containers is a real reason for the crosshair to
-        // settle on neither, and it fits the one result that never made sense: calling
-        // PerformInteraction by hand works, because that skips the choosing entirely.
-        //
-        // This counts them and says where each one is. If the two sit on top of each
-        // other, that is the bug; if they are metres apart, this is a second safe in the
-        // building and the hunt continues.
-        // ─────────────────────────────────────────────────────────────────
+        // Counts the safes and says where each is: a clone merges the scene's variants, so an object present in several variants can end up in the building twice.
         private static void CensusSafes()
         {
             try
@@ -356,24 +257,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // ─────────────────────────────────────────────────────────────────
-        // WHY IS THIS OBJECT NOT INTERACTIVE?
-        //
-        // The collider report above answers one half of the question: can the crosshair's
-        // ray reach the object at all. It cannot answer the other half - whether the game
-        // is WILLING to offer an interaction - and for anything more complicated than a
-        // loose item that is where the answer lives.
-        //
-        // A combination safe is three things at once: a Container, a SafeCracking, and a
-        // ContainerInteraction that asks both of them whether it may run. Any one of the
-        // three saying no leaves an object that looks exactly like a dead prop - solid,
-        // visible, and impossible to click - which is indistinguishable from a missing
-        // collider from the player's side of the screen, and was not distinguishable from
-        // the log either.
-        //
-        // Every value is read on its own and reported even when it cannot be read: a line
-        // saying which question threw is still an answer.
-        // ─────────────────────────────────────────────────────────────────
+        // Why is this object not interactive? Reports the container, safe-cracking and interaction values separately, each even when it cannot be read.
         private const int DIAG_INTERACTION_HITS = 3;
 
         private static void DescribeInteractionState(GameObject gameObject)
@@ -395,13 +279,7 @@ namespace SeamlessInteriors
 
             if (container != null)
             {
-                // THE WHOLE COMPONENT LIST, ONCE.
-                //
-                // A safe and a locker are built the same way and behave differently, so
-                // the difference is either in a value or in the parts list. Values have
-                // been checked one at a time and all of them match; the parts list has
-                // not been looked at at all. Printed side by side, one missing component
-                // is the entire answer and needs no further round trip.
+                // Prints the whole component list of the container once, so a missing component shows at a glance.
                 DescribeComponents(container.gameObject);
                 DescribeColliders(container.gameObject);
                 DescribeHoverIcons(container.gameObject);
@@ -417,10 +295,7 @@ namespace SeamlessInteriors
 
             if (safe != null)
             {
-                // m_Tumblers / m_DialObject are built during Awake/Start. A safe whose
-                // clone never got through those is the shape of failure this is looking
-                // for: the component is there, the object is there, and every question
-                // about its state comes back empty.
+                // m_Tumblers and m_DialObject are built during Awake/Start; a safe whose clone never got through those answers every state question empty.
                 ModLogger.Info($"[DIAG]      SafeCracking '{safe.gameObject.name}' componentEnabled={ReadOrReportFailure(() => safe.enabled.ToString())} active={ReadOrReportFailure(() => safe.gameObject.activeInHierarchy.ToString())} cracked={ReadOrReportFailure(() => safe.m_Cracked.ToString())} open={ReadOrReportFailure(() => safe.IsOpen().ToString())} difficulty={ReadOrReportFailure(() => safe.m_Difficulty.ToString())} tumblerCount={ReadOrReportFailure(() => safe.m_NumTumblers.ToString())} tumblers={ReadOrReportFailure(() => (safe.m_Tumblers == null ? "NULL" : safe.m_Tumblers.Length.ToString()))} dial={ReadOrReportFailure(() => (safe.m_DialObject == null ? "NULL" : "set"))} openClose={ReadOrReportFailure(() => (safe.m_OpenClose == null ? "NULL" : "set"))} panelRef={ReadOrReportFailure(() => (safe.m_SafeCracking == null ? "NULL" : "set"))} combination={ReadOrReportFailure(() => (safe.m_Combination == null ? "NULL" : safe.m_Combination.Length.ToString()))} rollsCombination={ReadOrReportFailure(() => safe.m_RollCombination.ToString())} dialTicks={ReadOrReportFailure(() => safe.m_NumTicksOnDial.ToString())} tumblerIndex={ReadOrReportFailure(() => safe.m_CurrentTumblerIndex.ToString())}");
             }
 
@@ -441,21 +316,7 @@ namespace SeamlessInteriors
                     string typeName = "BaseInteraction";
                     try { typeName = it.GetIl2CppType().Name; } catch { }
 
-                    // HoverText is the CACHED text, and it is only filled while the
-                    // interaction is the one the player is looking at - so on a broken
-                    // object it is empty as a CONSEQUENCE of never being chosen, which
-                    // says nothing about why. The container's own GetHoverText() is the
-                    // question worth asking: an interaction that cannot produce a line of
-                    // text is one the game has no way to offer.
-                    //
-                    // ASK THE REAL CLASS, NOT THE BASE ONE.
-                    //
-                    // ContainerInteraction declares its OWN IsEnabled and CanInteract.
-                    // Reading them through a BaseInteraction-typed reference can answer
-                    // with the base implementation instead of the override - which is
-                    // exactly what "both the broken safe and the working locker say
-                    // True" looks like. The typed reading below is the one that counts;
-                    // where the two disagree, the base answer was never the truth.
+                    // HoverText is cached and filled only while the interaction is being looked at; the container's own GetHoverText() and the typed interaction's IsEnabled/CanInteract are read instead of the base class's.
                     string computed = "-", actionText = "-";
                     string ownEnabled = "-", ownCan = "-", ownActive = "-";
 
@@ -515,10 +376,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // The safe carries a second collider the locker does not have (a BoxCollider next
-        // to the MeshCollider), and the crosshair ray reports the object twice because of
-        // it. Which of the two the game's own pick lands on is not something the hit list
-        // above can show, so both are described here.
+        // The safe carries a second collider (a BoxCollider beside the MeshCollider), so both are described.
         private static void DescribeColliders(GameObject gameObject)
         {
             if (gameObject == null) return;
@@ -546,9 +404,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // "No icon, no marker, no interaction at all" is the report, and this component is
-        // literally the list of icons the object asks the HUD to show. An empty list here
-        // would be that sentence in data.
+        // Lists the icons the object asks the HUD to show; an empty list means no marker.
         private static void DescribeHoverIcons(GameObject gameObject)
         {
             if (gameObject == null) return;
@@ -580,20 +436,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // THE SAFE CARRIES A SWITCH THE LOCKER DOES NOT.
-        //
-        // DisableObjectForXPMode is the game saying "this object does not exist on some
-        // difficulties", and this playthrough is Stalker. The component sits on the safe
-        // with its own enabled flag already false, which is what a component that has
-        // done its job and stepped aside looks like - and whatever it did, it did in the
-        // ORIGINAL scene, before the mod cloned anything.
-        //
-        // The mod then switches the clone's objects back on in several places without
-        // knowing why they were off. A safe the game meant to remove for this difficulty
-        // would come back visible and solid, with the thing that was supposed to keep it
-        // out of the interaction system no longer running. That is exactly the shape of
-        // "it is there, it answers every question correctly, and the game will not look
-        // at it".
+        // DisableObjectForXPMode marks an object that does not exist on some difficulties; the mod must not switch such objects back on blindly.
         private static void DescribeXPModeGate(GameObject gameObject)
         {
             if (gameObject == null) return;
@@ -618,7 +461,7 @@ namespace SeamlessInteriors
                     {
                         var names = new List<string>();
                         for (int index = 0; index < list.Count; index++) names.Add(list[index].ToString());
-                        modes = names.Count == 0 ? "(bos)" : string.Join("/", names.ToArray());
+                        modes = names.Count == 0 ? "(empty)" : string.Join("/", names.ToArray());
                     }
                 }
                 catch { }
@@ -637,7 +480,7 @@ namespace SeamlessInteriors
             try
             {
                 string answer = read();
-                return string.IsNullOrEmpty(answer) ? "(bos)" : answer;
+                return string.IsNullOrEmpty(answer) ? "(empty)" : answer;
             }
             catch (System.Exception exception) { return "ERROR(" + exception.GetType().Name + ")"; }
         }

@@ -6,28 +6,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── THE SOUND ENGINE'S IDEA OF WHERE THE PLAYER IS ───
-        //
-        // The sound engine mixes everything by two global states, Scene and InteriorStates. The game
-        // sets them from AkState components: a region carries one that sets Scene to its own value
-        // when the region starts (Forsaken Airfield: sceneEXT_01_Airfield), and an interior scene
-        // carries ones that set Scene to the interior and InteriorStates to "int".
-        //
-        // With this mod loaded the interior's values are in force outdoors. The likely cause, not
-        // confirmed: the mod loads the region's interior scenes in order to build its rooms, so their
-        // components fire while the player is standing outdoors, and the last one to fire wins.
-        // Measured 2026-10-11, Forsaken Airfield, a save loaded outdoors that had entered no room:
-        // Scene read sceneINT_01_AFHangar and InteriorStates read interiorState_int, for the whole
-        // region. The outdoor wind lost its main layer. Setting both back by hand restored it, by the
-        // owner's ear, and the wind then dropped correctly on walking into the hangar under the
-        // occlusion filter this mod already applies.
-        //
-        // So the rule here is the one the game's in-world buildings follow: the region's own states
-        // stay in force, indoors and out, and the occlusion filter is what says "indoors". The
-        // region's Scene value is read from the region's own component rather than from a table.
-        //
-        // WHAT THIS DOES NOT COVER: a region whose own Scene component cannot be told apart from an
-        // interior's is left alone and named once in the log.
+        // The sound engine's global Scene and InteriorStates must keep the region's own values, indoors and out; the occlusion filter says "indoors".
 
         // AkTriggerHandler's id for "fire when the component starts".
         private const int SoundTriggerOnStart = 1281810935;
@@ -35,10 +14,7 @@ namespace SeamlessInteriors
         // Play_WindIndoors and Play_WindOutdoors.
         private const uint IndoorWindEvent = 3922582288;
         private const uint OutdoorWindEvent = 2660556499;
-        // How long the switch at the door takes, in milliseconds. Not constants, so they can be
-        // set while the game runs. On the way in the outdoors goes quickly. On the way out it comes
-        // back slower: at 250 the owner found it abrupt (2026-10-12, "I don't think vanilla is
-        // like that. It has a short fade-in").
+        // Door fade times in milliseconds; fields rather than constants so they can be changed while the game runs.
         private static int s_OutdoorsFadeOutMilliseconds = 250;
         private static int s_OutdoorsFadeInMilliseconds = 1000;
         private static int s_IndoorWindFadeOutMilliseconds = 1000;
@@ -81,31 +57,14 @@ namespace SeamlessInteriors
                 string region = ReadReal(() => GameManager.m_ActiveScene);
                 if (string.IsNullOrEmpty(region)) return;
 
-                // Before the wait below, on purpose: a save loaded inside a room flags the player
-                // inside several seconds before the region's rooms are all built, and the outdoors
-                // must not be heard behind this mod's loading screen either (the owner, 2026-10-12:
-                // the flag "was still audible until the mod's black Loading screen ended"; the log
-                // had the inside flag at 10:05:36 and the pause at 10:05:43).
-                //
-                // While the rooms are still being built the check runs every frame and pauses with
-                // no fade: the region's sources start a few at a time over the first seconds of a
-                // load, and at one check a second each was heard for up to a second behind the black
-                // screen (the owner, 2026-10-12, build bea0910: "Some outdoor sounds were still
-                // audible on the black loading screen"; the log had pauses of 4, 35 and 30 sounds at
-                // 10:47:19.2, 20.2 and 21.5). Every frame costs nothing that shows there, and it
-                // ends with the load or after 20 seconds, whichever is first.
+                // Runs before the wait below: while rooms are built the outdoors is paused every frame so it is not heard behind the loading screen.
                 s_RoomsStillLoading = s_IsPlayerInsideClone && RegionRoomsStillLoading(region)
                                       && Time.unscaledTime < s_SoundSideSince + LoadingSoundCheckSeconds;
                 if (s_RoomsStillLoading) s_NextRoomSoundCheckTime = 0f;
-                // Off since 2026-10-12: the outdoors is turned down by the game's own filter at the
-                // door instead (ApplyInsideOcclusion), not paused sound by sound. The pause found
-                // each animal sound about a second after it began and cut it there (the owner: "I
-                // still see sound pausing... We should NOT be doing that").
+                // Sound-by-sound pausing is off; the game's occlusion filter turns the outdoors down at the door instead.
                 if (s_PauseOutdoorSoundsInside) KeepOutdoorSoundsOut(); else LetOutdoorSoundsBackIn();
 
-                // Wait for this region's rooms, and only this region's: ActiveInteriors still holds the
-                // last region's rooms after travelling, and those never finish again (measured
-                // 2026-10-11: four Airfield rooms listed as not ready while standing in Mystery Lake).
+                // Wait only for this region's rooms; ActiveInteriors still holds the previous region's rooms after travelling.
                 bool anyRoomHere = false;
                 foreach (var instance in ActiveInteriors.Values)
                 {
@@ -130,16 +89,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // HOW MUCH THE OUTDOORS IS TURNED DOWN IN A ROOM FOLLOWS THE WIND
-        //
-        // The two rules below stand in for the outdoor wind, which covers the far-carrying sources
-        // and the animals outdoors and is not heard in a room. Their numbers were set by ear in a
-        // blizzard. With no wind there is nothing to stand in for, and the owner's fear on hearing
-        // how they worked was "that we'll make them silent even during clear weather". So both
-        // scales run from 1, untouched, at s_WindCalmMph or less to their set value at
-        // s_WindFullMph or more (the blizzard they were set in was 65 mph; clear and calm read 11
-        // to 12). One read of the wind a second; the scales are sent again only when the share has
-        // moved by more than 0.03.
+        // The outdoor turn-down scales follow the wind: 1 at calm wind, their set value at full wind, rechecked once a second.
         private static float s_WindCalmMph = 10f;
         private static float s_WindFullMph = 60f;
 
@@ -150,22 +100,7 @@ namespace SeamlessInteriors
             return Mathf.Clamp01((wind.m_CurrentMPH - s_WindCalmMph) / Mathf.Max(s_WindFullMph - s_WindCalmMph, 1f));
         }
 
-        // THE OUTDOOR SOURCES THAT CARRY FAR, HEARD FROM A ROOM
-        //
-        // Some fixed outdoor sources are made to be heard a long way off: the game keeps them
-        // running out to 500 m where most stop at 200 m. Outdoors the wind covers them. A real
-        // interior does not have them at all. A room here has neither: the outdoor wind loop is
-        // swapped for the much quieter indoor one, so such a source is left alone on top of the
-        // room. Measured 2026-10-12 in the Airfield hangar, wind loop off: the flag by the security
-        // gate, 133 m off on the ground and 154 m from the room, loses only about 9 dB between
-        // 20 m and 154 m, and the owner heard it just as loud outdoors with the wind off ("Holy
-        // crap, it is that loud in the blizzard from here"). With the sound engine's distance
-        // scale at 0.3 on it he could not hear it from there, and at 1 it was back.
-        //
-        // So while the player is in a room, every fixed source the game runs out to 500 m or more
-        // fades as if it were about three times as far away, and on the way out it is put back.
-        // Nearer-running sources, animals and everything that moves are not touched. One walk of
-        // the tracker list at the door, and again only if the list grows while inside.
+        // Far-carrying fixed outdoor sources (run out to 500 m) fade as if about three times as far away while the player is in a room.
         private static float s_FarSourceScaleInside = 0.3f;
         private static float s_FarSourceRadius = 500f;
         private static bool s_FarSourcesQuietened = false;
@@ -233,20 +168,7 @@ namespace SeamlessInteriors
                 ModLogger.Info($"[ROOM-SOUND] Far-carrying outdoor sources: {putBack} put back to normal, {s_FarSourceObjects.Count} given distance scale {scaleNow:F2} (wind share {share:F2} of the full {s_FarSourceScaleInside:F2}; 1.00 means untouched).");
         }
 
-        // SOUND WHEN THIS MOD'S BLACK LOADING SCREEN LIFTS
-        //
-        // After a load the screen is held black while the rooms are built, then the picture comes
-        // back over half a second. The sound came in all at once: "It's very abrupt and shocking
-        // in a blizzard" (the owner, 2026-10-12, who asked for one to two seconds). So while the
-        // screen is held the game's global volume parameter is kept at zero, every frame, because
-        // the game sets it too; and when the screen is let go it is run back up to the level it
-        // had before, over s_SoundAfterBlackScreenMs, by the sound engine's own interpolation. Tried by hand first in
-        // the running game: zero, then a 1500 ms run to 100, both accepted.
-        //
-        // Every way out of the held screen clears s_ScreenHeldBlack, the 60 second safety
-        // included, so the sound cannot be left off.
-        // Two seconds by the owner's word on the first build that had this at 1500 ("much better but
-        // make it 2s in the mod", build 8c9429c).
+        // While the loading screen is held black the global volume stays at zero; when it lifts the volume ramps back to its earlier level.
         private static int s_SoundAfterBlackScreenMilliseconds = 2000;
         private static bool s_SoundHeldForBlackScreen = false;
         private static bool s_SoundHoldFailed = false;
@@ -263,13 +185,7 @@ namespace SeamlessInteriors
                 {
                     if (!s_SoundHeldForBlackScreen)
                     {
-                        // The level to go back to is the one found, never a constant: this may be
-                        // where the game keeps a player's own volume setting. A reading of nothing
-                        // or of zero cannot be told from a level the game had already turned down
-                        // for its own load, so that one case goes back to full, and says so below.
-                        //
-                        // A second load straight after a first would find the level still on its
-                        // way up from the first one; then the first one's level is kept.
+                        // Goes back to the volume found before the screen was held, or to full when none was read; a second load keeps the first level.
                         bool stillComingBack = Time.unscaledTime < s_SoundLetGoAt + s_SoundAfterBlackScreenMilliseconds / 1000f + 0.5f;
                         if (!stillComingBack)
                         {
@@ -301,18 +217,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // ANIMALS HEARD FROM A ROOM
-        //
-        // The same case as the far-carrying fixed sources above. An animal's footsteps are made to
-        // carry 300 m (500 for a moose or a cougar), outdoors the wind covers them, and a room has
-        // only the quiet indoor wind loop. On build 8c9429c, in the Airfield hangar in a blizzard
-        // with the fixed sources already turned down, the owner: "the animals are too loud. Why is
-        // their hoof noise so much louder than it should be compared to the clattering?"
-        //
-        // So while the player is in a room every sound object on an animal gets a distance scale
-        // too, milder than the fixed sources' because animals near a window are meant to be heard.
-        // Animals come and go, so the game's own list of them is walked once a second while
-        // inside; an object is set once and all are put back on the way out.
+        // Animal sound objects get a milder distance scale than fixed sources while the player is in a room; all are restored on exit.
         private static float s_AnimalScaleInside = 0.5f;
         private static bool s_AnimalsQuietened = false;
         private static float s_AnimalShareApplied = 0f;
@@ -420,9 +325,7 @@ namespace SeamlessInteriors
                 ModLogger.Info($"[ROOM-SOUND] {region}: the sound engine was set for an interior (Scene {scene}, InteriorStates {interior}); the region's own values were put back (Scene {s_RegionSceneState}). Correction {s_SoundStateCorrections}.");
         }
 
-        // The Scene value the region's own AkState sets when it starts: not None, fired on Start,
-        // and not part of any room this mod built. None when the region has no such component, and
-        // zero when there is more than one value to choose from or the search is still being retried.
+        // The Scene value the region's own AkState sets at start: None when absent, zero when ambiguous or still searching.
         private static uint FindRegionSceneState(string region)
         {
             uint found = 0;
@@ -466,9 +369,7 @@ namespace SeamlessInteriors
                 return found;
             }
 
-            // A region with no Scene component of its own never sets the state, so its value is None.
-            // Measured 2026-10-11 in Mystery Lake: no AkState for Scene or InteriorStates anywhere in
-            // the region, and both states read None outdoors.
+            // A region with no Scene component never sets the state, so its value is None.
             if (distinct == 0 && s_RegionSceneStateSearches >= 3)
             {
                 ModLogger.Info($"[ROOM-SOUND] {region}: the region has no Scene sound state of its own; None is kept in force.");
@@ -480,30 +381,7 @@ namespace SeamlessInteriors
             return 0;
         }
 
-        // ─── THE WIND LOOP FOLLOWS THE PLAYER THROUGH THE DOOR ───
-        //
-        // The game has two wind loops, Play_WindOutdoors and Play_WindIndoors, and one slot for the
-        // one that is playing (Wind.m_WindLoopAudioInstance). A real interior plays the indoor one
-        // with no occlusion filter: measured 2026-10-11 in the real Airfield hangar and the real
-        // Trapper's Cabin. A parked room stands in the outdoor scene, so left alone it keeps the
-        // outdoor loop.
-        //
-        // The game cannot be asked for the indoor loop here: Wind.PlayProceduralWindAudio picks the
-        // event itself and gave the outdoor one inside a parked room three times running
-        // (2026-10-11). So the indoor event is posted directly on the object the game posts its own
-        // wind on and handed to the game as its loop. The owner, in the parked Trapper's Cabin at
-        // 65 mph, 2026-10-12: "Now this sounds right!"
-        //
-        // The outdoor loop is PAUSED while the player is inside, not stopped, and resumed on the way
-        // out. A wind loop that is started afresh plays without its main layer for a while
-        // (measured 2026-09-22 and again 2026-10-11), and a pause keeps the loop as it was: paused
-        // and resumed twice on 2026-10-12, the owner heard it come back as before both times.
-        //
-        // Called once a second from TickRoomSound with the inside flag, and at once from
-        // SetAudioOcclusion with the side it was called for: the door calls SetAudioOcclusion one
-        // line BEFORE it sets the inside flag, so reading the flag there left the way in to the
-        // once-a-second check (the owner, 2026-10-12: "a little late"). It acts only when the loop
-        // in the slot is the wrong one for that side of the door.
+        // Swaps the wind loop for the indoor or outdoor one as the player crosses the door; the outdoor loop is paused, not stopped.
         public static void MakeWindLoopFollowThePlayer(bool inside)
         {
             if (inside != s_WindLoopSideInside) { s_WindLoopSideInside = inside; s_WindLoopFailures = 0; }
@@ -599,35 +477,7 @@ namespace SeamlessInteriors
             return transform == null ? null : transform.gameObject;
         }
 
-        // ─── THE ROOM'S OWN SOUNDS ───
-        //
-        // A room's creaks, window rattles, drips and entrance wind are PlayAudioSimple and
-        // PlayAmbientSimple components. Neither posts a sound. Each registers a tracker in
-        // PlayAudioSimpleManager.m_Trackers, and the manager starts and stops the sound by the
-        // listener's distance to the tracker's own copy of the position, m_Pos, taken when the
-        // component registered. Whether the object is active plays no part.
-        //
-        // A parked room is built at one place and then moved, so its trackers remember where the
-        // interior scene stood. Measured 2026-10-12 in the Airfield: every tracker of the two rooms
-        // not yet visited was 374 to 1441 m from its object and none was playing. That is why a
-        // parked room was silent. Up to then the mod ran Start again on the emitters at the door,
-        // which registers one more tracker per visit and removes none (546 trackers on the
-        // hangar's 152 objects after a few visits), and then stopped the extra copies it could
-        // find. Both are gone; the cause is the position, so the position is what is corrected.
-        //
-        // Measured the same day on a room that was switched off, one LoopTracker and one
-        // AmbientTracker, each both ways: m_Pos written to where the player stood turned the
-        // tracker active within one round of the manager (about 2 s; it handles 10 trackers a
-        // frame), m_Pos written back turned it off, and MaybeStartOrStop called right after the
-        // write did either at once. So a room that is switched off still plays when its trackers
-        // are in reach, and a room parked 80 m overhead is in reach of most of its own emitters
-        // (200 to 300 m). Hence the rule: the occupied room's trackers stand at their objects,
-        // and every other room's stand nowhere, as a loading-screen interior does not exist
-        // while the player is outdoors.
-        //
-        // The whole list is gone through again when the occupied room changes, when the region
-        // changes, and when the list's length changes (a component that starts late registers
-        // late). Nothing per frame, and nothing while those three stay the same.
+        // Corrects the position of the room's sound trackers so only the occupied room's emitters play; every other room's trackers stand nowhere.
 
         private static SeamlessInteriorInstance s_RoomSoundInstance = null;
         private static string s_RoomSoundRegion = null;
@@ -720,32 +570,7 @@ namespace SeamlessInteriors
                 ModLogger.Info($"[ROOM-SOUND] {room.Config.ResolvedInstanceId}: the player left the room; its music fades out over {s_RoomMusicFadeOutMilliseconds} ms ({stopped}).");
         }
 
-        // ─── THE OUTDOORS IS NOT HEARD IN A ROOM ───
-        //
-        // A loading-screen interior has no outdoors: the region scene is not loaded, so none of its
-        // sound sources exist. A parked room stands in the region scene, and every one of them
-        // still plays with its full reach. Found 2026-10-12 in the parked Airfield hangar at 65 mph:
-        // the owner heard "a weird cloth rustling", "like a flag really", which was not there in
-        // the real hangar with this mod disabled. It was the region's one Play_FlagFlapping emitter,
-        // 152 m away with a reach of 500 m; pausing that event made it go ("Gone"). The region had
-        // 68 kinds of such source in reach of the room (flood lights, cars, tanks, tree creaks,
-        // outdoor window rattles, wind-driven props). Up to 2.2.0 the Heavy occlusion filter
-        // muffled all of it along with the room itself.
-        //
-        // So while the player is inside, every sound playing on an object of the loaded scenes that
-        // is not part of the occupied room is PAUSED, and resumed on the way out. Paused, not
-        // stopped: the game starts these once and does not start them again, and a pause keeps a
-        // loop as it was (see the wind loop above).
-        //
-        // What counts as the room: anything under its root, and anything standing inside its
-        // volume (a lantern the player put down in there is not parented to the room). The player,
-        // the game's own system objects and everything that survives scene loads are left alone.
-        //
-        // The sound engine has no list of what is playing, only an answer per object, and only
-        // objects with an AkGameObj have ever played anything. Resources.FindObjectsOfTypeAll is
-        // used because Object.FindObjectsOfType returned 105 of the 321 here and none of the
-        // region's (measured the same day; why is not known). Cost: once a second while inside, one
-        // query per such object; nothing per frame, and nothing at all while outside.
+        // While inside, pauses every sound on objects outside the occupied room and resumes them on exit; scanned once a second.
         private static readonly System.Collections.Generic.List<uint> s_PausedOutdoorSounds = new System.Collections.Generic.List<uint>();
         private static readonly System.Collections.Generic.HashSet<uint> s_PausedOutdoorSoundSet = new System.Collections.Generic.HashSet<uint>();
 
@@ -758,9 +583,7 @@ namespace SeamlessInteriors
             SeamlessInteriorInstance room = ResolveOccupiedInstance();
             Transform roomRoot = room != null && room.MasterInterior != null ? room.MasterInterior.transform : null;
 
-            // No answer while some room does stand open means the player is between two of them;
-            // pausing now could catch a room's own sounds, which nothing would resume until the
-            // player left. Wait a check for it to settle.
+            // With no answer while a room is open the player is between rooms; wait one check before pausing.
             if (roomRoot == null)
             {
                 foreach (var other in ActiveInteriors.Values)
@@ -819,20 +642,7 @@ namespace SeamlessInteriors
             s_OutdoorSoundPauses = 0;
         }
 
-        // ─── THE GAME'S OWN PAUSE UNDOES OURS ───
-        //
-        // The game pauses and resumes all sound around the pause menu through its master audio bus
-        // (the events Pause_Master_Audio_Bus and Resume_Master_Audio_Bus), and that resume also
-        // un-pauses what this file paused on purpose. The owner, 2026-10-12, inside the parked
-        // hangar: "going to the pause menu then back to the game switches the wind loop back to
-        // outdoor". Nothing was logged at that moment, because the bookkeeping here still said
-        // paused.
-        //
-        // So the frame the game's audio comes back, the pauses are issued again, and twice more
-        // shortly after. This is one static read per frame; it does work on three frames.
-        //
-        // Whether the sound engine counts pauses is not known here, so every sound is resumed as
-        // many times as it may have been paused. A resume too many does nothing.
+        // The game's master-bus resume also un-pauses what this file paused, so the pauses are issued again on the frame audio returns.
         private static bool s_GameAudioWasPaused = false;
         private static bool s_GameAudioWatchFailed = false;
         private static int s_OutdoorWindPauses = 0;
@@ -847,7 +657,7 @@ namespace SeamlessInteriors
         }
 
         // Set when GameAudioManager.UnPauseAudio really resumed. Focus comes back with no frame run in
-        // between (runInBackground is off), so the flag watch below can miss the pause (2026-10-13).
+        // between (runInBackground is off), so the flag watch below can miss the pause.
         private static bool s_GameAudioResumeCalled = false;
 
         internal static void OnGameAudioResumed()
@@ -866,15 +676,7 @@ namespace SeamlessInteriors
                 s_GameAudioResumeCalled = false;
                 s_GameAudioWasPaused = paused;
 
-                // The pause given on the frame the audio comes back does not always hold: the game
-                // brings its whole mix back with one resume of the master bus, and that can land
-                // after this pause and sweep it away. Measured 2026-10-12 in the Airfield hangar on
-                // build 4327a55: the log had "1 sounds were paused again" at 20:20:17, the owner
-                // still heard the outdoor loop ("It's the outdoor valley loop"), and the same pause
-                // given by hand minutes later stopped it ("That fixed it"). So it is given twice
-                // more, a quarter of a second and a second later.
-                // Real time: after focus comes back unscaledTime jumps on the second frame, and timers
-                // set on the first one all ran at once, before the resume's fade-in (2026-10-13).
+                // The pause on the resume frame may be swept away, so it is repeated a quarter and a full second later (real time, not scaled).
                 float now = Time.realtimeSinceStartup;
                 if (resumedNow)
                 {
@@ -924,9 +726,7 @@ namespace SeamlessInteriors
             if (s_PlayingIdBuffer == null)
                 s_PlayingIdBuffer = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<uint>(32);
 
-            // Asking the sound engine about an object registers the object with it and leaves an
-            // AkGameObj component behind (measured 2026-10-11: a console scan of 556 room objects left
-            // 556 of them). An object without one has never played anything, so do not ask.
+            // Do not ask the sound engine about an object without an AkGameObj: asking would add one.
             if (gameObject.GetComponent<AkGameObj>() == null) return 0;
 
             uint count = 32;

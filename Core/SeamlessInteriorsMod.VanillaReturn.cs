@@ -6,27 +6,10 @@ using System.Text;
 
 namespace SeamlessInteriors
 {
-    // ─────────────────────────────────────────────────────────────────────
-    // REINSTALLING AFTER "PREPARE THE SAVE FOR UNINSTALL"
-    //
-    // After the export the player may play on without the mod; the base game then keeps the
-    // buildings in its own interior records while SI's files stay as they were at the export.
-    // Read back unchanged, those files would hide everything done meanwhile and bring back
-    // items the player has since carried away.
-    //
-    // So SI notes the slot's timestamp at each of its own disk saves. A save that was written
-    // since without SI has another timestamp: then every exported building's files are put
-    // aside (never deleted) and the building is imported again from the base game's record,
-    // through the pre-mod import (LegacyImport.cs), when it is next filled.
-    //
-    // Checked when the slot is restored, before any scene loads, so Safehouse Customization+
-    // finds its records back under the region when it reads them.
-    // ─────────────────────────────────────────────────────────────────────
+    // Reinstalling after the export: if the slot's timestamp changed without SI, exported buildings' files are set aside and re-imported from the base game's record.
     public partial class SeamlessInteriorsMod
     {
-        // Per save: "seen|<slot ticks at SI's last disk save>", "X|<id>|<key>" exported,
-        // "R|<id>|<key>" to import again from the base game's record.
-        // Kept as a file, not in ModData: it is written after the game's disk save, too late for ModData.
+        // Per save: "seen|ticks", "X|id|key" exported, "R|id|key" to re-import; kept as a file because it is written after the game's disk save.
         private const string VanillaStateFileSuffix = "_vanilla_state.txt";
 
         private static string GetVanillaStatePath(string saveName)

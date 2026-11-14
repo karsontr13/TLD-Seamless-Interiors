@@ -8,26 +8,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─── READING A MESH THE GAME MARKED UNREADABLE ───
-        //
-        // Most of TLD's structure meshes have Mesh.isReadable == false: mesh.vertices comes back
-        // empty and GetTriangles throws, so everything that wanted a window's real corners had to
-        // settle for mesh.bounds, an axis-aligned box that is inflated by any rotation and says
-        // nothing about what is inside it. The Airfield hangar's two interior side sheets are the
-        // case that forced this: 104 vertices holding 17 windows of five sizes on two tiers, and
-        // from the box alone they read as one leaning pane 34.4 x 9.3 m, which the window finder
-        // rightly refused.
-        //
-        // The mesh is on the GPU regardless and Unity will hand it back. Proven live 2026-09-21,
-        // used here from 2026-09-22. The positive control is that the min and max of the read
-        // positions equal mesh.bounds exactly; that is asserted below and a mismatch rejects the
-        // read rather than feeding a wrong window into the room.
-        //
-        // COST: AsyncGPUReadback.Request + WaitForCompletion is a synchronous stall of roughly a
-        // frame. That is why the result is cached by the mesh's instance id: a room is read once
-        // when it is built, never per frame, and two buildings sharing an interior share the read.
-        //
-        // See TLD-Knowledge/Reading-An-Unreadable-Mesh-From-The-GPU.md.
+        // Reads a mesh the game marked unreadable by asynchronous GPU readback, checked against mesh.bounds, and cached by instance id.
 
         private sealed class ReadMesh
         {
@@ -89,9 +70,7 @@ namespace SeamlessInteriors
             GraphicsBuffer indexBuffer = null;
             try
             {
-                // POSITION IS FLOAT32X3 AT OFFSET 0 ON EVERY TLD MESH SEEN SO FAR, but the stride
-                // is not: the hangar's sheet is 24 bytes (position, a half4 normal, a half2 uv).
-                // Both are asked of the mesh rather than assumed.
+                // Position is float32x3 at offset 0, but the stride varies, so both are asked of the mesh.
                 vertexBuffer = mesh.GetVertexBuffer(0);
                 if (vertexBuffer == null) return false;
 
@@ -111,9 +90,7 @@ namespace SeamlessInteriors
                                           System.BitConverter.ToSingle(raw, byteOffset + 8));
                 }
 
-                // POSITIVE CONTROL. The read positions must span exactly the bounds the mesh
-                // already reports. If they do not, the vertex layout is not what was assumed and
-                // the numbers are meaningless, so the read is refused rather than trusted.
+                // Positive control: the read positions must span exactly the mesh's bounds, otherwise the read is refused.
                 Vector3 minimumCorner = read[0], maximumCorner = read[0];
                 for (int index = 1; index < vertexCount; index++) { minimumCorner = Vector3.Min(minimumCorner, read[index]); maximumCorner = Vector3.Max(maximumCorner, read[index]); }
                 Bounds bounds = mesh.bounds;
@@ -161,9 +138,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // A readable copy of an unreadable mesh, with its normals, colours and first two texture channels,
-        // and the first `subMeshes` of its parts: what is to be bent goes on this copy (Community Hall's
-        // window frames, 2026-10-19). Null when the layout is not one this reads.
+        // A readable copy of an unreadable mesh with normals, colours, two texture channels and the first parts; null when the layout is not supported.
         internal static Mesh ReadableCopyFromGpu(Mesh mesh, int subMeshes)
         {
             if (mesh == null) return null;

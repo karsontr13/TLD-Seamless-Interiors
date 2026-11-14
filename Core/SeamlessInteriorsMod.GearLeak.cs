@@ -6,56 +6,16 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // ─────────────────────────────────────────────────────────────────
-        // LEAKED CLONE GEAR - duplicates created by the GAME'S OWN save
-        //
-        // PROBLEM: a clone lives inside the region scene, so its GearItems register
-        // themselves with the game's GearManager like any other item in the world.
-        // While the player is inside the building MasterInterior is ACTIVE, which means
-        // those items are active too - and GearManager.Serialize() writes them into the
-        // REGION's scene save.
-        //
-        // After the next load the same item therefore exists TWICE:
-        //
-        //   * the clone's copy - spawned from _inactive_scene_gear.json as a child of
-        //     MasterInterior, so it is hidden together with the building
-        //   * the game's copy  - put back by GearManager.Deserialize as LOOSE REGION
-        //     GEAR. It stands at the same world position, but it is parented nowhere
-        //     near the clone
-        //
-        // MasterInterior.SetActive(false) cannot touch the second one. So the player
-        // walks out of the building, the building disappears - and its loot stays
-        // hanging in the air exactly where the shelves used to be.
-        //
-        // MEASURED (dam trailers, sandbox29): the five items the stray sweep reported
-        // adopting into CampTrailerE_1 after a load - GEAR_Cloth x2, GEAR_Newsprint,
-        // GEAR_NewsprintRoll, GEAR_BookE - are exactly five of the eight records in that
-        // building's own gear JSON. The other three were never adopted, and those are
-        // the ones that stayed visible.
-        //
-        // WHY ADOPTION IS NOT ENOUGH: AdoptStrayInteriorObjects deliberately demands a
-        // volume shrunk by 0.7m plus a roof AND a floor belonging to the clone, so that
-        // it can never claim the things the player set down by the door. A trailer's
-        // interior is barely two metres across and two metres high, so that shrunk box
-        // throws away most of its floor - which is why the trailers show this and the
-        // camp office does not.
-        //
-        // FIX: decide by IDENTITY instead of geometry. A loose item carrying the guid of
-        // an item the clone is holding - or standing within a few centimetres of one with
-        // the same name - IS that item, copied. The clone's copy is the one the mod owns
-        // and saves, so the loose copy is destroyed.
-        // ─────────────────────────────────────────────────────────────────
+        // Leaked clone gear: the game's own save writes the clone's items as loose region gear, so after a load an item exists twice; a loose item with the guid (or name and place) of a clone item is destroyed.
 
-        // How close a loose item has to be to the clone's own copy to count as the same
-        // item. The two are written from the same world position, so they land on top of
-        // each other; the margin only covers a clone rebuilt a hair off its old spot.
+        // How close a loose item must be to the clone's own copy to count as the same item.
         private const float LEAKED_GEAR_MATCH_RADIUS = 0.12f;
 
         // How far under a room a loose copy must lie to count as fallen out of the world.
         private const float FELL_OUT_DEPTH = 1000f;
 
         // The ballistic vest is the one gear prefab with a live Rigidbody. Without a floor or its own
-        // collider it falls forever, and the game then puts it back at the player's feet (2026-10-13).
+        // collider it falls forever, and the game then puts it back at the player's feet.
         internal static bool FreezeGearPhysics(Il2Cpp.GearItem gear)
         {
             if (gear == null) return false;
@@ -114,9 +74,7 @@ namespace SeamlessInteriors
 
             Transform masterTransform = instance.MasterInterior.transform;
 
-            // Coarse AABB pre-filter, as everywhere else: one float compare rejects
-            // almost every item in the region. A leaked copy always stands at the
-            // building's own coordinates, so nothing real is filtered away.
+            // Coarse bounds pre-filter: one float compare rejects almost every item in the region.
             Bounds filter;
             bool hasFilter = TryGetWorldFilterBounds(instance, out filter, 1.6f);
 
@@ -138,16 +96,7 @@ namespace SeamlessInteriors
                 bool fellOut = outside && position.y < filter.min.y - FELL_OUT_DEPTH;
                 if (outside && !fellOut)
                 {
-                    // LEFT BEHIND WHERE THE ROOM USED TO STAND. A building that was co-located when
-                    // the game last saved and is parked now has its leaked copies at the OLD spot,
-                    // ParkOffset below the room, where this purge never looks. Found 2026-09-18, the
-                    // hour every building was parked: a spray can and paper stacks hanging inside the
-                    // lake cabins' shells. Measured: lifted by ParkOffset each sat 0.00 m from the
-                    // room's own item of the same name, while a backer note lying near the same cabin
-                    // landed outside the room and matched nothing. So such an item is judged AS IF
-                    // lifted. It is still only deleted if it matches something the room owns, by id or
-                    // by name and place, so an item genuinely outdoors, on a porch say, is untouched.
-                    // Once purged the game stops saving it, so this does its work once per old save.
+                    // A building co-located when the game last saved and parked now has leaked copies at the old spot, so such items are judged as if lifted by ParkOffset.
                     if (!instance.Config.IsParked) continue;
                     // Carried the way the room was: up, and turned if the room has since been
                     // turned to its shell (ParkedInteriorPoint; with no turn it is pos + ParkOffset).
@@ -164,14 +113,10 @@ namespace SeamlessInteriors
                 // Already clone content: this is the copy we are keeping.
                 if (gear.transform.IsChildOf(masterTransform)) continue;
 
-                // A switched-off loose item is not what this is about - it is invisible,
-                // so it is not the loot left hanging in the air - and it may be something
-                // the game has deliberately parked. Only live copies are removed.
+                // Switched-off loose items are not leaked loot and may be parked by the game on purpose; only live copies are removed.
                 if (!gear.gameObject.activeInHierarchy) continue;
 
-                // NEVER touch anything on the player, in their hands or in their
-                // inventory, and never anything under the game's own placement root -
-                // that is where the player's belongings live.
+                // Never touch anything on the player, in their inventory, or under the game's placement root.
                 if (IsPlayerOrInventory(gear.transform)) continue;
                 if (IsUnderPlacementRoot(gear.transform)) continue;
 
@@ -191,36 +136,14 @@ namespace SeamlessInteriors
             // The game's own item id: a copy carries it too, however far it has fallen.
             var ownedIds = new Dictionary<int, string>();
 
-            // THE ROOM'S SWITCHED-OFF ITEMS, for copies left where a parked room used to stand.
-            // A room's loot roll switches some of its items off (Camp Trailer D on Pilgrim: 5 of 7),
-            // and the rule above rightly keeps switched-off items out of the match, because an
-            // item the player has picked up is switched off too and must never cost them the one
-            // they are carrying. But the game's save holds copies of those rolled-out items from
-            // before the room was parked, and puts them back at the building: seen 2026-09-18, a
-            // coffee tin and a plank lying at Camp Trailer D, each exactly (0.00 m, carried up)
-            // where the room keeps the same item switched off. Nothing claimed them: not a copy of
-            // a standing item, so not purged; twin in the room, so not adopted.
-            // The player cannot put anything at that spot. It is inside the shell's solid walls,
-            // 40 m under the room, and only an object judged AS IF LIFTED is matched against this
-            // set, by name and place, never by guid. Whether the twin is off because the roll
-            // removed it or because the player took it, the thing lying under the room is a ghost.
+            // Judges copies left where a parked room used to stand against the room's switched-off items, by name and place only; whatever lies there is a ghost.
             var ownedOffCells = new Dictionary<long, List<DedupEntry>>();
 
             foreach (var gear in owned)
             {
                 if (gear == null || gear.gameObject == null) continue;
 
-                // ONLY ITEMS ACTUALLY STANDING IN THE BUILDING.
-                //
-                // GetComponentsInChildren(true) also returns the ones the player has
-                // already picked up: TLD switches those off and leaves them in the
-                // hierarchy. Their guids must NOT go into this set - the player is
-                // carrying that item, and dropping it a couple of metres outside the
-                // door would put it right back inside this building's AABB, where a
-                // guid match would destroy it.
-                //
-                // The same reasoning as ShouldPersistGear, and for the same reason:
-                // only a loose item that is standing here can be a copy of one of ours.
+                // Only items actually standing in the building count: items the player picked up are switched off but still in the hierarchy, and their guids must not enter this set.
                 if (!gear.gameObject.activeSelf || !IsHierarchyActiveUpTo(gear.transform, masterTransform))
                 {
                     // Remembered apart, by name and place only, for ONE use below: a copy left
@@ -325,11 +248,7 @@ namespace SeamlessInteriors
             return purged;
         }
 
-        // OLD SAVES STILL HOLD THE COPIES of rooms the player has not opened since: the purge above waits for a
-        // room's content, and the copies were written before the game's save stopped taking it in. At the end of
-        // a load, each room not yet filled is checked against its own gear file instead: a loose item in the room
-        // with the guid, or the name and place, of one the file holds is the copy (owner, 2026-10-14). Once gone,
-        // the game no longer saves it, so with the mod removed later nothing is left hanging in the sky.
+        // Old saves still hold copies for rooms not yet opened, so at the end of a load each unfilled room is checked against its own gear file and matching loose items are removed.
         public static int PurgeSavedCopiesOfUnopenedRooms()
         {
             int total = 0;
@@ -471,26 +390,7 @@ namespace SeamlessInteriors
             return false;
         }
 
-        // ─────────────────────────────────────────────────────────────────
-        // DEAD ENTRIES IN THE GAME'S GEAR REGISTRY
-        //
-        // The same defect FixPlaceableManagerSerializeInventoryPatch already fixes for
-        // PlaceableManager, one registry over. The mod destroys clone GearItems in
-        // several places (the rogue/guid/spatial de-duplication, the gear restore, the
-        // loot roll). Any entry left behind for a destroyed item makes
-        // GearManager.Serialize() walk into a dead object - and that blob is exactly
-        // where the region's LOOSE gear lives: everything the player dropped outdoors.
-        // One throw in there and the whole list is missing from the save, which from the
-        // player's side looks like "I put things on the ground, went inside, came back
-        // and they were gone".
-        //
-        // Pruning first cannot lose anything: an entry that answers null has no object
-        // behind it any more.
-        // ─────────────────────────────────────────────────────────────────
-        // THE GAME'S SAVE MUST NOT HOLD A ROOM'S ITEMS AT ALL. Purging the copies on load (above) only works
-        // while the mod is installed: with it removed, the copies stayed in the game's save and hung in the
-        // sky where parked rooms stand (player report and owner's repro, 2026-10-14). So while the game writes
-        // its gear, the room's items are taken off its list, and put back right after.
+        // Dead entries in the game's gear registry make GearManager.Serialize throw and lose the region's loose gear; the room's items are also taken off the game's save list while it writes, then put back.
         private static readonly List<Il2Cpp.GearItem> s_GearKeptFromGameSave = new List<Il2Cpp.GearItem>();
 
         public static void KeepCloneGearOutOfGameSave()

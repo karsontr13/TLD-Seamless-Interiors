@@ -8,9 +8,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    // What "Prepare for uninstall" needs about a building that the player's files do not hold: the scene's
-    // own ids and the clone's place in the region. Fixed facts of the game's scenes, the same for every save,
-    // so a building can be written without its region being loaded.
+    // Fixed facts of the game's scenes (scene ids, the clone's place in the region) needed to export a building without its region loaded.
     public class VanillaRoomFacts
     {
         public string Id, Scene, Region, Key;
@@ -426,11 +424,7 @@ namespace SeamlessInteriors
             return null;
         }
 
-        // ─── Text form: one record per line, fields split by '|' ───
-        //   B|id|scene|region|key   M|16 floats (world to local)   Q|inverse rotation   X|bounds min|bounds max
-        //   I|scene gear or loot picker id   C|guid|name|pos|rot|placeable guid|rel pos|rel rot
-        //   P|guid|name|addressable   F|guid|stove pos|fire pos|fire rot
-        //   D|door guid (of the save it was taken from)|instanced 1/0|layout RandomSpawnObject id|layout candidate|door pos
+        // Text form, one record per line, fields split by '|': B building, M matrix, Q rotation, X bounds, I picker id, C container, P placeable, F fire, D door.
         private static string WriteFacts(VanillaRoomFacts vanillaRoomFacts)
         {
             var builder = new StringBuilder();

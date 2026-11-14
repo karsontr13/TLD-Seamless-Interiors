@@ -6,9 +6,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // A template placeable whose guid was handed out at runtime (SC+ makes fire barrels decorations)
-        // gets a new random guid every load; the save then no longer knows it and switches it off.
-        // Such guids are replaced by one built from the building and the object's template spot.
+        // A template placeable with a runtime-assigned guid gets a new guid every load; such guids are replaced by one built from the building and template spot.
         public const string StableGuidMarker = "#stable-guids-1";
 
         private static readonly HashSet<int> s_StableGuidChecked = new HashSet<int>();
