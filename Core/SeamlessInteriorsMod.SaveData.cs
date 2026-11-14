@@ -1448,8 +1448,12 @@ namespace SeamlessInteriors
             return GetInstanceEntryName(instance, "_inactive_scene_gear.json");
         }
 
+        // Loose items outside the clone that a room file just recorded; the game's own save must not write them again.
+        internal static readonly List<Il2Cpp.GearItem> s_GearAdoptedByRoomFile = new List<Il2Cpp.GearItem>();
+
         public static void SaveAllInactiveSceneGearItems()
         {
+            s_GearAdoptedByRoomFile.Clear();
             foreach (var instance in ActiveInteriors.Values)
             {
                 SaveInactiveSceneGearItems(instance);
@@ -1657,6 +1661,7 @@ namespace SeamlessInteriors
             if (!savedPositions.Add(positionKey)) return false; // de-duplication
 
             entries.Add(BuildGearEntryJson(gear, interiorTransform));
+            s_GearAdoptedByRoomFile.Add(gear);
 
             if (s_DebugBounds)
                 ModLogger.Info($"[GEAR-SAVE] EXTRA object: {gear.gameObject.name} parent={gear.transform.parent?.name ?? "ROOT"} posKey={positionKey}");

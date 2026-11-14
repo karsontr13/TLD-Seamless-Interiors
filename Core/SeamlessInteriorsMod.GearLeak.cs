@@ -405,7 +405,7 @@ namespace SeamlessInteriors
                 {
                     var gear = list[index];
                     if (gear == null || gear.m_InPlayerInventory) continue;
-                    if (!IsUnderAnyMasterInterior(gear.transform)) continue;
+                    if (!IsUnderAnyMasterInterior(gear.transform) && !s_GearAdoptedByRoomFile.Contains(gear)) continue;
                     s_GearKeptFromGameSave.Add(gear);
                     list.RemoveAt(index);
                 }
@@ -435,6 +435,7 @@ namespace SeamlessInteriors
                 ModLogger.Warning($"[GEAR-SAVE] {exception.Message}");
             }
             s_GearKeptFromGameSave.Clear();
+            s_GearAdoptedByRoomFile.Clear();
         }
 
         public static int PruneDeadGearManagerEntries()
