@@ -266,6 +266,8 @@ namespace SeamlessInteriors
             var entries = new List<string>();
             var savedGuids = new HashSet<string>();
             var bestByGuid = BestPlaceablePerGuid(placeablesInInterior);
+            RememberRoomPlaceableGuids(instance, placeablesInInterior);
+            var movedByGuid = FindMovedRoomPlaceables(instance);
 
             // Positions are stored relative to the clone, so they survive the clone being
             // rebuilt somewhere else.
@@ -273,6 +275,7 @@ namespace SeamlessInteriors
             {
                 if (p == null || string.IsNullOrEmpty(p.m_Guid)) continue;
                 if (bestByGuid[p.m_Guid] != p) continue;
+                if (movedByGuid.ContainsKey(p.m_Guid)) continue;
 
                 Vector3 relPos = interiorT.InverseTransformPoint(p.transform.position);
                 Quaternion relRot = Quaternion.Inverse(interiorT.rotation) * p.transform.rotation;
@@ -282,6 +285,10 @@ namespace SeamlessInteriors
                 entries.Add($"{{\"g\":\"{p.m_Guid}\",\"px\":{relPos.x:R},\"py\":{relPos.y:R},\"pz\":{relPos.z:R},\"rx\":{relRot.x:R},\"ry\":{relRot.y:R},\"rz\":{relRot.z:R},\"rw\":{relRot.w:R},\"sx\":{scl.x:R},\"sy\":{scl.y:R},\"sz\":{scl.z:R},\"a\":{(active ? "true" : "false")}}}");
                 savedGuids.Add(p.m_Guid);
             }
+
+            // Room furniture moved out of the room's hierarchy (customize mode), found by its guid.
+            foreach (var movedPlaceable in movedByGuid.Values)
+                AppendPlaceableEntry(movedPlaceable, interiorT, entries, savedGuids, instance.MovedContainers);
 
             // ─── Moved (non-child) placeables ───
             //
@@ -504,6 +511,35 @@ namespace SeamlessInteriors
                 if (!best.TryGetValue(p.m_Guid, out cur) || PlaceableRank(p) > PlaceableRank(cur)) best[p.m_Guid] = p;
             }
             return best;
+        }
+
+        // Adds the guids of the furniture standing in the room now to the room's list.
+        private static void RememberRoomPlaceableGuids(SeamlessInteriorInstance instance, IEnumerable<Il2CppTLD.Placement.Placeable> roomPlaceables)
+        {
+            foreach (var placeable in roomPlaceables)
+                if (placeable != null && !string.IsNullOrEmpty(placeable.m_Guid)) instance.RoomPlaceableGuids.Add(placeable.m_Guid);
+        }
+
+        // Room furniture that customize mode moved out of the room's hierarchy, found by its guid.
+        private static Dictionary<string, Il2CppTLD.Placement.Placeable> FindMovedRoomPlaceables(SeamlessInteriorInstance instance)
+        {
+            var movedByGuid = new Dictionary<string, Il2CppTLD.Placement.Placeable>();
+            Transform roomTransform = instance.MasterInterior.transform;
+            Bounds roomArea;
+            bool hasRoomArea = TryGetWorldFilterBounds(instance, out roomArea);
+
+            foreach (var placeable in SceneScan.PlaceablesAll())
+            {
+                if (placeable == null || placeable.gameObject == null || string.IsNullOrEmpty(placeable.m_Guid)) continue;
+                if (!instance.RoomPlaceableGuids.Contains(placeable.m_Guid)) continue;
+                if (placeable.transform.IsChildOf(roomTransform)) continue;
+                if (!placeable.gameObject.activeInHierarchy) continue;
+                if (hasRoomArea && !roomArea.Contains(placeable.transform.position)) continue;
+                if (IsPlayerOrInventory(placeable.transform)) continue;
+
+                movedByGuid[placeable.m_Guid] = placeable;
+            }
+            return movedByGuid;
         }
 
         private static int PlaceableRank(Il2CppTLD.Placement.Placeable p)
@@ -864,6 +900,8 @@ namespace SeamlessInteriors
 
             Transform interiorT = instance.MasterInterior.transform;
             var placeables = InteriorScan.Placeables(instance.MasterInterior);
+            var bestByGuid = BestPlaceablePerGuid(placeables);
+            RememberRoomPlaceableGuids(instance, placeables);
             int restoredCount = 0;
             int changedCount = 0;
             int protectedSpawned = 0;
@@ -951,6 +989,9 @@ namespace SeamlessInteriors
                     restoredGuids.Add(p.m_Guid);
                     continue;
                 }
+
+                // A hidden twin with the same guid keeps its own state; the record belongs to one copy.
+                if (bestByGuid[p.m_Guid] != p) continue;
 
                 var entry = guidToPosRot[p.m_Guid];
 
@@ -2203,36 +2244,9 @@ namespace SeamlessInteriors
                 deletedCount++;
             }
 
-            // Also delete gear that is inside the bounds but not a child (dropped items,
-            // items placed on a stove).
-            //
-            // PRE-FILTER: no expensive test (parent-chain walk, raycast) runs for items
-            // outside the coarse world AABB.
-            Bounds delFilter;
-            bool hasDelFilter = TryGetWorldFilterBounds(instance, out delFilter);
-
-            var allSceneGear = SceneScan.GearAll();
-            foreach (var gear in allSceneGear)
-            {
-                if (gear == null || gear.gameObject == null) continue;
-                if (hasDelFilter && !delFilter.Contains(gear.transform.position)) continue;
-                if (IsPlayerOrInventory(gear.transform)) continue;
-                if (IsOnExteriorShell(gear.transform)) continue; // never saved as building gear
-
-                // Anything the player set down themselves lives under the game's own
-                // placement root, and this loop DESTROYS what it matches. Being wrong
-                // about a piece of scenery costs nothing; being wrong about the player's
-                // own belongings destroys them, so that root is off limits here.
-                if (IsUnderPlacementRoot(gear.transform)) continue;
-
-                // Container contents have to be protected here too: this loop works by
-                // volume and would otherwise catch the container items skipped above.
-                if (IsGearSaveFilterEnabled && IsInsideContainer(gear.transform, interiorT)) continue;
-                if (!IsPositionInsideFull(instance, gear.transform.position)) continue;
-
-                UnityEngine.Object.DestroyImmediate(gear.gameObject);
-                deletedCount++;
-            }
+            // Loose gear in the room is never destroyed here: what this save did not record, the game's
+            // own save brought back. Exact copies of recorded items are removed by identity after the
+            // restore (PurgeLeakedCloneGearDuplicates).
 
             // DestroyImmediate changed the hierarchy INSTANTLY: the shared scan cache now
             // holds dead references and has to be refreshed.

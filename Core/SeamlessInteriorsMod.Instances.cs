@@ -329,6 +329,9 @@ namespace SeamlessInteriors
         // Containers on furniture moved out of the clone's hierarchy, found by the last placeable save.
         public readonly List<Il2Cpp.Container> MovedContainers = new List<Il2Cpp.Container>();
 
+        // Guids of this room's furniture; kept when customize mode moves a piece out of the room's hierarchy.
+        public readonly HashSet<string> RoomPlaceableGuids = new HashSet<string>();
+
         public void ClearOrphans()
         {
             OrphanGearEntries.Clear();

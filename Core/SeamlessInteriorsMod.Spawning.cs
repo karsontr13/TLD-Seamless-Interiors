@@ -101,6 +101,7 @@ namespace SeamlessInteriors
             InvalidateInteriorPlaceables(instance.MasterInterior);
             StabilizeRuntimeGuids(instance);
             CollectInteriorPlaceableGuids(instance.MasterInterior);
+            RememberRoomPlaceableGuids(instance, InteriorScan.Placeables(instance.MasterInterior));
         }
 
         // Is there a record on disk of what is lying around inside this building?
