@@ -191,10 +191,10 @@ namespace SeamlessInteriors
                     s_WindowFrostBonusHours = hours;
                 s_WindowSnowHours = Mathf.Max(0f, ReadJsonFloat(json, "\"snowHours\"", 0f));
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
                 // Unreadable is treated as absent: no bonus, as before this existed.
-                ModLogger.Warning($"[WINDOW-FROST] The heavy weather file could not be read: {ex.Message}");
+                ModLogger.Warning($"[WINDOW-FROST] The heavy weather file could not be read: {exception.Message}");
             }
         }
 
@@ -251,11 +251,11 @@ namespace SeamlessInteriors
                     ModLogger.Info($"[WINDOW-FROST] Weather: {stage}. Frost returns at {rate:0.#}x ({s_WindowFrostBonusHours:F1} hours added by heavy weather so far).");
                 }
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
                 // Retire on the first failure rather than throw every second; the windows keep working.
                 s_WindowFrostWeatherFailed = true;
-                ModLogger.Warning($"[WINDOW-FROST] The weather check turned off after an error: {ex.Message}");
+                ModLogger.Warning($"[WINDOW-FROST] The weather check turned off after an error: {exception.Message}");
             }
         }
 
@@ -314,10 +314,10 @@ namespace SeamlessInteriors
         {
             if (s_WindowPortalInstanceId == instanceId)
             {
-                for (int i = 0; i < s_WindowPortalOpenings.Count; i++)
+                for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
                 {
-                    if (roomWindow ? i != window : (i >= s_WindowPortalSpot.Count || s_WindowPortalSpot[i] != window)) continue;
-                    var opening = s_WindowPortalOpenings[i];
+                    if (roomWindow ? index != window : (index >= s_WindowPortalSpot.Count || s_WindowPortalSpot[index] != window)) continue;
+                    var opening = s_WindowPortalOpenings[index];
                     Vector3 corner = opening.PortalCenter - opening.Right * (opening.Width * 0.5f) - opening.Up * (opening.Height * 0.5f);
                     if (IsWindowOpeningOnScreen(opening, corner)) return true;
                 }
@@ -326,12 +326,12 @@ namespace SeamlessInteriors
             if (roomWindow) return false;
             for (int h = 0; h < s_OutsideInBuildings.Count; h++)
             {
-                var b = s_OutsideInBuildings[h];
-                if (b.InstanceId != instanceId || b.Level <= 0f) continue;
-                if (OutsideInPaneLevel(b, window) > 0f) return true;
+                var outsideInBuilding = s_OutsideInBuildings[h];
+                if (outsideInBuilding.InstanceId != instanceId || outsideInBuilding.Level <= 0f) continue;
+                if (OutsideInPaneLevel(outsideInBuilding, window) > 0f) return true;
                 // The second pane of a double window is drawn by its leader's view.
-                int leader = window < b.Apertures.Count ? b.Apertures[window].ViewFollows : -1;
-                if (leader >= 0 && OutsideInPaneLevel(b, leader) > 0f) return true;
+                int leader = window < outsideInBuilding.Apertures.Count ? outsideInBuilding.Apertures[window].ViewFollows : -1;
+                if (leader >= 0 && OutsideInPaneLevel(outsideInBuilding, leader) > 0f) return true;
             }
             return false;
         }
@@ -381,19 +381,19 @@ namespace SeamlessInteriors
                 foreach (var pair in s_RoomWindowCleanedHour)
                     if (pair.Value.Count > 0 && !s_WindowFrostFireIds.Contains(pair.Key)) s_WindowFrostFireIds.Add(pair.Key);
 
-                for (int i = 0; i < s_WindowFrostFireIds.Count; i++)
+                for (int index = 0; index < s_WindowFrostFireIds.Count; index++)
                 {
-                    string id = s_WindowFrostFireIds[i];
+                    string id = s_WindowFrostFireIds[index];
                     if (!IsFireBurningIn(id, real)) continue;
                     HoldWindowHoursAt(s_WindowCleanedHour, id, now);
                     HoldWindowHoursAt(s_RoomWindowCleanedHour, id, now);
                 }
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
                 // Retire on the first failure rather than throw every second; the windows keep working.
                 s_WindowFrostFireFailed = true;
-                ModLogger.Warning($"[WINDOW-FROST] The fire check turned off after an error: {ex.Message}");
+                ModLogger.Warning($"[WINDOW-FROST] The fire check turned off after an error: {exception.Message}");
             }
         }
 
@@ -403,7 +403,7 @@ namespace SeamlessInteriors
             if (!hours.TryGetValue(instanceId, out at) || at.Count == 0) return;
             s_WindowFrostFireWindows.Clear();
             foreach (var pair in at) s_WindowFrostFireWindows.Add(pair.Key);
-            for (int i = 0; i < s_WindowFrostFireWindows.Count; i++) at[s_WindowFrostFireWindows[i]] = now;
+            for (int index = 0; index < s_WindowFrostFireWindows.Count; index++) at[s_WindowFrostFireWindows[index]] = now;
         }
 
         private static bool IsFireBurningIn(string instanceId, float real)
@@ -431,8 +431,8 @@ namespace SeamlessInteriors
             // A fire that has caught, not one being lit: the game calls an attempt burning while it
             // lasts, and a failed one held the windows for its nine seconds (owner, 2026-10-10). A
             // lit stove reads FullBurn (read live at the Camp Office the same night).
-            for (int i = 0; i < fires.Fires.Count && !burning; i++)
-                burning = IsFireStillAlive(fires.Fires[i]) && fires.Fires[i].m_FireState == FireState.FullBurn;
+            for (int index = 0; index < fires.Fires.Count && !burning; index++)
+                burning = IsFireStillAlive(fires.Fires[index]) && fires.Fires[index].m_FireState == FireState.FullBurn;
 
             if (burning != fires.Burning)
             {
@@ -455,14 +455,14 @@ namespace SeamlessInteriors
             s_WindowFrostReturnCheckAt = real + 1f;
             try
             {
-                for (int i = 0; i < s_WindowPortalOpenings.Count; i++)
-                    if (IsWindowPaneCleared(i) && !IsRoomPaneCleaned(s_WindowPortalInstanceId, i)) ApplyWindowPane(i, false);
+                for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
+                    if (IsWindowPaneCleared(index) && !IsRoomPaneCleaned(s_WindowPortalInstanceId, index)) ApplyWindowPane(index, false);
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
                 // Retire on the first failure rather than throw every second; the windows keep working.
                 s_WindowFrostReturnFailed = true;
-                ModLogger.Warning($"[WINDOW-FROST] The check for the room the player is in turned off after an error: {ex.Message}");
+                ModLogger.Warning($"[WINDOW-FROST] The check for the room the player is in turned off after an error: {exception.Message}");
             }
         }
 
@@ -525,8 +525,8 @@ namespace SeamlessInteriors
             StampWindowCleanedHour(s_WindowCleanedHour, instanceId, window, cleaned);
 
             if (s_WindowPortalInstanceId == instanceId)
-                for (int i = 0; i < s_WindowPortalSpot.Count; i++)
-                    if (s_WindowPortalSpot[i] == window) ApplyWindowPane(i, cleaned);
+                for (int index = 0; index < s_WindowPortalSpot.Count; index++)
+                    if (s_WindowPortalSpot[index] == window) ApplyWindowPane(index, cleaned);
         }
 
         // The same two calls for a room window that pairs with no window outside. Only the inside
@@ -576,8 +576,8 @@ namespace SeamlessInteriors
             if (instanceId == null) return;
 
             int windows = System.Math.Max(s_OutsideInApertures.Count, 0);
-            for (int i = 0; i < s_WindowPortalSpot.Count; i++)
-                if (s_WindowPortalSpot[i] + 1 > windows) windows = s_WindowPortalSpot[i] + 1;
+            for (int index = 0; index < s_WindowPortalSpot.Count; index++)
+                if (s_WindowPortalSpot[index] + 1 > windows) windows = s_WindowPortalSpot[index] + 1;
 
             for (int window = 0; window < windows; window++)
             {
@@ -587,11 +587,11 @@ namespace SeamlessInteriors
 
             // Interior openings that paired with no shell window keep their own record.
             if (s_WindowPortalInstanceId == instanceId)
-                for (int i = 0; i < s_WindowPortalSpot.Count; i++)
-                    if (s_WindowPortalSpot[i] < 0)
+                for (int index = 0; index < s_WindowPortalSpot.Count; index++)
+                    if (s_WindowPortalSpot[index] < 0)
                     {
-                        SetRoomWindowCleaned(instanceId, i, cleaned);
-                        SetWindowSnowCleared(instanceId, i, true, cleaned);
+                        SetRoomWindowCleaned(instanceId, index, cleaned);
+                        SetWindowSnowCleared(instanceId, index, true, cleaned);
                     }
         }
 
@@ -601,15 +601,15 @@ namespace SeamlessInteriors
             if (instanceId == null) return WindowCleanedDefault();
 
             int windows = s_OutsideInApertures.Count;
-            for (int i = 0; i < s_WindowPortalSpot.Count; i++)
-                if (s_WindowPortalSpot[i] + 1 > windows) windows = s_WindowPortalSpot[i] + 1;
+            for (int index = 0; index < s_WindowPortalSpot.Count; index++)
+                if (s_WindowPortalSpot[index] + 1 > windows) windows = s_WindowPortalSpot[index] + 1;
             if (windows == 0) return WindowCleanedDefault();
 
             for (int window = 0; window < windows; window++)
                 if (!IsWindowCleaned(instanceId, window)) return false;
             if (s_WindowPortalInstanceId == instanceId)
-                for (int i = 0; i < s_WindowPortalSpot.Count; i++)
-                    if (s_WindowPortalSpot[i] < 0 && !IsRoomWindowCleaned(instanceId, i)) return false;
+                for (int index = 0; index < s_WindowPortalSpot.Count; index++)
+                    if (s_WindowPortalSpot[index] < 0 && !IsRoomWindowCleaned(instanceId, index)) return false;
             return true;
         }
 
@@ -703,11 +703,11 @@ namespace SeamlessInteriors
                 if (s_DebugBounds)
                     ModLogger.Info($"[WINDOW-LOAD] {instanceId}: state of {building.Count} windows and {room.Count} room-only windows read from the save.");
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
                 // Unreadable is treated as absent: every window falls back to the default, which is
                 // how the building looked before this feature existed.
-                ModLogger.Warning($"[WINDOW-LOAD] {instanceId}: window state file could not be read: {ex.Message}");
+                ModLogger.Warning($"[WINDOW-LOAD] {instanceId}: window state file could not be read: {exception.Message}");
             }
         }
 
@@ -741,13 +741,13 @@ namespace SeamlessInteriors
 
             string[] parts = json.Substring(open + 1, close - open - 1).Split(',');
             var invariant = System.Globalization.CultureInfo.InvariantCulture;
-            for (int i = 0; i + 1 < parts.Length; i += 2)
+            for (int index = 0; index + 1 < parts.Length; index += 2)
             {
                 int window;
                 float hour;
                 bool isCleaned;
-                if (!int.TryParse(parts[i].Trim(), out window) || window < 0) continue;
-                if (!float.TryParse(parts[i + 1].Trim(), System.Globalization.NumberStyles.Float, invariant, out hour)) continue;
+                if (!int.TryParse(parts[index].Trim(), out window) || window < 0) continue;
+                if (!float.TryParse(parts[index + 1].Trim(), System.Globalization.NumberStyles.Float, invariant, out hour)) continue;
                 if (cleaned.TryGetValue(window, out isCleaned) && isCleaned) into[window] = hour;
             }
         }
@@ -772,17 +772,17 @@ namespace SeamlessInteriors
             // Only buildings whose file has been read this session. One that was never loaded has
             // nothing in memory, and writing that would erase what is on disk.
             try { SaveWindowFrostBonus(); }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[WINDOW-SAVE] The heavy weather file could not be written: {ex.Message}");
+                ModLogger.Warning($"[WINDOW-SAVE] The heavy weather file could not be written: {exception.Message}");
             }
 
             foreach (string instanceId in s_WindowStateLoaded)
             {
                 try { SaveWindowState(instanceId); }
-                catch (System.Exception ex)
+                catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[WINDOW-SAVE] {instanceId}: window state could not be written: {ex.Message}");
+                    ModLogger.Warning($"[WINDOW-SAVE] {instanceId}: window state could not be written: {exception.Message}");
                 }
             }
         }

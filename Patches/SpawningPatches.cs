@@ -157,9 +157,9 @@ namespace SeamlessInteriors
                 // Which windows are frosted and which have been cleaned.
                 SeamlessInteriorsMod.SaveAllWindowStates();
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[PLACEABLE-SAVE] Error: {ex.Message}");
+                ModLogger.Warning($"[PLACEABLE-SAVE] Error: {exception.Message}");
             }
             finally
             {
@@ -178,7 +178,7 @@ namespace SeamlessInteriors
         public static void Postfix(Il2Cpp.SlotData __0)
         {
             try { SeamlessInteriorsMod.WriteVanillaExportIfArmed(__0); }
-            catch (System.Exception ex) { ModLogger.Warning($"[UNINSTALL] Error: {ex.Message}"); }
+            catch (System.Exception exception) { ModLogger.Warning($"[UNINSTALL] Error: {exception.Message}"); }
         }
     }
 
@@ -271,9 +271,9 @@ namespace SeamlessInteriors
                     call.Method.Invoke(null, call.Args);
                     ModLogger.Info($"[GEAR-DEFER] The deferred GearManager.Deserialize was executed. ({call.Method.Name})");
                 }
-                catch (System.Exception ex)
+                catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[GEAR-DEFER] The deferred call failed: {ex.Message}");
+                    ModLogger.Warning($"[GEAR-DEFER] The deferred call failed: {exception.Message}");
                 }
             }
         }
@@ -346,14 +346,14 @@ namespace SeamlessInteriors
         {
             try
             {
-                var dict = Il2CppTLD.Placement.PlaceableManager.s_Placeables;
-                if (dict == null) return;
+                var dictionary = Il2CppTLD.Placement.PlaceableManager.s_Placeables;
+                if (dictionary == null) return;
 
                 var toRemove = new System.Collections.Generic.List<string>();
 
                 // Collect first, remove after: the dictionary cannot be modified
                 // while it is being enumerated.
-                foreach (var entry in dict)
+                foreach (var entry in dictionary)
                 {
                     var info = entry.Value;
                     if (info == null)
@@ -395,13 +395,13 @@ namespace SeamlessInteriors
 
                 foreach (var key in toRemove)
                 {
-                    dict.Remove(key);
+                    dictionary.Remove(key);
                     ModLogger.Warning($"[PLACEABLE-FIX] A dead/deleted reference was cleaned up before SerializeInventory: {key}");
                 }
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[PLACEABLE-FIX] Error: {ex.Message}");
+                ModLogger.Warning($"[PLACEABLE-FIX] Error: {exception.Message}");
             }
 
             PruneCloneEntries("before save");
@@ -413,11 +413,11 @@ namespace SeamlessInteriors
         {
             try
             {
-                var dict = Il2CppTLD.Placement.PlaceableManager.s_Placeables;
-                if (dict == null) return;
+                var dictionary = Il2CppTLD.Placement.PlaceableManager.s_Placeables;
+                if (dictionary == null) return;
 
                 var toRemove = new System.Collections.Generic.List<string>();
-                foreach (var entry in dict)
+                foreach (var entry in dictionary)
                 {
                     var info = entry.Value;
                     if (info == null) continue;
@@ -429,14 +429,14 @@ namespace SeamlessInteriors
                     if (SeamlessInteriorsMod.IsUnderAnyMasterInteriorPublic(handle.transform)) toRemove.Add(entry.Key);
                 }
 
-                foreach (var key in toRemove) dict.Remove(key);
+                foreach (var key in toRemove) dictionary.Remove(key);
 
                 if (toRemove.Count > 0)
                     ModLogger.Info($"[PLACEABLE-FIX] {toRemove.Count} room placeable entries were taken off the game's placement list ({where}).");
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[PLACEABLE-FIX] Cleaning up the room entries failed: {ex.Message}");
+                ModLogger.Warning($"[PLACEABLE-FIX] Cleaning up the room entries failed: {exception.Message}");
             }
         }
     }

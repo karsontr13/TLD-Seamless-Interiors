@@ -49,9 +49,9 @@ namespace SeamlessInteriors
             if (a == null || b == null || a.Count != b.Count) return false;
             if (a.Count == 0) return true;
             Vector3 a0 = relative ? a[0] : Vector3.zero, b0 = relative ? b[0] : Vector3.zero;
-            for (int i = 0; i < a.Count; i++)
+            for (int index = 0; index < a.Count; index++)
             {
-                Vector3 d = (a[i] - a0) - (b[i] - b0);
+                Vector3 d = (a[index] - a0) - (b[index] - b0);
                 if (Mathf.Abs(d.x) > WINDOW_PATTERN_SAME_INPUT || Mathf.Abs(d.y) > WINDOW_PATTERN_SAME_INPUT || Mathf.Abs(d.z) > WINDOW_PATTERN_SAME_INPUT) return false;
             }
             return true;
@@ -86,7 +86,7 @@ namespace SeamlessInteriors
                                                   out int[] roomToShell, out Vector3 meanSlide)
         {
             roomToShell = new int[roomCenters.Count];
-            for (int i = 0; i < roomToShell.Length; i++) roomToShell[i] = -1;
+            for (int index = 0; index < roomToShell.Length; index++) roomToShell[index] = -1;
             meanSlide = Vector3.zero;
             if (roomCenters.Count == 0 || shellCenters.Count == 0) return false;
 
@@ -118,14 +118,14 @@ namespace SeamlessInteriors
             }
             else
             {
-                for (int i = 0; i < roomToShell.Length; i++) roomToShell[i] = search.Best[i];
+                for (int index = 0; index < roomToShell.Length; index++) roomToShell[index] = search.Best[index];
             }
 
             int pairs = 0;
-            for (int i = 0; i < roomToShell.Length; i++)
+            for (int index = 0; index < roomToShell.Length; index++)
             {
-                if (roomToShell[i] < 0) continue;
-                meanSlide += roomCenters[i] - shellCenters[roomToShell[i]];
+                if (roomToShell[index] < 0) continue;
+                meanSlide += roomCenters[index] - shellCenters[roomToShell[index]];
                 pairs++;
             }
             if (pairs == 0) return false;
@@ -143,33 +143,33 @@ namespace SeamlessInteriors
         {
             int rooms = roomCenters.Count, shells = shellCenters.Count;
             roomToShell = new int[rooms];
-            for (int i = 0; i < rooms; i++) roomToShell[i] = -1;
+            for (int index = 0; index < rooms; index++) roomToShell[index] = -1;
             meanSlide = Vector3.zero;
 
             // Plain floats: Vector3 arithmetic calls into native code in this interop build (see below).
             var rx = new float[rooms]; var ry = new float[rooms]; var rz = new float[rooms];
-            for (int i = 0; i < rooms; i++) { Vector3 c = roomCenters[i]; rx[i] = c.x; ry[i] = c.y; rz[i] = c.z; }
+            for (int index = 0; index < rooms; index++) { Vector3 c = roomCenters[index]; rx[index] = c.x; ry[index] = c.y; rz[index] = c.z; }
             var sx = new float[shells]; var sy = new float[shells]; var sz = new float[shells];
             for (int s = 0; s < shells; s++) { Vector3 c = shellCenters[s]; sx[s] = c.x; sy[s] = c.y; sz[s] = c.z; }
 
             var pairs = new List<KeyValuePair<float, int>>();
             float limit = within * within;
-            for (int i = 0; i < rooms; i++)
+            for (int index = 0; index < rooms; index++)
                 for (int s = 0; s < shells; s++)
                 {
-                    if (Vector3.Dot(shellOutward[s], roomOutward[i]) < WINDOW_PATTERN_SAME_FACING) continue;
-                    float dx = rx[i] - sx[s], dy = ry[i] - sy[s], dz = rz[i] - sz[s];
+                    if (Vector3.Dot(shellOutward[s], roomOutward[index]) < WINDOW_PATTERN_SAME_FACING) continue;
+                    float dx = rx[index] - sx[s], dy = ry[index] - sy[s], dz = rz[index] - sz[s];
                     float d = dx * dx + dy * dy + dz * dz;
-                    if (d <= limit) pairs.Add(new KeyValuePair<float, int>(d, i * shells + s));
+                    if (d <= limit) pairs.Add(new KeyValuePair<float, int>(d, index * shells + s));
                 }
-            pairs.Sort((a, b) => a.Key != b.Key ? a.Key.CompareTo(b.Key) : a.Value.CompareTo(b.Value));
+            pairs.Sort((pair, otherPair) => pair.Key != otherPair.Key ? pair.Key.CompareTo(otherPair.Key) : pair.Value.CompareTo(otherPair.Value));
 
             var shellUsed = new bool[shells];
             foreach (var pair in pairs)
             {
-                int i = pair.Value / shells, s = pair.Value % shells;
-                if (roomToShell[i] >= 0 || shellUsed[s]) continue;
-                roomToShell[i] = s; shellUsed[s] = true;
+                int index = pair.Value / shells, s = pair.Value % shells;
+                if (roomToShell[index] >= 0 || shellUsed[s]) continue;
+                roomToShell[index] = s; shellUsed[s] = true;
             }
             return MeanSlideOf(roomCenters, shellCenters, roomToShell, out meanSlide);
         }
@@ -177,10 +177,10 @@ namespace SeamlessInteriors
         private static bool MeanSlideOf(List<Vector3> roomCenters, List<Vector3> shellCenters, int[] roomToShell, out Vector3 meanSlide)
         {
             meanSlide = Vector3.zero; int pairs = 0;
-            for (int i = 0; i < roomToShell.Length; i++)
+            for (int index = 0; index < roomToShell.Length; index++)
             {
-                if (roomToShell[i] < 0) continue;
-                meanSlide += roomCenters[i] - shellCenters[roomToShell[i]];
+                if (roomToShell[index] < 0) continue;
+                meanSlide += roomCenters[index] - shellCenters[roomToShell[index]];
                 pairs++;
             }
             if (pairs == 0) return false;
@@ -218,15 +218,15 @@ namespace SeamlessInteriors
 
             // Every allowed pair, room window major, which is the order the old nested scan used.
             var pairRoomList = new List<int>(); var pairShellList = new List<int>();
-            for (int i = 0; i < rooms; i++)
+            for (int index = 0; index < rooms; index++)
                 for (int s = 0; s < shells; s++)
-                    if (Vector3.Dot(shellOutward[s], roomOutward[i]) >= WINDOW_PATTERN_SAME_FACING) { pairRoomList.Add(i); pairShellList.Add(s); }
+                    if (Vector3.Dot(shellOutward[s], roomOutward[index]) >= WINDOW_PATTERN_SAME_FACING) { pairRoomList.Add(index); pairShellList.Add(s); }
             int pairCount = pairRoomList.Count;
             int[] pairRoom = pairRoomList.ToArray(), pairShell = pairShellList.ToArray();
 
             Vector3[] room = roomCenters.ToArray(), shell = shellCenters.ToArray();
             var rx = new float[rooms]; var ry = new float[rooms]; var rz = new float[rooms];
-            for (int i = 0; i < rooms; i++) { rx[i] = room[i].x; ry[i] = room[i].y; rz[i] = room[i].z; }
+            for (int index = 0; index < rooms; index++) { rx[index] = room[index].x; ry[index] = room[index].y; rz[index] = room[index].z; }
             var sx = new float[shells]; var sy = new float[shells]; var sz = new float[shells];
             for (int s = 0; s < shells; s++) { sx[s] = shell[s].x; sy[s] = shell[s].y; sz[s] = shell[s].z; }
 
@@ -243,12 +243,12 @@ namespace SeamlessInteriors
                 for (int pass = 0; pass < 4; pass++)
                 {
                     float lx = slide.x, ly = slide.y, lz = slide.z;
-                    for (int k = 0; k < pairCount; k++)
+                    for (int deepIndex = 0; deepIndex < pairCount; deepIndex++)
                     {
-                        int i = pairRoom[k], s = pairShell[k];
-                        order[k] = k;
-                        float dx = (rx[i] - lx) - sx[s], dy = (ry[i] - ly) - sy[s], dz = (rz[i] - lz) - sz[s];
-                        distance[k] = dx * dx + dy * dy + dz * dz;
+                        int index = pairRoom[deepIndex], s = pairShell[deepIndex];
+                        order[deepIndex] = deepIndex;
+                        float dx = (rx[index] - lx) - sx[s], dy = (ry[index] - ly) - sy[s], dz = (rz[index] - lz) - sz[s];
+                        distance[deepIndex] = dx * dx + dy * dy + dz * dz;
                     }
                     System.Array.Sort(distance, order);
                     for (int a = 0; a < pairCount; )
@@ -259,43 +259,43 @@ namespace SeamlessInteriors
                         a = b;
                     }
 
-                    for (int i = 0; i < rooms; i++) { next[i] = -1; roomUsed[i] = false; }
+                    for (int deepIndex = 0; deepIndex < rooms; deepIndex++) { next[deepIndex] = -1; roomUsed[deepIndex] = false; }
                     for (int s = 0; s < shells; s++) used[s] = false;
-                    for (int k = 0; k < pairCount; k++)
+                    for (int deepIndex = 0; deepIndex < pairCount; deepIndex++)
                     {
-                        int p = order[k], i = pairRoom[p], s = pairShell[p];
-                        if (roomUsed[i] || used[s]) continue;
-                        next[i] = s; roomUsed[i] = true; used[s] = true;
+                        int p = order[deepIndex], index = pairRoom[p], s = pairShell[p];
+                        if (roomUsed[index] || used[s]) continue;
+                        next[index] = s; roomUsed[index] = true; used[s] = true;
                     }
 
                     if (pass == 0)
                     {
                         key.Clear();
-                        for (int i = 0; i < rooms; i++) key.Append(next[i]).Append(',');
+                        for (int deepIndex = 0; deepIndex < rooms; deepIndex++) key.Append(next[deepIndex]).Append(',');
                         if (!seenFirstPairings.Add(key.ToString())) { repeat = true; break; }
                     }
 
                     bool same = have;
-                    for (int i = 0; i < rooms; i++) { if (map[i] != next[i]) same = false; map[i] = next[i]; }
+                    for (int deepIndex = 0; deepIndex < rooms; deepIndex++) { if (map[deepIndex] != next[deepIndex]) same = false; map[deepIndex] = next[deepIndex]; }
                     have = true;
                     if (same) break;
 
-                    Vector3 sum = Vector3.zero; int counted = 0;
-                    for (int i = 0; i < rooms; i++) if (map[i] >= 0) { sum += room[i] - shell[map[i]]; counted++; }
+                    Vector3 total = Vector3.zero; int counted = 0;
+                    for (int deepIndex = 0; deepIndex < rooms; deepIndex++) if (map[deepIndex] >= 0) { total += room[deepIndex] - shell[map[deepIndex]]; counted++; }
                     if (counted == 0) break;
-                    slide = sum / counted;
+                    slide = total / counted;
                 }
                 if (repeat) continue;
 
                 int pairs = 0; Vector3 mean = Vector3.zero;
-                for (int i = 0; i < rooms; i++) if (map[i] >= 0) { mean += room[i] - shell[map[i]]; pairs++; }
+                for (int innerIndex = 0; innerIndex < rooms; innerIndex++) if (map[innerIndex] >= 0) { mean += room[innerIndex] - shell[map[innerIndex]]; pairs++; }
                 if (pairs == 0) continue;
                 mean /= pairs;
                 float error = 0f, errorUp = 0f;
-                for (int i = 0; i < rooms; i++)
+                for (int innerIndex = 0; innerIndex < rooms; innerIndex++)
                 {
-                    if (map[i] < 0) continue;
-                    Vector3 off = room[i] - shell[map[i]] - mean;
+                    if (map[innerIndex] < 0) continue;
+                    Vector3 off = room[innerIndex] - shell[map[innerIndex]] - mean;
                     errorUp += Mathf.Abs(off.y);
                     off.y = 0f; error += off.magnitude;
                 }
@@ -306,7 +306,7 @@ namespace SeamlessInteriors
                            || (pairs == bestPairs && Mathf.Abs(error - bestError) <= WINDOW_PATTERN_PLAN_TIE && errorUp < bestErrorUp);
                 if (!better) continue;
                 bestPairs = pairs; bestError = error; bestErrorUp = errorUp;
-                for (int i = 0; i < rooms; i++) roomToShell[i] = map[i];
+                for (int innerIndex = 0; innerIndex < rooms; innerIndex++) roomToShell[innerIndex] = map[innerIndex];
             }
 
             return bestPairs > 0;
@@ -332,10 +332,10 @@ namespace SeamlessInteriors
                 {
                     if (pairsSoFar == 0) return;
                     Vector3 mean = Vector3.zero;
-                    for (int i = 0; i < Current.Length; i++) if (Current[i] >= 0) mean += Flat(RoomCenters[i] - ShellCenters[Current[i]]);
+                    for (int index = 0; index < Current.Length; index++) if (Current[index] >= 0) mean += Flat(RoomCenters[index] - ShellCenters[Current[index]]);
                     mean /= pairsSoFar;
                     float error = 0f;
-                    for (int i = 0; i < Current.Length; i++) if (Current[i] >= 0) error += (Flat(RoomCenters[i] - ShellCenters[Current[i]]) - mean).magnitude;
+                    for (int index = 0; index < Current.Length; index++) if (Current[index] >= 0) error += (Flat(RoomCenters[index] - ShellCenters[Current[index]]) - mean).magnitude;
                     error /= pairsSoFar;
 
                     // HEIGHT BREAKS A TIE ON THE PLAN, AND ONLY A TIE. The fit is judged flat because a
@@ -351,10 +351,10 @@ namespace SeamlessInteriors
                     // centimeter, the one whose heights agree better now wins. It is the only building
                     // of LakeRegion's 15 with stacked windows, so no other pairing there can change.
                     float meanUp = 0f;
-                    for (int i = 0; i < Current.Length; i++) if (Current[i] >= 0) meanUp += RoomCenters[i].y - ShellCenters[Current[i]].y;
+                    for (int index = 0; index < Current.Length; index++) if (Current[index] >= 0) meanUp += RoomCenters[index].y - ShellCenters[Current[index]].y;
                     meanUp /= pairsSoFar;
                     float errorUp = 0f;
-                    for (int i = 0; i < Current.Length; i++) if (Current[i] >= 0) errorUp += Mathf.Abs(RoomCenters[i].y - ShellCenters[Current[i]].y - meanUp);
+                    for (int index = 0; index < Current.Length; index++) if (Current[index] >= 0) errorUp += Mathf.Abs(RoomCenters[index].y - ShellCenters[Current[index]].y - meanUp);
                     errorUp /= pairsSoFar;
 
                     // More pairs first; between equal counts, the layout that agrees best.
@@ -364,7 +364,7 @@ namespace SeamlessInteriors
                     if (better)
                     {
                         BestPairs = pairsSoFar; BestError = error; BestErrorUp = errorUp;
-                        for (int i = 0; i < Current.Length; i++) Best[i] = Current[i];
+                        for (int index = 0; index < Current.Length; index++) Best[index] = Current[index];
                     }
                     return;
                 }
@@ -395,26 +395,26 @@ namespace SeamlessInteriors
             {
                 var used = new bool[shellCenters.Count];
                 var next = new int[roomCenters.Count];
-                Vector3 sum = Vector3.zero; int pairs = 0;
-                for (int i = 0; i < roomCenters.Count; i++)
+                Vector3 total = Vector3.zero; int pairs = 0;
+                for (int innerIndex = 0; innerIndex < roomCenters.Count; innerIndex++)
                 {
-                    next[i] = -1; float bestDistance = float.MaxValue;
+                    next[innerIndex] = -1; float bestDistance = float.MaxValue;
                     for (int s = 0; s < shellCenters.Count; s++)
                     {
-                        if (used[s] || Vector3.Dot(shellOutward[s], roomOutward[i]) < WINDOW_PATTERN_SAME_FACING) continue;
-                        float distance = (roomCenters[i] - slide - shellCenters[s]).sqrMagnitude;
-                        if (distance < bestDistance) { bestDistance = distance; next[i] = s; }
+                        if (used[s] || Vector3.Dot(shellOutward[s], roomOutward[innerIndex]) < WINDOW_PATTERN_SAME_FACING) continue;
+                        float distance = (roomCenters[innerIndex] - slide - shellCenters[s]).sqrMagnitude;
+                        if (distance < bestDistance) { bestDistance = distance; next[innerIndex] = s; }
                     }
-                    if (next[i] < 0) continue;
-                    used[next[i]] = true; sum += roomCenters[i] - shellCenters[next[i]]; pairs++;
+                    if (next[innerIndex] < 0) continue;
+                    used[next[innerIndex]] = true; total += roomCenters[innerIndex] - shellCenters[next[innerIndex]]; pairs++;
                 }
                 if (pairs == 0) return any;
 
                 bool same = any;
-                for (int i = 0; i < next.Length; i++) { if (roomToShell[i] != next[i]) same = false; roomToShell[i] = next[i]; }
+                for (int innerIndex = 0; innerIndex < next.Length; innerIndex++) { if (roomToShell[innerIndex] != next[innerIndex]) same = false; roomToShell[innerIndex] = next[innerIndex]; }
                 any = true;
                 if (same) break;
-                slide = sum / pairs;
+                slide = total / pairs;
             }
             return any;
         }

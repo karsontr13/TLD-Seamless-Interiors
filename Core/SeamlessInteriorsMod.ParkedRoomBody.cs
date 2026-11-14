@@ -99,10 +99,10 @@ namespace SeamlessInteriors
 
                 s_ParkedRoomBodyInForce = indoors;
             }
-            catch (System.Exception e)
+            catch (System.Exception exception)
             {
                 s_ParkedRoomBodyFaulted = true;
-                ModLogger.Warning($"[PARKED-BODY] The player's indoor body could not be set, and will not be tried again this session: {e.Message}");
+                ModLogger.Warning($"[PARKED-BODY] The player's indoor body could not be set, and will not be tried again this session: {exception.Message}");
             }
         }
     }

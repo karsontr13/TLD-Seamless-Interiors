@@ -122,11 +122,11 @@ namespace SeamlessInteriors
                 QuietFarCarryingSourcesWhileInside();
                 QuietAnimalsWhileInside();
             }
-            catch (System.Exception e)
+            catch (System.Exception exception)
             {
                 // Sound must never take the game down with it; say so once a minute at most.
                 s_NextRoomSoundCheckTime = Time.unscaledTime + 60f;
-                ModLogger.Info($"[ROOM-SOUND] the check failed: {e.Message}");
+                ModLogger.Info($"[ROOM-SOUND] the check failed: {exception.Message}");
             }
         }
 
@@ -185,17 +185,17 @@ namespace SeamlessInteriors
                 // Same side of the door and the same sources: only the wind can have moved.
                 if (!inside || Mathf.Abs(share - s_FarSourceShareApplied) <= 0.03f) return;
                 s_FarSourceShareApplied = share;
-                for (int i = 0; i < s_FarSourceObjects.Count; i++)
-                    if (s_FarSourceObjects[i] != null) AkSoundEngine.SetScalingFactor(s_FarSourceObjects[i], scaleNow);
+                for (int index = 0; index < s_FarSourceObjects.Count; index++)
+                    if (s_FarSourceObjects[index] != null) AkSoundEngine.SetScalingFactor(s_FarSourceObjects[index], scaleNow);
                 return;
             }
 
             // Back to normal first, always; that also covers a scale changed while inside.
             int putBack = 0;
-            for (int i = 0; i < s_FarSourceObjects.Count; i++)
+            for (int index = 0; index < s_FarSourceObjects.Count; index++)
             {
-                if (s_FarSourceObjects[i] == null) continue;
-                AkSoundEngine.SetScalingFactor(s_FarSourceObjects[i], 1f);
+                if (s_FarSourceObjects[index] == null) continue;
+                AkSoundEngine.SetScalingFactor(s_FarSourceObjects[index], 1f);
                 putBack++;
             }
             s_FarSourceObjects.Clear();
@@ -205,20 +205,20 @@ namespace SeamlessInteriors
 
             if (inside && trackers != null)
             {
-                for (int i = 0; i < count; i++)
+                for (int index = 0; index < count; index++)
                 {
-                    var tracker = trackers[i];
+                    var tracker = trackers[index];
                     if (tracker == null || tracker.m_Radius < s_FarSourceRadius) continue;
-                    GameObject go = tracker.m_GameObject;
-                    if (go == null) continue;
+                    GameObject gameObject = tracker.m_GameObject;
+                    if (gameObject == null) continue;
 
-                    Transform root = go.transform.root;
+                    Transform root = gameObject.transform.root;
                     if (s_RoomSoundRoots.Contains(root.GetInstanceID())) continue;
                     if (root.name.StartsWith("SCRIPT_") || root.name.StartsWith("CHARACTER_") || root.name.StartsWith("WILDLIFE_")) continue;
 
                     // Only objects that already carry a sound object: asking the engine about any
                     // other would leave a new AkGameObj behind on it.
-                    var emitters = go.GetComponentsInChildren<AkGameObj>(true);
+                    var emitters = gameObject.GetComponentsInChildren<AkGameObj>(true);
                     for (int e = 0; e < emitters.Length; e++)
                     {
                         if (emitters[e] == null) continue;
@@ -291,13 +291,13 @@ namespace SeamlessInteriors
                     ModLogger.Info($"[ROOM-SOUND] The black loading screen lifted; sound comes back to level {s_SoundLevelAfterBlackScreen:F0} over {s_SoundAfterBlackScreenMs} ms (read before the screen went black: {s_SoundLevelFoundBeforeBlackScreen:F0}).");
                 }
             }
-            catch (System.Exception e)
+            catch (System.Exception exception)
             {
                 // Runs every frame: one failure ends it for the session, with the volume put back.
                 s_SoundHoldFailed = true;
                 s_SoundHeldForBlackScreen = false;
                 try { AkSoundEngine.SetRTPCValue("GLOBALVOLUME", s_SoundLevelAfterBlackScreen); } catch { }
-                ModLogger.Info($"[ROOM-SOUND] the sound fade after the loading screen failed and will not be tried again this session: {e.Message}");
+                ModLogger.Info($"[ROOM-SOUND] the sound fade after the loading screen failed and will not be tried again this session: {exception.Message}");
             }
         }
 
@@ -321,8 +321,8 @@ namespace SeamlessInteriors
 
         private static void PutAnimalSoundsBack()
         {
-            for (int i = 0; i < s_AnimalSoundObjects.Count; i++)
-                if (s_AnimalSoundObjects[i] != null) AkSoundEngine.SetScalingFactor(s_AnimalSoundObjects[i], 1f);
+            for (int index = 0; index < s_AnimalSoundObjects.Count; index++)
+                if (s_AnimalSoundObjects[index] != null) AkSoundEngine.SetScalingFactor(s_AnimalSoundObjects[index], 1f);
             s_AnimalSoundObjects.Clear();
             s_AnimalSoundObjectIds.Clear();
         }
@@ -349,13 +349,13 @@ namespace SeamlessInteriors
             if (!s_AnimalsQuietened || Mathf.Abs(share - s_AnimalShareApplied) > 0.03f)
             {
                 s_AnimalShareApplied = share;
-                for (int i = 0; i < s_AnimalSoundObjects.Count; i++)
-                    if (s_AnimalSoundObjects[i] != null) AkSoundEngine.SetScalingFactor(s_AnimalSoundObjects[i], scaleNow);
+                for (int index = 0; index < s_AnimalSoundObjects.Count; index++)
+                    if (s_AnimalSoundObjects[index] != null) AkSoundEngine.SetScalingFactor(s_AnimalSoundObjects[index], scaleNow);
             }
             else scaleNow = Mathf.Lerp(1f, s_AnimalScaleInside, s_AnimalShareApplied);
-            for (int i = 0; i < animals.Count; i++)
+            for (int index = 0; index < animals.Count; index++)
             {
-                var animal = animals[i];
+                var animal = animals[index];
                 if (animal == null) continue;
                 var emitters = animal.gameObject.GetComponentsInChildren<AkGameObj>(true);
                 for (int e = 0; e < emitters.Length; e++)
@@ -429,9 +429,9 @@ namespace SeamlessInteriors
             int distinct = 0;
 
             var states = UnityEngine.Object.FindObjectsOfType<AkState>(true);
-            for (int i = 0; i < states.Length; i++)
+            for (int index = 0; index < states.Length; index++)
             {
-                var state = states[i];
+                var state = states[index];
                 if (state == null || state.data == null) continue;
                 if (state.data.GroupId != Il2CppAK.STATES.SCENE.GROUP) continue;
 
@@ -594,9 +594,9 @@ namespace SeamlessInteriors
         {
             GameObject player = GameManager.GetPlayerObject();
             if (player == null) return null;
-            Transform t = player.transform.Find("WorldView_SoundEmitter");
-            if (t == null) t = player.transform.Find("WorldView/WorldView_SoundEmitter");
-            return t == null ? null : t.gameObject;
+            Transform transform = player.transform.Find("WorldView_SoundEmitter");
+            if (transform == null) transform = player.transform.Find("WorldView/WorldView_SoundEmitter");
+            return transform == null ? null : transform.gameObject;
         }
 
         // ─── THE ROOM'S OWN SOUNDS ───
@@ -670,18 +670,18 @@ namespace SeamlessInteriors
             float began = Time.realtimeSinceStartup;
             int broughtIn = 0, sentAway = 0;
 
-            for (int i = 0; i < count; i++)
+            for (int index = 0; index < count; index++)
             {
-                var tracker = trackers[i];
+                var tracker = trackers[index];
                 if (tracker == null) continue;
-                GameObject go = tracker.m_GameObject;
-                if (go == null) continue;
+                GameObject gameObject = tracker.m_GameObject;
+                if (gameObject == null) continue;
 
-                int root = go.transform.root.GetInstanceID();
+                int root = gameObject.transform.root.GetInstanceID();
                 if (!s_RoomSoundRoots.Contains(root)) continue;
 
                 bool occupied = root == occupiedRoot;
-                Vector3 place = occupied ? go.transform.position : s_NowhereForRoomSounds;
+                Vector3 place = occupied ? gameObject.transform.position : s_NowhereForRoomSounds;
                 if ((tracker.m_Pos - place).sqrMagnitude < 0.0001f) continue;
 
                 tracker.m_Pos = place;
@@ -693,9 +693,9 @@ namespace SeamlessInteriors
 
             if (broughtIn > 0 || sentAway > 0)
             {
-                float ms = (Time.realtimeSinceStartup - began) * 1000f;
+                float milliseconds = (Time.realtimeSinceStartup - began) * 1000f;
                 string room = wanted != null ? wanted.Config.ResolvedInstanceId : "-";
-                ModLogger.Info($"[ROOM-SOUND] room sounds: occupied room {room}; {broughtIn} sound trackers put at their objects, {sentAway} sent away ({count} trackers looked at, {ms:F1} ms).");
+                ModLogger.Info($"[ROOM-SOUND] room sounds: occupied room {room}; {broughtIn} sound trackers put at their objects, {sentAway} sent away ({count} trackers looked at, {milliseconds:F1} ms).");
             }
         }
 
@@ -772,26 +772,26 @@ namespace SeamlessInteriors
             var known = Resources.FindObjectsOfTypeAll<AkGameObj>();
             int pausedNow = 0;
 
-            for (int i = 0; i < known.Length; i++)
+            for (int index = 0; index < known.Length; index++)
             {
-                var ak = known[i];
-                if (ak == null) continue;
+                var akGameObj = known[index];
+                if (akGameObj == null) continue;
 
-                GameObject go = ak.gameObject;
-                if (!go.activeInHierarchy) continue;
+                GameObject gameObject = akGameObj.gameObject;
+                if (!gameObject.activeInHierarchy) continue;
 
-                var scene = go.scene;
+                var scene = gameObject.scene;
                 if (!scene.IsValid() || scene.name == "DontDestroyOnLoad") continue;
 
-                Transform t = go.transform;
-                Transform root = t.root;
+                Transform transform = gameObject.transform;
+                Transform root = transform.root;
                 if (root == playerRoot || root.name.StartsWith("SCRIPT_") || root.name.StartsWith("CHARACTER_")) continue;
-                if (roomRoot != null && (t.IsChildOf(roomRoot) || room.IsPositionInVolume(t.position, 1f))) continue;
+                if (roomRoot != null && (transform.IsChildOf(roomRoot) || room.IsPositionInVolume(transform.position, 1f))) continue;
 
-                int playing = PlayingOn(go);
-                for (int k = 0; k < playing; k++)
+                int playing = PlayingOn(gameObject);
+                for (int deepIndex = 0; deepIndex < playing; deepIndex++)
                 {
-                    uint id = s_PlayingIdBuffer[k];
+                    uint id = s_PlayingIdBuffer[deepIndex];
                     if (!s_PausedOutdoorSoundSet.Add(id)) continue;
 
                     AkSoundEngine.ExecuteActionOnPlayingID(AkActionOnEventType.AkActionOnEventType_Pause, id, s_RoomsStillLoading ? 0 : s_OutdoorsFadeOutMs, AkCurveInterpolation.AkCurveInterpolation_Linear);
@@ -809,8 +809,8 @@ namespace SeamlessInteriors
         {
             if (s_PausedOutdoorSounds.Count == 0) return;
 
-            for (int i = 0; i < s_PausedOutdoorSounds.Count; i++)
-                ResumeSound(s_PausedOutdoorSounds[i], s_OutdoorSoundPauses);
+            for (int index = 0; index < s_PausedOutdoorSounds.Count; index++)
+                ResumeSound(s_PausedOutdoorSounds[index], s_OutdoorSoundPauses);
 
             ModLogger.Info($"[ROOM-SOUND] The player is outside: the {s_PausedOutdoorSounds.Count} paused outdoor sounds carry on.");
 
@@ -842,7 +842,7 @@ namespace SeamlessInteriors
 
         private static void ResumeSound(uint id, int times)
         {
-            for (int i = 0; i < System.Math.Max(times, 1); i++)
+            for (int index = 0; index < System.Math.Max(times, 1); index++)
                 AkSoundEngine.ExecuteActionOnPlayingID(AkActionOnEventType.AkActionOnEventType_Resume, id, s_OutdoorsFadeInMs, AkCurveInterpolation.AkCurveInterpolation_Linear);
         }
 
@@ -900,9 +900,9 @@ namespace SeamlessInteriors
                     again++;
                 }
 
-                for (int i = 0; i < s_PausedOutdoorSounds.Count; i++)
+                for (int index = 0; index < s_PausedOutdoorSounds.Count; index++)
                 {
-                    AkSoundEngine.ExecuteActionOnPlayingID(AkActionOnEventType.AkActionOnEventType_Pause, s_PausedOutdoorSounds[i], 0, AkCurveInterpolation.AkCurveInterpolation_Linear);
+                    AkSoundEngine.ExecuteActionOnPlayingID(AkActionOnEventType.AkActionOnEventType_Pause, s_PausedOutdoorSounds[index], 0, AkCurveInterpolation.AkCurveInterpolation_Linear);
                     again++;
                 }
                 if (s_PausedOutdoorSounds.Count > 0) s_OutdoorSoundPauses++;
@@ -910,16 +910,16 @@ namespace SeamlessInteriors
                 if (again > 0 && resumedNow)
                     ModLogger.Info($"[ROOM-SOUND] The game resumed its audio; {again} sounds were paused again, and will be paused twice more, 0.25 and 1 second from now.");
             }
-            catch (System.Exception e)
+            catch (System.Exception exception)
             {
                 // Runs every frame, so one failure ends it for the session rather than filling the log.
                 s_GameAudioWatchFailed = true;
-                ModLogger.Info($"[ROOM-SOUND] pausing again failed and will not be tried again this session: {e.Message}");
+                ModLogger.Info($"[ROOM-SOUND] pausing again failed and will not be tried again this session: {exception.Message}");
             }
         }
 
         // How many sounds the engine has playing on the object; the ids are left in the buffer.
-        private static int PlayingOn(GameObject go)
+        private static int PlayingOn(GameObject gameObject)
         {
             if (s_PlayingIdBuffer == null)
                 s_PlayingIdBuffer = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<uint>(32);
@@ -927,10 +927,10 @@ namespace SeamlessInteriors
             // Asking the sound engine about an object registers the object with it and leaves an
             // AkGameObj component behind (measured 2026-10-11: a console scan of 556 room objects left
             // 556 of them). An object without one has never played anything, so do not ask.
-            if (go.GetComponent<AkGameObj>() == null) return 0;
+            if (gameObject.GetComponent<AkGameObj>() == null) return 0;
 
             uint count = 32;
-            AkSoundEngine.GetPlayingIDsFromGameObject(go, ref count, s_PlayingIdBuffer);
+            AkSoundEngine.GetPlayingIDsFromGameObject(gameObject, ref count, s_PlayingIdBuffer);
             return (int)System.Math.Min(count, 32u);
         }
     }

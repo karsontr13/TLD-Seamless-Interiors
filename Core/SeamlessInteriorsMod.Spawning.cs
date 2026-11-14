@@ -216,10 +216,10 @@ namespace SeamlessInteriors
             if (insideGuidComps.Length == 0) return;
 
             var insideKeys = new HashSet<string>();
-            foreach (var g in insideGuidComps)
+            foreach (var objectGuid in insideGuidComps)
             {
-                if (g == null) continue;
-                string key = ModGuid(g);
+                if (objectGuid == null) continue;
+                string key = ModGuid(objectGuid);
                 if (!string.IsNullOrEmpty(key)) insideKeys.Add(key);
             }
             if (insideKeys.Count == 0) return;
@@ -238,18 +238,18 @@ namespace SeamlessInteriors
             }
 
             // Count > 1 means the key exists outside the clone too: drop the clone's copy.
-            foreach (var g in insideGuidComps)
+            foreach (var objectGuid in insideGuidComps)
             {
-                if (g == null || g.gameObject == null) continue;
+                if (objectGuid == null || objectGuid.gameObject == null) continue;
 
-                string key = ModGuid(g);
+                string key = ModGuid(objectGuid);
                 if (string.IsNullOrEmpty(key)) continue;
 
                 int c;
                 if (!counts.TryGetValue(key, out c) || c <= 1) continue;
-                if (g.GetComponent<Il2Cpp.GearItem>() == null) continue;
+                if (objectGuid.GetComponent<Il2Cpp.GearItem>() == null) continue;
 
-                UnityEngine.Object.Destroy(g.gameObject);
+                UnityEngine.Object.Destroy(objectGuid.gameObject);
             }
         }
 
@@ -290,10 +290,10 @@ namespace SeamlessInteriors
 
             try
             {
-                foreach (var rso in allRSO)
+                foreach (var randomSpawnObject in allRSO)
                 {
-                    if (rso == null) continue;
-                    if (RollSingleSpawner(rso, ref candidateTotal, ref quotaTotal, ref preInactiveTotal)) rolled++;
+                    if (randomSpawnObject == null) continue;
+                    if (RollSingleSpawner(randomSpawnObject, ref candidateTotal, ref quotaTotal, ref preInactiveTotal)) rolled++;
                 }
             }
             finally
@@ -347,23 +347,23 @@ namespace SeamlessInteriors
             rolled = 0;
             removed = 0;
 
-            Transform rootT = instance.MasterInterior.transform;
+            Transform rootTransform = instance.MasterInterior.transform;
             foreach (var gear in InteriorScan.Gear(instance.MasterInterior))
             {
                 if (gear == null || gear.gameObject == null) continue;
                 if (gear.m_RolledSpawnChance) continue;
 
                 // Only what will actually be standing in the building rolls in the game.
-                if (!IsHierarchyActiveUpTo(gear.transform, rootT)) continue;
-                if (IsInsideContainer(gear.transform, rootT)) continue;
+                if (!IsHierarchyActiveUpTo(gear.transform, rootTransform)) continue;
+                if (IsInsideContainer(gear.transform, rootTransform)) continue;
 
                 try
                 {
                     gear.RollSpawnChance();
                 }
-                catch (System.Exception ex)
+                catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[LOOT-ROLL] {instance.Config.ResolvedInstanceId}: the spawn chance for '{gear.gameObject.name}' could not be rolled: {ex.Message}");
+                    ModLogger.Warning($"[LOOT-ROLL] {instance.Config.ResolvedInstanceId}: the spawn chance for '{gear.gameObject.name}' could not be rolled: {exception.Message}");
                     continue;
                 }
 
@@ -392,9 +392,9 @@ namespace SeamlessInteriors
             unchecked
             {
                 uint hash = 2166136261u;
-                for (int i = 0; i < text.Length; i++)
+                for (int index = 0; index < text.Length; index++)
                 {
-                    hash ^= text[i];
+                    hash ^= text[index];
                     hash *= 16777619u;
                 }
                 return (int)hash;
@@ -411,22 +411,22 @@ namespace SeamlessInteriors
         {
             if (interiorRoot == null) return 0;
 
-            Transform rootT = interiorRoot.transform;
+            Transform rootTransform = interiorRoot.transform;
             int count = 0;
             foreach (var gear in InteriorScan.Gear(interiorRoot))
             {
                 if (gear == null || gear.gameObject == null) continue;
-                if (IsHierarchyActiveUpTo(gear.transform, rootT)) count++;
+                if (IsHierarchyActiveUpTo(gear.transform, rootTransform)) count++;
             }
             return count;
         }
 
-        private static bool RollSingleSpawner(Il2Cpp.RandomSpawnObject rso,
+        private static bool RollSingleSpawner(Il2Cpp.RandomSpawnObject randomSpawnObject,
                                               ref int candidateTotal, ref int quotaTotal, ref int preInactiveTotal)
         {
             try
             {
-                var list = rso.m_ObjectList;
+                var list = randomSpawnObject.m_ObjectList;
                 if (list == null || list.Length == 0) return false;
 
                 var candidates = new List<GameObject>();
@@ -434,21 +434,21 @@ namespace SeamlessInteriors
 
                 // m_Weights is optional; missing entries default to weight 1.
                 Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<int> rawWeights = null;
-                try { rawWeights = rso.m_Weights; } catch { }
+                try { rawWeights = randomSpawnObject.m_Weights; } catch { }
 
-                for (int i = 0; i < list.Length; i++)
+                for (int index = 0; index < list.Length; index++)
                 {
-                    var go = list[i];
-                    if (go == null) continue;
+                    var gameObject = list[index];
+                    if (gameObject == null) continue;
 
-                    if (!go.activeSelf) preInactiveTotal++;
+                    if (!gameObject.activeSelf) preInactiveTotal++;
 
-                    go.SetActive(false);
-                    candidates.Add(go);
+                    gameObject.SetActive(false);
+                    candidates.Add(gameObject);
 
                     int w = 1;
-                    if (rawWeights != null && i < rawWeights.Length && rawWeights[i] > 0)
-                        w = rawWeights[i];
+                    if (rawWeights != null && index < rawWeights.Length && rawWeights[index] > 0)
+                        w = rawWeights[index];
                     weights.Add(w);
                 }
 
@@ -456,7 +456,7 @@ namespace SeamlessInteriors
                 candidateTotal += candidates.Count;
 
                 int enableCount = 1;
-                try { enableCount = rso.GetNumObjectsToEnableCurrentXPMode(); }
+                try { enableCount = randomSpawnObject.GetNumObjectsToEnableCurrentXPMode(); }
                 catch { }
 
                 enableCount = Mathf.Clamp(enableCount, 0, candidates.Count);
@@ -467,15 +467,15 @@ namespace SeamlessInteriors
                 for (int picked = 0; picked < enableCount; picked++)
                 {
                     int total = 0;
-                    for (int i = 0; i < weights.Count; i++) total += weights[i];
+                    for (int innerIndex = 0; innerIndex < weights.Count; innerIndex++) total += weights[innerIndex];
                     if (total <= 0) break;
 
                     int roll = UnityEngine.Random.Range(0, total);
                     int chosen = weights.Count - 1;
-                    for (int i = 0; i < weights.Count; i++)
+                    for (int innerIndex = 0; innerIndex < weights.Count; innerIndex++)
                     {
-                        roll -= weights[i];
-                        if (roll < 0) { chosen = i; break; }
+                        roll -= weights[innerIndex];
+                        if (roll < 0) { chosen = innerIndex; break; }
                     }
 
                     candidates[chosen].SetActive(true);
@@ -485,9 +485,9 @@ namespace SeamlessInteriors
 
                 return true;
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[LOOT-ROLL] Filtering failed: {ex.Message}");
+                ModLogger.Warning($"[LOOT-ROLL] Filtering failed: {exception.Message}");
                 return false;
             }
         }
@@ -523,13 +523,13 @@ namespace SeamlessInteriors
 
             var containers = SceneScan.ContainersAll();
             int count = 0;
-            foreach (var c in containers)
+            foreach (var container in containers)
             {
-                if (c == null || c.gameObject == null) continue;
-                if (c.gameObject.name.IndexOf("CONTAINER_InaccessibleGear", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    c.gameObject.name.IndexOf("LostAndFound", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                if (container == null || container.gameObject == null) continue;
+                if (container.gameObject.name.IndexOf("CONTAINER_InaccessibleGear", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    container.gameObject.name.IndexOf("LostAndFound", System.StringComparison.OrdinalIgnoreCase) >= 0)
                 {
-                    UnityEngine.Object.Destroy(c.gameObject);
+                    UnityEngine.Object.Destroy(container.gameObject);
                     count++;
                 }
             }
@@ -551,11 +551,11 @@ namespace SeamlessInteriors
 
                 if (string.IsNullOrEmpty(ModGuid(guidComponent)))
                 {
-                    Vector3 localPos = interiorRoot.transform.InverseTransformPoint(gear.transform.position);
+                    Vector3 localPosition = interiorRoot.transform.InverseTransformPoint(gear.transform.position);
                     string cleanName = gear.gameObject.name.Replace("(Clone)", "").Trim();
                     // Built from the building's InstanceId, so the same scene used by
                     // different buildings never clashes.
-                    SetModGuid(guidComponent, $"{baseName}_{cleanName}_{localPos.x:F2}_{localPos.y:F2}_{localPos.z:F2}");
+                    SetModGuid(guidComponent, $"{baseName}_{cleanName}_{localPosition.x:F2}_{localPosition.y:F2}_{localPosition.z:F2}");
                 }
             }
         }
@@ -572,30 +572,30 @@ namespace SeamlessInteriors
 
             // Only outside items near the inside items can be candidates; a coarse box
             // rejects the rest up front.
-            Transform rootT = interiorRoot.transform;
+            Transform rootTransform = interiorRoot.transform;
             Bounds insideBox = new Bounds(allGearInside[0].transform.position, Vector3.zero);
-            for (int i = 1; i < allGearInside.Length; i++)
+            for (int index = 1; index < allGearInside.Length; index++)
             {
-                if (allGearInside[i] == null) continue;
-                insideBox.Encapsulate(allGearInside[i].transform.position);
+                if (allGearInside[index] == null) continue;
+                insideBox.Encapsulate(allGearInside[index].transform.position);
             }
             insideBox.Expand(1f);
 
             // Put the outside candidates into the spatial hash (name cleaned once).
             var grid = new Dictionary<long, List<DedupEntry>>();
-            foreach (var g in DedupCandidates(insideBox, rootT))
+            foreach (var gearItem in DedupCandidates(insideBox, rootTransform))
             {
-                if (g == null || g.gameObject == null) continue;
+                if (gearItem == null || gearItem.gameObject == null) continue;
 
-                Vector3 pos = g.transform.position;
-                if (!insideBox.Contains(pos)) continue;
-                if (g.transform.root == rootT || g.transform.IsChildOf(rootT)) continue;
+                Vector3 position = gearItem.transform.position;
+                if (!insideBox.Contains(position)) continue;
+                if (gearItem.transform.root == rootTransform || gearItem.transform.IsChildOf(rootTransform)) continue;
 
                 DedupEntry entry;
-                entry.name = CleanGearName(g.gameObject.name);
-                entry.pos = pos;
+                entry.name = CleanGearName(gearItem.gameObject.name);
+                entry.pos = position;
 
-                long key = DedupCellKey(pos);
+                long key = DedupCellKey(position);
                 List<DedupEntry> bucket;
                 if (!grid.TryGetValue(key, out bucket))
                 {
@@ -613,23 +613,23 @@ namespace SeamlessInteriors
             {
                 if (insideGear == null || insideGear.gameObject == null) continue;
 
-                Vector3 pos = insideGear.transform.position;
+                Vector3 position = insideGear.transform.position;
                 string insideName = CleanGearName(insideGear.gameObject.name);
 
-                if (HasDuplicateNear(grid, insideName, pos, sqrRadius))
+                if (HasDuplicateNear(grid, insideName, position, sqrRadius))
                     UnityEngine.Object.Destroy(insideGear.gameObject);
             }
         }
 
         // Loose gear around the building. The physics query costs what stands there; the whole-scene
         // search was 36-80 ms per building per load (216 at Camp Office). The exit purge catches a miss.
-        private static IEnumerable<Il2Cpp.GearItem> DedupCandidates(Bounds box, Transform rootT)
+        private static IEnumerable<Il2Cpp.GearItem> DedupCandidates(Bounds box, Transform rootTransform)
         {
             if (!IsFastInteriorToggleEnabled) return SceneScan.GearAll();
 
             var gear = new List<Il2Cpp.GearItem>();
             var placeables = new List<Il2CppTLD.Placement.Placeable>();
-            if (CollectLooseInBox(box.center, box.extents, rootT, gear, placeables, new HashSet<System.IntPtr>()) < 0)
+            if (CollectLooseInBox(box.center, box.extents, rootTransform, gear, placeables, new HashSet<System.IntPtr>()) < 0)
                 return SceneScan.GearAll();
             return gear;
         }
@@ -661,11 +661,11 @@ namespace SeamlessInteriors
 
         // Checks the 3x3x3 cell neighbourhood, since a match can sit just across a cell border.
         private static bool HasDuplicateNear(Dictionary<long, List<DedupEntry>> grid,
-                                             string name, Vector3 pos, float sqrRadius)
+                                             string name, Vector3 position, float sqrRadius)
         {
-            int bx = Mathf.FloorToInt(pos.x / DEDUP_RADIUS);
-            int by = Mathf.FloorToInt(pos.y / DEDUP_RADIUS);
-            int bz = Mathf.FloorToInt(pos.z / DEDUP_RADIUS);
+            int bx = Mathf.FloorToInt(position.x / DEDUP_RADIUS);
+            int by = Mathf.FloorToInt(position.y / DEDUP_RADIUS);
+            int bz = Mathf.FloorToInt(position.z / DEDUP_RADIUS);
 
             for (int dx = -1; dx <= 1; dx++)
                 for (int dy = -1; dy <= 1; dy++)
@@ -674,10 +674,10 @@ namespace SeamlessInteriors
                         List<DedupEntry> bucket;
                         if (!grid.TryGetValue(PackCell(bx + dx, by + dy, bz + dz), out bucket)) continue;
 
-                        for (int i = 0; i < bucket.Count; i++)
+                        for (int deepestIndex = 0; deepestIndex < bucket.Count; deepestIndex++)
                         {
-                            if (!string.Equals(bucket[i].name, name, System.StringComparison.Ordinal)) continue;
-                            if ((bucket[i].pos - pos).sqrMagnitude < sqrRadius) return true;
+                            if (!string.Equals(bucket[deepestIndex].name, name, System.StringComparison.Ordinal)) continue;
+                            if ((bucket[deepestIndex].pos - position).sqrMagnitude < sqrRadius) return true;
                         }
                     }
 
@@ -689,7 +689,7 @@ namespace SeamlessInteriors
         {
             if (interiorRoot == null) return;
             var placeables = InteriorScan.Placeables(interiorRoot);
-            foreach (var p in placeables) { if (p != null) p.m_Invalidated = true; }
+            foreach (var placeable in placeables) { if (placeable != null) placeable.m_Invalidated = true; }
         }
 
         private static void CollectInteriorPlaceableGuids(GameObject interiorRoot)
@@ -697,10 +697,10 @@ namespace SeamlessInteriors
             PlaceableFindOrCreatePatch.s_InteriorPlaceableGuids.Clear(); // safe to be global: only one building is cloned at a time
             if (interiorRoot == null) return;
             var placeables = InteriorScan.Placeables(interiorRoot);
-            foreach (var p in placeables)
+            foreach (var placeable in placeables)
             {
-                if (p != null && !string.IsNullOrEmpty(p.m_Guid))
-                    PlaceableFindOrCreatePatch.s_InteriorPlaceableGuids.Add(p.m_Guid);
+                if (placeable != null && !string.IsNullOrEmpty(placeable.m_Guid))
+                    PlaceableFindOrCreatePatch.s_InteriorPlaceableGuids.Add(placeable.m_Guid);
             }
         }
 
@@ -713,21 +713,21 @@ namespace SeamlessInteriors
             if (string.IsNullOrEmpty(suffix)) suffix = " (PLACED)";
 
             var allPlaceables = SceneScan.PlaceablesAll();
-            foreach (var p in allPlaceables)
+            foreach (var placeable in allPlaceables)
             {
-                if (p == null || p.gameObject == null) continue;
+                if (placeable == null || placeable.gameObject == null) continue;
 
                 // Cheapest filter first: reading the scene name is a string access, but
                 // still cheaper than a name search plus a parent-chain walk.
-                string sceneName = p.gameObject.scene.name;
+                string sceneName = placeable.gameObject.scene.name;
                 bool isOrphan = (sceneName == "DontDestroyOnLoad" || string.IsNullOrEmpty(sceneName));
                 if (!isOrphan) continue;
 
-                if (!p.gameObject.name.Contains(suffix)) continue;
-                if (IsUnderAnyMasterInterior(p.transform)) continue;
+                if (!placeable.gameObject.name.Contains(suffix)) continue;
+                if (IsUnderAnyMasterInterior(placeable.transform)) continue;
 
                 // NEVER delete items on the player, in their hands or in their inventory.
-                if (IsPlayerOrInventory(p.transform)) continue;
+                if (IsPlayerOrInventory(placeable.transform)) continue;
 
                 // NEVER delete anything sitting under the game's own placement root.
                 //
@@ -736,25 +736,25 @@ namespace SeamlessInteriors
                 // "DesignPlaceables" it hangs under is its PARENT. So the guard above
                 // misses every one of them, and this cleanup would happily destroy the
                 // furniture the player set down outside the building.
-                if (IsUnderPlacementRoot(p.transform))
+                if (IsUnderPlacementRoot(placeable.transform))
                 {
-                    ModLogger.Info($"[ORPHAN-CLEANUP] '{p.gameObject.name}' preserved - it is under the game's own placement root.");
+                    ModLogger.Info($"[ORPHAN-CLEANUP] '{placeable.gameObject.name}' preserved - it is under the game's own placement root.");
                     continue;
                 }
 
-                ModLogger.Warning($"[ORPHAN-CLEANUP] '{p.gameObject.name}' destroyed (scene='{sceneName}', parent='{(p.transform.parent != null ? p.transform.parent.name : "ROOT")}').");
+                ModLogger.Warning($"[ORPHAN-CLEANUP] '{placeable.gameObject.name}' destroyed (scene='{sceneName}', parent='{(placeable.transform.parent != null ? placeable.transform.parent.name : "ROOT")}').");
 
-                UnityEngine.Object.Destroy(p.gameObject);
+                UnityEngine.Object.Destroy(placeable.gameObject);
             }
         }
 
-        private static bool IsUnderAnyMasterInterior(Transform t)
+        private static bool IsUnderAnyMasterInterior(Transform transform)
         {
-            if (t == null) return false;
-            foreach (var inst in ActiveInteriors.Values)
+            if (transform == null) return false;
+            foreach (var instance in ActiveInteriors.Values)
             {
-                if (inst.MasterInterior == null) continue;
-                if (t.IsChildOf(inst.MasterInterior.transform)) return true;
+                if (instance.MasterInterior == null) continue;
+                if (transform.IsChildOf(instance.MasterInterior.transform)) return true;
             }
             return false;
         }
@@ -815,50 +815,50 @@ namespace SeamlessInteriors
         internal static readonly Dictionary<int, Collider> s_CollidersWeDisabled = new Dictionary<int, Collider>();
 
         // True when this mod is the reason the collider is off.
-        private static bool WeDisabled(Collider c)
+        private static bool WeDisabled(Collider collider)
         {
-            return c != null && s_CollidersWeDisabled.ContainsKey(c.GetInstanceID());
+            return collider != null && s_CollidersWeDisabled.ContainsKey(collider.GetInstanceID());
         }
 
-        private static void ForgetDisabledCollider(Collider c)
+        private static void ForgetDisabledCollider(Collider collider)
         {
-            if (c != null) s_CollidersWeDisabled.Remove(c.GetInstanceID());
+            if (collider != null) s_CollidersWeDisabled.Remove(collider.GetInstanceID());
         }
 
         // Sets the visibility and collision of an object (and all its children).
         // NOTE: Renderer, not MeshRenderer - SkinnedMeshRenderer, ParticleSystemRenderer
         // and LineRenderer have to be switched off too, otherwise part of the item stays
         // visible from outside.
-        internal static void SetObjectVisualState(GameObject go, bool visible)
+        internal static void SetObjectVisualState(GameObject gameObject, bool visible)
         {
-            if (go == null) return;
+            if (gameObject == null) return;
 
             // Its collider goes off below: an item with live physics would fall through the floor.
-            if (!visible) FreezeGearPhysics(go.GetComponent<Il2Cpp.GearItem>());
+            if (!visible) FreezeGearPhysics(gameObject.GetComponent<Il2Cpp.GearItem>());
 
-            foreach (var r in InteriorScan.Renderers(go)) if (r != null) r.enabled = visible;
+            foreach (var renderer in InteriorScan.Renderers(gameObject)) if (renderer != null) renderer.enabled = visible;
 
-            foreach (var c in InteriorScan.Colliders(go))
+            foreach (var collider in InteriorScan.Colliders(gameObject))
             {
-                if (c == null) continue;
+                if (collider == null) continue;
 
                 if (!visible)
                 {
                     // Remember it only if WE are the ones turning it off; a collider that
                     // was already off is not ours to give back later.
-                    if (c.enabled)
+                    if (collider.enabled)
                     {
-                        s_CollidersWeDisabled[c.GetInstanceID()] = c;
-                        c.enabled = false;
+                        s_CollidersWeDisabled[collider.GetInstanceID()] = collider;
+                        collider.enabled = false;
                     }
                     continue;
                 }
 
-                if (c.enabled) continue;
-                if (!WeDisabled(c)) continue;
+                if (collider.enabled) continue;
+                if (!WeDisabled(collider)) continue;
 
-                c.enabled = true;
-                s_CollidersWeDisabled.Remove(c.GetInstanceID());
+                collider.enabled = true;
+                s_CollidersWeDisabled.Remove(collider.GetInstanceID());
             }
         }
 
@@ -867,7 +867,7 @@ namespace SeamlessInteriors
             if (instance == null || instance.MasterInterior == null) return 0;
             if (instance.InteriorTrigger == null) return 0; // no volume test possible: leave it alone
 
-            Transform interiorT = instance.MasterInterior.transform;
+            Transform interiorTransform = instance.MasterInterior.transform;
 
             // The coarse world AABB is computed once and applied to every candidate:
             // nearly all of the thousands of items in the scene are rejected with a single
@@ -895,11 +895,11 @@ namespace SeamlessInteriors
                 candidates.Add(gear.transform);
             }
 
-            foreach (var p in SceneScan.PlaceablesAll())
+            foreach (var placeable in SceneScan.PlaceablesAll())
             {
-                if (p == null || p.gameObject == null) continue;
-                if (!IsAdoptableStray(instance, hasFilter, filter, p.transform)) continue;
-                candidates.Add(p.transform);
+                if (placeable == null || placeable.gameObject == null) continue;
+                if (!IsAdoptableStray(instance, hasFilter, filter, placeable.transform)) continue;
+                candidates.Add(placeable.transform);
             }
 
             // What mods built in here (an Architect wall): no shrunk volume, it is often built right against the walls.
@@ -918,32 +918,32 @@ namespace SeamlessInteriors
 
             try
             {
-                foreach (var t in candidates)
+                foreach (var transform in candidates)
                 {
-                    if (t == null || t.gameObject == null) continue;
+                    if (transform == null || transform.gameObject == null) continue;
 
                     // An object left where a parked room used to stand is judged, and then placed,
                     // where the room is now. See TryCarryStrayToParkedRoom.
-                    Vector3 at = t.position;
-                    bool carried = hasFilter && !filter.Contains(at) && TryCarryStrayToParkedRoom(instance, t, filter, ref at);
+                    Vector3 at = transform.position;
+                    bool carried = hasFilter && !filter.Contains(at) && TryCarryStrayToParkedRoom(instance, transform, filter, ref at);
                     bool standsInParkedRoom = !carried && instance.IsPositionInParkedRoom(at, 0f);
                     if (!standsInParkedRoom && !instance.IsPositionInsideRaycastOnly(at, SeamlessInteriorInstance.ITEM_RAY_ORIGIN_LIFT)) continue;
-                    if (carried && !CarryStrayIntoParkedRoom(instance, t, at)) continue;   // a leaked copy: the purge's
+                    if (carried && !CarryStrayIntoParkedRoom(instance, transform, at)) continue;   // a leaked copy: the purge's
 
                     // Named at normal level for the first few. Adoption is what physically
                     // moves an object out of the world and into the building, so when
                     // something the player left by the door goes missing, this line is
                     // where it went.
                     if (adopted < 10)
-                        ModLogger.Info($"[ADOPT] {instance.Config.ResolvedInstanceId}: '{t.gameObject.name}' was attached to the clone scene.");
+                        ModLogger.Info($"[ADOPT] {instance.Config.ResolvedInstanceId}: '{transform.gameObject.name}' was attached to the clone scene.");
 
-                    t.SetParent(interiorT, true);
-                    FreezeGearPhysics(t.GetComponent<Il2Cpp.GearItem>());
+                    transform.SetParent(interiorTransform, true);
+                    FreezeGearPhysics(transform.GetComponent<Il2Cpp.GearItem>());
                     adopted++;
 
                     // A placeable from outside the template is the player's own: save it in full.
                     // Otherwise only its position was kept and the clone prune erased it from the game's save too.
-                    MarkAdoptedPlaceableAsSpawned(instance, t);
+                    MarkAdoptedPlaceableAsSpawned(instance, transform);
                 }
             }
             finally
@@ -954,27 +954,27 @@ namespace SeamlessInteriors
             return adopted;
         }
 
-        private static void MarkAdoptedPlaceableAsSpawned(SeamlessInteriorInstance instance, Transform t)
+        private static void MarkAdoptedPlaceableAsSpawned(SeamlessInteriorInstance instance, Transform transform)
         {
-            var p = t.GetComponent<Il2CppTLD.Placement.Placeable>();
-            if (p == null || string.IsNullOrEmpty(p.m_Guid)) return;
-            if (!instance.SpawnedPlaceableGuids.Add(p.m_Guid)) return;
-            if (p.gameObject.activeSelf) instance.SpawnedShouldBeActive.Add(p.m_Guid);
-            ModLogger.Info($"[ADOPT] {instance.Config.ResolvedInstanceId}: '{p.gameObject.name}' will be saved as the player's own object.");
+            var placeable = transform.GetComponent<Il2CppTLD.Placement.Placeable>();
+            if (placeable == null || string.IsNullOrEmpty(placeable.m_Guid)) return;
+            if (!instance.SpawnedPlaceableGuids.Add(placeable.m_Guid)) return;
+            if (placeable.gameObject.activeSelf) instance.SpawnedShouldBeActive.Add(placeable.m_Guid);
+            ModLogger.Info($"[ADOPT] {instance.Config.ResolvedInstanceId}: '{placeable.gameObject.name}' will be saved as the player's own object.");
         }
 
         private const float OPEN_ROOM_KEEP_MARGIN = 0.5f;
 
-        private static bool BelongsToAnotherInstance(SeamlessInteriorInstance instance, Transform t)
+        private static bool BelongsToAnotherInstance(SeamlessInteriorInstance instance, Transform transform)
         {
-            if (t == null) return false;
+            if (transform == null) return false;
 
             foreach (var other in ActiveInteriors.Values)
             {
                 if (other == instance || other.MasterInterior == null) continue;
-                if (t.IsChildOf(other.MasterInterior.transform)) return true;
+                if (transform.IsChildOf(other.MasterInterior.transform)) return true;
                 // The whole open room, walls included: shrunk, the basement's hide pass took the house's moved furniture by the walls.
-                if (other.MasterInterior.activeSelf && other.IsPositionInVolume(t.position, OPEN_ROOM_KEEP_MARGIN)) return true;
+                if (other.MasterInterior.activeSelf && other.IsPositionInVolume(transform.position, OPEN_ROOM_KEEP_MARGIN)) return true;
             }
             return false;
         }
@@ -986,45 +986,45 @@ namespace SeamlessInteriors
         // same, but the cheapest and most discriminating tests come first. For the vast
         // majority of the thousands of items in the scene no parent chain is walked and
         // no string is read.
-        private static bool IsAdoptableStray(SeamlessInteriorInstance instance, bool hasFilter, Bounds filter, Transform t)
+        private static bool IsAdoptableStray(SeamlessInteriorInstance instance, bool hasFilter, Bounds filter, Transform transform)
         {
-            if (t == null) return false;
+            if (transform == null) return false;
 
-            Vector3 pos = t.position;
+            Vector3 position = transform.position;
 
             // 1) Coarse AABB - a single float comparison.
             //    ...and for a parked room, the same comparison where the room USED to stand. See
             //    TryCarryStrayToParkedRoom: the rest of the tests then judge the carried position.
-            if (hasFilter && !filter.Contains(pos) && !TryCarryStrayToParkedRoom(instance, t, filter, ref pos)) return false;
+            if (hasFilter && !filter.Contains(position) && !TryCarryStrayToParkedRoom(instance, transform, filter, ref position)) return false;
 
             // 2) Geometric volume test - does not rely on raycasts, so items on tables and
             //    shelves or near the ceiling are caught too. The volume is shrunk slightly
             //    so outdoor items in a doorway or against a wall are not swept in.
             //    A parked room hangs alone above its building, so its whole box counts.
-            if (!instance.IsPositionInParkedRoom(pos, 0f) && !instance.IsPositionInVolume(pos, -0.7f)) return false;
+            if (!instance.IsPositionInParkedRoom(position, 0f) && !instance.IsPositionInVolume(position, -0.7f)) return false;
 
             // 3) Already under this clone?
-            if (t.IsChildOf(instance.MasterInterior.transform)) return false;
+            if (transform.IsChildOf(instance.MasterInterior.transform)) return false;
 
             // 4) Fixed to a building's outside walls: it stays with the shell.
-            if (IsOnExteriorShell(t)) return false;
+            if (IsOnExteriorShell(transform)) return false;
 
             // 5) NEVER touch objects on the player, in their hands or in their inventory.
-            if (IsPlayerOrInventory(t)) return false;
+            if (IsPlayerOrInventory(transform)) return false;
 
             // 6) If it is part of another clone scene, or inside the volume of another
             //    clone that is currently OPEN (a basement and the floor above can overlap),
             //    leave it to that instance.
-            return !BelongsToAnotherInstance(instance, t);
+            return !BelongsToAnotherInstance(instance, transform);
         }
 
         // Part of an exterior shell (the hangar's door signs): outdoor scenery, never building content.
-        private static bool IsOnExteriorShell(Transform t)
+        private static bool IsOnExteriorShell(Transform transform)
         {
-            foreach (var inst in ActiveInteriors.Values)
+            foreach (var instance in ActiveInteriors.Values)
             {
-                GameObject shell = inst.ExteriorShell;
-                if (shell != null && t.IsChildOf(shell.transform)) return true;
+                GameObject shell = instance.ExteriorShell;
+                if (shell != null && transform.IsChildOf(shell.transform)) return true;
             }
             return false;
         }
@@ -1085,12 +1085,12 @@ namespace SeamlessInteriors
             if (!TryGetWorldFilterBounds(instance, out box, 1.6f)) return false;
 
             long perf = PerfProbe.Begin();
-            Transform masterT = instance.MasterInterior.transform;
+            Transform masterTransform = instance.MasterInterior.transform;
             var gear = new List<Il2Cpp.GearItem>();
             var placeables = new List<Il2CppTLD.Placement.Placeable>();
             var seen = new HashSet<System.IntPtr>();
 
-            int count = CollectLooseInBox(box.center, box.extents, masterT, gear, placeables, seen);
+            int count = CollectLooseInBox(box.center, box.extents, masterTransform, gear, placeables, seen);
             if (count < 0) return false;
 
             // A PARKED ROOM ALSO HAS ITS OLD SPOT, at the building, where a pre-mod save's
@@ -1100,10 +1100,10 @@ namespace SeamlessInteriors
             {
                 // ParkedInteriorPoint maps the old spot to the room; walk it back a few steps.
                 Vector3 old = box.center - instance.Config.ParkOffset;
-                for (int i = 0; i < 4; i++) old -= ParkedInteriorPoint(instance, old) - box.center;
+                for (int index = 0; index < 4; index++) old -= ParkedInteriorPoint(instance, old) - box.center;
 
                 // A cube around the box's diagonal covers it at any turn of the room.
-                int oldCount = CollectLooseInBox(old, Vector3.one * box.extents.magnitude, masterT, gear, placeables, seen);
+                int oldCount = CollectLooseInBox(old, Vector3.one * box.extents.magnitude, masterTransform, gear, placeables, seen);
                 if (oldCount < 0) return false;
                 count += oldCount;
             }
@@ -1116,7 +1116,7 @@ namespace SeamlessInteriors
         }
 
         // Loose gear and placeables with a collider in the box. -1 when the buffer overflowed.
-        private static int CollectLooseInBox(Vector3 center, Vector3 extents, Transform masterT,
+        private static int CollectLooseInBox(Vector3 center, Vector3 extents, Transform masterTransform,
             List<Il2Cpp.GearItem> gear, List<Il2CppTLD.Placement.Placeable> placeables, HashSet<System.IntPtr> seen)
         {
             if (s_QuickExitHits == null)
@@ -1129,17 +1129,17 @@ namespace SeamlessInteriors
                                                    Quaternion.identity, ~0, QueryTriggerInteraction.Collide);
             if (count >= QUICK_EXIT_BUFFER) return -1;
 
-            for (int i = 0; i < count; i++)
+            for (int index = 0; index < count; index++)
             {
-                Collider c = s_QuickExitHits[i];
-                if (c == null) continue;
-                if (c.transform.IsChildOf(masterT)) continue;   // the building's own
+                Collider collider = s_QuickExitHits[index];
+                if (collider == null) continue;
+                if (collider.transform.IsChildOf(masterTransform)) continue;   // the building's own
 
-                var g = c.GetComponentInParent<Il2Cpp.GearItem>();
-                if (g != null && seen.Add(g.Pointer)) gear.Add(g);
+                var gearItem = collider.GetComponentInParent<Il2Cpp.GearItem>();
+                if (gearItem != null && seen.Add(gearItem.Pointer)) gear.Add(gearItem);
 
-                var p = c.GetComponentInParent<Il2CppTLD.Placement.Placeable>();
-                if (p != null && seen.Add(p.Pointer)) placeables.Add(p);
+                var placeable = collider.GetComponentInParent<Il2CppTLD.Placement.Placeable>();
+                if (placeable != null && seen.Add(placeable.Pointer)) placeables.Add(placeable);
             }
             return count;
         }
@@ -1167,7 +1167,7 @@ namespace SeamlessInteriors
                 PerfProbe.End(PerfProbe.Section.ExitPurge, perfPurge);
             }
 
-            Transform masterT = instance.MasterInterior.transform;
+            Transform masterTransform = instance.MasterInterior.transform;
 
             // ─────────────────────────────────────────────────────────────
             // THE BUILDING'S OWN CONTENTS ARE HIDDEN BY DEACTIVATING THE BUILDING
@@ -1222,12 +1222,12 @@ namespace SeamlessInteriors
                 }
 
                 var childPlaceables = InteriorScan.Placeables(instance.MasterInterior);
-                foreach (var p in childPlaceables)
+                foreach (var placeable in childPlaceables)
                 {
-                    if (p == null || p.gameObject == null) continue;
-                    if (PlayerRefs.IsPlayerRoot(p.transform.root)) continue;
+                    if (placeable == null || placeable.gameObject == null) continue;
+                    if (PlayerRefs.IsPlayerRoot(placeable.transform.root)) continue;
 
-                    SetObjectVisualState(p.gameObject, visible);
+                    SetObjectVisualState(placeable.gameObject, visible);
                 }
             }
 
@@ -1250,12 +1250,12 @@ namespace SeamlessInteriors
             // ─────────────────────────────────────────────────────────────
             if (visible && instance.OutsidersRecorded)
             {
-                for (int i = 0; i < instance.HiddenOutsiders.Count; i++)
+                for (int index = 0; index < instance.HiddenOutsiders.Count; index++)
                 {
-                    GameObject go = instance.HiddenOutsiders[i];
-                    if (go == null) continue;   // destroyed since; nothing to give back
+                    GameObject gameObject = instance.HiddenOutsiders[index];
+                    if (gameObject == null) continue;   // destroyed since; nothing to give back
 
-                    SetObjectVisualState(go, true);
+                    SetObjectVisualState(gameObject, true);
                 }
                 instance.HiddenOutsiders.Clear();
                 return;
@@ -1278,7 +1278,7 @@ namespace SeamlessInteriors
                 {
                     if (gear == null || gear.gameObject == null) continue;
                     if (!filterBounds.Contains(gear.transform.position)) continue; // AABB pre-filter
-                    if (gear.transform.IsChildOf(masterT)) continue; // already handled above
+                    if (gear.transform.IsChildOf(masterTransform)) continue; // already handled above
                     if (IsOnExteriorShell(gear.transform)) continue; // shown and hidden with its shell
                     if (IsPlayerOrInventory(gear.transform)) continue;
                     if (BelongsToAnotherInstance(instance, gear.transform)) continue;
@@ -1290,19 +1290,19 @@ namespace SeamlessInteriors
                     }
                 }
 
-                foreach (var p in SceneScan.PlaceablesAll())
+                foreach (var placeable in SceneScan.PlaceablesAll())
                 {
-                    if (p == null || p.gameObject == null) continue;
-                    if (!filterBounds.Contains(p.transform.position)) continue;
-                    if (p.transform.IsChildOf(masterT)) continue;
-                    if (IsOnExteriorShell(p.transform)) continue;
-                    if (IsPlayerOrInventory(p.transform)) continue;
-                    if (BelongsToAnotherInstance(instance, p.transform)) continue;
+                    if (placeable == null || placeable.gameObject == null) continue;
+                    if (!filterBounds.Contains(placeable.transform.position)) continue;
+                    if (placeable.transform.IsChildOf(masterTransform)) continue;
+                    if (IsOnExteriorShell(placeable.transform)) continue;
+                    if (IsPlayerOrInventory(placeable.transform)) continue;
+                    if (BelongsToAnotherInstance(instance, placeable.transform)) continue;
 
-                    if (IsPositionInsideFull(instance, p.transform.position))
+                    if (IsPositionInsideFull(instance, placeable.transform.position))
                     {
-                        SetObjectVisualState(p.gameObject, visible);
-                        if (!visible) instance.HiddenOutsiders.Add(p.gameObject);
+                        SetObjectVisualState(placeable.gameObject, visible);
+                        if (!visible) instance.HiddenOutsiders.Add(placeable.gameObject);
                     }
                 }
             }
@@ -1329,13 +1329,13 @@ namespace SeamlessInteriors
         // in one when the clone closes would keep the wind muffled (the concentrator's conveyor).
         private static void LeaveAudioZones(SeamlessInteriorInstance instance)
         {
-            var gam = GameAudioManager.Instance;
-            if (gam == null || !instance.MasterInterior.activeSelf) return;
+            var audioManager = GameAudioManager.Instance;
+            if (audioManager == null || !instance.MasterInterior.activeSelf) return;
             foreach (var zone in instance.MasterInterior.GetComponentsInChildren<AudioStateZoneTrigger>(false))
             {
                 if (zone == null || !zone.m_Occluded) continue;
                 zone.m_Occluded = false;
-                gam.ExitOcclusionTrigger(zone.m_OcclusionLevel);
+                audioManager.ExitOcclusionTrigger(zone.m_OcclusionLevel);
             }
         }
     }

@@ -98,10 +98,10 @@ namespace SeamlessInteriors
             if (s_LocalGear != null) return s_LocalGear;
             if (s_BatchDepth > 0 && s_Gear != null) return s_Gear;
             long perf = Probe.Begin();
-            var r = UnityEngine.Object.FindObjectsOfType<Il2Cpp.GearItem>(true);
-            Probe.Scanned(Probe.Scan.SceneGear, r.Length, perf);
-            if (s_BatchDepth > 0) s_Gear = r;
-            return r;
+            var gearItems = UnityEngine.Object.FindObjectsOfType<Il2Cpp.GearItem>(true);
+            Probe.Scanned(Probe.Scan.SceneGear, gearItems.Length, perf);
+            if (s_BatchDepth > 0) s_Gear = gearItems;
+            return gearItems;
         }
 
         public static Il2CppTLD.Placement.Placeable[] PlaceablesAll()
@@ -109,30 +109,30 @@ namespace SeamlessInteriors
             if (s_LocalPlaceables != null) return s_LocalPlaceables;
             if (s_BatchDepth > 0 && s_Placeables != null) return s_Placeables;
             long perf = Probe.Begin();
-            var r = UnityEngine.Object.FindObjectsOfType<Il2CppTLD.Placement.Placeable>(true);
-            Probe.Scanned(Probe.Scan.ScenePlaceables, r.Length, perf);
-            if (s_BatchDepth > 0) s_Placeables = r;
-            return r;
+            var placeables = UnityEngine.Object.FindObjectsOfType<Il2CppTLD.Placement.Placeable>(true);
+            Probe.Scanned(Probe.Scan.ScenePlaceables, placeables.Length, perf);
+            if (s_BatchDepth > 0) s_Placeables = placeables;
+            return placeables;
         }
 
         public static Il2Cpp.ObjectGuid[] GuidsAll()
         {
             if (s_BatchDepth > 0 && s_Guids != null) return s_Guids;
             long perf = Probe.Begin();
-            var r = UnityEngine.Object.FindObjectsOfType<Il2Cpp.ObjectGuid>(true);
-            Probe.Scanned(Probe.Scan.SceneGuids, r.Length, perf);
-            if (s_BatchDepth > 0) s_Guids = r;
-            return r;
+            var objectGuids = UnityEngine.Object.FindObjectsOfType<Il2Cpp.ObjectGuid>(true);
+            Probe.Scanned(Probe.Scan.SceneGuids, objectGuids.Length, perf);
+            if (s_BatchDepth > 0) s_Guids = objectGuids;
+            return objectGuids;
         }
 
         public static Il2Cpp.Container[] ContainersAll()
         {
             if (s_BatchDepth > 0 && s_Containers != null) return s_Containers;
             long perf = Probe.Begin();
-            var r = UnityEngine.Object.FindObjectsOfType<Il2Cpp.Container>(true);
-            Probe.Scanned(Probe.Scan.SceneContainers, r.Length, perf);
-            if (s_BatchDepth > 0) s_Containers = r;
-            return r;
+            var containers = UnityEngine.Object.FindObjectsOfType<Il2Cpp.Container>(true);
+            Probe.Scanned(Probe.Scan.SceneContainers, containers.Length, perf);
+            if (s_BatchDepth > 0) s_Containers = containers;
+            return containers;
         }
 
         /// <summary>Active Renderers (also shared during the load window).</summary>
@@ -142,10 +142,10 @@ namespace SeamlessInteriors
             if (shared && s_Renderers != null) return s_Renderers;
 
             long perf = Probe.Begin();
-            var r = UnityEngine.Object.FindObjectsOfType<Renderer>();
-            Probe.Scanned(Probe.Scan.SceneRenderers, r.Length, perf);
-            if (shared) s_Renderers = r;
-            return r;
+            var renderers = UnityEngine.Object.FindObjectsOfType<Renderer>();
+            Probe.Scanned(Probe.Scan.SceneRenderers, renderers.Length, perf);
+            if (shared) s_Renderers = renderers;
+            return renderers;
         }
     }
 
@@ -174,9 +174,9 @@ namespace SeamlessInteriors
             if (master == null) return s_NoGear;
 
             long perf = Probe.Begin();
-            var r = master.GetComponentsInChildren<Il2Cpp.GearItem>(true);
-            Probe.Scanned(Probe.Scan.CloneGear, r.Length, perf);
-            return r;
+            var gearItems = master.GetComponentsInChildren<Il2Cpp.GearItem>(true);
+            Probe.Scanned(Probe.Scan.CloneGear, gearItems.Length, perf);
+            return gearItems;
         }
 
         public static Il2CppTLD.Placement.Placeable[] Placeables(GameObject master)
@@ -184,9 +184,9 @@ namespace SeamlessInteriors
             if (master == null) return s_NoPlaceables;
 
             long perf = Probe.Begin();
-            var r = master.GetComponentsInChildren<Il2CppTLD.Placement.Placeable>(true);
-            Probe.Scanned(Probe.Scan.ClonePlaceables, r.Length, perf);
-            return r;
+            var placeables = master.GetComponentsInChildren<Il2CppTLD.Placement.Placeable>(true);
+            Probe.Scanned(Probe.Scan.ClonePlaceables, placeables.Length, perf);
+            return placeables;
         }
 
         /// <summary>Renderers under one object - a whole clone, or a single item.</summary>
@@ -195,20 +195,20 @@ namespace SeamlessInteriors
             if (root == null) return s_NoRenderers;
 
             long perf = Probe.Begin();
-            var r = root.GetComponentsInChildren<Renderer>(true);
-            Probe.Scanned(Probe.Scan.CloneRenderers, r.Length, perf);
-            return r;
+            var renderers = root.GetComponentsInChildren<Renderer>(true);
+            Probe.Scanned(Probe.Scan.CloneRenderers, renderers.Length, perf);
+            return renderers;
         }
 
         /// <summary>Colliders under one object. Called per ITEM, so the call count matters as much as the time.</summary>
-        public static Collider[] Colliders(GameObject go)
+        public static Collider[] Colliders(GameObject gameObject)
         {
-            if (go == null) return s_NoColliders;
+            if (gameObject == null) return s_NoColliders;
 
             long perf = Probe.Begin();
-            var r = go.GetComponentsInChildren<Collider>(true);
-            Probe.Scanned(Probe.Scan.CloneColliders, r.Length, perf);
-            return r;
+            var colliders = gameObject.GetComponentsInChildren<Collider>(true);
+            Probe.Scanned(Probe.Scan.CloneColliders, colliders.Length, perf);
+            return colliders;
         }
 
         /// <summary>Anything else a building is asked for: fires, cooking pots, junk tags, lighting managers.</summary>
@@ -244,19 +244,19 @@ namespace SeamlessInteriors
             var map = new Dictionary<string, List<GameObject>>(4096);
             var all = UnityEngine.Object.FindObjectsOfType<GameObject>();
 
-            for (int i = 0; i < all.Length; i++)
+            for (int index = 0; index < all.Length; index++)
             {
-                GameObject go = all[i];
-                if (go == null) continue;
+                GameObject gameObject = all[index];
+                if (gameObject == null) continue;
 
-                string n = go.name;
+                string n = gameObject.name;
                 List<GameObject> list;
                 if (!map.TryGetValue(n, out list))
                 {
                     list = new List<GameObject>(1);
                     map[n] = list;
                 }
-                list.Add(go);
+                list.Add(gameObject);
             }
 
             s_ByName = map;
@@ -273,20 +273,20 @@ namespace SeamlessInteriors
             List<GameObject> exact;
             if (map.TryGetValue(prefix, out exact))
             {
-                for (int i = 0; i < exact.Count; i++)
-                    if (exact[i] != null) results.Add(exact[i]);
+                for (int index = 0; index < exact.Count; index++)
+                    if (exact[index] != null) results.Add(exact[index]);
             }
 
             // Then a prefix sweep for suffixes like "(Clone)" - over the UNIQUE names
             // only, not over every object.
-            foreach (var kvp in map)
+            foreach (var pair in map)
             {
-                if (kvp.Key.Length <= prefix.Length) continue;   // exact match handled above
-                if (!kvp.Key.StartsWith(prefix)) continue;
+                if (pair.Key.Length <= prefix.Length) continue;   // exact match handled above
+                if (!pair.Key.StartsWith(prefix)) continue;
 
-                var list = kvp.Value;
-                for (int i = 0; i < list.Count; i++)
-                    if (list[i] != null) results.Add(list[i]);
+                var list = pair.Value;
+                for (int innerIndex = 0; innerIndex < list.Count; innerIndex++)
+                    if (list[innerIndex] != null) results.Add(list[innerIndex]);
             }
         }
 
@@ -295,14 +295,14 @@ namespace SeamlessInteriors
             if (string.IsNullOrEmpty(a) || results == null) return;
 
             var map = Index();
-            foreach (var kvp in map)
+            foreach (var pair in map)
             {
-                if (kvp.Key.IndexOf(a, System.StringComparison.Ordinal) < 0) continue;
-                if (!string.IsNullOrEmpty(b) && kvp.Key.IndexOf(b, System.StringComparison.Ordinal) < 0) continue;
+                if (pair.Key.IndexOf(a, System.StringComparison.Ordinal) < 0) continue;
+                if (!string.IsNullOrEmpty(b) && pair.Key.IndexOf(b, System.StringComparison.Ordinal) < 0) continue;
 
-                var list = kvp.Value;
-                for (int i = 0; i < list.Count; i++)
-                    if (list[i] != null) results.Add(list[i]);
+                var list = pair.Value;
+                for (int innerIndex = 0; innerIndex < list.Count; innerIndex++)
+                    if (list[innerIndex] != null) results.Add(list[innerIndex]);
             }
         }
     }
@@ -331,10 +331,10 @@ namespace SeamlessInteriors
             if (Time.time - s_ResolvedAt < RESOLVE_INTERVAL) return;
             s_ResolvedAt = Time.time;
 
-            Transform playerT = Il2Cpp.GameManager.GetPlayerTransform();
-            if (playerT == null) { s_PlayerRootId = 0; return; }
+            Transform playerTransform = Il2Cpp.GameManager.GetPlayerTransform();
+            if (playerTransform == null) { s_PlayerRootId = 0; return; }
 
-            Transform root = playerT.root;
+            Transform root = playerTransform.root;
             s_PlayerRootId = (root != null) ? root.GetInstanceID() : 0;
         }
 
@@ -350,10 +350,10 @@ namespace SeamlessInteriors
             return root.name.IndexOf(PLAYER_ROOT_NAME, System.StringComparison.Ordinal) >= 0;
         }
 
-        public static bool IsUnderPlayer(Transform t)
+        public static bool IsUnderPlayer(Transform transform)
         {
-            if (t == null) return false;
-            return IsPlayerRoot(t.root);
+            if (transform == null) return false;
+            return IsPlayerRoot(transform.root);
         }
     }
 
@@ -367,13 +367,13 @@ namespace SeamlessInteriors
 
             string baseDir = System.IO.Path.GetDirectoryName(
                 System.Reflection.Assembly.GetExecutingAssembly().Location);
-            string dir = System.IO.Path.Combine(baseDir, "SeamlessInteriorsData");
+            string direction = System.IO.Path.Combine(baseDir, "SeamlessInteriorsData");
 
-            if (!System.IO.Directory.Exists(dir))
-                System.IO.Directory.CreateDirectory(dir);
+            if (!System.IO.Directory.Exists(direction))
+                System.IO.Directory.CreateDirectory(direction);
 
-            s_DataDir = dir;
-            return dir;
+            s_DataDir = direction;
+            return direction;
         }
     }
 
@@ -456,7 +456,7 @@ namespace SeamlessInteriors
                     if (count > s_Buffer.Length) count = s_Buffer.Length;
                     s_Count = count;
 
-                    for (int i = 0; i < count; i++) s_Consumed[i] = false;
+                    for (int innerIndex = 0; innerIndex < count; innerIndex++) s_Consumed[innerIndex] = false;
                     return count;
                 }
 
@@ -472,17 +472,17 @@ namespace SeamlessInteriors
         public static int NextClosest()
         {
             int best = -1;
-            float bestDist = float.MaxValue;
+            float bestDistance = float.MaxValue;
 
-            for (int i = 0; i < s_Count; i++)
+            for (int index = 0; index < s_Count; index++)
             {
-                if (s_Consumed[i]) continue;
+                if (s_Consumed[index]) continue;
 
-                float d = s_Buffer[i].distance;
-                if (d < bestDist)
+                float d = s_Buffer[index].distance;
+                if (d < bestDistance)
                 {
-                    bestDist = d;
-                    best = i;
+                    bestDistance = d;
+                    best = index;
                 }
             }
 

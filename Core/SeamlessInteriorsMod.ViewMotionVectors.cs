@@ -103,23 +103,23 @@ namespace SeamlessInteriors
                 && s_ViewMotionRig.m_WorldCamera != null;
         }
 
-        private static ViewMotion ViewMotionOf(Camera cam)
+        private static ViewMotion ViewMotionOf(Camera camera)
         {
-            int id = cam.GetInstanceID();
-            ViewMotion v;
-            if (s_ViewMotions.TryGetValue(id, out v) && v.Cam != null) return v;
+            int id = camera.GetInstanceID();
+            ViewMotion viewMotion;
+            if (s_ViewMotions.TryGetValue(id, out viewMotion) && viewMotion.Cam != null) return viewMotion;
             if (s_ViewMotionSprite == null) s_ViewMotionSprite = Shader.Find("Sprites/Default");
             if (s_ViewMotionSprite == null) throw new System.Exception("the shader Sprites/Default is not in the game");
-            v = new ViewMotion();
-            v.Cam = cam;
-            v.Buffer = new CommandBuffer();
-            v.Buffer.name = "SI_ViewMotion";
-            v.Show = new Material(s_ViewMotionSprite);
-            v.Minus = new Material(s_ViewMotionSprite);
-            v.Minus.color = new Color(-1f, -1f, -1f, 0.5f);
-            cam.AddCommandBuffer(CameraEvent.BeforeImageEffects, v.Buffer);
-            s_ViewMotions[id] = v;
-            return v;
+            viewMotion = new ViewMotion();
+            viewMotion.Cam = camera;
+            viewMotion.Buffer = new CommandBuffer();
+            viewMotion.Buffer.name = "SI_ViewMotion";
+            viewMotion.Show = new Material(s_ViewMotionSprite);
+            viewMotion.Minus = new Material(s_ViewMotionSprite);
+            viewMotion.Minus.color = new Color(-1f, -1f, -1f, 0.5f);
+            camera.AddCommandBuffer(CameraEvent.BeforeImageEffects, viewMotion.Buffer);
+            s_ViewMotions[id] = viewMotion;
+            return viewMotion;
         }
 
         private static RenderTextureFormat ViewMotionTargetFormat()
@@ -157,25 +157,25 @@ namespace SeamlessInteriors
         // Called once a frame for a view camera, AFTER its pose and lens are set and BEFORE it draws.
         // roomToBuilding takes a point the camera sees to where that point seems to stand for the
         // player: the inverse of whatever carried the player's eye to the camera.
-        private static void TellTaaHowViewMoves(Camera cam, Camera main, Matrix4x4 roomToBuilding)
+        private static void TellTaaHowViewMoves(Camera camera, Camera main, Matrix4x4 roomToBuilding)
         {
-            if (cam == null || main == null || s_ViewMotionFaulted) return;
+            if (camera == null || main == null || s_ViewMotionFaulted) return;
             try
             {
-                var v = ViewMotionOf(cam);
-                v.Buffer.Clear();
-                v.Ready = false;
+                var viewMotion = ViewMotionOf(camera);
+                viewMotion.Buffer.Clear();
+                viewMotion.Ready = false;
                 if (!ViewMotionWanted()) return;
-                var target = cam.targetTexture;
+                var target = camera.targetTexture;
                 if (target == null) return;
-                if (v.Earlier == null || v.Earlier.width != target.width || v.Earlier.height != target.height)
+                if (viewMotion.Earlier == null || viewMotion.Earlier.width != target.width || viewMotion.Earlier.height != target.height)
                 {
-                    if (v.Earlier != null) { v.Earlier.Release(); Object.Destroy(v.Earlier); }
-                    if (v.Now != null) { v.Now.Release(); Object.Destroy(v.Now); }
-                    v.Earlier = NewViewMotionTarget(target.width, target.height, "SI_ViewMotionEarlier");
-                    v.Now = NewViewMotionTarget(target.width, target.height, "SI_ViewMotionNow");
-                    v.Show.mainTexture = v.Earlier;
-                    v.Minus.mainTexture = v.Now;
+                    if (viewMotion.Earlier != null) { viewMotion.Earlier.Release(); Object.Destroy(viewMotion.Earlier); }
+                    if (viewMotion.Now != null) { viewMotion.Now.Release(); Object.Destroy(viewMotion.Now); }
+                    viewMotion.Earlier = NewViewMotionTarget(target.width, target.height, "SI_ViewMotionEarlier");
+                    viewMotion.Now = NewViewMotionTarget(target.width, target.height, "SI_ViewMotionNow");
+                    viewMotion.Show.mainTexture = viewMotion.Earlier;
+                    viewMotion.Minus.mainTexture = viewMotion.Now;
                 }
                 EnsureViewMotionMeshes();
 
@@ -185,57 +185,57 @@ namespace SeamlessInteriors
                 // one window to another, or a view fit that is still easing in, changes the carry
                 // between frames, and the last frame's would be read as the room moving.
                 int frame = Time.frameCount;
-                if (frame != v.Frame)
+                if (frame != viewMotion.Frame)
                 {
-                    v.PlayerViewBefore = v.PlayerView;
-                    v.HasBefore = frame - v.Frame == 1;
-                    v.Frame = frame;
+                    viewMotion.PlayerViewBefore = viewMotion.PlayerView;
+                    viewMotion.HasBefore = frame - viewMotion.Frame == 1;
+                    viewMotion.Frame = frame;
                 }
-                v.PlayerView = main.worldToCameraMatrix;
-                if (!v.HasBefore) return;
-                Matrix4x4 carried = v.PlayerView * roomToBuilding, carriedBefore = v.PlayerViewBefore * roomToBuilding;
+                viewMotion.PlayerView = main.worldToCameraMatrix;
+                if (!viewMotion.HasBefore) return;
+                Matrix4x4 carried = viewMotion.PlayerView * roomToBuilding, carriedBefore = viewMotion.PlayerViewBefore * roomToBuilding;
 
                 // The player's lens of THIS frame for both, so a zoom is not read as motion. Its
                 // jitter, if it still carries any, is in both passes and drops out.
                 Matrix4x4 playerLens = main.projectionMatrix;
-                v.LensX = playerLens.m00; v.LensY = playerLens.m11;
+                viewMotion.LensX = playerLens.m00; viewMotion.LensY = playerLens.m11;
                 Matrix4x4 lens = GL.GetGPUProjectionMatrix(playerLens, true);
-                Matrix4x4 own = GL.GetGPUProjectionMatrix(cam.projectionMatrix, true) * cam.worldToCameraMatrix;
+                Matrix4x4 own = GL.GetGPUProjectionMatrix(camera.projectionMatrix, true) * camera.worldToCameraMatrix;
                 Material pass = s_ViewMotionRig.m_MotionVectorsMaterial;
 
-                var b = v.Buffer;
-                b.SetGlobalMatrix(s_ViewMotionInverseId, own.inverse);
-                b.EnableShaderKeyword(VIEW_MOTION_WORLD_KEYWORD);
-                b.SetGlobalMatrix(s_ViewMotionPreviousId, lens * carriedBefore);
-                b.SetRenderTarget(new RenderTargetIdentifier(v.Earlier));
-                b.DrawMesh(s_ViewMotionTriangle, Matrix4x4.identity, pass, 0, 1);
-                b.SetGlobalMatrix(s_ViewMotionPreviousId, lens * carried);
-                b.SetRenderTarget(new RenderTargetIdentifier(v.Now));
-                b.DrawMesh(s_ViewMotionTriangle, Matrix4x4.identity, pass, 0, 1);
-                b.DisableShaderKeyword(VIEW_MOTION_WORLD_KEYWORD);
-                b.SetRenderTarget(new RenderTargetIdentifier(v.Earlier));
-                b.SetViewProjectionMatrices(Matrix4x4.identity, Matrix4x4.identity);
-                b.DrawMesh(s_ViewMotionSquare, Matrix4x4.identity, v.Minus, 0, 0);
-                b.SetViewProjectionMatrices(cam.worldToCameraMatrix, cam.projectionMatrix);
-                v.Ready = true;
+                var commandBuffer = viewMotion.Buffer;
+                commandBuffer.SetGlobalMatrix(s_ViewMotionInverseId, own.inverse);
+                commandBuffer.EnableShaderKeyword(VIEW_MOTION_WORLD_KEYWORD);
+                commandBuffer.SetGlobalMatrix(s_ViewMotionPreviousId, lens * carriedBefore);
+                commandBuffer.SetRenderTarget(new RenderTargetIdentifier(viewMotion.Earlier));
+                commandBuffer.DrawMesh(s_ViewMotionTriangle, Matrix4x4.identity, pass, 0, 1);
+                commandBuffer.SetGlobalMatrix(s_ViewMotionPreviousId, lens * carried);
+                commandBuffer.SetRenderTarget(new RenderTargetIdentifier(viewMotion.Now));
+                commandBuffer.DrawMesh(s_ViewMotionTriangle, Matrix4x4.identity, pass, 0, 1);
+                commandBuffer.DisableShaderKeyword(VIEW_MOTION_WORLD_KEYWORD);
+                commandBuffer.SetRenderTarget(new RenderTargetIdentifier(viewMotion.Earlier));
+                commandBuffer.SetViewProjectionMatrices(Matrix4x4.identity, Matrix4x4.identity);
+                commandBuffer.DrawMesh(s_ViewMotionSquare, Matrix4x4.identity, viewMotion.Minus, 0, 0);
+                commandBuffer.SetViewProjectionMatrices(camera.worldToCameraMatrix, camera.projectionMatrix);
+                viewMotion.Ready = true;
 
                 HookViewMotion();
             }
-            catch (System.Exception e) { FaultViewMotion(e); }
+            catch (System.Exception exception) { FaultViewMotion(exception); }
         }
 
         // The sheets showing that camera's picture this frame.
-        private static void TellTaaWhichSheet(Camera cam, Renderer sheet)
+        private static void TellTaaWhichSheet(Camera camera, Renderer sheet)
         {
-            if (cam == null || sheet == null || s_ViewMotionFaulted) return;
+            if (camera == null || sheet == null || s_ViewMotionFaulted) return;
             try
             {
-                var v = ViewMotionOf(cam);
+                var viewMotion = ViewMotionOf(camera);
                 int frame = Time.frameCount;
-                if (v.SheetFrame != frame) { v.Sheets.Clear(); v.SheetFrame = frame; }
-                v.Sheets.Add(sheet);
+                if (viewMotion.SheetFrame != frame) { viewMotion.Sheets.Clear(); viewMotion.SheetFrame = frame; }
+                viewMotion.Sheets.Add(sheet);
             }
-            catch (System.Exception e) { FaultViewMotion(e); }
+            catch (System.Exception exception) { FaultViewMotion(exception); }
         }
 
         private static void HookViewMotion()
@@ -265,8 +265,8 @@ namespace SeamlessInteriors
                     player.AddCommandBuffer(CameraEvent.BeforeImageEffects, s_ViewMotionOnPlayer);
                     s_ViewMotionPlayer = player;
                 }
-                var b = s_ViewMotionOnPlayer;
-                b.Clear();
+                var commandBuffer = s_ViewMotionOnPlayer;
+                commandBuffer.Clear();
                 if (!ViewMotionWanted()) return;
 
                 int frame = Time.frameCount;
@@ -275,19 +275,19 @@ namespace SeamlessInteriors
                 s_ViewMotionGone.Clear();
                 foreach (var pair in s_ViewMotions)
                 {
-                    var v = pair.Value;
-                    if (v.Cam == null) { s_ViewMotionGone.Add(pair.Key); continue; }
-                    if (!v.Ready || v.Frame != frame || v.SheetFrame != frame || v.LensX == 0f || v.LensY == 0f) continue;
-                    v.Show.color = new Color(2f * drawn.m00 / v.LensX, 2f * drawn.m11 / v.LensY, 1f, 1f);
-                    for (int i = 0; i < v.Sheets.Count; i++)
+                    var viewMotion = pair.Value;
+                    if (viewMotion.Cam == null) { s_ViewMotionGone.Add(pair.Key); continue; }
+                    if (!viewMotion.Ready || viewMotion.Frame != frame || viewMotion.SheetFrame != frame || viewMotion.LensX == 0f || viewMotion.LensY == 0f) continue;
+                    viewMotion.Show.color = new Color(2f * drawn.m00 / viewMotion.LensX, 2f * drawn.m11 / viewMotion.LensY, 1f, 1f);
+                    for (int innerIndex = 0; innerIndex < viewMotion.Sheets.Count; innerIndex++)
                     {
-                        var sheet = v.Sheets[i];
+                        var sheet = viewMotion.Sheets[innerIndex];
                         if (sheet == null || !sheet.enabled || !sheet.gameObject.activeInHierarchy) continue;
                         var filter = sheet.GetComponent<MeshFilter>();
                         if (filter == null || filter.sharedMesh == null) continue;
                         if (!bound)
                         {
-                            b.SetRenderTarget(new RenderTargetIdentifier(s_ViewMotionRig.m_WorldMotionVectorRenderTexture),
+                            commandBuffer.SetRenderTarget(new RenderTargetIdentifier(s_ViewMotionRig.m_WorldMotionVectorRenderTexture),
                                               new RenderTargetIdentifier(BuiltinRenderTextureType.CameraTarget));
                             bound = true;
                         }
@@ -295,38 +295,38 @@ namespace SeamlessInteriors
                         // block, and a view fade leaves _Color alpha 0 there (ApplyViewFade), which
                         // wiped the motion out entirely (owner: "nothing has ever changed for this
                         // window at all").
-                        b.DrawMesh(filter.sharedMesh, sheet.localToWorldMatrix, v.Show, 0, 0);
+                        commandBuffer.DrawMesh(filter.sharedMesh, sheet.localToWorldMatrix, viewMotion.Show, 0, 0);
                     }
                 }
-                for (int i = 0; i < s_ViewMotionGone.Count; i++) ForgetViewMotion(s_ViewMotionGone[i]);
+                for (int index = 0; index < s_ViewMotionGone.Count; index++) ForgetViewMotion(s_ViewMotionGone[index]);
             }
-            catch (System.Exception e) { FaultViewMotion(e); }
+            catch (System.Exception exception) { FaultViewMotion(exception); }
         }
 
         private static void ForgetViewMotion(int id)
         {
-            ViewMotion v;
-            if (!s_ViewMotions.TryGetValue(id, out v)) return;
+            ViewMotion viewMotion;
+            if (!s_ViewMotions.TryGetValue(id, out viewMotion)) return;
             s_ViewMotions.Remove(id);
-            try { if (v.Cam != null && v.Buffer != null) v.Cam.RemoveCommandBuffer(CameraEvent.BeforeImageEffects, v.Buffer); } catch { }
-            if (v.Earlier != null) { v.Earlier.Release(); Object.Destroy(v.Earlier); }
-            if (v.Now != null) { v.Now.Release(); Object.Destroy(v.Now); }
-            if (v.Show != null) Object.Destroy(v.Show);
-            if (v.Minus != null) Object.Destroy(v.Minus);
+            try { if (viewMotion.Cam != null && viewMotion.Buffer != null) viewMotion.Cam.RemoveCommandBuffer(CameraEvent.BeforeImageEffects, viewMotion.Buffer); } catch { }
+            if (viewMotion.Earlier != null) { viewMotion.Earlier.Release(); Object.Destroy(viewMotion.Earlier); }
+            if (viewMotion.Now != null) { viewMotion.Now.Release(); Object.Destroy(viewMotion.Now); }
+            if (viewMotion.Show != null) Object.Destroy(viewMotion.Show);
+            if (viewMotion.Minus != null) Object.Destroy(viewMotion.Minus);
         }
 
-        private static void FaultViewMotion(System.Exception e)
+        private static void FaultViewMotion(System.Exception exception)
         {
             if (s_ViewMotionFaulted) return;
             s_ViewMotionFaulted = true;
             try { TeardownViewMotion(); } catch { }
-            ModLogger.Warning($"[VIEW-MOTION] Telling the antialiasing how the views move failed and is off until the game is restarted; with TAA the views smear as they did before: {e}");
+            ModLogger.Warning($"[VIEW-MOTION] Telling the antialiasing how the views move failed and is off until the game is restarted; with TAA the views smear as they did before: {exception}");
         }
 
         internal static void TeardownViewMotion()
         {
             var ids = new List<int>(s_ViewMotions.Keys);
-            for (int i = 0; i < ids.Count; i++) ForgetViewMotion(ids[i]);
+            for (int index = 0; index < ids.Count; index++) ForgetViewMotion(ids[index]);
             try
             {
                 if (s_ViewMotionOnPlayer != null && s_ViewMotionPlayer != null)

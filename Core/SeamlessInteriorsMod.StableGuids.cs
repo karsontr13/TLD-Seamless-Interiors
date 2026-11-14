@@ -19,37 +19,37 @@ namespace SeamlessInteriors
         {
             if (instance == null || instance.MasterInterior == null) return 0;
 
-            Transform interiorT = instance.MasterInterior.transform;
+            Transform interiorTransform = instance.MasterInterior.transform;
             var used = new HashSet<string>();
             int changed = 0;
 
-            foreach (var p in InteriorScan.Placeables(instance.MasterInterior))
+            foreach (var placeable in InteriorScan.Placeables(instance.MasterInterior))
             {
-                if (p == null || p.gameObject == null) continue;
-                if (!s_StableGuidChecked.Add(p.GetInstanceID())) continue;
-                if (string.IsNullOrEmpty(p.m_Guid) || IsSpawnedPlaceable(instance, p)) continue;
+                if (placeable == null || placeable.gameObject == null) continue;
+                if (!s_StableGuidChecked.Add(placeable.GetInstanceID())) continue;
+                if (string.IsNullOrEmpty(placeable.m_Guid) || IsSpawnedPlaceable(instance, placeable)) continue;
 
-                var og = p.GetComponent<Il2Cpp.ObjectGuid>();
-                if (og == null || !og.RuntimeRegistered || og.GetPDID() != p.m_Guid) continue;
+                var objectGuid = placeable.GetComponent<Il2Cpp.ObjectGuid>();
+                if (objectGuid == null || !objectGuid.RuntimeRegistered || objectGuid.GetPDID() != placeable.m_Guid) continue;
 
-                Vector3 lp = interiorT.InverseTransformPoint(p.transform.position);
-                string key = $"{instance.Config.ResolvedInstanceId}|{CleanGearName(p.gameObject.name)}|{lp.x:F2}|{lp.y:F2}|{lp.z:F2}";
+                Vector3 localPosition = interiorTransform.InverseTransformPoint(placeable.transform.position);
+                string key = $"{instance.Config.ResolvedInstanceId}|{CleanGearName(placeable.gameObject.name)}|{localPosition.x:F2}|{localPosition.y:F2}|{localPosition.z:F2}";
                 string guid = GuidFromKey(key);
                 for (int n = 1; !used.Add(guid); n++) guid = GuidFromKey(key + "#" + n);
 
-                string old = p.m_Guid;
-                try { Il2CppTLD.PDID.PdidTable.RuntimeAddOrReplace(og, guid); }
-                catch (System.Exception ex)
+                string old = placeable.m_Guid;
+                try { Il2CppTLD.PDID.PdidTable.RuntimeAddOrReplace(objectGuid, guid); }
+                catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[STABLE-GUID] {instance.Config.ResolvedInstanceId}: could not change the guid of '{p.gameObject.name}': {ex.Message}");
+                    ModLogger.Warning($"[STABLE-GUID] {instance.Config.ResolvedInstanceId}: could not change the guid of '{placeable.gameObject.name}': {exception.Message}");
                     continue;
                 }
-                p.m_Guid = guid;
+                placeable.m_Guid = guid;
                 s_StableGuids.Add(guid);
                 changed++;
 
                 if (s_DebugBounds)
-                    ModLogger.Info($"[STABLE-GUID] {instance.Config.ResolvedInstanceId}: '{p.gameObject.name}' {old} -> {guid}");
+                    ModLogger.Info($"[STABLE-GUID] {instance.Config.ResolvedInstanceId}: '{placeable.gameObject.name}' {old} -> {guid}");
             }
 
             if (changed > 0)
@@ -57,15 +57,15 @@ namespace SeamlessInteriors
             return changed;
         }
 
-        public static bool HasStableGuid(Il2CppTLD.Placement.Placeable p)
+        public static bool HasStableGuid(Il2CppTLD.Placement.Placeable placeable)
         {
-            return p != null && !string.IsNullOrEmpty(p.m_Guid) && s_StableGuids.Contains(p.m_Guid);
+            return placeable != null && !string.IsNullOrEmpty(placeable.m_Guid) && s_StableGuids.Contains(placeable.m_Guid);
         }
 
         private static string GuidFromKey(string key)
         {
-            using (var md5 = System.Security.Cryptography.MD5.Create())
-                return new System.Guid(md5.ComputeHash(System.Text.Encoding.UTF8.GetBytes(key))).ToString();
+            using (var mD5 = System.Security.Cryptography.MD5.Create())
+                return new System.Guid(mD5.ComputeHash(System.Text.Encoding.UTF8.GetBytes(key))).ToString();
         }
     }
 }

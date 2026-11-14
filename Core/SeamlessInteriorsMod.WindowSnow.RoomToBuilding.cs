@@ -53,18 +53,18 @@ namespace SeamlessInteriors
             // The frame that carries a snow submesh.
             MeshFilter frame = null; MeshRenderer frameRenderer = null; int snowSubmesh = -1;
             var renderers = opening.PaneRoot.GetComponentsInChildren<MeshRenderer>(true);
-            for (int i = 0; i < renderers.Length && frame == null; i++)
+            for (int index = 0; index < renderers.Length && frame == null; index++)
             {
-                var r = renderers[i];
-                if (r == null || r.gameObject.name.StartsWith("SeamlessInteriors_", System.StringComparison.Ordinal)) continue;
-                var filter = r.GetComponent<MeshFilter>();
+                var meshRenderer = renderers[index];
+                if (meshRenderer == null || meshRenderer.gameObject.name.StartsWith("SeamlessInteriors_", System.StringComparison.Ordinal)) continue;
+                var filter = meshRenderer.GetComponent<MeshFilter>();
                 if (filter == null || filter.sharedMesh == null || !filter.sharedMesh.isReadable) continue;
-                Material[] materials = r.sharedMaterials;
+                Material[] materials = meshRenderer.sharedMaterials;
                 if (materials.Length < 2) continue;
-                for (int k = 0; k < materials.Length && k < filter.sharedMesh.subMeshCount; k++)
+                for (int deepIndex = 0; deepIndex < materials.Length && deepIndex < filter.sharedMesh.subMeshCount; deepIndex++)
                 {
-                    if (materials[k] == null || materials[k].name.IndexOf("Snow", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
-                    frame = filter; frameRenderer = r; snowSubmesh = k;
+                    if (materials[deepIndex] == null || materials[deepIndex].name.IndexOf("Snow", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    frame = filter; frameRenderer = meshRenderer; snowSubmesh = deepIndex;
                     break;
                 }
             }
@@ -80,42 +80,42 @@ namespace SeamlessInteriors
             // The ROOM's frame for this window: level and upright whatever the building does.
             Vector3 roomOrigin = s_OutsideInApertureGlass[a];
             Vector3 roomRight = pane.RoomRight, roomUp = Vector3.up, roomOut = pane.RoomOutward;
-            Transform frameT = frame.transform;
+            Transform frameTransform = frame.transform;
 
             // Only the snow's own corners, in the room's window frame (across, up, out of the building).
             var indexOf = new Dictionary<int, int>();
             var room = new List<Vector3>(); var roomNormals = new List<Vector3>(); var outUvs = new List<Vector2>();
             var triangles = new int[snowTriangles.Length];
-            for (int i = 0; i < snowTriangles.Length; i++)
+            for (int innerIndex = 0; innerIndex < snowTriangles.Length; innerIndex++)
             {
-                int old = snowTriangles[i], index;
+                int old = snowTriangles[innerIndex], index;
                 if (!indexOf.TryGetValue(old, out index))
                 {
                     index = room.Count; indexOf[old] = index;
-                    Vector3 p = frameT.TransformPoint(vertices[old]) - roomOrigin;
+                    Vector3 p = frameTransform.TransformPoint(vertices[old]) - roomOrigin;
                     room.Add(new Vector3(Vector3.Dot(p, roomRight), Vector3.Dot(p, roomUp), Vector3.Dot(p, roomOut)));
-                    Vector3 n = normals != null && normals.Length == vertices.Length ? frameT.TransformDirection(normals[old]) : roomUp;
+                    Vector3 n = normals != null && normals.Length == vertices.Length ? frameTransform.TransformDirection(normals[old]) : roomUp;
                     roomNormals.Add(new Vector3(Vector3.Dot(n, roomRight), Vector3.Dot(n, roomUp), Vector3.Dot(n, roomOut)));
                     outUvs.Add(uvs != null && uvs.Length == vertices.Length ? uvs[old] : Vector2.zero);
                 }
-                triangles[i] = index;
+                triangles[innerIndex] = index;
             }
 
             // Two parts where the heights have a gap.
             var heights = new float[room.Count];
-            for (int i = 0; i < heights.Length; i++) heights[i] = room[i].y;
+            for (int index = 0; index < heights.Length; index++) heights[index] = room[index].y;
             System.Array.Sort(heights);
             float gap = LIFTED_SNOW_PART_GAP, upperFrom = float.MaxValue;
-            for (int i = 1; i < heights.Length; i++)
-                if (heights[i] - heights[i - 1] > gap) { gap = heights[i] - heights[i - 1]; upperFrom = heights[i] - 0.001f; }
+            for (int index = 1; index < heights.Length; index++)
+                if (heights[index] - heights[index - 1] > gap) { gap = heights[index] - heights[index - 1]; upperFrom = heights[index] - 0.001f; }
 
             // Each part's extents in the room.
             float acrossLo = float.MaxValue, acrossHi = float.MinValue;
             float sillLo = float.MaxValue, sillFront = float.MinValue;              // the sill part's bottom, and its face nearest the glass's far side once mirrored
             float barLo = float.MaxValue, barHi = float.MinValue, barBack = float.MaxValue, barFrontRoom = float.MinValue;
-            for (int i = 0; i < room.Count; i++)
+            for (int index = 0; index < room.Count; index++)
             {
-                Vector3 p = room[i]; float outside = -p.z;      // mirrored through the glass
+                Vector3 p = room[index]; float outside = -p.z;      // mirrored through the glass
                 acrossLo = Mathf.Min(acrossLo, p.x); acrossHi = Mathf.Max(acrossHi, p.x);
                 if (p.y >= upperFrom) { barLo = Mathf.Min(barLo, p.y); barHi = Mathf.Max(barHi, p.y); barBack = Mathf.Min(barBack, outside); barFrontRoom = Mathf.Max(barFrontRoom, outside); }
                 else { sillLo = Mathf.Min(sillLo, p.y); sillFront = Mathf.Max(sillFront, outside); }
@@ -133,7 +133,7 @@ namespace SeamlessInteriors
                 for (int t = 0; t + 2 < all.Length; t += 3)
                 {
                     if (t >= snowStart.indexStart && t < snowStart.indexStart + snowStart.indexCount) continue;
-                    Vector3 p0 = frameT.TransformPoint(vertices[all[t]]) - roomOrigin, p1 = frameT.TransformPoint(vertices[all[t + 1]]) - roomOrigin, p2 = frameT.TransformPoint(vertices[all[t + 2]]) - roomOrigin;
+                    Vector3 p0 = frameTransform.TransformPoint(vertices[all[t]]) - roomOrigin, p1 = frameTransform.TransformPoint(vertices[all[t + 1]]) - roomOrigin, p2 = frameTransform.TransformPoint(vertices[all[t + 2]]) - roomOrigin;
                     Vector3 n = Vector3.Cross(p1 - p0, p2 - p0);
                     if (n.sqrMagnitude < 1e-10f || Vector3.Dot(n.normalized, roomUp) < 0.7f) continue;
                     float longest = Mathf.Max((p0 - p1).magnitude, Mathf.Max((p1 - p2).magnitude, (p0 - p2).magnitude));
@@ -227,11 +227,11 @@ namespace SeamlessInteriors
             var world = new Vector3[room.Count];
             var worldNormals = new Vector3[room.Count];
             var keep = new bool[room.Count];
-            for (int i = 0; i < room.Count; i++)
+            for (int index = 0; index < room.Count; index++)
             {
-                Vector3 p = room[i]; bool upper = p.y >= upperFrom;
+                Vector3 p = room[index]; bool upper = p.y >= upperFrom;
                 if (upper && !hasBarPart) continue;
-                keep[i] = true;
+                keep[index] = true;
 
                 float across = acrossMiddleShell + (p.x - acrossMiddleRoom) * scaleAcross;
                 float outside = -p.z, up, depth;
@@ -245,10 +245,10 @@ namespace SeamlessInteriors
                     up = glass.z + sillRise + (p.y - sillLo) * scaleUp;
                     depth = outside + sillSlide;
                 }
-                world[i] = pane.Center + pane.Right * across + pane.Up * up + pane.Outward * depth;
+                world[index] = pane.Center + pane.Right * across + pane.Up * up + pane.Outward * depth;
 
-                Vector3 n = roomNormals[i];
-                worldNormals[i] = (pane.Right * n.x + pane.Up * n.y - pane.Outward * n.z).normalized;
+                Vector3 n = roomNormals[index];
+                worldNormals[index] = (pane.Right * n.x + pane.Up * n.y - pane.Outward * n.z).normalized;
             }
 
             // Mirrored, so every triangle is wound the other way round. A triangle of a part that is

@@ -179,9 +179,9 @@ namespace SeamlessInteriors
         {
             string dataDir;
             try { dataDir = ModPaths.DataDir(); }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[SAVE-DELETE] The data folder could not be reached: {ex.Message}");
+                ModLogger.Warning($"[SAVE-DELETE] The data folder could not be reached: {exception.Message}");
                 return 0;
             }
 
@@ -191,9 +191,9 @@ namespace SeamlessInteriors
 
             string[] paths;
             try { paths = Directory.GetFiles(dataDir); }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[SAVE-DELETE] The data folder could not be listed: {ex.Message}");
+                ModLogger.Warning($"[SAVE-DELETE] The data folder could not be listed: {exception.Message}");
                 return 0;
             }
 
@@ -208,9 +208,9 @@ namespace SeamlessInteriors
                     File.Delete(path);
                     deleted++;
                 }
-                catch (System.Exception ex)
+                catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[SAVE-DELETE] '{name}' could not be deleted: {ex.Message}");
+                    ModLogger.Warning($"[SAVE-DELETE] '{name}' could not be deleted: {exception.Message}");
                 }
             }
 
@@ -250,18 +250,18 @@ namespace SeamlessInteriors
             bool any = false;
             try
             {
-                foreach (var cfg in SupportedInteriors)
+                foreach (var config in SupportedInteriors)
                 {
-                    if (cfg == null) continue;
-                    if (UnityEngine.PlayerPrefs.HasKey(cfg.SaveKeyPrefix + saveName)) { any = true; break; }
+                    if (config == null) continue;
+                    if (UnityEngine.PlayerPrefs.HasKey(config.SaveKeyPrefix + saveName)) { any = true; break; }
                 }
 
                 if (!any) any = UnityEngine.PlayerPrefs.HasKey(PLAYER_INSIDE_KEY_PREFIX + saveName);
                 if (!any) any = UnityEngine.PlayerPrefs.HasKey(PLAYER_LOCALPOS_KEY_PREFIX + saveName);
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[SAVE-DELETE] PlayerPrefs could not be queried: {ex.Message}");
+                ModLogger.Warning($"[SAVE-DELETE] PlayerPrefs could not be queried: {exception.Message}");
                 return false;
             }
 
@@ -303,16 +303,16 @@ namespace SeamlessInteriors
         private static bool SaveStillExists(string saveName)
         {
             try { if (SaveGameSlots.HasSaveSlot(saveName)) return true; }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                if (s_DebugBounds) ModLogger.Info($"[SAVE-DELETE] HasSaveSlot('{saveName}') could not be queried: {ex.Message}");
+                if (s_DebugBounds) ModLogger.Info($"[SAVE-DELETE] HasSaveSlot('{saveName}') could not be queried: {exception.Message}");
                 return true;
             }
 
             try { if (SaveGameSlots.SaveExists(saveName)) return true; }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                if (s_DebugBounds) ModLogger.Info($"[SAVE-DELETE] SaveExists('{saveName}') could not be queried: {ex.Message}");
+                if (s_DebugBounds) ModLogger.Info($"[SAVE-DELETE] SaveExists('{saveName}') could not be queried: {exception.Message}");
                 return true;
             }
 
@@ -341,9 +341,9 @@ namespace SeamlessInteriors
 
                 return SaveGameSlots.GetNumSaveSlotsInUse() > 0;
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                if (s_DebugBounds) ModLogger.Info($"[SAVE-DELETE] The save list could not be queried: {ex.Message}");
+                if (s_DebugBounds) ModLogger.Info($"[SAVE-DELETE] The save list could not be queried: {exception.Message}");
                 return false;
             }
         }
@@ -387,14 +387,14 @@ namespace SeamlessInteriors
         {
             if (string.IsNullOrEmpty(name) || name.Length > 32) return false;
 
-            int i = 0;
-            while (i < name.Length && char.IsLetter(name[i])) i++;
+            int index = 0;
+            while (index < name.Length && char.IsLetter(name[index])) index++;
 
-            if (i == 0) return false;            // no prefix
-            if (i == name.Length) return false;  // no id
+            if (index == 0) return false;            // no prefix
+            if (index == name.Length) return false;  // no id
 
-            for (int j = i; j < name.Length; j++)
-                if (!char.IsDigit(name[j])) return false;
+            for (int innerIndex = index; innerIndex < name.Length; innerIndex++)
+                if (!char.IsDigit(name[innerIndex])) return false;
 
             return true;
         }

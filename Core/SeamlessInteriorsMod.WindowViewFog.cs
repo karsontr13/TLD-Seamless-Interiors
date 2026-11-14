@@ -70,13 +70,13 @@ namespace SeamlessInteriors
         // Deferred, as the player's camera, with the game's fog pass on top. fogStartsAt is the view
         // depth the pass counts from (0: the camera's near plane). Deferred with no fog if the pass
         // cannot be built.
-        private static void UseWindowViewFogPass(Camera cam, int slot, Camera main, float fogStartsAt = 0f, bool wallCamera = false)
+        private static void UseWindowViewFogPass(Camera camera, int slot, Camera main, float fogStartsAt = 0f, bool wallCamera = false)
         {
-            if (!IsAliveDirect(cam)) return;   // every frame: no Unity "==" and no Matrix4x4.identity, both leave garbage (NoGarbageMath.cs)
-            if (cam.renderingPath != RenderingPath.DeferredShading)
+            if (!IsAliveDirect(camera)) return;   // every frame: no Unity "==" and no Matrix4x4.identity, both leave garbage (NoGarbageMath.cs)
+            if (camera.renderingPath != RenderingPath.DeferredShading)
             {
-                cam.renderingPath = RenderingPath.DeferredShading;
-                cam.allowMSAA = false;
+                camera.renderingPath = RenderingPath.DeferredShading;
+                camera.allowMSAA = false;
             }
             if (!EnsureWindowFogMaterial(main)) return;
 
@@ -90,10 +90,10 @@ namespace SeamlessInteriors
 
             // Remembered by the camera's instance id, not a flag: a slot's camera is made anew after a
             // region load, without the buffer, and a flag would then never attach it.
-            int id = cam.GetInstanceID();
+            int id = camera.GetInstanceID();
             if (s_WindowFogBufferOn[slot] != id)
             {
-                cam.AddCommandBuffer(CameraEvent.BeforeImageEffectsOpaque, buffer);
+                camera.AddCommandBuffer(CameraEvent.BeforeImageEffectsOpaque, buffer);
                 s_WindowFogBufferOn[slot] = id;
             }
 
@@ -114,14 +114,14 @@ namespace SeamlessInteriors
             buffer.SetRenderTarget(target);
             // A wall camera's own near is where its view starts, at its windows (StartingAtTheWindows), so
             // the fog is counted from the player's near, as it was before the view started there.
-            bool fromWall = fogStartsAt > 0f || (wallCamera && cam.nearClipPlane != main.nearClipPlane);
+            bool fromWall = fogStartsAt > 0f || (wallCamera && camera.nearClipPlane != main.nearClipPlane);
             if (fromWall)
             {
-                float far = cam.farClipPlane;
+                float far = camera.farClipPlane;
                 buffer.SetGlobalVector(s_ProjectionParamsId, new Vector4(1f, main.nearClipPlane + fogStartsAt, far, 1f / far));
             }
             buffer.DrawMesh(s_WindowFogTriangle, NoGarbageMath.Identity(), s_WindowFogMaterial, 0, WINDOW_FOG_PASS_SKY_EXCLUDED);
-            if (fromWall) buffer.SetupCameraProperties(cam);
+            if (fromWall) buffer.SetupCameraProperties(camera);
             buffer.ReleaseTemporaryRT(s_WindowFogCopyId);
         }
 
@@ -168,9 +168,9 @@ namespace SeamlessInteriors
                 || name.StartsWith("SnowPatch") || name.StartsWith("ScreenSpaceDecal");
         }
 
-        private static void SharePlayerBuffersWith(Camera cam, int slot, Camera main)
+        private static void SharePlayerBuffersWith(Camera camera, int slot, Camera main)
         {
-            if (!IsAliveDirect(cam) || !IsAliveDirect(main)) return;
+            if (!IsAliveDirect(camera) || !IsAliveDirect(main)) return;
             // LOOKED AT AGAIN ONLY WHEN THE PLAYER'S CAMERA MAY HAVE CHANGED. The look asks for every
             // event's buffers (new arrays) and reads each one's name (new strings), and it ran every frame;
             // and since GetCommandBuffers hands back new wrappers each time, the "!=" below saw a change
@@ -190,15 +190,15 @@ namespace SeamlessInteriors
                 var foundEvents = new List<CameraEvent>();
                 if (SharePlayerBuffers)
                 {
-                    foreach (var ev in s_SharedBufferEvents)
+                    foreach (var cameraEvent in s_SharedBufferEvents)
                     {
-                        var buffers = main.GetCommandBuffers(ev);
+                        var buffers = main.GetCommandBuffers(cameraEvent);
                         for (int b = 0; b < buffers.Length; b++)
-                            if (buffers[b] != null && IsSharedPlayerBuffer(buffers[b].name)) { found.Add(buffers[b]); foundEvents.Add(ev); }
+                            if (buffers[b] != null && IsSharedPlayerBuffer(buffers[b].name)) { found.Add(buffers[b]); foundEvents.Add(cameraEvent); }
                     }
                 }
                 if (found.Count != before) changed = true;
-                else for (int i = 0; i < found.Count; i++) if (found[i].m_Ptr != s_PlayerShared[i].m_Ptr || foundEvents[i] != s_PlayerSharedEvents[i]) { changed = true; break; }
+                else for (int index = 0; index < found.Count; index++) if (found[index].m_Ptr != s_PlayerShared[index].m_Ptr || foundEvents[index] != s_PlayerSharedEvents[index]) { changed = true; break; }
                 if (changed)
                 {
                     s_PlayerShared.Clear(); s_PlayerShared.AddRange(found);
@@ -214,15 +214,15 @@ namespace SeamlessInteriors
                 System.Array.Resize(ref s_SharedHeld, slot + 1);
                 System.Array.Resize(ref s_SharedHeldEvents, slot + 1);
             }
-            int id = cam.GetInstanceID();
+            int id = camera.GetInstanceID();
             if (s_SharedOnCamera[slot] == id && s_SharedOnVersion[slot] == s_PlayerSharedVersion) return;
 
             // A camera made anew after a region load holds nothing; the same camera gives back what it holds.
             if (s_SharedOnCamera[slot] == id && s_SharedHeld[slot] != null)
-                for (int i = 0; i < s_SharedHeld[slot].Count; i++) cam.RemoveCommandBuffer(s_SharedHeldEvents[slot][i], s_SharedHeld[slot][i]);
+                for (int index = 0; index < s_SharedHeld[slot].Count; index++) camera.RemoveCommandBuffer(s_SharedHeldEvents[slot][index], s_SharedHeld[slot][index]);
             s_SharedHeld[slot] = new List<CommandBuffer>(s_PlayerShared);
             s_SharedHeldEvents[slot] = new List<CameraEvent>(s_PlayerSharedEvents);
-            for (int i = 0; i < s_PlayerShared.Count; i++) cam.AddCommandBuffer(s_PlayerSharedEvents[i], s_PlayerShared[i]);
+            for (int index = 0; index < s_PlayerShared.Count; index++) camera.AddCommandBuffer(s_PlayerSharedEvents[index], s_PlayerShared[index]);
             s_SharedOnCamera[slot] = id;
             s_SharedOnVersion[slot] = s_PlayerSharedVersion;
         }

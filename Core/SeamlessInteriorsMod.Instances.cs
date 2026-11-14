@@ -455,21 +455,21 @@ namespace SeamlessInteriors
         // simply the distance to the building. With Config.ParkOffset set they are not: a
         // player INSIDE the clone is then arbitrarily far from FallbackPosition, and every
         // proximity test that reads that number alone concludes they have left the area.
-        public float DistanceFrom(Vector3 worldPos)
+        public float DistanceFrom(Vector3 worldPosition)
         {
-            float distance = Vector3.Distance(worldPos, Config.FallbackPosition);
+            float distance = Vector3.Distance(worldPosition, Config.FallbackPosition);
 
             if (MasterInterior != null)
-                distance = Mathf.Min(distance, Vector3.Distance(worldPos, MasterInterior.transform.position));
+                distance = Mathf.Min(distance, Vector3.Distance(worldPosition, MasterInterior.transform.position));
 
             return distance;
         }
 
-        public bool IsPositionInVolume(Vector3 worldPos, float padding = 0f)
+        public bool IsPositionInVolume(Vector3 worldPosition, float padding = 0f)
         {
             if (MasterInterior == null || InteriorTrigger == null) return false;
 
-            Vector3 localPos = InteriorTrigger.transform.InverseTransformPoint(worldPos);
+            Vector3 localPosition = InteriorTrigger.transform.InverseTransformPoint(worldPosition);
 
             // Undo the padding the trigger was built with to get the true volume.
             Vector3 size = InteriorTrigger.size - TRIGGER_EXPANSION;
@@ -484,7 +484,7 @@ namespace SeamlessInteriors
             if (padding > 0f) volume.Expand(padding);
             else if (padding < 0f) volume.Expand(new Vector3(padding, 0f, padding));
 
-            return volume.Contains(localPos);
+            return volume.Contains(localPosition);
         }
 
         // The room's true volume as a world box (its trigger without the padding), for telling whether
@@ -495,15 +495,15 @@ namespace SeamlessInteriors
             if (MasterInterior == null || InteriorTrigger == null) return false;
             Vector3 size = InteriorTrigger.size - TRIGGER_EXPANSION;
             Vector3 half = new Vector3(Mathf.Max(0.05f, size.x), Mathf.Max(0.05f, size.y), Mathf.Max(0.05f, size.z)) * 0.5f;
-            Transform t = InteriorTrigger.transform;
-            Vector3 min = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue), max = -min;
-            for (int k = 0; k < 8; k++)
+            Transform transform = InteriorTrigger.transform;
+            Vector3 minimumCorner = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue), maximumCorner = -minimumCorner;
+            for (int deepIndex = 0; deepIndex < 8; deepIndex++)
             {
-                Vector3 corner = InteriorTrigger.center + new Vector3((k & 1) == 0 ? half.x : -half.x, (k & 2) == 0 ? half.y : -half.y, (k & 4) == 0 ? half.z : -half.z);
-                Vector3 world = t.TransformPoint(corner);
-                min = Vector3.Min(min, world); max = Vector3.Max(max, world);
+                Vector3 corner = InteriorTrigger.center + new Vector3((deepIndex & 1) == 0 ? half.x : -half.x, (deepIndex & 2) == 0 ? half.y : -half.y, (deepIndex & 4) == 0 ? half.z : -half.z);
+                Vector3 world = transform.TransformPoint(corner);
+                minimumCorner = Vector3.Min(minimumCorner, world); maximumCorner = Vector3.Max(maximumCorner, world);
             }
-            box.SetMinMax(min, max);
+            box.SetMinMax(minimumCorner, maximumCorner);
             return true;
         }
 
@@ -546,7 +546,7 @@ namespace SeamlessInteriors
         private bool _shellBoundsValid;
         private Bounds _shellBounds;
 
-        public bool IsPositionInParkedRoom(Vector3 pos, float padding = 1f)
+        public bool IsPositionInParkedRoom(Vector3 position, float padding = 1f)
         {
             if (Config == null || !Config.IsParked) return false;
 
@@ -557,10 +557,10 @@ namespace SeamlessInteriors
                 expected.Expand(new Vector3(2f * (PARKED_ROOM_SIDE_ALLOWANCE + padding),
                                             2f * (PARKED_ROOM_HEIGHT_ALLOWANCE + padding),
                                             2f * (PARKED_ROOM_SIDE_ALLOWANCE + padding)));
-                if (expected.Contains(pos)) return true;
+                if (expected.Contains(position)) return true;
             }
 
-            return IsPositionInVolume(pos, padding);
+            return IsPositionInVolume(position, padding);
         }
 
         // From the meshes through their transforms, not Renderer.bounds, which reports a box at the
@@ -572,44 +572,44 @@ namespace SeamlessInteriors
             if (_shellBoundsCached) return _shellBoundsValid;
             if (ExteriorShell == null) return false;     // not cached: the shell may not be bound yet
 
-            Vector3 min = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
-            Vector3 max = new Vector3(float.MinValue, float.MinValue, float.MinValue);
+            Vector3 minimumCorner = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
+            Vector3 maximumCorner = new Vector3(float.MinValue, float.MinValue, float.MinValue);
             bool any = false;
             var filters = ExteriorShell.GetComponentsInChildren<MeshFilter>(true);
-            for (int i = 0; i < filters.Length; i++)
+            for (int index = 0; index < filters.Length; index++)
             {
-                var filter = filters[i];
+                var filter = filters[index];
                 if (filter == null || filter.sharedMesh == null) continue;
                 Bounds mesh = filter.sharedMesh.bounds;
                 Matrix4x4 toWorld = filter.transform.localToWorldMatrix;
-                for (int k = 0; k < 8; k++)
+                for (int deepIndex = 0; deepIndex < 8; deepIndex++)
                 {
                     Vector3 corner = mesh.center + new Vector3(
-                        ((k & 1) == 0) ? mesh.extents.x : -mesh.extents.x,
-                        ((k & 2) == 0) ? mesh.extents.y : -mesh.extents.y,
-                        ((k & 4) == 0) ? mesh.extents.z : -mesh.extents.z);
+                        ((deepIndex & 1) == 0) ? mesh.extents.x : -mesh.extents.x,
+                        ((deepIndex & 2) == 0) ? mesh.extents.y : -mesh.extents.y,
+                        ((deepIndex & 4) == 0) ? mesh.extents.z : -mesh.extents.z);
                     Vector3 world = toWorld.MultiplyPoint3x4(corner);
-                    min = Vector3.Min(min, world);
-                    max = Vector3.Max(max, world);
+                    minimumCorner = Vector3.Min(minimumCorner, world);
+                    maximumCorner = Vector3.Max(maximumCorner, world);
                 }
                 any = true;
             }
 
             _shellBoundsCached = true;
             _shellBoundsValid = any;
-            if (any) { _shellBounds = new Bounds(); _shellBounds.SetMinMax(min, max); }
+            if (any) { _shellBounds = new Bounds(); _shellBounds.SetMinMax(minimumCorner, maximumCorner); }
             bounds = _shellBounds;
             return any;
         }
 
         // Full inside test: ray based, with a bounds fallback for awkward geometry.
-        public bool IsPositionInside(Vector3 pos)
+        public bool IsPositionInside(Vector3 position)
         {
             if (MasterInterior == null) return false;
 
             // For a parked room this GEOMETRIC question is answered by the box, active or not. That
             // replaces the rays below, not the door transitions: those still set the inside flag.
-            if (Config != null && Config.IsParked) return IsPositionInParkedRoom(pos);
+            if (Config != null && Config.IsParked) return IsPositionInParkedRoom(position);
 
             // With MasterInterior inactive the colliders are gone and a raycast would
             // lie. An inactive MasterInterior means the player is outside.
@@ -618,12 +618,12 @@ namespace SeamlessInteriors
             // Cheap geometric pre-rejection: no rays for points well outside the volume.
             // (AutoResolveOverlappingExternalObjects calls this for thousands of
             //  renderer corners; this line removes most of those rays.)
-            if (InteriorTrigger != null && !IsPositionInVolume(pos, RAY_EARLY_REJECT_PADDING))
+            if (InteriorTrigger != null && !IsPositionInVolume(position, RAY_EARLY_REJECT_PADDING))
                 return false;
 
             // During a load the game can snap the player into the terrain, so the ray
             // origin is lifted 2.5m to keep the rays from missing the building's floor.
-            Vector3 rayOrigin = pos + (Vector3.up * 2.5f);
+            Vector3 rayOrigin = position + (Vector3.up * 2.5f);
 
             // 1. CEILING CHECK (ray upwards)
             bool roofHit = CheckDirectionForInterior(rayOrigin, Vector3.up, 30f);
@@ -640,11 +640,11 @@ namespace SeamlessInteriors
             // which compensates for those misses.
             if (InteriorTrigger != null)
             {
-                Vector3 localPos = InteriorTrigger.transform.InverseTransformPoint(pos);
+                Vector3 localPosition = InteriorTrigger.transform.InverseTransformPoint(position);
                 Bounds localBounds = new Bounds(InteriorTrigger.center, InteriorTrigger.size);
                 // Shrink slightly so doorways do not produce false positives.
                 localBounds.Expand(-0.5f);
-                if (localBounds.Contains(localPos))
+                if (localBounds.Contains(localPosition))
                     return true;
             }
 
@@ -661,17 +661,17 @@ namespace SeamlessInteriors
         // table or a high shelf still answers yes.
         //
         // Needs the clone to be OPEN - with it switched off there are no colliders to hit.
-        public bool IsUnderInteriorRoof(Vector3 pos, float originLift = ITEM_RAY_ORIGIN_LIFT)
+        public bool IsUnderInteriorRoof(Vector3 position, float originLift = ITEM_RAY_ORIGIN_LIFT)
         {
             if (MasterInterior == null || !MasterInterior.activeSelf) return false;
 
-            if (InteriorTrigger != null && !IsPositionInVolume(pos, RAY_EARLY_REJECT_PADDING))
+            if (InteriorTrigger != null && !IsPositionInVolume(position, RAY_EARLY_REJECT_PADDING))
                 return false;
 
-            return CheckDirectionForInterior(pos + (Vector3.up * originLift), Vector3.up, 30f);
+            return CheckDirectionForInterior(position + (Vector3.up * originLift), Vector3.up, 30f);
         }
 
-        public bool IsPositionInsideRaycastOnly(Vector3 pos, float originLift = 2.5f)
+        public bool IsPositionInsideRaycastOnly(Vector3 position, float originLift = 2.5f)
         {
             if (MasterInterior == null) return false;
             if (!MasterInterior.activeSelf) return false;
@@ -679,10 +679,10 @@ namespace SeamlessInteriors
             // Generous pre-rejection (see RAY_EARLY_REJECT_PADDING). This is a REJECT
             // test, not an ACCEPT test - it only skips rays for distant points, so it
             // does not break the "no bounds fallback" rule.
-            if (InteriorTrigger != null && !IsPositionInVolume(pos, RAY_EARLY_REJECT_PADDING))
+            if (InteriorTrigger != null && !IsPositionInVolume(position, RAY_EARLY_REJECT_PADDING))
                 return false;
 
-            Vector3 rayOrigin = pos + (Vector3.up * originLift);
+            Vector3 rayOrigin = position + (Vector3.up * originLift);
             bool roofHit = CheckDirectionForInterior(rayOrigin, Vector3.up, 30f);
             bool floorHit = CheckDirectionForInterior(rayOrigin, Vector3.down, 30f);
             return roofHit && floorHit;
@@ -700,38 +700,38 @@ namespace SeamlessInteriors
                                         Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             if (hitCount <= 0) return false;   // nothing hit at all -> outside
 
-            Transform masterT = MasterInterior.transform;
-            Transform shellT = (ExteriorShell != null) ? ExteriorShell.transform : null;
+            Transform masterTransform = MasterInterior.transform;
+            Transform shellTransform = (ExteriorShell != null) ? ExteriorShell.transform : null;
 
             for (int step = 0; step < hitCount; step++)
             {
-                int idx = RayScan.NextClosest();
-                if (idx < 0) break;
+                int index = RayScan.NextClosest();
+                if (index < 0) break;
 
-                Collider col = RayScan.Get(idx).collider;
-                if (col == null) continue;
+                Collider collider = RayScan.Get(index).collider;
+                if (collider == null) continue;
 
-                Transform ct = col.transform;
+                Transform transform = collider.transform;
 
                 // 1. Ignore the player's own body (capsule collider).
-                if (PlayerRefs.IsPlayerRoot(ct.root))
+                if (PlayerRefs.IsPlayerRoot(transform.root))
                     continue;
 
                 // 2. Pass through the exterior shell.
-                if (shellT != null && ct.IsChildOf(shellT))
+                if (shellTransform != null && transform.IsChildOf(shellTransform))
                     continue;
 
                 // 3. Pass through dropped GearItems and Placeables (furniture).
-                if (col.GetComponentInParent<Il2Cpp.GearItem>() != null || col.GetComponentInParent<Il2CppTLD.Placement.Placeable>() != null)
+                if (collider.GetComponentInParent<Il2Cpp.GearItem>() != null || collider.GetComponentInParent<Il2CppTLD.Placement.Placeable>() != null)
                     continue;
 
                 // 4. And through what mods built in the world (an Architect wall): not the building's own geometry.
-                if (SeamlessInteriorsMod.IsModOwnedRoot(ct.root))
+                if (SeamlessInteriorsMod.IsModOwnedRoot(transform.root))
                     continue;
 
                 // Is the FIRST valid object hit part of MasterInterior?
                 // If not we are outside it - either way this is the answer.
-                return ct.IsChildOf(masterT);
+                return transform.IsChildOf(masterTransform);
             }
 
             // Only pass-through hits: treat as outside.

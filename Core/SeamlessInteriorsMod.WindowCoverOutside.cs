@@ -190,12 +190,12 @@ namespace SeamlessInteriors
             if (mesh != null)
             {
                 var vertices = mesh.vertices;
-                for (int k = 0; k + 2 < vertices.Length; k += 3)
+                for (int deepIndex = 0; deepIndex + 2 < vertices.Length; deepIndex += 3)
                 {
                     float r0 = float.MaxValue, r1 = float.MinValue, u0 = float.MaxValue, u1 = float.MinValue;
-                    for (int j = 0; j < 3; j++)
+                    for (int innerIndex = 0; innerIndex < 3; innerIndex++)
                     {
-                        var p = vertices[k + j] - pane.Center;
+                        var p = vertices[deepIndex + innerIndex] - pane.Center;
                         float r = -Vector3.Dot(p, pane.Right), u = Vector3.Dot(p, pane.Up);
                         r0 = Mathf.Min(r0, r); r1 = Mathf.Max(r1, r); u0 = Mathf.Min(u0, u); u1 = Mathf.Max(u1, u);
                     }

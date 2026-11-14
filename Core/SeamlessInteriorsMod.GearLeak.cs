@@ -87,16 +87,16 @@ namespace SeamlessInteriors
             {
                 var list = Il2Cpp.GearManager.m_Gear;
                 if (list == null) return;
-                for (int i = 0; i < list.Count; i++)
+                for (int index = 0; index < list.Count; index++)
                 {
-                    var gear = list[i];
+                    var gear = list[index];
                     if (gear == null || gear.m_InPlayerInventory) continue;
                     if (FreezeGearPhysics(gear)) names.Add(gear.gameObject.name);
                 }
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[GEAR-PHYSICS] {ex.Message}");
+                ModLogger.Warning($"[GEAR-PHYSICS] {exception.Message}");
             }
 
             if (names.Count > 0)
@@ -112,7 +112,7 @@ namespace SeamlessInteriors
             // in it belongs to the world and not to the clone.
             if (!instance.ContentHydrated) return 0;
 
-            Transform masterT = instance.MasterInterior.transform;
+            Transform masterTransform = instance.MasterInterior.transform;
 
             // Coarse AABB pre-filter, as everywhere else: one float compare rejects
             // almost every item in the region. A leaked copy always stands at the
@@ -130,12 +130,12 @@ namespace SeamlessInteriors
             {
                 if (gear == null || gear.gameObject == null) continue;
 
-                Vector3 pos = gear.transform.position;
+                Vector3 position = gear.transform.position;
                 bool judgedAsLifted = false;
-                bool outside = hasFilter && !filter.Contains(pos);
+                bool outside = hasFilter && !filter.Contains(position);
 
                 // Fell out of the world (see FreezeGearPhysics): such a copy is matched by identity only.
-                bool fellOut = outside && pos.y < filter.min.y - FELL_OUT_DEPTH;
+                bool fellOut = outside && position.y < filter.min.y - FELL_OUT_DEPTH;
                 if (outside && !fellOut)
                 {
                     // LEFT BEHIND WHERE THE ROOM USED TO STAND. A building that was co-located when
@@ -151,18 +151,18 @@ namespace SeamlessInteriors
                     if (!instance.Config.IsParked) continue;
                     // Carried the way the room was: up, and turned if the room has since been
                     // turned to its shell (ParkedInteriorPoint; with no turn it is pos + ParkOffset).
-                    Vector3 lifted = ParkedInteriorPoint(instance, pos);
+                    Vector3 lifted = ParkedInteriorPoint(instance, position);
                     if (!filter.Contains(lifted)) continue;
-                    pos = lifted;
+                    position = lifted;
                     judgedAsLifted = true;
                 }
 
                 // Saved by a version that still stretched this room: matched at the unstretched spot too.
-                Vector3 oldPos = pos;
-                bool hasOld = judgedAsLifted && TryUndoPreParkStretch(instance, pos, out oldPos);
+                Vector3 oldPosition = position;
+                bool hasOld = judgedAsLifted && TryUndoPreParkStretch(instance, position, out oldPosition);
 
                 // Already clone content: this is the copy we are keeping.
-                if (gear.transform.IsChildOf(masterT)) continue;
+                if (gear.transform.IsChildOf(masterTransform)) continue;
 
                 // A switched-off loose item is not what this is about - it is invisible,
                 // so it is not the loot left hanging in the air - and it may be something
@@ -178,7 +178,7 @@ namespace SeamlessInteriors
                 // Another building's clone owns this one.
                 if (BelongsToAnotherInstance(instance, gear.transform)) continue;
 
-                candidates.Add(new LeakCandidate { Gear = gear, Pos = pos, Lifted = judgedAsLifted, HasOldPos = hasOld, OldPos = oldPos, FellOut = fellOut });
+                candidates.Add(new LeakCandidate { Gear = gear, Pos = position, Lifted = judgedAsLifted, HasOldPos = hasOld, OldPos = oldPosition, FellOut = fellOut });
             }
 
             if (candidates.Count == 0) return 0;
@@ -221,11 +221,11 @@ namespace SeamlessInteriors
                 //
                 // The same reasoning as ShouldPersistGear, and for the same reason:
                 // only a loose item that is standing here can be a copy of one of ours.
-                if (!gear.gameObject.activeSelf || !IsHierarchyActiveUpTo(gear.transform, masterT))
+                if (!gear.gameObject.activeSelf || !IsHierarchyActiveUpTo(gear.transform, masterTransform))
                 {
                     // Remembered apart, by name and place only, for ONE use below: a copy left
                     // where a parked room used to stand. See ownedOffCells.
-                    if (instance.Config.IsParked && !IsInsideContainer(gear.transform, masterT))
+                    if (instance.Config.IsParked && !IsInsideContainer(gear.transform, masterTransform))
                     {
                         DedupEntry off;
                         off.name = CleanGearName(gear.gameObject.name);
@@ -237,7 +237,7 @@ namespace SeamlessInteriors
                     }
                     continue;
                 }
-                if (IsInsideContainer(gear.transform, masterT)) continue;
+                if (IsInsideContainer(gear.transform, masterTransform)) continue;
 
                 var ownedGuid = gear.GetComponent<Il2Cpp.ObjectGuid>();
                 if (!string.IsNullOrEmpty(ModGuid(ownedGuid)))
@@ -260,12 +260,12 @@ namespace SeamlessInteriors
 
             int purged = 0;
 
-            foreach (var c in candidates)
+            foreach (var leakCandidate in candidates)
             {
-                var gear = c.Gear;
+                var gear = leakCandidate.Gear;
                 if (gear == null || gear.gameObject == null) continue;
-                Vector3 pos = c.Pos;
-                bool judgedAsLifted = c.Lifted;
+                Vector3 position = leakCandidate.Pos;
+                bool judgedAsLifted = leakCandidate.Lifted;
 
                 bool isCopy = false;
                 string ownedName;
@@ -276,22 +276,22 @@ namespace SeamlessInteriors
                 {
                     isCopy = true;
                 }
-                else if (c.FellOut)
+                else if (leakCandidate.FellOut)
                 {
                     isCopy = ownedIds.TryGetValue(gear.m_InstanceID, out ownedName)
                              && ownedName == CleanGearName(gear.gameObject.name);
                 }
-                else if (HasOwnedCopyNear(ownedCells, CleanGearName(gear.gameObject.name), pos, sqrRadius))
+                else if (HasOwnedCopyNear(ownedCells, CleanGearName(gear.gameObject.name), position, sqrRadius))
                 {
                     isCopy = true;
                 }
-                else if (judgedAsLifted && HasOwnedCopyNear(ownedOffCells, CleanGearName(gear.gameObject.name), pos, sqrRadius))
+                else if (judgedAsLifted && HasOwnedCopyNear(ownedOffCells, CleanGearName(gear.gameObject.name), position, sqrRadius))
                 {
                     isCopy = true;
                 }
-                else if (c.HasOldPos
-                         && (HasOwnedCopyNear(ownedCells, CleanGearName(gear.gameObject.name), c.OldPos, sqrRadius)
-                             || HasOwnedCopyNear(ownedOffCells, CleanGearName(gear.gameObject.name), c.OldPos, sqrRadius)))
+                else if (leakCandidate.HasOldPos
+                         && (HasOwnedCopyNear(ownedCells, CleanGearName(gear.gameObject.name), leakCandidate.OldPos, sqrRadius)
+                             || HasOwnedCopyNear(ownedOffCells, CleanGearName(gear.gameObject.name), leakCandidate.OldPos, sqrRadius)))
                 {
                     isCopy = true;
                 }
@@ -355,16 +355,16 @@ namespace SeamlessInteriors
                     string path = GetInactiveSceneGearEntryName(instance);
                     if (path == null || !SaveStore.Exists(path)) continue;
 
-                    Transform interiorT = instance.MasterInterior.transform;
+                    Transform interiorTransform = instance.MasterInterior.transform;
                     var guids = new HashSet<string>();
                     var cells = new Dictionary<long, List<DedupEntry>>();
-                    foreach (var e in ParseGearFile(SaveStore.Read(path)))
+                    foreach (var gearSaveEntry in ParseGearFile(SaveStore.Read(path)))
                     {
-                        if (e == null || string.IsNullOrEmpty(e.name)) continue;
-                        if (!string.IsNullOrEmpty(e.guid)) guids.Add(e.guid);
+                        if (gearSaveEntry == null || string.IsNullOrEmpty(gearSaveEntry.name)) continue;
+                        if (!string.IsNullOrEmpty(gearSaveEntry.guid)) guids.Add(gearSaveEntry.guid);
                         DedupEntry entry;
-                        entry.name = CleanGearName(e.name);
-                        entry.pos = interiorT.TransformPoint(e.position);
+                        entry.name = CleanGearName(gearSaveEntry.name);
+                        entry.pos = interiorTransform.TransformPoint(gearSaveEntry.position);
                         long cell = LeakCellKey(entry.pos);
                         List<DedupEntry> bucket;
                         if (!cells.TryGetValue(cell, out bucket)) { bucket = new List<DedupEntry>(2); cells[cell] = bucket; }
@@ -373,20 +373,20 @@ namespace SeamlessInteriors
                     if (guids.Count == 0 && cells.Count == 0) continue;
 
                     int purged = 0;
-                    for (int i = loose.Count - 1; i >= 0; i--)
+                    for (int innerIndex = loose.Count - 1; innerIndex >= 0; innerIndex--)
                     {
-                        var gear = loose[i];
-                        if (gear == null || gear.gameObject == null) { loose.RemoveAt(i); continue; }
-                        Vector3 pos = gear.transform.position;
-                        if (!filter.Contains(pos)) continue;
+                        var gear = loose[innerIndex];
+                        if (gear == null || gear.gameObject == null) { loose.RemoveAt(innerIndex); continue; }
+                        Vector3 position = gear.transform.position;
+                        if (!filter.Contains(position)) continue;
                         var guid = gear.GetComponent<Il2Cpp.ObjectGuid>();
                         bool copy = (!string.IsNullOrEmpty(ModGuid(guid)) && guids.Contains(ModGuid(guid)))
-                                    || HasOwnedCopyNear(cells, CleanGearName(gear.gameObject.name), pos, sqrRadius);
+                                    || HasOwnedCopyNear(cells, CleanGearName(gear.gameObject.name), position, sqrRadius);
                         if (!copy) continue;
                         if (purged < 10)
                             ModLogger.Info($"[GEAR-LEAK] {instance.Config.ResolvedInstanceId}: '{gear.gameObject.name}' old save copy removed (room not opened yet).");
                         UnityEngine.Object.DestroyImmediate(gear.gameObject);
-                        loose.RemoveAt(i);
+                        loose.RemoveAt(innerIndex);
                         purged++;
                     }
                     if (purged > 0)
@@ -394,9 +394,9 @@ namespace SeamlessInteriors
                     total += purged;
                 }
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[GEAR-LEAK] {ex.Message}");
+                ModLogger.Warning($"[GEAR-LEAK] {exception.Message}");
             }
             if (total > 0) SceneScan.InvalidateVolatile();
             return total;
@@ -430,11 +430,11 @@ namespace SeamlessInteriors
             Vector3 s;
             if (!s_PreParkStretch.TryGetValue(instance.Config.InteriorSceneBaseName, out s)) return false;
 
-            Transform t = instance.MasterInterior.transform;
-            Quaternion asAuthored = Quaternion.AngleAxis(-instance.ParkedYawCorrection, Vector3.up) * t.rotation;
-            Vector3 inRoom = Quaternion.Inverse(asAuthored) * (lifted - t.position);
+            Transform transform = instance.MasterInterior.transform;
+            Quaternion asAuthored = Quaternion.AngleAxis(-instance.ParkedYawCorrection, Vector3.up) * transform.rotation;
+            Vector3 inRoom = Quaternion.Inverse(asAuthored) * (lifted - transform.position);
             inRoom = new Vector3(inRoom.x / s.x, inRoom.y / s.y, inRoom.z / s.z);
-            unstretched = t.position + asAuthored * inRoom;
+            unstretched = transform.position + asAuthored * inRoom;
             return true;
         }
 
@@ -448,11 +448,11 @@ namespace SeamlessInteriors
 
         // 3x3x3 cell neighbourhood, because a match can sit just across a cell border.
         private static bool HasOwnedCopyNear(Dictionary<long, List<DedupEntry>> cells,
-                                             string name, Vector3 pos, float sqrRadius)
+                                             string name, Vector3 position, float sqrRadius)
         {
-            int bx = Mathf.FloorToInt(pos.x / LEAKED_GEAR_MATCH_RADIUS);
-            int by = Mathf.FloorToInt(pos.y / LEAKED_GEAR_MATCH_RADIUS);
-            int bz = Mathf.FloorToInt(pos.z / LEAKED_GEAR_MATCH_RADIUS);
+            int bx = Mathf.FloorToInt(position.x / LEAKED_GEAR_MATCH_RADIUS);
+            int by = Mathf.FloorToInt(position.y / LEAKED_GEAR_MATCH_RADIUS);
+            int bz = Mathf.FloorToInt(position.z / LEAKED_GEAR_MATCH_RADIUS);
 
             for (int dx = -1; dx <= 1; dx++)
                 for (int dy = -1; dy <= 1; dy++)
@@ -461,10 +461,10 @@ namespace SeamlessInteriors
                         List<DedupEntry> bucket;
                         if (!cells.TryGetValue(PackCell(bx + dx, by + dy, bz + dz), out bucket)) continue;
 
-                        foreach (var e in bucket)
+                        foreach (var dedupEntry in bucket)
                         {
-                            if (e.name != name) continue;
-                            if ((e.pos - pos).sqrMagnitude <= sqrRadius) return true;
+                            if (dedupEntry.name != name) continue;
+                            if ((dedupEntry.pos - position).sqrMagnitude <= sqrRadius) return true;
                         }
                     }
 
@@ -501,18 +501,18 @@ namespace SeamlessInteriors
             {
                 var list = Il2Cpp.GearManager.m_Gear;
                 if (list == null) return;
-                for (int i = list.Count - 1; i >= 0; i--)
+                for (int index = list.Count - 1; index >= 0; index--)
                 {
-                    var gear = list[i];
+                    var gear = list[index];
                     if (gear == null || gear.m_InPlayerInventory) continue;
                     if (!IsUnderAnyMasterInterior(gear.transform)) continue;
                     s_GearKeptFromGameSave.Add(gear);
-                    list.RemoveAt(i);
+                    list.RemoveAt(index);
                 }
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[GEAR-SAVE] {ex.Message}");
+                ModLogger.Warning($"[GEAR-SAVE] {exception.Message}");
                 PutCloneGearBack();
             }
         }
@@ -530,9 +530,9 @@ namespace SeamlessInteriors
                     Il2Cpp.GearManager.m_CurrentIndex = 0;
                 }
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[GEAR-SAVE] {ex.Message}");
+                ModLogger.Warning($"[GEAR-SAVE] {exception.Message}");
             }
             s_GearKeptFromGameSave.Clear();
         }
@@ -545,13 +545,13 @@ namespace SeamlessInteriors
                 if (list == null) return 0;
 
                 int removed = 0;
-                for (int i = list.Count - 1; i >= 0; i--)
+                for (int index = list.Count - 1; index >= 0; index--)
                 {
                     // Only a null test: Unity reports a destroyed object as null, and
                     // touching any member of one would throw.
-                    if (list[i] != null) continue;
+                    if (list[index] != null) continue;
 
-                    list.RemoveAt(i);
+                    list.RemoveAt(index);
                     removed++;
                 }
 
@@ -566,9 +566,9 @@ namespace SeamlessInteriors
 
                 return removed;
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[GEAR-FIX] m_Gear cleanup error: {ex.Message}");
+                ModLogger.Warning($"[GEAR-FIX] m_Gear cleanup error: {exception.Message}");
                 return 0;
             }
         }

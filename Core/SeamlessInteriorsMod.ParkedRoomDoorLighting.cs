@@ -77,7 +77,7 @@ namespace SeamlessInteriors
             }
         }
 
-        private static void OnDoorLightingPreCull(Camera cam)
+        private static void OnDoorLightingPreCull(Camera camera)
         {
             if (s_DoorLightingFrame != Time.frameCount) return;
             RenderSettings.ambientLight = s_DoorLightingWanted.Ambient;

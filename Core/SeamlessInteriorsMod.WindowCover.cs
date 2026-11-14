@@ -113,12 +113,12 @@ namespace SeamlessInteriors
             if (open < 0 || close < 0) return;
             string[] parts = json.Substring(open + 1, close - open - 1).Split(',');
             var invariant = System.Globalization.CultureInfo.InvariantCulture;
-            for (int i = 0; i + 1 < parts.Length; i += 2)
+            for (int index = 0; index + 1 < parts.Length; index += 2)
             {
                 int window;
                 float value;
-                if (!int.TryParse(parts[i].Trim(), out window) || window < 0) continue;
-                if (float.TryParse(parts[i + 1].Trim(), System.Globalization.NumberStyles.Float, invariant, out value)) into[window] = value;
+                if (!int.TryParse(parts[index].Trim(), out window) || window < 0) continue;
+                if (float.TryParse(parts[index + 1].Trim(), System.Globalization.NumberStyles.Float, invariant, out value)) into[window] = value;
             }
         }
 

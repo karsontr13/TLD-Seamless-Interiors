@@ -100,7 +100,7 @@ namespace SeamlessInteriors
             }
 
             var roomNormals = new Vector3[openings.Count];
-            for (int i = 0; i < openings.Count; i++) roomNormals[i] = Flat(openings[i].Outward);
+            for (int index = 0; index < openings.Count; index++) roomNormals[index] = Flat(openings[index].Outward);
 
             float transformYaw = Mathf.DeltaAngle(room.eulerAngles.y, shell.eulerAngles.y);
 
@@ -110,11 +110,11 @@ namespace SeamlessInteriors
             float bestYaw = 0f;
             var tried = new List<float>();
 
-            for (int i = 0; i < openings.Count; i++)
+            for (int index = 0; index < openings.Count; index++)
             {
                 for (int s = 0; s < spots.Length; s++)
                 {
-                    float yaw = Vector3.SignedAngle(roomNormals[i], shellNormals[s], Vector3.up);
+                    float yaw = Vector3.SignedAngle(roomNormals[index], shellNormals[s], Vector3.up);
 
                     bool seen = false;
                     for (int t = 0; t < tried.Count; t++)
@@ -182,12 +182,12 @@ namespace SeamlessInteriors
             float sumSqr = 0f;
             float sumAngle = 0f;
 
-            for (int i = 0; i < openings.Count; i++)
+            for (int index = 0; index < openings.Count; index++)
             {
                 // Turned about the room's origin. Compared across the ground only, so neither the
                 // park nor the room's own height above its shell comes into it.
-                Vector3 center = pivot + turn * (openings[i].GlassCenter - pivot);
-                Vector3 normal = turn * roomNormals[i];
+                Vector3 center = pivot + turn * (openings[index].GlassCenter - pivot);
+                Vector3 normal = turn * roomNormals[index];
 
                 int best = -1;
                 float bestSqr = PARKED_YAW_MATCH_DISTANCE * PARKED_YAW_MATCH_DISTANCE;
@@ -273,7 +273,7 @@ namespace SeamlessInteriors
         // or the room ends up with two of everything (the same dry run counted 17 such copies round
         // the 15 LakeRegion buildings). And the caller still demands a roof overhead at the carried
         // spot, the author's own test, so something left on a porch is not dragged indoors.
-        internal static bool TryCarryStrayToParkedRoom(SeamlessInteriorInstance instance, Transform stray, Bounds filter, ref Vector3 pos)
+        internal static bool TryCarryStrayToParkedRoom(SeamlessInteriorInstance instance, Transform stray, Bounds filter, ref Vector3 position)
         {
             if (instance == null || instance.Config == null || !instance.Config.IsParked) return false;
             if (instance.MasterInterior == null || !instance.ContentHydrated) return false;
@@ -282,10 +282,10 @@ namespace SeamlessInteriors
             // Foreman's Retreat's outside board was carried in and hung in the air, 2026-10-25).
             if (stray != null && stray.parent != null) return false;
 
-            Vector3 carried = ParkedInteriorPoint(instance, pos);
+            Vector3 carried = ParkedInteriorPoint(instance, position);
             if (!filter.Contains(carried)) return false;
 
-            pos = carried;
+            position = carried;
             return true;
         }
 

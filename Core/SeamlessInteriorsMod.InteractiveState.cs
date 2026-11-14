@@ -32,14 +32,14 @@ namespace SeamlessInteriors
             return GetInstanceEntryName(instance, "_interactive_v2.json");
         }
 
-        private static string BuildStateKey(string typeTag, Transform interiorT, Component c, string serialized)
+        private static string BuildStateKey(string typeTag, Transform interiorTransform, Component component, string serialized)
         {
             string guid = ExtractGuidFromSerialized(serialized);
             if (!string.IsNullOrEmpty(guid))
                 return $"{typeTag}|g:{guid}";
 
-            Vector3 lp = interiorT.InverseTransformPoint(c.transform.position);
-            return $"{typeTag}|p:{c.gameObject.name}|{lp.x:F2},{lp.y:F2},{lp.z:F2}";
+            Vector3 localPosition = interiorTransform.InverseTransformPoint(component.transform.position);
+            return $"{typeTag}|p:{component.gameObject.name}|{localPosition.x:F2},{localPosition.y:F2},{localPosition.z:F2}";
         }
 
         private static string ExtractGuidFromSerialized(string serialized)
@@ -47,13 +47,13 @@ namespace SeamlessInteriors
             if (string.IsNullOrEmpty(serialized)) return null;
 
             const string marker = "\"m_Guid\"";
-            int i = serialized.IndexOf(marker);
-            if (i < 0) return null;
+            int index = serialized.IndexOf(marker);
+            if (index < 0) return null;
 
-            i = serialized.IndexOf(':', i + marker.Length);
-            if (i < 0) return null;
+            index = serialized.IndexOf(':', index + marker.Length);
+            if (index < 0) return null;
 
-            int q1 = serialized.IndexOf('"', i);
+            int q1 = serialized.IndexOf('"', index);
             if (q1 < 0) return null;
             int q2 = serialized.IndexOf('"', q1 + 1);
             if (q2 < 0) return null;
@@ -67,11 +67,11 @@ namespace SeamlessInteriors
                                             List<string> entries, HashSet<string> usedKeys)
             where T : Component
         {
-            Transform interiorT = instance.MasterInterior.transform;
-            var comps = instance.MasterInterior.GetComponentsInChildren<T>(true);
+            Transform interiorTransform = instance.MasterInterior.transform;
+            var components = instance.MasterInterior.GetComponentsInChildren<T>(true);
             int count = 0;
 
-            foreach (var c in comps)
+            foreach (var c in components)
             {
                 if (c == null || c.gameObject == null) continue;
 
@@ -83,16 +83,16 @@ namespace SeamlessInteriors
                     // than a dynamic call.
                     serialized = SerializeComponent(c, typeTag);
                 }
-                catch (System.Exception ex)
+                catch (System.Exception exception)
                 {
                     if (s_DebugBounds)
-                        ModLogger.Warning($"[STATE-SAVE] Serialize error: {typeTag} '{c.gameObject.name}' - {ex.Message}");
+                        ModLogger.Warning($"[STATE-SAVE] Serialize error: {typeTag} '{c.gameObject.name}' - {exception.Message}");
                     continue;
                 }
 
                 if (string.IsNullOrEmpty(serialized)) continue;
 
-                string uniqueKey = BuildStateKey(typeTag, interiorT, c, serialized);
+                string uniqueKey = BuildStateKey(typeTag, interiorTransform, c, serialized);
 
                 // On a clash (same name + position on the guid-less fallback path) SKIP
                 // the entry. The old "#N" suffix depended on ordering and could apply a
@@ -127,116 +127,116 @@ namespace SeamlessInteriors
 
         // A repairable decoration (kitchen cabinet doors) has no Serialize of its own: the game keeps
         // its state in a scene-wide list by guid, which a clone never gets. Written in the same shape.
-        private static string SerializeBrokenDecoration(Il2Cpp.BrokenDecorationInteraction x)
+        private static string SerializeBrokenDecoration(Il2Cpp.BrokenDecorationInteraction brokenDecorationInteraction)
         {
             string id = null;
-            var g = x.GetComponent<Il2Cpp.ObjectGuid>();
-            if (g != null) id = !string.IsNullOrEmpty(ModGuid(g)) ? ModGuid(g) : g.PDID;
+            var objectGuid = brokenDecorationInteraction.GetComponent<Il2Cpp.ObjectGuid>();
+            if (objectGuid != null) id = !string.IsNullOrEmpty(ModGuid(objectGuid)) ? ModGuid(objectGuid) : objectGuid.PDID;
             return string.IsNullOrEmpty(id)
-                ? $"{{\"m_State\":\"{x.m_State}\"}}"
-                : $"{{\"m_Guid\":\"{id}\",\"m_State\":\"{x.m_State}\"}}";
+                ? $"{{\"m_State\":\"{brokenDecorationInteraction.m_State}\"}}"
+                : $"{{\"m_Guid\":\"{id}\",\"m_State\":\"{brokenDecorationInteraction.m_State}\"}}";
         }
 
-        private static void DeserializeBrokenDecoration(Il2Cpp.BrokenDecorationInteraction x, string data)
+        private static void DeserializeBrokenDecoration(Il2Cpp.BrokenDecorationInteraction brokenDecorationInteraction, string data)
         {
             var state = data.Contains("\"Repaired\"")
                 ? Il2Cpp.BrokenDecorationState.Repaired
                 : Il2Cpp.BrokenDecorationState.Broken;
-            if (x.m_State != state) x.UpdateState(state);
+            if (brokenDecorationInteraction.m_State != state) brokenDecorationInteraction.UpdateState(state);
         }
 
-        private static string SerializeComponent(Component c, string typeTag)
+        private static string SerializeComponent(Component component, string typeTag)
         {
             switch (typeTag)
             {
                 case TAG_BREAKDOWN:
                     {
-                        var x = c.TryCast<Il2Cpp.BreakDown>();
-                        return (x != null) ? x.Serialize() : null;
+                        var breakDown = component.TryCast<Il2Cpp.BreakDown>();
+                        return (breakDown != null) ? breakDown.Serialize() : null;
                     }
                 case TAG_HARVESTABLE:
                     {
-                        var x = c.TryCast<Il2Cpp.Harvestable>();
-                        return (x != null) ? x.Serialize() : null;
+                        var harvestable = component.TryCast<Il2Cpp.Harvestable>();
+                        return (harvestable != null) ? harvestable.Serialize() : null;
                     }
                 case TAG_SMASHABLE:
                     {
-                        var x = c.TryCast<Il2Cpp.SmashableItem>();
-                        return (x != null) ? x.Serialize() : null;
+                        var smashableItem = component.TryCast<Il2Cpp.SmashableItem>();
+                        return (smashableItem != null) ? smashableItem.Serialize() : null;
                     }
                 case TAG_OPENCLOSE:
                     {
-                        var x = c.TryCast<Il2Cpp.OpenClose>();
-                        return (x != null) ? x.Serialize() : null;
+                        var openClose = component.TryCast<Il2Cpp.OpenClose>();
+                        return (openClose != null) ? openClose.Serialize() : null;
                     }
                 case TAG_LOCK:
                     {
-                        var x = c.TryCast<Il2Cpp.Lock>();
-                        return (x != null) ? x.Serialize() : null;
+                        var otherLock = component.TryCast<Il2Cpp.Lock>();
+                        return (otherLock != null) ? otherLock.Serialize() : null;
                     }
                 case TAG_BROKENDECO:
                     {
-                        var x = c.TryCast<Il2Cpp.BrokenDecorationInteraction>();
-                        return (x != null) ? SerializeBrokenDecoration(x) : null;
+                        var brokenDecorationInteraction = component.TryCast<Il2Cpp.BrokenDecorationInteraction>();
+                        return (brokenDecorationInteraction != null) ? SerializeBrokenDecoration(brokenDecorationInteraction) : null;
                     }
                 case TAG_WATERSOURCE:
                     {
-                        var x = c.TryCast<Il2Cpp.WaterSource>();
-                        return (x != null) ? x.Serialize() : null;
+                        var waterSource = component.TryCast<Il2Cpp.WaterSource>();
+                        return (waterSource != null) ? waterSource.Serialize() : null;
                     }
             }
             return null;
         }
 
         // Mirror of SerializeComponent, used on the restore path.
-        private static void DeserializeComponent(Component c, string typeTag, string data)
+        private static void DeserializeComponent(Component component, string typeTag, string data)
         {
             switch (typeTag)
             {
                 case TAG_BREAKDOWN:
                     {
-                        var x = c.TryCast<Il2Cpp.BreakDown>();
-                        if (x == null) return;
-                        x.Deserialize(data);
+                        var breakDown = component.TryCast<Il2Cpp.BreakDown>();
+                        if (breakDown == null) return;
+                        breakDown.Deserialize(data);
                         // The game's post-load re-break sticks nearby objects to the ground by their pivot
                         // (a shelf around a broken drawer sank 1.2 m); SI restores those positions itself.
-                        x.m_PostLoadBreakdown = false;
+                        breakDown.m_PostLoadBreakdown = false;
                         return;
                     }
                 case TAG_HARVESTABLE:
                     {
-                        var x = c.TryCast<Il2Cpp.Harvestable>();
-                        if (x != null) x.Deserialize(data);
+                        var harvestable = component.TryCast<Il2Cpp.Harvestable>();
+                        if (harvestable != null) harvestable.Deserialize(data);
                         return;
                     }
                 case TAG_SMASHABLE:
                     {
-                        var x = c.TryCast<Il2Cpp.SmashableItem>();
-                        if (x != null) x.Deserialize(data);
+                        var smashableItem = component.TryCast<Il2Cpp.SmashableItem>();
+                        if (smashableItem != null) smashableItem.Deserialize(data);
                         return;
                     }
                 case TAG_OPENCLOSE:
                     {
-                        var x = c.TryCast<Il2Cpp.OpenClose>();
-                        if (x != null) x.Deserialize(data);
+                        var openClose = component.TryCast<Il2Cpp.OpenClose>();
+                        if (openClose != null) openClose.Deserialize(data);
                         return;
                     }
                 case TAG_LOCK:
                     {
-                        var x = c.TryCast<Il2Cpp.Lock>();
-                        if (x != null) x.Deserialize(data);
+                        var otherLock = component.TryCast<Il2Cpp.Lock>();
+                        if (otherLock != null) otherLock.Deserialize(data);
                         return;
                     }
                 case TAG_BROKENDECO:
                     {
-                        var x = c.TryCast<Il2Cpp.BrokenDecorationInteraction>();
-                        if (x != null) DeserializeBrokenDecoration(x, data);
+                        var brokenDecorationInteraction = component.TryCast<Il2Cpp.BrokenDecorationInteraction>();
+                        if (brokenDecorationInteraction != null) DeserializeBrokenDecoration(brokenDecorationInteraction, data);
                         return;
                     }
                 case TAG_WATERSOURCE:
                     {
-                        var x = c.TryCast<Il2Cpp.WaterSource>();
-                        if (x != null) x.Deserialize(data);
+                        var waterSource = component.TryCast<Il2Cpp.WaterSource>();
+                        if (waterSource != null) waterSource.Deserialize(data);
                         return;
                     }
             }
@@ -252,29 +252,29 @@ namespace SeamlessInteriors
         {
             if (string.IsNullOrEmpty(s)) return s;
 
-            var sb = new System.Text.StringBuilder(s.Length);
-            for (int i = 0; i < s.Length; i++)
+            var builder = new System.Text.StringBuilder(s.Length);
+            for (int index = 0; index < s.Length; index++)
             {
-                char ch = s[i];
-                if (ch != '\\' || i + 1 >= s.Length)
+                char ch = s[index];
+                if (ch != '\\' || index + 1 >= s.Length)
                 {
-                    sb.Append(ch);
+                    builder.Append(ch);
                     continue;
                 }
 
-                char next = s[++i];
+                char next = s[++index];
                 switch (next)
                 {
-                    case 'n': sb.Append('\n'); break;
-                    case 'r': sb.Append('\r'); break;
-                    case '"': sb.Append('"'); break;
-                    case '\\': sb.Append('\\'); break;
+                    case 'n': builder.Append('\n'); break;
+                    case 'r': builder.Append('\r'); break;
+                    case '"': builder.Append('"'); break;
+                    case '\\': builder.Append('\\'); break;
                     // EscapeJson produces no other escapes; anything unexpected is kept
                     // verbatim so no data is lost.
-                    default: sb.Append('\\').Append(next); break;
+                    default: builder.Append('\\').Append(next); break;
                 }
             }
-            return sb.ToString();
+            return builder.ToString();
         }
 
         public static void SaveAllInteractiveStates()
@@ -349,11 +349,11 @@ namespace SeamlessInteriors
                                           ref int missed)
             where T : Component
         {
-            Transform interiorT = instance.MasterInterior.transform;
-            var comps = instance.MasterInterior.GetComponentsInChildren<T>(true);
+            Transform interiorTransform = instance.MasterInterior.transform;
+            var components = instance.MasterInterior.GetComponentsInChildren<T>(true);
             int restored = 0;
 
-            foreach (var c in comps)
+            foreach (var c in components)
             {
                 if (c == null || c.gameObject == null) continue;
 
@@ -363,7 +363,7 @@ namespace SeamlessInteriors
                 try { currentSerialized = SerializeComponent(c, typeTag); }
                 catch { continue; }
 
-                string uniqueKey = BuildStateKey(typeTag, interiorT, c, currentSerialized);
+                string uniqueKey = BuildStateKey(typeTag, interiorTransform, c, currentSerialized);
 
                 // The same key twice means the identity is ambiguous: leave it alone.
                 if (!usedKeys.Add(uniqueKey))
@@ -386,10 +386,10 @@ namespace SeamlessInteriors
                     DeserializeComponent(c, typeTag, data);
                     restored++;
                 }
-                catch (System.Exception ex)
+                catch (System.Exception exception)
                 {
                     if (s_DebugBounds)
-                        ModLogger.Warning($"[STATE-LOAD] Deserialize error: {uniqueKey} - {ex.Message}");
+                        ModLogger.Warning($"[STATE-LOAD] Deserialize error: {uniqueKey} - {exception.Message}");
                 }
             }
 
@@ -401,20 +401,20 @@ namespace SeamlessInteriors
         private static Dictionary<string, string> ParseStateFile(string json)
         {
             var result = new Dictionary<string, string>();
-            int idx = 0;
+            int index = 0;
 
-            while (idx < json.Length)
+            while (index < json.Length)
             {
-                int kIdx = json.IndexOf("\"k\":\"", idx);
-                if (kIdx < 0) break;
-                int kStart = kIdx + 5;
+                int kIndex = json.IndexOf("\"k\":\"", index);
+                if (kIndex < 0) break;
+                int kStart = kIndex + 5;
                 int kEnd = FindClosingQuote(json, kStart);
                 if (kEnd < 0) break;
                 string key = UnescapeJson(json.Substring(kStart, kEnd - kStart));
 
-                int dIdx = json.IndexOf("\"d\":\"", kEnd);
-                if (dIdx < 0) break;
-                int dStart = dIdx + 5;
+                int dIndex = json.IndexOf("\"d\":\"", kEnd);
+                if (dIndex < 0) break;
+                int dStart = dIndex + 5;
                 int dEnd = FindClosingQuote(json, dStart);
                 if (dEnd < 0) break;
                 string data = UnescapeJson(json.Substring(dStart, dEnd - dStart));
@@ -422,7 +422,7 @@ namespace SeamlessInteriors
                 if (!string.IsNullOrEmpty(key) && !string.IsNullOrEmpty(data))
                     result[key] = data;
 
-                idx = dEnd + 1;
+                index = dEnd + 1;
             }
 
             return result;
@@ -432,18 +432,18 @@ namespace SeamlessInteriors
         // backslashes means the quote itself is escaped).
         private static int FindClosingQuote(string s, int start)
         {
-            int i = start;
-            while (i < s.Length)
+            int index = start;
+            while (index < s.Length)
             {
-                i = s.IndexOf('"', i);
-                if (i < 0) return -1;
+                index = s.IndexOf('"', index);
+                if (index < 0) return -1;
 
                 int backslashes = 0;
-                int p = i - 1;
+                int p = index - 1;
                 while (p >= start && s[p] == '\\') { backslashes++; p--; }
 
-                if (backslashes % 2 == 0) return i;
-                i++;
+                if (backslashes % 2 == 0) return index;
+                index++;
             }
             return -1;
         }

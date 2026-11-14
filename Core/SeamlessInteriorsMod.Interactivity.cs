@@ -68,7 +68,7 @@ namespace SeamlessInteriors
             if (instance == null || instance.MasterInterior == null) return 0;
             if (s_CollidersWeDisabled.Count == 0) return 0;
 
-            Transform masterT = instance.MasterInterior.transform;
+            Transform masterTransform = instance.MasterInterior.transform;
             int repaired = 0;
 
             // Collected first: the loop settles the debt, and settling it writes to the
@@ -76,31 +76,31 @@ namespace SeamlessInteriors
             s_ColliderDebtScratch.Clear();
             foreach (var pair in s_CollidersWeDisabled)
             {
-                Collider c = pair.Value;
+                Collider collider = pair.Value;
 
                 // Destroyed with its scene: nothing to give back, and nothing to keep.
-                if (c == null) { s_ColliderDebtSettled.Add(pair.Key); continue; }
+                if (collider == null) { s_ColliderDebtSettled.Add(pair.Key); continue; }
 
                 // Someone else already switched it on - the debt is paid, by them.
-                if (c.enabled) { s_ColliderDebtSettled.Add(pair.Key); continue; }
+                if (collider.enabled) { s_ColliderDebtSettled.Add(pair.Key); continue; }
 
-                Transform t = c.transform;
-                if (!t.IsChildOf(masterT)) continue;             // another building's debt
-                if (PlayerRefs.IsPlayerRoot(t.root)) continue;   // never touch carried gear
-                if (onlyActive && !c.gameObject.activeInHierarchy) continue;
+                Transform transform = collider.transform;
+                if (!transform.IsChildOf(masterTransform)) continue;             // another building's debt
+                if (PlayerRefs.IsPlayerRoot(transform.root)) continue;   // never touch carried gear
+                if (onlyActive && !collider.gameObject.activeInHierarchy) continue;
 
-                s_ColliderDebtScratch.Add(c);
+                s_ColliderDebtScratch.Add(collider);
                 s_ColliderDebtSettled.Add(pair.Key);
             }
 
-            for (int i = 0; i < s_ColliderDebtScratch.Count; i++)
+            for (int index = 0; index < s_ColliderDebtScratch.Count; index++)
             {
-                s_ColliderDebtScratch[i].enabled = true;
+                s_ColliderDebtScratch[index].enabled = true;
                 repaired++;
             }
 
-            for (int i = 0; i < s_ColliderDebtSettled.Count; i++)
-                s_CollidersWeDisabled.Remove(s_ColliderDebtSettled[i]);
+            for (int index = 0; index < s_ColliderDebtSettled.Count; index++)
+                s_CollidersWeDisabled.Remove(s_ColliderDebtSettled[index]);
 
             s_ColliderDebtScratch.Clear();
             s_ColliderDebtSettled.Clear();
@@ -113,16 +113,16 @@ namespace SeamlessInteriors
 
         public static SeamlessInteriorInstance GetInstancePlayerIsIn()
         {
-            Transform playerT = GameManager.GetPlayerTransform();
-            if (playerT == null) return null;
+            Transform playerTransform = GameManager.GetPlayerTransform();
+            if (playerTransform == null) return null;
 
-            Vector3 pos = playerT.position;
+            Vector3 position = playerTransform.position;
             foreach (var instance in ActiveInteriors.Values)
             {
                 if (!instance.RunCompleted || instance.MasterInterior == null) continue;
                 if (!instance.MasterInterior.activeSelf) continue;
                 // Trigger test first, then the slightly padded volume test as backup.
-                if (instance.IsPositionInside(pos) || instance.IsPositionInVolume(pos, 0.5f))
+                if (instance.IsPositionInside(position) || instance.IsPositionInVolume(position, 0.5f))
                     return instance;
             }
             return null;
@@ -165,8 +165,8 @@ namespace SeamlessInteriors
         {
             ModLogger.Info("──────── [DIAG] Item interaction ────────");
 
-            Transform playerT = GameManager.GetPlayerTransform();
-            if (playerT == null)
+            Transform playerTransform = GameManager.GetPlayerTransform();
+            if (playerTransform == null)
             {
                 ModLogger.Info("[DIAG] Player not found.");
                 return;
@@ -182,7 +182,7 @@ namespace SeamlessInteriors
             DiagnoseCrosshair();
 
             if (instance != null)
-                DiagnoseNearbyItems(instance, playerT.position);
+                DiagnoseNearbyItems(instance, playerTransform.position);
 
             ModLogger.Info("──────── [DIAG] end ────────");
         }
@@ -203,8 +203,8 @@ namespace SeamlessInteriors
         // ─────────────────────────────────────────────────────────────────
         private static void DescribePlayerInteractionState()
         {
-            var pm = GameManager.GetPlayerManagerComponent();
-            if (pm == null)
+            var playerManager = GameManager.GetPlayerManagerComponent();
+            if (playerManager == null)
             {
                 ModLogger.Info("[DIAG] No PlayerManager.");
                 return;
@@ -213,8 +213,8 @@ namespace SeamlessInteriors
             string active = "NULL";
             try
             {
-                var ai = pm.ActiveInteraction;
-                if (ai != null)
+                var iInteraction = playerManager.ActiveInteraction;
+                if (iInteraction != null)
                 {
                     // Naming the OBJECT matters as much as naming the type: "the game
                     // picked a ContainerInteraction" and "the game picked the safe's
@@ -222,30 +222,30 @@ namespace SeamlessInteriors
                     active = "set";
                     try
                     {
-                        var bi = ai.TryCast<Il2CppTLD.Interactions.BaseInteraction>();
-                        if (bi != null)
-                            active = bi.GetIl2CppType().Name + " ('" + bi.gameObject.name + "')";
+                        var baseInteraction = iInteraction.TryCast<Il2CppTLD.Interactions.BaseInteraction>();
+                        if (baseInteraction != null)
+                            active = baseInteraction.GetIl2CppType().Name + " ('" + baseInteraction.gameObject.name + "')";
                     }
                     catch { }
                 }
             }
-            catch (System.Exception ex) { active = "ERROR(" + ex.GetType().Name + ")"; }
+            catch (System.Exception exception) { active = "ERROR(" + exception.GetType().Name + ")"; }
 
-            ModLogger.Info($"[DIAG] Player: activeInteraction={active} nearCrosshair={Ask(() => pm.IsInteractionNearCrosshair.ToString())} controlMode={Ask(() => pm.GetControlMode().ToString())} objectToPlace={Ask(() => pm.m_ObjectToPlace == null ? "yok" : pm.m_ObjectToPlace.name)}");
+            ModLogger.Info($"[DIAG] Player: activeInteraction={active} nearCrosshair={Ask(() => playerManager.IsInteractionNearCrosshair.ToString())} controlMode={Ask(() => playerManager.GetControlMode().ToString())} objectToPlace={Ask(() => playerManager.m_ObjectToPlace == null ? "yok" : playerManager.m_ObjectToPlace.name)}");
 
             // The mod forces InCustomizableSafehouse to true inside every clone so that
             // decorating works there at all. If that is what is putting the crosshair on
             // the wrong interaction, it shows up here first.
             try
             {
-                var sm = GameManager.GetSafehouseManager();
-                ModLogger.Info(sm == null
+                var safehouseManager = GameManager.GetSafehouseManager();
+                ModLogger.Info(safehouseManager == null
                     ? "[DIAG] No SafehouseManager."
-                    : $"[DIAG] Safehouse: customizable={Ask(() => sm.InCustomizableSafehouse().ToString())} customizing={Ask(() => sm.IsCustomizing().ToString())}");
+                    : $"[DIAG] Safehouse: customizable={Ask(() => safehouseManager.InCustomizableSafehouse().ToString())} customizing={Ask(() => safehouseManager.IsCustomizing().ToString())}");
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Info($"[DIAG] Safehouse state could not be read: {ex.Message}");
+                ModLogger.Info($"[DIAG] Safehouse state could not be read: {exception.Message}");
             }
         }
 
@@ -283,50 +283,50 @@ namespace SeamlessInteriors
                 ModLogger.Info($"[DIAG] SafeCracking count in the scene: {count}");
                 if (safes == null) return;
 
-                foreach (var s in safes)
+                foreach (var safeCracking in safes)
                 {
-                    if (s == null || s.gameObject == null) continue;
+                    if (safeCracking == null || safeCracking.gameObject == null) continue;
 
-                    GameObject go = s.gameObject;
+                    GameObject gameObject = safeCracking.gameObject;
 
                     string owner = "(not in a clone)";
                     try
                     {
-                        var inst = FindInstanceOwning(go.transform);
-                        if (inst != null) owner = inst.Config.ResolvedInstanceId;
+                        var instance = FindInstanceOwning(gameObject.transform);
+                        if (instance != null) owner = instance.Config.ResolvedInstanceId;
                     }
                     catch { }
 
                     string locked = "?";
                     try
                     {
-                        var c = go.GetComponent<Il2Cpp.Container>();
-                        if (c != null) locked = c.IsSafeLocked().ToString();
+                        var container = gameObject.GetComponent<Il2Cpp.Container>();
+                        if (container != null) locked = container.IsSafeLocked().ToString();
                     }
                     catch { }
 
                     Vector3 p = Vector3.zero;
-                    try { p = go.transform.position; } catch { }
+                    try { p = gameObject.transform.position; } catch { }
 
-                    ModLogger.Info($"[DIAG]   safe '{go.name}' owner={owner} active={Ask(() => go.activeInHierarchy.ToString())} locked={locked} pos=({p.x:F2},{p.y:F2},{p.z:F2}) parent={Ask(() => go.transform.parent != null ? go.transform.parent.name : "ROOT")} scene={Ask(() => go.scene.name)}");
+                    ModLogger.Info($"[DIAG]   safe '{gameObject.name}' owner={owner} active={Ask(() => gameObject.activeInHierarchy.ToString())} locked={locked} pos=({p.x:F2},{p.y:F2},{p.z:F2}) parent={Ask(() => gameObject.transform.parent != null ? gameObject.transform.parent.name : "ROOT")} scene={Ask(() => gameObject.scene.name)}");
                 }
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Info($"[DIAG] Safe census failed: {ex.Message}");
+                ModLogger.Info($"[DIAG] Safe census failed: {exception.Message}");
             }
         }
 
         private static void DiagnoseCrosshair()
         {
-            var cam = GameManager.GetMainCamera();
-            if (cam == null)
+            var camera = GameManager.GetMainCamera();
+            if (camera == null)
             {
                 ModLogger.Info("[DIAG] Main camera not found, crosshair test skipped.");
                 return;
             }
 
-            Ray ray = new Ray(cam.transform.position, cam.transform.forward);
+            Ray ray = new Ray(camera.transform.position, camera.transform.forward);
             RaycastHit[] hits = Physics.RaycastAll(ray, DIAG_RADIUS, Physics.AllLayers, QueryTriggerInteraction.Collide);
 
             if (hits == null || hits.Length == 0)
@@ -341,18 +341,18 @@ namespace SeamlessInteriors
             sorted.Sort(delegate (RaycastHit a, RaycastHit b) { return a.distance.CompareTo(b.distance); });
 
             ModLogger.Info($"[DIAG] The crosshair ray hit {sorted.Count} colliders (near to far):");
-            for (int i = 0; i < sorted.Count; i++)
+            for (int index = 0; index < sorted.Count; index++)
             {
-                var col = sorted[i].collider;
-                if (col == null) continue;
+                var collider = sorted[index].collider;
+                if (collider == null) continue;
 
-                GameObject go = col.gameObject;
-                bool hasGear = go.GetComponentInParent<Il2Cpp.GearItem>() != null;
-                bool hasPlaceable = go.GetComponentInParent<Il2CppTLD.Placement.Placeable>() != null;
+                GameObject gameObject = collider.gameObject;
+                bool hasGear = gameObject.GetComponentInParent<Il2Cpp.GearItem>() != null;
+                bool hasPlaceable = gameObject.GetComponentInParent<Il2CppTLD.Placement.Placeable>() != null;
 
-                ModLogger.Info($"[DIAG]   {i + 1}. {go.name} d={sorted[i].distance:F2}m layer={LayerMask.LayerToName(go.layer)}({go.layer}) trigger={col.isTrigger} gear={hasGear} placeable={hasPlaceable} parent={(go.transform.parent != null ? go.transform.parent.name : "ROOT")}");
+                ModLogger.Info($"[DIAG]   {index + 1}. {gameObject.name} d={sorted[index].distance:F2}m layer={LayerMask.LayerToName(gameObject.layer)}({gameObject.layer}) trigger={collider.isTrigger} gear={hasGear} placeable={hasPlaceable} parent={(gameObject.transform.parent != null ? gameObject.transform.parent.name : "ROOT")}");
 
-                if (i < DIAG_INTERACTION_HITS) DescribeInteractionState(go);
+                if (index < DIAG_INTERACTION_HITS) DescribeInteractionState(gameObject);
             }
         }
 
@@ -376,22 +376,22 @@ namespace SeamlessInteriors
         // ─────────────────────────────────────────────────────────────────
         private const int DIAG_INTERACTION_HITS = 3;
 
-        private static void DescribeInteractionState(GameObject go)
+        private static void DescribeInteractionState(GameObject gameObject)
         {
-            if (go == null) return;
+            if (gameObject == null) return;
 
             try
             {
-                var g = go.GetComponentInParent<Il2Cpp.ObjectGuid>();
-                if (g != null)
-                    ModLogger.Info($"[DIAG]      identity: guid={Safe(ModGuid(g))} pdid={Safe(g.PDID)}");
+                var objectGuid = gameObject.GetComponentInParent<Il2Cpp.ObjectGuid>();
+                if (objectGuid != null)
+                    ModLogger.Info($"[DIAG]      identity: guid={Safe(ModGuid(objectGuid))} pdid={Safe(objectGuid.PDID)}");
             }
-            catch (System.Exception ex) { ModLogger.Info($"[DIAG]      identity could not be read: {ex.Message}"); }
+            catch (System.Exception exception) { ModLogger.Info($"[DIAG]      identity could not be read: {exception.Message}"); }
 
             // ── Container ─────────────────────────────────────────────────
             Il2Cpp.Container container = null;
-            try { container = go.GetComponentInParent<Il2Cpp.Container>(); }
-            catch (System.Exception ex) { ModLogger.Info($"[DIAG]      Container lookup failed: {ex.Message}"); }
+            try { container = gameObject.GetComponentInParent<Il2Cpp.Container>(); }
+            catch (System.Exception exception) { ModLogger.Info($"[DIAG]      Container lookup failed: {exception.Message}"); }
 
             if (container != null)
             {
@@ -412,7 +412,7 @@ namespace SeamlessInteriors
 
             // ── SafeCracking ──────────────────────────────────────────────
             Il2Cpp.SafeCracking safe = null;
-            try { safe = go.GetComponentInParent<Il2Cpp.SafeCracking>(); } catch { }
+            try { safe = gameObject.GetComponentInParent<Il2Cpp.SafeCracking>(); } catch { }
             if (safe == null && container != null) { try { safe = container.GetSafe(); } catch { } }
 
             if (safe != null)
@@ -427,7 +427,7 @@ namespace SeamlessInteriors
             // ── The interactions themselves ───────────────────────────────
             try
             {
-                var interactions = go.GetComponentsInParent<Il2CppTLD.Interactions.BaseInteraction>(true);
+                var interactions = gameObject.GetComponentsInParent<Il2CppTLD.Interactions.BaseInteraction>(true);
                 if (interactions == null || interactions.Length == 0)
                 {
                     ModLogger.Info("[DIAG]      NO interaction component (this object is not clickable in the first place).");
@@ -459,48 +459,48 @@ namespace SeamlessInteriors
                     string computed = "-", actionText = "-";
                     string ownEnabled = "-", ownCan = "-", ownActive = "-";
 
-                    var ci = it.TryCast<Il2Cpp.ContainerInteraction>();
-                    if (ci != null)
+                    var containerInteraction = it.TryCast<Il2Cpp.ContainerInteraction>();
+                    if (containerInteraction != null)
                     {
-                        computed = Ask(() => ci.GetHoverText());
-                        actionText = Ask(() => ci.GetInteractiveActionText());
-                        ownEnabled = Ask(() => ci.IsEnabled.ToString());
-                        ownCan = Ask(() => ci.CanInteract.ToString());
-                        ownActive = Ask(() => ci.IsActive.ToString());
+                        computed = Ask(() => containerInteraction.GetHoverText());
+                        actionText = Ask(() => containerInteraction.GetInteractiveActionText());
+                        ownEnabled = Ask(() => containerInteraction.IsEnabled.ToString());
+                        ownCan = Ask(() => containerInteraction.CanInteract.ToString());
+                        ownActive = Ask(() => containerInteraction.IsActive.ToString());
                     }
 
                     ModLogger.Info($"[DIAG]      {typeName} '{Ask(() => it.gameObject.name)}' componentEnabled={Ask(() => it.enabled.ToString())} [base] IsEnabled={Ask(() => it.IsEnabled.ToString())} CanInteract={Ask(() => it.CanInteract.ToString())} | [own] IsEnabled={ownEnabled} CanInteract={ownCan} IsActive={ownActive} | text='{Ask(() => it.HoverText)}' computedText='{computed}' actionText='{actionText}'");
                 }
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Info($"[DIAG]      Interaction components could not be read: {ex.Message}");
+                ModLogger.Info($"[DIAG]      Interaction components could not be read: {exception.Message}");
             }
         }
 
-        private static void DescribeComponents(GameObject go)
+        private static void DescribeComponents(GameObject gameObject)
         {
-            if (go == null) return;
+            if (gameObject == null) return;
 
             try
             {
-                var comps = go.GetComponents<Component>();
-                if (comps == null) return;
+                var components = gameObject.GetComponents<Component>();
+                if (components == null) return;
 
                 var names = new List<string>();
-                foreach (var c in comps)
+                foreach (var component in components)
                 {
-                    if (c == null) { names.Add("(olu)"); continue; }
+                    if (component == null) { names.Add("(olu)"); continue; }
 
                     string n = "?";
-                    try { n = c.GetIl2CppType().Name; } catch { }
+                    try { n = component.GetIl2CppType().Name; } catch { }
 
                     // A disabled Behaviour is worth marking - "the component is there" and
                     // "the component is running" are different statements.
                     try
                     {
-                        var b = c.TryCast<Behaviour>();
-                        if (b != null && !b.enabled) n += "(disabled)";
+                        var behaviour = component.TryCast<Behaviour>();
+                        if (behaviour != null && !behaviour.enabled) n += "(disabled)";
                     }
                     catch { }
 
@@ -509,9 +509,9 @@ namespace SeamlessInteriors
 
                 ModLogger.Info($"[DIAG]      components ({names.Count}): {string.Join(", ", names.ToArray())}");
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Info($"[DIAG]      component list could not be read: {ex.Message}");
+                ModLogger.Info($"[DIAG]      component list could not be read: {exception.Message}");
             }
         }
 
@@ -519,50 +519,50 @@ namespace SeamlessInteriors
         // to the MeshCollider), and the crosshair ray reports the object twice because of
         // it. Which of the two the game's own pick lands on is not something the hit list
         // above can show, so both are described here.
-        private static void DescribeColliders(GameObject go)
+        private static void DescribeColliders(GameObject gameObject)
         {
-            if (go == null) return;
+            if (gameObject == null) return;
 
             try
             {
-                var cols = go.GetComponents<Collider>();
-                if (cols == null || cols.Length == 0) return;
+                var colliders = gameObject.GetComponents<Collider>();
+                if (colliders == null || colliders.Length == 0) return;
 
                 var parts = new List<string>();
-                foreach (var c in cols)
+                foreach (var collider in colliders)
                 {
-                    if (c == null) continue;
+                    if (collider == null) continue;
 
                     string t = "?";
-                    try { t = c.GetIl2CppType().Name; } catch { }
-                    parts.Add($"{t}(enabled={Ask(() => c.enabled.ToString())},trigger={Ask(() => c.isTrigger.ToString())})");
+                    try { t = collider.GetIl2CppType().Name; } catch { }
+                    parts.Add($"{t}(enabled={Ask(() => collider.enabled.ToString())},trigger={Ask(() => collider.isTrigger.ToString())})");
                 }
 
                 ModLogger.Info($"[DIAG]      colliders: {string.Join(", ", parts.ToArray())}");
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Info($"[DIAG]      collider list could not be read: {ex.Message}");
+                ModLogger.Info($"[DIAG]      collider list could not be read: {exception.Message}");
             }
         }
 
         // "No icon, no marker, no interaction at all" is the report, and this component is
         // literally the list of icons the object asks the HUD to show. An empty list here
         // would be that sentence in data.
-        private static void DescribeHoverIcons(GameObject go)
+        private static void DescribeHoverIcons(GameObject gameObject)
         {
-            if (go == null) return;
+            if (gameObject == null) return;
 
             try
             {
-                var h = go.GetComponent<Il2Cpp.HoverIconsToShow>();
-                if (h == null)
+                var hoverIconsToShow = gameObject.GetComponent<Il2Cpp.HoverIconsToShow>();
+                if (hoverIconsToShow == null)
                 {
                     ModLogger.Info("[DIAG]      NO HoverIconsToShow.");
                     return;
                 }
 
-                var icons = h.m_HoverIcons;
+                var icons = hoverIconsToShow.m_HoverIcons;
                 if (icons == null || icons.Length == 0)
                 {
                     ModLogger.Info("[DIAG]      HoverIconsToShow: icon list is EMPTY.");
@@ -570,13 +570,13 @@ namespace SeamlessInteriors
                 }
 
                 var names = new List<string>();
-                for (int i = 0; i < icons.Length; i++) names.Add(icons[i].ToString());
+                for (int index = 0; index < icons.Length; index++) names.Add(icons[index].ToString());
 
                 ModLogger.Info($"[DIAG]      HoverIconsToShow ({icons.Length}): {string.Join(", ", names.ToArray())}");
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Info($"[DIAG]      HoverIconsToShow could not be read: {ex.Message}");
+                ModLogger.Info($"[DIAG]      HoverIconsToShow could not be read: {exception.Message}");
             }
         }
 
@@ -594,15 +594,15 @@ namespace SeamlessInteriors
         // out of the interaction system no longer running. That is exactly the shape of
         // "it is there, it answers every question correctly, and the game will not look
         // at it".
-        private static void DescribeXPModeGate(GameObject go)
+        private static void DescribeXPModeGate(GameObject gameObject)
         {
-            if (go == null) return;
+            if (gameObject == null) return;
 
             try
             {
                 string mode = Ask(() => Il2Cpp.ExperienceModeManager.GetCurrentExperienceModeType().ToString());
 
-                var gate = go.GetComponent<Il2Cpp.DisableObjectForXPMode>();
+                var gate = gameObject.GetComponent<Il2Cpp.DisableObjectForXPMode>();
                 if (gate == null)
                 {
                     ModLogger.Info($"[DIAG]      XP mode={mode}, no DisableObjectForXPMode.");
@@ -617,7 +617,7 @@ namespace SeamlessInteriors
                     else
                     {
                         var names = new List<string>();
-                        for (int i = 0; i < list.Count; i++) names.Add(list[i].ToString());
+                        for (int index = 0; index < list.Count; index++) names.Add(list[index].ToString());
                         modes = names.Count == 0 ? "(bos)" : string.Join("/", names.ToArray());
                     }
                 }
@@ -625,9 +625,9 @@ namespace SeamlessInteriors
 
                 ModLogger.Info($"[DIAG]      XP mode={mode} | DisableObjectForXPMode componentEnabled={Ask(() => gate.enabled.ToString())} shouldDisableForThisMode={Ask(() => gate.ShouldDisableForCurrentMode().ToString())} modesToDisable={modes} storySeparate={Ask(() => gate.m_HandleStoryModesSeparately.ToString())}");
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Info($"[DIAG]      XP mode gate could not be read: {ex.Message}");
+                ModLogger.Info($"[DIAG]      XP mode gate could not be read: {exception.Message}");
             }
         }
 
@@ -639,7 +639,7 @@ namespace SeamlessInteriors
                 string v = read();
                 return string.IsNullOrEmpty(v) ? "(bos)" : v;
             }
-            catch (System.Exception ex) { return "ERROR(" + ex.GetType().Name + ")"; }
+            catch (System.Exception exception) { return "ERROR(" + exception.GetType().Name + ")"; }
         }
 
         private static string Safe(string s)
@@ -647,50 +647,50 @@ namespace SeamlessInteriors
             return string.IsNullOrEmpty(s) ? "(none)" : s;
         }
 
-        private static void DiagnoseNearbyItems(SeamlessInteriorInstance instance, Vector3 playerPos)
+        private static void DiagnoseNearbyItems(SeamlessInteriorInstance instance, Vector3 playerPosition)
         {
             int total = 0, brokenCount = 0;
 
             foreach (var gear in InteriorScan.Gear(instance.MasterInterior))
             {
                 if (gear == null || gear.gameObject == null) continue;
-                if (Vector3.Distance(gear.transform.position, playerPos) > DIAG_RADIUS) continue;
+                if (Vector3.Distance(gear.transform.position, playerPosition) > DIAG_RADIUS) continue;
 
                 total++;
 
-                GameObject go = gear.gameObject;
+                GameObject gameObject = gear.gameObject;
                 int colTotal = 0, colOn = 0;
-                foreach (var c in InteriorScan.Colliders(go))
+                foreach (var collider in InteriorScan.Colliders(gameObject))
                 {
-                    if (c == null) continue;
+                    if (collider == null) continue;
                     colTotal++;
-                    if (c.enabled) colOn++;
+                    if (collider.enabled) colOn++;
                 }
 
                 int rendTotal = 0, rendOn = 0;
-                foreach (var r in InteriorScan.Renderers(go))
+                foreach (var renderer in InteriorScan.Renderers(gameObject))
                 {
-                    if (r == null) continue;
+                    if (renderer == null) continue;
                     rendTotal++;
-                    if (r.enabled) rendOn++;
+                    if (renderer.enabled) rendOn++;
                 }
 
                 // Visible but untouchable is exactly the failure mode described above.
-                bool visible = go.activeInHierarchy && rendOn > 0;
-                bool touchable = go.activeInHierarchy && colOn > 0;
+                bool visible = gameObject.activeInHierarchy && rendOn > 0;
+                bool touchable = gameObject.activeInHierarchy && colOn > 0;
                 bool broken = visible && !touchable;
                 if (broken) brokenCount++;
 
                 string placeableState = "none";
-                var p = go.GetComponent<Il2CppTLD.Placement.Placeable>();
-                if (p != null)
+                var placeable = gameObject.GetComponent<Il2CppTLD.Placement.Placeable>();
+                if (placeable != null)
                 {
-                    try { placeableState = Il2CppTLD.Placement.PlaceableManager.GetPlacementState(p).ToString(); }
+                    try { placeableState = Il2CppTLD.Placement.PlaceableManager.GetPlacementState(placeable).ToString(); }
                     catch { placeableState = "unreadable"; }
-                    if (p.m_Invalidated) placeableState += " (invalidated)";
+                    if (placeable.m_Invalidated) placeableState += " (invalidated)";
                 }
 
-                ModLogger.Info($"[DIAG]   {(broken ? ">>> COLLIDER KAPALI <<< " : "")}{go.name} active={go.activeInHierarchy} collider={colOn}/{colTotal} renderer={rendOn}/{rendTotal} layer={LayerMask.LayerToName(go.layer)}({go.layer}) gearComp={gear.enabled} placeable={placeableState}");
+                ModLogger.Info($"[DIAG]   {(broken ? ">>> COLLIDER KAPALI <<< " : "")}{gameObject.name} active={gameObject.activeInHierarchy} collider={colOn}/{colTotal} renderer={rendOn}/{rendTotal} layer={LayerMask.LayerToName(gameObject.layer)}({gameObject.layer}) gearComp={gear.enabled} placeable={placeableState}");
             }
 
             ModLogger.Info($"[DIAG] There are {total} items within {DIAG_RADIUS}m, {brokenCount} of them are VISIBLE BUT THEIR COLLIDER IS DISABLED.");

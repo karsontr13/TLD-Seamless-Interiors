@@ -81,9 +81,9 @@ namespace SeamlessInteriors
         // The private layer a room is drawn on while held for the views in from outside, or -1.
         internal static int OutsideInHeldRoomLayer(string instanceId)
         {
-            for (int i = 0; i < s_OutsideInBuildings.Count; i++)
+            for (int index = 0; index < s_OutsideInBuildings.Count; index++)
             {
-                var building = s_OutsideInBuildings[i];
+                var building = s_OutsideInBuildings[index];
                 if (building.Borrowed && building.InstanceId == instanceId) return building.Layer;
             }
             return -1;
@@ -338,8 +338,8 @@ namespace SeamlessInteriors
             for (int taken = 0; taken < allowed && s_OutsideInHeldOrder.Count > 0; taken++)
             {
                 int best = 0;
-                for (int i = 1; i < s_OutsideInHeldOrder.Count; i++)
-                    if (HeldRoomRank(s_OutsideInHeldOrder[i]) < HeldRoomRank(s_OutsideInHeldOrder[best])) best = i;
+                for (int innerIndex = 1; innerIndex < s_OutsideInHeldOrder.Count; innerIndex++)
+                    if (HeldRoomRank(s_OutsideInHeldOrder[innerIndex]) < HeldRoomRank(s_OutsideInHeldOrder[best])) best = innerIndex;
 
                 var pick = s_OutsideInHeldOrder[best];
                 s_OutsideInHeldOrder.RemoveAt(best);
@@ -361,10 +361,10 @@ namespace SeamlessInteriors
             Bounds mine;
             if (candidate.Instance == null || !candidate.Instance.TryGetRoomWorldBox(out mine)) return false;
             mine.Expand(-2f * OUTSIDE_IN_ROOM_OVERLAP_SLACK);
-            for (int i = 0; i < s_OutsideInChosen.Count; i++)
+            for (int index = 0; index < s_OutsideInChosen.Count; index++)
             {
                 Bounds other;
-                if (s_OutsideInChosen[i].Instance != null && s_OutsideInChosen[i].Instance.TryGetRoomWorldBox(out other) && mine.Intersects(other))
+                if (s_OutsideInChosen[index].Instance != null && s_OutsideInChosen[index].Instance.TryGetRoomWorldBox(out other) && mine.Intersects(other))
                     return true;
             }
             return false;

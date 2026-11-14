@@ -30,8 +30,8 @@ namespace SeamlessInteriors
 
         public static bool IsModSettingsLoaded()
         {
-            foreach (var asm in System.AppDomain.CurrentDomain.GetAssemblies())
-                if (asm.GetName().Name == "ModSettings") return true;
+            foreach (var assembly in System.AppDomain.CurrentDomain.GetAssemblies())
+                if (assembly.GetName().Name == "ModSettings") return true;
             return false;
         }
 
@@ -43,9 +43,9 @@ namespace SeamlessInteriors
                 return;
             }
             try { RegisterSettingsPage(); }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[SETTINGS] The settings page could not be added: {ex.Message}");
+                ModLogger.Warning($"[SETTINGS] The settings page could not be added: {exception.Message}");
             }
         }
 

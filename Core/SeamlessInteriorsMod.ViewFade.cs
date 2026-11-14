@@ -39,9 +39,9 @@ namespace SeamlessInteriors
             return Time.unscaledDeltaTime / Mathf.Max(OutsideInFadeSeconds, 0.01f);
         }
 
-        private static float OutsideInPaneLevel(OutsideInBuilding b, int index)
+        private static float OutsideInPaneLevel(OutsideInBuilding outsideInBuilding, int index)
         {
-            return index >= 0 && index < b.PaneLevel.Count ? b.PaneLevel[index] : 0f;
+            return index >= 0 && index < outsideInBuilding.PaneLevel.Count ? outsideInBuilding.PaneLevel[index] : 0f;
         }
 
         // The view's material for this much of it showing. Fully in: the slot's own opaque material.
@@ -74,7 +74,7 @@ namespace SeamlessInteriors
         private static void DestroyOutsideInFadeMaterials()
         {
             if (s_OutsideInFadeMaterials == null) return;
-            foreach (var m in s_OutsideInFadeMaterials) if (m != null) Object.Destroy(m);
+            foreach (var material in s_OutsideInFadeMaterials) if (material != null) Object.Destroy(material);
             s_OutsideInFadeMaterials = null;
         }
 
@@ -91,18 +91,18 @@ namespace SeamlessInteriors
             var groupsSeen = new HashSet<long>();
             for (int a = 0; a < s_OutsideInCandidates.Count; a++)
             {
-                var b = s_OutsideInCandidateBuilding[a];
+                var outsideInBuilding = s_OutsideInCandidateBuilding[a];
                 int index = s_OutsideInCandidates[a];
                 bool wanted = false;
-                if (b.CamerasOn && users < s_OutsideInSlotCount)
+                if (outsideInBuilding.CamerasOn && users < s_OutsideInSlotCount)
                 {
                     long key = -1;
                     if (wallCameras)
                     {
-                        BindOutsideIn(b);
-                        EnsureOutsideInWallGroups(b);
-                        int g = b.ApertureWallGroup[index];
-                        if (g >= 0 && b.WallGroups[g].Members.Count > 1) key = ((long)b.GetHashCode() << 20) | (long)g;
+                        BindOutsideIn(outsideInBuilding);
+                        EnsureOutsideInWallGroups(outsideInBuilding);
+                        int g = outsideInBuilding.ApertureWallGroup[index];
+                        if (g >= 0 && outsideInBuilding.WallGroups[g].Members.Count > 1) key = ((long)outsideInBuilding.GetHashCode() << 20) | (long)g;
                     }
                     if (key < 0 || groupsSeen.Add(key)) users++;
                     wanted = true;
@@ -114,23 +114,23 @@ namespace SeamlessInteriors
             var order = new List<int>(s_OutsideInCandidates.Count);
             for (int a = 0; a < s_OutsideInCandidates.Count; a++) if (OutsideInPaneLevel(s_OutsideInCandidateBuilding[a], s_OutsideInCandidates[a]) > 0f) order.Add(a);
             for (int a = 0; a < s_OutsideInCandidates.Count; a++) if (OutsideInPaneLevel(s_OutsideInCandidateBuilding[a], s_OutsideInCandidates[a]) <= 0f) order.Add(a);
-            var c = new List<int>(order.Count); var bl = new List<OutsideInBuilding>(order.Count); var p = new List<float>(order.Count); var w = new List<bool>(order.Count);
-            foreach (int a in order) { c.Add(s_OutsideInCandidates[a]); bl.Add(s_OutsideInCandidateBuilding[a]); p.Add(s_OutsideInPriority[a]); w.Add(s_OutsideInCandidateWanted[a]); }
+            var c = new List<int>(order.Count); var outsideInBuildings = new List<OutsideInBuilding>(order.Count); var p = new List<float>(order.Count); var w = new List<bool>(order.Count);
+            foreach (int a in order) { c.Add(s_OutsideInCandidates[a]); outsideInBuildings.Add(s_OutsideInCandidateBuilding[a]); p.Add(s_OutsideInPriority[a]); w.Add(s_OutsideInCandidateWanted[a]); }
             s_OutsideInCandidates.Clear(); s_OutsideInCandidates.AddRange(c);
-            s_OutsideInCandidateBuilding.Clear(); s_OutsideInCandidateBuilding.AddRange(bl);
+            s_OutsideInCandidateBuilding.Clear(); s_OutsideInCandidateBuilding.AddRange(outsideInBuildings);
             s_OutsideInPriority.Clear(); s_OutsideInPriority.AddRange(p);
             s_OutsideInCandidateWanted.Clear(); s_OutsideInCandidateWanted.AddRange(w);
         }
 
-        private static void MarkOutsideInPaneDrawn(OutsideInBuilding b, int index, bool wanted)
+        private static void MarkOutsideInPaneDrawn(OutsideInBuilding outsideInBuilding, int index, bool wanted)
         {
-            while (b.PaneDrawnFrame.Count < b.Apertures.Count) b.PaneDrawnFrame.Add(-1);
-            while (b.PaneWanted.Count < b.Apertures.Count) b.PaneWanted.Add(false);
-            while (b.PaneDrawnLastFrame.Count < b.Apertures.Count) b.PaneDrawnLastFrame.Add(false);
-            if (index < 0 || index >= b.PaneDrawnFrame.Count) return;
-            if (b.PaneDrawnFrame[index] != Time.frameCount) b.PaneDrawnLastFrame[index] = b.PaneDrawnFrame[index] == Time.frameCount - 1;
-            b.PaneDrawnFrame[index] = Time.frameCount;
-            b.PaneWanted[index] = wanted;
+            while (outsideInBuilding.PaneDrawnFrame.Count < outsideInBuilding.Apertures.Count) outsideInBuilding.PaneDrawnFrame.Add(-1);
+            while (outsideInBuilding.PaneWanted.Count < outsideInBuilding.Apertures.Count) outsideInBuilding.PaneWanted.Add(false);
+            while (outsideInBuilding.PaneDrawnLastFrame.Count < outsideInBuilding.Apertures.Count) outsideInBuilding.PaneDrawnLastFrame.Add(false);
+            if (index < 0 || index >= outsideInBuilding.PaneDrawnFrame.Count) return;
+            if (outsideInBuilding.PaneDrawnFrame[index] != Time.frameCount) outsideInBuilding.PaneDrawnLastFrame[index] = outsideInBuilding.PaneDrawnFrame[index] == Time.frameCount - 1;
+            outsideInBuilding.PaneDrawnFrame[index] = Time.frameCount;
+            outsideInBuilding.PaneWanted[index] = wanted;
         }
 
         // After the draw loop. A pane drawn this frame moves toward in if wanted and toward out if not;
@@ -148,16 +148,16 @@ namespace SeamlessInteriors
             int frame = Time.frameCount;
             for (int h = 0; h < s_OutsideInBuildings.Count; h++)
             {
-                var b = s_OutsideInBuildings[h];
-                while (b.PaneLevel.Count < b.Apertures.Count) b.PaneLevel.Add(0f);
-                for (int i = 0; i < b.PaneLevel.Count; i++)
+                var outsideInBuilding = s_OutsideInBuildings[h];
+                while (outsideInBuilding.PaneLevel.Count < outsideInBuilding.Apertures.Count) outsideInBuilding.PaneLevel.Add(0f);
+                for (int innerIndex = 0; innerIndex < outsideInBuilding.PaneLevel.Count; innerIndex++)
                 {
-                    bool drawn = i < b.PaneDrawnFrame.Count && b.PaneDrawnFrame[i] == frame;
-                    if (!drawn) { b.PaneLevel[i] = 0f; continue; }
-                    bool wanted = i < b.PaneWanted.Count && b.PaneWanted[i];
-                    bool starting = !(i < b.PaneDrawnLastFrame.Count && b.PaneDrawnLastFrame[i]);
-                    if (starting && wanted && !handover) b.PaneLevel[i] = Mathf.Max(b.PaneLevel[i], b.Level);
-                    b.PaneLevel[i] = Mathf.MoveTowards(b.PaneLevel[i], wanted ? 1f : 0f, step);
+                    bool drawn = innerIndex < outsideInBuilding.PaneDrawnFrame.Count && outsideInBuilding.PaneDrawnFrame[innerIndex] == frame;
+                    if (!drawn) { outsideInBuilding.PaneLevel[innerIndex] = 0f; continue; }
+                    bool wanted = innerIndex < outsideInBuilding.PaneWanted.Count && outsideInBuilding.PaneWanted[innerIndex];
+                    bool starting = !(innerIndex < outsideInBuilding.PaneDrawnLastFrame.Count && outsideInBuilding.PaneDrawnLastFrame[innerIndex]);
+                    if (starting && wanted && !handover) outsideInBuilding.PaneLevel[innerIndex] = Mathf.Max(outsideInBuilding.PaneLevel[innerIndex], outsideInBuilding.Level);
+                    outsideInBuilding.PaneLevel[innerIndex] = Mathf.MoveTowards(outsideInBuilding.PaneLevel[innerIndex], wanted ? 1f : 0f, step);
                 }
             }
         }

@@ -54,11 +54,11 @@ namespace SeamlessInteriors
 
             // Fix the environment in one go (one flash, not 15).
             SeamlessInteriorInstance anyInstance = null;
-            foreach (var inst in ActiveInteriors.Values)
+            foreach (var instance in ActiveInteriors.Values)
             {
-                if (inst.RunCompleted && inst.MasterInterior != null)
+                if (instance.RunCompleted && instance.MasterInterior != null)
                 {
-                    anyInstance = inst;
+                    anyInstance = instance;
                     break;
                 }
             }
@@ -67,16 +67,16 @@ namespace SeamlessInteriors
                 UpdateGlobalEnvironment(anyInstance);
 
             // Enable the renderers of every instance.
-            foreach (var inst in ActiveInteriors.Values)
+            foreach (var instance in ActiveInteriors.Values)
             {
-                if (inst.RunCompleted && inst.MasterInterior != null)
+                if (instance.RunCompleted && instance.MasterInterior != null)
                 {
-                    ShowCloneRenderers(inst);
+                    ShowCloneRenderers(instance);
 
                     // Wherever renderers are enabled unconditionally the colliders have to
                     // be enabled too, otherwise items are visible but non-interactive
                     // (see SeamlessInteriorsMod.Interactivity.cs).
-                    RestoreInteriorItemColliders(inst);
+                    RestoreInteriorItemColliders(instance);
                 }
             }
 
@@ -177,7 +177,7 @@ namespace SeamlessInteriors
 
             // The interior's baked probes, read before anything is moved (dark mode lights items with them).
             try { CaptureInteriorProbes(baseName, s_InteriorMain); }
-            catch (System.Exception ex) { ModLogger.Warning($"[INTERIOR-PROBES] {baseName}: {ex.Message}"); }
+            catch (System.Exception exception) { ModLogger.Warning($"[INTERIOR-PROBES] {baseName}: {exception.Message}"); }
 
             // BOTH MODES merge the interior lightmaps into the outdoor array, keeping the outdoor
             // ones intact; outdoor mode only stops the renderers using them, so F8 can switch live.
@@ -188,12 +188,12 @@ namespace SeamlessInteriors
                 {
                     // The interior scene load added new lightmaps - merge them in.
                     var merged = new LightmapData[interiorLightmaps.Length];
-                    for (int i = 0; i < interiorLightmaps.Length; i++)
+                    for (int index = 0; index < interiorLightmaps.Length; index++)
                     {
-                        if (i < cachedLightmaps.Length)
-                            merged[i] = cachedLightmaps[i]; // keep the outdoor lightmaps
+                        if (index < cachedLightmaps.Length)
+                            merged[index] = cachedLightmaps[index]; // keep the outdoor lightmaps
                         else
-                            merged[i] = interiorLightmaps[i]; // append the interior ones
+                            merged[index] = interiorLightmaps[index]; // append the interior ones
                     }
                     UnityEngine.LightmapSettings.lightmaps = merged;
                 }
@@ -220,10 +220,10 @@ namespace SeamlessInteriors
                 if (!scn.isLoaded) continue;
                 GameObject[] sceneRoots = RealRootObjects(scn);
                 ModExceptions.ApplySafehouseCustomizationPlus(scn, sceneRoots);
-                foreach (GameObject rootObj in sceneRoots)
+                foreach (GameObject rootGameObject in sceneRoots)
                 {
-                    if (rootObj == instance.MasterInterior) continue;
-                    rootObj.transform.SetParent(instance.MasterInterior.transform, false);
+                    if (rootGameObject == instance.MasterInterior) continue;
+                    rootGameObject.transform.SetParent(instance.MasterInterior.transform, false);
                 }
             }
 
@@ -275,8 +275,8 @@ namespace SeamlessInteriors
         private static List<Renderer> CollectDisabledRenderers(GameObject root)
         {
             var result = new List<Renderer>();
-            foreach (var r in InteriorScan.Renderers(root))
-                if (r != null && !r.enabled) result.Add(r);
+            foreach (var renderer in InteriorScan.Renderers(root))
+                if (renderer != null && !renderer.enabled) result.Add(renderer);
             return result;
         }
 
@@ -287,14 +287,14 @@ namespace SeamlessInteriors
 
             var keepOff = s_KeepOffScratch;
             keepOff.Clear();
-            foreach (var r in instance.SceneDisabledRenderers)
-                if (r != null && !r.enabled) keepOff.Add(r);
+            foreach (var renderer in instance.SceneDisabledRenderers)
+                if (renderer != null && !renderer.enabled) keepOff.Add(renderer);
 
-            foreach (var r in InteriorScan.Renderers(instance.MasterInterior))
-                if (r != null) r.enabled = true;
+            foreach (var renderer in InteriorScan.Renderers(instance.MasterInterior))
+                if (renderer != null) renderer.enabled = true;
 
-            for (int i = 0; i < keepOff.Count; i++)
-                keepOff[i].enabled = false;
+            for (int index = 0; index < keepOff.Count; index++)
+                keepOff[index].enabled = false;
             keepOff.Clear();
         }
 
@@ -319,8 +319,8 @@ namespace SeamlessInteriors
             Bounds preFilter;
             bool hasPreFilter = TryGetWorldFilterBounds(instance, out preFilter, 1.2f);
 
-            Transform masterT = instance.MasterInterior.transform;
-            Transform shellT = (instance.ExteriorShell != null) ? instance.ExteriorShell.transform : null;
+            Transform masterTransform = instance.MasterInterior.transform;
+            Transform shellTransform = (instance.ExteriorShell != null) ? instance.ExteriorShell.transform : null;
 
             var hiddenIds = new HashSet<int>();
             var placeableInside = new Dictionary<int, bool>();
@@ -341,24 +341,24 @@ namespace SeamlessInteriors
 
                 if (renderer.gameObject == null) continue;
 
-                Transform rt = renderer.transform;
-                if (rt.IsChildOf(masterT)) continue;
-                if (shellT != null && rt.IsChildOf(shellT)) continue;
-                if (PlayerRefs.IsPlayerRoot(rt.root)) continue;
-                if (modOwned.Contains(rt.root.GetInstanceID())) continue;
+                Transform transform = renderer.transform;
+                if (transform.IsChildOf(masterTransform)) continue;
+                if (shellTransform != null && transform.IsChildOf(shellTransform)) continue;
+                if (PlayerRefs.IsPlayerRoot(transform.root)) continue;
+                if (modOwned.Contains(transform.root.GetInstanceID())) continue;
                 if (renderer.gameObject.scene.name == "DontDestroyOnLoad") continue;
 
                 // Gear can be picked up: once in the backpack the hide list would switch it on at the player's feet.
-                if (rt.GetComponentInParent<GearItem>() != null) continue;
+                if (transform.GetComponentInParent<GearItem>() != null) continue;
 
                 // A placeable standing inside the building is its content (the player's furniture), not scenery.
-                if (IsPlaceableInsideBuilding(instance, rt, placeableInside)) continue;
+                if (IsPlaceableInsideBuilding(instance, transform, placeableInside)) continue;
 
                 // CRITICAL: skip anything that is a child of another instance's
                 // MasterInterior or ExteriorShell. Otherwise the basement meshes
                 // (STR_FarmHouseABasementWalls_Prefab etc.) fall inside the FarmHouse
                 // bounds and get hidden as "outdoor objects".
-                if (BelongsToAnyOtherInstanceHierarchy(instance, rt)) continue;
+                if (BelongsToAnyOtherInstanceHierarchy(instance, transform)) continue;
 
                 if (!IsRendererInsideInterior(instance, b)) continue;
 
@@ -366,11 +366,11 @@ namespace SeamlessInteriors
 
                 // The colliders above and below the renderer have to go as well, otherwise
                 // the player still bumps into an invisible obstacle.
-                foreach (var col in renderer.GetComponentsInParent<Collider>(true))
-                    if (col != null && !col.isTrigger) AddHidden(instance, hiddenIds, col.gameObject);
+                foreach (var collider in renderer.GetComponentsInParent<Collider>(true))
+                    if (collider != null && !collider.isTrigger) AddHidden(instance, hiddenIds, collider.gameObject);
 
-                foreach (var col in InteriorScan.Colliders(renderer.gameObject))
-                    if (col != null && !col.isTrigger) AddHidden(instance, hiddenIds, col.gameObject);
+                foreach (var collider in InteriorScan.Colliders(renderer.gameObject))
+                    if (collider != null && !collider.isTrigger) AddHidden(instance, hiddenIds, collider.gameObject);
             }
 
             if (SeamlessInteriorsMod.s_DebugBounds)
@@ -397,25 +397,25 @@ namespace SeamlessInteriors
         // function passes a variable. Search for the call, not for one spelling of it.
         //
         // Every object this mod creates for the portals is named with one of these two prefixes.
-        internal static bool IsOwnPortalObject(GameObject go)
+        internal static bool IsOwnPortalObject(GameObject gameObject)
         {
-            if (go == null) return false;
-            string name = go.name;
+            if (gameObject == null) return false;
+            string name = gameObject.name;
             return name.StartsWith("SI_", System.StringComparison.Ordinal)
                 || name.StartsWith("SeamlessInteriors_", System.StringComparison.Ordinal);
         }
 
         // Is the renderer part of a placeable whose origin stands inside this building? Cached per placeable.
-        private static bool IsPlaceableInsideBuilding(SeamlessInteriorInstance instance, Transform t, Dictionary<int, bool> cache)
+        private static bool IsPlaceableInsideBuilding(SeamlessInteriorInstance instance, Transform transform, Dictionary<int, bool> cache)
         {
-            var p = t.GetComponentInParent<Il2CppTLD.Placement.Placeable>();
-            if (p == null) return false;
+            var placeable = transform.GetComponentInParent<Il2CppTLD.Placement.Placeable>();
+            if (placeable == null) return false;
 
-            int id = p.GetInstanceID();
+            int id = placeable.GetInstanceID();
             bool inside;
             if (!cache.TryGetValue(id, out inside))
             {
-                inside = IsPositionInsideFull(instance, p.transform.position);
+                inside = IsPositionInsideFull(instance, placeable.transform.position);
                 cache[id] = inside;
             }
             return inside;
@@ -425,44 +425,44 @@ namespace SeamlessInteriors
         // Only " (PLACED)" objects standing inside an SI building are touched.
         private static void ReviveHiddenPlacedDecorations(SeamlessInteriorInstance instance)
         {
-            var dict = Il2CppTLD.Placement.PlaceableManager.s_Placeables;
-            if (dict == null) return;
+            var dictionary = Il2CppTLD.Placement.PlaceableManager.s_Placeables;
+            if (dictionary == null) return;
 
             var revive = new List<GameObject>();
-            foreach (var entry in dict)
+            foreach (var entry in dictionary)
             {
                 var info = entry.Value;
                 if (info == null || info.m_State != Il2CppTLD.Placement.PlacementState.Inactive) continue;
 
-                var p = info.m_Handle;
-                if (p == null || p.gameObject == null || p.gameObject.activeSelf) continue;
-                if (PlayerRefs.IsPlayerRoot(p.transform.root)) continue;
-                if (IsUnderAnyMasterInterior(p.transform)) continue;
-                if (p.gameObject.name.IndexOf(SpawnedNameSuffix(), System.StringComparison.Ordinal) < 0) continue;
-                if (!instance.IsPositionInVolume(p.transform.position)) continue;
+                var placeable = info.m_Handle;
+                if (placeable == null || placeable.gameObject == null || placeable.gameObject.activeSelf) continue;
+                if (PlayerRefs.IsPlayerRoot(placeable.transform.root)) continue;
+                if (IsUnderAnyMasterInterior(placeable.transform)) continue;
+                if (placeable.gameObject.name.IndexOf(SpawnedNameSuffix(), System.StringComparison.Ordinal) < 0) continue;
+                if (!instance.IsPositionInVolume(placeable.transform.position)) continue;
 
-                revive.Add(p.gameObject);
+                revive.Add(placeable.gameObject);
             }
 
             // Switched on after the walk: OnEnable writes back into the registry.
-            foreach (var go in revive)
+            foreach (var gameObject in revive)
             {
-                go.SetActive(true);
-                ModLogger.Info($"[PLACED-FIX] {instance.Config.ResolvedInstanceId}: '{go.name}' had been left switched off; switched back on.");
+                gameObject.SetActive(true);
+                ModLogger.Info($"[PLACED-FIX] {instance.Config.ResolvedInstanceId}: '{gameObject.name}' had been left switched off; switched back on.");
             }
         }
 
         // Adds an object to the hide list, guarding against duplicates.
-        private static void AddHidden(SeamlessInteriorInstance instance, HashSet<int> seen, GameObject go)
+        private static void AddHidden(SeamlessInteriorInstance instance, HashSet<int> seen, GameObject gameObject)
         {
-            if (go == null) return;
-            if (IsOwnPortalObject(go)) return;
+            if (gameObject == null) return;
+            if (IsOwnPortalObject(gameObject)) return;
 
             // Never a placeable's own object: switching it off marks it Inactive in the save for good.
-            if (go.GetComponent<Il2CppTLD.Placement.Placeable>() != null) return;
+            if (gameObject.GetComponent<Il2CppTLD.Placement.Placeable>() != null) return;
 
-            if (!seen.Add(go.GetInstanceID())) return;
-            instance.ResolvedExternalHiddenObjects.Add(go);
+            if (!seen.Add(gameObject.GetInstanceID())) return;
+            instance.ResolvedExternalHiddenObjects.Add(gameObject);
         }
 
         // Footprint test only: shell pivots sit on the ground, below a clone lifted over the terrain.
@@ -474,15 +474,15 @@ namespace SeamlessInteriors
             return instance.IsPositionInVolume(pivot);
         }
 
-        private static bool BelongsToAnyOtherInstanceHierarchy(SeamlessInteriorInstance instance, Transform t)
+        private static bool BelongsToAnyOtherInstanceHierarchy(SeamlessInteriorInstance instance, Transform transform)
         {
             foreach (var other in ActiveInteriors.Values)
             {
                 if (other == instance) continue;
-                if (other.MasterInterior != null && t.IsChildOf(other.MasterInterior.transform)) return true;
+                if (other.MasterInterior != null && transform.IsChildOf(other.MasterInterior.transform)) return true;
                 // A neighbour's shell stays, unless that building stands inside this clone
                 // (TrailerSShape's middle trailer is CampTrailerB_3's shell).
-                if (other.ExteriorShell != null && t.IsChildOf(other.ExteriorShell.transform)
+                if (other.ExteriorShell != null && transform.IsChildOf(other.ExteriorShell.transform)
                     && !ShellStandsInside(instance, ShellPosition(other))) return true;
             }
             return false;
@@ -492,15 +492,15 @@ namespace SeamlessInteriors
         {
             if (instance.IsPositionInside(b.center)) return true;
 
-            Vector3 min = b.min;
-            Vector3 max = b.max;
+            Vector3 minimumCorner = b.min;
+            Vector3 maximumCorner = b.max;
 
-            for (int i = 0; i < 8; i++)
+            for (int index = 0; index < 8; index++)
             {
                 Vector3 corner = new Vector3(
-                    ((i & 1) == 0) ? min.x : max.x,
-                    ((i & 2) == 0) ? min.y : max.y,
-                    ((i & 4) == 0) ? min.z : max.z);
+                    ((index & 1) == 0) ? minimumCorner.x : maximumCorner.x,
+                    ((index & 2) == 0) ? minimumCorner.y : maximumCorner.y,
+                    ((index & 4) == 0) ? minimumCorner.z : maximumCorner.z);
 
                 if (instance.IsPositionInside(corner)) return true;
             }
@@ -533,7 +533,7 @@ namespace SeamlessInteriors
             if (string.IsNullOrEmpty(name) || name[name.Length - 1] != ')') return name;
             int open = name.LastIndexOf(" (", System.StringComparison.Ordinal);
             if (open <= 0 || open + 2 >= name.Length - 1) return name;
-            for (int i = open + 2; i < name.Length - 1; i++) if (name[i] < '0' || name[i] > '9') return name;
+            for (int index = open + 2; index < name.Length - 1; index++) if (name[index] < '0' || name[index] > '9') return name;
             return name.Substring(0, open);
         }
 
@@ -541,22 +541,22 @@ namespace SeamlessInteriors
         {
             if (container == null) return;
 
-            Transform ct = container.transform;
-            for (int i = 0; i < ct.childCount; i++)
+            Transform transform = container.transform;
+            for (int index = 0; index < transform.childCount; index++)
             {
-                Transform child = ct.GetChild(i);
+                Transform child = transform.GetChild(index);
                 if (child != null && child.gameObject != null)
                     child.gameObject.SetActive(false);
             }
 
-            foreach (var l in container.GetComponentsInChildren<Light>(true))
+            foreach (var light in container.GetComponentsInChildren<Light>(true))
             {
-                if (l == null) continue;
-                l.cullingMask = 0;              // lights no layer at all - ScrubUpdate does not undo this
-                l.shadows = LightShadows.None;
-                l.intensity = 0f;
-                l.range = 0.01f;
-                l.enabled = false;
+                if (light == null) continue;
+                light.cullingMask = 0;              // lights no layer at all - ScrubUpdate does not undo this
+                light.shadows = LightShadows.None;
+                light.intensity = 0f;
+                light.range = 0.01f;
+                light.enabled = false;
             }
 
             if (s_DebugBounds)
@@ -569,16 +569,16 @@ namespace SeamlessInteriors
 
             bool changed = false;
 
-            Transform t = manager.transform;
-            while (t != null && t != masterRoot)
+            Transform transform = manager.transform;
+            while (transform != null && transform != masterRoot)
             {
-                if (!t.gameObject.activeSelf)
+                if (!transform.gameObject.activeSelf)
                 {
-                    t.gameObject.SetActive(true);
-                    record?.DarkActivatedObjects.Add(t.gameObject);
+                    transform.gameObject.SetActive(true);
+                    record?.DarkActivatedObjects.Add(transform.gameObject);
                     changed = true;
                 }
-                t = t.parent;
+                transform = transform.parent;
             }
 
             if (!manager.enabled)
@@ -598,25 +598,25 @@ namespace SeamlessInteriors
             Transform masterRoot = instance.MasterInterior.transform;
             int activated = 0;
 
-            foreach (var m in instance.MasterInterior.GetComponentsInChildren<InteriorLightingManager>(true))
+            foreach (var interiorLightingManager in instance.MasterInterior.GetComponentsInChildren<InteriorLightingManager>(true))
             {
-                if (m == null || IsLegacyLightingManager(m)) continue;
-                if (EnableLightingManagerHierarchy(m, masterRoot, instance))
+                if (interiorLightingManager == null || IsLegacyLightingManager(interiorLightingManager)) continue;
+                if (EnableLightingManagerHierarchy(interiorLightingManager, masterRoot, instance))
                 {
                     activated++;
                     if (s_DebugBounds)
-                        ModLogger.Info($"[DARK-LIGHT] {instance.Config.ResolvedInstanceId}: InteriorLightingManager '{m.gameObject.name}' activated.");
+                        ModLogger.Info($"[DARK-LIGHT] {instance.Config.ResolvedInstanceId}: InteriorLightingManager '{interiorLightingManager.gameObject.name}' activated.");
                 }
             }
 
-            foreach (var m in instance.MasterInterior.GetComponentsInChildren<DarkLightingManager>(true))
+            foreach (var darkLightingManager in instance.MasterInterior.GetComponentsInChildren<DarkLightingManager>(true))
             {
-                if (m == null) continue;
-                if (EnableLightingManagerHierarchy(m, masterRoot, instance))
+                if (darkLightingManager == null) continue;
+                if (EnableLightingManagerHierarchy(darkLightingManager, masterRoot, instance))
                 {
                     activated++;
                     if (s_DebugBounds)
-                        ModLogger.Info($"[DARK-LIGHT] {instance.Config.ResolvedInstanceId}: DarkLightingManager '{m.gameObject.name}' activated.");
+                        ModLogger.Info($"[DARK-LIGHT] {instance.Config.ResolvedInstanceId}: DarkLightingManager '{darkLightingManager.gameObject.name}' activated.");
                 }
             }
 
@@ -631,27 +631,27 @@ namespace SeamlessInteriors
 
         // A legacy InteriorLightingManager sharing its object with a DarkLightingManager stays off
         // in vanilla; switched on it wrote ambient x3 and switched the fill lights off.
-        private static bool IsLegacyLightingManager(InteriorLightingManager m)
+        private static bool IsLegacyLightingManager(InteriorLightingManager interiorLightingManager)
         {
-            return m.GetComponent<DarkLightingManager>() != null;
+            return interiorLightingManager.GetComponent<DarkLightingManager>() != null;
         }
 
         // DarkLightingManager records light positions at Start, before the clone was moved;
         // its distance fade would cull every light against the interior scene's coordinates.
         private static void RefreshDarkLightPositions(SeamlessInteriorInstance instance)
         {
-            foreach (var m in instance.MasterInterior.GetComponentsInChildren<DarkLightingManager>(true))
+            foreach (var darkLightingManager in instance.MasterInterior.GetComponentsInChildren<DarkLightingManager>(true))
             {
-                if (m == null || !m.m_UseDistanceFade) continue;
-                foreach (var list in new[] { m.m_ConstantLightList, m.m_ColouredLightList, m.m_NightLightList, m.m_NonTodLightList })
+                if (darkLightingManager == null || !darkLightingManager.m_UseDistanceFade) continue;
+                foreach (var list in new[] { darkLightingManager.m_ConstantLightList, darkLightingManager.m_ColouredLightList, darkLightingManager.m_NightLightList, darkLightingManager.m_NonTodLightList })
                 {
                     if (list == null) continue;
-                    for (int i = 0; i < list.Count; i++)
+                    for (int deepIndex = 0; deepIndex < list.Count; deepIndex++)
                     {
-                        var ld = list[i];
-                        if (ld == null || ld.m_Light == null) continue;
-                        ld.m_Position = ld.m_Light.transform.position;
-                        list[i] = ld;
+                        var lightDef = list[deepIndex];
+                        if (lightDef == null || lightDef.m_Light == null) continue;
+                        lightDef.m_Position = lightDef.m_Light.transform.position;
+                        list[deepIndex] = lightDef;
                     }
                 }
             }
@@ -662,9 +662,9 @@ namespace SeamlessInteriors
             if (instance == null || instance.MasterInterior == null) return false;
 
             try { RefreshDarkLightPositions(instance); }
-            catch (System.Exception ex) { ModLogger.Warning($"[LIGHT-BIND] {instance.Config.ResolvedInstanceId}: {ex.Message}"); }
+            catch (System.Exception exception) { ModLogger.Warning($"[LIGHT-BIND] {instance.Config.ResolvedInstanceId}: {exception.Message}"); }
 
-            Transform masterT = instance.MasterInterior.transform;
+            Transform masterTransform = instance.MasterInterior.transform;
 
             // The clone's own ambient source, if there is one.
             TodAmbientLight own = null;
@@ -683,41 +683,41 @@ namespace SeamlessInteriors
             int rebound = 0;       // ambient source corrected
             int orphanBindings = 0;// source empty or outside the clone
 
-            foreach (var m in instance.MasterInterior.GetComponentsInChildren<InteriorLightingManager>(true))
+            foreach (var interiorLightingManager in instance.MasterInterior.GetComponentsInChildren<InteriorLightingManager>(true))
             {
-                if (m == null || IsLegacyLightingManager(m)) continue;
+                if (interiorLightingManager == null || IsLegacyLightingManager(interiorLightingManager)) continue;
                 managers++;
 
                 // PrepareMasterInterior never runs again for persisted clones, so the
                 // manager being enabled is guaranteed here.
-                if (darkMode && EnableLightingManagerHierarchy(m, masterT, instance)) reactivated++;
-                if (m.isActiveAndEnabled) running++;
+                if (darkMode && EnableLightingManagerHierarchy(interiorLightingManager, masterTransform, instance)) reactivated++;
+                if (interiorLightingManager.isActiveAndEnabled) running++;
 
-                TodAmbientLight cur = m.m_AmbientLight;
-                if (cur != null && cur.transform.IsChildOf(masterT)) continue;
+                TodAmbientLight current = interiorLightingManager.m_AmbientLight;
+                if (current != null && current.transform.IsChildOf(masterTransform)) continue;
 
                 orphanBindings++;
                 if (own == null) continue;
 
-                m.m_AmbientLight = own;
+                interiorLightingManager.m_AmbientLight = own;
                 rebound++;
             }
 
-            foreach (var m in instance.MasterInterior.GetComponentsInChildren<DarkLightingManager>(true))
+            foreach (var darkLightingManager in instance.MasterInterior.GetComponentsInChildren<DarkLightingManager>(true))
             {
-                if (m == null) continue;
+                if (darkLightingManager == null) continue;
                 managers++;
 
-                if (darkMode && EnableLightingManagerHierarchy(m, masterT, instance)) reactivated++;
-                if (m.isActiveAndEnabled) running++;
+                if (darkMode && EnableLightingManagerHierarchy(darkLightingManager, masterTransform, instance)) reactivated++;
+                if (darkLightingManager.isActiveAndEnabled) running++;
 
-                TodAmbientLight cur = m.m_AmbientLight;
-                if (cur != null && cur.transform.IsChildOf(masterT)) continue;
+                TodAmbientLight current = darkLightingManager.m_AmbientLight;
+                if (current != null && current.transform.IsChildOf(masterTransform)) continue;
 
                 orphanBindings++;
                 if (own == null) continue;
 
-                m.m_AmbientLight = own;
+                darkLightingManager.m_AmbientLight = own;
                 rebound++;
             }
 
@@ -754,36 +754,36 @@ namespace SeamlessInteriors
                 parts = new List<Transform>();
                 bool any = false;
 
-                foreach (var m in instance.MasterInterior.GetComponentsInChildren<InteriorLightingManager>(true))
+                foreach (var interiorLightingManager in instance.MasterInterior.GetComponentsInChildren<InteriorLightingManager>(true))
                 {
-                    if (m == null) continue;
+                    if (interiorLightingManager == null) continue;
                     any = true;
-                    AddLightingPart(parts, m.m_LightGroupParent);
-                    AddLightingPart(parts, m.m_LooseLightParent);
-                    AddLightingPart(parts, m.m_LooseLightMiddayParent);
-                    AddLightingPart(parts, m.m_FxParent);
-                    AddLightingPart(parts, m.m_LightShaftParent);
+                    AddLightingPart(parts, interiorLightingManager.m_LightGroupParent);
+                    AddLightingPart(parts, interiorLightingManager.m_LooseLightParent);
+                    AddLightingPart(parts, interiorLightingManager.m_LooseLightMiddayParent);
+                    AddLightingPart(parts, interiorLightingManager.m_FxParent);
+                    AddLightingPart(parts, interiorLightingManager.m_LightShaftParent);
                 }
 
-                foreach (var g in instance.MasterInterior.GetComponentsInChildren<InteriorLightingGroup>(true))
+                foreach (var interiorLightingGroup in instance.MasterInterior.GetComponentsInChildren<InteriorLightingGroup>(true))
                 {
-                    if (g == null || g.m_Objects == null) continue;
-                    for (int i = 0; i < g.m_Objects.Count; i++) AddLightingPart(parts, g.m_Objects[i]);
+                    if (interiorLightingGroup == null || interiorLightingGroup.m_Objects == null) continue;
+                    for (int innerIndex = 0; innerIndex < interiorLightingGroup.m_Objects.Count; innerIndex++) AddLightingPart(parts, interiorLightingGroup.m_Objects[innerIndex]);
                 }
 
-                foreach (var m in instance.MasterInterior.GetComponentsInChildren<DarkLightingManager>(true))
+                foreach (var darkLightingManager in instance.MasterInterior.GetComponentsInChildren<DarkLightingManager>(true))
                 {
-                    if (m == null) continue;
+                    if (darkLightingManager == null) continue;
                     any = true;
-                    AddLightingPart(parts, m.m_ConstantLights);
-                    AddLightingPart(parts, m.m_ColourizedLights);
-                    AddLightingPart(parts, m.m_NightLights);
-                    AddLightingPart(parts, m.m_Particles);
-                    AddLightingPart(parts, m.m_Lightshafts);
-                    if (m.m_FakeSky != null) parts.Add(m.m_FakeSky.transform);
-                    if (m.m_GlowObjects != null)
-                        for (int i = 0; i < m.m_GlowObjects.Count; i++)
-                            if (m.m_GlowObjects[i] != null) parts.Add(m.m_GlowObjects[i].transform);
+                    AddLightingPart(parts, darkLightingManager.m_ConstantLights);
+                    AddLightingPart(parts, darkLightingManager.m_ColourizedLights);
+                    AddLightingPart(parts, darkLightingManager.m_NightLights);
+                    AddLightingPart(parts, darkLightingManager.m_Particles);
+                    AddLightingPart(parts, darkLightingManager.m_Lightshafts);
+                    if (darkLightingManager.m_FakeSky != null) parts.Add(darkLightingManager.m_FakeSky.transform);
+                    if (darkLightingManager.m_GlowObjects != null)
+                        for (int innerIndex = 0; innerIndex < darkLightingManager.m_GlowObjects.Count; innerIndex++)
+                            if (darkLightingManager.m_GlowObjects[innerIndex] != null) parts.Add(darkLightingManager.m_GlowObjects[innerIndex].transform);
                 }
 
                 // No manager in the room: an empty list with nothing in it answers false below,
@@ -794,9 +794,9 @@ namespace SeamlessInteriors
 
             if (!s_RoomHasLightingManager) return false;
 
-            for (int i = 0; i < parts.Count; i++)
+            for (int index = 0; index < parts.Count; index++)
             {
-                Transform part = parts[i];
+                Transform part = parts[index];
                 if (part == null) continue;
                 if (part.IsChildOf(candidate) || candidate.IsChildOf(part)) return true;
             }
@@ -809,9 +809,9 @@ namespace SeamlessInteriors
         // Set by LightingManagersUse for the room being prepared, alongside its list.
         private static bool s_RoomHasLightingManager;
 
-        private static void AddLightingPart(List<Transform> parts, GameObject go)
+        private static void AddLightingPart(List<Transform> parts, GameObject gameObject)
         {
-            if (go != null) parts.Add(go.transform);
+            if (gameObject != null) parts.Add(gameObject.transform);
         }
 
         // Strips the freshly cloned scene: removes/disables the objects listed in the
@@ -838,11 +838,11 @@ namespace SeamlessInteriors
             int keptForLightingManagers = 0;
 
             Transform[] masterChildren = instance.MasterInterior.GetComponentsInChildren<Transform>(true);
-            foreach (Transform t in masterChildren)
+            foreach (Transform transform in masterChildren)
             {
-                if (t == null || t.gameObject == null) continue;
+                if (transform == null || transform.gameObject == null) continue;
 
-                string tName = t.name;
+                string tName = transform.name;
 
                 // Light shafts: no need to list them in a config, they are removed mod-wide.
                 if (s_LightShaftObjects.Contains(tName) || s_LightShaftObjects.Contains(WithoutCopyNumber(tName)))
@@ -859,7 +859,7 @@ namespace SeamlessInteriors
                     // destroyed them: measured on TLD 2.55 at 161,774 NullReferenceExceptions
                     // and a 40 MB Player.log within a few minutes of play, 8 per frame while
                     // stood in one building, every one with a full stack trace.
-                    t.gameObject.SetActive(false);
+                    transform.gameObject.SetActive(false);
                     continue;
                 }
 
@@ -872,8 +872,8 @@ namespace SeamlessInteriors
                 // ApplyLightingMode, so F8 can change mode live.
                 if ((shouldDestroy || disableSet.Contains(tName)) && darkModeProtectedFromDestroy.Contains(tName))
                 {
-                    instance.DarkOnlyObjects.Add(t.gameObject);
-                    instance.DarkOnlyWasActive.Add(t.gameObject.activeSelf);
+                    instance.DarkOnlyObjects.Add(transform.gameObject);
+                    instance.DarkOnlyWasActive.Add(transform.gameObject.activeSelf);
                     continue;
                 }
 
@@ -881,7 +881,7 @@ namespace SeamlessInteriors
                 // destroyed, in either mode. See StripLightContainer for why.
                 if (shouldDestroy && s_DarkModeLightContainers.Contains(tName))
                 {
-                    StripLightContainer(t.gameObject);
+                    StripLightContainer(transform.gameObject);
                     shouldDestroy = false;
                 }
 
@@ -895,14 +895,14 @@ namespace SeamlessInteriors
                     // on: Thompson House 1 and 4 threw about 115 a second between them (2026-10-09,
                     // 8 and 13 group lights and 44 and 13 loose lights destroyed, read live). An
                     // inactive object looks the same as a destroyed one and keeps every reference.
-                    if (LightingManagersUse(t, ref lightingManagerParts, instance))
+                    if (LightingManagersUse(transform, ref lightingManagerParts, instance))
                     {
-                        t.gameObject.SetActive(false);
+                        transform.gameObject.SetActive(false);
                         keptForLightingManagers++;
                         continue;
                     }
 
-                    UnityEngine.Object.Destroy(t.gameObject);
+                    UnityEngine.Object.Destroy(transform.gameObject);
                     continue;
                 }
 
@@ -918,7 +918,7 @@ namespace SeamlessInteriors
 
                 if (shouldDisable)
                 {
-                    t.gameObject.SetActive(false);
+                    transform.gameObject.SetActive(false);
                 }
             }
 
@@ -940,25 +940,25 @@ namespace SeamlessInteriors
 
             // --- CLEAN UP LIGHT BLEEDING ---
             var allLights = instance.MasterInterior.GetComponentsInChildren<Light>(true);
-            foreach (var l in allLights)
+            foreach (var light in allLights)
             {
-                if (l == null) continue;
+                if (light == null) continue;
 
                 // 1. The fake sun/moon (Directional) inside interior scenes breaks the whole
                 // outdoor map. It must go in BOTH modes - a directional light is global.
-                if (l.type == LightType.Directional)
+                if (light.type == LightType.Directional)
                 {
-                    UnityEngine.Object.Destroy(l.gameObject);
+                    UnityEngine.Object.Destroy(light.gameObject);
                     continue;
                 }
 
                 // 2. Big point lights spill through the walls: off in outdoor mode, capped at
                 // 25 m in dark mode (ApplyLightingMode).
-                if (l.type == LightType.Point && l.range > 15f)
+                if (light.type == LightType.Point && light.range > 15f)
                 {
-                    if (l.range > 25f) l.range = 25f;
-                    instance.BigPointLights.Add(l);
-                    instance.BigPointLightWasEnabled.Add(l.enabled);
+                    if (light.range > 25f) light.range = 25f;
+                    instance.BigPointLights.Add(light);
+                    instance.BigPointLightWasEnabled.Add(light.enabled);
                 }
             }
             // ---------------------------------------------------
@@ -968,8 +968,8 @@ namespace SeamlessInteriors
             var textureCameras = new HashSet<int>();
             foreach (var grabber in instance.MasterInterior.GetComponentsInChildren<RenderTextureGrabber>(true))
                 if (grabber != null && grabber.m_Camera != null) textureCameras.Add(grabber.m_Camera.GetInstanceID());
-            foreach (var cam in instance.MasterInterior.GetComponentsInChildren<Camera>(true))
-                if (cam != null && !textureCameras.Contains(cam.GetInstanceID())) UnityEngine.Object.Destroy(cam);
+            foreach (var camera in instance.MasterInterior.GetComponentsInChildren<Camera>(true))
+                if (camera != null && !textureCameras.Contains(camera.GetInstanceID())) UnityEngine.Object.Destroy(camera);
             foreach (var listener in instance.MasterInterior.GetComponentsInChildren<AudioListener>(true))
                 if (listener != null) UnityEngine.Object.Destroy(listener);
 
@@ -993,22 +993,22 @@ namespace SeamlessInteriors
             // The collision-only layer is kept as a second test because it is equally safe by
             // definition. Owner, after both were hidden live: "Stairs look good now".
             int collideOnlyHidden = 0;
-            foreach (var r in instance.MasterInterior.GetComponentsInChildren<MeshRenderer>(true))
+            foreach (var meshRenderer in instance.MasterInterior.GetComponentsInChildren<MeshRenderer>(true))
             {
-                if (r == null) continue;
+                if (meshRenderer == null) continue;
 
-                if (r.gameObject.isStatic)
+                if (meshRenderer.gameObject.isStatic)
                 {
-                    r.gameObject.isStatic = false;
+                    meshRenderer.gameObject.isStatic = false;
                 }
 
-                if (!r.enabled) continue;
+                if (!meshRenderer.enabled) continue;
 
-                var mat = r.sharedMaterial;
-                bool unauthored = mat == null || mat.name.StartsWith(UNAUTHORED_MATERIAL);
-                if (unauthored || r.gameObject.layer == COLLIDE_ONLY_LAYER)
+                var material = meshRenderer.sharedMaterial;
+                bool unauthored = material == null || material.name.StartsWith(UNAUTHORED_MATERIAL);
+                if (unauthored || meshRenderer.gameObject.layer == COLLIDE_ONLY_LAYER)
                 {
-                    r.enabled = false;
+                    meshRenderer.enabled = false;
                     collideOnlyHidden++;
                 }
             }
@@ -1040,45 +1040,45 @@ namespace SeamlessInteriors
                 var fallbackCandidates = new List<GameObject>();
                 SceneObjectIndex.CollectByContainsBoth(instance.Config.InteriorSceneBaseName, "Prefab", fallbackCandidates);
 
-                float bestDist = float.MaxValue;
-                foreach (var go in fallbackCandidates)
+                float bestDistance = float.MaxValue;
+                foreach (var gameObject in fallbackCandidates)
                 {
-                    if (go == null || !go.activeInHierarchy) continue;
+                    if (gameObject == null || !gameObject.activeInHierarchy) continue;
                     // Never a piece of a clone (its window glow or lighting prefab) or another building's shell.
-                    if (IsUnderAnyCloneOrClaimedShell(go.transform)) continue;
-                    float dist = Vector3.Distance(go.transform.position, instance.Config.FallbackPosition);
-                    if (dist <= SHELL_MATCH_MAX_DISTANCE && dist < bestDist)
+                    if (IsUnderAnyCloneOrClaimedShell(gameObject.transform)) continue;
+                    float distance = Vector3.Distance(gameObject.transform.position, instance.Config.FallbackPosition);
+                    if (distance <= SHELL_MATCH_MAX_DISTANCE && distance < bestDistance)
                     {
-                        bestDist = dist;
-                        instance.ExteriorShell = go;
+                        bestDistance = distance;
+                        instance.ExteriorShell = gameObject;
                     }
                 }
             }
 
             // Even with a shell found, an exact position from the config wins when requested.
-            Vector3 targetPos;
+            Vector3 targetPosition;
 
             if (instance.Config.ForceExactPosition || instance.ExteriorShell == null)
             {
-                targetPos = instance.Config.FallbackPosition;
-                targetPos.y += instance.Config.YOffset;
+                targetPosition = instance.Config.FallbackPosition;
+                targetPosition.y += instance.Config.YOffset;
 
-                if (s_DebugBounds) ModLogger.Info($"[DEBUG-SHELL] Using the Fallback/Exact position for {instance.Config.InteriorSceneBaseName}: {targetPos}");
+                if (s_DebugBounds) ModLogger.Info($"[DEBUG-SHELL] Using the Fallback/Exact position for {instance.Config.InteriorSceneBaseName}: {targetPosition}");
             }
             else
             {
-                targetPos = instance.ExteriorShell.transform.position;
-                targetPos.y += instance.Config.YOffset;
+                targetPosition = instance.ExteriorShell.transform.position;
+                targetPosition.y += instance.Config.YOffset;
 
-                if (s_DebugBounds) ModLogger.Info($"[DEBUG-SHELL] {instance.Config.InteriorSceneBaseName} ExteriorShell found. Target: {targetPos}");
+                if (s_DebugBounds) ModLogger.Info($"[DEBUG-SHELL] {instance.Config.InteriorSceneBaseName} ExteriorShell found. Target: {targetPosition}");
             }
 
             // Parked buildings stand away from their shell rather than on it. Applied last
             // so everything above (shell lookup, YOffset, ForceExactPosition) is unchanged,
             // and so a zero offset reproduces the original placement exactly.
-            targetPos += instance.Config.ParkOffset;
+            targetPosition += instance.Config.ParkOffset;
 
-            instance.MasterInterior.transform.position = targetPos;
+            instance.MasterInterior.transform.position = targetPosition;
 
             if (instance.ExteriorShell != null && !instance.Config.ForceExactPosition)
             {
@@ -1118,24 +1118,24 @@ namespace SeamlessInteriors
             solidPerimeter.transform.localRotation = Quaternion.identity;
             solidPerimeter.layer = LayerMask.NameToLayer("NPC");
 
-            float wT = 0.5f;   // wall thickness
+            float wTransform = 0.5f;   // wall thickness
 
             BoxCollider wallFront = solidPerimeter.AddComponent<BoxCollider>();
-            wallFront.center = new Vector3(localBounds.center.x, localBounds.center.y, localBounds.max.z + (wT / 2f));
-            wallFront.size = new Vector3(localBounds.size.x, localBounds.size.y, wT);
+            wallFront.center = new Vector3(localBounds.center.x, localBounds.center.y, localBounds.max.z + (wTransform / 2f));
+            wallFront.size = new Vector3(localBounds.size.x, localBounds.size.y, wTransform);
 
             BoxCollider wallBack = solidPerimeter.AddComponent<BoxCollider>();
-            wallBack.center = new Vector3(localBounds.center.x, localBounds.center.y, localBounds.min.z - (wT / 2f));
-            wallBack.size = new Vector3(localBounds.size.x, localBounds.size.y, wT);
+            wallBack.center = new Vector3(localBounds.center.x, localBounds.center.y, localBounds.min.z - (wTransform / 2f));
+            wallBack.size = new Vector3(localBounds.size.x, localBounds.size.y, wTransform);
 
             // The side walls are lengthened by wT on each end so the corners have no gaps.
             BoxCollider wallRight = solidPerimeter.AddComponent<BoxCollider>();
-            wallRight.center = new Vector3(localBounds.max.x + (wT / 2f), localBounds.center.y, localBounds.center.z);
-            wallRight.size = new Vector3(wT, localBounds.size.y, localBounds.size.z + (wT * 2));
+            wallRight.center = new Vector3(localBounds.max.x + (wTransform / 2f), localBounds.center.y, localBounds.center.z);
+            wallRight.size = new Vector3(wTransform, localBounds.size.y, localBounds.size.z + (wTransform * 2));
 
             BoxCollider wallLeft = solidPerimeter.AddComponent<BoxCollider>();
-            wallLeft.center = new Vector3(localBounds.min.x - (wT / 2f), localBounds.center.y, localBounds.center.z);
-            wallLeft.size = new Vector3(wT, localBounds.size.y, localBounds.size.z + (wT * 2));
+            wallLeft.center = new Vector3(localBounds.min.x - (wTransform / 2f), localBounds.center.y, localBounds.center.z);
+            wallLeft.size = new Vector3(wTransform, localBounds.size.y, localBounds.size.z + (wTransform * 2));
 
             UnityEngine.AI.NavMeshObstacle aiObstacle = solidPerimeter.AddComponent<UnityEngine.AI.NavMeshObstacle>();
             aiObstacle.shape = UnityEngine.AI.NavMeshObstacleShape.Box;
@@ -1161,8 +1161,8 @@ namespace SeamlessInteriors
             if (s_StrippedMaterialCache.Count == 0) return;
 
             var dead = new List<int>();
-            foreach (var kvp in s_StrippedMaterialCache)
-                if (kvp.Value == null) dead.Add(kvp.Key);
+            foreach (var pair in s_StrippedMaterialCache)
+                if (pair.Value == null) dead.Add(pair.Key);
 
             foreach (int id in dead) s_StrippedMaterialCache.Remove(id);
         }
@@ -1192,28 +1192,28 @@ namespace SeamlessInteriors
             if (instance.LightmappedRenderers.Count > 0) { ApplyLightmapMode(instance, IsDarkAtmosphereMode); return; }
 
             Renderer[] allRenderersAfter = InteriorScan.Renderers(instance.MasterInterior);
-            foreach (var r in allRenderersAfter)
+            foreach (var renderer in allRenderersAfter)
             {
-                if (r == null) continue;
-                int index = r.lightmapIndex;
+                if (renderer == null) continue;
+                int index = renderer.lightmapIndex;
                 if (index < 0 || index >= 65534) continue;
 
-                Material[] mats = r.sharedMaterials;
-                Material[] stripped = new Material[mats.Length];
+                Material[] materials = renderer.sharedMaterials;
+                Material[] stripped = new Material[materials.Length];
                 bool swap = false;
-                for (int i = 0; i < mats.Length; i++)
+                for (int innerIndex = 0; innerIndex < materials.Length; innerIndex++)
                 {
-                    stripped[i] = mats[i];
-                    if (mats[i] != null && mats[i].IsKeywordEnabled("LIGHTMAP_ON"))
+                    stripped[innerIndex] = materials[innerIndex];
+                    if (materials[innerIndex] != null && materials[innerIndex].IsKeywordEnabled("LIGHTMAP_ON"))
                     {
-                        stripped[i] = GetLightmapStrippedMaterial(mats[i]);
+                        stripped[innerIndex] = GetLightmapStrippedMaterial(materials[innerIndex]);
                         swap = true;
                     }
                 }
 
                 instance.LightmappedRenderers.Add(new LightmappedRenderer
                 {
-                    Renderer = r, Index = index, Baked = mats, Stripped = swap ? stripped : null
+                    Renderer = renderer, Index = index, Baked = materials, Stripped = swap ? stripped : null
                 });
             }
 
@@ -1222,24 +1222,24 @@ namespace SeamlessInteriors
 
         internal static void ApplyLightmapMode(SeamlessInteriorInstance instance, bool dark)
         {
-            foreach (var lr in instance.LightmappedRenderers)
+            foreach (var lightmappedRenderer in instance.LightmappedRenderers)
             {
-                Renderer r = lr.Renderer;
-                if (r == null) continue;
-                r.lightmapIndex = dark ? lr.Index : -1;
-                if (lr.Stripped == null) continue;
+                Renderer renderer = lightmappedRenderer.Renderer;
+                if (renderer == null) continue;
+                renderer.lightmapIndex = dark ? lightmappedRenderer.Index : -1;
+                if (lightmappedRenderer.Stripped == null) continue;
 
                 // Slot by slot, and only where our own material still sits: window/frost code may
                 // have put its own material on a slot since, and that one is left alone.
-                Material[] cur = r.sharedMaterials;
-                Material[] from = dark ? lr.Stripped : lr.Baked;
-                Material[] to = dark ? lr.Baked : lr.Stripped;
+                Material[] current = renderer.sharedMaterials;
+                Material[] from = dark ? lightmappedRenderer.Stripped : lightmappedRenderer.Baked;
+                Material[] to = dark ? lightmappedRenderer.Baked : lightmappedRenderer.Stripped;
                 bool changed = false;
-                for (int i = 0; i < cur.Length && i < from.Length; i++)
+                for (int innerIndex = 0; innerIndex < current.Length && innerIndex < from.Length; innerIndex++)
                 {
-                    if (cur[i] == from[i] && from[i] != to[i]) { cur[i] = to[i]; changed = true; }
+                    if (current[innerIndex] == from[innerIndex] && from[innerIndex] != to[innerIndex]) { current[innerIndex] = to[innerIndex]; changed = true; }
                 }
-                if (changed) r.sharedMaterials = cur;
+                if (changed) renderer.sharedMaterials = current;
             }
         }
 
@@ -1283,9 +1283,9 @@ namespace SeamlessInteriors
                     {
                         PrepareCloneElectrolizer(electrolizer);
                     }
-                    catch (System.Exception ex)
+                    catch (System.Exception exception)
                     {
-                        if (failed++ == 0) firstError = electrolizer.gameObject.name + ": " + ex.Message;
+                        if (failed++ == 0) firstError = electrolizer.gameObject.name + ": " + exception.Message;
                     }
                 }
 
@@ -1323,12 +1323,12 @@ namespace SeamlessInteriors
 
                 if (s_ElectrolizerInitialize == System.IntPtr.Zero) return;
 
-                System.IntPtr exc = System.IntPtr.Zero;
+                System.IntPtr exception = System.IntPtr.Zero;
                 unsafe
                 {
-                    Il2CppInterop.Runtime.IL2CPP.il2cpp_runtime_invoke(s_ElectrolizerInitialize, electrolizer.Pointer, (void**)0, ref exc);
+                    Il2CppInterop.Runtime.IL2CPP.il2cpp_runtime_invoke(s_ElectrolizerInitialize, electrolizer.Pointer, (void**)0, ref exception);
                 }
-                Il2CppInterop.Runtime.Il2CppException.RaiseExceptionIfNecessary(exc);
+                Il2CppInterop.Runtime.Il2CppException.RaiseExceptionIfNecessary(exception);
             }
 
             // Initialize sets this as its last step: still false means it did not finish, and the
@@ -1342,7 +1342,7 @@ namespace SeamlessInteriors
         public static List<Bounds> ComputeInteriorSubBounds(GameObject root, float cellSize = 2.0f, float radius = 30f)
         {
             Renderer[] renderers = InteriorScan.Renderers(root);
-            Transform rootT = root.transform;
+            Transform rootTransform = root.transform;
 
             // 1. Collect the local-space centres of all renderers (filtered).
             //
@@ -1350,20 +1350,20 @@ namespace SeamlessInteriors
             // here and stored. The old code recomputed them for every rectangle in the loop
             // below (r.bounds is an IL2CPP call).
             var valid = new List<RendererCell>(renderers.Length);
-            foreach (var r in renderers)
+            foreach (var renderer in renderers)
             {
                 // Shadow casters and oversized/far-off renderers would blow up the bounds.
-                if (r == null || r.gameObject.name.Contains("Shadow_Caster")) continue;
-                Bounds wb = r.bounds;
+                if (renderer == null || renderer.gameObject.name.Contains("Shadow_Caster")) continue;
+                Bounds wb = renderer.bounds;
                 if (wb.size.x > 40f || wb.size.y > 40f || wb.size.z > 40f) continue;
-                Vector3 localCenter = rootT.InverseTransformPoint(wb.center);
+                Vector3 localCenter = rootTransform.InverseTransformPoint(wb.center);
                 if (Mathf.Abs(localCenter.x) > radius || Mathf.Abs(localCenter.y) > radius || Mathf.Abs(localCenter.z) > radius) continue;
 
-                RendererCell rc;
-                rc.world = wb;
-                rc.gx = Mathf.FloorToInt(localCenter.x / cellSize);
-                rc.gz = Mathf.FloorToInt(localCenter.z / cellSize);
-                valid.Add(rc);
+                RendererCell rendererCell;
+                rendererCell.world = wb;
+                rendererCell.gx = Mathf.FloorToInt(localCenter.x / cellSize);
+                rendererCell.gz = Mathf.FloorToInt(localCenter.z / cellSize);
+                valid.Add(rendererCell);
             }
 
             if (valid.Count == 0)
@@ -1374,10 +1374,10 @@ namespace SeamlessInteriors
             int gzMin = int.MaxValue, gzMax = int.MinValue;
             var occupiedCells = new HashSet<long>(); // hashed as gx * 100000 + gz
 
-            for (int i = 0; i < valid.Count; i++)
+            for (int index = 0; index < valid.Count; index++)
             {
-                int gx = valid[i].gx;
-                int gz = valid[i].gz;
+                int gx = valid[index].gx;
+                int gz = valid[index].gz;
                 occupiedCells.Add((long)gx * 100000L + gz);
                 if (gx < gxMin) gxMin = gx;
                 if (gx > gxMax) gxMax = gx;
@@ -1400,7 +1400,7 @@ namespace SeamlessInteriors
             }
 
             // 4. Greedy rectangle decomposition: split the occupied cells into maximal rectangles.
-            var rects = new List<System.Tuple<int, int, int, int>>(); // x0, z0, x1, z1 (inclusive)
+            var rectangles = new List<System.Tuple<int, int, int, int>>(); // x0, z0, x1, z1 (inclusive)
 
             for (int x = 0; x < width; x++)
             {
@@ -1434,7 +1434,7 @@ namespace SeamlessInteriors
                         for (int cz = z; cz <= maxZ; cz++)
                             used[cx, cz] = true;
 
-                    rects.Add(new System.Tuple<int, int, int, int>(gxMin + x, gzMin + z, gxMin + maxX, gzMin + maxZ));
+                    rectangles.Add(new System.Tuple<int, int, int, int>(gxMin + x, gzMin + z, gxMin + maxX, gzMin + maxZ));
                 }
             }
 
@@ -1445,15 +1445,15 @@ namespace SeamlessInteriors
             // renderer list is walked ONCE and each renderer written straight into its own
             // rectangle: O(renderers + cells).
             var cellToRect = new Dictionary<long, int>(occupiedCells.Count);
-            for (int ri = 0; ri < rects.Count; ri++)
+            for (int ri = 0; ri < rectangles.Count; ri++)
             {
-                var rect = rects[ri];
-                for (int cx = rect.Item1; cx <= rect.Item3; cx++)
-                    for (int cz = rect.Item2; cz <= rect.Item4; cz++)
+                var rectangle = rectangles[ri];
+                for (int cx = rectangle.Item1; cx <= rectangle.Item3; cx++)
+                    for (int cz = rectangle.Item2; cz <= rectangle.Item4; cz++)
                         cellToRect[(long)cx * 100000L + cz] = ri;
             }
 
-            int rectCount = rects.Count;
+            int rectCount = rectangles.Count;
             var rectMin = new Vector3[rectCount];
             var rectMax = new Vector3[rectCount];
             var rectHits = new int[rectCount];
@@ -1464,26 +1464,26 @@ namespace SeamlessInteriors
                 rectMax[ri] = new Vector3(float.MinValue, float.MinValue, float.MinValue);
             }
 
-            for (int i = 0; i < valid.Count; i++)
+            for (int index = 0; index < valid.Count; index++)
             {
-                RendererCell rc = valid[i];
+                RendererCell rendererCell = valid[index];
 
                 int ri;
-                if (!cellToRect.TryGetValue((long)rc.gx * 100000L + rc.gz, out ri)) continue;
+                if (!cellToRect.TryGetValue((long)rendererCell.gx * 100000L + rendererCell.gz, out ri)) continue;
 
-                Vector3 c = rc.world.center;
-                Vector3 e = rc.world.extents;
+                Vector3 c = rendererCell.world.center;
+                Vector3 e = rendererCell.world.extents;
 
                 // The eight world corners are converted to local space, since the clone can
                 // be rotated relative to the world.
-                for (int k = 0; k < 8; k++)
+                for (int deepIndex = 0; deepIndex < 8; deepIndex++)
                 {
                     Vector3 corner = c + new Vector3(
-                        ((k & 1) == 0) ? e.x : -e.x,
-                        ((k & 2) == 0) ? e.y : -e.y,
-                        ((k & 4) == 0) ? e.z : -e.z);
+                        ((deepIndex & 1) == 0) ? e.x : -e.x,
+                        ((deepIndex & 2) == 0) ? e.y : -e.y,
+                        ((deepIndex & 4) == 0) ? e.z : -e.z);
 
-                    Vector3 local = rootT.InverseTransformPoint(corner);
+                    Vector3 local = rootTransform.InverseTransformPoint(corner);
                     rectMin[ri] = Vector3.Min(rectMin[ri], local);
                     rectMax[ri] = Vector3.Max(rectMax[ri], local);
                 }
@@ -1529,40 +1529,40 @@ namespace SeamlessInteriors
 
             var merged = new bool[bounds.Count];
 
-            for (int i = 0; i < bounds.Count; i++)
+            for (int index = 0; index < bounds.Count; index++)
             {
-                if (merged[i]) continue;
+                if (merged[index]) continue;
 
-                Bounds b = bounds[i];
+                Bounds b = bounds[index];
                 float vol = b.size.x * b.size.y * b.size.z;
 
                 if (vol < minVolume)
                 {
                     // Find the closest remaining neighbour and merge into it.
-                    float minDist = float.MaxValue;
-                    int closestIdx = -1;
+                    float minDistance = float.MaxValue;
+                    int closestIndex = -1;
 
-                    for (int j = 0; j < bounds.Count; j++)
+                    for (int innerIndex = 0; innerIndex < bounds.Count; innerIndex++)
                     {
-                        if (i == j || merged[j]) continue;
-                        float dist = Vector3.Distance(b.center, bounds[j].center);
-                        if (dist < minDist) { minDist = dist; closestIdx = j; }
+                        if (index == innerIndex || merged[innerIndex]) continue;
+                        float distance = Vector3.Distance(b.center, bounds[innerIndex].center);
+                        if (distance < minDistance) { minDistance = distance; closestIndex = innerIndex; }
                     }
 
-                    if (closestIdx >= 0)
+                    if (closestIndex >= 0)
                     {
-                        Bounds target = bounds[closestIdx];
+                        Bounds target = bounds[closestIndex];
                         target.Encapsulate(b);
-                        bounds[closestIdx] = target;
-                        merged[i] = true;
+                        bounds[closestIndex] = target;
+                        merged[index] = true;
                     }
                 }
             }
 
             var result = new List<Bounds>();
-            for (int i = 0; i < bounds.Count; i++)
+            for (int index = 0; index < bounds.Count; index++)
             {
-                if (!merged[i]) result.Add(bounds[i]);
+                if (!merged[index]) result.Add(bounds[index]);
             }
             return result;
         }
@@ -1598,26 +1598,26 @@ namespace SeamlessInteriors
             meshesSkipped = 0;
             if (root == null) return false;
 
-            Transform rootT = root.transform;
-            Matrix4x4 worldToLocal = rootT.worldToLocalMatrix;
+            Transform rootTransform = root.transform;
+            Matrix4x4 worldToLocal = rootTransform.worldToLocalMatrix;
 
-            Vector3 min = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
-            Vector3 max = new Vector3(float.MinValue, float.MinValue, float.MinValue);
+            Vector3 minimumCorner = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
+            Vector3 maximumCorner = new Vector3(float.MinValue, float.MinValue, float.MinValue);
 
             var filters = root.GetComponentsInChildren<MeshFilter>(true);
-            foreach (var mf in filters)
+            foreach (var meshFilter in filters)
             {
-                if (mf == null) continue;
+                if (meshFilter == null) continue;
 
                 // Shadow-only duplicates of real geometry; they add nothing and some are
                 // deliberately oversized.
-                if (mf.gameObject.name.Contains("Shadow_Caster")) { meshesSkipped++; continue; }
+                if (meshFilter.gameObject.name.Contains("Shadow_Caster")) { meshesSkipped++; continue; }
 
-                var mesh = mf.sharedMesh;
+                var mesh = meshFilter.sharedMesh;
                 if (mesh == null) { meshesSkipped++; continue; }
 
                 Bounds mb = mesh.bounds;
-                Matrix4x4 localToWorld = mf.transform.localToWorldMatrix;
+                Matrix4x4 localToWorld = meshFilter.transform.localToWorldMatrix;
 
                 Vector3 c = mb.center;
                 Vector3 e = mb.extents;
@@ -1628,12 +1628,12 @@ namespace SeamlessInteriors
                 Vector3 wMin = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
                 Vector3 wMax = new Vector3(float.MinValue, float.MinValue, float.MinValue);
 
-                for (int k = 0; k < 8; k++)
+                for (int deepIndex = 0; deepIndex < 8; deepIndex++)
                 {
                     Vector3 corner = c + new Vector3(
-                        ((k & 1) == 0) ? e.x : -e.x,
-                        ((k & 2) == 0) ? e.y : -e.y,
-                        ((k & 4) == 0) ? e.z : -e.z);
+                        ((deepIndex & 1) == 0) ? e.x : -e.x,
+                        ((deepIndex & 2) == 0) ? e.y : -e.y,
+                        ((deepIndex & 4) == 0) ? e.z : -e.z);
 
                     Vector3 world = localToWorld.MultiplyPoint3x4(corner);
                     wMin = Vector3.Min(wMin, world);
@@ -1657,16 +1657,16 @@ namespace SeamlessInteriors
                 // a second time in the root's space would lose more on every rotated child.
                 // It exists only to make the outlier test above exact. Recomputing the eight
                 // corners is cheaper than the scratch array that would avoid it.
-                for (int k = 0; k < 8; k++)
+                for (int deepIndex = 0; deepIndex < 8; deepIndex++)
                 {
                     Vector3 corner = c + new Vector3(
-                        ((k & 1) == 0) ? e.x : -e.x,
-                        ((k & 2) == 0) ? e.y : -e.y,
-                        ((k & 4) == 0) ? e.z : -e.z);
+                        ((deepIndex & 1) == 0) ? e.x : -e.x,
+                        ((deepIndex & 2) == 0) ? e.y : -e.y,
+                        ((deepIndex & 4) == 0) ? e.z : -e.z);
 
                     Vector3 local = worldToLocal.MultiplyPoint3x4(localToWorld.MultiplyPoint3x4(corner));
-                    min = Vector3.Min(min, local);
-                    max = Vector3.Max(max, local);
+                    minimumCorner = Vector3.Min(minimumCorner, local);
+                    maximumCorner = Vector3.Max(maximumCorner, local);
                 }
 
                 meshesUsed++;
@@ -1675,7 +1675,7 @@ namespace SeamlessInteriors
             if (meshesUsed == 0) return false;
 
             localBounds = new Bounds();
-            localBounds.SetMinMax(min, max);
+            localBounds.SetMinMax(minimumCorner, maximumCorner);
             return true;
         }
 
@@ -1686,8 +1686,8 @@ namespace SeamlessInteriors
             var subs = ComputeInteriorSubBounds(root, 2.0f, radius);
             if (subs.Count == 0) return new Bounds(new Vector3(0, 2f, 0), new Vector3(25f, 18f, 25f));
             Bounds combined = subs[0];
-            for (int i = 1; i < subs.Count; i++)
-                combined.Encapsulate(subs[i]);
+            for (int index = 1; index < subs.Count; index++)
+                combined.Encapsulate(subs[index]);
             return combined;
         }
 
@@ -1702,8 +1702,8 @@ namespace SeamlessInteriors
             SceneObjectIndex.Invalidate();
             try
             {
-                foreach (var inst in ActiveInteriors.Values)
-                    RevalidateExteriorShell(inst, "end of load");
+                foreach (var instance in ActiveInteriors.Values)
+                    RevalidateExteriorShell(instance, "end of load");
             }
             finally
             {
@@ -1724,9 +1724,9 @@ namespace SeamlessInteriors
             if (s_ScreenHeldBlack || SceneScan.InLoadPhase) return;
 
             bool stale = false;
-            foreach (var inst in ActiveInteriors.Values)
+            foreach (var instance in ActiveInteriors.Values)
             {
-                if (inst.RunCompleted && IsShellInDisabledVariant(inst.ExteriorShell)) { stale = true; break; }
+                if (instance.RunCompleted && IsShellInDisabledVariant(instance.ExteriorShell)) { stale = true; break; }
             }
             if (!stale) return;
 
@@ -1800,12 +1800,12 @@ namespace SeamlessInteriors
             finally { SceneObjectIndex.Invalidate(); }
         }
 
-        private static bool IsUnderAnyCloneOrClaimedShell(Transform t)
+        private static bool IsUnderAnyCloneOrClaimedShell(Transform transform)
         {
-            foreach (var inst in ActiveInteriors.Values)
+            foreach (var instance in ActiveInteriors.Values)
             {
-                if (inst.MasterInterior != null && t.IsChildOf(inst.MasterInterior.transform)) return true;
-                if (inst.ExteriorShell != null && t.IsChildOf(inst.ExteriorShell.transform)) return true;
+                if (instance.MasterInterior != null && transform.IsChildOf(instance.MasterInterior.transform)) return true;
+                if (instance.ExteriorShell != null && transform.IsChildOf(instance.ExteriorShell.transform)) return true;
             }
             return false;
         }
@@ -1847,9 +1847,9 @@ namespace SeamlessInteriors
             if (!s_ShellGroupBounds.TryGetValue(id, out box))
             {
                 bool any = false;
-                foreach (var r in instance.ExteriorShell.GetComponentsInChildren<MeshRenderer>(false))
+                foreach (var meshRenderer in instance.ExteriorShell.GetComponentsInChildren<MeshRenderer>(false))
                 {
-                    if (!any) { box = r.bounds; any = true; } else box.Encapsulate(r.bounds);
+                    if (!any) { box = meshRenderer.bounds; any = true; } else box.Encapsulate(meshRenderer.bounds);
                 }
                 if (!any) box = new Bounds(ShellPosition(instance), Vector3.zero);
                 s_ShellGroupBounds[id] = box;
@@ -1866,10 +1866,10 @@ namespace SeamlessInteriors
 
             // Collect the shells already claimed by other instances.
             var usedShells = new HashSet<int>();
-            foreach (var inst in ActiveInteriors.Values)
+            foreach (var instance in ActiveInteriors.Values)
             {
-                if (inst.ExteriorShell != null)
-                    usedShells.Add(inst.ExteriorShell.GetInstanceID());
+                if (instance.ExteriorShell != null)
+                    usedShells.Add(instance.ExteriorShell.GetInstanceID());
             }
 
             // Exact matches plus prefix matches (there may be a "(Clone)" suffix).
@@ -1877,24 +1877,24 @@ namespace SeamlessInteriors
             SceneObjectIndex.CollectByPrefix(shellPrefabName, candidates);
 
             GameObject best = null;
-            float bestDist = float.MaxValue;
+            float bestDistance = float.MaxValue;
 
-            foreach (var go in candidates)
+            foreach (var gameObject in candidates)
             {
-                if (go == null) continue;
-                if (!go.activeInHierarchy) continue; // the name index can predate the variant pick
-                if (usedShells.Contains(go.GetInstanceID())) continue; // already in use
+                if (gameObject == null) continue;
+                if (!gameObject.activeInHierarchy) continue; // the name index can predate the variant pick
+                if (usedShells.Contains(gameObject.GetInstanceID())) continue; // already in use
 
-                float dist = group ? 0f : Vector3.Distance(go.transform.position, fallbackPosition);
-                if (dist <= limit && dist < bestDist)
+                float distance = group ? 0f : Vector3.Distance(gameObject.transform.position, fallbackPosition);
+                if (distance <= limit && distance < bestDistance)
                 {
-                    bestDist = dist;
-                    best = go;
+                    bestDistance = distance;
+                    best = gameObject;
                 }
             }
 
             if (s_DebugBounds && best != null)
-                ModLogger.Info($"[SHELL-MATCH] '{shellPrefabName}' -> '{best.name}' pos={best.transform.position} dist={bestDist:F1} (fallback={fallbackPosition})");
+                ModLogger.Info($"[SHELL-MATCH] '{shellPrefabName}' -> '{best.name}' pos={best.transform.position} dist={bestDistance:F1} (fallback={fallbackPosition})");
             else if (s_DebugBounds)
                 ModLogger.Info($"[SHELL-MATCH] '{shellPrefabName}': no active shell within {SHELL_MATCH_MAX_DISTANCE}m (fallback={fallbackPosition}) - this save may have no building there, or it burned down.");
 

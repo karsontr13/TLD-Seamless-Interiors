@@ -104,9 +104,9 @@ namespace SeamlessInteriors
                             if (update != null) names.Add(type.FullName);
                             else ownershipOnly++;
                         }
-                        catch (Exception ex)
+                        catch (Exception exception)
                         {
-                            ModLogger.Warning($"[PLACE-CONTEXT] {type.FullName} was skipped: {(ex.InnerException ?? ex).Message}");
+                            ModLogger.Warning($"[PLACE-CONTEXT] {type.FullName} was skipped: {(exception.InnerException ?? exception).Message}");
                         }
                     }
                 }
@@ -132,25 +132,25 @@ namespace SeamlessInteriors
                 s_PlaceContextInstalled = true;
                 ModLogger.Info($"[PLACE-CONTEXT] Installed: {(names.Count > 0 ? string.Join(", ", names) : "hicbiri")} run in places the player is not in, with that place's own indoor state, scene and temperature; {ownershipOnly} more types only mark an object as belonging to a mod.");
             }
-            catch (Exception ex)
+            catch (Exception exception)
             {
-                ModLogger.Warning($"[PLACE-CONTEXT] Could not be installed: {((ex.InnerException ?? ex).Message)}");
+                ModLogger.Warning($"[PLACE-CONTEXT] Could not be installed: {((exception.InnerException ?? exception).Message)}");
             }
         }
 
         private static IEnumerable<Type> LoadableTypes(Assembly assembly)
         {
             try { return assembly.GetTypes(); }
-            catch (ReflectionTypeLoadException ex) { return ex.Types; }
+            catch (ReflectionTypeLoadException exception) { return exception.Types; }
         }
 
         // The mod's own Update, possibly on one of its base classes, never the game's.
         private static MethodInfo FindModUpdate(Type type)
         {
-            for (Type t = type; t != null && t != typeof(MonoBehaviour); t = t.BaseType)
+            for (Type otherType = type; otherType != null && otherType != typeof(MonoBehaviour); otherType = otherType.BaseType)
             {
-                MethodInfo m = t.GetMethod("Update", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly, null, Type.EmptyTypes, null);
-                if (m != null) return m;
+                MethodInfo methodInfo = otherType.GetMethod("Update", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly, null, Type.EmptyTypes, null);
+                if (methodInfo != null) return methodInfo;
             }
             return null;
         }
@@ -191,26 +191,26 @@ namespace SeamlessInteriors
             s_IndoorEnvironmentHook = HookWith(hookCtor, typeof(Weather).GetMethod("IsIndoorEnvironment", BindingFlags.Public | BindingFlags.Instance, null, Type.EmptyTypes, null), nameof(IndoorEnvironmentInPlace));
         }
 
-        private static bool IndoorEnvironmentInPlace(Func<Weather, bool> orig, Weather self)
+        private static bool IndoorEnvironmentInPlace(Func<Weather, bool> originalFunction, Weather self)
         {
             if (s_WeatherOutdoorView > 0 && s_EnteredSpace != null) return false;
-            return InPlaceTick ? s_TickPlace.Indoor : orig(self);
+            return InPlaceTick ? s_TickPlace.Indoor : originalFunction(self);
         }
 
-        private static float TemperatureInPlace(Func<Weather, float> orig, Weather self)
+        private static float TemperatureInPlace(Func<Weather, float> originalFunction, Weather self)
         {
-            return InPlaceTick ? s_TickPlace.Temperature : orig(self);
+            return InPlaceTick ? s_TickPlace.Temperature : originalFunction(self);
         }
 
-        private static float DeltaTimeInPlace(Func<float> orig)
+        private static float DeltaTimeInPlace(Func<float> originalFunction)
         {
-            return InPlaceTick ? s_TickDeltaTime : orig();
+            return InPlaceTick ? s_TickDeltaTime : originalFunction();
         }
 
         // No wind reaches a building the player is not in; Candlelight's candles put themselves out (issue #7).
-        private static bool WindOccludedInPlace(Func<Wind, Vector3, bool> orig, Wind self, Vector3 pos)
+        private static bool WindOccludedInPlace(Func<Wind, Vector3, bool> originalFunction, Wind self, Vector3 position)
         {
-            return InPlaceTick && s_TickPlace.Indoor || orig(self, pos);
+            return InPlaceTick && s_TickPlace.Indoor || originalFunction(self, position);
         }
 
         // ─── Per frame ───
@@ -242,7 +242,7 @@ namespace SeamlessInteriors
                 bool first = s_ContextPlace == null;
                 s_ContextPlace = place;
                 s_PlaceChangedAt = Time.time;
-                for (int i = 0; i < s_ModComponents.Count; i++) VisitModComponent(s_ModComponents[i], place, false);
+                for (int index = 0; index < s_ModComponents.Count; index++) VisitModComponent(s_ModComponents[index], place, false);
                 if (!first && s_DebugBounds) ModLogger.Info($"[PLACE-CONTEXT] The player is now in {(place == REGION_PLACE ? region : place)}; {s_ModComponents.Count} mod components were updated for the new place.");
             }
 
@@ -324,8 +324,8 @@ namespace SeamlessInteriors
 
         private static bool FindModComponentKind(Type type, out ModComponentKind kind)
         {
-            for (Type t = type; t != null; t = t.BaseType)
-                if (s_ModComponentKinds.TryGetValue(t, out kind)) return true;
+            for (Type otherType = type; otherType != null; otherType = otherType.BaseType)
+                if (s_ModComponentKinds.TryGetValue(otherType, out kind)) return true;
             kind = null;
             return false;
         }
@@ -349,8 +349,8 @@ namespace SeamlessInteriors
             if (!entry.Checked)
             {
                 entry.Checked = true;
-                GameObject go = behaviour.gameObject;
-                entry.WorldObject = go.GetComponent<GearItem>() != null || go.GetComponent<ObjectGuid>() != null;
+                GameObject gameObject = behaviour.gameObject;
+                entry.WorldObject = gameObject.GetComponent<GearItem>() != null || gameObject.GetComponent<ObjectGuid>() != null;
             }
             if (!entry.WorldObject) return true;
 
@@ -373,45 +373,45 @@ namespace SeamlessInteriors
             }
 
             if (!tick || !entry.Started) return true;
-            float dt = Time.time - entry.LastTick;
-            if (dt < PLACE_TICK_SECONDS) return true;
+            float deltaTime = Time.time - entry.LastTick;
+            if (deltaTime < PLACE_TICK_SECONDS) return true;
 
             // Only what the game would run there: not something switched off or packed away in a container.
             if (!entry.DisabledBySI && !behaviour.enabled) return true;
             if (!IsActiveInPlace(behaviour.transform, where)) { entry.LastTick = Time.time; return true; }
 
-            RunInPlace(entry, where, dt);
+            RunInPlace(entry, where, deltaTime);
             return true;
         }
 
         // Active up to the place's own root: a closed building's clone is inactive as a whole.
-        private static bool IsActiveInPlace(Transform t, string where)
+        private static bool IsActiveInPlace(Transform transform, string where)
         {
             Transform stop = null;
             SeamlessInteriorInstance instance;
             if (where != REGION_PLACE && ActiveInteriors.TryGetValue(where, out instance) && instance != null && instance.MasterInterior != null)
                 stop = instance.MasterInterior.transform;
 
-            for (; t != null && t != stop; t = t.parent)
-                if (!t.gameObject.activeSelf) return false;
+            for (; transform != null && transform != stop; transform = transform.parent)
+                if (!transform.gameObject.activeSelf) return false;
             return true;
         }
 
-        private static void RunInPlace(ModComponentEntry entry, string where, float dt)
+        private static void RunInPlace(ModComponentEntry entry, string where, float deltaTime)
         {
             entry.LastTick = Time.time;
             s_TickPlace = SnapshotOf(where);
-            s_TickDeltaTime = dt;
+            s_TickDeltaTime = deltaTime;
             try
             {
                 entry.Kind.Update(entry.Behaviour);
                 entry.Kind.Errors = 0;
             }
-            catch (Exception ex)
+            catch (Exception exception)
             {
                 if (++entry.Kind.Errors >= PLACE_TYPE_ERROR_LIMIT) ReleaseModComponentKind(entry.Kind);
                 if (entry.Kind.Errors == 1 || entry.Kind.Failed)
-                    ModLogger.Warning($"[PLACE-CONTEXT] Error while running {entry.Kind.Name}{(entry.Kind.Failed ? " (kind dropped, the game will run it)" : "")}: {(ex.InnerException ?? ex).Message}");
+                    ModLogger.Warning($"[PLACE-CONTEXT] Error while running {entry.Kind.Name}{(entry.Kind.Failed ? " (kind dropped, the game will run it)" : "")}: {(exception.InnerException ?? exception).Message}");
             }
             finally
             {

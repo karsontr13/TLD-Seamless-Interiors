@@ -91,7 +91,7 @@ namespace SeamlessInteriors
                 return;
             }
 
-            SeamlessInteriorInstance prev = s_Owner;
+            SeamlessInteriorInstance previous = s_Owner;
 
             s_Owner = next;
             s_HasOwnerAmbient = false;
@@ -99,7 +99,7 @@ namespace SeamlessInteriors
             s_OwnerSince = Time.time;
             s_LateFallbackLogged = false;
 
-            if (prev == null && next != null)
+            if (previous == null && next != null)
             {
                 // Outside -> inside: back up the outdoor ambient (restored on the way out).
                 s_ExteriorAmbient = AmbientState.Capture();
@@ -116,12 +116,12 @@ namespace SeamlessInteriors
                 Il2Cpp.LightingManager.SetLightingStrengthDefault();
 
                 if (SeamlessInteriorsMod.s_DebugBounds)
-                    ModLogger.Info($"[LIGHT-OWNER] Ownership released ({(prev != null ? prev.Config.ResolvedInstanceId : "?")}), the outside-world ambient was restored.");
+                    ModLogger.Info($"[LIGHT-OWNER] Ownership released ({(previous != null ? previous.Config.ResolvedInstanceId : "?")}), the outside-world ambient was restored.");
             }
             else if (SeamlessInteriorsMod.s_DebugBounds)
             {
                 // Interior to interior (e.g. the basement door). The outdoor backup is kept.
-                ModLogger.Info($"[LIGHT-OWNER] Ownership handed over: {(prev != null ? prev.Config.ResolvedInstanceId : "?")} -> {next.Config.ResolvedInstanceId}");
+                ModLogger.Info($"[LIGHT-OWNER] Ownership handed over: {(previous != null ? previous.Config.ResolvedInstanceId : "?")} -> {next.Config.ResolvedInstanceId}");
             }
 
             // Ownership taken: bind the managers to the clone's OWN ambient object.
@@ -215,33 +215,33 @@ namespace SeamlessInteriors
             if (!SeamlessInteriorsMod.IsDarkAtmosphereMode) return null;
 
             // On the fields and without Unity's null tests: those leave garbage every frame (NoGarbageMath.cs).
-            Vector3 pos = new Vector3(0f, 0f, 0f);
-            bool hasPos = false;
-            Transform playerT = Il2Cpp.GameManager.GetPlayerTransform();
-            if (NoGarbageMath.IsAlive(playerT))
+            Vector3 position = new Vector3(0f, 0f, 0f);
+            bool hasPosition = false;
+            Transform playerTransform = Il2Cpp.GameManager.GetPlayerTransform();
+            if (NoGarbageMath.IsAlive(playerTransform))
             {
-                pos = playerT.position;
-                hasPos = true;
+                position = playerTransform.position;
+                hasPosition = true;
             }
 
             SeamlessInteriorInstance nearestActive = null;
-            float nearestDist = float.MaxValue;
+            float nearestDistance = float.MaxValue;
 
-            foreach (var inst in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
-                if (inst == null || !NoGarbageMath.IsAlive(inst.MasterInterior)) continue;
-                if (!inst.MasterInterior.activeSelf) continue;
+                if (instance == null || !NoGarbageMath.IsAlive(instance.MasterInterior)) continue;
+                if (!instance.MasterInterior.activeSelf) continue;
 
-                if (hasPos && inst.IsPositionInVolume(pos, 1.0f)) return inst;
+                if (hasPosition && instance.IsPositionInVolume(position, 1.0f)) return instance;
 
                 // Backup candidate in case the volume test misses.
-                float d = hasPos
-                    ? NoGarbageMath.SqrLength(NoGarbageMath.Sub(inst.MasterInterior.transform.position, pos))
+                float d = hasPosition
+                    ? NoGarbageMath.SqrLength(NoGarbageMath.Sub(instance.MasterInterior.transform.position, position))
                     : 0f;
-                if (d < nearestDist)
+                if (d < nearestDistance)
                 {
-                    nearestDist = d;
-                    nearestActive = inst;
+                    nearestDistance = d;
+                    nearestActive = instance;
                 }
             }
 
@@ -260,7 +260,7 @@ namespace SeamlessInteriors
             // cannot lock out the outside world's lighting.
             if (SeamlessInteriorsMod.s_IsPlayerInsideClone
                 && nearestActive != null
-                && nearestDist <= OWNER_FALLBACK_MAX_DISTANCE * OWNER_FALLBACK_MAX_DISTANCE)
+                && nearestDistance <= OWNER_FALLBACK_MAX_DISTANCE * OWNER_FALLBACK_MAX_DISTANCE)
             {
                 return nearestActive;
             }
@@ -385,10 +385,10 @@ namespace SeamlessInteriors
             if (s_ViewOutRoomProbeSaved) s_ViewOutRoomProbe = RenderSettings.ambientProbe;
             s_ExteriorAmbient.Apply();
             s_ViewOutSwapped = true;
-            for (int i = 0; i < 4; i++) s_RoomAmbientForShaders[i] = Shader.GetGlobalVector(s_AmbientShaderIds[i]);
+            for (int index = 0; index < 4; index++) s_RoomAmbientForShaders[index] = Shader.GetGlobalVector(s_AmbientShaderIds[index]);
             s_HasRoomAmbientForShaders = true;
             if (s_HasExteriorAmbientForShaders)
-                for (int i = 0; i < 4; i++) Shader.SetGlobalVector(s_AmbientShaderIds[i], s_ExteriorAmbientForShaders[i]);
+                for (int index = 0; index < 4; index++) Shader.SetGlobalVector(s_AmbientShaderIds[index], s_ExteriorAmbientForShaders[index]);
             // The room's _LightingStrength (black at night in the dark mode) dimmed the ground outside the
             // windows while the trees stayed lit; the outdoors gets the game's default (2026-10-11).
             s_ViewOutRoomLightingStrength = Shader.GetGlobalVector(s_ViewOutLightingStrengthId);
@@ -424,10 +424,10 @@ namespace SeamlessInteriors
             if (!s_ViewOutSwapped) return;
             s_ViewOutSwapped = false;
             Shader.SetGlobalVector(s_ViewOutLightingStrengthId, s_ViewOutRoomLightingStrength);
-            for (int i = 0; i < 4; i++) s_ExteriorAmbientForShaders[i] = Shader.GetGlobalVector(s_AmbientShaderIds[i]);
+            for (int index = 0; index < 4; index++) s_ExteriorAmbientForShaders[index] = Shader.GetGlobalVector(s_AmbientShaderIds[index]);
             s_HasExteriorAmbientForShaders = true;
             if (s_HasRoomAmbientForShaders)
-                for (int i = 0; i < 4; i++) Shader.SetGlobalVector(s_AmbientShaderIds[i], s_RoomAmbientForShaders[i]);
+                for (int index = 0; index < 4; index++) Shader.SetGlobalVector(s_AmbientShaderIds[index], s_RoomAmbientForShaders[index]);
             s_AmbientBeforeViewOut.Apply();
             if (KeepsExteriorProbe)
             {
@@ -520,10 +520,10 @@ namespace SeamlessInteriors
             s_RoomLightingStrength.Clear();
         }
 
-        public static SeamlessInteriorInstance FindOwningInstance(Transform t)
+        public static SeamlessInteriorInstance FindOwningInstance(Transform transform)
         {
             SeamlessInteriorsMod.PerfProbe.Count(SeamlessInteriorsMod.PerfProbe.Hit.LightOwnerLookup);
-            return SeamlessInteriorsMod.FindInstanceOwning(t);
+            return SeamlessInteriorsMod.FindInstanceOwning(transform);
         }
 
         // What each room's own lighting manager last wrote to _LightingStrength, for the views in from outside.
@@ -567,31 +567,31 @@ namespace SeamlessInteriors
 
             public static AmbientState Capture(bool includeProbe = true)
             {
-                AmbientState s = new AmbientState();
-                s.Mode = RenderSettings.ambientMode;
-                s.Light = RenderSettings.ambientLight;
-                s.Sky = RenderSettings.ambientSkyColor;
-                s.Equator = RenderSettings.ambientEquatorColor;
-                s.Ground = RenderSettings.ambientGroundColor;
-                s.Intensity = RenderSettings.ambientIntensity;
+                AmbientState ambientState = new AmbientState();
+                ambientState.Mode = RenderSettings.ambientMode;
+                ambientState.Light = RenderSettings.ambientLight;
+                ambientState.Sky = RenderSettings.ambientSkyColor;
+                ambientState.Equator = RenderSettings.ambientEquatorColor;
+                ambientState.Ground = RenderSettings.ambientGroundColor;
+                ambientState.Intensity = RenderSettings.ambientIntensity;
 
                 if (!includeProbe)
                 {
-                    s.HasProbe = false;
-                    return s;
+                    ambientState.HasProbe = false;
+                    return ambientState;
                 }
 
                 try
                 {
-                    s.Probe = RenderSettings.ambientProbe;
-                    s.HasProbe = true;
+                    ambientState.Probe = RenderSettings.ambientProbe;
+                    ambientState.HasProbe = true;
                 }
                 catch
                 {
-                    s.HasProbe = false;
+                    ambientState.HasProbe = false;
                 }
 
-                return s;
+                return ambientState;
             }
 
             public void Apply()

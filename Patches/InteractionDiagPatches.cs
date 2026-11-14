@@ -54,13 +54,13 @@ namespace SeamlessInteriors
 
         // alwaysLog is for the safe's own components: there are only a handful of them in
         // a region, and every one of them is evidence.
-        public static void Say(string what, UnityEngine.Component c, bool alwaysLog = false)
+        public static void Say(string what, UnityEngine.Component component, bool alwaysLog = false)
         {
             if (!SeamlessInteriorsMod.s_DebugBounds) return;
             if (s_Lines >= LIMIT) return;
 
             string name = "?";
-            try { name = c != null && c.gameObject != null ? c.gameObject.name : "(none)"; }
+            try { name = component != null && component.gameObject != null ? component.gameObject.name : "(none)"; }
             catch { }
 
             if (!alwaysLog && !Interesting(name)) return;

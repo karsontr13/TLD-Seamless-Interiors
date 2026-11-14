@@ -119,9 +119,9 @@ namespace SeamlessInteriors
                     bool more = routine.MoveNext();
                     if (trace != null)
                     {
-                        double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-                        trace.Add(null, ms);
-                        if (ms > worst) { worst = ms; worstStep = s_HydrateStepNow; }
+                        double milliseconds = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                        trace.Add(null, milliseconds);
+                        if (milliseconds > worst) { worst = milliseconds; worstStep = s_HydrateStepNow; }
                         frames++;
                     }
                     if (!more) break;
@@ -353,8 +353,8 @@ namespace SeamlessInteriors
 
             int offEnd = CountInactivePlaceables(instance);
 
-            float ms = (Time.realtimeSinceStartup - startedAt) * 1000f;
-            ModLogger.Info($"[HYDRATE] {id}: content loaded ({(spread ? "spread" : "immediate")}, {ms:F0} ms) | import={tImport * 1000f:F0} furniture={tPlace * 1000f:F0} items={tGear * 1000f:F0} containers={tContainers * 1000f:F0} state={tState * 1000f:F0} visibility={tVisual * 1000f:F0} ms");
+            float milliseconds = (Time.realtimeSinceStartup - startedAt) * 1000f;
+            ModLogger.Info($"[HYDRATE] {id}: content loaded ({(spread ? "spread" : "immediate")}, {milliseconds:F0} ms) | import={tImport * 1000f:F0} furniture={tPlace * 1000f:F0} items={tGear * 1000f:F0} containers={tContainers * 1000f:F0} state={tState * 1000f:F0} visibility={tVisual * 1000f:F0} ms");
 
             ModLogger.Info($"[HYDRATE] {id}: disabled placeable count step by step - start={offStart} after furniture={offAfterPlace} after gear={offAfterGear} after containers={offAfterContainers} after state={offAfterState} end={offEnd}");
         }
@@ -392,9 +392,9 @@ namespace SeamlessInteriors
                     if (!inner.MoveNext()) yield break;
                     current = inner.Current;
                 }
-                catch (System.Exception ex)
+                catch (System.Exception exception)
                 {
-                    ModLogger.Error($"[HYDRATE] {id}: step '{step}' failed, its save file is kept untouched: {ex}");
+                    ModLogger.Error($"[HYDRATE] {id}: step '{step}' failed, its save file is kept untouched: {exception}");
                     onError?.Invoke();
                     yield break;
                 }
@@ -405,9 +405,9 @@ namespace SeamlessInteriors
         private static void GuardedCall(System.Action action, string id, string step, System.Action onError = null)
         {
             try { action(); }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Error($"[HYDRATE] {id}: step '{step}' failed: {ex}");
+                ModLogger.Error($"[HYDRATE] {id}: step '{step}' failed: {exception}");
                 onError?.Invoke();
             }
         }
@@ -417,10 +417,10 @@ namespace SeamlessInteriors
             if (instance == null || instance.MasterInterior == null) return 0;
 
             int off = 0;
-            foreach (var p in InteriorScan.Placeables(instance.MasterInterior))
+            foreach (var placeable in InteriorScan.Placeables(instance.MasterInterior))
             {
-                if (p == null || p.gameObject == null) continue;
-                if (!p.gameObject.activeSelf) off++;
+                if (placeable == null || placeable.gameObject == null) continue;
+                if (!placeable.gameObject.activeSelf) off++;
             }
             return off;
         }

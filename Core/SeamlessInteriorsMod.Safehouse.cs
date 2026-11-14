@@ -30,19 +30,19 @@ namespace SeamlessInteriors
             {
                 if (trigger != null && trigger.m_ValidSafehouse)
                 {
-                    var col = trigger.GetComponent<Collider>();
-                    if (col != null && !Il2Cpp.SafehouseManager.s_SafehouseIndoorSpaceTriggerColliders.Contains(col))
+                    var collider = trigger.GetComponent<Collider>();
+                    if (collider != null && !Il2Cpp.SafehouseManager.s_SafehouseIndoorSpaceTriggerColliders.Contains(collider))
                     {
-                        Il2Cpp.SafehouseManager.s_SafehouseIndoorSpaceTriggerColliders.Add(col);
+                        Il2Cpp.SafehouseManager.s_SafehouseIndoorSpaceTriggerColliders.Add(collider);
                     }
                 }
             }
 
             // Cloning invalidates placeables; clear the flag so they stay interactive.
             var placeables = InteriorScan.Placeables(instance.MasterInterior);
-            foreach (var p in placeables)
+            foreach (var placeable in placeables)
             {
-                if (p != null) p.m_Invalidated = false;
+                if (placeable != null) placeable.m_Invalidated = false;
             }
         }
 
@@ -60,10 +60,10 @@ namespace SeamlessInteriors
         // Central check: is the player inside any active, fully built instance?
         // Optimization: a distance pre-filter skips the raycast for instances more
         // than 80m away from their FallbackPosition.
-        public static bool IsPositionInsideAnyInstance(Vector3 pos)
+        public static bool IsPositionInsideAnyInstance(Vector3 position)
         {
             int frame = Time.frameCount;
-            if (s_InsideAnyFrame == frame && (s_InsideAnyPos - pos).sqrMagnitude < 0.0001f)
+            if (s_InsideAnyFrame == frame && (s_InsideAnyPos - position).sqrMagnitude < 0.0001f)
                 return s_InsideAnyResult;
 
             bool result = false;
@@ -76,13 +76,13 @@ namespace SeamlessInteriors
                 if (instance.MasterInterior == null || !instance.MasterInterior.activeSelf) continue;
 
                 // Distance pre-filter: too far from either half of the building, no raycast.
-                if (instance.DistanceFrom(pos) > 80f) continue;
+                if (instance.DistanceFrom(position) > 80f) continue;
 
-                if (instance.IsPositionInside(pos)) { result = true; break; }
+                if (instance.IsPositionInside(position)) { result = true; break; }
             }
 
             s_InsideAnyFrame = frame;
-            s_InsideAnyPos = pos;
+            s_InsideAnyPos = position;
             s_InsideAnyResult = result;
             return result;
         }

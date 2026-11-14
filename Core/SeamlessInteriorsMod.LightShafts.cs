@@ -87,12 +87,12 @@ namespace SeamlessInteriors
             if (meshes == null) return;
 
             var alive = new List<Renderer>();
-            for (int i = 0; i < meshes.Length; i++)
-                if (meshes[i] != null) alive.Add(meshes[i]);
+            for (int index = 0; index < meshes.Length; index++)
+                if (meshes[index] != null) alive.Add(meshes[index]);
             if (alive.Count == meshes.Length) return;
 
             var kept = new Il2CppReferenceArray<Renderer>(alive.Count);
-            for (int i = 0; i < alive.Count; i++) kept[i] = alive[i];
+            for (int index = 0; index < alive.Count; index++) kept[index] = alive[index];
             gimble.m_LightShaftRenderer = kept;
         }
 
@@ -127,15 +127,15 @@ namespace SeamlessInteriors
                 s_RoomShafts.Clear(); s_RoomShaftWindow.Clear();
                 SeamlessInteriorInstance instance;
                 if (room == null || !ActiveInteriors.TryGetValue(room, out instance) || instance == null || instance.MasterInterior == null) return;
-                foreach (var g in instance.MasterInterior.GetComponentsInChildren<LightShaftGimble>(true)) AddRoomShaft(g);
-                foreach (var t in instance.MasterInterior.GetComponentsInChildren<LightShaftTod>(true)) AddRoomShaft(t);
+                foreach (var lightShaftGimble in instance.MasterInterior.GetComponentsInChildren<LightShaftGimble>(true)) AddRoomShaft(lightShaftGimble);
+                foreach (var lightShaftTod in instance.MasterInterior.GetComponentsInChildren<LightShaftTod>(true)) AddRoomShaft(lightShaftTod);
             }
             if (room == null) return;
 
-            for (int i = 0; i < s_RoomShafts.Count; i++)
+            for (int index = 0; index < s_RoomShafts.Count; index++)
             {
-                var shaft = s_RoomShafts[i];
-                int window = s_RoomShaftWindow[i];
+                var shaft = s_RoomShafts[index];
+                int window = s_RoomShaftWindow[index];
                 if (shaft == null || window < 0) continue;
                 float frost, snow;
                 GetRoomPaneCover(window, out frost, out snow);
@@ -175,8 +175,8 @@ namespace SeamlessInteriors
             };
             Il2CppReferenceArray<Renderer> meshes = gimble != null ? gimble.m_LightShaftRenderer : null;
             if (meshes != null)
-                for (int i = 0; i < meshes.Length; i++)
-                    if (meshes[i] != null && meshes[i].enabled) was.Meshes.Add(meshes[i]);
+                for (int index = 0; index < meshes.Length; index++)
+                    if (meshes[index] != null && meshes[index].enabled) was.Meshes.Add(meshes[index]);
             s_DimmedShafts[id] = was;
             s_DimmedShaftOwners[id] = shaft;
             HoldShaftDark(shaft, was);

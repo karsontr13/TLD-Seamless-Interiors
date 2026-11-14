@@ -40,7 +40,7 @@ namespace SeamlessInteriors
         public static void Prefix()
         {
             try { SeamlessInteriorsMod.OnStartCustomizing(); }
-            catch (System.Exception ex) { ModLogger.Warning($"[JUNK] StartCustomizing prefix error: {ex.Message}"); }
+            catch (System.Exception exception) { ModLogger.Warning($"[JUNK] StartCustomizing prefix error: {exception.Message}"); }
         }
     }
 
@@ -55,13 +55,13 @@ namespace SeamlessInteriors
         public static void Prefix()
         {
             try { SeamlessInteriorsMod.BeforeGameClearJunk(); }
-            catch (System.Exception ex) { ModLogger.Warning($"[JUNK] ClearJunk prefix error: {ex.Message}"); }
+            catch (System.Exception exception) { ModLogger.Warning($"[JUNK] ClearJunk prefix error: {exception.Message}"); }
         }
 
         public static void Postfix()
         {
             try { SeamlessInteriorsMod.AfterGameClearJunk(); }
-            catch (System.Exception ex) { ModLogger.Warning($"[JUNK] ClearJunk postfix error: {ex.Message}"); }
+            catch (System.Exception exception) { ModLogger.Warning($"[JUNK] ClearJunk postfix error: {exception.Message}"); }
         }
     }
 
@@ -73,13 +73,13 @@ namespace SeamlessInteriors
         public static void Prefix()
         {
             try { SeamlessInteriorsMod.BeforeSceneSave(); }
-            catch (System.Exception ex) { ModLogger.Warning($"[JUNK] SaveSceneData prefix error: {ex.Message}"); }
+            catch (System.Exception exception) { ModLogger.Warning($"[JUNK] SaveSceneData prefix error: {exception.Message}"); }
         }
 
         public static void Postfix()
         {
             try { SeamlessInteriorsMod.AfterSceneSave(); }
-            catch (System.Exception ex) { ModLogger.Warning($"[JUNK] SaveSceneData postfix error: {ex.Message}"); }
+            catch (System.Exception exception) { ModLogger.Warning($"[JUNK] SaveSceneData postfix error: {exception.Message}"); }
         }
     }
 
@@ -91,7 +91,7 @@ namespace SeamlessInteriors
         public static void Postfix(Il2CppSystem.Collections.Generic.List<Renderer> renderers)
         {
             try { SeamlessInteriorsMod.ReapplyInteriorProbes(renderers); }
-            catch (System.Exception ex) { ModLogger.Warning($"[INTERIOR-PROBES] ApplyPropertyBlockToRenderers postfix: {ex.Message}"); }
+            catch (System.Exception exception) { ModLogger.Warning($"[INTERIOR-PROBES] ApplyPropertyBlockToRenderers postfix: {exception.Message}"); }
         }
     }
 
@@ -101,7 +101,7 @@ namespace SeamlessInteriors
         public static void Postfix()
         {
             try { SeamlessInteriorsMod.ReapplyAllInteriorProbes(); }
-            catch (System.Exception ex) { ModLogger.Warning($"[INTERIOR-PROBES] StartCustomizing postfix: {ex.Message}"); }
+            catch (System.Exception exception) { ModLogger.Warning($"[INTERIOR-PROBES] StartCustomizing postfix: {exception.Message}"); }
         }
     }
 
@@ -111,7 +111,7 @@ namespace SeamlessInteriors
         public static void Postfix()
         {
             try { SeamlessInteriorsMod.ReapplyAllInteriorProbes(); }
-            catch (System.Exception ex) { ModLogger.Warning($"[INTERIOR-PROBES] StopCustomizing postfix: {ex.Message}"); }
+            catch (System.Exception exception) { ModLogger.Warning($"[INTERIOR-PROBES] StopCustomizing postfix: {exception.Message}"); }
         }
     }
 
@@ -121,7 +121,7 @@ namespace SeamlessInteriors
         public static void Postfix(Il2CppSystem.Collections.Generic.List<Renderer> renderers)
         {
             try { SeamlessInteriorsMod.ReapplyInteriorProbes(renderers); }
-            catch (System.Exception ex) { ModLogger.Warning($"[INTERIOR-PROBES] DisableOutlinePropertyBlock postfix: {ex.Message}"); }
+            catch (System.Exception exception) { ModLogger.Warning($"[INTERIOR-PROBES] DisableOutlinePropertyBlock postfix: {exception.Message}"); }
         }
     }
 
@@ -134,8 +134,8 @@ namespace SeamlessInteriors
             if (__result) return;
             SeamlessInteriorsMod.PerfProbe.Count(SeamlessInteriorsMod.PerfProbe.Hit.DecorationInside);
 
-            Transform playerT = GameManager.GetPlayerTransform();
-            if (playerT != null && SeamlessInteriorsMod.IsPositionInsideAnyInstance(playerT.position))
+            Transform playerTransform = GameManager.GetPlayerTransform();
+            if (playerTransform != null && SeamlessInteriorsMod.IsPositionInsideAnyInstance(playerTransform.position))
             {
                 __result = true;
             }
@@ -155,8 +155,8 @@ namespace SeamlessInteriors
         {
             SeamlessInteriorsMod.PerfProbe.Count(SeamlessInteriorsMod.PerfProbe.Hit.PlacementChecks);
 
-            Transform playerT = GameManager.GetPlayerTransform();
-            if (playerT != null && SeamlessInteriorsMod.IsPositionInsideAnyInstance(playerT.position))
+            Transform playerTransform = GameManager.GetPlayerTransform();
+            if (playerTransform != null && SeamlessInteriorsMod.IsPositionInsideAnyInstance(playerTransform.position))
             {
                 __result = null;
                 return false;
@@ -173,8 +173,8 @@ namespace SeamlessInteriors
         {
             SeamlessInteriorsMod.PerfProbe.Count(SeamlessInteriorsMod.PerfProbe.Hit.PlacementChecks);
 
-            Transform playerT = GameManager.GetPlayerTransform();
-            if (playerT != null && SeamlessInteriorsMod.IsPositionInsideAnyInstance(playerT.position))
+            Transform playerTransform = GameManager.GetPlayerTransform();
+            if (playerTransform != null && SeamlessInteriorsMod.IsPositionInsideAnyInstance(playerTransform.position))
             {
                 __result = false;
                 return false;
@@ -191,8 +191,8 @@ namespace SeamlessInteriors
         {
             SeamlessInteriorsMod.PerfProbe.Count(SeamlessInteriorsMod.PerfProbe.Hit.PlacementChecks);
 
-            Transform playerT = GameManager.GetPlayerTransform();
-            if (playerT != null && SeamlessInteriorsMod.IsPositionInsideAnyInstance(playerT.position))
+            Transform playerTransform = GameManager.GetPlayerTransform();
+            if (playerTransform != null && SeamlessInteriorsMod.IsPositionInsideAnyInstance(playerTransform.position))
             {
                 __result = false;
                 return false;

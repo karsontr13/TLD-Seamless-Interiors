@@ -29,19 +29,19 @@ namespace SeamlessInteriors
             LightProbes probes = LightProbes.GetSharedLightProbesForScene(scene);
             if (probes == null || probes.count == 0) return;
 
-            var pos = probes.positions;
+            var position = probes.positions;
             var baked = probes.bakedProbes;
-            int n = Mathf.Min(pos.Length, baked.Length);
+            int n = Mathf.Min(position.Length, baked.Length);
             if (n == 0) return;
 
             var set = new ProbeSet { Positions = new Vector3[n], Coeffs = new float[n * 27] };
-            for (int i = 0; i < n; i++)
+            for (int index = 0; index < n; index++)
             {
-                set.Positions[i] = pos[i];
-                SphericalHarmonicsL2 sh = baked[i];
+                set.Positions[index] = position[index];
+                SphericalHarmonicsL2 sphericalHarmonics = baked[index];
                 for (int c = 0; c < 3; c++)
-                    for (int k = 0; k < 9; k++)
-                        set.Coeffs[i * 27 + c * 9 + k] = sh[c, k];
+                    for (int deepIndex = 0; deepIndex < 9; deepIndex++)
+                        set.Coeffs[index * 27 + c * 9 + deepIndex] = sphericalHarmonics[c, deepIndex];
             }
             s_InteriorProbes[sceneName] = set;
             ModLogger.Info($"[INTERIOR-PROBES] {sceneName}: {n} probes read.");
@@ -49,9 +49,9 @@ namespace SeamlessInteriors
 
         // Does this room light its own objects from its baked probes (TickInteriorProbes)? Then the ambient
         // probe in force is not theirs to lose (ClonedInteriorLightingGuard.KeepExteriorProbeInForce).
-        internal static bool RoomHasItsOwnProbes(SeamlessInteriorInstance inst)
+        internal static bool RoomHasItsOwnProbes(SeamlessInteriorInstance instance)
         {
-            return inst != null && inst.Config != null && s_InteriorProbes.ContainsKey(inst.Config.InteriorSceneBaseName ?? "");
+            return instance != null && instance.Config != null && s_InteriorProbes.ContainsKey(instance.Config.InteriorSceneBaseName ?? "");
         }
 
         // Inverse-distance blend of the 4 nearest probes, plain managed math.
@@ -59,27 +59,27 @@ namespace SeamlessInteriors
         {
             int[] best = { -1, -1, -1, -1 };
             float[] bd = { float.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue };
-            var pos = set.Positions;
-            for (int i = 0; i < pos.Length; i++)
+            var position = set.Positions;
+            for (int index = 0; index < position.Length; index++)
             {
-                float d = (pos[i] - q).sqrMagnitude;
+                float d = (position[index] - q).sqrMagnitude;
                 if (d >= bd[3]) continue;
-                int k = 3;
-                while (k > 0 && d < bd[k - 1]) { bd[k] = bd[k - 1]; best[k] = best[k - 1]; k--; }
-                bd[k] = d; best[k] = i;
+                int deepIndex = 3;
+                while (deepIndex > 0 && d < bd[deepIndex - 1]) { bd[deepIndex] = bd[deepIndex - 1]; best[deepIndex] = best[deepIndex - 1]; deepIndex--; }
+                bd[deepIndex] = d; best[deepIndex] = index;
             }
 
             System.Array.Clear(outCoeffs, 0, 27);
             float wsum = 0f;
-            for (int k = 0; k < 4; k++)
+            for (int deepIndex = 0; deepIndex < 4; deepIndex++)
             {
-                if (best[k] < 0) continue;
-                float w = 1f / (Mathf.Sqrt(bd[k]) + 0.05f);
+                if (best[deepIndex] < 0) continue;
+                float w = 1f / (Mathf.Sqrt(bd[deepIndex]) + 0.05f);
                 wsum += w;
-                int o = best[k] * 27;
-                for (int j = 0; j < 27; j++) outCoeffs[j] += set.Coeffs[o + j] * w;
+                int o = best[deepIndex] * 27;
+                for (int innerIndex = 0; innerIndex < 27; innerIndex++) outCoeffs[innerIndex] += set.Coeffs[o + innerIndex] * w;
             }
-            if (wsum > 0f) for (int j = 0; j < 27; j++) outCoeffs[j] /= wsum;
+            if (wsum > 0f) for (int innerIndex = 0; innerIndex < 27; innerIndex++) outCoeffs[innerIndex] /= wsum;
         }
 
         private static readonly int s_SHAr = Shader.PropertyToID("unity_SHAr");
@@ -119,70 +119,70 @@ namespace SeamlessInteriors
         // Called every frame: works through the building the player is in, a slice at a time.
         internal static void TickInteriorProbes()
         {
-            SeamlessInteriorInstance inst = IsDarkAtmosphereMode ? ClonedInteriorLightingGuard.Owner : null;
-            if (inst == null || !IsAliveDirect(inst.MasterInterior) || inst.Config == null) { s_ProbeTarget = null; return; }
+            SeamlessInteriorInstance instance = IsDarkAtmosphereMode ? ClonedInteriorLightingGuard.Owner : null;
+            if (instance == null || !IsAliveDirect(instance.MasterInterior) || instance.Config == null) { s_ProbeTarget = null; return; }
 
             ProbeSet set;
-            if (!s_InteriorProbes.TryGetValue(inst.Config.InteriorSceneBaseName ?? "", out set)) return;
+            if (!s_InteriorProbes.TryGetValue(instance.Config.InteriorSceneBaseName ?? "", out set)) return;
 
-            if (!ReferenceEquals(inst, s_ProbeTarget) || (s_ProbeQueue != null && s_ProbeCursor >= s_ProbeQueue.Length && Time.time >= s_ProbeNextScan))
+            if (!ReferenceEquals(instance, s_ProbeTarget) || (s_ProbeQueue != null && s_ProbeCursor >= s_ProbeQueue.Length && Time.time >= s_ProbeNextScan))
             {
-                s_ProbeTarget = inst;
-                s_ProbeQueue = inst.MasterInterior.GetComponentsInChildren<Renderer>(false);
+                s_ProbeTarget = instance;
+                s_ProbeQueue = instance.MasterInterior.GetComponentsInChildren<Renderer>(false);
                 s_ProbeCursor = 0;
                 s_ProbeNextScan = Time.time + PROBE_RESCAN_SECONDS;
             }
             if (s_ProbeQueue == null || s_ProbeCursor >= s_ProbeQueue.Length) return;
             if (s_ProbeMpb == null) s_ProbeMpb = new MaterialPropertyBlock();
 
-            Transform mt = inst.MasterInterior.transform;
+            Transform transform = instance.MasterInterior.transform;
             int end = System.Math.Min(s_ProbeQueue.Length, s_ProbeCursor + PROBE_RENDERERS_PER_FRAME);
             for (; s_ProbeCursor < end; s_ProbeCursor++)
             {
-                Renderer r = s_ProbeQueue[s_ProbeCursor];
-                try { ApplyInteriorProbe(inst, set, mt, r); }
-                catch (System.Exception ex)
+                Renderer renderer = s_ProbeQueue[s_ProbeCursor];
+                try { ApplyInteriorProbe(instance, set, transform, renderer); }
+                catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[INTERIOR-PROBES] {inst.Config.ResolvedInstanceId}: {ex.Message}");
+                    ModLogger.Warning($"[INTERIOR-PROBES] {instance.Config.ResolvedInstanceId}: {exception.Message}");
                     s_ProbeCursor = s_ProbeQueue.Length;
                     return;
                 }
             }
         }
 
-        private static void ApplyInteriorProbe(SeamlessInteriorInstance inst, ProbeSet set, Transform mt, Renderer r)
+        private static void ApplyInteriorProbe(SeamlessInteriorInstance instance, ProbeSet set, Transform transform, Renderer renderer)
         {
             // Runs on 40 renderers a frame, every frame, so no Unity "== null" and no Unity vector math: each
             // leaves garbage in the game (NoGarbageMath.cs). TryCast answers a C# null when the cast fails.
-            if (!IsAliveDirect(r)) return;
-            if ((object)r.TryCast<MeshRenderer>() == null && (object)r.TryCast<SkinnedMeshRenderer>() == null) return;
+            if (!IsAliveDirect(renderer)) return;
+            if ((object)renderer.TryCast<MeshRenderer>() == null && (object)renderer.TryCast<SkinnedMeshRenderer>() == null) return;
 
-            int id = r.GetInstanceID();
-            Vector3 local = mt.InverseTransformPoint(r.bounds.m_Center);
+            int id = renderer.GetInstanceID();
+            Vector3 local = transform.InverseTransformPoint(renderer.bounds.m_Center);
 
             ProbedRenderer done;
-            if (inst.ProbedRenderers.TryGetValue(id, out done))
+            if (instance.ProbedRenderers.TryGetValue(id, out done))
             {
                 // Already lit; only an object that moved needs a new sample.
                 if (NoGarbageMath.SqrLength(NoGarbageMath.Sub(done.Local, local)) < 0.25f) return;
             }
             else
             {
-                LightProbeUsage usage = r.lightProbeUsage;
+                LightProbeUsage usage = renderer.lightProbeUsage;
                 if (usage == LightProbeUsage.Off || usage == LightProbeUsage.CustomProvided) return;
-                if (r.lightmapIndex >= 0 && r.lightmapIndex < 65534) return;
-                if (r.HasPropertyBlock()) return;   // someone else's block: left alone, cannot be restored
-                done = new ProbedRenderer { Renderer = r, Usage = usage };
+                if (renderer.lightmapIndex >= 0 && renderer.lightmapIndex < 65534) return;
+                if (renderer.HasPropertyBlock()) return;   // someone else's block: left alone, cannot be restored
+                done = new ProbedRenderer { Renderer = renderer, Usage = usage };
             }
 
             SampleProbes(set, local, s_ProbeScratch);
             s_ProbeMpb.Clear();
             WriteShVectors(s_ProbeMpb, s_ProbeScratch);
-            r.SetPropertyBlock(s_ProbeMpb);
-            r.lightProbeUsage = LightProbeUsage.CustomProvided;
+            renderer.SetPropertyBlock(s_ProbeMpb);
+            renderer.lightProbeUsage = LightProbeUsage.CustomProvided;
 
             done.Local = local;
-            inst.ProbedRenderers[id] = done;
+            instance.ProbedRenderers[id] = done;
         }
 
         // Safehouse customization swaps each outlined renderer's block for its own, dropping our probe:
@@ -193,13 +193,13 @@ namespace SeamlessInteriors
         internal static void ReapplyInteriorProbes(Il2CppSystem.Collections.Generic.List<Renderer> renderers)
         {
             ProbeSet set;
-            SeamlessInteriorInstance inst = ProbeMergeTarget(out set);
-            if (renderers == null || inst == null) return;
-            for (int i = 0; i < renderers.Count; i++)
+            SeamlessInteriorInstance instance = ProbeMergeTarget(out set);
+            if (renderers == null || instance == null) return;
+            for (int index = 0; index < renderers.Count; index++)
             {
-                Renderer r = renderers[i];
+                Renderer renderer = renderers[index];
                 ProbedRenderer done;
-                if (r != null && inst.ProbedRenderers.TryGetValue(r.GetInstanceID(), out done)) MergeInteriorProbe(set, done);
+                if (renderer != null && instance.ProbedRenderers.TryGetValue(renderer.GetInstanceID(), out done)) MergeInteriorProbe(set, done);
             }
         }
 
@@ -207,44 +207,44 @@ namespace SeamlessInteriors
         internal static void ReapplyAllInteriorProbes()
         {
             ProbeSet set;
-            SeamlessInteriorInstance inst = ProbeMergeTarget(out set);
-            if (inst == null) return;
-            foreach (var done in inst.ProbedRenderers.Values)
+            SeamlessInteriorInstance instance = ProbeMergeTarget(out set);
+            if (instance == null) return;
+            foreach (var done in instance.ProbedRenderers.Values)
                 if (done.Renderer != null) MergeInteriorProbe(set, done);
         }
 
         private static SeamlessInteriorInstance ProbeMergeTarget(out ProbeSet set)
         {
             set = null;
-            SeamlessInteriorInstance inst = s_ProbeTarget;
-            if (inst == null || inst.MasterInterior == null || inst.Config == null || inst.ProbedRenderers.Count == 0) return null;
-            if (!s_InteriorProbes.TryGetValue(inst.Config.InteriorSceneBaseName ?? "", out set)) return null;
+            SeamlessInteriorInstance instance = s_ProbeTarget;
+            if (instance == null || instance.MasterInterior == null || instance.Config == null || instance.ProbedRenderers.Count == 0) return null;
+            if (!s_InteriorProbes.TryGetValue(instance.Config.InteriorSceneBaseName ?? "", out set)) return null;
             if (s_ProbeMergeMpb == null) s_ProbeMergeMpb = new MaterialPropertyBlock();
-            return inst;
+            return instance;
         }
 
         private static void MergeInteriorProbe(ProbeSet set, ProbedRenderer done)
         {
-            Renderer r = done.Renderer;
-            r.GetPropertyBlock(s_ProbeMergeMpb);
+            Renderer renderer = done.Renderer;
+            renderer.GetPropertyBlock(s_ProbeMergeMpb);
             SampleProbes(set, done.Local, s_ProbeScratch);
             WriteShVectors(s_ProbeMergeMpb, s_ProbeScratch);
-            r.SetPropertyBlock(s_ProbeMergeMpb);
+            renderer.SetPropertyBlock(s_ProbeMergeMpb);
         }
 
         // Outdoor mode: every renderer goes back to what the scene shipped.
-        internal static void RestoreInteriorProbes(SeamlessInteriorInstance inst)
+        internal static void RestoreInteriorProbes(SeamlessInteriorInstance instance)
         {
-            if (inst == null || inst.ProbedRenderers.Count == 0) return;
-            foreach (var done in inst.ProbedRenderers.Values)
+            if (instance == null || instance.ProbedRenderers.Count == 0) return;
+            foreach (var done in instance.ProbedRenderers.Values)
             {
-                Renderer r = done.Renderer;
-                if (r == null) continue;
-                try { r.SetPropertyBlock(null); r.lightProbeUsage = done.Usage; }
+                Renderer renderer = done.Renderer;
+                if (renderer == null) continue;
+                try { renderer.SetPropertyBlock(null); renderer.lightProbeUsage = done.Usage; }
                 catch { }
             }
-            inst.ProbedRenderers.Clear();
-            if (ReferenceEquals(inst, s_ProbeTarget)) s_ProbeTarget = null;
+            instance.ProbedRenderers.Clear();
+            if (ReferenceEquals(instance, s_ProbeTarget)) s_ProbeTarget = null;
         }
     }
 

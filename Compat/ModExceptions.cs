@@ -59,9 +59,9 @@ namespace SeamlessInteriors
             {
                 SeamlessInteriorsMod.WithRealSceneView(() => s_SCPlusMelon.OnSceneWasInitialized(scene.buildIndex, name));
             }
-            catch (Exception ex)
+            catch (Exception exception)
             {
-                ReportOnce("Safehouse Customization+", ex);
+                ReportOnce("Safehouse Customization+", exception);
             }
 
             int made = CountDecorations(roots) - before;
@@ -105,18 +105,18 @@ namespace SeamlessInteriors
                     Vector3 original = JsonVector(record, "originalPos");
                     if (string.IsNullOrEmpty(name) || original == Vector3.zero) continue;
 
-                    GameObject go = FindSCPlusOriginal(instance.MasterInterior, name, original);
-                    if (go == null || !go.activeSelf) continue;
+                    GameObject gameObject = FindSCPlusOriginal(instance.MasterInterior, name, original);
+                    if (gameObject == null || !gameObject.activeSelf) continue;
 
                     // SC+ stands a pickup-able object up again itself; if it failed to (its stove code throws on some
                     // game versions), hiding the original would lose the object, so the original is moved instead.
                     Vector3 current = JsonVector(record, "currentPos");
-                    if (IsSCPlusPickupable(name) && HasSCPlusCopy(name, current)) { go.SetActive(false); hidden++; }
+                    if (IsSCPlusPickupable(name) && HasSCPlusCopy(name, current)) { gameObject.SetActive(false); hidden++; }
                     else
                     {
-                        Vector3 rot = JsonVector(record, "currentRot");
-                        go.transform.SetPositionAndRotation(JsonVector(record, "currentPos"),
-                            new Quaternion(rot.x, rot.y, rot.z, JsonFloat(JsonObject(record, "currentRot"), "w", 1f)));
+                        Vector3 rotation = JsonVector(record, "currentRot");
+                        gameObject.transform.SetPositionAndRotation(JsonVector(record, "currentPos"),
+                            new Quaternion(rotation.x, rotation.y, rotation.z, JsonFloat(JsonObject(record, "currentRot"), "w", 1f)));
                         moved++;
                     }
                 }
@@ -124,9 +124,9 @@ namespace SeamlessInteriors
                 if (hidden + moved > 0)
                     ModLogger.Info($"[MOD-EXCEPTION] Safehouse Customization+: in {instance.Config.ResolvedInstanceId} the originals of {hidden} moved objects were switched off, {moved} objects were put in their place.");
             }
-            catch (Exception ex)
+            catch (Exception exception)
             {
-                ReportOnce("Safehouse Customization+ tasima", ex);
+                ReportOnce("Safehouse Customization+ tasima", exception);
             }
         }
 
@@ -166,12 +166,12 @@ namespace SeamlessInteriors
                     }
                     if (perKey.Count == 0) continue;
 
-                    foreach (var kv in perKey)
+                    foreach (var pair in perKey)
                     {
-                        string key = s_SCPlusTag + "_" + kv.Key;
+                        string key = s_SCPlusTag + "_" + pair.Key;
                         BackUpSCPlusKey(saveName, key);
-                        s_SCPlusSave.Invoke(s_SCPlusData, new object[] { "[" + string.Join(",", kv.Value) + "]", key });
-                        ModLogger.Info($"[UNINSTALL] Safehouse Customization+: {kv.Value.Count} moved objects written for '{kv.Key}'.");
+                        s_SCPlusSave.Invoke(s_SCPlusData, new object[] { "[" + string.Join(",", pair.Value) + "]", key });
+                        ModLogger.Info($"[UNINSTALL] Safehouse Customization+: {pair.Value.Count} moved objects written for '{pair.Key}'.");
                     }
 
                     // Left in the region's list, SC+ would make a copy of each one in the region.
@@ -179,9 +179,9 @@ namespace SeamlessInteriors
                     s_SCPlusSave.Invoke(s_SCPlusData, new object[] { "[" + string.Join(",", kept) + "]", regionKey });
                 }
             }
-            catch (Exception ex)
+            catch (Exception exception)
             {
-                ReportOnce("Safehouse Customization+ handover", ex);
+                ReportOnce("Safehouse Customization+ handover", exception);
             }
         }
 
@@ -199,8 +199,8 @@ namespace SeamlessInteriors
                 var perRegion = new Dictionary<string, List<string>>();
                 foreach (var room in rooms)
                 {
-                    VanillaRoomFacts f = SeamlessInteriorsMod.FindVanillaFacts(room.Key);
-                    if (f == null || !f.HasTransform || string.IsNullOrEmpty(room.Value)) continue;
+                    VanillaRoomFacts vanillaRoomFacts = SeamlessInteriorsMod.FindVanillaFacts(room.Key);
+                    if (vanillaRoomFacts == null || !vanillaRoomFacts.HasTransform || string.IsNullOrEmpty(room.Value)) continue;
 
                     string interiorKey = s_SCPlusTag + "_" + room.Value;
                     var back = new List<string>();
@@ -208,40 +208,40 @@ namespace SeamlessInteriors
                     {
                         string record = TrimSCPlusRecord(raw);
                         if (string.IsNullOrEmpty(JsonString(record, "currentScene"))) continue;   // carried: SC+'s own list
-                        back.Add(ToRegionRecord(record, f));
+                        back.Add(ToRegionRecord(record, vanillaRoomFacts));
                     }
                     if (back.Count == 0) continue;
 
                     // Copied, not moved: a save made inside the base game's interior loads that scene, whose SC+ reads its own key.
                     List<string> list;
-                    if (!perRegion.TryGetValue(f.Region, out list)) perRegion[f.Region] = list = new List<string>();
+                    if (!perRegion.TryGetValue(vanillaRoomFacts.Region, out list)) perRegion[vanillaRoomFacts.Region] = list = new List<string>();
                     list.AddRange(back);
                     ModLogger.Info($"[UNINSTALL] Safehouse Customization+: {back.Count} moved objects of '{room.Value}' returned to the region.");
                 }
 
-                foreach (var kv in perRegion)
+                foreach (var pair in perRegion)
                 {
-                    string regionKey = s_SCPlusTag + "_" + kv.Key;
+                    string regionKey = s_SCPlusTag + "_" + pair.Key;
                     var all = new List<string>();
                     foreach (string raw in SplitSCPlusRecords(s_SCPlusLoad.Invoke(s_SCPlusData, new object[] { regionKey }) as string))
                         all.Add(TrimSCPlusRecord(raw));
-                    all.AddRange(kv.Value);
+                    all.AddRange(pair.Value);
                     s_SCPlusSave.Invoke(s_SCPlusData, new object[] { "[" + string.Join(",", all) + "]", regionKey });
                 }
             }
-            catch (Exception ex)
+            catch (Exception exception)
             {
-                ReportOnce("Safehouse Customization+ undo", ex);
+                ReportOnce("Safehouse Customization+ undo", exception);
             }
         }
 
         private static string ToRegionRecord(string record, VanillaRoomFacts room)
         {
             Matrix4x4 toWorld = room.WorldToLocal.inverse;
-            Quaternion toWorldRot = Quaternion.Inverse(room.InverseRotation);
-            Vector3 rot = JsonVector(record, "currentRot");
-            Quaternion local = new Quaternion(rot.x, rot.y, rot.z, JsonFloat(JsonObject(record, "currentRot"), "w", 1f));
-            Quaternion world = toWorldRot * local;
+            Quaternion toWorldRotation = Quaternion.Inverse(room.InverseRotation);
+            Vector3 rotation = JsonVector(record, "currentRot");
+            Quaternion local = new Quaternion(rotation.x, rotation.y, rotation.z, JsonFloat(JsonObject(record, "currentRot"), "w", 1f));
+            Quaternion world = toWorldRotation * local;
 
             record = SetJsonString(record, "nativeScene", room.Scene);
             record = SetJsonString(record, "currentScene", room.Region);
@@ -285,8 +285,8 @@ namespace SeamlessInteriors
 
         private static string ToInteriorRecord(string record, VanillaRoomFacts room)
         {
-            Vector3 rot = JsonVector(record, "currentRot");
-            Quaternion world = new Quaternion(rot.x, rot.y, rot.z, JsonFloat(JsonObject(record, "currentRot"), "w", 1f));
+            Vector3 rotation = JsonVector(record, "currentRot");
+            Quaternion world = new Quaternion(rotation.x, rotation.y, rotation.z, JsonFloat(JsonObject(record, "currentRot"), "w", 1f));
             Quaternion local = room.ToLocal(world);
 
             // SC+ matches the native scene with Contains(save key), so an instanced interior needs its full key.
@@ -324,9 +324,9 @@ namespace SeamlessInteriors
         private static string SetJsonString(string json, string field, string value)
         {
             string key = "\"" + field + "\":\"";
-            int i = json.IndexOf(key, StringComparison.Ordinal);
-            if (i < 0) return json;
-            int start = i + key.Length;
+            int index = json.IndexOf(key, StringComparison.Ordinal);
+            if (index < 0) return json;
+            int start = index + key.Length;
             int end = json.IndexOf('"', start);
             return end < 0 ? json : json.Substring(0, start) + value + json.Substring(end);
         }
@@ -335,9 +335,9 @@ namespace SeamlessInteriors
         private static string SetJsonObject(string json, string field, string value)
         {
             string key = "\"" + field + "\":{";
-            int i = json.IndexOf(key, StringComparison.Ordinal);
-            if (i < 0) return json;
-            int start = i + key.Length - 1;
+            int index = json.IndexOf(key, StringComparison.Ordinal);
+            if (index < 0) return json;
+            int start = index + key.Length - 1;
             int end = json.IndexOf('}', start);
             return end < 0 ? json : json.Substring(0, start) + value + json.Substring(end + 1);
         }
@@ -367,8 +367,8 @@ namespace SeamlessInteriors
                 {
                     var carryable = item as Component;
                     if (carryable == null || carryable.gameObject == null || !carryable.gameObject.activeInHierarchy) continue;
-                    GameObject go = carryable.gameObject;
-                    if (SeamlessInteriorsMod.IsUnderAnyMasterInteriorPublic(go.transform)) continue;
+                    GameObject gameObject = carryable.gameObject;
+                    if (SeamlessInteriorsMod.IsUnderAnyMasterInteriorPublic(gameObject.transform)) continue;
 
                     // Rooms can overlap (a house and its basement): the player's own room wins over the first match.
                     int state = SCPLUS_SHOWN, roomLayer = -1;
@@ -376,7 +376,7 @@ namespace SeamlessInteriors
                     foreach (SeamlessInteriorInstance instance in SeamlessInteriorsMod.ActiveInteriors.Values)
                     {
                         if (instance == null || instance.MasterInterior == null || !instance.Config.IsParked) continue;
-                        if (!instance.IsPositionInVolume(go.transform.position)) continue;
+                        if (!instance.IsPositionInVolume(gameObject.transform.position)) continue;
                         string id = instance.Config.ResolvedInstanceId;
                         if (instance.MasterInterior.activeSelf && SeamlessInteriorsMod.PlayerInteriorId == id)
                         {
@@ -391,33 +391,33 @@ namespace SeamlessInteriors
                     }
 
                     int shown;
-                    int key = go.GetInstanceID();
+                    int key = gameObject.GetInstanceID();
                     if (!s_SCPlusShown.TryGetValue(key, out shown)) shown = SCPLUS_SHOWN;
-                    if (shown == state && (state != SCPLUS_ROOM_LAYER || OnLayer(go, roomLayer))) continue;
+                    if (shown == state && (state != SCPLUS_ROOM_LAYER || OnLayer(gameObject, roomLayer))) continue;
                     if (shown == SCPLUS_ROOM_LAYER) RestoreSCPlusLayers(key);
                     // Collision only where the player is: a held room is seen, not walked in.
-                    SeamlessInteriorsMod.SetObjectVisualState(go, state == SCPLUS_SHOWN);
-                    if (state == SCPLUS_ROOM_LAYER) PutSCPlusOnRoomLayer(go, key, roomLayer);
+                    SeamlessInteriorsMod.SetObjectVisualState(gameObject, state == SCPLUS_SHOWN);
+                    if (state == SCPLUS_ROOM_LAYER) PutSCPlusOnRoomLayer(gameObject, key, roomLayer);
                     s_SCPlusShown[key] = state;
                 }
             }
-            catch (Exception ex)
+            catch (Exception exception)
             {
-                ReportOnce("Safehouse Customization+ view", ex);
+                ReportOnce("Safehouse Customization+ view", exception);
             }
         }
 
         // Renderers on, each moved to the room's layer; the main camera does not draw that layer.
-        private static void PutSCPlusOnRoomLayer(GameObject go, int key, int layer)
+        private static void PutSCPlusOnRoomLayer(GameObject gameObject, int key, int layer)
         {
             var saved = new List<KeyValuePair<GameObject, int>>();
-            foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+            foreach (var renderer in gameObject.GetComponentsInChildren<Renderer>(true))
             {
-                if (r == null) continue;
-                r.enabled = true;
-                if (r.gameObject.layer == layer) continue;
-                saved.Add(new KeyValuePair<GameObject, int>(r.gameObject, r.gameObject.layer));
-                r.gameObject.layer = layer;
+                if (renderer == null) continue;
+                renderer.enabled = true;
+                if (renderer.gameObject.layer == layer) continue;
+                saved.Add(new KeyValuePair<GameObject, int>(renderer.gameObject, renderer.gameObject.layer));
+                renderer.gameObject.layer = layer;
             }
             s_SCPlusSavedLayers[key] = saved;
         }
@@ -431,10 +431,10 @@ namespace SeamlessInteriors
         }
 
         // Another held room can take the layer over; the object follows it.
-        private static bool OnLayer(GameObject go, int layer)
+        private static bool OnLayer(GameObject gameObject, int layer)
         {
-            var r = go.GetComponentInChildren<Renderer>(true);
-            return r == null || r.gameObject.layer == layer;
+            var renderer = gameObject.GetComponentInChildren<Renderer>(true);
+            return renderer == null || renderer.gameObject.layer == layer;
         }
 
         private static bool ResolveSCPlusData()
@@ -457,13 +457,13 @@ namespace SeamlessInteriors
 
         private static GameObject FindSCPlusOriginal(GameObject master, string name, Vector3 original)
         {
-            foreach (DecorationItem di in master.GetComponentsInChildren<DecorationItem>(true))
+            foreach (DecorationItem decorationItem in master.GetComponentsInChildren<DecorationItem>(true))
             {
-                if (di == null) continue;
-                GameObject go = di.gameObject;
-                if ((go.transform.position - original).sqrMagnitude > 1f) continue;
-                if (string.Equals(s_SCPlusSanitize.Invoke(null, new object[] { go.name }) as string, name, StringComparison.OrdinalIgnoreCase))
-                    return go;
+                if (decorationItem == null) continue;
+                GameObject gameObject = decorationItem.gameObject;
+                if ((gameObject.transform.position - original).sqrMagnitude > 1f) continue;
+                if (string.Equals(s_SCPlusSanitize.Invoke(null, new object[] { gameObject.name }) as string, name, StringComparison.OrdinalIgnoreCase))
+                    return gameObject;
             }
             return null;
         }
@@ -506,39 +506,39 @@ namespace SeamlessInteriors
         private static string JsonString(string json, string field)
         {
             string key = "\"" + field + "\":\"";
-            int i = json.IndexOf(key, StringComparison.Ordinal);
-            if (i < 0) return null;
-            i += key.Length;
-            int j = json.IndexOf('"', i);
-            return j < 0 ? null : json.Substring(i, j - i);
+            int index = json.IndexOf(key, StringComparison.Ordinal);
+            if (index < 0) return null;
+            index += key.Length;
+            int innerIndex = json.IndexOf('"', index);
+            return innerIndex < 0 ? null : json.Substring(index, innerIndex - index);
         }
 
         private static string JsonObject(string json, string field)
         {
             string key = "\"" + field + "\":{";
-            int i = json.IndexOf(key, StringComparison.Ordinal);
-            if (i < 0) return "";
-            int j = json.IndexOf('}', i);
-            return j < 0 ? "" : json.Substring(i, j - i);
+            int index = json.IndexOf(key, StringComparison.Ordinal);
+            if (index < 0) return "";
+            int innerIndex = json.IndexOf('}', index);
+            return innerIndex < 0 ? "" : json.Substring(index, innerIndex - index);
         }
 
         // TinyJSON skips default values, so a missing component is zero.
         private static Vector3 JsonVector(string json, string field)
         {
-            string obj = JsonObject(json, field);
-            return new Vector3(JsonFloat(obj, "x", 0f), JsonFloat(obj, "y", 0f), JsonFloat(obj, "z", 0f));
+            string targetObject = JsonObject(json, field);
+            return new Vector3(JsonFloat(targetObject, "x", 0f), JsonFloat(targetObject, "y", 0f), JsonFloat(targetObject, "z", 0f));
         }
 
-        private static float JsonFloat(string obj, string field, float fallback)
+        private static float JsonFloat(string targetObject, string field, float fallback)
         {
             string key = "\"" + field + "\":";
-            int i = obj.IndexOf(key, StringComparison.Ordinal);
-            if (i < 0) return fallback;
-            i += key.Length;
-            int j = i;
-            while (j < obj.Length && "0123456789.-+eE".IndexOf(obj[j]) >= 0) j++;
+            int index = targetObject.IndexOf(key, StringComparison.Ordinal);
+            if (index < 0) return fallback;
+            index += key.Length;
+            int innerIndex = index;
+            while (innerIndex < targetObject.Length && "0123456789.-+eE".IndexOf(targetObject[innerIndex]) >= 0) innerIndex++;
             float value;
-            return float.TryParse(obj.Substring(i, j - i), System.Globalization.NumberStyles.Float,
+            return float.TryParse(targetObject.Substring(index, innerIndex - index), System.Globalization.NumberStyles.Float,
                                   System.Globalization.CultureInfo.InvariantCulture, out value) ? value : fallback;
         }
 
@@ -556,9 +556,9 @@ namespace SeamlessInteriors
                 harmony.Patch(zone, prefix: OwnMethod(nameof(HangarShelterPrefix)));
                 ModLogger.Info("[MOD-EXCEPTION] Major Miseries: whether the player is on the hangar's sheltered lower floor is now judged by their height inside the building.");
             }
-            catch (Exception ex)
+            catch (Exception exception)
             {
-                ModLogger.Warning($"[MOD-EXCEPTION] The special handling for the Major Miseries hangar could not be set up: {(ex.InnerException ?? ex).Message}");
+                ModLogger.Warning($"[MOD-EXCEPTION] The special handling for the Major Miseries hangar could not be set up: {(exception.InnerException ?? exception).Message}");
             }
         }
 
@@ -582,9 +582,9 @@ namespace SeamlessInteriors
                 s_WeatherOverhaul = assembly;
                 ModLogger.Info("[MOD-EXCEPTION] Weather Overhaul: it still sees the region's open sky from inside a building; getting wet and temperature still work as indoors.");
             }
-            catch (Exception ex)
+            catch (Exception exception)
             {
-                ModLogger.Warning($"[MOD-EXCEPTION] The special handling for Weather Overhaul could not be set up: {(ex.InnerException ?? ex).Message}");
+                ModLogger.Warning($"[MOD-EXCEPTION] The special handling for Weather Overhaul could not be set up: {(exception.InnerException ?? exception).Message}");
             }
         }
 
@@ -610,9 +610,9 @@ namespace SeamlessInteriors
                 }
                 return false;
             }
-            catch (Exception ex)
+            catch (Exception exception)
             {
-                ReportOnce("hangar", ex);
+                ReportOnce("hangar", exception);
                 return true;
             }
         }
@@ -691,10 +691,10 @@ namespace SeamlessInteriors
             return new HarmonyLib.HarmonyMethod(typeof(ModExceptions).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Static));
         }
 
-        private static void ReportOnce(string where, Exception ex)
+        private static void ReportOnce(string where, Exception exception)
         {
             if (!s_ReportedErrors.Add(where)) return;
-            ModLogger.Warning($"[MOD-EXCEPTION] The {where} special handling threw an error (logged once): {ex.Message}");
+            ModLogger.Warning($"[MOD-EXCEPTION] The {where} special handling threw an error (logged once): {exception.Message}");
         }
     }
 }

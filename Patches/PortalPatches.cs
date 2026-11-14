@@ -94,8 +94,8 @@ namespace SeamlessInteriors
         public static bool Prefix(LoadScene __instance)
         {
             MarkDecided(__instance);
-            PlayerManager pm = GameManager.GetPlayerManagerComponent();
-            if (pm == null) return true;
+            PlayerManager playerManager = GameManager.GetPlayerManagerComponent();
+            if (playerManager == null) return true;
 
             // Back into a cloned building from a scene SI does not clone: load its region instead.
             if (TryRedirectIntoClone(__instance)) return true;
@@ -161,16 +161,16 @@ namespace SeamlessInteriors
                     else if (isShellDoor)
                     {
                         // Several buildings can share that scene: take the one nearest the door, not the first.
-                        float bestRedirectDist = float.MaxValue;
+                        float bestRedirectDistance = float.MaxValue;
                         foreach (var otherInstance in SeamlessInteriorsMod.ActiveInteriors.Values)
                         {
                             if (otherInstance == instance) continue;
                             if (__instance.m_SceneToLoad != otherInstance.Config.InteriorSceneBaseName) continue;
 
                             float d = Vector3.Distance(__instance.transform.position, otherInstance.Config.FallbackPosition);
-                            if (d < bestRedirectDist)
+                            if (d < bestRedirectDistance)
                             {
-                                bestRedirectDist = d;
+                                bestRedirectDistance = d;
                                 matchedInstance = otherInstance;
                                 isEntering = true;
                             }
@@ -193,14 +193,14 @@ namespace SeamlessInteriors
             // and it falls through to the original scene transition.
             if (matchedInstance == null)
             {
-                float bestDist = float.MaxValue;
+                float bestDistance = float.MaxValue;
                 foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
                 {
                     // Measured to the nearer half: the exit doors of a parked clone are
                     // nowhere near FallbackPosition, and matching them on that alone let
                     // them fall through to a vanilla scene transition.
                     float distToFallback = instance.DistanceFrom(__instance.transform.position);
-                    if (distToFallback < 30f && distToFallback < bestDist)
+                    if (distToFallback < 30f && distToFallback < bestDistance)
                     {
                         bool canEnter = __instance.m_SceneToLoad == instance.Config.InteriorSceneBaseName;
                         bool canExit = instance.MasterInterior != null && __instance.transform.IsChildOf(instance.MasterInterior.transform);
@@ -208,7 +208,7 @@ namespace SeamlessInteriors
                         // At least one must hold, otherwise this door is not this instance's.
                         if (!canEnter && !canExit) continue;
 
-                        bestDist = distToFallback;
+                        bestDistance = distToFallback;
                         matchedInstance = instance;
                         isEntering = canEnter;
                         isExiting = !canEnter && canExit;
@@ -256,9 +256,9 @@ namespace SeamlessInteriors
                     if (SeamlessInteriorsMod.s_DebugBounds)
                         ModLogger.Info("[PORTAL-SAVE] Placeable positions and container data were saved before the transition into the original interior.");
                 }
-                catch (System.Exception ex)
+                catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[PORTAL-SAVE] Error: {ex.Message}");
+                    ModLogger.Warning($"[PORTAL-SAVE] Error: {exception.Message}");
                 }
                 finally
                 {
@@ -333,15 +333,15 @@ namespace SeamlessInteriors
                 // also close the parent instance's shell and MasterInterior.
                 if (matchedInstance.ExteriorShell == null)
                 {
-                    foreach (var parentInst in SeamlessInteriorsMod.ActiveInteriors.Values)
+                    foreach (var parentInstance in SeamlessInteriorsMod.ActiveInteriors.Values)
                     {
-                        if (parentInst.Config.SubInteriorLinks == null) continue;
-                        foreach (var link in parentInst.Config.SubInteriorLinks)
+                        if (parentInstance.Config.SubInteriorLinks == null) continue;
+                        foreach (var link in parentInstance.Config.SubInteriorLinks)
                         {
                             if (link.TargetInstanceId == matchedInstance.Config.ResolvedInstanceId)
                             {
-                                if (parentInst.ExteriorShell != null) parentInst.ExteriorShell.SetActive(false);
-                                SeamlessInteriorsMod.HideInteriorCompletely(parentInst);
+                                if (parentInstance.ExteriorShell != null) parentInstance.ExteriorShell.SetActive(false);
+                                SeamlessInteriorsMod.HideInteriorCompletely(parentInstance);
                                 break;
                             }
                         }
@@ -362,9 +362,9 @@ namespace SeamlessInteriors
                 SeamlessInteriorsMod.SetAudioOcclusion(true);
                 SeamlessInteriorsMod.MarkPlayerInside(matchedInstance, "entered by the door");
 
-                Vector3 spawnPos = GetDoorEntryPosition(matchedInstance, __instance);
-                spawnPos = SnapToGround(spawnPos);
-                GameManager.GetPlayerManagerComponent().TeleportPlayer(spawnPos, FacingIntoRoom(matchedInstance, spawnPos, GameManager.GetPlayerTransform().rotation));
+                Vector3 spawnPosition = GetDoorEntryPosition(matchedInstance, __instance);
+                spawnPosition = SnapToGround(spawnPosition);
+                GameManager.GetPlayerManagerComponent().TeleportPlayer(spawnPosition, FacingIntoRoom(matchedInstance, spawnPosition, GameManager.GetPlayerTransform().rotation));
                 SeamlessInteriorsMod.PerfProbe.End(SeamlessInteriorsMod.PerfProbe.Section.PortalMarkInside, perf);
 
                 // AFTER the teleport, so the player is already in the building. The
@@ -392,7 +392,7 @@ namespace SeamlessInteriors
 
             if (isExiting)
             {
-                Vector3 spawnPos = ResolveExitPoint(matchedInstance, __instance);
+                Vector3 spawnPosition = ResolveExitPoint(matchedInstance, __instance);
 
                 // ORDER MATTERS: close the building FIRST - hide the items, deactivate
                 // MasterInterior, bring the shell (and a sub-interior's parent shell) back.
@@ -404,8 +404,8 @@ namespace SeamlessInteriors
 
                 // Ground is resolved and the teleport performed LAST, so the outside
                 // world's ground is the reference.
-                spawnPos = SnapToGround(spawnPos);
-                GameManager.GetPlayerManagerComponent().TeleportPlayer(spawnPos, GameManager.GetPlayerTransform().rotation);
+                spawnPosition = SnapToGround(spawnPosition);
+                GameManager.GetPlayerManagerComponent().TeleportPlayer(spawnPosition, GameManager.GetPlayerTransform().rotation);
 
                 SeamlessInteriorsMod.ApplyParticleKillers(matchedInstance, false);
 
@@ -455,7 +455,7 @@ namespace SeamlessInteriors
         // Resolves the interior spawn point for the door that was used.
         private static Vector3 GetDoorEntryPosition(SeamlessInteriorInstance instance, LoadScene door)
         {
-            Vector3 clickedDoorPos = door.transform.position;
+            Vector3 clickedDoorPosition = door.transform.position;
 
             if (instance.Config.DoorSpawnPoints != null && instance.Config.DoorSpawnPoints.Count > 0)
             {
@@ -467,11 +467,11 @@ namespace SeamlessInteriors
                     // The NAME CHECK WAS DROPPED ENTIRELY: in The Long Dark the name of
                     // the clicked trigger usually differs from the prefab name.
                     // Matching is done on XZ distance only.
-                    float dist = Vector2.Distance(new Vector2(clickedDoorPos.x, clickedDoorPos.z), new Vector2(dsp.DoorTransformPosition.x, dsp.DoorTransformPosition.z));
+                    float distance = Vector2.Distance(new Vector2(clickedDoorPosition.x, clickedDoorPosition.z), new Vector2(dsp.DoorTransformPosition.x, dsp.DoorTransformPosition.z));
 
-                    if (dist < minDistance)
+                    if (distance < minDistance)
                     {
-                        minDistance = dist;
+                        minDistance = distance;
                         closestDoor = dsp;
                     }
                 }
@@ -498,19 +498,19 @@ namespace SeamlessInteriors
             // spawn point this door names, e.g. "CoastalHouseAEnterPoint".
             if (instance.MasterInterior != null)
             {
-                Transform enter = FindNamedNearest(instance.MasterInterior.transform, door.m_ExitPointName, clickedDoorPos);
+                Transform enter = FindNamedNearest(instance.MasterInterior.transform, door.m_ExitPointName, clickedDoorPosition);
                 if (enter != null) return enter.position;
             }
 
-            Transform sp = door.transform.Find("SpawnPoint");
-            return sp != null ? sp.position : door.transform.position;
+            Transform spot = door.transform.Find("SpawnPoint");
+            return spot != null ? spot.position : door.transform.position;
         }
 
         // The outdoor point a clone door lets the player out at, before it is snapped to the ground.
         // Also asked by the save (SafeSavePositionPatch), so a save made in a parked room stands there.
         internal static Vector3 ResolveExitPoint(SeamlessInteriorInstance instance, LoadScene door)
         {
-            Vector3 spawnPos = GetDoorExitPosition(instance, door, out bool vanillaExitPoint);
+            Vector3 spawnPosition = GetDoorExitPosition(instance, door, out bool vanillaExitPoint);
 
             // DYNAMIC ELEVATION CORRECTION (guards against config mistakes).
             // If the author raised ExitPosition by hand instead of using YOffset,
@@ -521,21 +521,21 @@ namespace SeamlessInteriors
 
                 if (Mathf.Abs(yDelta) > 1.0f)
                 {
-                    float distToHigh = Mathf.Abs(spawnPos.y - instance.MasterInterior.transform.position.y);
-                    float distToLow = Mathf.Abs(spawnPos.y - instance.ExteriorShell.transform.position.y);
+                    float distToHigh = Mathf.Abs(spawnPosition.y - instance.MasterInterior.transform.position.y);
+                    float distToLow = Mathf.Abs(spawnPosition.y - instance.ExteriorShell.transform.position.y);
 
                     // Closer to the RAISED clone scene (MasterInterior) means that lift
                     // (yDelta) is baked into spawnPos. Subtract it to bring the point
                     // down to the exterior shell's ground level.
                     if (distToHigh < distToLow)
                     {
-                        spawnPos.y -= yDelta;
+                        spawnPosition.y -= yDelta;
                         if (SeamlessInteriorsMod.s_DebugBounds)
                             ModLogger.Info($"[PORTAL-FIX] The exit Y axis was corrected automatically. Height removed: {yDelta}");
                     }
                 }
             }
-            return spawnPos;
+            return spawnPosition;
         }
 
         // Is this clone door a way out into the region (not into another interior)?
@@ -549,7 +549,7 @@ namespace SeamlessInteriors
         private static Vector3 GetDoorExitPosition(SeamlessInteriorInstance instance, LoadScene door, out bool vanillaPoint)
         {
             vanillaPoint = false;
-            Vector3 clickedDoorPos = door.transform.position;
+            Vector3 clickedDoorPosition = door.transform.position;
 
             if (instance.Config.DoorSpawnPoints != null && instance.Config.DoorSpawnPoints.Count > 0)
             {
@@ -563,12 +563,12 @@ namespace SeamlessInteriors
                     // 'DoorTransformPosition'.
                     // The clicked door is inside the clone, so the interior coordinate it is
                     // compared against has to be moved with it.
-                    Vector3 entryPos = SeamlessInteriorsMod.ParkedInteriorPoint(instance, dsp.EntryPosition);
-                    float dist = Vector2.Distance(new Vector2(clickedDoorPos.x, clickedDoorPos.z), new Vector2(entryPos.x, entryPos.z));
+                    Vector3 entryPosition = SeamlessInteriorsMod.ParkedInteriorPoint(instance, dsp.EntryPosition);
+                    float distance = Vector2.Distance(new Vector2(clickedDoorPosition.x, clickedDoorPosition.z), new Vector2(entryPosition.x, entryPosition.z));
 
-                    if (dist < minDistance)
+                    if (distance < minDistance)
                     {
-                        minDistance = dist;
+                        minDistance = distance;
                         closestDoor = dsp;
                     }
                 }
@@ -592,7 +592,7 @@ namespace SeamlessInteriors
                 Transform search = instance.ExteriorShell.transform;
                 for (int level = 0; level < 3 && search != null; level++, search = search.parent)
                 {
-                    Transform exit = FindNamedNearest(search, door.m_ExitPointName, clickedDoorPos);
+                    Transform exit = FindNamedNearest(search, door.m_ExitPointName, clickedDoorPosition);
                     if (exit == null) continue;
                     vanillaPoint = true;
                     return OnTheGround(instance, exit.position);
@@ -605,9 +605,9 @@ namespace SeamlessInteriors
             if (!string.IsNullOrEmpty(door.m_ExitPointName))
             {
                 // Measured from where the door stands outdoors: a parked clone's door is ParkOffset up.
-                Vector3 outdoorDoorPos = clickedDoorPos - instance.Config.ParkOffset;
+                Vector3 outdoorDoorPosition = clickedDoorPosition - instance.Config.ParkOffset;
                 Transform best = null;
-                float bestDist = 30f * 30f;
+                float bestDistance = 30f * 30f;
                 for (int s = 0; s < UnityEngine.SceneManagement.SceneManager.sceneCount; s++)
                 {
                     var scene = UnityEngine.SceneManagement.SceneManager.GetSceneAt(s);
@@ -615,10 +615,10 @@ namespace SeamlessInteriors
                     foreach (GameObject root in SeamlessInteriorsMod.RealRootObjects(scene))
                     {
                         if (root == null || (instance.MasterInterior != null && root == instance.MasterInterior)) continue;
-                        Transform t = FindNamedNearest(root.transform, door.m_ExitPointName, outdoorDoorPos);
-                        if (t == null) continue;
-                        float d = (t.position - outdoorDoorPos).sqrMagnitude;
-                        if (d < bestDist) { bestDist = d; best = t; }
+                        Transform transform = FindNamedNearest(root.transform, door.m_ExitPointName, outdoorDoorPosition);
+                        if (transform == null) continue;
+                        float d = (transform.position - outdoorDoorPosition).sqrMagnitude;
+                        if (d < bestDistance) { bestDistance = d; best = transform; }
                     }
                 }
                 if (best != null)
@@ -628,15 +628,15 @@ namespace SeamlessInteriors
                 }
             }
 
-            Transform sp = door.transform.Find("SpawnPoint");
-            Vector3 fallbackPos = sp != null ? sp.position : door.transform.position;
+            Transform spot = door.transform.Find("SpawnPoint");
+            Vector3 fallbackPosition = spot != null ? spot.position : door.transform.position;
             // On the way out the door lives in the clone scene, so it is raised on Y.
             // Subtract YOffset to spawn at the outside world's door level.
-            fallbackPos.y -= instance.Config.YOffset;
+            fallbackPosition.y -= instance.Config.YOffset;
             // Same reason, for a clone that is parked away from its shell: this position
             // came off an object inside it, and the target is outdoors.
-            fallbackPos -= instance.Config.ParkOffset;
-            return fallbackPos;
+            fallbackPosition -= instance.Config.ParkOffset;
+            return fallbackPosition;
         }
 
         // A vanilla exit point set on the ground below it (Orca store 0.6-1.2 m, warehouse back door 3 m). The shell is
@@ -697,11 +697,11 @@ namespace SeamlessInteriors
         private static string NearestRegionExitPoint(SeamlessInteriorInstance instance, Vector3 near)
         {
             string best = null; float bestD = float.MaxValue;
-            foreach (var ls in instance.MasterInterior.GetComponentsInChildren<LoadScene>(true))
+            foreach (var loadScene in instance.MasterInterior.GetComponentsInChildren<LoadScene>(true))
             {
-                if (ls == null || !LeadsToARegion(ls.m_SceneToLoad) || string.IsNullOrEmpty(ls.m_ExitPointName)) continue;
-                float d = Vector3.Distance(ls.transform.position, near);
-                if (d < bestD) { bestD = d; best = ls.m_ExitPointName; }
+                if (loadScene == null || !LeadsToARegion(loadScene.m_SceneToLoad) || string.IsNullOrEmpty(loadScene.m_ExitPointName)) continue;
+                float d = Vector3.Distance(loadScene.transform.position, near);
+                if (d < bestD) { bestD = d; best = loadScene.m_ExitPointName; }
             }
             return best;
         }
@@ -718,12 +718,12 @@ namespace SeamlessInteriors
             if (string.IsNullOrEmpty(here) || LeadsToARegion(here.Split('_')[0])) return false;
             InteriorConfig pick = null;
             int candidates = 0;
-            foreach (var cfg in SeamlessInteriorsMod.SupportedInteriors)
+            foreach (var config in SeamlessInteriorsMod.SupportedInteriors)
             {
-                if (cfg.InteriorSceneBaseName != target || IsRegionScene(here, cfg.ExteriorSceneName)) continue;
+                if (config.InteriorSceneBaseName != target || IsRegionScene(here, config.ExteriorSceneName)) continue;
                 candidates++;
                 // the building the player came from wins when several share the interior
-                if (pick == null || cfg.ResolvedInstanceId == s_LeftThroughInstance) pick = cfg;
+                if (pick == null || config.ResolvedInstanceId == s_LeftThroughInstance) pick = config;
             }
             if (pick == null || (candidates > 1 && pick.ResolvedInstanceId != s_LeftThroughInstance)) return false;
 
@@ -760,12 +760,12 @@ namespace SeamlessInteriors
             if (root == null || string.IsNullOrEmpty(name)) return null;
 
             Transform best = null;
-            float bestDist = float.MaxValue;
-            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+            float bestDistance = float.MaxValue;
+            foreach (Transform transform in root.GetComponentsInChildren<Transform>(true))
             {
-                if (t == null || t.name != name) continue;
-                float d = (t.position - near).sqrMagnitude;
-                if (d < bestDist) { bestDist = d; best = t; }
+                if (transform == null || transform.name != name) continue;
+                float d = (transform.position - near).sqrMagnitude;
+                if (d < bestDistance) { bestDistance = d; best = transform; }
             }
             return best;
         }
@@ -780,7 +780,7 @@ namespace SeamlessInteriors
             RaycastHit[] hits = Physics.RaycastAll(rayOrigin, Vector3.down, maxDrop + 0.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
 
             RaycastHit? bestHit = null;
-            float bestDist = float.MaxValue;
+            float bestDistance = float.MaxValue;
 
             // Nearest non-trigger surface that is not the player themselves.
             foreach (var hit in hits)
@@ -789,9 +789,9 @@ namespace SeamlessInteriors
                 if (hit.collider.isTrigger) continue;
                 if (hit.collider.transform.root.name.Contains("CHARACTER_FPSPlayer")) continue;
 
-                if (hit.distance < bestDist)
+                if (hit.distance < bestDistance)
                 {
-                    bestDist = hit.distance;
+                    bestDistance = hit.distance;
                     bestHit = hit;
                 }
             }
@@ -844,23 +844,23 @@ namespace SeamlessInteriors
         {
             bool dark = true;
             try { CameraFade.FadeOut(DOOR_FADE_OUT_SECONDS, 0f, null); }
-            catch (System.Exception ex) { dark = false; ModLogger.Warning($"[DOOR-FADE] The fade to black failed, the door is used without it: {ex.Message}"); }
+            catch (System.Exception exception) { dark = false; ModLogger.Warning($"[DOOR-FADE] The fade to black failed, the door is used without it: {exception.Message}"); }
 
             float until = Time.realtimeSinceStartup + DOOR_FADE_OUT_SECONDS;
             while (dark && Time.realtimeSinceStartup < until) yield return null;
 
             s_DoorFadeThrough = true;
             try { if (door != null) door.PerformInteraction(); }
-            catch (System.Exception ex) { ModLogger.Warning($"[DOOR-FADE] The door failed behind the fade: {ex.Message}"); }
+            catch (System.Exception exception) { ModLogger.Warning($"[DOOR-FADE] The door failed behind the fade: {exception.Message}"); }
             finally { s_DoorFadeThrough = false; }
 
             until = Time.realtimeSinceStartup + DOOR_FADE_HOLD_SECONDS;
             while (dark && Time.realtimeSinceStartup < until) yield return null;
 
             try { CameraFade.FadeIn(DOOR_FADE_IN_SECONDS, 0f, null); }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[DOOR-FADE] The fade back failed, the screen is cleared at once: {ex.Message}");
+                ModLogger.Warning($"[DOOR-FADE] The fade back failed, the screen is cleared at once: {exception.Message}");
                 try { CameraFade.FadeIn(0f, 0f, null); } catch { }
             }
             s_DoorFadeBusy = false;
@@ -868,7 +868,7 @@ namespace SeamlessInteriors
 
         private static bool? TryHandleSubInteriorLink(LoadScene door)
         {
-            Vector3 doorPos = door.transform.position;
+            Vector3 doorPosition = door.transform.position;
             string sceneToLoad = door.m_SceneToLoad;
 
             // 1) PARENT -> CHILD: the player is inside the parent instance, going down.
@@ -896,10 +896,10 @@ namespace SeamlessInteriors
                     if (sceneToLoad != targetInstance.Config.InteriorSceneBaseName) continue;
 
                     // Position check (there can be several SubInteriorLinks).
-                    float dist = Vector2.Distance(
-                        new Vector2(doorPos.x, doorPos.z),
+                    float distance = Vector2.Distance(
+                        new Vector2(doorPosition.x, doorPosition.z),
                         new Vector2(link.ParentDoorPosition.x, link.ParentDoorPosition.z));
-                    if (dist > 15f) continue;
+                    if (distance > 15f) continue;
 
                     if (!targetInstance.RunCompleted)
                     {
@@ -944,8 +944,8 @@ namespace SeamlessInteriors
                     SeamlessInteriorsMod.SetInteriorItemsVisible(targetInstance, true);
 
                     // Teleport the player to the child spawn point.
-                    Vector3 spawnPos = SnapToGround(SeamlessInteriorsMod.ParkedInteriorPoint(targetInstance, link.ChildSpawnPosition));
-                    GameManager.GetPlayerManagerComponent().TeleportPlayer(spawnPos, GameManager.GetPlayerTransform().rotation);
+                    Vector3 spawnPosition = SnapToGround(SeamlessInteriorsMod.ParkedInteriorPoint(targetInstance, link.ChildSpawnPosition));
+                    GameManager.GetPlayerManagerComponent().TeleportPlayer(spawnPosition, GameManager.GetPlayerTransform().rotation);
 
                     SeamlessInteriorsMod.ApplyParticleKillers(instance, false);
                     SeamlessInteriorsMod.ApplyParticleKillers(targetInstance, true);
@@ -1020,8 +1020,8 @@ namespace SeamlessInteriors
                     SeamlessInteriorsMod.SetInteriorItemsVisible(parentInstance, true);
 
                     // Teleport the player to the parent spawn point.
-                    Vector3 spawnPos = SnapToGround(SeamlessInteriorsMod.ParkedInteriorPoint(parentInstance, link.ParentSpawnPosition));
-                    GameManager.GetPlayerManagerComponent().TeleportPlayer(spawnPos, GameManager.GetPlayerTransform().rotation);
+                    Vector3 spawnPosition = SnapToGround(SeamlessInteriorsMod.ParkedInteriorPoint(parentInstance, link.ParentSpawnPosition));
+                    GameManager.GetPlayerManagerComponent().TeleportPlayer(spawnPosition, GameManager.GetPlayerTransform().rotation);
 
                     SeamlessInteriorsMod.ApplyParticleKillers(childInstance, false);
                     SeamlessInteriorsMod.ApplyParticleKillers(parentInstance, true);
@@ -1039,8 +1039,8 @@ namespace SeamlessInteriors
         private static SeamlessInteriorInstance FindInstance(string instanceId)
         {
             if (string.IsNullOrEmpty(instanceId)) return null;
-            SeamlessInteriorsMod.ActiveInteriors.TryGetValue(instanceId, out var inst);
-            return inst;
+            SeamlessInteriorsMod.ActiveInteriors.TryGetValue(instanceId, out var instance);
+            return instance;
         }
     }
 }

@@ -27,18 +27,18 @@ namespace SeamlessInteriors
             if (instance == null || instance.MasterInterior == null) return;
             if (instance.MasterInterior.transform.Find(VANILLA_SPACE_OBJECT) != null) return;
 
-            var go = new GameObject(VANILLA_SPACE_OBJECT);
-            go.transform.SetParent(instance.MasterInterior.transform, false);
+            var gameObject = new GameObject(VANILLA_SPACE_OBJECT);
+            gameObject.transform.SetParent(instance.MasterInterior.transform, false);
 
             // Mods name a space after its PDID: the interior scene's name, as they would see it in the vanilla game.
             // PDID reads a runtime cache the game's PDID table fills, so it is set here without registering.
             string spaceName = string.IsNullOrEmpty(instance.Config.InteriorSceneBaseName)
                 ? instance.Config.ResolvedInstanceId
                 : instance.Config.InteriorSceneBaseName;
-            var guid = go.AddComponent<ObjectGuid>();
+            var guid = gameObject.AddComponent<ObjectGuid>();
             guid.SetRuntimeCachedPdid(spaceName);
 
-            var space = go.AddComponent<IndoorSpaceTrigger>();
+            var space = gameObject.AddComponent<IndoorSpaceTrigger>();
             space.m_DontCountAsInterior = false;
             space.m_UseOutdoorTemperature = false;
             space.m_TemperatureDeltaCelsius = 0f;
@@ -94,8 +94,8 @@ namespace SeamlessInteriors
             if (!ActiveInteriors.TryGetValue(wanted, out instance) || instance == null || instance.MasterInterior == null) return;
 
             // Not built yet during a load; OnUpdate asks again next frame.
-            Transform spaceT = instance.MasterInterior.transform.Find(VANILLA_SPACE_OBJECT);
-            IndoorSpaceTrigger space = spaceT != null ? spaceT.GetComponent<IndoorSpaceTrigger>() : null;
+            Transform spaceTransform = instance.MasterInterior.transform.Find(VANILLA_SPACE_OBJECT);
+            IndoorSpaceTrigger space = spaceTransform != null ? spaceTransform.GetComponent<IndoorSpaceTrigger>() : null;
             Collider player = GetPlayerCollider();
             if (space == null || player == null) return;
 
@@ -128,8 +128,8 @@ namespace SeamlessInteriors
             Weather weather = GameManager.GetWeatherComponent();
             TimeOfDay tod = GameManager.GetTimeOfDayComponent();
             ExperienceModeManager emm = GameManager.GetExperienceModeManagerComponent();
-            PlayerManager pm = GameManager.GetPlayerManagerComponent();
-            if (weather == null || tod == null || emm == null || pm == null) return null;
+            PlayerManager playerManager = GameManager.GetPlayerManagerComponent();
+            if (weather == null || tod == null || emm == null || playerManager == null) return null;
 
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             float baseTemp = weather.m_BaseTemperature - emm.GetOutdoorTempDropCelcius(tod.GetDayNumber());
@@ -144,11 +144,11 @@ namespace SeamlessInteriors
             var realFires = RealFires();
             modScene += " fires=" + (FireManager.m_Fires?.Count ?? -1) + "/" + (realFires?.Count ?? -1);
 
-            IndoorSpaceTrigger current = pm.m_IndoorSpaceTrigger;
+            IndoorSpaceTrigger current = playerManager.m_IndoorSpaceTrigger;
             string space = current != null ? current.gameObject.name : "none";
             ObjectGuid spaceGuid = current != null ? current.GetComponent<ObjectGuid>() : null;
             if (spaceGuid != null) space += "[" + (spaceGuid.PDID ?? "no pdid") + "]";
-            int spaces = pm.m_IndoorSpaceTriggers != null ? pm.m_IndoorSpaceTriggers.Count : 0;
+            int spaces = playerManager.m_IndoorSpaceTriggers != null ? playerManager.m_IndoorSpaceTriggers.Count : 0;
 
             screenText = $"base {baseTemp.ToString("F1", inv)} C | indoor value {indoor.ToString("F1", inv)} C (base {extra})\n" +
                          $"without fires {withoutFires} C | felt now {felt} C\n" +
@@ -203,10 +203,10 @@ namespace SeamlessInteriors
         // The game only accepts its player tag; if it refused, the state is set by hand so indoor rules still apply.
         private static void MakeSureSpaceTaken(IndoorSpaceTrigger space, string id)
         {
-            PlayerManager pm = GameManager.GetPlayerManagerComponent();
-            if (pm == null) return;
+            PlayerManager playerManager = GameManager.GetPlayerManagerComponent();
+            if (playerManager == null) return;
 
-            if (IsSameObject(pm.m_IndoorSpaceTrigger, space))
+            if (IsSameObject(playerManager.m_IndoorSpaceTrigger, space))
             {
                 if (!s_ReportedFirstSpace)
                 {
@@ -227,55 +227,55 @@ namespace SeamlessInteriors
                 ModLogger.Warning($"[VANILLA-SPACE] {id}: the game did not accept the indoor space (player tag '{(player != null ? player.tag : "?")}'), so it was set by hand.");
             }
 
-            var list = pm.m_IndoorSpaceTriggers;
+            var list = playerManager.m_IndoorSpaceTriggers;
             if (list != null && !list.Contains(space)) list.Add(space);
-            pm.m_IndoorSpaceTrigger = space;
+            playerManager.m_IndoorSpaceTrigger = space;
         }
 
         // Leaves no reference to this space, or to any destroyed one, on the player.
         // A switched-off trigger cannot hold the player; Unity sends no exit for it.
         private static void DropInactiveIndoorTriggers()
         {
-            PlayerManager pm = GameManager.GetPlayerManagerComponent();
-            if (pm == null) return;
+            PlayerManager playerManager = GameManager.GetPlayerManagerComponent();
+            if (playerManager == null) return;
 
-            var list = pm.m_IndoorSpaceTriggers;
+            var list = playerManager.m_IndoorSpaceTriggers;
             if (list != null)
-                for (int i = list.Count - 1; i >= 0; i--)
+                for (int index = list.Count - 1; index >= 0; index--)
                 {
-                    IndoorSpaceTrigger entry = list[i];
-                    if (entry == null || !entry.gameObject.activeInHierarchy) list.RemoveAt(i);
+                    IndoorSpaceTrigger entry = list[index];
+                    if (entry == null || !entry.gameObject.activeInHierarchy) list.RemoveAt(index);
                 }
 
-            IndoorSpaceTrigger current = pm.m_IndoorSpaceTrigger;
+            IndoorSpaceTrigger current = playerManager.m_IndoorSpaceTrigger;
             if (current == null || !current.gameObject.activeInHierarchy)
-                pm.m_IndoorSpaceTrigger = list != null && list.Count > 0 ? list[list.Count - 1] : null;
+                playerManager.m_IndoorSpaceTrigger = list != null && list.Count > 0 ? list[list.Count - 1] : null;
         }
 
         private static void ForgetSpaceOnPlayer(IndoorSpaceTrigger space)
         {
-            PlayerManager pm = GameManager.GetPlayerManagerComponent();
-            if (pm == null) return;
+            PlayerManager playerManager = GameManager.GetPlayerManagerComponent();
+            if (playerManager == null) return;
 
-            var list = pm.m_IndoorSpaceTriggers;
+            var list = playerManager.m_IndoorSpaceTriggers;
             if (list != null)
             {
-                for (int i = list.Count - 1; i >= 0; i--)
+                for (int index = list.Count - 1; index >= 0; index--)
                 {
-                    IndoorSpaceTrigger entry = list[i];
-                    if (entry == null || IsSameObject(entry, space)) list.RemoveAt(i);
+                    IndoorSpaceTrigger entry = list[index];
+                    if (entry == null || IsSameObject(entry, space)) list.RemoveAt(index);
                 }
             }
 
-            IndoorSpaceTrigger current = pm.m_IndoorSpaceTrigger;
+            IndoorSpaceTrigger current = playerManager.m_IndoorSpaceTrigger;
             if (current == null || IsSameObject(current, space))
-                pm.m_IndoorSpaceTrigger = list != null && list.Count > 0 ? list[list.Count - 1] : null;
+                playerManager.m_IndoorSpaceTrigger = list != null && list.Count > 0 ? list[list.Count - 1] : null;
         }
 
         // Pointer identity: still true for an object Unity has already destroyed.
-        private static bool IsSameObject(Il2CppObjectBase a, Il2CppObjectBase b)
+        private static bool IsSameObject(Il2CppObjectBase il2CppObjectBase, Il2CppObjectBase otherIl2CppObjectBase)
         {
-            return (object)a != null && (object)b != null && a.Pointer == b.Pointer;
+            return (object)il2CppObjectBase != null && (object)otherIl2CppObjectBase != null && il2CppObjectBase.Pointer == otherIl2CppObjectBase.Pointer;
         }
 
         // ─── SCENE EVENT SHIELD ───
@@ -359,10 +359,10 @@ namespace SeamlessInteriors
                      + WrapSceneSubscribers(MelonEvents.OnSceneWasInitialized, 1, "initialized")
                      + WrapSceneSubscribers(MelonEvents.OnSceneWasUnloaded, 2, "unloaded");
             }
-            catch (Exception ex)
+            catch (Exception exception)
             {
                 s_ShieldFailed = true;
-                ModLogger.Warning($"[SCENE-SHIELD] Could not be installed, so other mods will be told about template scenes: {ex.Message}");
+                ModLogger.Warning($"[SCENE-SHIELD] Could not be installed, so other mods will be told about template scenes: {exception.Message}");
                 return 0;
             }
         }
@@ -494,17 +494,17 @@ namespace SeamlessInteriors
                     MethodInfo sceneName = PropertyAccessor(typeof(UnityEngine.SceneManagement.Scene), "name", BindingFlags.Instance, false);
                     s_SceneNameHook = HookWith(hookCtor, sceneName, nameof(SceneNameView));
                 }
-                catch (Exception ex)
+                catch (Exception exception)
                 {
-                    sceneNameNote = " The Scene.name hook could not be set up: " + (ex.InnerException ?? ex).Message;
+                    sceneNameNote = " The Scene.name hook could not be set up: " + (exception.InnerException ?? exception).Message;
                 }
 
                 string covered = s_SceneNameHook != null ? "IsIndoorScene, m_ActiveScene and Scene.name" : "IsIndoorScene and m_ActiveScene";
                 ModLogger.Info($"[SCENE-VIEW] Installed: inside a building, mods asking {covered} get the interior scene.{sceneNameNote}");
             }
-            catch (Exception ex)
+            catch (Exception exception)
             {
-                ModLogger.Warning($"[SCENE-VIEW] Could not be installed: {((ex.InnerException ?? ex).Message)}");
+                ModLogger.Warning($"[SCENE-VIEW] Could not be installed: {((exception.InnerException ?? exception).Message)}");
             }
 
             InstallWorldView(hookCtor);
@@ -555,16 +555,16 @@ namespace SeamlessInteriors
 
         // MonoMod's hook shape: the original as a delegate, then the method's own arguments.
         // While SI runs a component for another place (see SeamlessInteriorsMod.PlaceContext.cs), that place answers.
-        private static bool IsIndoorSceneView(Func<Weather, bool> orig, Weather self)
+        private static bool IsIndoorSceneView(Func<Weather, bool> originalFunction, Weather self)
         {
-            if (s_WeatherRegionView > 0) return orig(self);
+            if (s_WeatherRegionView > 0) return originalFunction(self);
             if (InPlaceTick) return s_TickPlace.Indoor;
-            return orig(self) || IsSceneViewActive();
+            return originalFunction(self) || IsSceneViewActive();
         }
 
-        private static string ActiveSceneView(Func<string> orig)
+        private static string ActiveSceneView(Func<string> originalFunction)
         {
-            string real = orig();
+            string real = originalFunction();
             if (s_WeatherRegionView > 0) return real;
             if (InPlaceTick) return real != null && real == s_TickPlace.Region ? s_TickPlace.Scene : real;
             return real != null && real == s_ViewRegionScene && IsSceneViewActive() ? s_ViewInteriorScene : real;
@@ -573,9 +573,9 @@ namespace SeamlessInteriors
         private delegate string SceneNameOrig(ref UnityEngine.SceneManagement.Scene self);
 
         // The region's scene reads as the interior while the view is on; other scenes keep their names.
-        private static string SceneNameView(SceneNameOrig orig, ref UnityEngine.SceneManagement.Scene self)
+        private static string SceneNameView(SceneNameOrig originalFunction, ref UnityEngine.SceneManagement.Scene self)
         {
-            string real = orig(ref self);
+            string real = originalFunction(ref self);
             if (s_WeatherRegionView > 0) return real;
             if (InPlaceTick) return real != null && real == s_TickPlace.Region ? s_TickPlace.Scene : real;
             return real != null && real == s_ViewRegionScene && IsSceneViewActive() ? s_ViewInteriorScene : real;
@@ -660,25 +660,25 @@ namespace SeamlessInteriors
                 s_CampfiresHook = HookWith(hookCtor, PropertyAccessor(typeof(FireManager), "m_Campfires", BindingFlags.Static, false), nameof(CampfiresView));
                 ModLogger.Info("[WORLD-VIEW] Installed: in FireManager's fire lists, mods see only the fires of the place the player is in, as in the vanilla game.");
             }
-            catch (Exception ex)
+            catch (Exception exception)
             {
-                ModLogger.Warning($"[WORLD-VIEW] Could not be installed: {((ex.InnerException ?? ex).Message)}");
+                ModLogger.Warning($"[WORLD-VIEW] Could not be installed: {((exception.InnerException ?? exception).Message)}");
             }
         }
 
-        private static Il2CppSystem.Collections.Generic.List<Fire> FiresView(Func<Il2CppSystem.Collections.Generic.List<Fire>> orig)
+        private static Il2CppSystem.Collections.Generic.List<Fire> FiresView(Func<Il2CppSystem.Collections.Generic.List<Fire>> originalFunction)
         {
-            return s_FiresView.Filter(orig());
+            return s_FiresView.Filter(originalFunction());
         }
 
-        private static Il2CppSystem.Collections.Generic.List<WoodStove> WoodStovesView(Func<Il2CppSystem.Collections.Generic.List<WoodStove>> orig)
+        private static Il2CppSystem.Collections.Generic.List<WoodStove> WoodStovesView(Func<Il2CppSystem.Collections.Generic.List<WoodStove>> originalFunction)
         {
-            return s_WoodStovesView.Filter(orig());
+            return s_WoodStovesView.Filter(originalFunction());
         }
 
-        private static Il2CppSystem.Collections.Generic.List<Campfire> CampfiresView(Func<Il2CppSystem.Collections.Generic.List<Campfire>> orig)
+        private static Il2CppSystem.Collections.Generic.List<Campfire> CampfiresView(Func<Il2CppSystem.Collections.Generic.List<Campfire>> originalFunction)
         {
-            return s_CampfiresView.Filter(orig());
+            return s_CampfiresView.Filter(originalFunction());
         }
 
         internal static Il2CppSystem.Collections.Generic.List<Fire> RealFires() { return ReadReal(() => FireManager.m_Fires); }
@@ -686,7 +686,7 @@ namespace SeamlessInteriors
         internal static Il2CppSystem.Collections.Generic.List<Campfire> RealCampfires() { return ReadReal(() => FireManager.m_Campfires); }
 
         // The building whose clone holds this transform, null outdoors. Building roots are listed once a frame.
-        private static string BuildingOf(Transform t)
+        private static string BuildingOf(Transform transform)
         {
             int frame = Time.frameCount;
             if (frame != s_BuildingRootsFrame)
@@ -699,7 +699,7 @@ namespace SeamlessInteriors
             }
 
             string id;
-            return s_BuildingRoots.TryGetValue(t.root.gameObject.GetInstanceID(), out id) ? id : null;
+            return s_BuildingRoots.TryGetValue(transform.root.gameObject.GetInstanceID(), out id) ? id : null;
         }
 
         // One filtered copy per list, refilled at most once a frame; mods always get the same object.
@@ -722,9 +722,9 @@ namespace SeamlessInteriors
                     if (m_View == null) m_View = new Il2CppSystem.Collections.Generic.List<T>();
                     m_View.Clear();
                     int count = real.Count;
-                    for (int i = 0; i < count; i++)
+                    for (int index = 0; index < count; index++)
                     {
-                        T item = real[i];
+                        T item = real[index];
                         Component component = item;
                         if (component != null && BuildingOf(component.transform) == building) m_View.Add(item);
                     }
@@ -732,10 +732,10 @@ namespace SeamlessInteriors
                     m_Building = building;
                     return m_View;
                 }
-                catch (Exception ex)
+                catch (Exception exception)
                 {
                     s_WorldViewFailed = true;
-                    ModLogger.Warning($"[WORLD-VIEW] Switched off, mods now see the full list: {ex.Message}");
+                    ModLogger.Warning($"[WORLD-VIEW] Switched off, mods now see the full list: {exception.Message}");
                     return real;
                 }
             }
@@ -765,26 +765,26 @@ namespace SeamlessInteriors
                 s_SaveFilenameHook = HookWith(hookCtor, setFilename, nameof(SaveFilenameGuard));
                 ModLogger.Info("[SAVE-NAME] Installed: when a mod hands an interior scene's name to the save, the loaded region's name is written instead.");
             }
-            catch (Exception ex)
+            catch (Exception exception)
             {
-                ModLogger.Warning($"[SAVE-NAME] Could not be installed: {((ex.InnerException ?? ex).Message)}");
+                ModLogger.Warning($"[SAVE-NAME] Could not be installed: {((exception.InnerException ?? exception).Message)}");
             }
         }
 
-        private static void SaveGameGuard(Action<string, string> orig, string name, string sceneSaveName)
+        private static void SaveGameGuard(Action<string, string> originalFunction, string name, string sceneSaveName)
         {
-            orig(name, LoadedSceneFor(sceneSaveName, "SaveGame"));
+            originalFunction(name, LoadedSceneFor(sceneSaveName, "SaveGame"));
         }
 
-        private static void LoadSceneGuard(Action<string, string> orig, string sceneName, string sceneSaveFilenameCurrent)
+        private static void LoadSceneGuard(Action<string, string> originalFunction, string sceneName, string sceneSaveFilenameCurrent)
         {
             NoteModSceneLoad(sceneName);
-            orig(sceneName, LoadedSceneFor(sceneSaveFilenameCurrent, "LoadScene"));
+            originalFunction(sceneName, LoadedSceneFor(sceneSaveFilenameCurrent, "LoadScene"));
         }
 
-        private static void SaveFilenameGuard(Action<SceneTransitionData, string> orig, SceneTransitionData self, string value)
+        private static void SaveFilenameGuard(Action<SceneTransitionData, string> originalFunction, SceneTransitionData self, string value)
         {
-            orig(self, LoadedSceneFor(value, "m_SceneSaveFilenameCurrent"));
+            originalFunction(self, LoadedSceneFor(value, "m_SceneSaveFilenameCurrent"));
         }
 
         // ─── MOD SCENE LOADS ───

@@ -53,7 +53,7 @@ namespace SeamlessInteriors
 
                 ModLogger.Info("[SCENE-ROOT-VIEW] Installed: mods see the loaded scenes and their top-level objects as in the vanilla game.");
             }
-            catch (Exception ex)
+            catch (Exception exception)
             {
                 foreach (object hook in s_RootViewHooks)
                 {
@@ -62,7 +62,7 @@ namespace SeamlessInteriors
                 }
                 s_RootViewHooks.Clear();
                 s_RootViewFailed = true;
-                ModLogger.Warning($"[SCENE-ROOT-VIEW] Could not be installed: {((ex.InnerException ?? ex).Message)}");
+                ModLogger.Warning($"[SCENE-ROOT-VIEW] Could not be installed: {((exception.InnerException ?? exception).Message)}");
             }
         }
 
@@ -82,16 +82,16 @@ namespace SeamlessInteriors
         // ─── Hooks ───
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static int SceneCountView(Func<int> orig)
+        private static int SceneCountView(Func<int> originalFunction)
         {
-            int real = orig();
+            int real = originalFunction();
             return RootViewApplies(nameof(SceneCountView)) ? VisibleScenes().Count : real;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static int LoadedSceneCountView(Func<int> orig)
+        private static int LoadedSceneCountView(Func<int> originalFunction)
         {
-            int real = orig();
+            int real = originalFunction();
             if (!RootViewApplies(nameof(LoadedSceneCountView))) return real;
 
             int loaded = 0;
@@ -101,19 +101,19 @@ namespace SeamlessInteriors
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static Scene SceneAtView(Func<int, Scene> orig, int index)
+        private static Scene SceneAtView(Func<int, Scene> originalFunction, int index)
         {
-            if (!RootViewApplies(nameof(SceneAtView))) return orig(index);
+            if (!RootViewApplies(nameof(SceneAtView))) return originalFunction(index);
 
             List<Scene> visible = VisibleScenes();
-            return index >= 0 && index < visible.Count ? visible[index] : orig(index);
+            return index >= 0 && index < visible.Count ? visible[index] : originalFunction(index);
         }
 
         // The building's interior name finds the region scene, which already reads as that interior.
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static Scene SceneByNameView(Func<string, Scene> orig, string name)
+        private static Scene SceneByNameView(Func<string, Scene> originalFunction, string name)
         {
-            Scene real = orig(name);
+            Scene real = originalFunction(name);
             if (!RootViewApplies(nameof(SceneByNameView))) return real;
 
             SeamlessInteriorInstance inside = RootViewInstance();
@@ -125,9 +125,9 @@ namespace SeamlessInteriors
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static Il2CppReferenceArray<GameObject> RootsView(RootsOrig orig, ref Scene self)
+        private static Il2CppReferenceArray<GameObject> RootsView(RootsOrig originalFunction, ref Scene self)
         {
-            Il2CppReferenceArray<GameObject> real = orig(ref self);
+            Il2CppReferenceArray<GameObject> real = originalFunction(ref self);
             if (real == null || !RootViewApplies(nameof(RootsView))) return real;
 
             GameObject[] view = RootsFor(self, real);
@@ -135,13 +135,13 @@ namespace SeamlessInteriors
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void RootsListView(RootsListOrig orig, ref Scene self, Il2CppSystem.Collections.Generic.List<GameObject> rootGameObjects)
+        private static void RootsListView(RootsListOrig originalFunction, ref Scene self, Il2CppSystem.Collections.Generic.List<GameObject> rootGameObjects)
         {
-            orig(ref self, rootGameObjects);
+            originalFunction(ref self, rootGameObjects);
             if (rootGameObjects == null || !RootViewApplies(nameof(RootsListView))) return;
 
             var real = new GameObject[rootGameObjects.Count];
-            for (int i = 0; i < real.Length; i++) real[i] = rootGameObjects[i];
+            for (int index = 0; index < real.Length; index++) real[index] = rootGameObjects[index];
 
             GameObject[] view = RootsFor(self, real);
             if (view == null) return;
@@ -151,9 +151,9 @@ namespace SeamlessInteriors
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static int RootCountView(RootCountOrig orig, ref Scene self)
+        private static int RootCountView(RootCountOrig originalFunction, ref Scene self)
         {
-            int real = orig(ref self);
+            int real = originalFunction(ref self);
             if (!RootViewApplies(nameof(RootCountView))) return real;
 
             GameObject[] view = RootsFor(self, RealRootObjects(self));
@@ -181,10 +181,10 @@ namespace SeamlessInteriors
                 }
                 return true;
             }
-            catch (Exception ex)
+            catch (Exception exception)
             {
                 s_RootViewFailed = true;
-                ModLogger.Warning($"[SCENE-ROOT-VIEW] Switched off, mods now see the real scenes: {ex.Message}");
+                ModLogger.Warning($"[SCENE-ROOT-VIEW] Switched off, mods now see the real scenes: {exception.Message}");
                 return false;
             }
         }
@@ -229,9 +229,9 @@ namespace SeamlessInteriors
             try
             {
                 int count = SceneManager.sceneCount;
-                for (int i = 0; i < count; i++)
+                for (int index = 0; index < count; index++)
                 {
-                    Scene scene = SceneManager.GetSceneAt(i);
+                    Scene scene = SceneManager.GetSceneAt(index);
                     string name = scene.name;
                     if (name != null && IsInteriorLoadedAsCloneTemplate(name)) continue;
                     if (subScenes != null && name != null && name.StartsWith(subScenes, StringComparison.Ordinal)) continue;
@@ -306,7 +306,7 @@ namespace SeamlessInteriors
                 return name != null && name.StartsWith(region + "_", StringComparison.Ordinal) ? s_NoRoots : null;
 
             Transform master = inside.MasterInterior.transform;
-            for (int i = 0; i < master.childCount; i++) roots.Add(master.GetChild(i).gameObject);
+            for (int index = 0; index < master.childCount; index++) roots.Add(master.GetChild(index).gameObject);
 
             foreach (GameObject root in real)
             {

@@ -45,28 +45,28 @@ namespace SeamlessInteriors
         {
             string path = GetVanillaStatePath(saveName);
             if (!File.Exists(path)) return null;
-            var s = new VanillaState();
+            var vanillaState = new VanillaState();
             foreach (string raw in File.ReadAllLines(path))
             {
                 string[] a = raw.Split('|');
-                if (a[0] == "seen" && a.Length > 1) long.TryParse(a[1], out s.Seen);
-                else if (a[0] == "X" && a.Length > 2) s.Exported[a[1]] = a[2];
-                else if (a[0] == "R" && a.Length > 2) s.Reimport[a[1]] = a[2];
+                if (a[0] == "seen" && a.Length > 1) long.TryParse(a[1], out vanillaState.Seen);
+                else if (a[0] == "X" && a.Length > 2) vanillaState.Exported[a[1]] = a[2];
+                else if (a[0] == "R" && a.Length > 2) vanillaState.Reimport[a[1]] = a[2];
             }
-            return s;
+            return vanillaState;
         }
 
         // Written straight to disk: it describes files that are already on disk.
-        private static void WriteVanillaState(string saveName, VanillaState s)
+        private static void WriteVanillaState(string saveName, VanillaState vanillaState)
         {
-            var sb = new StringBuilder();
-            sb.Append("seen|").Append(s.Seen).Append('\n');
-            foreach (var kv in s.Exported) sb.Append("X|").Append(kv.Key).Append('|').Append(kv.Value).Append('\n');
-            foreach (var kv in s.Reimport) sb.Append("R|").Append(kv.Key).Append('|').Append(kv.Value).Append('\n');
-            try { File.WriteAllText(GetVanillaStatePath(saveName), sb.ToString()); }
-            catch (System.Exception ex)
+            var builder = new StringBuilder();
+            builder.Append("seen|").Append(vanillaState.Seen).Append('\n');
+            foreach (var pair in vanillaState.Exported) builder.Append("X|").Append(pair.Key).Append('|').Append(pair.Value).Append('\n');
+            foreach (var pair in vanillaState.Reimport) builder.Append("R|").Append(pair.Key).Append('|').Append(pair.Value).Append('\n');
+            try { File.WriteAllText(GetVanillaStatePath(saveName), builder.ToString()); }
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[UNINSTALL] State file not written: {ex.Message}");
+                ModLogger.Warning($"[UNINSTALL] State file not written: {exception.Message}");
             }
         }
 
@@ -79,46 +79,46 @@ namespace SeamlessInteriors
         // Export: which buildings the base game now holds, and under which key.
         private static void RecordVanillaExport(string saveName, List<VanillaRoomFacts> exported)
         {
-            var s = ReadVanillaState(saveName) ?? new VanillaState();
-            s.Exported.Clear();
-            foreach (var f in exported) s.Exported[f.Id] = f.ExportKey;
-            WriteVanillaState(saveName, s);
+            var vanillaState = ReadVanillaState(saveName) ?? new VanillaState();
+            vanillaState.Exported.Clear();
+            foreach (var vanillaRoomFacts in exported) vanillaState.Exported[vanillaRoomFacts.Id] = vanillaRoomFacts.ExportKey;
+            WriteVanillaState(saveName, vanillaState);
         }
 
         // SI's own disk save (OnSaveCompleted): the slot as SI left it.
         public static void RecordSiDiskSave(string saveName)
         {
             if (string.IsNullOrEmpty(saveName)) return;
-            var s = ReadVanillaState(saveName);
-            if (s == null) return;
+            var vanillaState = ReadVanillaState(saveName);
+            if (vanillaState == null) return;
             long ticks = SlotTicks(saveName);
-            if (ticks == 0 || ticks == s.Seen) return;
-            s.Seen = ticks;
-            WriteVanillaState(saveName, s);
+            if (ticks == 0 || ticks == vanillaState.Seen) return;
+            vanillaState.Seen = ticks;
+            WriteVanillaState(saveName, vanillaState);
         }
 
         // RestoreGame: was this save written without SI since the export?
         public static void CheckPlayedWithoutSi(string saveName)
         {
             if (string.IsNullOrEmpty(saveName)) return;
-            var s = ReadVanillaState(saveName);
-            if (s == null || s.Exported.Count == 0 || s.Seen == 0) return;
+            var vanillaState = ReadVanillaState(saveName);
+            if (vanillaState == null || vanillaState.Exported.Count == 0 || vanillaState.Seen == 0) return;
             long ticks = SlotTicks(saveName);
-            if (ticks == 0 || ticks == s.Seen) return;
+            if (ticks == 0 || ticks == vanillaState.Seen) return;
 
-            ModLogger.Info($"[UNINSTALL] '{saveName}' was played without the mod since its export: {s.Exported.Count} buildings will be read back from the game's records.");
+            ModLogger.Info($"[UNINSTALL] '{saveName}' was played without the mod since its export: {vanillaState.Exported.Count} buildings will be read back from the game's records.");
 
             string stamp = System.DateTime.Now.ToString("yyyyMMdd_HHmmss");
             var returned = new List<KeyValuePair<string, string>>();
-            foreach (var kv in s.Exported)
+            foreach (var pair in vanillaState.Exported)
             {
-                SetAsideSiFiles(saveName, kv.Key, stamp);
-                s.Reimport[kv.Key] = kv.Value;
-                returned.Add(kv);
+                SetAsideSiFiles(saveName, pair.Key, stamp);
+                vanillaState.Reimport[pair.Key] = pair.Value;
+                returned.Add(pair);
             }
-            s.Exported.Clear();
-            s.Seen = ticks;
-            WriteVanillaState(saveName, s);
+            vanillaState.Exported.Clear();
+            vanillaState.Seen = ticks;
+            WriteVanillaState(saveName, vanillaState);
 
             // Objects moved with Safehouse Customization+ go back under the region, where SI keeps them.
             ModExceptions.ReturnSafehouseCustomizationPlus(saveName, returned);
@@ -197,8 +197,8 @@ namespace SeamlessInteriors
             key = null;
             string saveName = SaveGameSystem.m_CurrentSaveName;
             if (string.IsNullOrEmpty(saveName)) return false;
-            var s = ReadVanillaState(saveName);
-            return s != null && s.Reimport.TryGetValue(instance.Config.ResolvedInstanceId, out key) && !string.IsNullOrEmpty(key);
+            var vanillaState = ReadVanillaState(saveName);
+            return vanillaState != null && vanillaState.Reimport.TryGetValue(instance.Config.ResolvedInstanceId, out key) && !string.IsNullOrEmpty(key);
         }
     }
 }

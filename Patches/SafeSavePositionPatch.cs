@@ -16,10 +16,10 @@ namespace SeamlessInteriors
             __state = null;
             try
             {
-                Transform playerT = GameManager.GetPlayerTransform();
-                if (playerT == null) return;
+                Transform playerTransform = GameManager.GetPlayerTransform();
+                if (playerTransform == null) return;
 
-                Vector3 here = playerT.position;
+                Vector3 here = playerTransform.position;
                 SeamlessInteriorInstance room = SeamlessInteriorsMod.ParkedRoomHolding(here);
                 if (room == null) return;
 
@@ -30,10 +30,10 @@ namespace SeamlessInteriors
                 }
 
                 __state = here;
-                playerT.position = safe;
+                playerTransform.position = safe;
                 ModLogger.Info($"[SAFE-SAVE] {room.Config.ResolvedInstanceId}: the game's save holds the door point ({safe.x:F1}, {safe.y:F1}, {safe.z:F1}); SI puts the player back in the room.");
             }
-            catch (System.Exception ex) { ModLogger.Warning($"[SAFE-SAVE] Prefix error: {ex.Message}"); }
+            catch (System.Exception exception) { ModLogger.Warning($"[SAFE-SAVE] Prefix error: {exception.Message}"); }
         }
 
         public static void Postfix(Vector3? __state)
@@ -41,32 +41,32 @@ namespace SeamlessInteriors
             if (!__state.HasValue) return;
             try
             {
-                Transform playerT = GameManager.GetPlayerTransform();
-                if (playerT != null) playerT.position = __state.Value;
+                Transform playerTransform = GameManager.GetPlayerTransform();
+                if (playerTransform != null) playerTransform.position = __state.Value;
             }
-            catch (System.Exception ex) { ModLogger.Warning($"[SAFE-SAVE] Postfix error: {ex.Message}"); }
+            catch (System.Exception exception) { ModLogger.Warning($"[SAFE-SAVE] Postfix error: {exception.Message}"); }
         }
     }
 
     public partial class SeamlessInteriorsMod
     {
         // The parked room the point stands in; the player's recorded building first, since neighbors overlap up there.
-        internal static SeamlessInteriorInstance ParkedRoomHolding(Vector3 pos)
+        internal static SeamlessInteriorInstance ParkedRoomHolding(Vector3 position)
         {
             SeamlessInteriorInstance recorded;
             string id = PlayerInteriorId;
-            if (id != null && ActiveInteriors.TryGetValue(id, out recorded) && IsLiveParkedRoomAt(recorded, pos))
+            if (id != null && ActiveInteriors.TryGetValue(id, out recorded) && IsLiveParkedRoomAt(recorded, position))
                 return recorded;
 
             foreach (var instance in ActiveInteriors.Values)
-                if (IsLiveParkedRoomAt(instance, pos)) return instance;
+                if (IsLiveParkedRoomAt(instance, position)) return instance;
             return null;
         }
 
-        private static bool IsLiveParkedRoomAt(SeamlessInteriorInstance instance, Vector3 pos)
+        private static bool IsLiveParkedRoomAt(SeamlessInteriorInstance instance, Vector3 position)
         {
             return instance != null && instance.Config != null && instance.Config.IsParked && instance.RunCompleted
-                && instance.MasterInterior != null && instance.IsPositionInParkedRoom(pos);
+                && instance.MasterInterior != null && instance.IsPositionInParkedRoom(position);
         }
 
         // The exit point of the room's region door nearest to the player. A sub-interior with no such door

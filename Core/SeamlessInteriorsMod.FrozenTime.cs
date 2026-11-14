@@ -77,11 +77,11 @@ namespace SeamlessInteriors
                 if (instance.InteriorPersisted)
                 {
                     try { AdvanceParkedInteriorHeat(instance, todSeconds); }
-                    catch (System.Exception ex)
+                    catch (System.Exception exception)
                     {
                         instance.ParkedFires.Clear();
                         instance.ParkedFireSecondsLeft.Clear();
-                        ModLogger.Warning($"[CLOSED-TIME] {instance.Config.ResolvedInstanceId}: its fires' heat could not be kept going while the building is parked: {ex.Message}");
+                        ModLogger.Warning($"[CLOSED-TIME] {instance.Config.ResolvedInstanceId}: its fires' heat could not be kept going while the building is parked: {exception.Message}");
                     }
                     continue;
                 }
@@ -113,7 +113,7 @@ namespace SeamlessInteriors
 
                     AdvanceClosedInterior(instance, todSeconds, todHours);
                 }
-                catch (System.Exception ex)
+                catch (System.Exception exception)
                 {
                     // Drop the lists - whatever is in them is what threw - and hold off
                     // until the next scheduled rescan instead of retrying (and logging)
@@ -127,7 +127,7 @@ namespace SeamlessInteriors
                     instance.ClosedTimeCacheDirty = false;
                     instance.ClosedTimeNextRescan = Time.time + CLOSED_INTERIOR_RESCAN_INTERVAL;
 
-                    ModLogger.Warning($"[CLOSED-TIME] Time could not be advanced for {instance.Config.ResolvedInstanceId}: {ex.Message}");
+                    ModLogger.Warning($"[CLOSED-TIME] Time could not be advanced for {instance.Config.ResolvedInstanceId}: {exception.Message}");
                 }
             }
         }
@@ -144,19 +144,19 @@ namespace SeamlessInteriors
             if (!instance.ParkedHeatCacheBuilt) BuildParkedInteriorHeat(instance);
 
             var fires = instance.ParkedFires;
-            for (int i = fires.Count - 1; i >= 0; i--)
+            for (int index = fires.Count - 1; index >= 0; index--)
             {
-                Il2Cpp.Fire fire = fires[i];
-                float secondsLeft = instance.ParkedFireSecondsLeft[i] - todSeconds;
+                Il2Cpp.Fire fire = fires[index];
+                float secondsLeft = instance.ParkedFireSecondsLeft[index] - todSeconds;
 
                 if (fire == null || secondsLeft <= 0f)
                 {
-                    fires.RemoveAt(i);
-                    instance.ParkedFireSecondsLeft.RemoveAt(i);
+                    fires.RemoveAt(index);
+                    instance.ParkedFireSecondsLeft.RemoveAt(index);
                     continue;
                 }
 
-                instance.ParkedFireSecondsLeft[i] = secondsLeft;
+                instance.ParkedFireSecondsLeft[index] = secondsLeft;
 
                 // Only ramps the fire's heat value; nothing else in the building runs.
                 HeatSource heatSource = fire.m_HeatSource;
@@ -257,10 +257,10 @@ namespace SeamlessInteriors
             // FIRES FIRST. A fire that runs out during this frame has to look burnt out to
             // the pot sitting on it, otherwise the pot gets a free frame of cooking.
             var fires = instance.ClosedFires;
-            for (int i = fires.Count - 1; i >= 0; i--)
+            for (int index = fires.Count - 1; index >= 0; index--)
             {
-                Il2Cpp.Fire fire = fires[i];
-                if (fire == null) { fires.RemoveAt(i); continue; }
+                Il2Cpp.Fire fire = fires[index];
+                if (fire == null) { fires.RemoveAt(index); continue; }
 
                 if (!IsFireStillAlive(fire))
                 {
@@ -283,10 +283,10 @@ namespace SeamlessInteriors
             }
 
             var pots = instance.ClosedCookingPots;
-            for (int i = pots.Count - 1; i >= 0; i--)
+            for (int index = pots.Count - 1; index >= 0; index--)
             {
-                Il2Cpp.CookingPotItem pot = pots[i];
-                if (pot == null) { pots.RemoveAt(i); continue; }
+                Il2Cpp.CookingPotItem pot = pots[index];
+                if (pot == null) { pots.RemoveAt(index); continue; }
 
                 if (!pot.IsCookingSomething()) continue;
                 if (pot.m_CookingState == Il2Cpp.CookingPotItem.CookingState.Ruined) continue;
@@ -322,10 +322,10 @@ namespace SeamlessInteriors
         private static void AdvanceClosedEvolveItems(SeamlessInteriorInstance instance, float todHours)
         {
             var items = instance.ClosedEvolveItems;
-            for (int i = items.Count - 1; i >= 0; i--)
+            for (int index = items.Count - 1; index >= 0; index--)
             {
-                Il2Cpp.EvolveItem evolve = items[i];
-                if (evolve == null) { items.RemoveAt(i); continue; }
+                Il2Cpp.EvolveItem evolve = items[index];
+                if (evolve == null) { items.RemoveAt(index); continue; }
 
                 // Full already: nothing more to count until Update evolves it.
                 if (evolve.m_TimeSpentEvolvingGameHours >= evolve.m_TimeToEvolveGameDays * 24f) continue;
@@ -336,12 +336,12 @@ namespace SeamlessInteriors
         }
 
         // Is this point inside any SI building? Used where the game looks for an indoor trigger.
-        public static bool IsInsideAnyInteriorVolume(Vector3 pos)
+        public static bool IsInsideAnyInteriorVolume(Vector3 position)
         {
             foreach (var instance in ActiveInteriors.Values)
             {
                 if (instance == null || !instance.RunCompleted) continue;
-                if (instance.IsPositionInVolume(pos)) return true;
+                if (instance.IsPositionInVolume(position)) return true;
             }
             return false;
         }
@@ -358,19 +358,19 @@ namespace SeamlessInteriors
             float todMinutes = todHours * 60f;
 
             var lamps = instance.ClosedLamps;
-            for (int i = lamps.Count - 1; i >= 0; i--)
+            for (int index = lamps.Count - 1; index >= 0; index--)
             {
-                Il2CppTLD.Gear.KeroseneLampItem lamp = lamps[i];
-                if (lamp == null) { lamps.RemoveAt(i); continue; }
+                Il2CppTLD.Gear.KeroseneLampItem lamp = lamps[index];
+                if (lamp == null) { lamps.RemoveAt(index); continue; }
 
                 if (lamp.IsOn()) lamp.ReduceFuel(todHours);
             }
 
             var torches = instance.ClosedTorches;
-            for (int i = torches.Count - 1; i >= 0; i--)
+            for (int index = torches.Count - 1; index >= 0; index--)
             {
-                Il2Cpp.TorchItem torch = torches[i];
-                if (torch == null) { torches.RemoveAt(i); continue; }
+                Il2Cpp.TorchItem torch = torches[index];
+                if (torch == null) { torches.RemoveAt(index); continue; }
 
                 // IsBurning() reports the state the last Update left behind, so the burn time
                 // itself decides when there is nothing left to run down.
@@ -381,10 +381,10 @@ namespace SeamlessInteriors
             }
 
             var flares = instance.ClosedFlares;
-            for (int i = flares.Count - 1; i >= 0; i--)
+            for (int index = flares.Count - 1; index >= 0; index--)
             {
-                Il2Cpp.FlareItem flare = flares[i];
-                if (flare == null) { flares.RemoveAt(i); continue; }
+                Il2Cpp.FlareItem flare = flares[index];
+                if (flare == null) { flares.RemoveAt(index); continue; }
 
                 if (!flare.IsBurning()) continue;
                 if (flare.m_ElapsedBurnMinutes >= flare.GetModifiedBurnLifetimeMinutes()) continue;

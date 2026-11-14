@@ -52,10 +52,10 @@ namespace SeamlessInteriors
         {
             if (string.IsNullOrEmpty(instanceId)) return false;
 
-            foreach (var cfg in SupportedInteriors)
+            foreach (var config in SupportedInteriors)
             {
-                if (cfg == null) continue;
-                if (cfg.ExteriorSceneName == sceneName && cfg.ResolvedInstanceId == instanceId)
+                if (config == null) continue;
+                if (config.ExteriorSceneName == sceneName && config.ResolvedInstanceId == instanceId)
                     return true;
             }
             return false;
@@ -158,12 +158,12 @@ namespace SeamlessInteriors
             // the room", with no doorway and no wall to argue about. For a co-located building the
             // box reaches out past the walls, which is the stuck-flag case this guard exists to
             // clear, so there the author's rule stands alone.
-            Transform playerT = Il2Cpp.GameManager.GetPlayerTransform();
-            if (playerT != null)
+            Transform playerTransform = Il2Cpp.GameManager.GetPlayerTransform();
+            if (playerTransform != null)
             {
                 foreach (var instance in ActiveInteriors.Values)
                 {
-                    if (instance == null || !instance.IsPositionInParkedRoom(playerT.position, 2f)) continue;
+                    if (instance == null || !instance.IsPositionInParkedRoom(playerTransform.position, 2f)) continue;
 
                     s_InsideFlagOutsideConfirmations = 0;
                     if (!s_InsideFlagParkedWarned)

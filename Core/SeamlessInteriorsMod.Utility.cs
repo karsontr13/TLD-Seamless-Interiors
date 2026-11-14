@@ -20,11 +20,11 @@ namespace SeamlessInteriors
             NeedsRaycast = 2,
         }
 
-        public static SeamlessInteriorInstance FindInstanceOwning(Transform t)
+        public static SeamlessInteriorInstance FindInstanceOwning(Transform transform)
         {
-            if (t == null) return null;
+            if (transform == null) return null;
 
-            Transform root = t.root;
+            Transform root = transform.root;
             if (root == null) return null;
 
             int rootId = root.gameObject.GetInstanceID();
@@ -42,14 +42,14 @@ namespace SeamlessInteriors
             return null;
         }
 
-        public static bool IsUnderAnyMasterInteriorPublic(Transform t)
+        public static bool IsUnderAnyMasterInteriorPublic(Transform transform)
         {
-            if (t == null) return false;
+            if (transform == null) return false;
 
-            foreach (var inst in ActiveInteriors.Values)
+            foreach (var instance in ActiveInteriors.Values)
             {
-                if (inst == null || inst.MasterInterior == null) continue;
-                if (t.IsChildOf(inst.MasterInterior.transform)) return true;
+                if (instance == null || instance.MasterInterior == null) continue;
+                if (transform.IsChildOf(instance.MasterInterior.transform)) return true;
             }
             return false;
         }
@@ -69,9 +69,9 @@ namespace SeamlessInteriors
         {
             if (string.IsNullOrEmpty(sceneName)) return null;
 
-            foreach (var cfg in SupportedInteriors)
+            foreach (var config in SupportedInteriors)
             {
-                string baseName = cfg.InteriorSceneBaseName;
+                string baseName = config.InteriorSceneBaseName;
                 if (string.IsNullOrEmpty(baseName)) continue;
 
                 if (sceneName.Length < baseName.Length) continue;
@@ -143,14 +143,14 @@ namespace SeamlessInteriors
             try
             {
                 int count = RealSceneCount();
-                for (int i = 0; i < count; i++)
+                for (int index = 0; index < count; index++)
                 {
-                    string name = RealSceneName(RealSceneAt(i));
+                    string name = RealSceneName(RealSceneAt(index));
                     if (string.IsNullOrEmpty(name)) continue;
 
-                    foreach (var cfg in SupportedInteriors)
+                    foreach (var config in SupportedInteriors)
                     {
-                        if (name == cfg.ExteriorSceneName) { s_ExteriorLoadedAnswer = true; return true; }
+                        if (name == config.ExteriorSceneName) { s_ExteriorLoadedAnswer = true; return true; }
                     }
                 }
             }
@@ -164,11 +164,11 @@ namespace SeamlessInteriors
             bounds = default(Bounds);
             if (instance == null || instance.InteriorTrigger == null) return false;
 
-            Transform t = instance.InteriorTrigger.transform;
-            Vector3 wCenter = t.TransformPoint(instance.InteriorTrigger.center);
+            Transform transform = instance.InteriorTrigger.transform;
+            Vector3 wCenter = transform.TransformPoint(instance.InteriorTrigger.center);
 
             // Apply the transform's scale by hand: the collider size is local.
-            Vector3 lossyScale = t.lossyScale;
+            Vector3 lossyScale = transform.lossyScale;
             Vector3 size = instance.InteriorTrigger.size;
             Vector3 wSize = new Vector3(
                 size.x * Mathf.Abs(lossyScale.x),
@@ -179,18 +179,18 @@ namespace SeamlessInteriors
             return true;
         }
 
-        public static StrayVerdict ClassifyStray(SeamlessInteriorInstance instance, bool hasFilter, Bounds filter, Vector3 pos, Transform candidate)
+        public static StrayVerdict ClassifyStray(SeamlessInteriorInstance instance, bool hasFilter, Bounds filter, Vector3 position, Transform candidate)
         {
-            if (hasFilter && !filter.Contains(pos)) return StrayVerdict.Outside;
+            if (hasFilter && !filter.Contains(position)) return StrayVerdict.Outside;
 
             // A parked room hangs alone above its building: what stands in its box belongs to the room.
-            if (instance.IsPositionInParkedRoom(pos, 0f))
+            if (instance.IsPositionInParkedRoom(position, 0f))
                 return BelongsToAnotherInstance(instance, candidate) ? StrayVerdict.Outside : StrayVerdict.Inside;
 
             // Purely geometric volume test - needs no colliders, works while the clone
             // is switched off. The volume is shrunk slightly so outdoor items standing
             // in a doorway are not swept in.
-            if (!instance.IsPositionInVolume(pos, -0.7f)) return StrayVerdict.Outside;
+            if (!instance.IsPositionInVolume(position, -0.7f)) return StrayVerdict.Outside;
 
             // PASSING THE VOLUME TEST NO LONGER MEANS "INSIDE".
             //
@@ -205,33 +205,33 @@ namespace SeamlessInteriors
             return StrayVerdict.NeedsRaycast;
         }
 
-        public static Vector3 EnsureAboveGround(Vector3 pos, SeamlessInteriorInstance instance)
+        public static Vector3 EnsureAboveGround(Vector3 position, SeamlessInteriorInstance instance)
         {
             if (instance.MasterInterior == null || !instance.MasterInterior.activeSelf)
-                return pos;
+                return position;
 
             // Start well above the position and cast downwards.
-            Vector3 rayOrigin = new Vector3(pos.x, pos.y + 5.0f, pos.z);
-            float maxDist = 10.0f;
+            Vector3 rayOrigin = new Vector3(position.x, position.y + 5.0f, position.z);
+            float maxDistance = 10.0f;
 
-            int hitCount = RayScan.Cast(rayOrigin, Vector3.down, maxDist,
+            int hitCount = RayScan.Cast(rayOrigin, Vector3.down, maxDistance,
                                         Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
 
-            Transform masterT = instance.MasterInterior.transform;
+            Transform masterTransform = instance.MasterInterior.transform;
             float bestFloorY = float.MinValue;
 
-            for (int i = 0; i < hitCount; i++)
+            for (int index = 0; index < hitCount; index++)
             {
-                RaycastHit hit = RayScan.Get(i);
-                Collider col = hit.collider;
-                if (col == null || col.isTrigger) continue;
-                if (PlayerRefs.IsPlayerRoot(col.transform.root)) continue;
+                RaycastHit hit = RayScan.Get(index);
+                Collider collider = hit.collider;
+                if (collider == null || collider.isTrigger) continue;
+                if (PlayerRefs.IsPlayerRoot(collider.transform.root)) continue;
 
                 // Only the clone scene's own floor counts.
-                if (col.transform.IsChildOf(masterT))
+                if (collider.transform.IsChildOf(masterTransform))
                 {
                     // Highest surface that is not unreasonably far above the position.
-                    if (hit.point.y > bestFloorY && hit.point.y <= pos.y + 3.0f)
+                    if (hit.point.y > bestFloorY && hit.point.y <= position.y + 3.0f)
                     {
                         bestFloorY = hit.point.y;
                     }
@@ -242,11 +242,11 @@ namespace SeamlessInteriors
             {
                 // Floor found - place the player slightly above it.
                 float safeY = bestFloorY + 0.15f;
-                if (pos.y < safeY)
-                    return new Vector3(pos.x, safeY, pos.z);
+                if (position.y < safeY)
+                    return new Vector3(position.x, safeY, position.z);
             }
 
-            return pos;
+            return position;
         }
 
         // Name of the root the game parks every placed object under ("DesignPlaceables").
@@ -270,27 +270,27 @@ namespace SeamlessInteriors
         // Everything the player sets down in the world lives there, and the object's own
         // name says nothing about it - only its parent does. Anything under that root is
         // the player's property and the mod must never destroy it.
-        public static bool IsUnderPlacementRoot(Transform t)
+        public static bool IsUnderPlacementRoot(Transform transform)
         {
-            if (t == null) return false;
+            if (transform == null) return false;
 
             string rootName = PlacementRootName();
 
-            Transform cur = t;
-            while (cur != null)
+            Transform current = transform;
+            while (current != null)
             {
-                if (cur.name.IndexOf(rootName, System.StringComparison.OrdinalIgnoreCase) >= 0)
+                if (current.name.IndexOf(rootName, System.StringComparison.OrdinalIgnoreCase) >= 0)
                     return true;
-                cur = cur.parent;
+                current = current.parent;
             }
             return false;
         }
 
-        public static bool IsPlayerOrInventory(Transform t)
+        public static bool IsPlayerOrInventory(Transform transform)
         {
-            if (t == null) return false;
+            if (transform == null) return false;
 
-            Transform root = t.root;
+            Transform root = transform.root;
             if (root != null)
             {
                 // Player root: by cached InstanceID, without reading strings.
@@ -302,7 +302,7 @@ namespace SeamlessInteriors
                     return true;
             }
 
-            string name = t.name;
+            string name = transform.name;
             if (name.IndexOf("WorldView", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
                 name.IndexOf("DesignPlaceable", System.StringComparison.OrdinalIgnoreCase) >= 0)
             {
@@ -310,15 +310,15 @@ namespace SeamlessInteriors
             }
 
             // Objects moved to DontDestroyOnLoad belong to the player/UI, not the scene.
-            if (t.gameObject.scene.name == "DontDestroyOnLoad")
+            if (transform.gameObject.scene.name == "DontDestroyOnLoad")
                 return true;
 
-            var p = t.GetComponent<Il2CppTLD.Placement.Placeable>();
-            if (p != null)
+            var placeable = transform.GetComponent<Il2CppTLD.Placement.Placeable>();
+            if (placeable != null)
             {
                 try
                 {
-                    var state = Il2CppTLD.Placement.PlaceableManager.GetPlacementState(p);
+                    var state = Il2CppTLD.Placement.PlaceableManager.GetPlacementState(placeable);
                     if (state == Il2CppTLD.Placement.PlacementState.OnPlayer)
                         return true;
                 }
@@ -329,12 +329,12 @@ namespace SeamlessInteriors
         }
 
         // The turned rectangles of a config: the single TerrainHoleYaw hole plus TerrainHoles.
-        private static System.Collections.Generic.List<TerrainHoleRect> TurnedHoleRects(InteriorConfig cfg)
+        private static System.Collections.Generic.List<TerrainHoleRect> TurnedHoleRects(InteriorConfig config)
         {
             var list = new System.Collections.Generic.List<TerrainHoleRect>();
-            if (cfg.TerrainHoleSize != Vector3.zero && cfg.TerrainHoleYaw.HasValue)
-                list.Add(new TerrainHoleRect(cfg.TerrainHoleOffset, cfg.TerrainHoleSize, cfg.TerrainHoleYaw.Value));
-            if (cfg.TerrainHoles != null) list.AddRange(cfg.TerrainHoles);
+            if (config.TerrainHoleSize != Vector3.zero && config.TerrainHoleYaw.HasValue)
+                list.Add(new TerrainHoleRect(config.TerrainHoleOffset, config.TerrainHoleSize, config.TerrainHoleYaw.Value));
+            if (config.TerrainHoles != null) list.AddRange(config.TerrainHoles);
             return list;
         }
 
@@ -395,7 +395,7 @@ namespace SeamlessInteriors
             new System.Collections.Generic.Dictionary<string, bool>();
 
         // Door state first; otherwise the ray-based inside test, reused for a quarter second.
-        public static bool IsPlayerInsideForTerrainHole(SeamlessInteriorInstance instance, Vector3 pos)
+        public static bool IsPlayerInsideForTerrainHole(SeamlessInteriorInstance instance, Vector3 position)
         {
             string key = instance.Config.ResolvedInstanceId;
 
@@ -408,7 +408,7 @@ namespace SeamlessInteriors
                 && s_TerrainHoleLastProbe.TryGetValue(key, out last))
                 return last;
 
-            last = instance.IsPositionInside(pos);
+            last = instance.IsPositionInside(position);
             s_TerrainHoleNextProbe[key] = now + 0.25f;
             s_TerrainHoleLastProbe[key] = last;
             return last;
@@ -431,9 +431,9 @@ namespace SeamlessInteriors
             {
                 SetTerrainHoleStateCore(instance, key, makeHole);
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                DisableTerrainHole(key, ex.GetType().Name + ": " + ex.Message);
+                DisableTerrainHole(key, exception.GetType().Name + ": " + exception.Message);
             }
         }
 
@@ -473,7 +473,7 @@ namespace SeamlessInteriors
 
             Terrain terrain = Terrain.activeTerrain;
             if (terrain == null || terrain.terrainData == null) return;
-            TerrainData td = terrain.terrainData;
+            TerrainData terrainData = terrain.terrainData;
 
             int xBase = 0, yBase = 0, width = 0, height = 0;
 
@@ -488,28 +488,28 @@ namespace SeamlessInteriors
             }
             else
             {
-                Vector3 terrainPos = terrain.transform.position;
+                Vector3 terrainPosition = terrain.transform.position;
                 Bounds targetBounds;
 
                 // For an exact hole shape: look for a hidden "TerrainHoleBox" object
                 // inside the prefab.
-                Transform customHoleT = null;
+                Transform customHoleTransform = null;
                 if (instance.MasterInterior != null)
-                     customHoleT = instance.MasterInterior.transform.Find("TerrainHoleBox");
+                     customHoleTransform = instance.MasterInterior.transform.Find("TerrainHoleBox");
 
-                var rects = TurnedHoleRects(instance.Config);
-                if (rects.Count > 0)
+                var rectangles = TurnedHoleRects(instance.Config);
+                if (rectangles.Count > 0)
                 {
                     // The heightmap block read back has to cover every turned rectangle.
-                    float cell = 2f * td.size.x / (td.heightmapResolution - 1);   // rounding slack
+                    float cell = 2f * terrainData.size.x / (terrainData.heightmapResolution - 1);   // rounding slack
                     targetBounds = default;
-                    for (int k = 0; k < rects.Count; k++)
+                    for (int deepIndex = 0; deepIndex < rectangles.Count; deepIndex++)
                     {
-                        Vector3 s = rects[k].Size;
-                        float r = rects[k].Yaw * Mathf.Deg2Rad;
+                        Vector3 s = rectangles[deepIndex].Size;
+                        float r = rectangles[deepIndex].Yaw * Mathf.Deg2Rad;
                         float ac = Mathf.Abs(Mathf.Cos(r)), asn = Mathf.Abs(Mathf.Sin(r));
-                        var b = new Bounds(rects[k].Offset, new Vector3(ac * s.x + asn * s.z + cell, 1f, asn * s.x + ac * s.z + cell));
-                        if (k == 0) targetBounds = b; else targetBounds.Encapsulate(b);
+                        var b = new Bounds(rectangles[deepIndex].Offset, new Vector3(ac * s.x + asn * s.z + cell, 1f, asn * s.x + ac * s.z + cell));
+                        if (deepIndex == 0) targetBounds = b; else targetBounds.Encapsulate(b);
                     }
                 }
                 else if (instance.Config.TerrainHoleSize != Vector3.zero)
@@ -523,39 +523,39 @@ namespace SeamlessInteriors
                         Vector3 s = instance.Config.TerrainHoleSize;
                         float r = instance.Config.TerrainHoleYaw.Value * Mathf.Deg2Rad;
                         float ac = Mathf.Abs(Mathf.Cos(r)), asn = Mathf.Abs(Mathf.Sin(r));
-                        float cell = 2f * td.size.x / (td.heightmapResolution - 1);   // rounding slack
+                        float cell = 2f * terrainData.size.x / (terrainData.heightmapResolution - 1);   // rounding slack
                         targetBounds = new Bounds(instance.Config.TerrainHoleOffset, new Vector3(ac * s.x + asn * s.z + cell, s.y, asn * s.x + ac * s.z + cell));
                     }
                 }
-                else if (customHoleT != null)
+                else if (customHoleTransform != null)
                 {
-                    BoxCollider box = customHoleT.GetComponent<BoxCollider>();
+                    BoxCollider box = customHoleTransform.GetComponent<BoxCollider>();
                     if (box != null) targetBounds = box.bounds;
-                    else targetBounds = new Bounds(customHoleT.position, customHoleT.localScale);
+                    else targetBounds = new Bounds(customHoleTransform.position, customHoleTransform.localScale);
                 }
                 else return; // unreachable: IsTerrainHoleWanted already filtered this out
 
                 // World bounds -> normalized terrain coords -> heightmap indices.
-                float normalizedXMin = (targetBounds.min.x - terrainPos.x) / td.size.x;
-                float normalizedZMin = (targetBounds.min.z - terrainPos.z) / td.size.z;
-                float normalizedXMax = (targetBounds.max.x - terrainPos.x) / td.size.x;
-                float normalizedZMax = (targetBounds.max.z - terrainPos.z) / td.size.z;
+                float normalizedXMin = (targetBounds.min.x - terrainPosition.x) / terrainData.size.x;
+                float normalizedZMin = (targetBounds.min.z - terrainPosition.z) / terrainData.size.z;
+                float normalizedXMax = (targetBounds.max.x - terrainPosition.x) / terrainData.size.x;
+                float normalizedZMax = (targetBounds.max.z - terrainPosition.z) / terrainData.size.z;
 
-                xBase = Mathf.RoundToInt(normalizedXMin * (td.heightmapResolution - 1));
-                yBase = Mathf.RoundToInt(normalizedZMin * (td.heightmapResolution - 1));
+                xBase = Mathf.RoundToInt(normalizedXMin * (terrainData.heightmapResolution - 1));
+                yBase = Mathf.RoundToInt(normalizedZMin * (terrainData.heightmapResolution - 1));
 
-                width = Mathf.RoundToInt((normalizedXMax - normalizedXMin) * (td.heightmapResolution - 1));
-                height = Mathf.RoundToInt((normalizedZMax - normalizedZMin) * (td.heightmapResolution - 1));
+                width = Mathf.RoundToInt((normalizedXMax - normalizedXMin) * (terrainData.heightmapResolution - 1));
+                height = Mathf.RoundToInt((normalizedZMax - normalizedZMin) * (terrainData.heightmapResolution - 1));
 
                 // Keep the rect inside the heightmap.
-                xBase = Mathf.Clamp(xBase, 0, td.heightmapResolution - 1);
-                yBase = Mathf.Clamp(yBase, 0, td.heightmapResolution - 1);
-                width = Mathf.Clamp(width, 1, td.heightmapResolution - xBase);
-                height = Mathf.Clamp(height, 1, td.heightmapResolution - yBase);
+                xBase = Mathf.Clamp(xBase, 0, terrainData.heightmapResolution - 1);
+                yBase = Mathf.Clamp(yBase, 0, terrainData.heightmapResolution - 1);
+                width = Mathf.Clamp(width, 1, terrainData.heightmapResolution - xBase);
+                height = Mathf.Clamp(height, 1, terrainData.heightmapResolution - yBase);
             }
 
             int totalElements = width * height;
-            System.IntPtr heights = GetHeightsNative(td, xBase, yBase, width, height);
+            System.IntPtr heights = GetHeightsNative(terrainData, xBase, yBase, width, height);
             if (heights == System.IntPtr.Zero || Il2CppInterop.Runtime.IL2CPP.il2cpp_array_length(heights) < (uint)totalElements)
                 throw new System.InvalidOperationException("TerrainData.GetHeights beklenen boyutta dizi dondurmedi");
 
@@ -572,8 +572,8 @@ namespace SeamlessInteriors
                     if (!hasCache)
                     {
                         float[] backup = new float[totalElements];
-                        for (int i = 0; i < totalElements; i++)
-                            backup[i] = data[i];
+                        for (int index = 0; index < totalElements; index++)
+                            backup[index] = data[index];
 
                         var newCache = new TerrainHoleData
                         {
@@ -583,37 +583,37 @@ namespace SeamlessInteriors
                     }
 
                     // Sink by 10m rather than a very deep -30f.
-                    float targetNormalizedY = Mathf.Clamp01(((terrain.transform.position.y - 10f) - terrain.transform.position.y) / td.size.y);
+                    float targetNormalizedY = Mathf.Clamp01(((terrain.transform.position.y - 10f) - terrain.transform.position.y) / terrainData.size.y);
 
-                    var rects = TurnedHoleRects(instance.Config);
-                    if (rects.Count > 0)
+                    var rectangles = TurnedHoleRects(instance.Config);
+                    if (rectangles.Count > 0)
                     {
                         // Turned rectangles, each sunk just below its floor: only the samples under the building.
-                        Vector3 tp = terrain.transform.position;
-                        int res = td.heightmapResolution;
-                        foreach (var rect in rects)
+                        Vector3 targetPoint = terrain.transform.position;
+                        int result = terrainData.heightmapResolution;
+                        foreach (var rectangle in rectangles)
                         {
-                            Vector3 c = rect.Offset, s = rect.Size;
-                            float yawRad = rect.Yaw * Mathf.Deg2Rad, cos = Mathf.Cos(yawRad), sin = Mathf.Sin(yawRad);
-                            float floorNormalized = Mathf.Clamp01((c.y - tp.y) / td.size.y);
+                            Vector3 c = rectangle.Offset, s = rectangle.Size;
+                            float yawRad = rectangle.Yaw * Mathf.Deg2Rad, cos = Mathf.Cos(yawRad), sin = Mathf.Sin(yawRad);
+                            float floorNormalized = Mathf.Clamp01((c.y - targetPoint.y) / terrainData.size.y);
                             for (int row = 0; row < height; row++)
-                                for (int col = 0; col < width; col++)
+                                for (int collider = 0; collider < width; collider++)
                                 {
-                                    float dx = tp.x + (xBase + col) / (float)(res - 1) * td.size.x - c.x;
-                                    float dz = tp.z + (yBase + row) / (float)(res - 1) * td.size.z - c.z;
+                                    float dx = targetPoint.x + (xBase + collider) / (float)(result - 1) * terrainData.size.x - c.x;
+                                    float dz = targetPoint.z + (yBase + row) / (float)(result - 1) * terrainData.size.z - c.z;
                                     float lx = dx * cos - dz * sin, lz = dx * sin + dz * cos;
                                     if (Mathf.Abs(lx) > s.x * 0.5f || Mathf.Abs(lz) > s.z * 0.5f) continue;
-                                    int i = row * width + col;
-                                    if (data[i] > floorNormalized) data[i] = floorNormalized;
+                                    int index = row * width + collider;
+                                    if (data[index] > floorNormalized) data[index] = floorNormalized;
                                 }
                         }
                     }
                     else
                     {
                         // Only lower - never raise ground that is already below the target.
-                        for (int i = 0; i < totalElements; i++)
+                        for (int index = 0; index < totalElements; index++)
                         {
-                            if (data[i] > targetNormalizedY) data[i] = targetNormalizedY;
+                            if (data[index] > targetNormalizedY) data[index] = targetNormalizedY;
                         }
                     }
                 }
@@ -622,15 +622,15 @@ namespace SeamlessInteriors
                     if (hasCache)
                     {
                         float[] backup = cache.originalHeights;
-                        for (int i = 0; i < totalElements; i++)
+                        for (int index = 0; index < totalElements; index++)
                         {
-                            data[i] = backup[i];
+                            data[index] = backup[index];
                         }
                     }
                 }
             }
 
-            SetHeightsDelayLODNative(td, xBase, yBase, heights);
+            SetHeightsDelayLODNative(terrainData, xBase, yBase, heights);
             terrain.ApplyDelayedHeightmapModification();
             IsTerrainHoleActive[key] = makeHole;
         }
@@ -655,32 +655,32 @@ namespace SeamlessInteriors
             return cached;
         }
 
-        private static unsafe System.IntPtr GetHeightsNative(TerrainData td, int xBase, int yBase, int width, int height)
+        private static unsafe System.IntPtr GetHeightsNative(TerrainData terrainData, int xBase, int yBase, int width, int height)
         {
             System.IntPtr method = ResolveTerrainDataMethod(ref s_TerrainGetHeights, "GetHeights", 4);
-            System.IntPtr* args = stackalloc System.IntPtr[4];
-            args[0] = (System.IntPtr)(&xBase);
-            args[1] = (System.IntPtr)(&yBase);
-            args[2] = (System.IntPtr)(&width);
-            args[3] = (System.IntPtr)(&height);
+            System.IntPtr* arguments = stackalloc System.IntPtr[4];
+            arguments[0] = (System.IntPtr)(&xBase);
+            arguments[1] = (System.IntPtr)(&yBase);
+            arguments[2] = (System.IntPtr)(&width);
+            arguments[3] = (System.IntPtr)(&height);
 
-            System.IntPtr exc = System.IntPtr.Zero;
-            System.IntPtr result = Il2CppInterop.Runtime.IL2CPP.il2cpp_runtime_invoke(method, td.Pointer, (void**)args, ref exc);
-            Il2CppInterop.Runtime.Il2CppException.RaiseExceptionIfNecessary(exc);
+            System.IntPtr exception = System.IntPtr.Zero;
+            System.IntPtr result = Il2CppInterop.Runtime.IL2CPP.il2cpp_runtime_invoke(method, terrainData.Pointer, (void**)arguments, ref exception);
+            Il2CppInterop.Runtime.Il2CppException.RaiseExceptionIfNecessary(exception);
             return result;
         }
 
-        private static unsafe void SetHeightsDelayLODNative(TerrainData td, int xBase, int yBase, System.IntPtr heights)
+        private static unsafe void SetHeightsDelayLODNative(TerrainData terrainData, int xBase, int yBase, System.IntPtr heights)
         {
             System.IntPtr method = ResolveTerrainDataMethod(ref s_TerrainSetHeightsDelayLOD, "SetHeightsDelayLOD", 3);
-            System.IntPtr* args = stackalloc System.IntPtr[3];
-            args[0] = (System.IntPtr)(&xBase);
-            args[1] = (System.IntPtr)(&yBase);
-            args[2] = heights;
+            System.IntPtr* arguments = stackalloc System.IntPtr[3];
+            arguments[0] = (System.IntPtr)(&xBase);
+            arguments[1] = (System.IntPtr)(&yBase);
+            arguments[2] = heights;
 
-            System.IntPtr exc = System.IntPtr.Zero;
-            Il2CppInterop.Runtime.IL2CPP.il2cpp_runtime_invoke(method, td.Pointer, (void**)args, ref exc);
-            Il2CppInterop.Runtime.Il2CppException.RaiseExceptionIfNecessary(exc);
+            System.IntPtr exception = System.IntPtr.Zero;
+            Il2CppInterop.Runtime.IL2CPP.il2cpp_runtime_invoke(method, terrainData.Pointer, (void**)arguments, ref exception);
+            Il2CppInterop.Runtime.Il2CppException.RaiseExceptionIfNecessary(exception);
         }
     }
 }

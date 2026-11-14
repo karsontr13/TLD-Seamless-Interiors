@@ -277,9 +277,9 @@ namespace SeamlessInteriors
             {
                 stamped = SaveGameSlots.SaveDataToSlot(slot, SAVE_TAG_SLOT_KEY, (Il2CppSystem.String)payload);
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[SAVE-IDENTITY] The stamp could not be written to the save file: {ex.Message}");
+                ModLogger.Warning($"[SAVE-IDENTITY] The stamp could not be written to the save file: {exception.Message}");
                 return;
             }
 
@@ -328,9 +328,9 @@ namespace SeamlessInteriors
                     $"Save: {saveName}\r\nDate: {System.DateTime.Now}\r\nReason: {reason}\r\n\r\n" +
                     "This data looked like it belonged to ANOTHER game that used this slot name before.\r\n");
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Error($"[SAVE-IDENTITY] The quarantine folder could not be prepared: {ex.Message}");
+                ModLogger.Error($"[SAVE-IDENTITY] The quarantine folder could not be prepared: {exception.Message}");
             }
 
             ResetInstanceStateAfterQuarantine();
@@ -341,10 +341,10 @@ namespace SeamlessInteriors
         // PlayerPrefs records of older versions, addressed by save name.
         private static void ClearSaveScopedPrefs(string saveName)
         {
-            foreach (var cfg in SupportedInteriors)
+            foreach (var config in SupportedInteriors)
             {
-                if (cfg == null) continue;
-                UnityEngine.PlayerPrefs.DeleteKey(cfg.SaveKeyPrefix + saveName);
+                if (config == null) continue;
+                UnityEngine.PlayerPrefs.DeleteKey(config.SaveKeyPrefix + saveName);
             }
 
             UnityEngine.PlayerPrefs.DeleteKey(PLAYER_INSIDE_KEY_PREFIX + saveName);
@@ -426,10 +426,10 @@ namespace SeamlessInteriors
             if (string.IsNullOrEmpty(key)) return false;
 
             try { if (SaveGameSlots.HasFilenameInSlot(saveName, key)) return true; }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
                 if (s_DebugBounds)
-                    ModLogger.Info($"[SAVE-IDENTITY] The slot key could not be queried ({key}): {ex.Message}");
+                    ModLogger.Info($"[SAVE-IDENTITY] The slot key could not be queried ({key}): {exception.Message}");
             }
 
             return SlotKeyListContains(saveName, key);
@@ -459,13 +459,13 @@ namespace SeamlessInteriors
                 var keys = SaveGameSlots.GetSceneKeysForCurrentSaveSlot();
                 if (keys == null) return false;
 
-                for (int i = 0; i < keys.Count; i++)
-                    if (keys[i] == key) return true;
+                for (int index = 0; index < keys.Count; index++)
+                    if (keys[index] == key) return true;
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
                 if (s_DebugBounds)
-                    ModLogger.Info($"[SAVE-IDENTITY] The slot key list could not be read ({key}): {ex.Message}");
+                    ModLogger.Info($"[SAVE-IDENTITY] The slot key list could not be read ({key}): {exception.Message}");
             }
 
             return false;
@@ -483,10 +483,10 @@ namespace SeamlessInteriors
                 string tag = ExtractTag(ReadRawSlotEntry(saveName, SAVE_TAG_SLOT_KEY));
                 if (!string.IsNullOrEmpty(tag)) return tag;
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
                 if (s_DebugBounds)
-                    ModLogger.Info($"[SAVE-IDENTITY] The slot stamp could not be read (raw): {ex.Message}");
+                    ModLogger.Info($"[SAVE-IDENTITY] The slot stamp could not be read (raw): {exception.Message}");
             }
 
             try
@@ -495,10 +495,10 @@ namespace SeamlessInteriors
                 if (SaveGameSlots.TryLoadDataFromSlot<string>(saveName, SAVE_TAG_SLOT_KEY, out raw))
                     return ExtractTag(raw);
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
                 if (s_DebugBounds)
-                    ModLogger.Info($"[SAVE-IDENTITY] The slot stamp could not be read (string): {ex.Message}");
+                    ModLogger.Info($"[SAVE-IDENTITY] The slot stamp could not be read (string): {exception.Message}");
             }
 
             return null;
@@ -522,8 +522,8 @@ namespace SeamlessInteriors
                 s_SlotUnpackSearched = true;
                 foreach (var assembly in System.AppDomain.CurrentDomain.GetAssemblies())
                 {
-                    System.Type t = assembly.GetType("Il2CppTLD.Encryption.EncryptString", false);
-                    s_SlotUnpack = t?.GetMethod("DecompressBytes", new[] { typeof(Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<byte>) });
+                    System.Type type = assembly.GetType("Il2CppTLD.Encryption.EncryptString", false);
+                    s_SlotUnpack = type?.GetMethod("DecompressBytes", new[] { typeof(Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<byte>) });
                     if (s_SlotUnpack != null) break;
                 }
             }
@@ -549,9 +549,9 @@ namespace SeamlessInteriors
                 hours = ExtractFloat(text, "\"hours\":");
                 return !string.IsNullOrEmpty(tag);
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[SAVE-IDENTITY] The identity file could not be read: {ex.Message}");
+                ModLogger.Warning($"[SAVE-IDENTITY] The identity file could not be read: {exception.Message}");
                 return false;
             }
         }

@@ -99,7 +99,7 @@ namespace SeamlessInteriors
                 RenderSettings.fog = false;
                 s_SheetFogOff = true;
             }
-            catch (System.Exception e) { ModLogger.Warning($"[PARK-FOG] The window sheets' fog could not be switched off: {e.Message}"); }
+            catch (System.Exception exception) { ModLogger.Warning($"[PARK-FOG] The window sheets' fog could not be switched off: {exception.Message}"); }
         }
 
         private static void OnSheetFogPostRender(Camera camera)
@@ -114,7 +114,7 @@ namespace SeamlessInteriors
                 RenderSettings.fog = s_SheetFogWas;
                 s_SheetFogOff = false;
             }
-            catch (System.Exception e) { s_SheetFogOff = false; ModLogger.Warning($"[PARK-FOG] The fog could not be switched back on after the player's camera: {e.Message}"); }
+            catch (System.Exception exception) { s_SheetFogOff = false; ModLogger.Warning($"[PARK-FOG] The fog could not be switched back on after the player's camera: {exception.Message}"); }
         }
 
         // ─── THE SNOW IS BORN AT THE GROUND, NOT IN THE ROOM ───
@@ -179,9 +179,9 @@ namespace SeamlessInteriors
 
         private static void TickParkedFlakeSize()
         {
-            var ps = FallingSnowSystem();
-            if (!IsAliveDirect(ps)) return;
-            var main = ps.main;
+            var particleSystem = FallingSnowSystem();
+            if (!IsAliveDirect(particleSystem)) return;
+            var main = particleSystem.main;
             float now = main.startSize.constant;
             // Anything but our own value is the game's (a weather change may set it): take it as the size to halve.
             if (!NoGarbageMath.Approximately(now, s_ParkedFlakeApplied)) s_ParkedFlakeGameSize = now;
@@ -193,10 +193,10 @@ namespace SeamlessInteriors
         private static void ReleaseParkedFlakeSize()
         {
             if (s_ParkedFlakeGameSize < 0f) return;
-            var ps = FallingSnowSystem();
-            if (ps != null)
+            var particleSystem = FallingSnowSystem();
+            if (particleSystem != null)
             {
-                var main = ps.main;
+                var main = particleSystem.main;
                 if (Mathf.Approximately(main.startSize.constant, s_ParkedFlakeApplied)) main.startSize = new ParticleSystem.MinMaxCurve(s_ParkedFlakeGameSize);
             }
             s_ParkedFlakeGameSize = -1f; s_ParkedFlakeApplied = -1f;
@@ -260,10 +260,10 @@ namespace SeamlessInteriors
             Vector3 eye = main.transform.position, gaze = main.transform.forward;
             bool flags = s_WallCamerasActive && s_WallMemberOnScreen.Count == s_WindowPortalOpenings.Count;
             float nearest = float.MaxValue;
-            for (int i = 0; i < s_WindowPortalOpenings.Count; i++)
+            for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
             {
-                Vector3 glass = s_WindowPortalOpenings[i].GlassCenter;
-                if (!(flags && s_WallMemberOnScreen[i]))
+                Vector3 glass = s_WindowPortalOpenings[index].GlassCenter;
+                if (!(flags && s_WallMemberOnScreen[index]))
                 {
                     // A window alone on its own camera has no wall flag: its glass's middle decides.
                     Vector3 v = main.WorldToViewportPoint(glass);
@@ -284,9 +284,9 @@ namespace SeamlessInteriors
             // Destroyed with its scene: nothing to restore, and the next FPSCamera starts with its own.
             if (layer == null) return;
             try { layer.fog.enabled = s_ParkedFogSavedEnabled; }
-            catch (System.Exception e)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[PARK-FOG] The camera's fog could not be switched back on: {e.Message}");
+                ModLogger.Warning($"[PARK-FOG] The camera's fog could not be switched back on: {exception.Message}");
             }
         }
     }

@@ -40,7 +40,7 @@ namespace SeamlessInteriors
         public static void Prefix()
         {
             try { SeamlessInteriorsMod.PrepareFiresForSave(); }
-            catch (System.Exception ex) { ModLogger.Warning($"[FIRE-SAVE] Error: {ex.Message}"); }
+            catch (System.Exception exception) { ModLogger.Warning($"[FIRE-SAVE] Error: {exception.Message}"); }
         }
 
         public static void Postfix(string __result)

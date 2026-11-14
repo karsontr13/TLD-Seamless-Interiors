@@ -23,12 +23,12 @@ namespace SeamlessInteriors
     // the player is inside a parked clone.
     internal static class ParkedCullEyeSwap
     {
-        internal static void Apply(ref Camera c)
+        internal static void Apply(ref Camera camera)
         {
             if (!SeamlessInteriorsMod.ParkedCullEyeInForce) return;
 
             Camera eye = SeamlessInteriorsMod.ParkedCullEyeCamera;
-            if (eye == null || c == null) return;
+            if (eye == null || camera == null) return;
 
             Camera main = GameManager.GetMainCamera();
             if (main == null) return;
@@ -36,13 +36,13 @@ namespace SeamlessInteriors
             // The Camera handed to a patch is a fresh managed wrapper every call, so identity has
             // to be compared by instance id. Anything that is not the player's camera is left
             // alone: this is not the only caller these methods could ever have.
-            if (c.GetInstanceID() != main.GetInstanceID()) return;
+            if (camera.GetInstanceID() != main.GetInstanceID()) return;
 
             // Bring the stand-in up to date at the moment the game asks for the frustum. The game
             // moves FPSCamera late in the frame, so the pose copied by the mod's own tick can be a
             // frame behind the head.
             SeamlessInteriorsMod.SyncParkedCullEye(main);
-            c = eye;
+            camera = eye;
         }
     }
 

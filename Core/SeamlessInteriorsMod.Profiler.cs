@@ -143,16 +143,16 @@ namespace SeamlessInteriors
 
                 internal void End(string step)
                 {
-                    double ms = (Stopwatch.GetTimestamp() - m_Start) * 1000.0 / Stopwatch.Frequency;
-                    Add(step, ms);
+                    double milliseconds = (Stopwatch.GetTimestamp() - m_Start) * 1000.0 / Stopwatch.Frequency;
+                    Add(step, milliseconds);
                 }
 
-                internal void Add(string step, double ms)
+                internal void Add(string step, double milliseconds)
                 {
-                    m_Busy += ms;
-                    if (ms > m_Worst) m_Worst = ms;
+                    m_Busy += milliseconds;
+                    if (milliseconds > m_Worst) m_Worst = milliseconds;
                     if (step == null) return;   // counted, not listed
-                    m_Line.Append(' ').Append(step).Append('=').Append(ms.ToString("F1", CultureInfo.InvariantCulture));
+                    m_Line.Append(' ').Append(step).Append('=').Append(milliseconds.ToString("F1", CultureInfo.InvariantCulture));
                 }
 
                 internal void Log(string tag, string id, string extra = null)
@@ -171,15 +171,15 @@ namespace SeamlessInteriors
             {
                 if (before == null || start == 0L) return;
                 double total = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
-                var sb = new StringBuilder();
-                for (int i = (int)Section.PortalHydrate; i < (int)Section.Count; i++)
+                var builder = new StringBuilder();
+                for (int index = (int)Section.PortalHydrate; index < (int)Section.Count; index++)
                 {
-                    long d = s_Ticks[i] - before[i];
+                    long d = s_Ticks[index] - before[index];
                     if (d <= 0) continue;
-                    sb.Append(' ').Append(s_SectionNames[i]).Append('=')
+                    builder.Append(' ').Append(s_SectionNames[index]).Append('=')
                       .Append((d * 1000.0 / Stopwatch.Frequency).ToString("F1", CultureInfo.InvariantCulture));
                 }
-                ModLogger.Info(string.Format(CultureInfo.InvariantCulture, "[PERF-DOOR] {0:F1} ms |{1}", total, sb));
+                ModLogger.Info(string.Format(CultureInfo.InvariantCulture, "[PERF-DOOR] {0:F1} ms |{1}", total, builder));
             }
 
             internal static void Count(Hit hit)
@@ -204,11 +204,11 @@ namespace SeamlessInteriors
                 if (start == 0L) return;
 
                 long elapsed = Stopwatch.GetTimestamp() - start;
-                int i = (int)kind;
-                s_ScanCalls[i]++;
-                s_ScanTicks[i] += elapsed;
-                s_ScanObjects[i] += objects;
-                if (elapsed > s_ScanMaxTicks[i]) s_ScanMaxTicks[i] = elapsed;
+                int index = (int)kind;
+                s_ScanCalls[index]++;
+                s_ScanTicks[index] += elapsed;
+                s_ScanObjects[index] += objects;
+                if (elapsed > s_ScanMaxTicks[index]) s_ScanMaxTicks[index] = elapsed;
             }
 
             internal static void Toggle()
@@ -274,10 +274,10 @@ namespace SeamlessInteriors
                     return;
                 }
 
-                float dt = Time.unscaledDeltaTime;
+                float deltaTime = Time.unscaledDeltaTime;
                 s_Frames++;
-                s_FrameSeconds += dt;
-                if (dt > s_WorstFrame) s_WorstFrame = dt;
+                s_FrameSeconds += deltaTime;
+                if (deltaTime > s_WorstFrame) s_WorstFrame = deltaTime;
 
                 // Everything since this mod's last line of OnUpdate belongs to somebody
                 // else. A collection in between makes the difference negative, and a
@@ -301,25 +301,25 @@ namespace SeamlessInteriors
                 double msPerTick = 1000.0 / Stopwatch.Frequency;
                 double totalMs = 0.0;
                 var sections = new StringBuilder();
-                for (int i = 0; i < (int)Section.Count; i++)
+                for (int index = 0; index < (int)Section.Count; index++)
                 {
-                    double ms = s_Ticks[i] * msPerTick / s_Frames;
-                    double maxMs = s_MaxTicks[i] * msPerTick;
+                    double milliseconds = s_Ticks[index] * msPerTick / s_Frames;
+                    double maxMs = s_MaxTicks[index] * msPerTick;
 
                     // The door steps are already inside kapi-gecisi; counting them again would inflate the total.
-                    if (i < (int)Section.PortalHydrate) totalMs += ms;
-                    if (ms < 0.005 && maxMs < MAX_REPORT_MS) continue;
+                    if (index < (int)Section.PortalHydrate) totalMs += milliseconds;
+                    if (milliseconds < 0.005 && maxMs < MAX_REPORT_MS) continue;
 
-                    sections.Append(' ').Append(s_SectionNames[i]).Append('=').Append(ms.ToString("F3", CultureInfo.InvariantCulture));
+                    sections.Append(' ').Append(s_SectionNames[index]).Append('=').Append(milliseconds.ToString("F3", CultureInfo.InvariantCulture));
                     if (maxMs >= MAX_REPORT_MS) sections.Append("(max ").Append(maxMs.ToString("F0", CultureInfo.InvariantCulture)).Append(')');
                 }
 
                 var hits = new StringBuilder();
-                for (int i = 0; i < (int)Hit.Count; i++)
+                for (int index = 0; index < (int)Hit.Count; index++)
                 {
-                    if (s_Hits[i] == 0) continue;
-                    double perFrame = (double)s_Hits[i] / s_Frames;
-                    hits.Append(' ').Append(s_HitNames[i]).Append('=').Append(perFrame.ToString(perFrame < 0.1 ? "F3" : "F1", CultureInfo.InvariantCulture));
+                    if (s_Hits[index] == 0) continue;
+                    double perFrame = (double)s_Hits[index] / s_Frames;
+                    hits.Append(' ').Append(s_HitNames[index]).Append('=').Append(perFrame.ToString(perFrame < 0.1 ? "F3" : "F1", CultureInfo.InvariantCulture));
                 }
 
                 float fps = s_Frames / s_FrameSeconds;
@@ -360,18 +360,18 @@ namespace SeamlessInteriors
 
                 double scanMs = 0.0;
                 var line = new StringBuilder();
-                for (int i = 0; i < (int)Scan.Count; i++)
+                for (int index = 0; index < (int)Scan.Count; index++)
                 {
-                    if (s_ScanCalls[i] == 0) continue;
+                    if (s_ScanCalls[index] == 0) continue;
 
-                    double ms = s_ScanTicks[i] * msPerTick;
-                    double maxMs = s_ScanMaxTicks[i] * msPerTick;
-                    double avgObjects = (double)s_ScanObjects[i] / s_ScanCalls[i];
-                    scanMs += ms;
+                    double milliseconds = s_ScanTicks[index] * msPerTick;
+                    double maxMs = s_ScanMaxTicks[index] * msPerTick;
+                    double avgObjects = (double)s_ScanObjects[index] / s_ScanCalls[index];
+                    scanMs += milliseconds;
 
-                    line.Append(' ').Append(s_ScanNames[i]).Append('=')
-                        .Append(ms.ToString("F1", CultureInfo.InvariantCulture)).Append("ms(")
-                        .Append(s_ScanCalls[i].ToString(CultureInfo.InvariantCulture)).Append('x')
+                    line.Append(' ').Append(s_ScanNames[index]).Append('=')
+                        .Append(milliseconds.ToString("F1", CultureInfo.InvariantCulture)).Append("ms(")
+                        .Append(s_ScanCalls[index].ToString(CultureInfo.InvariantCulture)).Append('x')
                         .Append(avgObjects.ToString("F0", CultureInfo.InvariantCulture)).Append(", en kotu ")
                         .Append(maxMs.ToString("F1", CultureInfo.InvariantCulture)).Append("ms)");
                 }
@@ -435,8 +435,8 @@ namespace SeamlessInteriors
                         }
                     }
 
-                    Camera cam = Il2Cpp.GameManager.GetMainCamera();
-                    float far = cam != null ? cam.farClipPlane : -1f;
+                    Camera camera = Il2Cpp.GameManager.GetMainCamera();
+                    float far = camera != null ? camera.farClipPlane : -1f;
                     Terrain terrain = Terrain.activeTerrain;
                     float trees = terrain != null ? terrain.treeDistance : -1f;
                     float detail = terrain != null ? terrain.detailObjectDistance : -1f;
@@ -447,18 +447,18 @@ namespace SeamlessInteriors
 
                     LogBuildingContents();
 
-                    openShadow.Sort((a, b) => b.range.CompareTo(a.range));
-                    for (int i = 0; i < openShadow.Count && i < LISTED_SHADOW_LIGHTS; i++)
+                    openShadow.Sort((light, otherLight) => otherLight.range.CompareTo(light.range));
+                    for (int index = 0; index < openShadow.Count && index < LISTED_SHADOW_LIGHTS; index++)
                     {
-                        Light light = openShadow[i];
+                        Light light = openShadow[index];
                         Transform parent = light.transform.parent;
                         ModLogger.Info(FormattableString.Invariant(
                             $"[PERF-LIGHT] '{light.gameObject.name}' (parent: {(parent != null ? parent.name : "-")}) type={light.type} range={light.range:F1} intensity={light.intensity:F2} shadows={light.shadows} mode={light.renderMode}"));
                     }
                 }
-                catch (Exception ex)
+                catch (Exception exception)
                 {
-                    ModLogger.Warning($"[PERF-SCENE] The scene count could not be taken: {ex.Message}");
+                    ModLogger.Warning($"[PERF-SCENE] The scene count could not be taken: {exception.Message}");
                 }
             }
 

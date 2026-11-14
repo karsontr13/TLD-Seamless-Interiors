@@ -175,9 +175,9 @@ namespace SeamlessInteriors
                 try { if (pair.Key != null && pair.Key.activeSelf != pair.Value) pair.Key.SetActive(pair.Value); }
                 catch { }
             }
-            foreach (GameObject go in record.Created)
+            foreach (GameObject gameObject in record.Created)
             {
-                try { if (go != null) UnityEngine.Object.Destroy(go); }
+                try { if (gameObject != null) UnityEngine.Object.Destroy(gameObject); }
                 catch { }
             }
 
@@ -310,9 +310,9 @@ namespace SeamlessInteriors
             Transform container = master.Find(name);
             if (container != null) return container;
 
-            var go = new GameObject(name);
-            go.transform.SetParent(master, false);
-            return go.transform;
+            var gameObject = new GameObject(name);
+            gameObject.transform.SetParent(master, false);
+            return gameObject.transform;
         }
 
         // Each aurora light in the building registers again, as its Awake would in a freshly loaded scene.
@@ -377,7 +377,7 @@ namespace SeamlessInteriors
             if (kind == null || kind == "prefix") AddForeign(info.Prefixes, list);
             if (kind == null || kind == "postfix") AddForeign(info.Postfixes, list);
             if (kind == null || kind == "finalizer") AddForeign(info.Finalizers, list);
-            list.Sort((a, b) => a.priority != b.priority ? b.priority.CompareTo(a.priority) : a.index.CompareTo(b.index));
+            list.Sort((patch, otherPatch) => patch.priority != otherPatch.priority ? otherPatch.priority.CompareTo(patch.priority) : patch.index.CompareTo(otherPatch.index));
             return list;
         }
 
@@ -394,20 +394,20 @@ namespace SeamlessInteriors
         }
 
         // Prefixes, postfixes and finalizers of target, as if the game had just called it; never the game's body.
-        private static int InvokeForeignPatches(ReplayTarget target, object instance, object[] args)
+        private static int InvokeForeignPatches(ReplayTarget target, object instance, object[] arguments)
         {
             if (target == null) return 0;
 
             var states = new Dictionary<Type, object>();
             bool runOriginal = true;
             int ran = 0;
-            ran += RunPatches(ForeignPatches(target, "prefix"), target, instance, args, states, ref runOriginal, true);
-            ran += RunPatches(ForeignPatches(target, "postfix"), target, instance, args, states, ref runOriginal, false);
-            ran += RunPatches(ForeignPatches(target, "finalizer"), target, instance, args, states, ref runOriginal, false);
+            ran += RunPatches(ForeignPatches(target, "prefix"), target, instance, arguments, states, ref runOriginal, true);
+            ran += RunPatches(ForeignPatches(target, "postfix"), target, instance, arguments, states, ref runOriginal, false);
+            ran += RunPatches(ForeignPatches(target, "finalizer"), target, instance, arguments, states, ref runOriginal, false);
             return ran;
         }
 
-        private static int RunPatches(List<HarmonyLib.Patch> patches, ReplayTarget target, object instance, object[] args,
+        private static int RunPatches(List<HarmonyLib.Patch> patches, ReplayTarget target, object instance, object[] arguments,
                                       Dictionary<Type, object> states, ref bool runOriginal, bool prefixes)
         {
             int ran = 0;
@@ -416,7 +416,7 @@ namespace SeamlessInteriors
                 MethodInfo method = patch.PatchMethod;
                 ParameterInfo[] parameters = method.GetParameters();
                 var values = new object[parameters.Length];
-                if (!BindPatchArguments(target, method, parameters, values, instance, args, states, runOriginal)) continue;
+                if (!BindPatchArguments(target, method, parameters, values, instance, arguments, states, runOriginal)) continue;
 
                 try
                 {
@@ -424,9 +424,9 @@ namespace SeamlessInteriors
                     ran++;
                     if (prefixes && result is bool && !(bool)result) runOriginal = false;
                 }
-                catch (Exception ex)
+                catch (Exception exception)
                 {
-                    ReportPatchProblem(method, target, "error while running: " + (ex.InnerException ?? ex).Message);
+                    ReportPatchProblem(method, target, "error while running: " + (exception.InnerException ?? exception).Message);
                 }
                 ReadBackPatchArguments(method, parameters, values, states, ref runOriginal);
             }
@@ -435,38 +435,38 @@ namespace SeamlessInteriors
 
         // Harmony's injected names; a patch asking for anything else is skipped and reported once.
         private static bool BindPatchArguments(ReplayTarget target, MethodInfo method, ParameterInfo[] parameters, object[] values,
-                                               object instance, object[] args, Dictionary<Type, object> states, bool runOriginal)
+                                               object instance, object[] arguments, Dictionary<Type, object> states, bool runOriginal)
         {
             ParameterInfo[] original = target.Method.GetParameters();
-            for (int i = 0; i < parameters.Length; i++)
+            for (int innerIndex = 0; innerIndex < parameters.Length; innerIndex++)
             {
-                string name = parameters[i].Name;
-                Type type = parameters[i].ParameterType.IsByRef ? parameters[i].ParameterType.GetElementType() : parameters[i].ParameterType;
+                string name = parameters[innerIndex].Name;
+                Type type = parameters[innerIndex].ParameterType.IsByRef ? parameters[innerIndex].ParameterType.GetElementType() : parameters[innerIndex].ParameterType;
 
                 if (name == "__instance")
                 {
                     if (instance != null && !type.IsInstanceOfType(instance)) return ReportPatchProblem(method, target, "__instance turu uymuyor");
-                    values[i] = instance;
+                    values[innerIndex] = instance;
                 }
-                else if (name == "__originalMethod") values[i] = target.Method;
-                else if (name == "__runOriginal") values[i] = runOriginal;
-                else if (name == "__args") values[i] = args;
-                else if (name == "__exception") values[i] = null;
+                else if (name == "__originalMethod") values[innerIndex] = target.Method;
+                else if (name == "__runOriginal") values[innerIndex] = runOriginal;
+                else if (name == "__args") values[innerIndex] = arguments;
+                else if (name == "__exception") values[innerIndex] = null;
                 else if (name == "__state")
                 {
                     object state;
-                    values[i] = states.TryGetValue(method.DeclaringType, out state) ? state : DefaultOf(type);
+                    values[innerIndex] = states.TryGetValue(method.DeclaringType, out state) ? state : DefaultOf(type);
                 }
                 else if (name == "__result")
                 {
                     if (target.Method.ReturnType == typeof(void)) return ReportPatchProblem(method, target, "__result istiyor");
-                    values[i] = DefaultOf(type);
+                    values[innerIndex] = DefaultOf(type);
                 }
                 else
                 {
                     int index = OriginalArgumentIndex(name, original);
-                    if (index < 0 || index >= args.Length) return ReportPatchProblem(method, target, $"desteklenmeyen parametre '{name}'");
-                    values[i] = args[index];
+                    if (index < 0 || index >= arguments.Length) return ReportPatchProblem(method, target, $"desteklenmeyen parametre '{name}'");
+                    values[innerIndex] = arguments[index];
                 }
             }
             return true;
@@ -475,11 +475,11 @@ namespace SeamlessInteriors
         private static void ReadBackPatchArguments(MethodInfo method, ParameterInfo[] parameters, object[] values,
                                                    Dictionary<Type, object> states, ref bool runOriginal)
         {
-            for (int i = 0; i < parameters.Length; i++)
+            for (int index = 0; index < parameters.Length; index++)
             {
-                if (!parameters[i].ParameterType.IsByRef) continue;
-                if (parameters[i].Name == "__state") states[method.DeclaringType] = values[i];
-                else if (parameters[i].Name == "__runOriginal" && values[i] is bool) runOriginal = (bool)values[i];
+                if (!parameters[index].ParameterType.IsByRef) continue;
+                if (parameters[index].Name == "__state") states[method.DeclaringType] = values[index];
+                else if (parameters[index].Name == "__runOriginal" && values[index] is bool) runOriginal = (bool)values[index];
             }
         }
 
@@ -488,8 +488,8 @@ namespace SeamlessInteriors
         {
             int index;
             if (name.StartsWith("__", StringComparison.Ordinal) && int.TryParse(name.Substring(2), out index)) return index;
-            for (int i = 0; i < original.Length; i++)
-                if (original[i].Name == name) return i;
+            for (int innerIndex = 0; innerIndex < original.Length; innerIndex++)
+                if (original[innerIndex].Name == name) return innerIndex;
             return -1;
         }
 
@@ -526,31 +526,31 @@ namespace SeamlessInteriors
                 MethodInfo setter = PropertyAccessor(typeof(GameObject), "active", BindingFlags.Instance, true);
                 if (setter != null) s_ActiveRecorderHooks.Add(HookWith(hookCtor, setter, nameof(ActiveSetterRecorder)));
             }
-            catch (Exception ex)
+            catch (Exception exception)
             {
-                ModLogger.Warning($"[BUILDING-LOAD] The visibility recorder could not be installed; objects that mods switch off will not be switched back on when the player leaves: {((ex.InnerException ?? ex).Message)}");
+                ModLogger.Warning($"[BUILDING-LOAD] The visibility recorder could not be installed; objects that mods switch off will not be switched back on when the player leaves: {((exception.InnerException ?? exception).Message)}");
             }
         }
 
-        private static void SetActiveRecorder(Action<GameObject, bool> orig, GameObject self, bool value)
+        private static void SetActiveRecorder(Action<GameObject, bool> originalFunction, GameObject self, bool value)
         {
             if (s_ReplayRecord != null) NoteActiveChange(self, value);
-            orig(self, value);
+            originalFunction(self, value);
         }
 
-        private static void ActiveSetterRecorder(Action<GameObject, bool> orig, GameObject self, bool value)
+        private static void ActiveSetterRecorder(Action<GameObject, bool> originalFunction, GameObject self, bool value)
         {
             if (s_ReplayRecord != null) NoteActiveChange(self, value);
-            orig(self, value);
+            originalFunction(self, value);
         }
 
-        private static void NoteActiveChange(GameObject go, bool value)
+        private static void NoteActiveChange(GameObject gameObject, bool value)
         {
             try
             {
                 ModLoadRecord record = s_ReplayRecord;
-                if (record == null || go == null || go.activeSelf == value) return;
-                if (record.Seen.Add(go.GetInstanceID())) record.ActiveBefore.Add(new KeyValuePair<GameObject, bool>(go, !value));
+                if (record == null || gameObject == null || gameObject.activeSelf == value) return;
+                if (record.Seen.Add(gameObject.GetInstanceID())) record.ActiveBefore.Add(new KeyValuePair<GameObject, bool>(gameObject, !value));
             }
             catch { }
         }

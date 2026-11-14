@@ -410,9 +410,9 @@ namespace SeamlessInteriors
 
             // Keys this scene owns, minus the ones other buildings already took.
             var unclaimed = new List<string>();
-            for (int i = 0; i < keys.Count; i++)
+            for (int index = 0; index < keys.Count; index++)
             {
-                string k = keys[i];
+                string k = keys[index];
                 if (string.IsNullOrEmpty(k) || !k.StartsWith(prefix, System.StringComparison.Ordinal)) continue;
 
                 bool taken = false;
@@ -439,14 +439,14 @@ namespace SeamlessInteriors
 
             // And exactly one building still has to be paired: this one.
             int unresolvedSiblings = 0;
-            foreach (var cfg in SupportedInteriors)
+            foreach (var config in SupportedInteriors)
             {
-                if (cfg.ExteriorSceneName != instance.Config.ExteriorSceneName) continue;
-                if (cfg.InteriorSceneBaseName != baseName) continue;
-                if (cfg.ResolvedInstanceId == instance.Config.ResolvedInstanceId) continue;
+                if (config.ExteriorSceneName != instance.Config.ExteriorSceneName) continue;
+                if (config.InteriorSceneBaseName != baseName) continue;
+                if (config.ResolvedInstanceId == instance.Config.ResolvedInstanceId) continue;
 
                 SeamlessInteriorInstance other;
-                if (!ActiveInteriors.TryGetValue(cfg.ResolvedInstanceId, out other) || other == null)
+                if (!ActiveInteriors.TryGetValue(config.ResolvedInstanceId, out other) || other == null)
                 {
                     unresolvedSiblings++;
                     continue;
@@ -491,10 +491,10 @@ namespace SeamlessInteriors
         private static int CountInstancesSharingScene(SeamlessInteriorInstance instance)
         {
             int count = 0;
-            foreach (var cfg in SupportedInteriors)
+            foreach (var config in SupportedInteriors)
             {
-                if (cfg.ExteriorSceneName != instance.Config.ExteriorSceneName) continue;
-                if (cfg.InteriorSceneBaseName != instance.Config.InteriorSceneBaseName) continue;
+                if (config.ExteriorSceneName != instance.Config.ExteriorSceneName) continue;
+                if (config.InteriorSceneBaseName != instance.Config.InteriorSceneBaseName) continue;
                 count++;
             }
             return count;
@@ -516,29 +516,29 @@ namespace SeamlessInteriors
             if (doors == null) return null;
 
             string best = null;
-            float bestDist = float.MaxValue;
+            float bestDistance = float.MaxValue;
 
-            for (int i = 0; i < doors.Count; i++)
+            for (int index = 0; index < doors.Count; index++)
             {
-                LoadScene d = doors[i];
-                if (d == null || d.gameObject == null) continue;
-                if (d.m_SceneToLoad != wanted) continue;
-                if (string.IsNullOrEmpty(d.m_GUID)) continue;
+                LoadScene loadScene = doors[index];
+                if (loadScene == null || loadScene.gameObject == null) continue;
+                if (loadScene.m_SceneToLoad != wanted) continue;
+                if (string.IsNullOrEmpty(loadScene.m_GUID)) continue;
 
                 // A door that already lives inside a clone is the mod's own copy of the
                 // interior-side door; it never addressed a vanilla scene save.
-                if (IsUnderAnyMasterInterior(d.transform)) continue;
+                if (IsUnderAnyMasterInterior(loadScene.transform)) continue;
 
-                float dist = Vector3.Distance(d.transform.position, instance.Config.FallbackPosition);
-                if (dist < bestDist)
+                float distance = Vector3.Distance(loadScene.transform.position, instance.Config.FallbackPosition);
+                if (distance < bestDistance)
                 {
-                    bestDist = dist;
-                    best = d.m_GUID;
+                    bestDistance = distance;
+                    best = loadScene.m_GUID;
                 }
             }
 
             // A door more than 60m from the building's own position is somebody else's.
-            if (best != null && bestDist > 60f) return null;
+            if (best != null && bestDistance > 60f) return null;
             return best;
         }
 
@@ -555,43 +555,43 @@ namespace SeamlessInteriors
             try
             {
                 string asString;
-                bool ok = byGuid
+                bool succeeded = byGuid
                     ? SaveGameSlots.TryLoadDataFromSlotUsingGuid<string>(saveName, id, out asString)
                     : SaveGameSlots.TryLoadDataFromSlot<string>(saveName, id, out asString);
 
                 // The result is only trusted when it actually looks like scene save data.
                 // Asking for a string back can succeed and still hand over something
                 // useless, depending on how the slot stored the entry.
-                if (ok && LooksLikeSceneSave(asString))
+                if (succeeded && LooksLikeSceneSave(asString))
                 {
                     raw = asString;
                     return true;
                 }
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
                 if (s_DebugBounds)
-                    ModLogger.Info($"[LEGACY] Slot read (string) failed: id={id} byGuid={byGuid} - {ex.Message}");
+                    ModLogger.Info($"[LEGACY] Slot read (string) failed: id={id} byGuid={byGuid} - {exception.Message}");
             }
 
             // Fallback: the entry is stored as the object, not as text.
             try
             {
                 SceneSaveGameFormat asObject;
-                bool ok = byGuid
+                bool succeeded = byGuid
                     ? SaveGameSlots.TryLoadDataFromSlotUsingGuid<SceneSaveGameFormat>(saveName, id, out asObject)
                     : SaveGameSlots.TryLoadDataFromSlot<SceneSaveGameFormat>(saveName, id, out asObject);
 
-                if (ok && asObject != null)
+                if (succeeded && asObject != null)
                 {
                     raw = Utils.SerializeObject(asObject);
                     return !string.IsNullOrEmpty(raw);
                 }
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
                 if (s_DebugBounds)
-                    ModLogger.Info($"[LEGACY] Slot read (object) failed: id={id} byGuid={byGuid} - {ex.Message}");
+                    ModLogger.Info($"[LEGACY] Slot read (object) failed: id={id} byGuid={byGuid} - {exception.Message}");
             }
 
             return false;
@@ -604,9 +604,9 @@ namespace SeamlessInteriors
         {
             if (string.IsNullOrEmpty(text)) return false;
 
-            int i = 0;
-            while (i < text.Length && char.IsWhiteSpace(text[i])) i++;
-            if (i >= text.Length || text[i] != '{') return false;
+            int index = 0;
+            while (index < text.Length && char.IsWhiteSpace(text[index])) index++;
+            if (index >= text.Length || text[index] != '{') return false;
 
             return text.IndexOf("\"m_", System.StringComparison.Ordinal) >= 0;
         }
@@ -647,7 +647,7 @@ namespace SeamlessInteriors
             string raw = null;
             bool read = false;
             try { read = TryReadLegacyBlob(instance, out raw); }
-            catch (System.Exception ex) { ModLogger.Warning($"[LEGACY] {id}: the save could not be read - {ex.Message}"); }
+            catch (System.Exception exception) { ModLogger.Warning($"[LEGACY] {id}: the save could not be read - {exception.Message}"); }
 
             if (!read || string.IsNullOrEmpty(raw))
             {
@@ -660,11 +660,11 @@ namespace SeamlessInteriors
 
             yield return null;
 
-            SceneSaveGameFormat fmt = null;
-            try { fmt = Utils.DeserializeObject<SceneSaveGameFormat>(raw); }
-            catch (System.Exception ex) { ModLogger.Warning($"[LEGACY] {id}: SceneSaveGameFormat could not be parsed - {ex.Message}"); }
+            SceneSaveGameFormat saveFormat = null;
+            try { saveFormat = Utils.DeserializeObject<SceneSaveGameFormat>(raw); }
+            catch (System.Exception exception) { ModLogger.Warning($"[LEGACY] {id}: SceneSaveGameFormat could not be parsed - {exception.Message}"); }
 
-            if (fmt == null)
+            if (saveFormat == null)
             {
                 FailLegacyImport(instance, "parse-failed", "SceneSaveGameFormat cozulemedi");
                 yield break;
@@ -694,7 +694,7 @@ namespace SeamlessInteriors
             // Moving the furniture first puts the clone into the layout the save is
             // describing, and the container pass then lines up. It also creates the
             // containers the player crafted, which do not exist in the template at all.
-            IEnumerator placeRoutine = ApplyLegacyPlaceablesRoutine(instance, fmt, r => placeableCount = r);
+            IEnumerator placeRoutine = ApplyLegacyPlaceablesRoutine(instance, saveFormat, r => placeableCount = r);
             while (placeRoutine.MoveNext()) yield return placeRoutine.Current;
 
             if (instance.MasterInterior == null)
@@ -706,35 +706,35 @@ namespace SeamlessInteriors
             // Create the player's own furniture right now, for the same reason: a crafted
             // container has to EXIST before the container pass can find it.
             try { RestoreSpawnedPlaceables(instance); }
-            catch (System.Exception ex) { ModLogger.Warning($"[LEGACY] {id}: placed-object creation error - {ex.Message}"); }
+            catch (System.Exception exception) { ModLogger.Warning($"[LEGACY] {id}: placed-object creation error - {exception.Message}"); }
 
             // Curing box contents and framed photos sit in their own lists of the old save.
-            try { TranscodeDecorationStates(instance, fmt); }
-            catch (System.Exception ex) { ModLogger.Warning($"[LEGACY] {id}: curing box/photo transfer error - {ex.Message}"); }
+            try { TranscodeDecorationStates(instance, saveFormat); }
+            catch (System.Exception exception) { ModLogger.Warning($"[LEGACY] {id}: curing box/photo transfer error - {exception.Message}"); }
             yield return null;
 
             // ─── 2. Container contents ───
-            try { containerCount = TranscodeContainers(instance, fmt); }
-            catch (System.Exception ex) { ModLogger.Warning($"[LEGACY] {id}: container import error - {ex.Message}"); }
+            try { containerCount = TranscodeContainers(instance, saveFormat); }
+            catch (System.Exception exception) { ModLogger.Warning($"[LEGACY] {id}: container import error - {exception.Message}"); }
             yield return null;
 
             // ─── 3. Loose gear ───
-            try { gearCount = TranscodeGear(instance, fmt); }
-            catch (System.Exception ex) { ModLogger.Warning($"[LEGACY] {id}: gear import error - {ex.Message}"); }
+            try { gearCount = TranscodeGear(instance, saveFormat); }
+            catch (System.Exception exception) { ModLogger.Warning($"[LEGACY] {id}: gear import error - {exception.Message}"); }
             yield return null;
 
             // ─── 4. Broken / harvested / opened objects ───
-            try { stateCount = TranscodeInteractiveStates(instance, fmt); }
-            catch (System.Exception ex) { ModLogger.Warning($"[LEGACY] {id}: interaction state import error - {ex.Message}"); }
+            try { stateCount = TranscodeInteractiveStates(instance, saveFormat); }
+            catch (System.Exception exception) { ModLogger.Warning($"[LEGACY] {id}: interaction state import error - {exception.Message}"); }
             yield return null;
 
             // ─── 5. Safehouse "clear junk" flag ───
-            try { TranscodeJunk(instance, fmt); }
-            catch (System.Exception ex) { ModLogger.Warning($"[LEGACY] {id}: junk state import error - {ex.Message}"); }
+            try { TranscodeJunk(instance, saveFormat); }
+            catch (System.Exception exception) { ModLogger.Warning($"[LEGACY] {id}: junk state import error - {exception.Message}"); }
 
             // ─── 6. Fires still burning in the old save ───
-            try { TranscodeFires(instance, fmt); }
-            catch (System.Exception ex) { ModLogger.Warning($"[LEGACY] {id}: fire import error - {ex.Message}"); }
+            try { TranscodeFires(instance, saveFormat); }
+            catch (System.Exception exception) { ModLogger.Warning($"[LEGACY] {id}: fire import error - {exception.Message}"); }
 
             WriteLegacyMarker(instance, "imported", instance.LegacySourceId,
                               gearCount, containerCount, stateCount, placeableCount);
@@ -804,10 +804,10 @@ namespace SeamlessInteriors
 
             RandomSpawnObjectSaveList list = null;
             try { list = Utils.DeserializeObject<RandomSpawnObjectSaveList>(blob); }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
                 if (s_DebugBounds)
-                    ModLogger.Info($"[LEGACY-RSO] {instance.Config.ResolvedInstanceId}: the list could not be parsed - {ex.Message}");
+                    ModLogger.Info($"[LEGACY-RSO] {instance.Config.ResolvedInstanceId}: the list could not be parsed - {exception.Message}");
                 return 0;
             }
 
@@ -817,55 +817,55 @@ namespace SeamlessInteriors
             var chosenNames = new List<string>(list.m_SaveDataList.Count);
             var chosenPositions = new List<Vector3>(list.m_SaveDataList.Count);
 
-            for (int i = 0; i < list.m_SaveDataList.Count; i++)
+            for (int index = 0; index < list.m_SaveDataList.Count; index++)
             {
-                var sd = list.m_SaveDataList[i];
-                if (sd == null || string.IsNullOrEmpty(sd.m_ObjectName)) continue;
-                chosenNames.Add(CleanGearName(sd.m_ObjectName));
-                chosenPositions.Add(sd.m_Position);
+                var saveData = list.m_SaveDataList[index];
+                if (saveData == null || string.IsNullOrEmpty(saveData.m_ObjectName)) continue;
+                chosenNames.Add(CleanGearName(saveData.m_ObjectName));
+                chosenPositions.Add(saveData.m_Position);
             }
 
             if (chosenNames.Count == 0) return 0;
 
-            Transform interiorT = instance.MasterInterior.transform;
+            Transform interiorTransform = instance.MasterInterior.transform;
             float sqrTolerance = RSO_MATCH_RADIUS * RSO_MATCH_RADIUS;
 
             int spawners = 0, candidates = 0, kept = 0, disabled = 0;
 
-            foreach (var rso in instance.MasterInterior.GetComponentsInChildren<RandomSpawnObject>(true))
+            foreach (var randomSpawnObject in instance.MasterInterior.GetComponentsInChildren<RandomSpawnObject>(true))
             {
-                if (rso == null) continue;
+                if (randomSpawnObject == null) continue;
 
-                var objects = rso.m_ObjectList;
+                var objects = randomSpawnObject.m_ObjectList;
                 if (objects == null || objects.Length == 0) continue;
                 spawners++;
 
-                for (int i = 0; i < objects.Length; i++)
+                for (int innerIndex = 0; innerIndex < objects.Length; innerIndex++)
                 {
-                    GameObject go = objects[i];
-                    if (go == null) continue;
+                    GameObject gameObject = objects[innerIndex];
+                    if (gameObject == null) continue;
                     candidates++;
 
-                    Vector3 localPos = interiorT.InverseTransformPoint(go.transform.position);
-                    string name = CleanGearName(go.name);
+                    Vector3 localPosition = interiorTransform.InverseTransformPoint(gameObject.transform.position);
+                    string name = CleanGearName(gameObject.name);
 
                     bool wasChosen = false;
                     for (int c = 0; c < chosenNames.Count; c++)
                     {
                         if (!string.Equals(chosenNames[c], name, System.StringComparison.Ordinal)) continue;
-                        if ((chosenPositions[c] - localPos).sqrMagnitude > sqrTolerance) continue;
+                        if ((chosenPositions[c] - localPosition).sqrMagnitude > sqrTolerance) continue;
                         wasChosen = true;
                         break;
                     }
 
                     if (wasChosen)
                     {
-                        if (!go.activeSelf) go.SetActive(true);
+                        if (!gameObject.activeSelf) gameObject.SetActive(true);
                         kept++;
                     }
                     else
                     {
-                        if (go.activeSelf) go.SetActive(false);
+                        if (gameObject.activeSelf) gameObject.SetActive(false);
                         disabled++;
                     }
                 }
@@ -887,13 +887,13 @@ namespace SeamlessInteriors
         private static string ExtractNestedJsonField(string blob, string fieldName)
         {
             string marker = "\"" + fieldName + "\"";
-            int i = blob.IndexOf(marker, System.StringComparison.Ordinal);
-            if (i < 0) return null;
+            int index = blob.IndexOf(marker, System.StringComparison.Ordinal);
+            if (index < 0) return null;
 
-            i = blob.IndexOf(':', i + marker.Length);
-            if (i < 0) return null;
+            index = blob.IndexOf(':', index + marker.Length);
+            if (index < 0) return null;
 
-            int q1 = blob.IndexOf('"', i);
+            int q1 = blob.IndexOf('"', index);
             if (q1 < 0) return null;
 
             int q2 = FindClosingQuote(blob, q1 + 1);
@@ -911,16 +911,16 @@ namespace SeamlessInteriors
         // The mod's format keeps the serialized payload verbatim in "s", so the item's
         // full internal state (condition, decay, food/liquid, cooking pot contents)
         // survives untouched - exactly as it would have in the original scene.
-        private static int TranscodeGear(SeamlessInteriorInstance instance, SceneSaveGameFormat fmt)
+        private static int TranscodeGear(SeamlessInteriorInstance instance, SceneSaveGameFormat saveFormat)
         {
-            string blob = fmt.m_GearManagerSerialized;
+            string blob = saveFormat.m_GearManagerSerialized;
             if (string.IsNullOrEmpty(blob)) return 0;
 
             GearSaveList list = null;
             try { list = Utils.DeserializeObject<GearSaveList>(blob); }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[LEGACY-GEAR] GearSaveList could not be parsed: {ex.Message}");
+                ModLogger.Warning($"[LEGACY-GEAR] GearSaveList could not be parsed: {exception.Message}");
                 return 0;
             }
 
@@ -928,9 +928,9 @@ namespace SeamlessInteriors
 
             var entries = new List<string>();
 
-            for (int i = 0; i < list.m_SerializedItems.Count; i++)
+            for (int index = 0; index < list.m_SerializedItems.Count; index++)
             {
-                GearSaveData gsd = list.m_SerializedItems[i];
+                GearSaveData gsd = list.m_SerializedItems[index];
                 if (gsd == null) continue;
 
                 string prefabName = gsd.m_PrefabName;
@@ -942,11 +942,11 @@ namespace SeamlessInteriors
                 catch { }
                 if (proxy == null) continue;
 
-                Vector3 pos = proxy.m_Position;
-                Quaternion rot = proxy.m_Rotation;
+                Vector3 position = proxy.m_Position;
+                Quaternion rotation = proxy.m_Rotation;
 
                 // A degenerate quaternion would make the item vanish; identity is safer.
-                if (rot.x == 0f && rot.y == 0f && rot.z == 0f && rot.w == 0f) rot = Quaternion.identity;
+                if (rotation.x == 0f && rotation.y == 0f && rotation.z == 0f && rotation.w == 0f) rotation = Quaternion.identity;
 
                 // The guid keeps the item's identity stable across later save/loads,
                 // exactly as the mod's own save path expects.
@@ -970,8 +970,8 @@ namespace SeamlessInteriors
                 // game's own deserialize produced, which is by definition correct.
                 entries.Add(
                     $"{{\"name\":\"{EscapeJson(prefabName)}\",\"guid\":\"{EscapeJson(guid ?? "")}\"," +
-                    $"\"px\":{pos.x:R},\"py\":{pos.y:R},\"pz\":{pos.z:R}," +
-                    $"\"rx\":{rot.x:R},\"ry\":{rot.y:R},\"rz\":{rot.z:R},\"rw\":{rot.w:R}," +
+                    $"\"px\":{position.x:R},\"py\":{position.y:R},\"pz\":{position.z:R}," +
+                    $"\"rx\":{rotation.x:R},\"ry\":{rotation.y:R},\"rz\":{rotation.z:R},\"rw\":{rotation.w:R}," +
                     $"\"sx\":0,\"sy\":0,\"sz\":0,\"a\":true," +
                     $"\"s\":\"{EscapeJson(serialized)}\"}}");
             }
@@ -995,22 +995,22 @@ namespace SeamlessInteriors
         // So the vanilla entries are matched against the clone's own containers - by
         // guid where possible, by local position otherwise - and rewritten under the
         // mod's key.
-        private static int TranscodeContainers(SeamlessInteriorInstance instance, SceneSaveGameFormat fmt)
+        private static int TranscodeContainers(SeamlessInteriorInstance instance, SceneSaveGameFormat saveFormat)
         {
-            string blob = fmt.m_ContainerManagerSerialized;
+            string blob = saveFormat.m_ContainerManagerSerialized;
             if (string.IsNullOrEmpty(blob)) return 0;
 
             ContainerSaveList list = null;
             try { list = Utils.DeserializeObject<ContainerSaveList>(blob); }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[LEGACY-CONTAINER] ContainerSaveList could not be parsed: {ex.Message}");
+                ModLogger.Warning($"[LEGACY-CONTAINER] ContainerSaveList could not be parsed: {exception.Message}");
                 return 0;
             }
 
             if (list == null || list.m_SerializedContainers == null) return 0;
 
-            Transform interiorT = instance.MasterInterior.transform;
+            Transform interiorTransform = instance.MasterInterior.transform;
 
             // Build the clone's container table in exactly the order SaveContainerData
             // and RestoreContainerData use, so the keys line up.
@@ -1021,35 +1021,35 @@ namespace SeamlessInteriors
             var guids = new string[containers.Length];
             var claimed = new bool[containers.Length];
 
-            for (int i = 0; i < containers.Length; i++)
+            for (int index = 0; index < containers.Length; index++)
             {
-                var c = containers[i];
-                if (c == null) { keys[i] = null; continue; }
+                var container = containers[index];
+                if (container == null) { keys[index] = null; continue; }
 
-                string cname = c.gameObject.name;
-                int idx;
-                if (!nameCounter.TryGetValue(cname, out idx)) idx = 0;
-                nameCounter[cname] = idx + 1;
+                string cname = container.gameObject.name;
+                int otherIndex;
+                if (!nameCounter.TryGetValue(cname, out otherIndex)) otherIndex = 0;
+                nameCounter[cname] = otherIndex + 1;
 
-                keys[i] = $"{cname}###{idx}";
-                localPositions[i] = interiorT.InverseTransformPoint(c.transform.position);
+                keys[index] = $"{cname}###{otherIndex}";
+                localPositions[index] = interiorTransform.InverseTransformPoint(container.transform.position);
 
-                var guidComp = c.GetComponent<ObjectGuid>();
+                var guidComp = container.GetComponent<ObjectGuid>();
                 string g = (guidComp != null) ? ModGuid(guidComp) : null;
                 // CloneContainerGuidFixPatch appends "_CLONE" so the clone's containers
                 // do not mirror the originals; strip it back off for matching.
                 if (!string.IsNullOrEmpty(g) && g.EndsWith("_CLONE"))
                     g = g.Substring(0, g.Length - "_CLONE".Length);
-                guids[i] = g;
+                guids[index] = g;
             }
 
             // Clean object names, for the prefab-name fallback below.
             var names = new string[containers.Length];
-            for (int i = 0; i < containers.Length; i++)
-                names[i] = (containers[i] != null) ? CleanGearName(containers[i].gameObject.name) : null;
+            for (int index = 0; index < containers.Length; index++)
+                names[index] = (containers[index] != null) ? CleanGearName(containers[index].gameObject.name) : null;
 
             var entries = new List<string>();
-            int byGuid = 0, byPos = 0, byName = 0, missed = 0;
+            int byGuid = 0, byPosition = 0, byName = 0, missed = 0;
 
             for (int e = 0; e < list.m_SerializedContainers.Count; e++)
             {
@@ -1062,10 +1062,10 @@ namespace SeamlessInteriors
                 // 1) Guid: exact and position independent.
                 if (!string.IsNullOrEmpty(csd.m_Guid))
                 {
-                    for (int i = 0; i < containers.Length; i++)
+                    for (int innerIndex = 0; innerIndex < containers.Length; innerIndex++)
                     {
-                        if (claimed[i] || keys[i] == null) continue;
-                        if (guids[i] == csd.m_Guid) { target = i; break; }
+                        if (claimed[innerIndex] || keys[innerIndex] == null) continue;
+                        if (guids[innerIndex] == csd.m_Guid) { target = innerIndex; break; }
                     }
                     if (target >= 0) byGuid++;
                 }
@@ -1076,13 +1076,13 @@ namespace SeamlessInteriors
                 if (target < 0)
                 {
                     float bestSqr = CONTAINER_MATCH_RADIUS * CONTAINER_MATCH_RADIUS;
-                    for (int i = 0; i < containers.Length; i++)
+                    for (int innerIndex = 0; innerIndex < containers.Length; innerIndex++)
                     {
-                        if (claimed[i] || keys[i] == null) continue;
-                        float sqr = (localPositions[i] - csd.m_Position).sqrMagnitude;
-                        if (sqr < bestSqr) { bestSqr = sqr; target = i; }
+                        if (claimed[innerIndex] || keys[innerIndex] == null) continue;
+                        float sqr = (localPositions[innerIndex] - csd.m_Position).sqrMagnitude;
+                        if (sqr < bestSqr) { bestSqr = sqr; target = innerIndex; }
                     }
-                    if (target >= 0) byPos++;
+                    if (target >= 0) byPosition++;
                 }
 
                 // 3) Same prefab, nearest one. Last resort for a container whose exact
@@ -1092,13 +1092,13 @@ namespace SeamlessInteriors
                 {
                     string wanted = CleanGearName(csd.m_PrefabName);
                     float bestSqr = CONTAINER_NAME_MATCH_RADIUS * CONTAINER_NAME_MATCH_RADIUS;
-                    for (int i = 0; i < containers.Length; i++)
+                    for (int innerIndex = 0; innerIndex < containers.Length; innerIndex++)
                     {
-                        if (claimed[i] || keys[i] == null) continue;
-                        if (!string.Equals(names[i], wanted, System.StringComparison.Ordinal)) continue;
+                        if (claimed[innerIndex] || keys[innerIndex] == null) continue;
+                        if (!string.Equals(names[innerIndex], wanted, System.StringComparison.Ordinal)) continue;
 
-                        float sqr = (localPositions[i] - csd.m_Position).sqrMagnitude;
-                        if (sqr < bestSqr) { bestSqr = sqr; target = i; }
+                        float sqr = (localPositions[innerIndex] - csd.m_Position).sqrMagnitude;
+                        if (sqr < bestSqr) { bestSqr = sqr; target = innerIndex; }
                     }
                     if (target >= 0) byName++;
                 }
@@ -1113,11 +1113,11 @@ namespace SeamlessInteriors
                     {
                         int nearest = -1;
                         float nearestSqr = float.MaxValue;
-                        for (int i = 0; i < containers.Length; i++)
+                        for (int innerIndex = 0; innerIndex < containers.Length; innerIndex++)
                         {
-                            if (keys[i] == null) continue;
-                            float sqr = (localPositions[i] - csd.m_Position).sqrMagnitude;
-                            if (sqr < nearestSqr) { nearestSqr = sqr; nearest = i; }
+                            if (keys[innerIndex] == null) continue;
+                            float sqr = (localPositions[innerIndex] - csd.m_Position).sqrMagnitude;
+                            if (sqr < nearestSqr) { nearestSqr = sqr; nearest = innerIndex; }
                         }
 
                         string near = (nearest >= 0)
@@ -1135,14 +1135,14 @@ namespace SeamlessInteriors
 
                 // Same shape SaveContainerData writes: the position is the identity the
                 // restore matches on, the key is only kept for older files.
-                Vector3 lp = localPositions[target];
+                Vector3 localPosition = localPositions[target];
                 entries.Add($"{{\"key\":\"{EscapeJson(keys[target])}\",\"n\":\"{EscapeJson(names[target] ?? "")}\"," +
-                            $"\"px\":{lp.x:R},\"py\":{lp.y:R},\"pz\":{lp.z:R}," +
+                            $"\"px\":{localPosition.x:R},\"py\":{localPosition.y:R},\"pz\":{localPosition.z:R}," +
                             $"\"data\":\"{EscapeJson(csd.m_SearializedContainer)}\"}}");
             }
 
-            int matched = byGuid + byPos + byName;
-            ModLogger.Info($"[LEGACY-CONTAINER] {instance.Config.ResolvedInstanceId}: {matched}/{list.m_SerializedContainers.Count} containers matched (guid={byGuid}, position={byPos}, name={byName}), {missed} did not match. The clone has {containers.Length} containers.");
+            int matched = byGuid + byPosition + byName;
+            ModLogger.Info($"[LEGACY-CONTAINER] {instance.Config.ResolvedInstanceId}: {matched}/{list.m_SerializedContainers.Count} containers matched (guid={byGuid}, position={byPosition}, name={byName}), {missed} did not match. The clone has {containers.Length} containers.");
 
             // When most of them missed, the numbers alone cannot say why. Showing what
             // the clone actually holds next to what the save expected is what turns
@@ -1150,10 +1150,10 @@ namespace SeamlessInteriors
             if (missed > matched && containers.Length > 0)
             {
                 int shown = 0;
-                for (int i = 0; i < containers.Length && shown < CONTAINER_MISS_SAMPLES; i++)
+                for (int index = 0; index < containers.Length && shown < CONTAINER_MISS_SAMPLES; index++)
                 {
-                    if (keys[i] == null) continue;
-                    ModLogger.Info($"[LEGACY-CONTAINER] IN CLONE: '{names[i]}' local={localPositions[i]} guid='{guids[i] ?? "-"}'");
+                    if (keys[index] == null) continue;
+                    ModLogger.Info($"[LEGACY-CONTAINER] IN CLONE: '{names[index]}' local={localPositions[index]} guid='{guids[index] ?? "-"}'");
                     shown++;
                 }
             }
@@ -1187,16 +1187,16 @@ namespace SeamlessInteriors
         // guid inside the serialized payload. The vanilla proxies carry the same guid
         // (the clone inherits the scene template's ObjectGuid values), so the key can be
         // written directly without touching the clone at all.
-        private static int TranscodeInteractiveStates(SeamlessInteriorInstance instance, SceneSaveGameFormat fmt)
+        private static int TranscodeInteractiveStates(SeamlessInteriorInstance instance, SceneSaveGameFormat saveFormat)
         {
             var entries = new List<string>();
             var usedKeys = new HashSet<string>();
 
             int n = 0;
-            n += CollectLegacyStates(fmt.m_BreakDownObjectsSerialized, TAG_BREAKDOWN, instance, entries, usedKeys);
-            n += CollectLegacyStates(fmt.m_HarvestablesSerialized, TAG_HARVESTABLE, instance, entries, usedKeys);
-            n += CollectLegacyStates(fmt.m_OpenClosersSerialized, TAG_OPENCLOSE, instance, entries, usedKeys);
-            n += CollectLegacyBrokenDecorations(fmt, entries, usedKeys);
+            n += CollectLegacyStates(saveFormat.m_BreakDownObjectsSerialized, TAG_BREAKDOWN, instance, entries, usedKeys);
+            n += CollectLegacyStates(saveFormat.m_HarvestablesSerialized, TAG_HARVESTABLE, instance, entries, usedKeys);
+            n += CollectLegacyStates(saveFormat.m_OpenClosersSerialized, TAG_OPENCLOSE, instance, entries, usedKeys);
+            n += CollectLegacyBrokenDecorations(saveFormat, entries, usedKeys);
 
             string path = GetInteractiveStateEntryName(instance);
             if (path == null) return 0;
@@ -1206,20 +1206,20 @@ namespace SeamlessInteriors
         }
 
         // Repaired cabinet doors: the old scene's list, by guid, in the shape SaveInteractiveState writes.
-        private static int CollectLegacyBrokenDecorations(SceneSaveGameFormat fmt, List<string> entries, HashSet<string> usedKeys)
+        private static int CollectLegacyBrokenDecorations(SceneSaveGameFormat saveFormat, List<string> entries, HashSet<string> usedKeys)
         {
-            var list = fmt.m_BrokenDecorationSaveData?.m_DataList;
+            var list = saveFormat.m_BrokenDecorationSaveData?.m_DataList;
             if (list == null) return 0;
 
             int count = 0;
-            foreach (var d in list)
+            foreach (var brokenDecorationItemData in list)
             {
-                if (string.IsNullOrEmpty(d.m_ItemId)) continue;
+                if (string.IsNullOrEmpty(brokenDecorationItemData.m_ItemId)) continue;
 
-                string key = $"{TAG_BROKENDECO}|g:{d.m_ItemId}";
+                string key = $"{TAG_BROKENDECO}|g:{brokenDecorationItemData.m_ItemId}";
                 if (!usedKeys.Add(key)) continue;
 
-                string data = $"{{\"m_Guid\":\"{d.m_ItemId}\",\"m_State\":\"{d.m_State}\"}}";
+                string data = $"{{\"m_Guid\":\"{brokenDecorationItemData.m_ItemId}\",\"m_State\":\"{brokenDecorationItemData.m_State}\"}}";
                 entries.Add($"{{\"k\":\"{EscapeJson(key)}\",\"d\":\"{EscapeJson(data)}\"}}");
                 count++;
             }
@@ -1264,24 +1264,24 @@ namespace SeamlessInteriors
         // ─── 6. Fires ──────────────────────────────────────────────────────────
         // The old scene's FireManager records, put on the clone's fires by guid. The fires
         // are registered first, or the region's next save would not write them.
-        private static void TranscodeFires(SeamlessInteriorInstance instance, SceneSaveGameFormat fmt)
+        private static void TranscodeFires(SeamlessInteriorInstance instance, SceneSaveGameFormat saveFormat)
         {
-            if (string.IsNullOrEmpty(fmt.m_FireManagerSerialized) || instance.MasterInterior == null) return;
+            if (string.IsNullOrEmpty(saveFormat.m_FireManagerSerialized) || instance.MasterInterior == null) return;
 
             var registered = RealFires();
-            foreach (var f in instance.MasterInterior.GetComponentsInChildren<Il2Cpp.Fire>(true))
-                if (f != null && (registered == null || !registered.Contains(f))) Il2Cpp.FireManager.AddFire(f);
+            foreach (var fire in instance.MasterInterior.GetComponentsInChildren<Il2Cpp.Fire>(true))
+                if (fire != null && (registered == null || !registered.Contains(fire))) Il2Cpp.FireManager.AddFire(fire);
 
-            int lit = RestoreCloneFireStates(fmt.m_FireManagerSerialized, instance);
+            int lit = RestoreCloneFireStates(saveFormat.m_FireManagerSerialized, instance);
             if (lit > 0)
                 ModLogger.Info($"[LEGACY] {instance.Config.ResolvedInstanceId}: {lit} fires still burning in the old save were carried over.");
         }
 
         // ─── 4. Junk ───────────────────────────────────────────────────────────
-        private static void TranscodeJunk(SeamlessInteriorInstance instance, SceneSaveGameFormat fmt)
+        private static void TranscodeJunk(SeamlessInteriorInstance instance, SceneSaveGameFormat saveFormat)
         {
             bool cleared = false;
-            try { cleared = fmt.m_JunkManagedSerialized.m_ClearedJunk; }
+            try { cleared = saveFormat.m_JunkManagedSerialized.m_ClearedJunk; }
             catch { }
 
             string path = GetJunkStateEntryName(instance);
@@ -1311,26 +1311,26 @@ namespace SeamlessInteriors
         // The vanilla positions are already in interior-scene space, which IS the mod's
         // clone-local space, so the spawn file can be written without any conversion.
         private static IEnumerator ApplyLegacyPlaceablesRoutine(SeamlessInteriorInstance instance,
-                                                                SceneSaveGameFormat fmt,
+                                                                SceneSaveGameFormat saveFormat,
                                                                 System.Action<int> onDone)
         {
             int applied = 0;
 
-            var list = fmt.m_PlacementListSerialized;
+            var list = saveFormat.m_PlacementListSerialized;
             if (list == null || list.Count == 0 || instance.MasterInterior == null)
             {
                 if (onDone != null) onDone(applied);
                 yield break;
             }
 
-            Transform interiorT = instance.MasterInterior.transform;
+            Transform interiorTransform = instance.MasterInterior.transform;
 
             // Guid -> the clone's own copy of a template placeable.
             var existing = new Dictionary<string, Il2CppTLD.Placement.Placeable>();
-            foreach (var p in InteriorScan.Placeables(instance.MasterInterior))
+            foreach (var placeable in InteriorScan.Placeables(instance.MasterInterior))
             {
-                if (p == null || p.gameObject == null || string.IsNullOrEmpty(p.m_Guid)) continue;
-                if (!existing.ContainsKey(p.m_Guid)) existing[p.m_Guid] = p;
+                if (placeable == null || placeable.gameObject == null || string.IsNullOrEmpty(placeable.m_Guid)) continue;
+                if (!existing.ContainsKey(placeable.m_Guid)) existing[placeable.m_Guid] = placeable;
             }
 
             var spawnEntries = new List<string>();
@@ -1341,10 +1341,10 @@ namespace SeamlessInteriors
             int withPayload = 0, guidHits = 0;
 
 
-            for (int i = 0; i < list.Count; i++)
+            for (int index = 0; index < list.Count; index++)
             {
                 Il2CppTLD.Placement.PlaceableInfoSaveData info = null;
-                try { info = list[i]; }
+                try { info = list[index]; }
                 catch { }
 
                 // NOTE: only the guid is required here.
@@ -1415,8 +1415,8 @@ namespace SeamlessInteriors
                     if (inClone)
                     {
                         // (a) Template furniture the player moved.
-                        target.transform.position = interiorT.TransformPoint(data.m_Position);
-                        target.transform.rotation = interiorT.rotation * data.m_Rotation;
+                        target.transform.position = interiorTransform.TransformPoint(data.m_Position);
+                        target.transform.rotation = interiorTransform.rotation * data.m_Rotation;
                         if (data.m_Scale != Vector3.zero) target.transform.localScale = data.m_Scale;
                         target.gameObject.SetActive(data.m_ActiveSelf);
 
@@ -1445,10 +1445,10 @@ namespace SeamlessInteriors
                         }
                     }
                 }
-                catch (System.Exception ex)
+                catch (System.Exception exception)
                 {
                     if (s_DebugBounds)
-                        ModLogger.Info($"[LEGACY-PLACEABLE] '{info.m_Guid}' could not be applied: {ex.Message}");
+                        ModLogger.Info($"[LEGACY-PLACEABLE] '{info.m_Guid}' could not be applied: {exception.Message}");
                 }
 
                 if (FrameBudget.Exceeded())
@@ -1526,21 +1526,21 @@ namespace SeamlessInteriors
             var result = new List<string>();
             if (string.IsNullOrEmpty(json)) return result;
 
-            int i = json.IndexOf('[');
-            if (i < 0) return result;
-            i++;
+            int index = json.IndexOf('[');
+            if (index < 0) return result;
+            index++;
 
             int depth = 0;
             bool inString = false;
             int elemStart = -1;
 
-            for (; i < json.Length; i++)
+            for (; index < json.Length; index++)
             {
-                char c = json[i];
+                char c = json[index];
 
                 if (inString)
                 {
-                    if (c == '\\') { i++; continue; }
+                    if (c == '\\') { index++; continue; }
                     if (c == '"') inString = false;
                     continue;
                 }
@@ -1548,13 +1548,13 @@ namespace SeamlessInteriors
                 if (c == '"')
                 {
                     inString = true;
-                    if (depth == 0 && elemStart < 0) elemStart = i;
+                    if (depth == 0 && elemStart < 0) elemStart = index;
                     continue;
                 }
 
                 if (c == '{' || c == '[')
                 {
-                    if (depth == 0 && elemStart < 0) elemStart = i;
+                    if (depth == 0 && elemStart < 0) elemStart = index;
                     depth++;
                     continue;
                 }
@@ -1564,14 +1564,14 @@ namespace SeamlessInteriors
                     if (depth == 0)
                     {
                         // The closing bracket of the outer array.
-                        if (elemStart >= 0) AddTrimmed(result, json, elemStart, i - elemStart);
+                        if (elemStart >= 0) AddTrimmed(result, json, elemStart, index - elemStart);
                         return result;
                     }
 
                     depth--;
                     if (depth == 0 && elemStart >= 0)
                     {
-                        AddTrimmed(result, json, elemStart, i - elemStart + 1);
+                        AddTrimmed(result, json, elemStart, index - elemStart + 1);
                         elemStart = -1;
                     }
                     continue;
@@ -1581,23 +1581,23 @@ namespace SeamlessInteriors
                 {
                     if (depth == 0 && elemStart >= 0)
                     {
-                        AddTrimmed(result, json, elemStart, i - elemStart);
+                        AddTrimmed(result, json, elemStart, index - elemStart);
                         elemStart = -1;
                     }
                     continue;
                 }
 
-                if (depth == 0 && elemStart < 0 && !char.IsWhiteSpace(c)) elemStart = i;
+                if (depth == 0 && elemStart < 0 && !char.IsWhiteSpace(c)) elemStart = index;
             }
 
             if (elemStart >= 0) AddTrimmed(result, json, elemStart, json.Length - elemStart);
             return result;
         }
 
-        private static void AddTrimmed(List<string> target, string src, int start, int length)
+        private static void AddTrimmed(List<string> target, string source, int start, int length)
         {
             if (length <= 0) return;
-            string s = src.Substring(start, length).Trim();
+            string s = source.Substring(start, length).Trim();
             if (s.Length > 0) target.Add(s);
         }
 
@@ -1636,13 +1636,13 @@ namespace SeamlessInteriors
                 else
                 {
                     ModLogger.Info($"[LEGACY-DIAG] The save holds {keys.Count} scene keys:");
-                    for (int i = 0; i < keys.Count; i++)
-                        ModLogger.Info($"[LEGACY-DIAG]   [{i}] {keys[i]}");
+                    for (int index = 0; index < keys.Count; index++)
+                        ModLogger.Info($"[LEGACY-DIAG]   [{index}] {keys[index]}");
                 }
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[LEGACY-DIAG] Scene keys could not be read: {ex.Message}");
+                ModLogger.Warning($"[LEGACY-DIAG] Scene keys could not be read: {exception.Message}");
             }
 
             foreach (var instance in ActiveInteriors.Values)
@@ -1698,20 +1698,20 @@ namespace SeamlessInteriors
                 // still knows about. If the backpack shows furniture but this is 0, the
                 // records were lost and their weight cannot be counted.
                 int onPlayer = 0;
-                var dict = Il2CppTLD.Placement.PlaceableManager.s_Placeables;
-                if (dict != null)
+                var dictionary = Il2CppTLD.Placement.PlaceableManager.s_Placeables;
+                if (dictionary != null)
                 {
-                    foreach (var e in dict)
+                    foreach (var pair in dictionary)
                     {
-                        if (e.Value != null && e.Value.m_State == Il2CppTLD.Placement.PlacementState.OnPlayer)
+                        if (pair.Value != null && pair.Value.m_State == Il2CppTLD.Placement.PlacementState.OnPlayer)
                             onPlayer++;
                     }
                 }
                 ModLogger.Info($"[WEIGHT-DIAG] Recorded placeable items carried by the player: {onPlayer}");
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[WEIGHT-DIAG] Could not be read: {ex.Message}");
+                ModLogger.Warning($"[WEIGHT-DIAG] Could not be read: {exception.Message}");
             }
         }
 
@@ -1729,7 +1729,7 @@ namespace SeamlessInteriors
                 return;
             }
 
-            Transform interiorT = instance.MasterInterior.transform;
+            Transform interiorTransform = instance.MasterInterior.transform;
             int checked_ = 0, odd = 0;
 
             foreach (var gear in InteriorScan.Gear(instance.MasterInterior))
@@ -1739,17 +1739,17 @@ namespace SeamlessInteriors
                 // Items inside a container are scaled by the game itself so they fit the
                 // drawer or box they sit in - a fish at 0.35 in a fridge door is correct,
                 // not a bug. Reporting those buries the real cases in noise.
-                if (IsInsideContainer(gear.transform, interiorT)) continue;
+                if (IsInsideContainer(gear.transform, interiorTransform)) continue;
 
                 checked_++;
 
                 Vector3 s = gear.transform.lossyScale;
-                float max = Mathf.Max(Mathf.Abs(s.x), Mathf.Max(Mathf.Abs(s.y), Mathf.Abs(s.z)));
-                float min = Mathf.Min(Mathf.Abs(s.x), Mathf.Min(Mathf.Abs(s.y), Mathf.Abs(s.z)));
+                float maximum = Mathf.Max(Mathf.Abs(s.x), Mathf.Max(Mathf.Abs(s.y), Mathf.Abs(s.z)));
+                float minimum = Mathf.Min(Mathf.Abs(s.x), Mathf.Min(Mathf.Abs(s.y), Mathf.Abs(s.z)));
 
                 // 1.35 catches a real problem while ignoring the clone's own
                 // ScaleAdjustment, which is a few percent.
-                if (max <= 1.35f && min >= 0.65f) continue;
+                if (maximum <= 1.35f && minimum >= 0.65f) continue;
 
                 odd++;
                 if (odd <= 15)
@@ -1788,18 +1788,18 @@ namespace SeamlessInteriors
             int offTemplate = 0, offSpawned = 0, offBrokenDown = 0;
             int shown = 0;
 
-            foreach (var p in InteriorScan.Placeables(instance.MasterInterior))
+            foreach (var placeable in InteriorScan.Placeables(instance.MasterInterior))
             {
-                if (p == null || p.gameObject == null) continue;
+                if (placeable == null || placeable.gameObject == null) continue;
 
-                bool isOff = !p.gameObject.activeSelf;
+                bool isOff = !placeable.gameObject.activeSelf;
 
                 int renderers = 0, enabledRenderers = 0;
-                foreach (var r in InteriorScan.Renderers(p.gameObject))
+                foreach (var renderer in InteriorScan.Renderers(placeable.gameObject))
                 {
-                    if (r == null) continue;
+                    if (renderer == null) continue;
                     renderers++;
-                    if (r.enabled) enabledRenderers++;
+                    if (renderer.enabled) enabledRenderers++;
                 }
 
                 bool isDark = !isOff && renderers > 0 && enabledRenderers == 0;
@@ -1807,7 +1807,7 @@ namespace SeamlessInteriors
                 if (!isOff && !isDark) { fine++; continue; }
                 if (isOff) inactive++; else invisible++;
 
-                string guid = p.m_Guid ?? "";
+                string guid = placeable.m_Guid ?? "";
                 bool spawned = instance.SpawnedPlaceableGuids.Contains(guid);
 
                 // Did the game itself hide this because the player broke it down? That is
@@ -1816,10 +1816,10 @@ namespace SeamlessInteriors
                 bool brokenDown = false;
                 try
                 {
-                    var bd = p.gameObject.GetComponent<Il2Cpp.BreakDown>();
-                    if (bd != null)
+                    var breakDown = placeable.gameObject.GetComponent<Il2Cpp.BreakDown>();
+                    if (breakDown != null)
                     {
-                        string s = bd.Serialize();
+                        string s = breakDown.Serialize();
                         brokenDown = !string.IsNullOrEmpty(s)
                                      && s.IndexOf("\"m_HasBeenBrokenDown\":true", System.StringComparison.Ordinal) >= 0;
                     }
@@ -1848,7 +1848,7 @@ namespace SeamlessInteriors
                 else
                     why = "sablon objesi, kapatani bilmiyoruz";
 
-                ModLogger.Info($"[MISSING-DIAG] {(isOff ? "KAPALI  " : "GORUNMEZ")} '{p.gameObject.name}' renderer={enabledRenderers}/{renderers} guid={guid} | {why}");
+                ModLogger.Info($"[MISSING-DIAG] {(isOff ? "KAPALI  " : "GORUNMEZ")} '{placeable.gameObject.name}' renderer={enabledRenderers}/{renderers} guid={guid} | {why}");
             }
 
             ModLogger.Info($"[MISSING-DIAG] {instance.Config.ResolvedInstanceId}: {inactive} disabled ({offSpawned} placed by the player, {offBrokenDown} broken down, {offTemplate} template objects with an unknown reason), {invisible} enabled but with the renderer off, {fine} fine. (disabled by the import: {instance.LegacyRemovedGuids.Count}, recorded as placed: {instance.SpawnedPlaceableGuids.Count})");
@@ -1858,8 +1858,8 @@ namespace SeamlessInteriors
             int stillVisible = 0;
             if (instance.ResolvedExternalHiddenObjects != null)
             {
-                foreach (var go in instance.ResolvedExternalHiddenObjects)
-                    if (go != null && go.activeSelf) stillVisible++;
+                foreach (var gameObject in instance.ResolvedExternalHiddenObjects)
+                    if (gameObject != null && gameObject.activeSelf) stillVisible++;
             }
 
             ModLogger.Info($"[MISSING-DIAG] Outside-world hide list: {hideList} objects, {stillVisible} of them are still enabled (clone open={instance.MasterInterior.activeSelf}).");

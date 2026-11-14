@@ -42,30 +42,30 @@ namespace SeamlessInteriors
             absent = false; guessed = false;
             if (Doors.Count == 0) { guessed = true; return Key; }
             bool unknown = false;
-            foreach (var d in Doors)
+            foreach (var doorFact in Doors)
             {
                 HashSet<string> names;
-                if (!string.IsNullOrEmpty(d.VariantPdid))
+                if (!string.IsNullOrEmpty(doorFact.VariantPdid))
                 {
-                    if (chosen == null || !chosen.TryGetValue(d.VariantPdid, out names)) { unknown = true; continue; }
-                    if (!names.Contains(d.VariantName)) continue;
+                    if (chosen == null || !chosen.TryGetValue(doorFact.VariantPdid, out names)) { unknown = true; continue; }
+                    if (!names.Contains(doorFact.VariantName)) continue;
                 }
-                return DoorKey(d, savedDoors, out guessed);
+                return DoorKey(doorFact, savedDoors, out guessed);
             }
             if (unknown) { guessed = true; return Key; }
             absent = true;
             return null;
         }
 
-        private string DoorKey(DoorFact d, List<KeyValuePair<Vector3, string>> savedDoors, out bool guessed)
+        private string DoorKey(DoorFact doorFact, List<KeyValuePair<Vector3, string>> savedDoors, out bool guessed)
         {
             guessed = false;
-            if (!d.Instanced) return Scene;
-            if (d.HasPosition && savedDoors != null)
-                foreach (var s in savedDoors)
-                    if ((s.Key - d.Position).sqrMagnitude < 0.25f) return Scene + "_" + s.Value;
+            if (!doorFact.Instanced) return Scene;
+            if (doorFact.HasPosition && savedDoors != null)
+                foreach (var pair in savedDoors)
+                    if ((pair.Key - doorFact.Position).sqrMagnitude < 0.25f) return Scene + "_" + pair.Value;
             guessed = true;
-            return Scene + "_" + d.Guid;
+            return Scene + "_" + doorFact.Guid;
         }
 
         public class ContainerFact
@@ -100,7 +100,7 @@ namespace SeamlessInteriors
         public static void CaptureVanillaFacts(SeamlessInteriorInstance instance)
         {
             if (instance == null || instance.MasterInterior == null) return;
-            var f = new VanillaRoomFacts
+            var vanillaRoomFacts = new VanillaRoomFacts
             {
                 Id = instance.Config.ResolvedInstanceId,
                 Scene = instance.Config.InteriorSceneBaseName,
@@ -110,42 +110,42 @@ namespace SeamlessInteriors
             try
             {
                 // Gear and loot pickers the game must count as spawned (see BuildSpawnedInOldSavesList).
-                foreach (var g in instance.MasterInterior.GetComponentsInChildren<GearItem>(true))
-                    if (g != null) AddId(f.SceneIds, g.GetComponent<ObjectGuid>());
-                foreach (var r in instance.MasterInterior.GetComponentsInChildren<RandomSpawnObject>(true))
-                    if (r != null) AddId(f.SceneIds, r.GetComponent<ObjectGuid>());
+                foreach (var gearItem in instance.MasterInterior.GetComponentsInChildren<GearItem>(true))
+                    if (gearItem != null) AddId(vanillaRoomFacts.SceneIds, gearItem.GetComponent<ObjectGuid>());
+                foreach (var randomSpawnObject in instance.MasterInterior.GetComponentsInChildren<RandomSpawnObject>(true))
+                    if (randomSpawnObject != null) AddId(vanillaRoomFacts.SceneIds, randomSpawnObject.GetComponent<ObjectGuid>());
 
-                foreach (var c in instance.MasterInterior.GetComponentsInChildren<Container>(true))
+                foreach (var container in instance.MasterInterior.GetComponentsInChildren<Container>(true))
                 {
-                    if (c == null) continue;
-                    var cf = new VanillaRoomFacts.ContainerFact
+                    if (container == null) continue;
+                    var containerFact = new VanillaRoomFacts.ContainerFact
                     {
-                        Guid = SceneGuidOf(c.GetComponent<ObjectGuid>()),
-                        Name = CleanGearName(c.gameObject.name),
-                        Position = root.InverseTransformPoint(c.transform.position),
-                        Rotation = Quaternion.Inverse(root.rotation) * c.transform.rotation
+                        Guid = SceneGuidOf(container.GetComponent<ObjectGuid>()),
+                        Name = CleanGearName(container.gameObject.name),
+                        Position = root.InverseTransformPoint(container.transform.position),
+                        Rotation = Quaternion.Inverse(root.rotation) * container.transform.rotation
                     };
                     // A container on movable furniture follows the furniture's saved transform.
-                    var p = PlaceableAbove(c.transform, root);
-                    if (p != null && !string.IsNullOrEmpty(p.m_Guid))
+                    var placeable = PlaceableAbove(container.transform, root);
+                    if (placeable != null && !string.IsNullOrEmpty(placeable.m_Guid))
                     {
-                        cf.PlaceableGuid = p.m_Guid;
-                        cf.RelativePosition = p.transform.InverseTransformPoint(c.transform.position);
-                        cf.RelativeRotation = Quaternion.Inverse(p.transform.rotation) * c.transform.rotation;
+                        containerFact.PlaceableGuid = placeable.m_Guid;
+                        containerFact.RelativePosition = placeable.transform.InverseTransformPoint(container.transform.position);
+                        containerFact.RelativeRotation = Quaternion.Inverse(placeable.transform.rotation) * container.transform.rotation;
                     }
-                    if (cf.Guid != null) f.Containers.Add(cf);
+                    if (containerFact.Guid != null) vanillaRoomFacts.Containers.Add(containerFact);
                 }
 
-                foreach (var p in InteriorScan.Placeables(instance.MasterInterior))
+                foreach (var placeable in InteriorScan.Placeables(instance.MasterInterior))
                 {
-                    if (p == null || string.IsNullOrEmpty(p.m_Guid) || f.Placeables.ContainsKey(p.m_Guid)) continue;
-                    if (HasStableGuid(p) || IsSpawnedPlaceable(instance, p)) continue;
-                    var data = p.Serialize();
+                    if (placeable == null || string.IsNullOrEmpty(placeable.m_Guid) || vanillaRoomFacts.Placeables.ContainsKey(placeable.m_Guid)) continue;
+                    if (HasStableGuid(placeable) || IsSpawnedPlaceable(instance, placeable)) continue;
+                    var data = placeable.Serialize();
                     string s = data != null ? Utils.SerializeObject(data) : null;
                     if (string.IsNullOrEmpty(s)) continue;
-                    f.Placeables[p.m_Guid] = new VanillaRoomFacts.PlaceableFact
+                    vanillaRoomFacts.Placeables[placeable.m_Guid] = new VanillaRoomFacts.PlaceableFact
                     {
-                        Guid = p.m_Guid,
+                        Guid = placeable.m_Guid,
                         Name = ExtractString(s, "\"m_Name\":\"", "\""),
                         Addressable = ExtractString(s, "\"m_Addressable\":\"", "\"")
                     };
@@ -157,7 +157,7 @@ namespace SeamlessInteriors
                     var stove = StoveAbove(fire.transform);
                     string guid = GetFireKey(fire);
                     if (stove == null || string.IsNullOrEmpty(guid)) continue;
-                    f.Fires.Add(new VanillaRoomFacts.FireFact
+                    vanillaRoomFacts.Fires.Add(new VanillaRoomFacts.FireFact
                     {
                         Guid = guid,
                         StovePosition = root.InverseTransformPoint(stove.transform.position),
@@ -168,54 +168,54 @@ namespace SeamlessInteriors
 
                 // The room's extent, from its meshes' positions; tells which building a world position belongs to.
                 bool any = false;
-                foreach (var mr in instance.MasterInterior.GetComponentsInChildren<MeshRenderer>(true))
+                foreach (var meshRenderer in instance.MasterInterior.GetComponentsInChildren<MeshRenderer>(true))
                 {
-                    if (mr == null) continue;
-                    Vector3 lp = root.InverseTransformPoint(mr.transform.position);
-                    if (!any) { f.BoundsMin = f.BoundsMax = lp; any = true; }
-                    else { f.BoundsMin = Vector3.Min(f.BoundsMin, lp); f.BoundsMax = Vector3.Max(f.BoundsMax, lp); }
+                    if (meshRenderer == null) continue;
+                    Vector3 localPosition = root.InverseTransformPoint(meshRenderer.transform.position);
+                    if (!any) { vanillaRoomFacts.BoundsMin = vanillaRoomFacts.BoundsMax = localPosition; any = true; }
+                    else { vanillaRoomFacts.BoundsMin = Vector3.Min(vanillaRoomFacts.BoundsMin, localPosition); vanillaRoomFacts.BoundsMax = Vector3.Max(vanillaRoomFacts.BoundsMax, localPosition); }
                 }
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[UNINSTALL] {f.Id}: scene facts could not be read - {ex.Message}");
+                ModLogger.Warning($"[UNINSTALL] {vanillaRoomFacts.Id}: scene facts could not be read - {exception.Message}");
                 return;
             }
-            instance.VanillaFacts = f;
+            instance.VanillaFacts = vanillaRoomFacts;
         }
 
         // At the end of Run and at every save: the clone's place and the vanilla key, then the file.
         public static void UpdateVanillaFacts(SeamlessInteriorInstance instance)
         {
-            var f = instance?.VanillaFacts;
-            if (f == null || instance.MasterInterior == null || !instance.RunCompleted) return;
+            var vanillaRoomFacts = instance?.VanillaFacts;
+            if (vanillaRoomFacts == null || instance.MasterInterior == null || !instance.RunCompleted) return;
             Transform root = instance.MasterInterior.transform;
-            f.WorldToLocal = root.worldToLocalMatrix;
-            f.InverseRotation = Quaternion.Inverse(root.rotation);
-            f.HasTransform = true;
-            f.Key = ResolveVanillaSceneKey(instance);
-            if (string.IsNullOrEmpty(f.Key)) return;
-            if (f.Doors.Count == 0 && string.IsNullOrEmpty(instance.Config.LegacySceneKeyOverride)) CaptureDoorFacts(instance, f);
-            BorrowSceneFacts(f);
+            vanillaRoomFacts.WorldToLocal = root.worldToLocalMatrix;
+            vanillaRoomFacts.InverseRotation = Quaternion.Inverse(root.rotation);
+            vanillaRoomFacts.HasTransform = true;
+            vanillaRoomFacts.Key = ResolveVanillaSceneKey(instance);
+            if (string.IsNullOrEmpty(vanillaRoomFacts.Key)) return;
+            if (vanillaRoomFacts.Doors.Count == 0 && string.IsNullOrEmpty(instance.Config.LegacySceneKeyOverride)) CaptureDoorFacts(instance, vanillaRoomFacts);
+            BorrowSceneFacts(vanillaRoomFacts);
 
             // Some rooms (TrailerE) get their contents after Run; taken again once, while nothing has moved yet.
-            if (f.Containers.Count == 0 && f.Placeables.Count == 0 && !instance.VanillaFactsRetaken && !instance.ContentHydrated)
+            if (vanillaRoomFacts.Containers.Count == 0 && vanillaRoomFacts.Placeables.Count == 0 && !instance.VanillaFactsRetaken && !instance.ContentHydrated)
             {
                 instance.VanillaFactsRetaken = true;
                 CaptureVanillaFacts(instance);
-                if (instance.VanillaFacts == null || instance.VanillaFacts == f) return;
-                instance.VanillaFacts.WorldToLocal = f.WorldToLocal;
-                instance.VanillaFacts.InverseRotation = f.InverseRotation;
+                if (instance.VanillaFacts == null || instance.VanillaFacts == vanillaRoomFacts) return;
+                instance.VanillaFacts.WorldToLocal = vanillaRoomFacts.WorldToLocal;
+                instance.VanillaFacts.InverseRotation = vanillaRoomFacts.InverseRotation;
                 instance.VanillaFacts.HasTransform = true;
-                instance.VanillaFacts.Key = f.Key;
-                f = instance.VanillaFacts;
-                if (f.Containers.Count == 0 && f.Placeables.Count == 0) return;
+                instance.VanillaFacts.Key = vanillaRoomFacts.Key;
+                vanillaRoomFacts = instance.VanillaFacts;
+                if (vanillaRoomFacts.Containers.Count == 0 && vanillaRoomFacts.Placeables.Count == 0) return;
             }
 
-            string text = WriteFacts(f);
+            string text = WriteFacts(vanillaRoomFacts);
             string known;
-            if (s_WrittenFacts.TryGetValue(f.Id, out known) && known == text) return;
-            string path = GetLocalFactsPath(f.Id);
+            if (s_WrittenFacts.TryGetValue(vanillaRoomFacts.Id, out known) && known == text) return;
+            string path = GetLocalFactsPath(vanillaRoomFacts.Id);
             try
             {
                 if (!File.Exists(path) || File.ReadAllText(path) != text)
@@ -223,11 +223,11 @@ namespace SeamlessInteriors
                     Directory.CreateDirectory(Path.GetDirectoryName(path));
                     File.WriteAllText(path, text);
                 }
-                s_WrittenFacts[f.Id] = text;
+                s_WrittenFacts[vanillaRoomFacts.Id] = text;
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[UNINSTALL] {f.Id}: index not written - {ex.Message}");
+                ModLogger.Warning($"[UNINSTALL] {vanillaRoomFacts.Id}: index not written - {exception.Message}");
             }
         }
 
@@ -235,21 +235,21 @@ namespace SeamlessInteriors
 
         // A building copied from another one of the same scene has no PDIDs of its own; the scene's ids are
         // the same in every copy, so they come from a building that has them. Key and place stay its own.
-        public static void BorrowSceneFacts(VanillaRoomFacts f)
+        public static void BorrowSceneFacts(VanillaRoomFacts vanillaRoomFacts)
         {
-            if (f == null || f.SceneIds.Count > 0 || f.Containers.Count > 0 || f.Placeables.Count > 0) return;
-            foreach (var cfg in SupportedInteriors)
+            if (vanillaRoomFacts == null || vanillaRoomFacts.SceneIds.Count > 0 || vanillaRoomFacts.Containers.Count > 0 || vanillaRoomFacts.Placeables.Count > 0) return;
+            foreach (var config in SupportedInteriors)
             {
-                if (cfg.InteriorSceneBaseName != f.Scene || cfg.ResolvedInstanceId == f.Id) continue;
+                if (config.InteriorSceneBaseName != vanillaRoomFacts.Scene || config.ResolvedInstanceId == vanillaRoomFacts.Id) continue;
                 SeamlessInteriorInstance other;
-                VanillaRoomFacts source = ActiveInteriors.TryGetValue(cfg.ResolvedInstanceId, out other) && other != null ? other.VanillaFacts : null;
-                if (source == null || source.Placeables.Count == 0) source = FindVanillaFacts(cfg.ResolvedInstanceId);
+                VanillaRoomFacts source = ActiveInteriors.TryGetValue(config.ResolvedInstanceId, out other) && other != null ? other.VanillaFacts : null;
+                if (source == null || source.Placeables.Count == 0) source = FindVanillaFacts(config.ResolvedInstanceId);
                 if (source == null || (source.Placeables.Count == 0 && source.Containers.Count == 0)) continue;
 
-                foreach (string id in source.SceneIds) f.SceneIds.Add(id);
-                f.Containers.AddRange(source.Containers);
-                foreach (var kv in source.Placeables) f.Placeables[kv.Key] = kv.Value;
-                f.Fires.AddRange(source.Fires);
+                foreach (string id in source.SceneIds) vanillaRoomFacts.SceneIds.Add(id);
+                vanillaRoomFacts.Containers.AddRange(source.Containers);
+                foreach (var pair in source.Placeables) vanillaRoomFacts.Placeables[pair.Key] = pair.Value;
+                vanillaRoomFacts.Fires.AddRange(source.Fires);
                 return;
             }
         }
@@ -295,12 +295,12 @@ namespace SeamlessInteriors
                     if (!name.EndsWith("VanillaIndex.txt", System.StringComparison.OrdinalIgnoreCase)) continue;
                     using (var stream = assembly.GetManifestResourceStream(name))
                     using (var reader = new StreamReader(stream, Encoding.UTF8))
-                        foreach (var f in ReadFacts(reader.ReadToEnd())) s_ShippedFacts[f.Id] = f;
+                        foreach (var vanillaRoomFacts in ReadFacts(reader.ReadToEnd())) s_ShippedFacts[vanillaRoomFacts.Id] = vanillaRoomFacts;
                 }
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[UNINSTALL] The index shipped with the mod could not be read: {ex.Message}");
+                ModLogger.Warning($"[UNINSTALL] The index shipped with the mod could not be read: {exception.Message}");
             }
             return s_ShippedFacts;
         }
@@ -309,7 +309,7 @@ namespace SeamlessInteriors
         // did not pick still has its door there, under another RandomSpawnObject candidate.
         private const float DOOR_SPOT_RADIUS = 15f;
 
-        private static void CaptureDoorFacts(SeamlessInteriorInstance instance, VanillaRoomFacts f)
+        private static void CaptureDoorFacts(SeamlessInteriorInstance instance, VanillaRoomFacts vanillaRoomFacts)
         {
             Il2CppSystem.Collections.Generic.List<LoadScene> doors = null;
             try { doors = LoadScene.m_LoadScenesList; } catch { }
@@ -317,29 +317,29 @@ namespace SeamlessInteriors
 
             var mine = new List<LoadScene>();
             LoadScene nearest = null;
-            float nearestDist = 60f;
-            for (int i = 0; i < doors.Count; i++)
+            float nearestDistance = 60f;
+            for (int index = 0; index < doors.Count; index++)
             {
-                LoadScene d = doors[i];
-                if (d == null || d.gameObject == null || d.m_SceneToLoad != f.Scene || string.IsNullOrEmpty(d.m_GUID)) continue;
-                if (IsUnderAnyMasterInterior(d.transform)) continue;
-                mine.Add(d);
-                float dist = Vector3.Distance(d.transform.position, instance.Config.FallbackPosition);
-                if (dist < nearestDist) { nearestDist = dist; nearest = d; }
+                LoadScene loadScene = doors[index];
+                if (loadScene == null || loadScene.gameObject == null || loadScene.m_SceneToLoad != vanillaRoomFacts.Scene || string.IsNullOrEmpty(loadScene.m_GUID)) continue;
+                if (IsUnderAnyMasterInterior(loadScene.transform)) continue;
+                mine.Add(loadScene);
+                float distance = Vector3.Distance(loadScene.transform.position, instance.Config.FallbackPosition);
+                if (distance < nearestDistance) { nearestDistance = distance; nearest = loadScene; }
             }
             if (nearest == null) return;
 
             var seen = new HashSet<string>();
-            foreach (var d in mine)
+            foreach (var loadScene in mine)
             {
-                if (Vector3.Distance(d.transform.position, nearest.transform.position) > DOOR_SPOT_RADIUS) continue;
+                if (Vector3.Distance(loadScene.transform.position, nearest.transform.position) > DOOR_SPOT_RADIUS) continue;
                 string pdid, name;
-                VariantOf(d.transform, out pdid, out name);
-                if (!seen.Add(d.m_GUID + "|" + pdid + "|" + name)) continue;
-                f.Doors.Add(new VanillaRoomFacts.DoorFact
+                VariantOf(loadScene.transform, out pdid, out name);
+                if (!seen.Add(loadScene.m_GUID + "|" + pdid + "|" + name)) continue;
+                vanillaRoomFacts.Doors.Add(new VanillaRoomFacts.DoorFact
                 {
-                    Guid = d.m_GUID, Instanced = d.m_SceneCanBeInstanced, VariantPdid = pdid, VariantName = name,
-                    Position = d.transform.position, HasPosition = true
+                    Guid = loadScene.m_GUID, Instanced = loadScene.m_SceneCanBeInstanced, VariantPdid = pdid, VariantName = name,
+                    Position = loadScene.transform.position, HasPosition = true
                 });
             }
         }
@@ -348,26 +348,26 @@ namespace SeamlessInteriors
         private static Dictionary<int, KeyValuePair<string, string>> s_VariantCandidates;
         private static int s_VariantCandidatesGeneration = -1;
 
-        private static void VariantOf(Transform t, out string pdid, out string name)
+        private static void VariantOf(Transform transform, out string pdid, out string name)
         {
             pdid = null; name = null;
             if (s_VariantCandidates == null || s_VariantCandidatesGeneration != s_SceneGeneration)
             {
                 s_VariantCandidates = new Dictionary<int, KeyValuePair<string, string>>();
                 s_VariantCandidatesGeneration = s_SceneGeneration;
-                foreach (var rso in Object.FindObjectsOfType<RandomSpawnObject>(true))
+                foreach (var randomSpawnObject in Object.FindObjectsOfType<RandomSpawnObject>(true))
                 {
-                    if (rso == null || rso.m_ObjectList == null || IsUnderAnyMasterInterior(rso.transform)) continue;
-                    string id = SceneGuidOf(rso.GetComponent<ObjectGuid>());
+                    if (randomSpawnObject == null || randomSpawnObject.m_ObjectList == null || IsUnderAnyMasterInterior(randomSpawnObject.transform)) continue;
+                    string id = SceneGuidOf(randomSpawnObject.GetComponent<ObjectGuid>());
                     if (id == null) continue;
-                    foreach (var o in rso.m_ObjectList)
-                        if (o != null) s_VariantCandidates[o.GetInstanceID()] = new KeyValuePair<string, string>(id, o.name);
+                    foreach (var gameObject in randomSpawnObject.m_ObjectList)
+                        if (gameObject != null) s_VariantCandidates[gameObject.GetInstanceID()] = new KeyValuePair<string, string>(id, gameObject.name);
                 }
             }
-            for (; t != null; t = t.parent)
+            for (; transform != null; transform = transform.parent)
             {
-                KeyValuePair<string, string> v;
-                if (s_VariantCandidates.TryGetValue(t.gameObject.GetInstanceID(), out v)) { pdid = v.Key; name = v.Value; return; }
+                KeyValuePair<string, string> pair;
+                if (s_VariantCandidates.TryGetValue(transform.gameObject.GetInstanceID(), out pair)) { pdid = pair.Key; name = pair.Value; return; }
             }
         }
 
@@ -378,50 +378,50 @@ namespace SeamlessInteriors
             if (string.IsNullOrEmpty(rsoBlob)) return result;
             var list = Utils.DeserializeObject<RandomSpawnObjectSaveList>(rsoBlob);
             if (list == null || list.m_SaveDataList == null) return result;
-            foreach (var sd in list.m_SaveDataList)
+            foreach (var saveData in list.m_SaveDataList)
             {
-                if (sd == null || string.IsNullOrEmpty(sd.m_PDID) || string.IsNullOrEmpty(sd.m_ObjectName)) continue;
+                if (saveData == null || string.IsNullOrEmpty(saveData.m_PDID) || string.IsNullOrEmpty(saveData.m_ObjectName)) continue;
                 HashSet<string> names;
-                if (!result.TryGetValue(sd.m_PDID, out names)) result[sd.m_PDID] = names = new HashSet<string>();
-                names.Add(sd.m_ObjectName);
+                if (!result.TryGetValue(saveData.m_PDID, out names)) result[saveData.m_PDID] = names = new HashSet<string>();
+                names.Add(saveData.m_ObjectName);
             }
             return result;
         }
 
         // ─── Helpers ───
-        private static void AddId(HashSet<string> set, ObjectGuid og)
+        private static void AddId(HashSet<string> set, ObjectGuid objectGuid)
         {
-            string g = SceneGuidOf(og);
+            string g = SceneGuidOf(objectGuid);
             if (g != null) set.Add(g);
         }
 
         // The scene's own id of an object: on a clone it often lives in PDID, and containers carry "_CLONE".
-        private static string SceneGuidOf(ObjectGuid og)
+        private static string SceneGuidOf(ObjectGuid objectGuid)
         {
-            if (og == null) return null;
+            if (objectGuid == null) return null;
             string g = null;
-            try { g = !string.IsNullOrEmpty(ModGuid(og)) ? ModGuid(og) : og.PDID; } catch { }
+            try { g = !string.IsNullOrEmpty(ModGuid(objectGuid)) ? ModGuid(objectGuid) : objectGuid.PDID; } catch { }
             if (!string.IsNullOrEmpty(g) && g.EndsWith("_CLONE")) g = g.Substring(0, g.Length - "_CLONE".Length);
             return string.IsNullOrEmpty(g) ? null : g;
         }
 
         // GetComponentInParent skips inactive objects, and the clone is inactive in Run.
-        private static Il2CppTLD.Placement.Placeable PlaceableAbove(Transform t, Transform stop)
+        private static Il2CppTLD.Placement.Placeable PlaceableAbove(Transform transform, Transform stop)
         {
-            for (; t != null && t != stop; t = t.parent)
+            for (; transform != null && transform != stop; transform = transform.parent)
             {
-                var p = t.GetComponent<Il2CppTLD.Placement.Placeable>();
-                if (p != null) return p;
+                var placeable = transform.GetComponent<Il2CppTLD.Placement.Placeable>();
+                if (placeable != null) return placeable;
             }
             return null;
         }
 
-        private static WoodStove StoveAbove(Transform t)
+        private static WoodStove StoveAbove(Transform transform)
         {
-            for (; t != null; t = t.parent)
+            for (; transform != null; transform = transform.parent)
             {
-                var s = t.GetComponent<WoodStove>();
-                if (s != null) return s;
+                var woodStove = transform.GetComponent<WoodStove>();
+                if (woodStove != null) return woodStove;
             }
             return null;
         }
@@ -431,40 +431,40 @@ namespace SeamlessInteriors
         //   I|scene gear or loot picker id   C|guid|name|pos|rot|placeable guid|rel pos|rel rot
         //   P|guid|name|addressable   F|guid|stove pos|fire pos|fire rot
         //   D|door guid (of the save it was taken from)|instanced 1/0|layout RandomSpawnObject id|layout candidate|door pos
-        private static string WriteFacts(VanillaRoomFacts f)
+        private static string WriteFacts(VanillaRoomFacts vanillaRoomFacts)
         {
-            var sb = new StringBuilder();
-            sb.Append("B|").Append(f.Id).Append('|').Append(f.Scene).Append('|').Append(f.Region).Append('|').Append(f.Key).Append('\n');
-            sb.Append("M");
-            for (int i = 0; i < 16; i++) sb.Append(i == 0 ? "|" : " ").Append(Fl(f.WorldToLocal[i]));
-            sb.Append('\n');
-            sb.Append("Q|").Append(Q(f.InverseRotation)).Append('\n');
-            sb.Append("X|").Append(V(f.BoundsMin)).Append('|').Append(V(f.BoundsMax)).Append('\n');
-            var ids = new List<string>(f.SceneIds);
+            var builder = new StringBuilder();
+            builder.Append("B|").Append(vanillaRoomFacts.Id).Append('|').Append(vanillaRoomFacts.Scene).Append('|').Append(vanillaRoomFacts.Region).Append('|').Append(vanillaRoomFacts.Key).Append('\n');
+            builder.Append("M");
+            for (int index = 0; index < 16; index++) builder.Append(index == 0 ? "|" : " ").Append(Fl(vanillaRoomFacts.WorldToLocal[index]));
+            builder.Append('\n');
+            builder.Append("Q|").Append(Q(vanillaRoomFacts.InverseRotation)).Append('\n');
+            builder.Append("X|").Append(V(vanillaRoomFacts.BoundsMin)).Append('|').Append(V(vanillaRoomFacts.BoundsMax)).Append('\n');
+            var ids = new List<string>(vanillaRoomFacts.SceneIds);
             ids.Sort(System.StringComparer.Ordinal);
-            foreach (string id in ids) sb.Append("I|").Append(id).Append('\n');
-            foreach (var c in f.Containers)
-                sb.Append("C|").Append(c.Guid).Append('|').Append(c.Name).Append('|').Append(V(c.Position)).Append('|').Append(Q(c.Rotation))
-                  .Append('|').Append(c.PlaceableGuid ?? "").Append('|').Append(V(c.RelativePosition)).Append('|').Append(Q(c.RelativeRotation)).Append('\n');
-            var guids = new List<string>(f.Placeables.Keys);
+            foreach (string id in ids) builder.Append("I|").Append(id).Append('\n');
+            foreach (var containerFact in vanillaRoomFacts.Containers)
+                builder.Append("C|").Append(containerFact.Guid).Append('|').Append(containerFact.Name).Append('|').Append(V(containerFact.Position)).Append('|').Append(Q(containerFact.Rotation))
+                  .Append('|').Append(containerFact.PlaceableGuid ?? "").Append('|').Append(V(containerFact.RelativePosition)).Append('|').Append(Q(containerFact.RelativeRotation)).Append('\n');
+            var guids = new List<string>(vanillaRoomFacts.Placeables.Keys);
             guids.Sort(System.StringComparer.Ordinal);
             foreach (string g in guids)
             {
-                var p = f.Placeables[g];
-                sb.Append("P|").Append(p.Guid).Append('|').Append(p.Name ?? "").Append('|').Append(p.Addressable ?? "").Append('\n');
+                var placeableFact = vanillaRoomFacts.Placeables[g];
+                builder.Append("P|").Append(placeableFact.Guid).Append('|').Append(placeableFact.Name ?? "").Append('|').Append(placeableFact.Addressable ?? "").Append('\n');
             }
-            foreach (var fire in f.Fires)
-                sb.Append("F|").Append(fire.Guid).Append('|').Append(V(fire.StovePosition)).Append('|').Append(V(fire.FirePosition)).Append('|').Append(Q(fire.FireRotation)).Append('\n');
-            foreach (var d in f.Doors)
-                sb.Append("D|").Append(d.Guid).Append('|').Append(d.Instanced ? "1" : "0").Append('|').Append(d.VariantPdid ?? "").Append('|').Append(d.VariantName ?? "")
-                  .Append('|').Append(d.HasPosition ? V(d.Position) : "").Append('\n');
-            return sb.ToString();
+            foreach (var fire in vanillaRoomFacts.Fires)
+                builder.Append("F|").Append(fire.Guid).Append('|').Append(V(fire.StovePosition)).Append('|').Append(V(fire.FirePosition)).Append('|').Append(Q(fire.FireRotation)).Append('\n');
+            foreach (var doorFact in vanillaRoomFacts.Doors)
+                builder.Append("D|").Append(doorFact.Guid).Append('|').Append(doorFact.Instanced ? "1" : "0").Append('|').Append(doorFact.VariantPdid ?? "").Append('|').Append(doorFact.VariantName ?? "")
+                  .Append('|').Append(doorFact.HasPosition ? V(doorFact.Position) : "").Append('\n');
+            return builder.ToString();
         }
 
         private static List<VanillaRoomFacts> ReadFacts(string text)
         {
             var result = new List<VanillaRoomFacts>();
-            VanillaRoomFacts f = null;
+            VanillaRoomFacts vanillaRoomFacts = null;
             foreach (string rawLine in text.Split('\n'))
             {
                 string line = rawLine.TrimEnd('\r');
@@ -475,31 +475,31 @@ namespace SeamlessInteriors
                     switch (line[0])
                     {
                         case 'B':
-                            f = new VanillaRoomFacts { Id = a[1], Scene = a[2], Region = a[3], Key = a[4] };
-                            result.Add(f);
+                            vanillaRoomFacts = new VanillaRoomFacts { Id = a[1], Scene = a[2], Region = a[3], Key = a[4] };
+                            result.Add(vanillaRoomFacts);
                             break;
                         case 'M':
                             {
                                 string[] n = a[1].Split(' ');
                                 var m = new Matrix4x4();
-                                for (int i = 0; i < 16; i++) m[i] = PF(n[i]);
-                                f.WorldToLocal = m;
-                                f.HasTransform = true;
+                                for (int innerIndex = 0; innerIndex < 16; innerIndex++) m[innerIndex] = PF(n[innerIndex]);
+                                vanillaRoomFacts.WorldToLocal = m;
+                                vanillaRoomFacts.HasTransform = true;
                                 break;
                             }
-                        case 'Q': f.InverseRotation = PQ(a[1]); break;
-                        case 'X': f.BoundsMin = PV(a[1]); f.BoundsMax = PV(a[2]); break;
-                        case 'I': f.SceneIds.Add(a[1]); break;
+                        case 'Q': vanillaRoomFacts.InverseRotation = PQ(a[1]); break;
+                        case 'X': vanillaRoomFacts.BoundsMin = PV(a[1]); vanillaRoomFacts.BoundsMax = PV(a[2]); break;
+                        case 'I': vanillaRoomFacts.SceneIds.Add(a[1]); break;
                         case 'C':
-                            f.Containers.Add(new VanillaRoomFacts.ContainerFact
+                            vanillaRoomFacts.Containers.Add(new VanillaRoomFacts.ContainerFact
                             {
                                 Guid = a[1], Name = a[2], Position = PV(a[3]), Rotation = PQ(a[4]),
                                 PlaceableGuid = a[5].Length > 0 ? a[5] : null, RelativePosition = PV(a[6]), RelativeRotation = PQ(a[7])
                             });
                             break;
-                        case 'P': f.Placeables[a[1]] = new VanillaRoomFacts.PlaceableFact { Guid = a[1], Name = a[2], Addressable = a[3] }; break;
+                        case 'P': vanillaRoomFacts.Placeables[a[1]] = new VanillaRoomFacts.PlaceableFact { Guid = a[1], Name = a[2], Addressable = a[3] }; break;
                         case 'F':
-                            f.Fires.Add(new VanillaRoomFacts.FireFact { Guid = a[1], StovePosition = PV(a[2]), FirePosition = PV(a[3]), FireRotation = PQ(a[4]) });
+                            vanillaRoomFacts.Fires.Add(new VanillaRoomFacts.FireFact { Guid = a[1], StovePosition = PV(a[2]), FirePosition = PV(a[3]), FireRotation = PQ(a[4]) });
                             break;
                         case 'D':
                             {
@@ -509,7 +509,7 @@ namespace SeamlessInteriors
                                     VariantPdid = a[3].Length > 0 ? a[3] : null, VariantName = a[4].Length > 0 ? a[4] : null
                                 };
                                 if (a.Length > 5 && a[5].Length > 0) { door.Position = PV(a[5]); door.HasPosition = true; }
-                                f.Doors.Add(door);
+                                vanillaRoomFacts.Doors.Add(door);
                                 break;
                             }
                     }

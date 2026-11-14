@@ -135,12 +135,12 @@ namespace SeamlessInteriors
             if (openCount == 0) return null;
             if (openCount == 1) return onlyOpen;
 
-            Vector3 playerPos = GameManager.GetPlayerTransform().position;
+            Vector3 playerPosition = GameManager.GetPlayerTransform().position;
             foreach (var instance in ActiveInteriors.Values)
             {
                 if (instance == null || instance.MasterInterior == null) continue;
                 if (!instance.MasterInterior.activeInHierarchy) continue;
-                if (instance.IsPositionInVolume(playerPos)) return instance;
+                if (instance.IsPositionInVolume(playerPosition)) return instance;
             }
 
             // Several open and the player in none of their volumes: mid-transition. Registering

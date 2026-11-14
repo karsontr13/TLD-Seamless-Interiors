@@ -38,9 +38,9 @@ namespace SeamlessInteriors
                         if (RefileDecoration(manager, decoration)) filed++;
                     }
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[SECTOR] {instance.Config.ResolvedInstanceId}: {ex.Message}");
+                ModLogger.Warning($"[SECTOR] {instance.Config.ResolvedInstanceId}: {exception.Message}");
                 return;
             }
 

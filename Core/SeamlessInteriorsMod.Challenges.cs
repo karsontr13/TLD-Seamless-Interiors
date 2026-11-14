@@ -64,9 +64,9 @@ namespace SeamlessInteriors
             var stored = Utils.GetGearItemsStoredInSceneByPlayer(true);
             var kept = new List<GearItem>();
             HashSet<int> inBuilding = BuildingContainerGear(instance);
-            for (int i = 0; stored != null && i < stored.Length; i++)
+            for (int index = 0; stored != null && index < stored.Length; index++)
             {
-                GearItem gear = stored[i];
+                GearItem gear = stored[index];
                 if (gear != null && IsStockpiledIn(instance, gear, inBuilding)) kept.Add(gear);
             }
 
@@ -87,7 +87,7 @@ namespace SeamlessInteriors
                 if (container == null) continue;
                 list.Clear();
                 container.GetItems(list);
-                for (int i = 0; i < list.Count; i++) if (list[i] != null) ids.Add(list[i].GetInstanceID());
+                for (int innerIndex = 0; innerIndex < list.Count; innerIndex++) if (list[innerIndex] != null) ids.Add(list[innerIndex].GetInstanceID());
                 WaterSupply water = container.GetWaterSupply(default(LiquidQuality));
                 GearItem waterGear = water != null ? water.GetComponent<GearItem>() : null;
                 if (waterGear != null) ids.Add(waterGear.GetInstanceID());
@@ -133,7 +133,7 @@ namespace SeamlessInteriors
         private static void Postfix(Action_NomadRequirements __instance, ref string __result)
         {
             try { SeamlessInteriorsMod.NomadSceneKey(__instance, ref __result); }
-            catch (Exception ex) { ModLogger.Warning($"[CHALLENGE] Nomad: {ex.Message}"); }
+            catch (Exception exception) { ModLogger.Warning($"[CHALLENGE] Nomad: {exception.Message}"); }
         }
     }
 
@@ -143,7 +143,7 @@ namespace SeamlessInteriors
         private static void Prefix(Action_WhiteoutGearRequirements __instance)
         {
             try { SeamlessInteriorsMod.WhiteoutStockpile(__instance); }
-            catch (Exception ex) { ModLogger.Warning($"[CHALLENGE] Whiteout: {ex.Message}"); }
+            catch (Exception exception) { ModLogger.Warning($"[CHALLENGE] Whiteout: {exception.Message}"); }
         }
     }
 }

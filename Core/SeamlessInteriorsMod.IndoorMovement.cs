@@ -20,10 +20,10 @@ namespace SeamlessInteriors
             bool inside = PlayerInteriorId != null;
             if (!inside && !s_IndoorCapsuleApplied) return;
 
-            GlobalParameters gp = GameManager.GetGlobalParameters();
+            GlobalParameters globalParameters = GameManager.GetGlobalParameters();
             PlayerMovement movement = GameManager.GetPlayerMovementComponent();
             CharacterController capsule = GetPlayerCapsule();
-            if (gp == null || movement == null || capsule == null) return;
+            if (globalParameters == null || movement == null || capsule == null) return;
 
             // On leaving, the values the scene's own Start set.
             bool indoorValues = inside;
@@ -33,14 +33,14 @@ namespace SeamlessInteriors
                 indoorValues = weather != null && weather.IsIndoorScene();
             }
 
-            float radius = indoorValues ? gp.m_PlayerRadiusIndoors : gp.m_PlayerRadiusOutdoors;
+            float radius = indoorValues ? globalParameters.m_PlayerRadiusIndoors : globalParameters.m_PlayerRadiusOutdoors;
             float slope = indoorValues ? movement.m_MaxSlopeIndoors : movement.m_MaxSlopeOutdoors;
             if (capsule.radius != radius) capsule.radius = radius;
             if (capsule.slopeLimit != slope) capsule.slopeLimit = slope;
 
             if (inside == s_IndoorCapsuleApplied) return;
             s_IndoorCapsuleApplied = inside;
-            SwapNearPlaneDefault(gp, indoorValues);
+            SwapNearPlaneDefault(globalParameters, indoorValues);
 
             if (!s_ReportedIndoorCapsule || s_DebugBounds)
             {
@@ -61,14 +61,14 @@ namespace SeamlessInteriors
 
         // The camera's near plane follows the smaller capsule as in a vanilla interior.
         // Only the other environment's default is swapped, so an active SetNearPlaneOverride stays.
-        private static void SwapNearPlaneDefault(GlobalParameters gp, bool indoor)
+        private static void SwapNearPlaneDefault(GlobalParameters globalParameters, bool indoor)
         {
-            vp_FPSCamera cam = GameManager.GetVpFPSCamera();
-            if (cam == null) return;
+            vp_FPSCamera camera = GameManager.GetVpFPSCamera();
+            if (camera == null) return;
 
-            float from = indoor ? gp.m_NearClipPlaneOutdoors : gp.m_NearClipPlaneIndoors;
-            float to = indoor ? gp.m_NearClipPlaneIndoors : gp.m_NearClipPlaneOutdoors;
-            if (Mathf.Approximately(cam.m_NearClipPlane, from)) cam.m_NearClipPlane = to;
+            float from = indoor ? globalParameters.m_NearClipPlaneOutdoors : globalParameters.m_NearClipPlaneIndoors;
+            float to = indoor ? globalParameters.m_NearClipPlaneIndoors : globalParameters.m_NearClipPlaneOutdoors;
+            if (Mathf.Approximately(camera.m_NearClipPlane, from)) camera.m_NearClipPlane = to;
         }
     }
 }

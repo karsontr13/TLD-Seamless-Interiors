@@ -42,9 +42,9 @@ namespace SeamlessInteriors
             if (s_RoomShadowFaulted || instance == null || instance.MasterInterior == null || instance.Config == null || !instance.Config.IsParked) return;
 
             var renderers = instance.MasterInterior.GetComponentsInChildren<Renderer>(true);
-            for (int i = 0; i < renderers.Length; i++)
+            for (int index = 0; index < renderers.Length; index++)
             {
-                var renderer = renderers[i];
+                var renderer = renderers[index];
                 if (renderer == null) continue;
                 var mode = renderer.shadowCastingMode;
                 if (mode == UnityEngine.Rendering.ShadowCastingMode.Off) continue;
@@ -87,8 +87,8 @@ namespace SeamlessInteriors
             // same native object, and both "!= null" and GetInstanceID are calls that leave garbage.
             if (!IsAliveDirect(camera) || s_WindowPortalCams == null) return false;
             System.IntPtr native = camera.Pointer;
-            for (int i = 0; i < s_WindowPortalCams.Length; i++)
-                if ((object)s_WindowPortalCams[i] != null && s_WindowPortalCams[i].Pointer == native) return true;
+            for (int index = 0; index < s_WindowPortalCams.Length; index++)
+                if ((object)s_WindowPortalCams[index] != null && s_WindowPortalCams[index].Pointer == native) return true;
             return false;
         }
 
@@ -98,12 +98,12 @@ namespace SeamlessInteriors
             {
                 if (s_RoomShadowSilenced || !IsWindowPortalCamera(camera)) return;
                 s_RoomShadowSilenced = true;
-                for (int i = 0; i < s_RoomShadowCasters.Count; i++)
-                    if (IsAliveDirect(s_RoomShadowCasters[i])) SetShadowCastingDirect(s_RoomShadowCasters[i], UnityEngine.Rendering.ShadowCastingMode.Off);
-                for (int i = 0; i < s_RoomShadowStandIns.Count; i++)
-                    if (IsAliveDirect(s_RoomShadowStandIns[i])) SetRendererEnabledDirect(s_RoomShadowStandIns[i], false);
+                for (int index = 0; index < s_RoomShadowCasters.Count; index++)
+                    if (IsAliveDirect(s_RoomShadowCasters[index])) SetShadowCastingDirect(s_RoomShadowCasters[index], UnityEngine.Rendering.ShadowCastingMode.Off);
+                for (int index = 0; index < s_RoomShadowStandIns.Count; index++)
+                    if (IsAliveDirect(s_RoomShadowStandIns[index])) SetRendererEnabledDirect(s_RoomShadowStandIns[index], false);
             }
-            catch (System.Exception e) { FaultParkedRoomShadow(e); }
+            catch (System.Exception exception) { FaultParkedRoomShadow(exception); }
         }
 
         private static void OnRoomShadowPostRender(Camera camera)
@@ -113,7 +113,7 @@ namespace SeamlessInteriors
                 if (!s_RoomShadowSilenced || !IsWindowPortalCamera(camera)) return;
                 RestoreParkedRoomShadow();
             }
-            catch (System.Exception e) { FaultParkedRoomShadow(e); }
+            catch (System.Exception exception) { FaultParkedRoomShadow(exception); }
         }
 
         // Also called at the top of every portal tick: a camera switched off between its two
@@ -122,10 +122,10 @@ namespace SeamlessInteriors
         {
             if (!s_RoomShadowSilenced) return;
             s_RoomShadowSilenced = false;
-            for (int i = 0; i < s_RoomShadowCasters.Count; i++)
-                if (IsAliveDirect(s_RoomShadowCasters[i])) SetShadowCastingDirect(s_RoomShadowCasters[i], s_RoomShadowCasterModes[i]);
-            for (int i = 0; i < s_RoomShadowStandIns.Count; i++)
-                if (IsAliveDirect(s_RoomShadowStandIns[i])) SetRendererEnabledDirect(s_RoomShadowStandIns[i], true);
+            for (int index = 0; index < s_RoomShadowCasters.Count; index++)
+                if (IsAliveDirect(s_RoomShadowCasters[index])) SetShadowCastingDirect(s_RoomShadowCasters[index], s_RoomShadowCasterModes[index]);
+            for (int index = 0; index < s_RoomShadowStandIns.Count; index++)
+                if (IsAliveDirect(s_RoomShadowStandIns[index])) SetRendererEnabledDirect(s_RoomShadowStandIns[index], true);
         }
 
         // THE SWITCHES ARE CALLED STRAIGHT INTO THE ENGINE. Through the usual property setters each switch
@@ -158,9 +158,9 @@ namespace SeamlessInteriors
         // against Unity's answer on all 1,320 casters, on a new object and on a destroyed one: all agree.
         private static int s_CachedPtrOffset = -2;
 
-        private static bool IsAliveDirect(Object obj)
+        private static bool IsAliveDirect(Object targetObject)
         {
-            if ((object)obj == null) return false;
+            if ((object)targetObject == null) return false;
             if (s_CachedPtrOffset == -2)
             {
                 s_CachedPtrOffset = -1;
@@ -171,8 +171,8 @@ namespace SeamlessInteriors
                 }
                 catch { s_CachedPtrOffset = -1; }
             }
-            if (s_CachedPtrOffset <= 0) return obj != null;
-            return System.Runtime.InteropServices.Marshal.ReadIntPtr(obj.Pointer, s_CachedPtrOffset) != System.IntPtr.Zero;
+            if (s_CachedPtrOffset <= 0) return targetObject != null;
+            return System.Runtime.InteropServices.Marshal.ReadIntPtr(targetObject.Pointer, s_CachedPtrOffset) != System.IntPtr.Zero;
         }
 
         private static void SetShadowCastingDirect(Renderer renderer, UnityEngine.Rendering.ShadowCastingMode mode)
@@ -191,12 +191,12 @@ namespace SeamlessInteriors
 
         // Off first, said once, and never tried again this session: a callback that throws does
         // so for every camera of every frame.
-        private static void FaultParkedRoomShadow(System.Exception e)
+        private static void FaultParkedRoomShadow(System.Exception exception)
         {
             if (s_RoomShadowFaulted) return;
             s_RoomShadowFaulted = true;
             try { EndHidingParkedRoomShadow(); } catch { }
-            ModLogger.Warning($"[ROOM-SHADOW] Hiding the parked room's shadow failed and is switched off until the game is restarted: {e.Message}");
+            ModLogger.Warning($"[ROOM-SHADOW] Hiding the parked room's shadow failed and is switched off until the game is restarted: {exception.Message}");
         }
     }
 }

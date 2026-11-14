@@ -13,7 +13,7 @@ namespace SeamlessInteriors
         private void InitializeVisibilityAndWatchdog(SeamlessInteriorInstance instance)
         {
             try { ReviveHiddenPlacedDecorations(instance); }
-            catch (System.Exception ex) { ModLogger.Warning($"[PLACED-FIX] {instance.Config.ResolvedInstanceId}: {ex.Message}"); }
+            catch (System.Exception exception) { ModLogger.Warning($"[PLACED-FIX] {instance.Config.ResolvedInstanceId}: {exception.Message}"); }
 
             // Prefer the real player position; fall back to the transform-less path
             // when the player has not been placed in the world yet.
@@ -77,47 +77,47 @@ namespace SeamlessInteriors
             //
             // Once an object is under a clone it is interior content and this system has
             // no business touching it, so the entry is removed for good.
-            foreach (var inst in ActiveInteriors.Values)
+            foreach (var instance in ActiveInteriors.Values)
             {
-                if (inst == null || inst.ResolvedExternalHiddenObjects == null) continue;
+                if (instance == null || instance.ResolvedExternalHiddenObjects == null) continue;
 
-                var list = inst.ResolvedExternalHiddenObjects;
-                for (int i = list.Count - 1; i >= 0; i--)
+                var list = instance.ResolvedExternalHiddenObjects;
+                for (int innerIndex = list.Count - 1; innerIndex >= 0; innerIndex--)
                 {
-                    GameObject obj = list[i];
-                    if (obj == null) { list.RemoveAt(i); continue; }
-                    if (IsUnderAnyMasterInterior(obj.transform)) { list.RemoveAt(i); continue; }
+                    GameObject targetObject = list[innerIndex];
+                    if (targetObject == null) { list.RemoveAt(innerIndex); continue; }
+                    if (IsUnderAnyMasterInterior(targetObject.transform)) { list.RemoveAt(innerIndex); continue; }
                     // Nor anything of the mod's own. See IsOwnPortalObject.
-                    if (IsOwnPortalObject(obj)) { list.RemoveAt(i); continue; }
+                    if (IsOwnPortalObject(targetObject)) { list.RemoveAt(innerIndex); continue; }
                     // Picked up since: it belongs to the backpack now and must stay off.
-                    if (PlayerRefs.IsPlayerRoot(obj.transform.root)) list.RemoveAt(i);
+                    if (PlayerRefs.IsPlayerRoot(targetObject.transform.root)) list.RemoveAt(innerIndex);
                 }
             }
 
             // 1) Union of the hide lists of the clones that are currently active.
             s_ExternalHideSet.Clear();
-            foreach (var inst in ActiveInteriors.Values)
+            foreach (var instance in ActiveInteriors.Values)
             {
-                if (inst == null || inst.MasterInterior == null) continue;
-                if (!inst.MasterInterior.activeSelf) continue;
-                if (inst.ResolvedExternalHiddenObjects == null) continue;
+                if (instance == null || instance.MasterInterior == null) continue;
+                if (!instance.MasterInterior.activeSelf) continue;
+                if (instance.ResolvedExternalHiddenObjects == null) continue;
 
-                foreach (var obj in inst.ResolvedExternalHiddenObjects)
-                    if (obj != null) s_ExternalHideSet.Add(obj.GetInstanceID());
+                foreach (var targetObject in instance.ResolvedExternalHiddenObjects)
+                    if (targetObject != null) s_ExternalHideSet.Add(targetObject.GetInstanceID());
             }
 
             // 2) Apply that union to every list.
-            foreach (var inst in ActiveInteriors.Values)
+            foreach (var instance in ActiveInteriors.Values)
             {
-                if (inst == null || inst.ResolvedExternalHiddenObjects == null) continue;
+                if (instance == null || instance.ResolvedExternalHiddenObjects == null) continue;
 
-                foreach (var obj in inst.ResolvedExternalHiddenObjects)
+                foreach (var targetObject in instance.ResolvedExternalHiddenObjects)
                 {
-                    if (obj == null) continue;
-                    bool shouldHide = s_ExternalHideSet.Contains(obj.GetInstanceID());
-                    if (IsAnimatedDoorPart(obj)) { SetPartsHidden(obj, shouldHide); continue; }
-                    if (obj.activeSelf != shouldHide) continue; // already in the right state
-                    obj.SetActive(!shouldHide);
+                    if (targetObject == null) continue;
+                    bool shouldHide = s_ExternalHideSet.Contains(targetObject.GetInstanceID());
+                    if (IsAnimatedDoorPart(targetObject)) { SetPartsHidden(targetObject, shouldHide); continue; }
+                    if (targetObject.activeSelf != shouldHide) continue; // already in the right state
+                    targetObject.SetActive(!shouldHide);
                 }
             }
         }
@@ -126,38 +126,38 @@ namespace SeamlessInteriors
         private static readonly Dictionary<int, bool> s_DoorPartCache = new Dictionary<int, bool>();
         private static readonly Dictionary<int, List<Component>> s_DoorPartsHidden = new Dictionary<int, List<Component>>();
 
-        private static bool IsAnimatedDoorPart(GameObject obj)
+        private static bool IsAnimatedDoorPart(GameObject targetObject)
         {
-            int id = obj.GetInstanceID();
+            int id = targetObject.GetInstanceID();
             if (!s_DoorPartCache.TryGetValue(id, out bool door))
             {
-                door = obj.GetComponentInParent<OpenClose>(true) != null || obj.GetComponentInParent<ObjectAnim>(true) != null
-                    || obj.GetComponentInChildren<OpenClose>(true) != null;
+                door = targetObject.GetComponentInParent<OpenClose>(true) != null || targetObject.GetComponentInParent<ObjectAnim>(true) != null
+                    || targetObject.GetComponentInChildren<OpenClose>(true) != null;
                 s_DoorPartCache[id] = door;
             }
             return door;
         }
 
-        private static void SetPartsHidden(GameObject obj, bool hide)
+        private static void SetPartsHidden(GameObject targetObject, bool hide)
         {
-            int id = obj.GetInstanceID();
-            if (!hide && !obj.activeSelf) obj.SetActive(true);   // switched off by an older build
+            int id = targetObject.GetInstanceID();
+            if (!hide && !targetObject.activeSelf) targetObject.SetActive(true);   // switched off by an older build
             if (hide)
             {
                 if (s_DoorPartsHidden.ContainsKey(id)) return;
                 var off = new List<Component>();   // only what was on, so an open door keeps its collider off
-                foreach (var r in obj.GetComponents<Renderer>()) if (r != null && r.enabled) { r.enabled = false; off.Add(r); }
-                foreach (var c in obj.GetComponents<Collider>()) if (c != null && !c.isTrigger && c.enabled) { c.enabled = false; off.Add(c); }
+                foreach (var renderer in targetObject.GetComponents<Renderer>()) if (renderer != null && renderer.enabled) { renderer.enabled = false; off.Add(renderer); }
+                foreach (var collider in targetObject.GetComponents<Collider>()) if (collider != null && !collider.isTrigger && collider.enabled) { collider.enabled = false; off.Add(collider); }
                 s_DoorPartsHidden[id] = off;
             }
             else if (s_DoorPartsHidden.TryGetValue(id, out var off))
             {
                 s_DoorPartsHidden.Remove(id);
-                foreach (var comp in off)
+                foreach (var component in off)
                 {
-                    if (comp == null) continue;
-                    var r = comp.TryCast<Renderer>(); if (r != null) r.enabled = true;
-                    var c = comp.TryCast<Collider>(); if (c != null) c.enabled = true;
+                    if (component == null) continue;
+                    var renderer = component.TryCast<Renderer>(); if (renderer != null) renderer.enabled = true;
+                    var collider = component.TryCast<Collider>(); if (collider != null) collider.enabled = true;
                 }
             }
         }
@@ -165,15 +165,15 @@ namespace SeamlessInteriors
         // Full visibility setup used right after loading: decides inside/outside and
         // puts the interior, the shell, the particle killers and the audio flags into
         // a consistent state.
-        public static void ApplyInitialSyncState(SeamlessInteriorInstance instance, Vector3? overridePos = null)
+        public static void ApplyInitialSyncState(SeamlessInteriorInstance instance, Vector3? overridePosition = null)
         {
-            Vector3 pos;
-            if (overridePos.HasValue) pos = overridePos.Value;
+            Vector3 position;
+            if (overridePosition.HasValue) position = overridePosition.Value;
             else
             {
-                Transform playerT = GameManager.GetPlayerTransform();
-                if (playerT == null) return;
-                pos = playerT.position;
+                Transform playerTransform = GameManager.GetPlayerTransform();
+                if (playerTransform == null) return;
+                position = playerTransform.position;
             }
 
             if (instance.MasterInterior == null) return;
@@ -182,16 +182,16 @@ namespace SeamlessInteriors
             // ResolvePlayerInside: after a load the saved state outranks geometry.
             // When the player saved just OUTSIDE a door, the bounds fallback in
             // IsPositionInside gave a false positive and the interior started visible.
-            bool isInside = ResolvePlayerInside(instance, pos);
+            bool isInside = ResolvePlayerInside(instance, position);
 
             // Particle killers are only registered while the player is inside.
             var uniStorm = GetCachedUniStorm();
             if (uniStorm != null && uniStorm.m_WeatherParticleManager != null && instance.CustomKillers != null)
             {
-                foreach (var pk in instance.CustomKillers)
+                foreach (var particleKiller in instance.CustomKillers)
                 {
-                    uniStorm.m_WeatherParticleManager.m_AllParticleKillers.Remove(pk);
-                    if (isInside) uniStorm.m_WeatherParticleManager.m_AllParticleKillers.Add(pk);
+                    uniStorm.m_WeatherParticleManager.m_AllParticleKillers.Remove(particleKiller);
+                    if (isInside) uniStorm.m_WeatherParticleManager.m_AllParticleKillers.Add(particleKiller);
                 }
             }
 
@@ -227,21 +227,21 @@ namespace SeamlessInteriors
 
         // Lightweight periodic update: only keeps the particle killers in sync with
         // whether the player is inside.
-        public static void ApplyVisibilityState(SeamlessInteriorInstance instance, Vector3? overridePos = null)
+        public static void ApplyVisibilityState(SeamlessInteriorInstance instance, Vector3? overridePosition = null)
         {
-            Vector3 pos;
-            if (overridePos.HasValue) pos = overridePos.Value;
+            Vector3 position;
+            if (overridePosition.HasValue) position = overridePosition.Value;
             else
             {
-                Transform playerT = GameManager.GetPlayerTransform();
-                if (playerT == null) return;
-                pos = playerT.position;
+                Transform playerTransform = GameManager.GetPlayerTransform();
+                if (playerTransform == null) return;
+                position = playerTransform.position;
             }
 
             if (instance.MasterInterior == null) return;
             // ExteriorShell may be null (sub-interiors).
 
-            ApplyParticleKillers(instance, instance.IsPositionInside(pos));
+            ApplyParticleKillers(instance, instance.IsPositionInside(position));
         }
 
         // Adds or removes this building's kill zones from the weather manager.
@@ -265,13 +265,13 @@ namespace SeamlessInteriors
 
             if (isInside && !isCurrentlyApplied)
             {
-                foreach (var pk in instance.CustomKillers)
-                    uniStorm.m_WeatherParticleManager.m_AllParticleKillers.Add(pk);
+                foreach (var particleKiller in instance.CustomKillers)
+                    uniStorm.m_WeatherParticleManager.m_AllParticleKillers.Add(particleKiller);
             }
             else if (!isInside && isCurrentlyApplied)
             {
-                foreach (var pk in instance.CustomKillers)
-                    uniStorm.m_WeatherParticleManager.m_AllParticleKillers.Remove(pk);
+                foreach (var particleKiller in instance.CustomKillers)
+                    uniStorm.m_WeatherParticleManager.m_AllParticleKillers.Remove(particleKiller);
             }
         }
 
@@ -346,40 +346,40 @@ namespace SeamlessInteriors
             // Its own list, not the stray sweep's: this loop spans frames and the sweep
             // ticks in between, so sharing one buffer would have them overwrite each other.
             s_InitialCheckTargets.Clear();
-            foreach (var inst in ActiveInteriors.Values)
+            foreach (var interiorInstance in ActiveInteriors.Values)
             {
-                if (inst == null || !inst.RunCompleted) continue;
-                if (inst.MasterInterior == null || inst.InteriorPersisted) continue;
-                s_InitialCheckTargets.Add(inst);
+                if (interiorInstance == null || !interiorInstance.RunCompleted) continue;
+                if (interiorInstance.MasterInterior == null || interiorInstance.InteriorPersisted) continue;
+                s_InitialCheckTargets.Add(interiorInstance);
             }
 
             SceneScan.Begin();
             try
             {
-                for (int i = 0; i < s_InitialCheckTargets.Count; i++)
+                for (int index = 0; index < s_InitialCheckTargets.Count; index++)
                 {
-                    SeamlessInteriorInstance inst = s_InitialCheckTargets[i];
+                    SeamlessInteriorInstance interiorInstance = s_InitialCheckTargets[index];
 
                     // The list was taken before the first yield; a region change or a
                     // rebuild since then leaves entries that no longer describe anything.
-                    if (inst == null || !inst.RunCompleted || inst.MasterInterior == null) continue;
+                    if (interiorInstance == null || !interiorInstance.RunCompleted || interiorInstance.MasterInterior == null) continue;
                     if (myGeneration != s_InitialCheckGeneration) break;
 
                     long perf = PerfProbe.Begin();
 
                     // The last point at which the game's restore can have switched the
                     // player's decorations off.
-                    RepairSpawnedPlaceables(inst);
+                    RepairSpawnedPlaceables(interiorInstance);
 
                     // The game's OWN copies of this building's loot. Standing inside, the
                     // player would be looking at doubled loot; stepping outside, at loot
                     // hanging in mid-air. Either way the copies go now rather than waiting
                     // for the stray sweep, which only runs while the building is closed.
                     // (see SeamlessInteriorsMod.GearLeak.cs)
-                    PurgeLeakedCloneGearDuplicates(inst);
+                    PurgeLeakedCloneGearDuplicates(interiorInstance);
 
-                    Transform playerT = GameManager.GetPlayerTransform();
-                    if (playerT != null) ApplyInitialSyncState(inst, playerT.position);
+                    Transform playerTransform = GameManager.GetPlayerTransform();
+                    if (playerTransform != null) ApplyInitialSyncState(interiorInstance, playerTransform.position);
 
                     PerfProbe.End(PerfProbe.Section.InitialSync, perf);
 
@@ -452,12 +452,12 @@ namespace SeamlessInteriors
                 bool suppressed = Time.time - s_LastPortalUseTime <= PORTAL_SUPPRESS_WINDOW;
                 if (!suppressed)
                 {
-                    Transform playerT = GameManager.GetPlayerTransform();
+                    Transform playerTransform = GameManager.GetPlayerTransform();
                     float interval = WATCHDOG_NEAR_INTERVAL;
 
-                    if (playerT != null)
+                    if (playerTransform != null)
                     {
-                        float dist = instance.DistanceFrom(playerT.position);
+                        float distance = instance.DistanceFrom(playerTransform.position);
 
                         // CONTENT PREFETCH: this loop is the only place that already
                         // knows how far the player is from every building, so the lazy
@@ -465,9 +465,9 @@ namespace SeamlessInteriors
                         // per tick. Starting at HYDRATE_DISTANCE gives the queue plenty
                         // of walking time to finish before the player reaches the door.
                         // (see SeamlessInteriorsMod.Hydration.cs)
-                        MaybeRequestHydrationByDistance(instance, dist);
+                        MaybeRequestHydrationByDistance(instance, distance);
 
-                        if (dist > WATCHDOG_FAR_DISTANCE)
+                        if (distance > WATCHDOG_FAR_DISTANCE)
                         {
                             // Very far: do not even raycast, just make sure it is closed.
                             interval = WATCHDOG_SKIP_INTERVAL;
@@ -479,7 +479,7 @@ namespace SeamlessInteriors
                                 ExitInteriorState(instance, "watchdog: building too far away", false);
                             }
                         }
-                        else if (dist > WATCHDOG_NEAR_DISTANCE)
+                        else if (distance > WATCHDOG_NEAR_DISTANCE)
                         {
                             interval = WATCHDOG_FAR_INTERVAL;
                             long perf = PerfProbe.Begin();
@@ -536,7 +536,7 @@ namespace SeamlessInteriors
                                     }
 
                                     // The repair spanned frames; the test below needs a fresh player.
-                                    playerT = GameManager.GetPlayerTransform();
+                                    playerTransform = GameManager.GetPlayerTransform();
                                 }
 
                                 // Clone scene open but the player looks outside by both the
@@ -544,11 +544,11 @@ namespace SeamlessInteriors
                                 // half-finished. The volume test is required as well, and
                                 // several consecutive confirmations are awaited, so a single
                                 // missed raycast never ejects the player from the building.
-                                if (playerT != null && instance.MasterInterior != null && instance.MasterInterior.activeSelf)
+                                if (playerTransform != null && instance.MasterInterior != null && instance.MasterInterior.activeSelf)
                                 {
                                     bool looksOutside = PlayerIsInAnotherParkedBuilding(instance)
-                                                        || (!instance.IsPositionInside(playerT.position)
-                                                            && !instance.IsPositionInVolume(playerT.position, 2.0f));
+                                                        || (!instance.IsPositionInside(playerTransform.position)
+                                                            && !instance.IsPositionInVolume(playerTransform.position, 2.0f));
 
                                     outsideConfirmations = looksOutside ? outsideConfirmations + 1 : 0;
 
@@ -644,7 +644,7 @@ namespace SeamlessInteriors
         private const int STRAY_SWEEP_QUIET_LIMIT = 3;
         private const float STRAY_SWEEP_MAX_INTERVAL = 30f;
 
-        public static void TickStraySweep(Vector3 playerPos)
+        public static void TickStraySweep(Vector3 playerPosition)
         {
             // A door transition owns the visibility state for a moment after it runs, and
             // a load is switching clones on and off behind a black screen.
@@ -670,7 +670,7 @@ namespace SeamlessInteriors
             {
                 if (instance == null || !instance.RunCompleted || instance.InteriorPersisted) continue;
                 if (instance.MasterInterior == null || instance.MasterInterior.activeSelf) continue;
-                if (Vector3.Distance(playerPos, instance.Config.FallbackPosition) > WATCHDOG_NEAR_DISTANCE) continue;
+                if (Vector3.Distance(playerPosition, instance.Config.FallbackPosition) > WATCHDOG_NEAR_DISTANCE) continue;
 
                 s_SweepTargets.Add(instance);
             }
@@ -686,9 +686,9 @@ namespace SeamlessInteriors
             SceneScan.Begin();
             try
             {
-                for (int i = 0; i < s_SweepTargets.Count; i++)
+                for (int index = 0; index < s_SweepTargets.Count; index++)
                 {
-                    SeamlessInteriorInstance instance = s_SweepTargets[i];
+                    SeamlessInteriorInstance instance = s_SweepTargets[index];
                     if (instance.MasterInterior == null) continue;
 
                     if (!full) QuickExitSearch(instance);
@@ -784,17 +784,17 @@ namespace SeamlessInteriors
             yield return new WaitForSeconds(0.1f);
             if (!instance.RunCompleted) yield break;
 
-            Transform playerT = GameManager.GetPlayerTransform();
-            if (playerT == null) yield break;
+            Transform playerTransform = GameManager.GetPlayerTransform();
+            if (playerTransform == null) yield break;
 
-            bool isInside = ResolvePlayerInside(instance, playerT.position);
+            bool isInside = ResolvePlayerInside(instance, playerTransform.position);
 
             // By now the game's own scene restore has run, which is the moment it can
             // have switched the player's decorations off (see RepairSpawnedPlaceables).
             RepairSpawnedPlaceables(instance);
 
             if (s_DebugBounds)
-                ModLogger.Info($"[SAVE-LOAD-FIX] {instance.Config.InteriorSceneBaseName} isInside={isInside} | pos={playerT.position}");
+                ModLogger.Info($"[SAVE-LOAD-FIX] {instance.Config.InteriorSceneBaseName} isInside={isInside} | pos={playerTransform.position}");
 
             // Shell and interior must be exact opposites of each other.
             // ...unless the building is PARKED, where the shell stays on with the player inside so the
@@ -809,7 +809,7 @@ namespace SeamlessInteriors
             {
                 if (s_DebugBounds)
                     ModLogger.Info($"[SAVE-LOAD-FIX] {instance.Config.InteriorSceneBaseName} wrong visibility detected, correcting.");
-                ApplyInitialSyncState(instance, playerT.position);
+                ApplyInitialSyncState(instance, playerTransform.position);
             }
 
             if (isInside && instance.MasterInterior != null)
@@ -821,33 +821,33 @@ namespace SeamlessInteriors
                 // give a false positive in a doorway), they would be teleported to the
                 // point stored for a previous clone scene.
                 string instanceId = instance.Config.ResolvedInstanceId;
-                Vector3? savedLocalPos = GetSavedPlayerLocalPosition(instanceId);
-                Quaternion? savedLocalRot = GetSavedPlayerLocalRotation(instanceId);
+                Vector3? savedLocalPosition = GetSavedPlayerLocalPosition(instanceId);
+                Quaternion? savedLocalRotation = GetSavedPlayerLocalRotation(instanceId);
 
-                if (savedLocalPos.HasValue)
+                if (savedLocalPosition.HasValue)
                 {
-                    Vector3 restoredWorldPos = instance.MasterInterior.transform.TransformPoint(savedLocalPos.Value);
-                    Quaternion restoredWorldRot = savedLocalRot.HasValue
-                        ? instance.MasterInterior.transform.rotation * savedLocalRot.Value
-                        : playerT.rotation;
+                    Vector3 restoredWorldPosition = instance.MasterInterior.transform.TransformPoint(savedLocalPosition.Value);
+                    Quaternion restoredWorldRotation = savedLocalRotation.HasValue
+                        ? instance.MasterInterior.transform.rotation * savedLocalRotation.Value
+                        : playerTransform.rotation;
 
-                    float heightDiff = restoredWorldPos.y - playerT.position.y;
-                    GameManager.GetPlayerManagerComponent().TeleportPlayer(restoredWorldPos, restoredWorldRot);
+                    float heightDiff = restoredWorldPosition.y - playerTransform.position.y;
+                    GameManager.GetPlayerManagerComponent().TeleportPlayer(restoredWorldPosition, restoredWorldRotation);
 
                     if (s_DebugBounds)
-                        ModLogger.Info($"[SAVE-LOAD-FIX] Corrected using the saved local position: {restoredWorldPos} (up: {heightDiff:F2}m)");
+                        ModLogger.Info($"[SAVE-LOAD-FIX] Corrected using the saved local position: {restoredWorldPosition} (up: {heightDiff:F2}m)");
                 }
                 else
                 {
                     // Fallback: find the floor with a raycast.
-                    Vector3 correctedPos = EnsureAboveGround(playerT.position, instance);
-                    float heightDiff = correctedPos.y - playerT.position.y;
+                    Vector3 correctedPosition = EnsureAboveGround(playerTransform.position, instance);
+                    float heightDiff = correctedPosition.y - playerTransform.position.y;
 
                     if (heightDiff > 0.1f)
                     {
-                        playerT.position = correctedPos;
+                        playerTransform.position = correctedPosition;
                         if (s_DebugBounds)
-                            ModLogger.Info($"[SAVE-LOAD-FIX] Player Y corrected (raycast fallback): {playerT.position} (up: {heightDiff:F2}m)");
+                            ModLogger.Info($"[SAVE-LOAD-FIX] Player Y corrected (raycast fallback): {playerTransform.position} (up: {heightDiff:F2}m)");
                     }
                 }
             }

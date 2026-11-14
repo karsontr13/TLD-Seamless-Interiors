@@ -65,7 +65,7 @@ namespace SeamlessInteriors
             BuildingWindowOverride row;
             if (string.IsNullOrEmpty(shellName) || !TryGetBuildingWindowOverride(shellName, out row) || row.WindowsLeftAlone == null) return false;
             int[] rows = row.WindowsLeftAlone;
-            for (int i = 0; i < rows.Length; i++) if (rows[i] == window) return true;
+            for (int index = 0; index < rows.Length; index++) if (rows[index] == window) return true;
             return false;
         }
 
@@ -75,8 +75,8 @@ namespace SeamlessInteriors
             BuildingWindowOverride row;
             if (string.IsNullOrEmpty(shellName) || !TryGetBuildingWindowOverride(shellName, out row) || row.Fits == null) return false;
             WindowFit[] rows = row.Fits;
-            for (int i = 0; i < rows.Length; i++)
-                if (rows[i].Window == window) { fit = rows[i]; return true; }
+            for (int index = 0; index < rows.Length; index++)
+                if (rows[index].Window == window) { fit = rows[index]; return true; }
             return false;
         }
 
@@ -116,9 +116,9 @@ namespace SeamlessInteriors
         {
             var pane = s_OutsideInApertures[a];
             float left = float.MaxValue, right = float.MinValue, bottom = float.MaxValue, top = float.MinValue;
-            for (int i = 0; i < layout.Length; i++)
+            for (int index = 0; index < layout.Length; index++)
             {
-                Vector3 fromCenter = layout[i] - pane.BaseCenter;
+                Vector3 fromCenter = layout[index] - pane.BaseCenter;
                 float across = Vector3.Dot(fromCenter, pane.Right), upward = Vector3.Dot(fromCenter, pane.Up);
                 left = Mathf.Min(left, across); right = Mathf.Max(right, across);
                 bottom = Mathf.Min(bottom, upward); top = Mathf.Max(top, upward);
@@ -136,12 +136,12 @@ namespace SeamlessInteriors
             if (wanted.y - wanted.x < 0.01f || wanted.w - wanted.z < 0.01f) return built;
             if (wanted == built) return built;
 
-            for (int i = 0; i < layout.Length; i++)
+            for (int index = 0; index < layout.Length; index++)
             {
-                Vector3 fromCenter = layout[i] - pane.BaseCenter;
+                Vector3 fromCenter = layout[index] - pane.BaseCenter;
                 float across = (Vector3.Dot(fromCenter, pane.Right) - left) / (right - left);
                 float upward = (Vector3.Dot(fromCenter, pane.Up) - bottom) / (top - bottom);
-                layout[i] = pane.BaseCenter + pane.Right * Mathf.Lerp(wanted.x, wanted.y, across) + pane.Up * Mathf.Lerp(wanted.z, wanted.w, upward);
+                layout[index] = pane.BaseCenter + pane.Right * Mathf.Lerp(wanted.x, wanted.y, across) + pane.Up * Mathf.Lerp(wanted.z, wanted.w, upward);
             }
             return wanted;
         }

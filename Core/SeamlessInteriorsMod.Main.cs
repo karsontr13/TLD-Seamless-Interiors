@@ -623,7 +623,7 @@ namespace SeamlessInteriors
                 else
                 {
                     try { DumpLegacySaveDiagnostics(); }
-                    catch (System.Exception ex) { ModLogger.Warning($"[LEGACY-DIAG] Error: {ex}"); }
+                    catch (System.Exception exception) { ModLogger.Warning($"[LEGACY-DIAG] Error: {exception}"); }
 
                     s_LightingModeMessage = "Legacy save diagnosis written to the log";
                     s_LightingModeMessageTimer = 3f;
@@ -643,12 +643,12 @@ namespace SeamlessInteriors
                 if (shift)
                 {
                     try { ToggleExteriorFxPreview(); }
-                    catch (System.Exception ex) { ModLogger.Warning($"[EXT-FX] Preview error: {ex}"); }
+                    catch (System.Exception exception) { ModLogger.Warning($"[EXT-FX] Preview error: {exception}"); }
                 }
                 else
                 {
                     try { DiagnoseInteractivity(); }
-                    catch (System.Exception ex) { ModLogger.Warning($"[DIAG] Error: {ex}"); }
+                    catch (System.Exception exception) { ModLogger.Warning($"[DIAG] Error: {exception}"); }
                 }
             }
 
@@ -683,16 +683,16 @@ namespace SeamlessInteriors
                         s_LightingModeMessageTimer = 4f;
                     }
                 }
-                catch (System.Exception ex) { ModLogger.Warning($"[F10] Error: {ex}"); }
+                catch (System.Exception exception) { ModLogger.Warning($"[F10] Error: {exception}"); }
             }
 
             // Tick down the on-screen notification timer.
             if (s_LightingModeMessageTimer > 0f)
                 s_LightingModeMessageTimer -= UnityEngine.Time.deltaTime;
 
-            Transform playerT = Il2Cpp.GameManager.GetPlayerTransform();
-            if (!IsAliveDirect(playerT)) { PerfProbe.FrameEnd(); return; }
-            Vector3 pos = playerT.position;
+            Transform playerTransform = Il2Cpp.GameManager.GetPlayerTransform();
+            if (!IsAliveDirect(playerTransform)) { PerfProbe.FrameEnd(); return; }
+            Vector3 position = playerTransform.position;
 
             // Keep the cooking pots and fires in CLOSED clones running. Unity stops calling
             // their Update the moment MasterInterior goes inactive, which used to freeze a
@@ -706,20 +706,20 @@ namespace SeamlessInteriors
             // Runs after the closed-clone time step, so a fire that just ran out is seen as out.
             // (see SeamlessInteriorsMod.ExteriorFireEffects.cs)
             perf = PerfProbe.Begin();
-            TickExteriorFireEffects(pos);
+            TickExteriorFireEffects(position);
             PerfProbe.End(PerfProbe.Section.ExteriorFx, perf);
 
             // A player something moved out of a building without a door (sleepwalking, a
             // teleport) is taken out of its inside state here.
             // (see SeamlessInteriorsMod.PlayerLocation.cs)
             perf = PerfProbe.Begin();
-            TickDoorlessExitDetection(pos);
+            TickDoorlessExitDetection(position);
             PerfProbe.End(PerfProbe.Section.DoorlessExit, perf);
 
             // Objects the game put back where a closed building stands are pulled under its
             // clone. One pass for the whole region - it used to be one per building, each
             // with its own scene scan. (see SeamlessInteriorsMod.Visibility.cs)
-            TickStraySweep(pos);
+            TickStraySweep(position);
 
             // The game's own indoor space follows the building the player is recorded in; a load may build it late.
             SyncVanillaIndoorSpace();
@@ -795,7 +795,7 @@ namespace SeamlessInteriors
 
                 // Only buildings with a hole; the door state answers first, rays at most four times a second.
                 if (!IsTerrainHoleWanted(instance) && !IsTerrainHoleOpen(instance)) continue;
-                SetTerrainHoleState(instance, IsPlayerInsideForTerrainHole(instance, pos));
+                SetTerrainHoleState(instance, IsPlayerInsideForTerrainHole(instance, position));
             }
             PerfProbe.End(PerfProbe.Section.TerrainHole, perf);
             PerfProbe.FrameEnd();
@@ -991,13 +991,13 @@ namespace SeamlessInteriors
         // the one direction it has been caught wrong: the record says "outside" while the player
         // is standing in a parked room. That is said out loud, because it means something upstream
         // of here is broken and this is only catching it.
-        public static bool ResolvePlayerInside(SeamlessInteriorInstance instance, Vector3 pos)
+        public static bool ResolvePlayerInside(SeamlessInteriorInstance instance, Vector3 position)
         {
             if (PlayerIsInAnotherParkedBuilding(instance)) return false;
-            bool recorded = ResolvePlayerInsideAsRecorded(instance, pos);
+            bool recorded = ResolvePlayerInsideAsRecorded(instance, position);
             if (recorded) return true;
 
-            if (instance != null && instance.IsPositionInParkedRoom(pos, 0f))
+            if (instance != null && instance.IsPositionInParkedRoom(position, 0f))
             {
                 ModLogger.Warning($"[LOAD-STATE] {instance.Config.ResolvedInstanceId}: the save says 'outside' but the player is standing in the parked room - going by where the player is.");
                 return true;
@@ -1005,13 +1005,13 @@ namespace SeamlessInteriors
             return false;
         }
 
-        private static bool ResolvePlayerInsideAsRecorded(SeamlessInteriorInstance instance, Vector3 pos)
+        private static bool ResolvePlayerInsideAsRecorded(SeamlessInteriorInstance instance, Vector3 position)
         {
-            bool geometric = instance.IsPositionInside(pos);
+            bool geometric = instance.IsPositionInside(position);
 
             // Already inside this building and within its volume: a missed ray (the conveyor pipe) must not close it,
             // nor a save made elsewhere (the mine) before arriving here.
-            if (PlayerInteriorId == instance.Config.ResolvedInstanceId && (geometric || instance.IsPositionInVolume(pos, 2.0f)))
+            if (PlayerInteriorId == instance.Config.ResolvedInstanceId && (geometric || instance.IsPositionInVolume(position, 2.0f)))
                 return true;
 
             if (!IsLoadStateAuthoritative()) return geometric;
@@ -1021,7 +1021,7 @@ namespace SeamlessInteriors
                 // The save says the player was inside THIS building. Count them as inside
                 // even if geometry misses - but they do have to be near the building, so a
                 // stale save after a region change cannot open a distant house.
-                return geometric || instance.IsPositionInVolume(pos, 2.0f);
+                return geometric || instance.IsPositionInVolume(position, 2.0f);
             }
 
             // The save says the player was NOT inside this building. Do not trust the
@@ -1118,9 +1118,9 @@ namespace SeamlessInteriors
 
             // Is this a region scene the mod cares about?
             bool isSupportedExteriorScene = false;
-            foreach (var cfg in SupportedInteriors)
+            foreach (var config in SupportedInteriors)
             {
-                if (sceneName == cfg.ExteriorSceneName) { isSupportedExteriorScene = true; break; }
+                if (sceneName == config.ExteriorSceneName) { isSupportedExteriorScene = true; break; }
             }
 
             // Reset the caches - BUT only on a real region change, or while the load window
@@ -1366,11 +1366,11 @@ namespace SeamlessInteriors
             while (elapsed < timeout)
             {
                 bool allDone = true;
-                foreach (var inst in ActiveInteriors.Values)
+                foreach (var instance in ActiveInteriors.Values)
                 {
-                    if (inst.Config.ExteriorSceneName != regionSceneName) continue;
+                    if (instance.Config.ExteriorSceneName != regionSceneName) continue;
 
-                    if (inst.IsCloningRoutineActive || inst.InteriorPersisted || !inst.RunCompleted)
+                    if (instance.IsCloningRoutineActive || instance.InteriorPersisted || !instance.RunCompleted)
                     {
                         allDone = false;
                         break;
@@ -1438,9 +1438,9 @@ namespace SeamlessInteriors
             // trigger this callback, and closing the window for them would waste the shared
             // scans.
             bool unloadedSupportedExterior = false;
-            foreach (var cfg in SupportedInteriors)
+            foreach (var config in SupportedInteriors)
             {
-                if (sceneName == cfg.ExteriorSceneName) { unloadedSupportedExterior = true; break; }
+                if (sceneName == config.ExteriorSceneName) { unloadedSupportedExterior = true; break; }
             }
 
             if (unloadedSupportedExterior || !SceneScan.InLoadPhase)
@@ -1604,8 +1604,8 @@ namespace SeamlessInteriors
 
             while (elapsed < timeout)
             {
-                Transform playerT = GameManager.GetPlayerTransform();
-                if (playerT != null && playerT.position.sqrMagnitude > 1f) break;
+                Transform playerTransform = GameManager.GetPlayerTransform();
+                if (playerTransform != null && playerTransform.position.sqrMagnitude > 1f) break;
 
                 yield return null;
                 elapsed += 0.5f;
@@ -1619,11 +1619,11 @@ namespace SeamlessInteriors
             if (playerSavedInside && instance.Config.IsParked)
             {
                 var playerManager = GameManager.GetPlayerManagerComponent();
-                Transform playerT = GameManager.GetPlayerTransform();
+                Transform playerTransform = GameManager.GetPlayerTransform();
 
-                if (playerManager != null && playerT != null)
+                if (playerManager != null && playerTransform != null)
                 {
-                    playerManager.TeleportPlayer(instance.Config.FallbackPosition, playerT.rotation);
+                    playerManager.TeleportPlayer(instance.Config.FallbackPosition, playerTransform.rotation);
                     ModLogger.Info($"[PARK] {instance.Config.ResolvedInstanceId}: player held at the shell until the parked clone is built.");
                 }
             }
@@ -1678,8 +1678,8 @@ namespace SeamlessInteriors
             float elapsed = 0f;
             while (elapsed < timeout)
             {
-                Transform playerT = GameManager.GetPlayerTransform();
-                if (playerT != null && playerT.position.sqrMagnitude > 1f) break;
+                Transform playerTransform = GameManager.GetPlayerTransform();
+                if (playerTransform != null && playerTransform.position.sqrMagnitude > 1f) break;
                 yield return null;
                 elapsed += 0.5f;
             }
@@ -1783,29 +1783,29 @@ namespace SeamlessInteriors
                     // PRIORITY 1: use the saved local-space position
                     // (only when the save belongs to this instance - see GetSavedPlayerLocalPosition)
                     string instanceId = instance.Config.ResolvedInstanceId;
-                    Vector3? savedLocalPos = GetSavedPlayerLocalPosition(instanceId);
-                    Quaternion? savedLocalRot = GetSavedPlayerLocalRotation(instanceId);
+                    Vector3? savedLocalPosition = GetSavedPlayerLocalPosition(instanceId);
+                    Quaternion? savedLocalRotation = GetSavedPlayerLocalRotation(instanceId);
 
-                    if (savedLocalPos.HasValue)
+                    if (savedLocalPosition.HasValue)
                     {
-                        Vector3 restoredWorldPos = instance.MasterInterior.transform.TransformPoint(savedLocalPos.Value);
-                        Quaternion restoredWorldRot = savedLocalRot.HasValue
-                            ? instance.MasterInterior.transform.rotation * savedLocalRot.Value
+                        Vector3 restoredWorldPosition = instance.MasterInterior.transform.TransformPoint(savedLocalPosition.Value);
+                        Quaternion restoredWorldRotation = savedLocalRotation.HasValue
+                            ? instance.MasterInterior.transform.rotation * savedLocalRotation.Value
                             : playerTFix.rotation;
 
-                        GameManager.GetPlayerManagerComponent().TeleportPlayer(restoredWorldPos, restoredWorldRot);
+                        GameManager.GetPlayerManagerComponent().TeleportPlayer(restoredWorldPosition, restoredWorldRotation);
                         if (s_DebugBounds)
-                            ModLogger.Info($"[PERSIST-FIX] Corrected using the saved local position: {restoredWorldPos}");
+                            ModLogger.Info($"[PERSIST-FIX] Corrected using the saved local position: {restoredWorldPosition}");
                     }
                     else
                     {
                         // Fallback: EnsureAboveGround
-                        Vector3 correctedPos = EnsureAboveGround(playerTFix.position, instance);
-                        if (correctedPos.y - playerTFix.position.y > 0.1f)
+                        Vector3 correctedPosition = EnsureAboveGround(playerTFix.position, instance);
+                        if (correctedPosition.y - playerTFix.position.y > 0.1f)
                         {
-                            playerTFix.position = correctedPos;
+                            playerTFix.position = correctedPosition;
                             if (s_DebugBounds)
-                                ModLogger.Info($"[PERSIST-FIX] Player Y corrected (fallback): {correctedPos}");
+                                ModLogger.Info($"[PERSIST-FIX] Player Y corrected (fallback): {correctedPosition}");
                         }
                     }
                 }
@@ -1866,35 +1866,35 @@ namespace SeamlessInteriors
                 if (instance.ExteriorShell != null) instance.ExteriorShell.SetActive(false);
 
                 // Move the player to the position they saved at (and keep them off the floor).
-                Transform playerT = GameManager.GetPlayerTransform();
-                if (playerT != null)
+                Transform playerTransform = GameManager.GetPlayerTransform();
+                if (playerTransform != null)
                 {
                     // One frame, so the colliders become active.
                     yield return null;
 
-                    Vector3 safePos;
-                    Quaternion safeRot = playerT.rotation;
+                    Vector3 safePosition;
+                    Quaternion safeRotation = playerTransform.rotation;
 
                     // PRIORITY 1: the saved local-space position (most reliable)
                     // (only when the save belongs to this instance - see GetSavedPlayerLocalPosition)
                     string instanceId = instance.Config.ResolvedInstanceId;
-                    Vector3? savedLocalPos = GetSavedPlayerLocalPosition(instanceId);
-                    Quaternion? savedLocalRot = GetSavedPlayerLocalRotation(instanceId);
+                    Vector3? savedLocalPosition = GetSavedPlayerLocalPosition(instanceId);
+                    Quaternion? savedLocalRotation = GetSavedPlayerLocalRotation(instanceId);
 
                     // PRIORITY 0: back from another scene through one of the building's doors.
                     if (TryTakePendingArrival(instance, out Vector3 arrival, false))
                     {
-                        safePos = EnsureAboveGround(arrival, instance);
+                        safePosition = EnsureAboveGround(arrival, instance);
                     }
-                    else if (savedLocalPos.HasValue && instance.MasterInterior != null)
+                    else if (savedLocalPosition.HasValue && instance.MasterInterior != null)
                     {
                         // Convert the local position into the current clone's world space.
-                        safePos = instance.MasterInterior.transform.TransformPoint(savedLocalPos.Value);
-                        if (savedLocalRot.HasValue)
-                            safeRot = instance.MasterInterior.transform.rotation * savedLocalRot.Value;
+                        safePosition = instance.MasterInterior.transform.TransformPoint(savedLocalPosition.Value);
+                        if (savedLocalRotation.HasValue)
+                            safeRotation = instance.MasterInterior.transform.rotation * savedLocalRotation.Value;
 
                         if (s_DebugBounds)
-                            ModLogger.Info($"[EARLY-ACTIVATE] Used the saved local position: local={savedLocalPos.Value} -> world={safePos}");
+                            ModLogger.Info($"[EARLY-ACTIVATE] Used the saved local position: local={savedLocalPosition.Value} -> world={safePosition}");
                     }
                     // PRIORITY 1b: no record of where in the room, but the save's own position stands
                     // in this parked room (see RepairInsideRecordFromSavePosition). Parking is
@@ -1903,24 +1903,24 @@ namespace SeamlessInteriors
                     else if (s_SavePositionInParkedRoom.HasValue && s_SavePositionInParkedRoomId == instanceId
                              && instance.IsPositionInParkedRoom(s_SavePositionInParkedRoom.Value, 0f))
                     {
-                        safePos = EnsureAboveGround(s_SavePositionInParkedRoom.Value, instance);
+                        safePosition = EnsureAboveGround(s_SavePositionInParkedRoom.Value, instance);
                         var pmSaved = GameManager.GetPlayerManagerComponent();
-                        if (pmSaved != null) safeRot = pmSaved.m_SaveGameRotation;
+                        if (pmSaved != null) safeRotation = pmSaved.m_SaveGameRotation;
 
-                        ModLogger.Info($"[EARLY-ACTIVATE] {instanceId}: player put back at the save file's own position in the room (X {safePos.x:F1}, Z {safePos.z:F1}).");
+                        ModLogger.Info($"[EARLY-ACTIVATE] {instanceId}: player put back at the save file's own position in the room (X {safePosition.x:F1}, Z {safePosition.z:F1}).");
                     }
                     // PRIORITY 2: the EntrySpawnPosition fallback
                     else if (instance.Config.EntrySpawnPosition != Vector3.zero)
                     {
-                        safePos = EnsureAboveGround(ParkedInteriorPoint(instance, instance.Config.EntrySpawnPosition), instance);
+                        safePosition = EnsureAboveGround(ParkedInteriorPoint(instance, instance.Config.EntrySpawnPosition), instance);
                     }
                     // PRIORITY 3: lift the current position onto the floor
                     else
                     {
-                        safePos = EnsureAboveGround(playerT.position, instance);
+                        safePosition = EnsureAboveGround(playerTransform.position, instance);
                     }
 
-                    GameManager.GetPlayerManagerComponent().TeleportPlayer(safePos, safeRot);
+                    GameManager.GetPlayerManagerComponent().TeleportPlayer(safePosition, safeRotation);
                 }
 
                 if (s_DebugBounds)
@@ -2013,11 +2013,11 @@ namespace SeamlessInteriors
                 {
                     var allRSO = instance.MasterInterior.GetComponentsInChildren<Il2Cpp.RandomSpawnObject>(true);
                     int rsoCount = 0;
-                    foreach (var rso in allRSO)
+                    foreach (var randomSpawnObject in allRSO)
                     {
-                        if (rso != null)
+                        if (randomSpawnObject != null)
                         {
-                            UnityEngine.Object.DestroyImmediate(rso);
+                            UnityEngine.Object.DestroyImmediate(randomSpawnObject);
                             rsoCount++;
                         }
                     }
@@ -2025,8 +2025,8 @@ namespace SeamlessInteriors
                         ModLogger.Info($"[RSO-CLEANUP] {instance.Config.InteriorSceneBaseName}: {rsoCount} RSO components destroyed before SetActive.");
                 }
 
-                foreach (var r in InteriorScan.Renderers(instance.MasterInterior))
-                    if (r != null) r.enabled = false;
+                foreach (var renderer in InteriorScan.Renderers(instance.MasterInterior))
+                    if (renderer != null) renderer.enabled = false;
 
                 instance.MasterInterior.SetActive(true);
 
@@ -2113,10 +2113,10 @@ namespace SeamlessInteriors
             {
                 // Covers the case where the player loaded in already standing next to the
                 // building; otherwise the watchdog's distance check picks it up later.
-                Transform hydratePlayerT = GameManager.GetPlayerTransform();
-                if (hydratePlayerT != null)
+                Transform hydratePlayerTransform = GameManager.GetPlayerTransform();
+                if (hydratePlayerTransform != null)
                 {
-                    float d = Vector3.Distance(hydratePlayerT.position, instance.Config.FallbackPosition);
+                    float d = Vector3.Distance(hydratePlayerTransform.position, instance.Config.FallbackPosition);
                     MaybeRequestHydrationByDistance(instance, d);
                 }
             }

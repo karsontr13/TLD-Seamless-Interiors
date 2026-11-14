@@ -57,14 +57,14 @@ namespace SeamlessInteriors
                     s_KillerMatIdle = MakeKillerMaterial(KILLER_COLOR_IDLE);
                     s_KillerMatHeldOut = MakeKillerMaterial(KILLER_COLOR_HELD_OUT);
                 }
-                Vector3 camPos = main.transform.position;
+                Vector3 camPosition = main.transform.position;
 
                 var killers = uniStorm.m_WeatherParticleManager.m_AllParticleKillers;
                 int shown = 0;
-                for (int i = 0; i < killers.Count; i++)
+                for (int index = 0; index < killers.Count; index++)
                 {
-                    var k = killers[i];
-                    PlaceKillerBox(ref shown, k.m_Bounds, k.ShouldBeActive(camPos) ? s_KillerMatActive : s_KillerMatIdle);
+                    var particleKillerInstance = killers[index];
+                    PlaceKillerBox(ref shown, particleKillerInstance.m_Bounds, particleKillerInstance.ShouldBeActive(camPosition) ? s_KillerMatActive : s_KillerMatIdle);
                 }
 
                 // The mod takes a room's killers OUT of the game's list while the player is outside
@@ -74,14 +74,14 @@ namespace SeamlessInteriors
                 {
                     if (instance == null || instance.CustomKillers == null || instance.CustomKillers.Count == 0) continue;
                     if (killers.Contains(instance.CustomKillers[0])) continue;
-                    foreach (var pk in instance.CustomKillers) PlaceKillerBox(ref shown, pk.m_Bounds, s_KillerMatHeldOut);
+                    foreach (var particleKiller in instance.CustomKillers) PlaceKillerBox(ref shown, particleKiller.m_Bounds, s_KillerMatHeldOut);
                 }
                 HideKillerBoxesFrom(shown);
             }
-            catch (System.Exception e)
+            catch (System.Exception exception)
             {
                 // A developer display must never take the frame down with it: switch it off.
-                ModLogger.Warning($"[KILLER-DISPLAY] Snow killer display switched off after an error: {e.Message}");
+                ModLogger.Warning($"[KILLER-DISPLAY] Snow killer display switched off after an error: {exception.Message}");
                 s_PrefShowSnowKillers.Value = false;
                 ClearSnowKillerDisplay();
             }
@@ -89,11 +89,11 @@ namespace SeamlessInteriors
 
         private static Material MakeKillerMaterial(Color color)
         {
-            var m = new Material(Shader.Find("Sprites/Default"));
-            m.color = color;
-            m.renderQueue = 3500;
-            m.hideFlags |= HideFlags.DontUnloadUnusedAsset;
-            return m;
+            var material = new Material(Shader.Find("Sprites/Default"));
+            material.color = color;
+            material.renderQueue = 3500;
+            material.hideFlags |= HideFlags.DontUnloadUnusedAsset;
+            return material;
         }
 
         private static void PlaceKillerBox(ref int shown, Bounds b, Material material)
@@ -105,9 +105,9 @@ namespace SeamlessInteriors
                 box.name = "SI_SnowKillerDisplay";
                 Object.Destroy(box.GetComponent<Collider>());
                 Object.DontDestroyOnLoad(box);
-                var r = box.GetComponent<MeshRenderer>();
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                r.receiveShadows = false;
+                var meshRenderer = box.GetComponent<MeshRenderer>();
+                meshRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                meshRenderer.receiveShadows = false;
                 if (shown < s_KillerDisplayBoxes.Count) s_KillerDisplayBoxes[shown] = box;
                 else s_KillerDisplayBoxes.Add(box);
             }
@@ -121,9 +121,9 @@ namespace SeamlessInteriors
 
         private static void HideKillerBoxesFrom(int first)
         {
-            for (int i = first; i < s_KillerDisplayBoxes.Count; i++)
+            for (int index = first; index < s_KillerDisplayBoxes.Count; index++)
             {
-                var box = s_KillerDisplayBoxes[i];
+                var box = s_KillerDisplayBoxes[index];
                 if (box != null && box.activeSelf) box.SetActive(false);
             }
         }

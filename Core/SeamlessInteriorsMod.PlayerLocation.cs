@@ -31,19 +31,19 @@ namespace SeamlessInteriors
         internal static bool ArrivalProtected => !string.IsNullOrEmpty(s_PendingArrivalInstance) || Time.realtimeSinceStartup < s_ArrivalGraceUntil;
 
         // The pending arrival point inside this clone; false when none is waiting for it.
-        internal static bool TryTakePendingArrival(SeamlessInteriorInstance instance, out Vector3 pos, bool consume = true)
+        internal static bool TryTakePendingArrival(SeamlessInteriorInstance instance, out Vector3 position, bool consume = true)
         {
-            pos = Vector3.zero;
+            position = Vector3.zero;
             if (instance == null || instance.MasterInterior == null
                 || s_PendingArrivalInstance != instance.Config.ResolvedInstanceId) return false;
 
             string pointName = s_PendingArrivalPoint;
             if (consume) { s_PendingArrivalInstance = null; s_PendingArrivalPoint = null; }
 
-            foreach (Transform t in instance.MasterInterior.GetComponentsInChildren<Transform>(true))
+            foreach (Transform transform in instance.MasterInterior.GetComponentsInChildren<Transform>(true))
             {
-                if (t == null || t.name != pointName) continue;
-                pos = t.position;
+                if (transform == null || transform.name != pointName) continue;
+                position = transform.position;
                 ModLogger.Info($"[RETURN] {instance.Config.ResolvedInstanceId}: placing the player at point '{pointName}' in the room.");
                 return true;
             }
@@ -58,19 +58,19 @@ namespace SeamlessInteriors
             if (string.IsNullOrEmpty(s_PendingArrivalInstance)) yield break;
             s_ArrivalGraceUntil = Time.realtimeSinceStartup + 4f;   // covers the landing after the last placement
             SeamlessInteriorInstance instance = null;
-            foreach (var inst in ActiveInteriors.Values)
-                if (inst != null && inst.Config.ResolvedInstanceId == s_PendingArrivalInstance) instance = inst;
+            foreach (var interiorInstance in ActiveInteriors.Values)
+                if (interiorInstance != null && interiorInstance.Config.ResolvedInstanceId == s_PendingArrivalInstance) instance = interiorInstance;
             if (instance == null || !TryTakePendingArrival(instance, out Vector3 arrival)) { s_PendingArrivalInstance = null; s_PendingArrivalPoint = null; yield break; }
 
             for (int pass = 0; pass < 3; pass++)
             {
                 if (instance.MasterInterior == null) yield break;
                 if (!instance.MasterInterior.activeSelf) instance.MasterInterior.SetActive(true);
-                Transform playerT = GameManager.GetPlayerTransform();
-                if (playerT == null) yield break;
-                if (pass == 0 || playerT.position.y < arrival.y - 2f || Vector3.Distance(playerT.position, arrival) > 40f)
+                Transform playerTransform = GameManager.GetPlayerTransform();
+                if (playerTransform == null) yield break;
+                if (pass == 0 || playerTransform.position.y < arrival.y - 2f || Vector3.Distance(playerTransform.position, arrival) > 40f)
                 {
-                    GameManager.GetPlayerManagerComponent().TeleportPlayer(EnsureAboveGround(arrival, instance), playerT.rotation);
+                    GameManager.GetPlayerManagerComponent().TeleportPlayer(EnsureAboveGround(arrival, instance), playerTransform.rotation);
                     MarkPlayerInside(instance, "maden donusu");
                     SyncExternalHiddenObjects();
                     if (pass > 0) ModLogger.Info($"[RETURN] {instance.Config.ResolvedInstanceId}: the player was falling and was placed again.");
@@ -101,7 +101,7 @@ namespace SeamlessInteriors
         {
             var links = instance.Config.SubInteriorLinks;
             if (links == null) return false;
-            for (int i = 0; i < links.Count; i++) if (links[i] != null && links[i].TargetInstanceId == targetId) return true;
+            for (int index = 0; index < links.Count; index++) if (links[index] != null && links[index].TargetInstanceId == targetId) return true;
             return false;
         }
 
@@ -184,15 +184,15 @@ namespace SeamlessInteriors
             // parent's shell, so the parent's shell and external objects come back with it.
             if (leaving && instance.ExteriorShell == null)
             {
-                foreach (var parentInst in ActiveInteriors.Values)
+                foreach (var parentInstance in ActiveInteriors.Values)
                 {
-                    if (parentInst == null || parentInst.Config.SubInteriorLinks == null) continue;
-                    foreach (var link in parentInst.Config.SubInteriorLinks)
+                    if (parentInstance == null || parentInstance.Config.SubInteriorLinks == null) continue;
+                    foreach (var link in parentInstance.Config.SubInteriorLinks)
                     {
                         if (link.TargetInstanceId != instance.Config.ResolvedInstanceId) continue;
 
-                        HideInteriorCompletely(parentInst);
-                        if (parentInst.ExteriorShell != null) parentInst.ExteriorShell.SetActive(true);
+                        HideInteriorCompletely(parentInstance);
+                        if (parentInstance.ExteriorShell != null) parentInstance.ExteriorShell.SetActive(true);
                         break;
                     }
                 }
@@ -229,7 +229,7 @@ namespace SeamlessInteriors
         private static float s_NextDoorlessExitCheck = 0f;
         private static int s_DoorlessExitConfirmations = 0;
 
-        public static void TickDoorlessExitDetection(Vector3 playerPos)
+        public static void TickDoorlessExitDetection(Vector3 playerPosition)
         {
             string id = PlayerInteriorId;
             if (id == null)
@@ -283,7 +283,7 @@ namespace SeamlessInteriors
                 return;
             }
 
-            if (instance.IsPositionInVolume(playerPos, DOORLESS_EXIT_VOLUME_PADDING) || instance.IsPositionInside(playerPos))
+            if (instance.IsPositionInVolume(playerPosition, DOORLESS_EXIT_VOLUME_PADDING) || instance.IsPositionInside(playerPosition))
             {
                 s_DoorlessExitConfirmations = 0;
                 return;
@@ -292,7 +292,7 @@ namespace SeamlessInteriors
             if (++s_DoorlessExitConfirmations < DOORLESS_EXIT_CONFIRMATIONS) return;
             s_DoorlessExitConfirmations = 0;
 
-            ModLogger.Info($"[DOORLESS-EXIT] {id}: the player has left the building without using a door (pos={playerPos}), closing the interior.");
+            ModLogger.Info($"[DOORLESS-EXIT] {id}: the player has left the building without using a door (pos={playerPosition}), closing the interior.");
 
             // Same as a door: the watchdog stands back for a moment and the post-load authority ends.
             NotifyPortalUsed();

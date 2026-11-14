@@ -64,10 +64,10 @@ namespace SeamlessInteriors
 
             Vector3[] readVertices;
             int[] readTriangles;
-            bool ok = TryReadMeshFromGpu(mesh, out readVertices, out readTriangles);
+            bool succeeded = TryReadMeshFromGpu(mesh, out readVertices, out readTriangles);
 
-            s_ReadMeshCache[id] = ok ? new ReadMesh { Vertices = readVertices, Triangles = readTriangles } : null;
-            if (!ok) return false;
+            s_ReadMeshCache[id] = succeeded ? new ReadMesh { Vertices = readVertices, Triangles = readTriangles } : null;
+            if (!succeeded) return false;
 
             vertices = readVertices;
             triangles = readTriangles;
@@ -103,10 +103,10 @@ namespace SeamlessInteriors
                 if (raw == null) return false;
 
                 var read = new Vector3[vertexCount];
-                for (int i = 0; i < vertexCount; i++)
+                for (int index = 0; index < vertexCount; index++)
                 {
-                    int o = i * stride;
-                    read[i] = new Vector3(System.BitConverter.ToSingle(raw, o),
+                    int o = index * stride;
+                    read[index] = new Vector3(System.BitConverter.ToSingle(raw, o),
                                           System.BitConverter.ToSingle(raw, o + 4),
                                           System.BitConverter.ToSingle(raw, o + 8));
                 }
@@ -114,11 +114,11 @@ namespace SeamlessInteriors
                 // POSITIVE CONTROL. The read positions must span exactly the bounds the mesh
                 // already reports. If they do not, the vertex layout is not what was assumed and
                 // the numbers are meaningless, so the read is refused rather than trusted.
-                Vector3 min = read[0], max = read[0];
-                for (int i = 1; i < vertexCount; i++) { min = Vector3.Min(min, read[i]); max = Vector3.Max(max, read[i]); }
+                Vector3 minimumCorner = read[0], maximumCorner = read[0];
+                for (int index = 1; index < vertexCount; index++) { minimumCorner = Vector3.Min(minimumCorner, read[index]); maximumCorner = Vector3.Max(maximumCorner, read[index]); }
                 Bounds bounds = mesh.bounds;
-                if ((min - bounds.min).sqrMagnitude > READBACK_BOUNDS_TOLERANCE_SQR
-                 || (max - bounds.max).sqrMagnitude > READBACK_BOUNDS_TOLERANCE_SQR)
+                if ((minimumCorner - bounds.min).sqrMagnitude > READBACK_BOUNDS_TOLERANCE_SQR
+                 || (maximumCorner - bounds.max).sqrMagnitude > READBACK_BOUNDS_TOLERANCE_SQR)
                 {
                     ModLogger.Info($"[MESH-READ] '{mesh.name}': the corners read from the GPU do not match mesh.bounds, so the read was refused.");
                     return false;
@@ -133,25 +133,25 @@ namespace SeamlessInteriors
                 byte[] rawIndices = ReadBuffer(indexBuffer, indexCount * indexStride);
                 if (rawIndices == null) return false;
 
-                var tris = new int[indexCount];
-                for (int i = 0; i < indexCount; i++)
+                var otherTriangles = new int[indexCount];
+                for (int index = 0; index < indexCount; index++)
                 {
-                    tris[i] = indexStride == 2
-                        ? System.BitConverter.ToUInt16(rawIndices, i * 2)
-                        : System.BitConverter.ToInt32(rawIndices, i * 4);
-                    if (tris[i] < 0 || tris[i] >= vertexCount) return false;
+                    otherTriangles[index] = indexStride == 2
+                        ? System.BitConverter.ToUInt16(rawIndices, index * 2)
+                        : System.BitConverter.ToInt32(rawIndices, index * 4);
+                    if (otherTriangles[index] < 0 || otherTriangles[index] >= vertexCount) return false;
                 }
 
                 vertices = read;
-                triangles = tris;
+                triangles = otherTriangles;
 
                 if (s_DebugBounds)
                     ModLogger.Info($"[MESH-READ] '{mesh.name}': {vertexCount} corners and {indexCount / 3} triangles were read from the GPU.");
                 return true;
             }
-            catch (System.Exception e)
+            catch (System.Exception exception)
             {
-                ModLogger.Info($"[MESH-READ] '{(mesh != null ? mesh.name : "null")}' could not be read from the GPU: {e.Message}");
+                ModLogger.Info($"[MESH-READ] '{(mesh != null ? mesh.name : "null")}' could not be read from the GPU: {exception.Message}");
                 return false;
             }
             finally
@@ -177,39 +177,39 @@ namespace SeamlessInteriors
                 byte[] raw = ReadBuffer(vertexBuffer, count * stride);
                 if (raw == null) return null;
 
-                var pos = new Vector3[count];
+                var position = new Vector3[count];
                 Vector3[] normals = null;
                 Color32[] colors = null;
                 Vector2[] uv0 = null, uv1 = null;
                 int offset = 0;
-                foreach (var a in mesh.GetVertexAttributes())
+                foreach (var vertexAttributeDescriptor in mesh.GetVertexAttributes())
                 {
-                    if (a.stream != 0) return null;
-                    int size = FormatSize(a.format) * a.dimension;
+                    if (vertexAttributeDescriptor.stream != 0) return null;
+                    int size = FormatSize(vertexAttributeDescriptor.format) * vertexAttributeDescriptor.dimension;
                     if (size <= 0) return null;
                     int at = offset;
-                    if (a.attribute == VertexAttribute.Position)
+                    if (vertexAttributeDescriptor.attribute == VertexAttribute.Position)
                     {
-                        if (a.format != VertexAttributeFormat.Float32 || a.dimension < 3) return null;
-                        for (int i = 0; i < count; i++) pos[i] = new Vector3(ReadValue(raw, i * stride + at, a.format), ReadValue(raw, i * stride + at + 4, a.format), ReadValue(raw, i * stride + at + 8, a.format));
+                        if (vertexAttributeDescriptor.format != VertexAttributeFormat.Float32 || vertexAttributeDescriptor.dimension < 3) return null;
+                        for (int innerIndex = 0; innerIndex < count; innerIndex++) position[innerIndex] = new Vector3(ReadValue(raw, innerIndex * stride + at, vertexAttributeDescriptor.format), ReadValue(raw, innerIndex * stride + at + 4, vertexAttributeDescriptor.format), ReadValue(raw, innerIndex * stride + at + 8, vertexAttributeDescriptor.format));
                     }
-                    else if (a.attribute == VertexAttribute.Normal && a.dimension >= 3)
+                    else if (vertexAttributeDescriptor.attribute == VertexAttribute.Normal && vertexAttributeDescriptor.dimension >= 3)
                     {
-                        int step = FormatSize(a.format);
+                        int step = FormatSize(vertexAttributeDescriptor.format);
                         normals = new Vector3[count];
-                        for (int i = 0; i < count; i++) normals[i] = new Vector3(ReadValue(raw, i * stride + at, a.format), ReadValue(raw, i * stride + at + step, a.format), ReadValue(raw, i * stride + at + 2 * step, a.format));
+                        for (int innerIndex = 0; innerIndex < count; innerIndex++) normals[innerIndex] = new Vector3(ReadValue(raw, innerIndex * stride + at, vertexAttributeDescriptor.format), ReadValue(raw, innerIndex * stride + at + step, vertexAttributeDescriptor.format), ReadValue(raw, innerIndex * stride + at + 2 * step, vertexAttributeDescriptor.format));
                     }
-                    else if (a.attribute == VertexAttribute.Color && a.format == VertexAttributeFormat.UNorm8 && a.dimension == 4)
+                    else if (vertexAttributeDescriptor.attribute == VertexAttribute.Color && vertexAttributeDescriptor.format == VertexAttributeFormat.UNorm8 && vertexAttributeDescriptor.dimension == 4)
                     {
                         colors = new Color32[count];
-                        for (int i = 0; i < count; i++) { int o = i * stride + at; colors[i] = new Color32(raw[o], raw[o + 1], raw[o + 2], raw[o + 3]); }
+                        for (int innerIndex = 0; innerIndex < count; innerIndex++) { int o = innerIndex * stride + at; colors[innerIndex] = new Color32(raw[o], raw[o + 1], raw[o + 2], raw[o + 3]); }
                     }
-                    else if ((a.attribute == VertexAttribute.TexCoord0 || a.attribute == VertexAttribute.TexCoord1) && a.dimension >= 2)
+                    else if ((vertexAttributeDescriptor.attribute == VertexAttribute.TexCoord0 || vertexAttributeDescriptor.attribute == VertexAttribute.TexCoord1) && vertexAttributeDescriptor.dimension >= 2)
                     {
-                        int step = FormatSize(a.format);
+                        int step = FormatSize(vertexAttributeDescriptor.format);
                         var uv = new Vector2[count];
-                        for (int i = 0; i < count; i++) uv[i] = new Vector2(ReadValue(raw, i * stride + at, a.format), ReadValue(raw, i * stride + at + step, a.format));
-                        if (a.attribute == VertexAttribute.TexCoord0) uv0 = uv; else uv1 = uv;
+                        for (int innerIndex = 0; innerIndex < count; innerIndex++) uv[innerIndex] = new Vector2(ReadValue(raw, innerIndex * stride + at, vertexAttributeDescriptor.format), ReadValue(raw, innerIndex * stride + at + step, vertexAttributeDescriptor.format));
+                        if (vertexAttributeDescriptor.attribute == VertexAttribute.TexCoord0) uv0 = uv; else uv1 = uv;
                     }
                     offset += size;
                 }
@@ -224,34 +224,34 @@ namespace SeamlessInteriors
 
                 var copy = new Mesh { name = mesh.name + "_SI" };
                 if (count > 65535) copy.indexFormat = IndexFormat.UInt32;
-                copy.vertices = pos;
+                copy.vertices = position;
                 if (normals != null) copy.normals = normals;
                 if (colors != null) copy.colors32 = colors;
                 if (uv0 != null) copy.uv = uv0;
                 if (uv1 != null) copy.uv2 = uv1;
                 // The parts the renderer draws, as one list: a copy with more parts than materials would draw the rest too.
-                var tris = new List<int>();
+                var triangles = new List<int>();
                 for (int s = 0; s < Mathf.Min(subMeshes, mesh.subMeshCount); s++)
                 {
                     var sub = mesh.GetSubMesh(s);
                     if (sub.topology != MeshTopology.Triangles) return null;
-                    for (int k = 0; k < sub.indexCount; k++)
+                    for (int deepIndex = 0; deepIndex < sub.indexCount; deepIndex++)
                     {
-                        int byteAt = (sub.indexStart + k) * indexStride;
+                        int byteAt = (sub.indexStart + deepIndex) * indexStride;
                         int index = (indexStride == 2 ? System.BitConverter.ToUInt16(rawIndices, byteAt) : System.BitConverter.ToInt32(rawIndices, byteAt)) + sub.baseVertex;
                         if (index < 0 || index >= count) return null;
-                        tris.Add(index);
+                        triangles.Add(index);
                     }
                 }
-                copy.triangles = tris.ToArray();
+                copy.triangles = triangles.ToArray();
                 copy.RecalculateBounds();
                 // POSITIVE CONTROL, as for a read: the copy spans the original.
                 if ((copy.bounds.size - mesh.bounds.size).sqrMagnitude > READBACK_BOUNDS_TOLERANCE_SQR * 4f) { Object.Destroy(copy); return null; }
                 return copy;
             }
-            catch (System.Exception e)
+            catch (System.Exception exception)
             {
-                ModLogger.Info($"[MESH-READ] '{mesh.name}' could not be copied: {e.Message}");
+                ModLogger.Info($"[MESH-READ] '{mesh.name}' could not be copied: {exception.Message}");
                 return null;
             }
             finally

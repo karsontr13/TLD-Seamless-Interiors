@@ -51,7 +51,7 @@ namespace SeamlessInteriors
         // is short is a hole snow falls through, so it takes the prefab's real extent and
         // the approximation is left to the callers that actually want a room shape.
         private static void BuildParticleKillerSlices(SeamlessInteriorInstance instance,
-                                                      GameObject particleKillerObj,
+                                                      GameObject particleKillerGameObject,
                                                       Bounds fallbackLocalBounds)
         {
             var uniStorm = GetCachedUniStorm();
@@ -62,7 +62,7 @@ namespace SeamlessInteriors
             if (uniStorm != null && uniStorm.m_WeatherParticleManager != null)
             {
                 var inForce = uniStorm.m_WeatherParticleManager.m_AllParticleKillers;
-                foreach (var pk in instance.CustomKillers) inForce.Remove(pk);
+                foreach (var particleKiller in instance.CustomKillers) inForce.Remove(particleKiller);
             }
             instance.CustomKillers.Clear();
 
@@ -92,14 +92,14 @@ namespace SeamlessInteriors
             // Two families with different reach, as the base game does it. Previously one
             // set carried both flags at TRIGGER_PADDING, which is 0.5m per side on XZ -
             // roughly a ninth of the room the game gives itself for blowing snow.
-            AddKillerFamily(instance, particleKillerObj, localBounds, FALLING_KILLER_PADDING,
+            AddKillerFamily(instance, particleKillerGameObject, localBounds, FALLING_KILLER_PADDING,
                             killsFalling: true, killsBlowing: false);
-            AddKillerFamily(instance, particleKillerObj, localBounds, BLOWING_KILLER_PADDING,
+            AddKillerFamily(instance, particleKillerGameObject, localBounds, BLOWING_KILLER_PADDING,
                             killsFalling: false, killsBlowing: true);
         }
 
         private static void AddKillerFamily(SeamlessInteriorInstance instance,
-                                            GameObject particleKillerObj,
+                                            GameObject particleKillerGameObject,
                                             Bounds localBounds,
                                             Vector3 padding,
                                             bool killsFalling,
@@ -108,7 +108,7 @@ namespace SeamlessInteriors
             Bounds expandedBounds = localBounds;
             expandedBounds.Expand(padding);
 
-            Transform killerT = particleKillerObj.transform;
+            Transform killerTransform = particleKillerGameObject.transform;
 
             // WHY SLICE AT ALL: a killer takes a WORLD-SPACE AABB, so a rotated clone's
             // volume has to be approximated by an axis-aligned one. Cutting it into a grid
@@ -120,7 +120,7 @@ namespace SeamlessInteriors
             // partition of a box is exactly the box, so the slices were only ever costing
             // per-particle tests for identical coverage. Most configs are unrotated, so
             // emit one killer for those instead of up to 36.
-            bool rotated = Quaternion.Angle(killerT.rotation, Quaternion.identity) > KILLER_ROTATION_EPSILON_DEGREES;
+            bool rotated = Quaternion.Angle(killerTransform.rotation, Quaternion.identity) > KILLER_ROTATION_EPSILON_DEGREES;
 
             int sliceCountX = 1;
             int sliceCountZ = 1;
@@ -152,7 +152,7 @@ namespace SeamlessInteriors
                 for (int iz = 0; iz < sliceCountZ; iz++)
                 {
                     var pki = new Il2CppTLD.WeatherParticle.WeatherParticleManager.ParticleKillerInstance();
-                    pki.m_OwnerGameObject = particleKillerObj;
+                    pki.m_OwnerGameObject = particleKillerGameObject;
                     pki.m_KillsFallingSnow = killsFalling;
                     pki.m_KillsBlowingSnow = killsBlowing;
 
@@ -161,23 +161,23 @@ namespace SeamlessInteriors
 
                     // Killers take world-space AABBs, so transform the eight corners
                     // and take their axis-aligned envelope.
-                    Vector3 min = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
-                    Vector3 max = new Vector3(float.MinValue, float.MinValue, float.MinValue);
+                    Vector3 minimumCorner = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
+                    Vector3 maximumCorner = new Vector3(float.MinValue, float.MinValue, float.MinValue);
 
-                    for (int k = 0; k < 8; k++)
+                    for (int deepIndex = 0; deepIndex < 8; deepIndex++)
                     {
                         Vector3 corner = c + new Vector3(
-                            ((k & 1) == 0) ? e.x : -e.x,
-                            ((k & 2) == 0) ? e.y : -e.y,
-                            ((k & 4) == 0) ? e.z : -e.z);
+                            ((deepIndex & 1) == 0) ? e.x : -e.x,
+                            ((deepIndex & 2) == 0) ? e.y : -e.y,
+                            ((deepIndex & 4) == 0) ? e.z : -e.z);
 
-                        Vector3 wp = killerT.TransformPoint(corner);
-                        min = Vector3.Min(min, wp);
-                        max = Vector3.Max(max, wp);
+                        Vector3 wp = killerTransform.TransformPoint(corner);
+                        minimumCorner = Vector3.Min(minimumCorner, wp);
+                        maximumCorner = Vector3.Max(maximumCorner, wp);
                     }
 
                     Bounds sliceAABB = new Bounds();
-                    sliceAABB.SetMinMax(min, max);
+                    sliceAABB.SetMinMax(minimumCorner, maximumCorner);
                     sliceAABB.Expand(0.5f);   // small overlap so no gap forms between slices
 
                     pki.m_Bounds = sliceAABB;
@@ -204,11 +204,11 @@ namespace SeamlessInteriors
         {
             if (instance.MasterInterior == null) return;
 
-            var particleKillerT = instance.MasterInterior.transform.Find("ParticleKiller");
-            if (particleKillerT == null) return;
+            var particleKillerTransform = instance.MasterInterior.transform.Find("ParticleKiller");
+            if (particleKillerTransform == null) return;
 
             // The kill volumes apply their own padding now, so the raw bounds go in.
-            BuildParticleKillerSlices(instance, particleKillerT.gameObject, localBounds);
+            BuildParticleKillerSlices(instance, particleKillerTransform.gameObject, localBounds);
         }
 
         // First-time setup: creates the ParticleKiller object, its trigger volume,
@@ -218,15 +218,15 @@ namespace SeamlessInteriors
             Bounds expandedBounds = localBounds;
             expandedBounds.Expand(TRIGGER_PADDING);
 
-            GameObject particleKillerObj = new GameObject("ParticleKiller");
-            particleKillerObj.transform.SetParent(instance.MasterInterior.transform, false);
-            particleKillerObj.transform.localPosition = Vector3.zero;
-            particleKillerObj.transform.localRotation = Quaternion.identity;
-            particleKillerObj.layer = LayerMask.NameToLayer("TriggerIgnoreRaycast");
+            GameObject particleKillerGameObject = new GameObject("ParticleKiller");
+            particleKillerGameObject.transform.SetParent(instance.MasterInterior.transform, false);
+            particleKillerGameObject.transform.localPosition = Vector3.zero;
+            particleKillerGameObject.transform.localRotation = Quaternion.identity;
+            particleKillerGameObject.layer = LayerMask.NameToLayer("TriggerIgnoreRaycast");
 
             // Trigger volume covering the whole interior; also used as the safehouse
             // collider and for inside/outside tests.
-            BoxCollider triggerBox = particleKillerObj.AddComponent<BoxCollider>();
+            BoxCollider triggerBox = particleKillerGameObject.AddComponent<BoxCollider>();
             triggerBox.isTrigger = true;
             triggerBox.center = expandedBounds.center;
             triggerBox.size = expandedBounds.size;
@@ -234,7 +234,7 @@ namespace SeamlessInteriors
 
             // NOT expandedBounds: the kill volumes reach much further than the trigger box
             // and apply their own padding, so they take the raw interior bounds.
-            BuildParticleKillerSlices(instance, particleKillerObj, localBounds);
+            BuildParticleKillerSlices(instance, particleKillerGameObject, localBounds);
 
             // The box stays a plain volume: the doors, not physics, move the player in and out.
             CreateVanillaIndoorSpace(instance);
@@ -297,17 +297,17 @@ namespace SeamlessInteriors
             // came up with a long silence and then an abrupt loud gust, while the two loads where
             // it did not run (Timberwolf Mountain, Sundered Pass) gave the game's normal low
             // continuous bed. Throwing away a healthy loop to post a replacement is not free.
-            foreach (var w in winds)
+            foreach (var wind in winds)
             {
-                if (w == null) continue;
+                if (wind == null) continue;
 
-                if (w.m_WindLoopAudioInstance == 0)
+                if (wind.m_WindLoopAudioInstance == 0)
                 {
-                    ForceRestartWindAudio(w, "after-load");
+                    ForceRestartWindAudio(wind, "after-load");
                     continue;
                 }
 
-                ModLogger.Info($"[WIND-RESTORE] The running loop was left alone, id={w.m_WindLoopAudioInstance}.");
+                ModLogger.Info($"[WIND-RESTORE] The running loop was left alone, id={wind.m_WindLoopAudioInstance}.");
             }
 
             // Then put the loop where the player's current inside/outside state says it belongs.
@@ -318,12 +318,12 @@ namespace SeamlessInteriors
             // every load has no value in normal play.
             if (!s_DebugBounds) yield break;
 
-            for (int i = 0; i < 5; i++)
+            for (int index = 0; index < 5; index++)
             {
                 yield return new WaitForSeconds(2f);
-                var w0 = UnityEngine.Object.FindObjectOfType<Il2Cpp.Wind>();
-                if (w0 == null) continue;
-                ModLogger.Info($"[WIND-WATCH t+{(i + 1) * 2}s] id={w0.m_WindLoopAudioInstance} forceStopped={w0.m_WindAudioForceStopped} occluded={w0.m_PlayerOccluded} mph={w0.GetSpeedMPH():F1} occl=({DescribeAudioOcclusion()})");
+                var firstWind = UnityEngine.Object.FindObjectOfType<Il2Cpp.Wind>();
+                if (firstWind == null) continue;
+                ModLogger.Info($"[WIND-WATCH t+{(index + 1) * 2}s] id={firstWind.m_WindLoopAudioInstance} forceStopped={firstWind.m_WindAudioForceStopped} occluded={firstWind.m_PlayerOccluded} mph={firstWind.GetSpeedMPH():F1} occl=({DescribeAudioOcclusion()})");
             }
         }
 
@@ -337,8 +337,8 @@ namespace SeamlessInteriors
             var wind = UnityEngine.Object.FindObjectOfType<Il2Cpp.Wind>();
             if (wind == null) yield break;
 
-            Transform playerT = GameManager.GetPlayerTransform();
-            if (playerT == null) yield break;
+            Transform playerTransform = GameManager.GetPlayerTransform();
+            if (playerTransform == null) yield break;
 
             bool playerInside = s_IsPlayerInsideClone;
 
@@ -360,7 +360,7 @@ namespace SeamlessInteriors
                 bool reallyInside = savedInstance != null
                                     && savedInstance.MasterInterior != null
                                     && savedInstance.MasterInterior.activeInHierarchy
-                                    && savedInstance.IsPositionInside(playerT.position);
+                                    && savedInstance.IsPositionInside(playerTransform.position);
 
                 if (reallyInside)
                 {

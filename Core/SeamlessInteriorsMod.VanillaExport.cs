@@ -49,9 +49,9 @@ namespace SeamlessInteriors
             s_VanillaExportArmed = true;
             ShowExportMessage("Seamless Interiors: saving your buildings for the base game...");
             try { GameManager.TriggerSurvivalSaveAndDisplayHUDMessage(); }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[UNINSTALL] Could not start the save: {ex.Message}");
+                ModLogger.Warning($"[UNINSTALL] Could not start the save: {exception.Message}");
             }
         }
 
@@ -77,9 +77,9 @@ namespace SeamlessInteriors
             var fireCache = new Dictionary<string, Dictionary<string, string>>();
             var regionCache = new Dictionary<string, RegionSave>();
 
-            foreach (var cfg in SupportedInteriors)
+            foreach (var config in SupportedInteriors)
             {
-                string id = cfg.ResolvedInstanceId;
+                string id = config.ResolvedInstanceId;
 
                 // A building the mod owns has its gear file, so ProbeLegacySave never imports it again.
                 if (!SaveStore.Exists(id + "_inactive_scene_gear.json")) continue;
@@ -95,8 +95,8 @@ namespace SeamlessInteriors
                     if (facts == null || !facts.HasTransform || string.IsNullOrEmpty(facts.Key))
                     {
                         int n;
-                        missing.TryGetValue(cfg.ExteriorSceneName, out n);
-                        missing[cfg.ExteriorSceneName] = n + 1;
+                        missing.TryGetValue(config.ExteriorSceneName, out n);
+                        missing[config.ExteriorSceneName] = n + 1;
                         ModLogger.Warning($"[UNINSTALL] {id}: no index for this building, skipped.");
                         continue;
                     }
@@ -121,8 +121,8 @@ namespace SeamlessInteriors
 
                     string summary;
                     string json = BuildVanillaSceneJson(saveName, id, facts, FireRecordsOf(saveName, facts.Region, fireCache), out summary);
-                    var fmt = Utils.DeserializeObject<SceneSaveGameFormat>(json);
-                    if (fmt == null || string.IsNullOrEmpty(fmt.m_GearManagerSerialized))
+                    var saveFormat = Utils.DeserializeObject<SceneSaveGameFormat>(json);
+                    if (saveFormat == null || string.IsNullOrEmpty(saveFormat.m_GearManagerSerialized))
                     {
                         ModLogger.Warning($"[UNINSTALL] {id}: scene record could not be built, skipped.");
                         failed++;
@@ -130,7 +130,7 @@ namespace SeamlessInteriors
                     }
 
                     BackUpVanillaKey(saveName, id, key);
-                    if (!SaveGameSlots.SaveDataToSlot(slot, key, fmt))
+                    if (!SaveGameSlots.SaveDataToSlot(slot, key, saveFormat))
                     {
                         ModLogger.Warning($"[UNINSTALL] {id}: the game refused the record '{key}'.");
                         failed++;
@@ -142,9 +142,9 @@ namespace SeamlessInteriors
                     exported.Add(facts);
                     written++;
                 }
-                catch (System.Exception ex)
+                catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[UNINSTALL] {id}: error - {ex.Message}");
+                    ModLogger.Warning($"[UNINSTALL] {id}: error - {exception.Message}");
                     failed++;
                 }
             }
@@ -158,16 +158,16 @@ namespace SeamlessInteriors
             // Which buildings the game now holds, for a reinstall after playing without the mod (VanillaReturn.cs).
             RecordVanillaExport(saveName, exported);
 
-            var msg = new StringBuilder($"Seamless Interiors: {written} buildings are ready for the base game.");
-            if (failed > 0) msg.Append($" {failed} could not be written (see the log).");
+            var message = new StringBuilder($"Seamless Interiors: {written} buildings are ready for the base game.");
+            if (failed > 0) message.Append($" {failed} could not be written (see the log).");
             if (missing.Count > 0)
             {
                 var parts = new List<string>();
-                foreach (var kv in missing) parts.Add($"{kv.Key} ({kv.Value})");
-                msg.Append(" Not prepared, enter these regions once and repeat: ").Append(string.Join(", ", parts)).Append('.');
+                foreach (var pair in missing) parts.Add($"{pair.Key} ({pair.Value})");
+                message.Append(" Not prepared, enter these regions once and repeat: ").Append(string.Join(", ", parts)).Append('.');
             }
-            ModLogger.Info($"[UNINSTALL] {msg}");
-            ShowExportMessage(msg.ToString());
+            ModLogger.Info($"[UNINSTALL] {message}");
+            ShowExportMessage(message.ToString());
         }
 
         // A region's container record belongs to a clone when its id is an interior scene's (or carries "_CLONE"),
@@ -176,72 +176,72 @@ namespace SeamlessInteriors
         {
             // Every region the mod has buildings in; one the player never visited has no record and is skipped.
             var regions = new HashSet<string>();
-            foreach (var cfg in SupportedInteriors) regions.Add(cfg.ExteriorSceneName);
+            foreach (var config in SupportedInteriors) regions.Add(config.ExteriorSceneName);
 
             foreach (string region in regions)
             {
                 try
                 {
-                    SceneSaveGameFormat fmt = null;
+                    SceneSaveGameFormat saveFormat = null;
                     string raw;
-                    if (!SaveGameSlots.TryLoadDataFromSlot<SceneSaveGameFormat>(saveName, region, out fmt) || fmt == null)
+                    if (!SaveGameSlots.TryLoadDataFromSlot<SceneSaveGameFormat>(saveName, region, out saveFormat) || saveFormat == null)
                     {
-                        fmt = null;
-                        if (TryLoadSlotString(saveName, region, false, out raw)) fmt = Utils.DeserializeObject<SceneSaveGameFormat>(raw);
+                        saveFormat = null;
+                        if (TryLoadSlotString(saveName, region, false, out raw)) saveFormat = Utils.DeserializeObject<SceneSaveGameFormat>(raw);
                     }
-                    if (fmt == null || string.IsNullOrEmpty(fmt.m_ContainerManagerSerialized)) continue;
+                    if (saveFormat == null || string.IsNullOrEmpty(saveFormat.m_ContainerManagerSerialized)) continue;
 
-                    var list = Utils.DeserializeObject<ContainerSaveList>(fmt.m_ContainerManagerSerialized);
+                    var list = Utils.DeserializeObject<ContainerSaveList>(saveFormat.m_ContainerManagerSerialized);
                     if (list == null || list.m_SerializedContainers == null) continue;
 
                     // Every SI building of the region, exported or not: their clones all leave records.
                     var rooms = new List<VanillaRoomFacts>();
                     var interiorIds = new HashSet<string>();
-                    foreach (var cfg in SupportedInteriors)
+                    foreach (var config in SupportedInteriors)
                     {
-                        if (cfg.ExteriorSceneName != region) continue;
+                        if (config.ExteriorSceneName != region) continue;
                         SeamlessInteriorInstance live;
-                        VanillaRoomFacts f = ActiveInteriors.TryGetValue(cfg.ResolvedInstanceId, out live) && live != null ? live.VanillaFacts : null;
-                        if (f == null) f = FindVanillaFacts(cfg.ResolvedInstanceId);
-                        if (f == null) continue;
-                        BorrowSceneFacts(f);
-                        rooms.Add(f);
-                        foreach (var fc in f.Containers) interiorIds.Add(fc.Guid);
+                        VanillaRoomFacts vanillaRoomFacts = ActiveInteriors.TryGetValue(config.ResolvedInstanceId, out live) && live != null ? live.VanillaFacts : null;
+                        if (vanillaRoomFacts == null) vanillaRoomFacts = FindVanillaFacts(config.ResolvedInstanceId);
+                        if (vanillaRoomFacts == null) continue;
+                        BorrowSceneFacts(vanillaRoomFacts);
+                        rooms.Add(vanillaRoomFacts);
+                        foreach (var containerFact in vanillaRoomFacts.Containers) interiorIds.Add(containerFact.Guid);
                     }
 
                     var removedNames = new List<string>();
-                    for (int i = list.m_SerializedContainers.Count - 1; i >= 0; i--)
+                    for (int innerIndex = list.m_SerializedContainers.Count - 1; innerIndex >= 0; innerIndex--)
                     {
-                        var c = list.m_SerializedContainers[i];
-                        if (c == null || !IsCloneContainerRecord(c, region, rooms, interiorIds)) continue;
-                        removedNames.Add(c.m_PrefabName);
-                        list.m_SerializedContainers.RemoveAt(i);
+                        var containerSaveData = list.m_SerializedContainers[innerIndex];
+                        if (containerSaveData == null || !IsCloneContainerRecord(containerSaveData, region, rooms, interiorIds)) continue;
+                        removedNames.Add(containerSaveData.m_PrefabName);
+                        list.m_SerializedContainers.RemoveAt(innerIndex);
                     }
                     if (removedNames.Count == 0) continue;
 
                     string backup = GetExportFilePath(saveName, region, "_region_before_export.json");
-                    try { if (!File.Exists(backup)) File.WriteAllText(backup, Utils.SerializeObject(fmt)); } catch { }
+                    try { if (!File.Exists(backup)) File.WriteAllText(backup, Utils.SerializeObject(saveFormat)); } catch { }
 
-                    fmt.m_ContainerManagerSerialized = Utils.SerializeObject(list);
-                    if (SaveGameSlots.SaveDataToSlot(slot, region, fmt))
+                    saveFormat.m_ContainerManagerSerialized = Utils.SerializeObject(list);
+                    if (SaveGameSlots.SaveDataToSlot(slot, region, saveFormat))
                         ModLogger.Info($"[UNINSTALL] {region}: {removedNames.Count} clone containers taken out of the region's record ({string.Join(", ", removedNames)}).");
                 }
-                catch (System.Exception ex)
+                catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[UNINSTALL] {region}: region record not cleaned - {ex.Message}");
+                    ModLogger.Warning($"[UNINSTALL] {region}: region record not cleaned - {exception.Message}");
                 }
             }
         }
 
-        private static bool IsCloneContainerRecord(ContainerSaveData c, string region, List<VanillaRoomFacts> rooms, HashSet<string> interiorIds)
+        private static bool IsCloneContainerRecord(ContainerSaveData containerSaveData, string region, List<VanillaRoomFacts> rooms, HashSet<string> interiorIds)
         {
-            if (!string.IsNullOrEmpty(c.m_Guid) && (c.m_Guid.EndsWith("_CLONE") || interiorIds.Contains(c.m_Guid))) return true;
-            string name = CleanGearName(c.m_PrefabName ?? "");
-            foreach (var f in rooms)
+            if (!string.IsNullOrEmpty(containerSaveData.m_Guid) && (containerSaveData.m_Guid.EndsWith("_CLONE") || interiorIds.Contains(containerSaveData.m_Guid))) return true;
+            string name = CleanGearName(containerSaveData.m_PrefabName ?? "");
+            foreach (var vanillaRoomFacts in rooms)
             {
-                if (f.Region != region || !f.HasTransform || !f.ContainsLocal(f.ToLocal(c.m_Position), 0.5f)) continue;
-                foreach (var fc in f.Containers)
-                    if (fc.Name == name) return true;
+                if (vanillaRoomFacts.Region != region || !vanillaRoomFacts.HasTransform || !vanillaRoomFacts.ContainsLocal(vanillaRoomFacts.ToLocal(containerSaveData.m_Position), 0.5f)) continue;
+                foreach (var containerFact in vanillaRoomFacts.Containers)
+                    if (containerFact.Name == name) return true;
             }
             return false;
         }
@@ -293,21 +293,21 @@ namespace SeamlessInteriors
 
             // A door of a town layout the save did not pick is switched off; the live one wins.
             LoadScene best = null, bestOff = null, anyInClone = null;
-            float bestDist = 60f, bestOffDist = 60f;
-            for (int i = 0; i < doors.Count; i++)
+            float bestDistance = 60f, bestOffDistance = 60f;
+            for (int index = 0; index < doors.Count; index++)
             {
-                LoadScene d = doors[i];
-                if (d == null || d.gameObject == null || d.m_SceneToLoad != wanted || string.IsNullOrEmpty(d.m_GUID)) continue;
+                LoadScene loadScene = doors[index];
+                if (loadScene == null || loadScene.gameObject == null || loadScene.m_SceneToLoad != wanted || string.IsNullOrEmpty(loadScene.m_GUID)) continue;
 
                 // A cellar door sits inside the parent building's clone.
-                if (IsUnderAnyMasterInterior(d.transform))
+                if (IsUnderAnyMasterInterior(loadScene.transform))
                 {
-                    if (anyInClone == null) anyInClone = d;
+                    if (anyInClone == null) anyInClone = loadScene;
                     continue;
                 }
-                float dist = Vector3.Distance(d.transform.position, instance.Config.FallbackPosition);
-                if (d.gameObject.activeInHierarchy) { if (dist < bestDist) { bestDist = dist; best = d; } }
-                else if (dist < bestOffDist) { bestOffDist = dist; bestOff = d; }
+                float distance = Vector3.Distance(loadScene.transform.position, instance.Config.FallbackPosition);
+                if (loadScene.gameObject.activeInHierarchy) { if (distance < bestDistance) { bestDistance = distance; best = loadScene; } }
+                else if (distance < bestOffDistance) { bestOffDistance = distance; bestOff = loadScene; }
             }
             if (best != null) return best;
             if (bestOff != null) return bestOff;
@@ -338,61 +338,61 @@ namespace SeamlessInteriors
             int version = 4;
             try { if (SaveGameSystem.m_SceneSaveGameFormatVersion > 0) version = SaveGameSystem.m_SceneSaveGameFormatVersion; } catch { }
 
-            var sb = new StringBuilder(4096);
-            sb.Append("{\"m_Version\":").Append(version);
-            Str(sb, "m_ContainerManagerSerialized", containers);
-            Str(sb, "m_GearManagerSerialized", gear);
-            Str(sb, "m_GearSpawnInOldSavesGUIDs", BuildSpawnedInOldSavesList(facts));
-            Str(sb, "m_FireManagerSerialized", fires);
-            Str(sb, "m_BreakDownObjectsSerialized", breakDowns);
-            if (harvestables != null) Str(sb, "m_HarvestablesSerialized", harvestables);
-            if (openClosers != null) Str(sb, "m_OpenClosersSerialized", openClosers);
+            var builder = new StringBuilder(4096);
+            builder.Append("{\"m_Version\":").Append(version);
+            Str(builder, "m_ContainerManagerSerialized", containers);
+            Str(builder, "m_GearManagerSerialized", gear);
+            Str(builder, "m_GearSpawnInOldSavesGUIDs", BuildSpawnedInOldSavesList(facts));
+            Str(builder, "m_FireManagerSerialized", fires);
+            Str(builder, "m_BreakDownObjectsSerialized", breakDowns);
+            if (harvestables != null) Str(builder, "m_HarvestablesSerialized", harvestables);
+            if (openClosers != null) Str(builder, "m_OpenClosersSerialized", openClosers);
 
             // Everything else as the game writes it for a room it has nothing to say about.
-            Str(sb, "m_ArrowManagerSerialized", "{\"m_SerializedItems\":[]}");
-            Str(sb, "m_FlareGunRoundManagerSerialized", "{\"m_SerializedItems\":[]}");
-            Str(sb, "m_MusicTriggersSerialized", "{\"strings\":[]}");
-            Str(sb, "m_LoadSceneTriggersSerialized", "{\"strings\":[]}");
-            Str(sb, "m_RandomSpawnObjectManagerSerialized", "{\"m_SaveDataList\":[]}");
-            Str(sb, "m_WaterSourceManagerSerialized", "{\"m_SerializedWaterSources\":[]}");
-            Str(sb, "m_BodyHarvestManagerSerialized", "{\"m_SerializedBodyHarvests\":[]}");
-            Str(sb, "m_DynamicDecalsManagerSerialized", "{\"m_SerializedDecalProjectors\":[]}");
-            Str(sb, "m_FootstepsSerialized", "{\"m_Trails\":[]}");
-            Str(sb, "m_SnowShelterManagerSerialized", "{\"m_SerializedSnowShelters\":[]}");
-            Str(sb, "m_RockCacheSerialized", "{\"m_SerializedRockCacheList\":[]}");
-            Str(sb, "m_BaseAiManagerSerialized", "{\"m_SerializedBaseAI\":[]}");
-            Str(sb, "m_ActiveSwitchesSerialized", "[]");
-            Str(sb, "m_TLDBehaviourTreeManagerSerialized", "{\"m_TLDBehaviourTreeOwnerProxyList\":[]}");
-            Str(sb, "m_AuroraFieldsSerialized", "{\"m_SerializedFields\":[]}");
-            Str(sb, "m_QuarteringSiteCarrionSerialized", "{\"m_ProxyDataList\":[]}");
-            Str(sb, "m_MapDetailManagerSerialized", "{\"m_MapDetailUnlockedStates\":{},\"m_NewMapDetailStates\":{}}");
-            Str(sb, "m_DialogueModeRigFPSerialized", "[]");
-            Str(sb, "m_ScriptLightSerialized", "[]");
-            Str(sb, "m_PersistentControllerStateSerialized", "[]");
-            Str(sb, "m_PackManagerSerialized", "{\"m_SerializedDataProxyList\":[],\"m_RemoveOnLoadGuids\":[],\"m_SerializedTime\":" + F(hours) + "}");
-            Str(sb, "m_AuroraElectrolizerControllerSerialized", "[]");
-            Str(sb, "m_PrefabSpawnSerialized", "");
-            Str(sb, "m_SpawnWildlife_TriggerSerialized", "[]");
-            Str(sb, "m_NPCSerialized", "[]");
-            Str(sb, "m_BedSerialized", "{\"strings\":[]}");
-            Str(sb, "m_SteamPipeValveSerialized", "{\"m_SerializedSteamPipeValves\":[],\"m_SerializedSteamPipeValveSockets\":[]}");
-            Str(sb, "m_SteamPipeSerialized", "{\"m_SerializedSteamPipes\":[]}");
-            Str(sb, "m_ElevatorSerialized", "{\"strings\":[]}");
-            Str(sb, "m_SpawnGearVariantsSerialized", "[]");
-            Str(sb, "m_CustomSpawnedItemManagerSerialized", "[]");
-            Str(sb, "m_BeachcombingSpawnersSerialized", "[]");
+            Str(builder, "m_ArrowManagerSerialized", "{\"m_SerializedItems\":[]}");
+            Str(builder, "m_FlareGunRoundManagerSerialized", "{\"m_SerializedItems\":[]}");
+            Str(builder, "m_MusicTriggersSerialized", "{\"strings\":[]}");
+            Str(builder, "m_LoadSceneTriggersSerialized", "{\"strings\":[]}");
+            Str(builder, "m_RandomSpawnObjectManagerSerialized", "{\"m_SaveDataList\":[]}");
+            Str(builder, "m_WaterSourceManagerSerialized", "{\"m_SerializedWaterSources\":[]}");
+            Str(builder, "m_BodyHarvestManagerSerialized", "{\"m_SerializedBodyHarvests\":[]}");
+            Str(builder, "m_DynamicDecalsManagerSerialized", "{\"m_SerializedDecalProjectors\":[]}");
+            Str(builder, "m_FootstepsSerialized", "{\"m_Trails\":[]}");
+            Str(builder, "m_SnowShelterManagerSerialized", "{\"m_SerializedSnowShelters\":[]}");
+            Str(builder, "m_RockCacheSerialized", "{\"m_SerializedRockCacheList\":[]}");
+            Str(builder, "m_BaseAiManagerSerialized", "{\"m_SerializedBaseAI\":[]}");
+            Str(builder, "m_ActiveSwitchesSerialized", "[]");
+            Str(builder, "m_TLDBehaviourTreeManagerSerialized", "{\"m_TLDBehaviourTreeOwnerProxyList\":[]}");
+            Str(builder, "m_AuroraFieldsSerialized", "{\"m_SerializedFields\":[]}");
+            Str(builder, "m_QuarteringSiteCarrionSerialized", "{\"m_ProxyDataList\":[]}");
+            Str(builder, "m_MapDetailManagerSerialized", "{\"m_MapDetailUnlockedStates\":{},\"m_NewMapDetailStates\":{}}");
+            Str(builder, "m_DialogueModeRigFPSerialized", "[]");
+            Str(builder, "m_ScriptLightSerialized", "[]");
+            Str(builder, "m_PersistentControllerStateSerialized", "[]");
+            Str(builder, "m_PackManagerSerialized", "{\"m_SerializedDataProxyList\":[],\"m_RemoveOnLoadGuids\":[],\"m_SerializedTime\":" + F(hours) + "}");
+            Str(builder, "m_AuroraElectrolizerControllerSerialized", "[]");
+            Str(builder, "m_PrefabSpawnSerialized", "");
+            Str(builder, "m_SpawnWildlife_TriggerSerialized", "[]");
+            Str(builder, "m_NPCSerialized", "[]");
+            Str(builder, "m_BedSerialized", "{\"strings\":[]}");
+            Str(builder, "m_SteamPipeValveSerialized", "{\"m_SerializedSteamPipeValves\":[],\"m_SerializedSteamPipeValveSockets\":[]}");
+            Str(builder, "m_SteamPipeSerialized", "{\"m_SerializedSteamPipes\":[]}");
+            Str(builder, "m_ElevatorSerialized", "{\"strings\":[]}");
+            Str(builder, "m_SpawnGearVariantsSerialized", "[]");
+            Str(builder, "m_CustomSpawnedItemManagerSerialized", "[]");
+            Str(builder, "m_BeachcombingSpawnersSerialized", "[]");
 
-            sb.Append(",\"m_BrokenDecorationSaveData\":").Append(brokenDecor);
-            sb.Append(",\"m_PlacementListSerialized\":").Append(placements);
-            sb.Append(",\"m_DecorationItemData\":{\"m_ParentData\":[],\"m_CraftedItemPlacementPendingData\":[]}");
-            if (curing != null) sb.Append(",\"m_CuringStorageSerialized\":").Append(curing);
-            if (photos != null) sb.Append(",\"m_FramedPhotoSerialized\":").Append(photos);
-            sb.Append(",\"m_JunkManagedSerialized\":{\"m_ClearedJunk\":").Append(junkCleared ? "true" : "false").Append('}');
-            sb.Append('}');
+            builder.Append(",\"m_BrokenDecorationSaveData\":").Append(brokenDecor);
+            builder.Append(",\"m_PlacementListSerialized\":").Append(placements);
+            builder.Append(",\"m_DecorationItemData\":{\"m_ParentData\":[],\"m_CraftedItemPlacementPendingData\":[]}");
+            if (curing != null) builder.Append(",\"m_CuringStorageSerialized\":").Append(curing);
+            if (photos != null) builder.Append(",\"m_FramedPhotoSerialized\":").Append(photos);
+            builder.Append(",\"m_JunkManagedSerialized\":{\"m_ClearedJunk\":").Append(junkCleared ? "true" : "false").Append('}');
+            builder.Append('}');
 
             summary = $"{nGear} gear ({facts.SceneIds.Count} scene ids), {nCont} containers, {nPlace} placed/moved, " +
                       $"{nRemoved} removed, {nState} states, {nFire} fires";
-            return sb.ToString();
+            return builder.ToString();
         }
 
         // Gear and loot pickers marked "spawn in old saves" are only deleted / left alone on load when their
@@ -413,9 +413,9 @@ namespace SeamlessInteriors
             if (!SaveStore.Exists(entryName)) return records;
             foreach (var element in SplitJsonArray(SaveStore.Read(entryName)))
             {
-                var e = ParseEntry(element);
-                if (e == null || string.IsNullOrEmpty(e.guid) || e.guid == StableGuidMarker) continue;
-                records[e.guid] = e;
+                var placeableEntry = ParseEntry(element);
+                if (placeableEntry == null || string.IsNullOrEmpty(placeableEntry.guid) || placeableEntry.guid == StableGuidMarker) continue;
+                records[placeableEntry.guid] = placeableEntry;
             }
             return records;
         }
@@ -426,10 +426,10 @@ namespace SeamlessInteriors
             if (!SaveStore.Exists(entryName)) return result;
             foreach (var element in SplitJsonArray(SaveStore.Read(entryName)))
             {
-                var r = new SpawnRecord { Guid = ExtractString(element, "\"g\":\"", "\""), Data = ExtractEscapedField(element, "d"), Element = element };
-                if (string.IsNullOrEmpty(r.Guid) || string.IsNullOrEmpty(r.Data)) continue;
-                r.HasPosition = TryReadTopVector(r.Data, "m_Position", out r.Position);
-                result.Add(r);
+                var spawnRecord = new SpawnRecord { Guid = ExtractString(element, "\"g\":\"", "\""), Data = ExtractEscapedField(element, "d"), Element = element };
+                if (string.IsNullOrEmpty(spawnRecord.Guid) || string.IsNullOrEmpty(spawnRecord.Data)) continue;
+                spawnRecord.HasPosition = TryReadTopVector(spawnRecord.Data, "m_Position", out spawnRecord.Position);
+                result.Add(spawnRecord);
             }
             return result;
         }
@@ -446,12 +446,12 @@ namespace SeamlessInteriors
             var items = new List<string>();
             if (SaveStore.Exists(entryName))
             {
-                foreach (var e in ParseGearFile(SaveStore.Read(entryName)))
+                foreach (var gearSaveEntry in ParseGearFile(SaveStore.Read(entryName)))
                 {
-                    if (e == null || string.IsNullOrEmpty(e.name) || string.IsNullOrEmpty(e.serialized)) continue;
-                    string s = SetTopVector(e.serialized, "m_Position", Vec(e.position));
-                    s = SetTopVector(s, "m_Rotation", Quat(e.rotation));
-                    items.Add($"{{\"m_PrefabName\":\"{EscapeJson(CleanGearPrefabName(e.name))}\",\"m_SearializedGear\":\"{EscapeJson(s)}\"}}");
+                    if (gearSaveEntry == null || string.IsNullOrEmpty(gearSaveEntry.name) || string.IsNullOrEmpty(gearSaveEntry.serialized)) continue;
+                    string s = SetTopVector(gearSaveEntry.serialized, "m_Position", Vec(gearSaveEntry.position));
+                    s = SetTopVector(s, "m_Rotation", Quat(gearSaveEntry.rotation));
+                    items.Add($"{{\"m_PrefabName\":\"{EscapeJson(CleanGearPrefabName(gearSaveEntry.name))}\",\"m_SearializedGear\":\"{EscapeJson(s)}\"}}");
                 }
             }
             count = items.Count;
@@ -464,15 +464,15 @@ namespace SeamlessInteriors
                                                     List<SpawnRecord> spawnRecords, out int count)
         {
             var where = new List<Vector3>(facts.Containers.Count);
-            foreach (var c in facts.Containers)
+            foreach (var containerFact in facts.Containers)
             {
                 PlaceableEntry moved;
-                if (c.PlaceableGuid != null && placeRecords.TryGetValue(c.PlaceableGuid, out moved))
+                if (containerFact.PlaceableGuid != null && placeRecords.TryGetValue(containerFact.PlaceableGuid, out moved))
                 {
                     Vector3 scale = moved.scale == Vector3.zero ? Vector3.one : moved.scale;
-                    where.Add(moved.position + moved.rotation * Vector3.Scale(scale, c.RelativePosition));
+                    where.Add(moved.position + moved.rotation * Vector3.Scale(scale, containerFact.RelativePosition));
                 }
-                else where.Add(c.Position);
+                else where.Add(containerFact.Position);
             }
             var claimed = new bool[facts.Containers.Count];
             float radiusSqr = CONTAINER_RESTORE_RADIUS * CONTAINER_RESTORE_RADIUS;
@@ -486,11 +486,11 @@ namespace SeamlessInteriors
 
                     int best = -1;
                     float bestSqr = radiusSqr;
-                    for (int i = 0; i < where.Count; i++)
+                    for (int innerIndex = 0; innerIndex < where.Count; innerIndex++)
                     {
-                        if (claimed[i]) continue;
-                        float sqr = (where[i] - rec.position).sqrMagnitude;
-                        if (sqr <= bestSqr) { bestSqr = sqr; best = i; }
+                        if (claimed[innerIndex]) continue;
+                        float sqr = (where[innerIndex] - rec.position).sqrMagnitude;
+                        if (sqr <= bestSqr) { bestSqr = sqr; best = innerIndex; }
                     }
 
                     string guid = null, name = rec.name;
@@ -503,21 +503,21 @@ namespace SeamlessInteriors
                     else
                     {
                         // A crafted container is re-created with its furniture's id.
-                        foreach (var s in spawnRecords)
-                            if (s.HasPosition && (s.Position - rec.position).sqrMagnitude <= radiusSqr) { guid = s.Guid; break; }
+                        foreach (var spawnRecord in spawnRecords)
+                            if (spawnRecord.HasPosition && (spawnRecord.Position - rec.position).sqrMagnitude <= radiusSqr) { guid = spawnRecord.Guid; break; }
                     }
 
                     string data = SetTopVector(rec.data, "m_Position", Vec(rec.position));
-                    Quaternion worldRot;
-                    if (TryReadTopQuat(data, "m_Rotation", out worldRot)) data = SetTopVector(data, "m_Rotation", Quat(facts.ToLocal(worldRot)));
+                    Quaternion worldRotation;
+                    if (TryReadTopQuat(data, "m_Rotation", out worldRotation)) data = SetTopVector(data, "m_Rotation", Quat(facts.ToLocal(worldRotation)));
 
-                    var sb = new StringBuilder();
-                    sb.Append("{\"m_Position\":").Append(Vec(rec.position));
-                    sb.Append(",\"m_PrefabName\":\"").Append(EscapeJson(name ?? "")).Append('"');
-                    sb.Append(",\"m_SearializedContainer\":\"").Append(EscapeJson(data)).Append('"');
-                    if (!string.IsNullOrEmpty(guid)) sb.Append(",\"m_Guid\":\"").Append(EscapeJson(guid)).Append('"');
-                    sb.Append('}');
-                    items.Add(sb.ToString());
+                    var builder = new StringBuilder();
+                    builder.Append("{\"m_Position\":").Append(Vec(rec.position));
+                    builder.Append(",\"m_PrefabName\":\"").Append(EscapeJson(name ?? "")).Append('"');
+                    builder.Append(",\"m_SearializedContainer\":\"").Append(EscapeJson(data)).Append('"');
+                    if (!string.IsNullOrEmpty(guid)) builder.Append(",\"m_Guid\":\"").Append(EscapeJson(guid)).Append('"');
+                    builder.Append('}');
+                    items.Add(builder.ToString());
                 }
             }
             count = items.Count;
@@ -536,36 +536,36 @@ namespace SeamlessInteriors
             var photoStates = new List<string>();
 
             // 1. Player-placed furniture: the record is already a clone-local PlaceableSaveData.
-            foreach (var s in spawnRecords)
+            foreach (var spawnRecord in spawnRecords)
             {
-                if (!done.Add(s.Guid)) continue;
-                items.Add($"{{\"m_Guid\":\"{EscapeJson(s.Guid)}\",\"m_Serialized\":{s.Data}}}");
+                if (!done.Add(spawnRecord.Guid)) continue;
+                items.Add($"{{\"m_Guid\":\"{EscapeJson(spawnRecord.Guid)}\",\"m_Serialized\":{spawnRecord.Data}}}");
                 placed++;
 
                 // Curing box / photo state, keyed by the id the game recreates the object with.
-                string cs = ReadEscapedField(s.Element, "\"cs\":\"");
-                if (!string.IsNullOrEmpty(cs)) curingStates.Add(SetTopString(cs, "m_GUID", s.Guid));
-                string fp = ReadEscapedField(s.Element, "\"fp\":\"");
-                if (!string.IsNullOrEmpty(fp)) photoStates.Add(SetTopString(fp, "m_GUID", s.Guid));
+                string cs = ReadEscapedField(spawnRecord.Element, "\"cs\":\"");
+                if (!string.IsNullOrEmpty(cs)) curingStates.Add(SetTopString(cs, "m_GUID", spawnRecord.Guid));
+                string fp = ReadEscapedField(spawnRecord.Element, "\"fp\":\"");
+                if (!string.IsNullOrEmpty(fp)) photoStates.Add(SetTopString(fp, "m_GUID", spawnRecord.Guid));
             }
 
             // 2. The scene's furniture with the transform the mod keeps for it; without a record it was taken.
             if (placeRecords.Count > 0)
             {
-                foreach (var p in facts.Placeables.Values)
+                foreach (var placeableFact in facts.Placeables.Values)
                 {
-                    if (!done.Add(p.Guid)) continue;
-                    PlaceableEntry e;
-                    if (!placeRecords.TryGetValue(p.Guid, out e) || !e.active)
+                    if (!done.Add(placeableFact.Guid)) continue;
+                    PlaceableEntry placeableEntry;
+                    if (!placeRecords.TryGetValue(placeableFact.Guid, out placeableEntry) || !placeableEntry.active)
                     {
-                        items.Add($"{{\"m_Guid\":\"{EscapeJson(p.Guid)}\",\"m_State\":\"Removed\"}}");
+                        items.Add($"{{\"m_Guid\":\"{EscapeJson(placeableFact.Guid)}\",\"m_State\":\"Removed\"}}");
                         removed++;
                         continue;
                     }
-                    Vector3 scale = e.scale == Vector3.zero ? Vector3.one : e.scale;
-                    items.Add($"{{\"m_Guid\":\"{EscapeJson(p.Guid)}\",\"m_Serialized\":{{\"m_ActiveSelf\":true," +
-                              $"\"m_Name\":{JsonString(p.Name)},\"m_Addressable\":{JsonString(p.Addressable)}," +
-                              $"\"m_Position\":{Vec(e.position)},\"m_Rotation\":{Quat(e.rotation)},\"m_Scale\":{Vec(scale)}}}}}");
+                    Vector3 scale = placeableEntry.scale == Vector3.zero ? Vector3.one : placeableEntry.scale;
+                    items.Add($"{{\"m_Guid\":\"{EscapeJson(placeableFact.Guid)}\",\"m_Serialized\":{{\"m_ActiveSelf\":true," +
+                              $"\"m_Name\":{JsonString(placeableFact.Name)},\"m_Addressable\":{JsonString(placeableFact.Addressable)}," +
+                              $"\"m_Position\":{Vec(placeableEntry.position)},\"m_Rotation\":{Quat(placeableEntry.rotation)},\"m_Scale\":{Vec(scale)}}}}}");
                     placed++;
                 }
             }
@@ -587,11 +587,11 @@ namespace SeamlessInteriors
 
             if (SaveStore.Exists(entryName))
             {
-                foreach (var kv in ParseStateFile(SaveStore.Read(entryName)))
+                foreach (var pair in ParseStateFile(SaveStore.Read(entryName)))
                 {
-                    int bar = kv.Key.IndexOf('|');
-                    string tag = bar > 0 ? kv.Key.Substring(0, bar) : kv.Key;
-                    string d = kv.Value;
+                    int bar = pair.Key.IndexOf('|');
+                    string tag = bar > 0 ? pair.Key.Substring(0, bar) : pair.Key;
+                    string d = pair.Value;
                     if (string.IsNullOrEmpty(d)) continue;
 
                     // The mod's records were taken from the parked clone, in world space.
@@ -650,15 +650,15 @@ namespace SeamlessInteriors
                     foreach (var element in SplitJsonArray(ExtractJsonArrayOf(triggers, "strings")))
                     {
                         string door = UnwrapJsonStringElement(element);
-                        Vector3 pos;
+                        Vector3 position;
                         string guid = ExtractString(door ?? "", "\"m_GUID\":\"", "\"");
-                        if (!string.IsNullOrEmpty(guid) && TryReadTopVector(door, "m_Position", out pos))
-                            result.Doors.Add(new KeyValuePair<Vector3, string>(pos, guid));
+                        if (!string.IsNullOrEmpty(guid) && TryReadTopVector(door, "m_Position", out position))
+                            result.Doors.Add(new KeyValuePair<Vector3, string>(position, guid));
                     }
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[UNINSTALL] {region}: region record could not be read - {ex.Message}");
+                ModLogger.Warning($"[UNINSTALL] {region}: region record could not be read - {exception.Message}");
             }
             return result;
         }
@@ -670,13 +670,13 @@ namespace SeamlessInteriors
             if (start < 0 || start >= json.Length || json[start] != '[') return "[]";
             int depth = 0;
             bool inString = false;
-            for (int i = start; i < json.Length; i++)
+            for (int index = start; index < json.Length; index++)
             {
-                char c = json[i];
-                if (inString) { if (c == '\\') i++; else if (c == '"') inString = false; continue; }
+                char c = json[index];
+                if (inString) { if (c == '\\') index++; else if (c == '"') inString = false; continue; }
                 if (c == '"') inString = true;
                 else if (c == '[') depth++;
-                else if (c == ']' && --depth == 0) return json.Substring(start, i - start + 1);
+                else if (c == ']' && --depth == 0) return json.Substring(start, index - start + 1);
             }
             return "[]";
         }
@@ -701,9 +701,9 @@ namespace SeamlessInteriors
                     if (fsd != null && !string.IsNullOrEmpty(fsd.m_Guid) && !string.IsNullOrEmpty(fsd.m_SearializedFire))
                         result[fsd.m_Guid] = fsd.m_SearializedFire;
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[UNINSTALL] {region}: fire records could not be read - {ex.Message}");
+                ModLogger.Warning($"[UNINSTALL] {region}: fire records could not be read - {exception.Message}");
             }
             return result;
         }
@@ -725,9 +725,9 @@ namespace SeamlessInteriors
         }
 
         // ─── JSON helpers ───
-        private static void Str(StringBuilder sb, string field, string value)
+        private static void Str(StringBuilder builder, string field, string value)
         {
-            sb.Append(",\"").Append(field).Append("\":").Append(JsonString(value));
+            builder.Append(",\"").Append(field).Append("\":").Append(JsonString(value));
         }
 
         private static string JsonString(string value)
@@ -755,10 +755,10 @@ namespace SeamlessInteriors
         private static int FindTopField(string json, string field)
         {
             string marker = "\"" + field + "\":";
-            int i = json.IndexOf(marker, System.StringComparison.Ordinal);
-            while (i > 0 && json[i - 1] == '\\')
-                i = json.IndexOf(marker, i + marker.Length, System.StringComparison.Ordinal);
-            return i < 0 ? -1 : i + marker.Length;
+            int index = json.IndexOf(marker, System.StringComparison.Ordinal);
+            while (index > 0 && json[index - 1] == '\\')
+                index = json.IndexOf(marker, index + marker.Length, System.StringComparison.Ordinal);
+            return index < 0 ? -1 : index + marker.Length;
         }
 
         // Replaces the [..] value of a top-level field; a missing field is left alone.
@@ -780,8 +780,8 @@ namespace SeamlessInteriors
             if (end < 0) return null;
             var parts = json.Substring(start + 1, end - start - 1).Split(',');
             var result = new float[parts.Length];
-            for (int i = 0; i < parts.Length; i++)
-                if (!float.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out result[i])) return null;
+            for (int index = 0; index < parts.Length; index++)
+                if (!float.TryParse(parts[index], NumberStyles.Float, CultureInfo.InvariantCulture, out result[index])) return null;
             return result;
         }
 

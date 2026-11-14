@@ -155,9 +155,9 @@ namespace SeamlessInteriors
             if (instances == null) return;
 
             int eyeId = s_ParkedCullEyeCamera.GetInstanceID();
-            for (int i = 0; i < instances.Count; i++)
+            for (int index = 0; index < instances.Count; index++)
             {
-                var roi = instances[i];
+                var roi = instances[index];
                 if (roi == null) continue;
 
                 var current = roi.m_CameraComponent;
@@ -227,9 +227,9 @@ namespace SeamlessInteriors
                     roi.m_Camera = savedTransform;
                     roi.m_CameraComponent = savedCamera;
                 }
-                catch (System.Exception e)
+                catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[PARK-EYE] One object's camera could not be restored: {e.Message}");
+                    ModLogger.Warning($"[PARK-EYE] One object's camera could not be restored: {exception.Message}");
                 }
             }
 

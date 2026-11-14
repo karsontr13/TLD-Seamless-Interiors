@@ -42,8 +42,8 @@ namespace SeamlessInteriors
 
             try
             {
-                var sb = new StringBuilder();
-                sb.Append($"[FIRE-DIAG:{phase}] ");
+                var builder = new StringBuilder();
+                builder.Append($"[FIRE-DIAG:{phase}] ");
 
                 int managerTotal = 0, managerDead = 0;
                 try
@@ -52,14 +52,14 @@ namespace SeamlessInteriors
                     if (all != null)
                     {
                         managerTotal = all.Count;
-                        for (int i = 0; i < all.Count; i++)
-                            if (all[i] == null) managerDead++;
+                        for (int index = 0; index < all.Count; index++)
+                            if (all[index] == null) managerDead++;
                     }
                 }
-                catch (System.Exception ex) { sb.Append($"(m_Fires could not be read: {ex.Message}) "); }
+                catch (System.Exception exception) { builder.Append($"(m_Fires could not be read: {exception.Message}) "); }
 
-                sb.Append($"FireManager.m_Fires={managerTotal} (dead={managerDead})");
-                ModLogger.Info(sb.ToString());
+                builder.Append($"FireManager.m_Fires={managerTotal} (dead={managerDead})");
+                ModLogger.Info(builder.ToString());
 
                 foreach (var instance in ActiveInteriors.Values)
                 {
@@ -73,9 +73,9 @@ namespace SeamlessInteriors
                     }
                 }
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[FIRE-DIAG:{phase}] Dump failed: {ex.Message}");
+                ModLogger.Warning($"[FIRE-DIAG:{phase}] Dump failed: {exception.Message}");
             }
         }
 
@@ -91,10 +91,10 @@ namespace SeamlessInteriors
 
             try
             {
-                var g = fire.GetComponent<Il2Cpp.ObjectGuid>();
-                if (g == null) g = fire.GetComponentInParent<Il2Cpp.ObjectGuid>();
-                if (!string.IsNullOrEmpty(ModGuid(g))) guid = ModGuid(g);
-                else if (g != null && !string.IsNullOrEmpty(g.PDID)) guid = "PDID:" + g.PDID;
+                var objectGuid = fire.GetComponent<Il2Cpp.ObjectGuid>();
+                if (objectGuid == null) objectGuid = fire.GetComponentInParent<Il2Cpp.ObjectGuid>();
+                if (!string.IsNullOrEmpty(ModGuid(objectGuid))) guid = ModGuid(objectGuid);
+                else if (objectGuid != null && !string.IsNullOrEmpty(objectGuid.PDID)) guid = "PDID:" + objectGuid.PDID;
             }
             catch { }
 
@@ -106,10 +106,10 @@ namespace SeamlessInteriors
             try { activeSelf = fire.gameObject.activeSelf.ToString(); } catch { }
             try { parent = fire.transform.parent != null ? fire.transform.parent.name : "ROOT"; } catch { }
 
-            Vector3 pos = Vector3.zero;
-            try { pos = fire.transform.position; } catch { }
+            Vector3 position = Vector3.zero;
+            try { position = fire.transform.position; } catch { }
 
-            return $"{id} '{name}' parent={parent} pos=({pos.x:F2},{pos.y:F2},{pos.z:F2}) " +
+            return $"{id} '{name}' parent={parent} pos=({position.x:F2},{position.y:F2},{position.z:F2}) " +
                    $"guid={guid} yaniyor={burning} kalanOmur={life}sn elapsed={elapsed} " +
                    $"state={state} registered={registered} active={activeSelf}";
         }
@@ -136,9 +136,9 @@ namespace SeamlessInteriors
                 File.WriteAllText(path, blob);
                 ModLogger.Info($"[FIRE-DIAG] Fire data written to file ({blob.Length} characters): {path}");
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[FIRE-DIAG] Fire data could not be written: {ex.Message}");
+                ModLogger.Warning($"[FIRE-DIAG] Fire data could not be written: {exception.Message}");
             }
         }
 
@@ -162,15 +162,15 @@ namespace SeamlessInteriors
                     if (!char.IsDigit(name[name.Length - 1])) continue;
 
                     try { File.Delete(path); removed++; }
-                    catch (System.Exception ex)
+                    catch (System.Exception exception)
                     {
-                        ModLogger.Warning($"[FIRE-DIAG] Old dump '{Path.GetFileName(path)}' could not be deleted: {ex.Message}");
+                        ModLogger.Warning($"[FIRE-DIAG] Old dump '{Path.GetFileName(path)}' could not be deleted: {exception.Message}");
                     }
                 }
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[FIRE-DIAG] Old dumps could not be cleaned up: {ex.Message}");
+                ModLogger.Warning($"[FIRE-DIAG] Old dumps could not be cleaned up: {exception.Message}");
                 return;
             }
 

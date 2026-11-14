@@ -9,12 +9,12 @@ namespace SeamlessInteriors
     public partial class SeamlessInteriorsMod
     {
         // Extra JSON fields for one spawned-placeable record ("" when the object has no state).
-        private static string SerializeDecorationState(GameObject go)
+        private static string SerializeDecorationState(GameObject gameObject)
         {
             string extra = "";
             try
             {
-                var curing = go.GetComponent<CuringStorage>();
+                var curing = gameObject.GetComponent<CuringStorage>();
                 if (curing != null)
                 {
                     var state = curing.SerializeCuringStorage();
@@ -22,7 +22,7 @@ namespace SeamlessInteriors
                     if (!string.IsNullOrEmpty(s)) extra += $",\"cs\":\"{EscapeJson(s)}\"";
                 }
 
-                var photo = go.GetComponent<FramedPhoto>();
+                var photo = gameObject.GetComponent<FramedPhoto>();
                 if (photo != null)
                 {
                     var state = photo.Serialize();
@@ -30,35 +30,35 @@ namespace SeamlessInteriors
                     if (!string.IsNullOrEmpty(s)) extra += $",\"fp\":\"{EscapeJson(s)}\"";
                 }
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[DECOR-STATE] '{go.name}' state could not be saved: {ex.Message}");
+                ModLogger.Warning($"[DECOR-STATE] '{gameObject.name}' state could not be saved: {exception.Message}");
             }
             return extra;
         }
 
         // Applies the "cs"/"fp" fields of a spawned-placeable record to the re-created object.
-        private static void RestoreDecorationState(GameObject go, string element)
+        private static void RestoreDecorationState(GameObject gameObject, string element)
         {
-            if (go == null) return;
-            ApplyCuringState(go, ReadEscapedField(element, "\"cs\":\""));
-            ApplyPhotoState(go, ReadEscapedField(element, "\"fp\":\""));
+            if (gameObject == null) return;
+            ApplyCuringState(gameObject, ReadEscapedField(element, "\"cs\":\""));
+            ApplyPhotoState(gameObject, ReadEscapedField(element, "\"fp\":\""));
         }
 
         private static string ReadEscapedField(string element, string key)
         {
-            int idx = element.IndexOf(key, System.StringComparison.Ordinal);
-            if (idx < 0) return null;
-            int start = idx + key.Length;
+            int index = element.IndexOf(key, System.StringComparison.Ordinal);
+            if (index < 0) return null;
+            int start = index + key.Length;
             int end = FindClosingQuote(element, start);
             if (end < 0) return null;
             return UnescapeJson(element.Substring(start, end - start));
         }
 
-        private static bool ApplyCuringState(GameObject go, string serialized)
+        private static bool ApplyCuringState(GameObject gameObject, string serialized)
         {
             if (string.IsNullOrEmpty(serialized)) return false;
-            var curing = go.GetComponent<CuringStorage>();
+            var curing = gameObject.GetComponent<CuringStorage>();
             if (curing == null) return false;
             try
             {
@@ -71,20 +71,20 @@ namespace SeamlessInteriors
 
                 curing.DeserializeCuringStorage(state);
                 int count = state.m_CuringItems != null ? state.m_CuringItems.Count : 0;
-                ModLogger.Info($"[DECOR-STATE] '{go.name}' curing box restored ({count} items).");
+                ModLogger.Info($"[DECOR-STATE] '{gameObject.name}' curing box restored ({count} items).");
                 return true;
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[DECOR-STATE] '{go.name}' curing box could not be restored: {ex.Message}");
+                ModLogger.Warning($"[DECOR-STATE] '{gameObject.name}' curing box could not be restored: {exception.Message}");
                 return false;
             }
         }
 
-        private static bool ApplyPhotoState(GameObject go, string serialized)
+        private static bool ApplyPhotoState(GameObject gameObject, string serialized)
         {
             if (string.IsNullOrEmpty(serialized)) return false;
-            var photo = go.GetComponent<FramedPhoto>();
+            var photo = gameObject.GetComponent<FramedPhoto>();
             if (photo == null) return false;
             try
             {
@@ -97,46 +97,46 @@ namespace SeamlessInteriors
                 photo.Deserialize(state);
                 return true;
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[DECOR-STATE] '{go.name}' photo could not be restored: {ex.Message}");
+                ModLogger.Warning($"[DECOR-STATE] '{gameObject.name}' photo could not be restored: {exception.Message}");
                 return false;
             }
         }
 
         // Pre-mod saves: the interior scene's own curing/photo lists, matched by guid to the
         // spawned objects RestoreSpawnedPlaceables just created.
-        private static int TranscodeDecorationStates(SeamlessInteriorInstance instance, SceneSaveGameFormat fmt)
+        private static int TranscodeDecorationStates(SeamlessInteriorInstance instance, SceneSaveGameFormat saveFormat)
         {
-            if (instance?.MasterInterior == null || fmt == null) return 0;
+            if (instance?.MasterInterior == null || saveFormat == null) return 0;
 
             var byGuid = new System.Collections.Generic.Dictionary<string, GameObject>();
-            foreach (var p in InteriorScan.Placeables(instance.MasterInterior))
+            foreach (var placeable in InteriorScan.Placeables(instance.MasterInterior))
             {
-                if (p == null || p.gameObject == null) continue;
-                if (!string.IsNullOrEmpty(p.m_Guid)) byGuid[p.m_Guid] = p.gameObject;
-                var og = p.GetComponent<ObjectGuid>();
-                string ogGuid = ModGuid(og);
-                if (!string.IsNullOrEmpty(ogGuid)) byGuid[ogGuid] = p.gameObject;
+                if (placeable == null || placeable.gameObject == null) continue;
+                if (!string.IsNullOrEmpty(placeable.m_Guid)) byGuid[placeable.m_Guid] = placeable.gameObject;
+                var objectGuid = placeable.GetComponent<ObjectGuid>();
+                string ogGuid = ModGuid(objectGuid);
+                if (!string.IsNullOrEmpty(ogGuid)) byGuid[ogGuid] = placeable.gameObject;
             }
 
             int applied = 0;
-            if (fmt.m_CuringStorageSerialized != null)
+            if (saveFormat.m_CuringStorageSerialized != null)
             {
-                foreach (var st in fmt.m_CuringStorageSerialized)
+                foreach (var state in saveFormat.m_CuringStorageSerialized)
                 {
-                    if (st == null || string.IsNullOrEmpty(st.m_GUID)) continue;
-                    if (!byGuid.TryGetValue(st.m_GUID, out var go)) continue;
-                    if (ApplyCuringState(go, Utils.SerializeObject(st))) applied++;
+                    if (state == null || string.IsNullOrEmpty(state.m_GUID)) continue;
+                    if (!byGuid.TryGetValue(state.m_GUID, out var gameObject)) continue;
+                    if (ApplyCuringState(gameObject, Utils.SerializeObject(state))) applied++;
                 }
             }
-            if (fmt.m_FramedPhotoSerialized != null)
+            if (saveFormat.m_FramedPhotoSerialized != null)
             {
-                foreach (var st in fmt.m_FramedPhotoSerialized)
+                foreach (var state in saveFormat.m_FramedPhotoSerialized)
                 {
-                    if (st == null || string.IsNullOrEmpty(st.m_GUID)) continue;
-                    if (!byGuid.TryGetValue(st.m_GUID, out var go)) continue;
-                    if (ApplyPhotoState(go, Utils.SerializeObject(st))) applied++;
+                    if (state == null || string.IsNullOrEmpty(state.m_GUID)) continue;
+                    if (!byGuid.TryGetValue(state.m_GUID, out var gameObject)) continue;
+                    if (ApplyPhotoState(gameObject, Utils.SerializeObject(state))) applied++;
                 }
             }
             return applied;

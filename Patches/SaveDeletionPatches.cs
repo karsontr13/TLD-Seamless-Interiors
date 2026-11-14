@@ -25,7 +25,7 @@ namespace SeamlessInteriors
         public static void Postfix(string __0)
         {
             try { SeamlessInteriorsMod.OnGameDeletedSave(__0, "the game deleted the save files"); }
-            catch (System.Exception ex) { ModLogger.Warning($"[SAVE-DELETE] Error: {ex.Message}"); }
+            catch (System.Exception exception) { ModLogger.Warning($"[SAVE-DELETE] Error: {exception.Message}"); }
         }
     }
 
@@ -45,10 +45,10 @@ namespace SeamlessInteriors
         {
             s_DeletedSaveName = null;
             try { if (__0 != null) s_DeletedSaveName = __0.m_SaveSlotName; }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
                 if (SeamlessInteriorsMod.s_DebugBounds)
-                    ModLogger.Info($"[SAVE-DELETE] The name of the deleted slot could not be read: {ex.Message}");
+                    ModLogger.Info($"[SAVE-DELETE] The name of the deleted slot could not be read: {exception.Message}");
             }
         }
 
@@ -58,7 +58,7 @@ namespace SeamlessInteriors
             s_DeletedSaveName = null;
 
             try { SeamlessInteriorsMod.OnGameDeletedSave(name, "the player deleted the save slot"); }
-            catch (System.Exception ex) { ModLogger.Warning($"[SAVE-DELETE] Error: {ex.Message}"); }
+            catch (System.Exception exception) { ModLogger.Warning($"[SAVE-DELETE] Error: {exception.Message}"); }
         }
     }
 
@@ -73,7 +73,7 @@ namespace SeamlessInteriors
         public static void Postfix()
         {
             try { SeamlessInteriorsMod.SweepDeletedSaveData("save list refreshed", false); }
-            catch (System.Exception ex) { ModLogger.Warning($"[SAVE-DELETE] Error: {ex.Message}"); }
+            catch (System.Exception exception) { ModLogger.Warning($"[SAVE-DELETE] Error: {exception.Message}"); }
         }
     }
 }

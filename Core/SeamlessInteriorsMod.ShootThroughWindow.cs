@@ -26,25 +26,25 @@ namespace SeamlessInteriors
         private static WeaponSource s_ShotSource;
 
         // The nearest open window part this line crosses within maxT, or -1.
-        private static int FindOpenWindowCrossing(Vector3 from, Vector3 dir, float maxT, out float hitT, out Vector3 hit)
+        private static int FindOpenWindowCrossing(Vector3 from, Vector3 direction, float maxTransform, out float hitTransform, out Vector3 hit)
         {
             // On the fields: runs per projectile per frame while a window is open, and Unity's math leaves garbage (NoGarbageMath.cs).
-            int best = -1; hitT = float.MaxValue; hit = new Vector3(0f, 0f, 0f);
+            int best = -1; hitTransform = float.MaxValue; hit = new Vector3(0f, 0f, 0f);
             foreach (var sash in s_WindowSashes)
             {
                 if (sash.Shown <= 0.5f || sash.Opening >= s_WindowPortalDelta.Count) continue;
                 var opening = s_WindowPortalOpenings[sash.Opening];
-                float facing = NoGarbageMath.Dot(dir, opening.Outward);
+                float facing = NoGarbageMath.Dot(direction, opening.Outward);
                 if (facing < 0.05f) continue;
                 float t = NoGarbageMath.Dot(NoGarbageMath.Sub(opening.GlassCenter, from), opening.Outward) / facing;
-                if (t <= 0f || t >= hitT || t > maxT) continue;
-                Vector3 p = NoGarbageMath.AddScaled(from, dir, t);
+                if (t <= 0f || t >= hitTransform || t > maxTransform) continue;
+                Vector3 p = NoGarbageMath.AddScaled(from, direction, t);
                 // Only the open part: under the raised sash, between its sides.
                 Vector3 fromGlass = NoGarbageMath.Sub(p, opening.GlassCenter);
                 float r = NoGarbageMath.Dot(fromGlass, sash.Right);
                 float u = NoGarbageMath.Dot(fromGlass, sash.Up);
                 if (!InBays(r, sash.Bays, sash.EdgeLeft, sash.EdgeRight, 0f) || u < sash.EdgeBottom || u > sash.EdgeBottom + sash.Slide * sash.Shown) continue;
-                best = sash.Opening; hitT = t; hit = p;
+                best = sash.Opening; hitTransform = t; hit = p;
             }
             return best;
         }
@@ -77,12 +77,12 @@ namespace SeamlessInteriors
             return s_ThrownIn.Count > 0 && s_ThrownInRoom != null && s_ThrownInRoom.Instance != null && s_ThrownInRoom.Instance.MasterInterior == interior;
         }
 
-        private static void HoldRoomSolidFor(OutsideInBuilding b, Rigidbody rb)
+        private static void HoldRoomSolidFor(OutsideInBuilding outsideInBuilding, Rigidbody rigidbody)
         {
-            if (!s_ThrownIn.Contains(rb)) { s_ThrownIn.Add(rb); s_ThrownInSince.Add(Time.time); s_ThrownInStill.Add(-1f); }
-            s_ThrownInRoom = b;
-            foreach (var c in b.DisabledColliders) if (c != null) c.enabled = true;
-            ShowThrownInView(b, rb, false);
+            if (!s_ThrownIn.Contains(rigidbody)) { s_ThrownIn.Add(rigidbody); s_ThrownInSince.Add(Time.time); s_ThrownInStill.Add(-1f); }
+            s_ThrownInRoom = outsideInBuilding;
+            foreach (var collider in outsideInBuilding.DisabledColliders) if (collider != null) collider.enabled = true;
+            ShowThrownInView(outsideInBuilding, rigidbody, false);
         }
 
         // The view in draws only the room's layer, so a flare thrown in lit the room unseen (owner,
@@ -90,24 +90,24 @@ namespace SeamlessInteriors
         // back their layers when the room is handed back. A layer moves the object's collider too, and
         // two of the room layers do not collide with themselves: in flight only parts with no solid
         // collider move, the rest once it lies at rest.
-        private static void ShowThrownInView(OutsideInBuilding b, Rigidbody rb, bool atRest)
+        private static void ShowThrownInView(OutsideInBuilding outsideInBuilding, Rigidbody rigidbody, bool atRest)
         {
-            if (b == null || rb == null) return;
-            foreach (var r in rb.GetComponentsInChildren<Renderer>(true))
+            if (outsideInBuilding == null || rigidbody == null) return;
+            foreach (var renderer in rigidbody.GetComponentsInChildren<Renderer>(true))
             {
-                if (r == null) continue;
-                var go = r.gameObject;
-                if (go.layer == b.Layer) continue;
-                if (!atRest && HasSolidCollider(go)) continue;
-                b.Relayered.Add(r);
-                b.SavedLayers.Add(go.layer);
-                go.layer = b.Layer;
+                if (renderer == null) continue;
+                var gameObject = renderer.gameObject;
+                if (gameObject.layer == outsideInBuilding.Layer) continue;
+                if (!atRest && HasSolidCollider(gameObject)) continue;
+                outsideInBuilding.Relayered.Add(renderer);
+                outsideInBuilding.SavedLayers.Add(gameObject.layer);
+                gameObject.layer = outsideInBuilding.Layer;
             }
         }
 
-        private static bool HasSolidCollider(GameObject go)
+        private static bool HasSolidCollider(GameObject gameObject)
         {
-            foreach (var c in go.GetComponents<Collider>()) if (c != null && !c.isTrigger) return true;
+            foreach (var collider in gameObject.GetComponents<Collider>()) if (collider != null && !collider.isTrigger) return true;
             return false;
         }
 
@@ -117,59 +117,59 @@ namespace SeamlessInteriors
             if (s_ThrownIn.Count == 0) return;
             // Unity's null tests, math and Time.time leave garbage per call (NoGarbageMath.cs): read once, on the fields.
             float now = Time.time;
-            for (int i = s_ThrownIn.Count - 1; i >= 0; i--)
+            for (int index = s_ThrownIn.Count - 1; index >= 0; index--)
             {
-                var rb = s_ThrownIn[i];
-                bool alive = IsAliveDirect(rb);
-                bool done = !alive || rb.isKinematic || now - s_ThrownInSince[i] > THROWN_IN_MAX_SECONDS;
-                if (!done && NoGarbageMath.Length(rb.velocity) < THROWN_IN_STILL_SPEED)
+                var rigidbody = s_ThrownIn[index];
+                bool alive = IsAliveDirect(rigidbody);
+                bool done = !alive || rigidbody.isKinematic || now - s_ThrownInSince[index] > THROWN_IN_MAX_SECONDS;
+                if (!done && NoGarbageMath.Length(rigidbody.velocity) < THROWN_IN_STILL_SPEED)
                 {
-                    if (s_ThrownInStill[i] < 0f) s_ThrownInStill[i] = now;
-                    done = now - s_ThrownInStill[i] > THROWN_IN_STILL_SECONDS;
+                    if (s_ThrownInStill[index] < 0f) s_ThrownInStill[index] = now;
+                    done = now - s_ThrownInStill[index] > THROWN_IN_STILL_SECONDS;
                 }
-                else if (!done) s_ThrownInStill[i] = -1f;
+                else if (!done) s_ThrownInStill[index] = -1f;
                 if (!done) continue;
                 if (alive)
                 {
-                    rb.velocity = new Vector3(0f, 0f, 0f); rb.angularVelocity = new Vector3(0f, 0f, 0f); rb.isKinematic = true;
-                    if (s_ThrownInRoom != null && s_ThrownInRoom.Borrowed) ShowThrownInView(s_ThrownInRoom, rb, true);
+                    rigidbody.velocity = new Vector3(0f, 0f, 0f); rigidbody.angularVelocity = new Vector3(0f, 0f, 0f); rigidbody.isKinematic = true;
+                    if (s_ThrownInRoom != null && s_ThrownInRoom.Borrowed) ShowThrownInView(s_ThrownInRoom, rigidbody, true);
                 }
-                s_ThrownIn.RemoveAt(i); s_ThrownInSince.RemoveAt(i); s_ThrownInStill.RemoveAt(i);
+                s_ThrownIn.RemoveAt(index); s_ThrownInSince.RemoveAt(index); s_ThrownInStill.RemoveAt(index);
             }
             // The room handed back while something settled: its own restore puts the colliders right.
             if (s_ThrownInRoom == null || !s_ThrownInRoom.Borrowed) { s_ThrownIn.Clear(); s_ThrownInSince.Clear(); s_ThrownInStill.Clear(); }
             if (s_ThrownIn.Count == 0) s_ThrownInRoom = null;
         }
 
-        private static bool FindOutsideOpenWindowCrossing(Vector3 from, Vector3 dir, float maxT, out Vector3 inRoom, out int roomWindow, out OutsideInBuilding room)
+        private static bool FindOutsideOpenWindowCrossing(Vector3 from, Vector3 direction, float maxTransform, out Vector3 inRoom, out int roomWindow, out OutsideInBuilding room)
         {
             inRoom = Vector3.zero; roomWindow = -1; room = null;
-            float bestT = float.MaxValue;
+            float bestTransform = float.MaxValue;
             foreach (var held in s_OutsideSashes)
             foreach (var sash in SashesOf(held))
             {
                 if (sash.Shown <= 0.5f) continue;
-                foreach (var b in s_OutsideInBuildings)
+                foreach (var outsideInBuilding in s_OutsideInBuildings)
                 {
-                    if (b == null || !b.Borrowed || b.InstanceId != held.InstanceId) continue;
-                    if (b.Instance == null || b.Instance.Config == null || !b.Instance.Config.IsParked) continue;
-                    for (int a = 0; a < b.ApertureRoomWindow.Count && a < b.Apertures.Count && a < b.ApertureOpenings.Count; a++)
+                    if (outsideInBuilding == null || !outsideInBuilding.Borrowed || outsideInBuilding.InstanceId != held.InstanceId) continue;
+                    if (outsideInBuilding.Instance == null || outsideInBuilding.Instance.Config == null || !outsideInBuilding.Instance.Config.IsParked) continue;
+                    for (int a = 0; a < outsideInBuilding.ApertureRoomWindow.Count && a < outsideInBuilding.Apertures.Count && a < outsideInBuilding.ApertureOpenings.Count; a++)
                     {
-                        if (b.ApertureRoomWindow[a] != held.RoomWindow) continue;
-                        var ap = b.Apertures[a];
-                        float facing = Vector3.Dot(dir, ap.Outward);
+                        if (outsideInBuilding.ApertureRoomWindow[a] != held.RoomWindow) continue;
+                        var aperture = outsideInBuilding.Apertures[a];
+                        float facing = Vector3.Dot(direction, aperture.Outward);
                         if (facing > -0.05f) continue;   // only going in
-                        float t = Vector3.Dot(ap.Center - from, ap.Outward) / facing;
-                        if (t <= 0f || t >= bestT || t > maxT) continue;
+                        float t = Vector3.Dot(aperture.Center - from, aperture.Outward) / facing;
+                        if (t <= 0f || t >= bestTransform || t > maxTransform) continue;
                         // The same place on the room's glass, judged by the room's own sash.
-                        var opening = b.ApertureOpenings[a];
-                        Vector3 p = from + dir * t + ap.Delta;
+                        var opening = outsideInBuilding.ApertureOpenings[a];
+                        Vector3 p = from + direction * t + aperture.Delta;
                         float r = Vector3.Dot(p - opening.GlassCenter, sash.Right);
                         float u = Vector3.Dot(p - opening.GlassCenter, sash.Up);
                         if (!InBays(r, sash.Bays, sash.EdgeLeft, sash.EdgeRight, 0f) || u < sash.EdgeBottom || u > sash.EdgeBottom + sash.Slide * sash.Shown) continue;
-                        bestT = t;
+                        bestTransform = t;
                         roomWindow = held.RoomWindow;
-                        room = b;
+                        room = outsideInBuilding;
                         inRoom = opening.GlassCenter + sash.Right * r + sash.Up * u - opening.Outward * THROWN_IN_PAST_ROOM_GLASS;
                     }
                 }
@@ -187,7 +187,7 @@ namespace SeamlessInteriors
         // The hall's casement opens on its own, apart from the first sash (owner, 2026-10-19: no way in by it).
         private static System.Collections.Generic.IEnumerable<WindowSash> SashesOf(OutsideSash held)
         {
-            if (held.Extra != null) { foreach (var s in held.Extra) if (s != null) yield return s; }
+            if (held.Extra != null) { foreach (var windowSash in held.Extra) if (windowSash != null) yield return windowSash; }
             else if (held.Sash != null) yield return held.Sash;
         }
 
@@ -199,35 +199,35 @@ namespace SeamlessInteriors
             {
                 Camera main = GameManager.GetMainCamera();
                 if (main == null) return;
-                Transform bt = bullet.transform;
-                Vector3 dir = bt.forward, from = bt.position;
+                Transform transform = bullet.transform;
+                Vector3 direction = transform.forward, from = transform.position;
                 // The line is judged from the eye, since the muzzle may already stand past the glass.
-                Vector3 eye = from + dir * Vector3.Dot(main.transform.position - from, dir);
+                Vector3 eye = from + direction * Vector3.Dot(main.transform.position - from, direction);
 
-                int best = FindOpenWindowCrossing(eye, dir, bullet.Range, out float t, out Vector3 hit);
+                int best = FindOpenWindowCrossing(eye, direction, bullet.Range, out float t, out Vector3 hit);
                 if (best < 0) return;
-                if (ShotBlockedInRoom(eye, dir, t, s_WindowPortalOpenings[best].PaneRoot)) return;
+                if (ShotBlockedInRoom(eye, direction, t, s_WindowPortalOpenings[best].PaneRoot)) return;
 
-                bt.position = hit + WindowCrossingShift(best);
+                transform.position = hit + WindowCrossingShift(best);
                 bullet.Range = Mathf.Max(bullet.Range - t, 1f);
-                ModLogger.Info($"[SHOT] Bullet sent out through open window {best}: {bt.position}");
+                ModLogger.Info($"[SHOT] Bullet sent out through open window {best}: {transform.position}");
 
                 // The game's own fright at a hit judges the shooter by where the player stands, far off
                 // in the parked room, and never comes. A ray cannot tell which animal the game will strike
                 // (it found terrain under a hit wolf), so every animal's health is noted and compared after.
                 s_ShotSource = bullet.m_GunType == GunType.Revolver ? WeaponSource.Revolver : WeaponSource.Rifle;
                 s_ShotHp.Clear();
-                foreach (var ai in Object.FindObjectsOfType<BaseAi>())
-                    if (ai != null && Vector3.Distance(ai.transform.position, bt.position) < bullet.Range)
-                        s_ShotHp.Add(new System.Collections.Generic.KeyValuePair<BaseAi, float>(ai, ai.m_CurrentHP));
+                foreach (var baseAi in Object.FindObjectsOfType<BaseAi>())
+                    if (baseAi != null && Vector3.Distance(baseAi.transform.position, transform.position) < bullet.Range)
+                        s_ShotHp.Add(new System.Collections.Generic.KeyValuePair<BaseAi, float>(baseAi, baseAi.m_CurrentHP));
                 s_ShotAi = s_ShotHp.Count > 0 ? s_ShotHp[0].Key : null;
                 s_ShotHeard = true;
-                s_ShotHeardAt = bt.position;
+                s_ShotHeardAt = transform.position;
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
                 s_ShotThroughFailed = true;
-                ModLogger.Warning($"[SHOT] Turned off after an error: {ex.Message}");
+                ModLogger.Warning($"[SHOT] Turned off after an error: {exception.Message}");
             }
         }
 
@@ -250,9 +250,9 @@ namespace SeamlessInteriors
                 s_ShotSoundSource.transform.position = s_ShotHeardAt;
                 GameAudioManager.NotifyAiAudioEvent(s_ShotSoundSource, s_ShotHeardAt, GameAudioAiEvent.Gunshot);
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[SHOT] Shot sound: {ex.Message}");
+                ModLogger.Warning($"[SHOT] Shot sound: {exception.Message}");
             }
         }
 
@@ -260,32 +260,32 @@ namespace SeamlessInteriors
         {
             if (s_ShotAi == null || s_ShotThroughFailed) { s_ShotHp.Clear(); return; }
             s_ShotAi = null;
-            BaseAi ai = null;
-            foreach (var kv in s_ShotHp)
-                if (kv.Key != null && kv.Key.m_CurrentHP < kv.Value - 0.01f) { ai = kv.Key; break; }
+            BaseAi baseAi = null;
+            foreach (var pair in s_ShotHp)
+                if (pair.Key != null && pair.Key.m_CurrentHP < pair.Value - 0.01f) { baseAi = pair.Key; break; }
             s_ShotHp.Clear();
-            if (ai == null) { ModLogger.Info("[SHOT] No animal lost health."); return; }
+            if (baseAi == null) { ModLogger.Info("[SHOT] No animal lost health."); return; }
             try
             {
-                var before = ai.GetAiMode();
+                var before = baseAi.GetAiMode();
                 if (before == AiMode.Dead || before == AiMode.Flee || before == AiMode.Struggle)
                 {
-                    ModLogger.Info($"[SHOT] {ai.name} struck ({before}).");
+                    ModLogger.Info($"[SHOT] {baseAi.name} struck ({before}).");
                     return;
                 }
-                ai.MaybeFleeOrAttackFromProjectileHit(s_ShotSource);
+                baseAi.MaybeFleeOrAttackFromProjectileHit(s_ShotSource);
                 // A turn to attack has no way to the player in the parked room, so it runs instead.
-                var after = ai.GetAiMode();
+                var after = baseAi.GetAiMode();
                 if (after != AiMode.Flee && after != AiMode.Dead)
                 {
-                    ai.SetFleeReason(BaseAi.AiFleeReason.Default);
-                    ai.SetAiMode(AiMode.Flee);
+                    baseAi.SetFleeReason(BaseAi.AiFleeReason.Default);
+                    baseAi.SetAiMode(AiMode.Flee);
                 }
-                ModLogger.Info($"[SHOT] {ai.name} struck: {before} -> {after} -> {ai.GetAiMode()}");
+                ModLogger.Info($"[SHOT] {baseAi.name} struck: {before} -> {after} -> {baseAi.GetAiMode()}");
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[SHOT] Animal reaction: {ex.Message}");
+                ModLogger.Warning($"[SHOT] Animal reaction: {exception.Message}");
             }
         }
 
@@ -302,45 +302,45 @@ namespace SeamlessInteriors
             if (!AnyWindowOpenForShots()) return false;
             try
             {
-                var rb = projectile.GetComponent<Rigidbody>();
-                if (!IsAliveDirect(rb)) return false;
+                var rigidbody = projectile.GetComponent<Rigidbody>();
+                if (!IsAliveDirect(rigidbody)) return false;
                 // A nocked arrow or a stone in the hand moves with the player, not through the window.
-                Transform pt = GameManager.GetPlayerTransform();
-                Camera cam = GameManager.GetMainCamera();
-                Transform projT = projectile.transform;
-                if ((IsAliveDirect(pt) && projT.IsChildOf(pt)) || (IsAliveDirect(cam) && projT.IsChildOf(cam.transform))) return false;
+                Transform point = GameManager.GetPlayerTransform();
+                Camera camera = GameManager.GetMainCamera();
+                Transform projTransform = projectile.transform;
+                if ((IsAliveDirect(point) && projTransform.IsChildOf(point)) || (IsAliveDirect(camera) && projTransform.IsChildOf(camera.transform))) return false;
                 // An arrow flies kinematic, on its own velocity, sweeping from its last place.
                 var arrow = projectile.TryCast<ArrowItem>();
                 bool isArrow = (object)arrow != null;   // TryCast's answer on a live projectile
-                Vector3 cur = projT.position;
-                Vector3 rbVelocity = rb.velocity;
+                Vector3 current = projTransform.position;
+                Vector3 rbVelocity = rigidbody.velocity;
                 Vector3 v = isArrow ? arrow.m_LastVelocity : rbVelocity;
                 // Just loosed it has no speed yet, and its first step hits the room's wall over the
                 // window (live, 2026-10-18): it is judged on its release speed along its nose instead.
-                if (isArrow && NoGarbageMath.SqrLength(v) < 0.25f && NoGarbageMath.SqrLength(rbVelocity) < 0.25f) v = NoGarbageMath.Scale(projT.forward, arrow.m_ReleaseVelocity);
+                if (isArrow && NoGarbageMath.SqrLength(v) < 0.25f && NoGarbageMath.SqrLength(rbVelocity) < 0.25f) v = NoGarbageMath.Scale(projTransform.forward, arrow.m_ReleaseVelocity);
                 if (NoGarbageMath.SqrLength(v) < 0.25f && NoGarbageMath.SqrLength(rbVelocity) < 0.25f) v = launch;
-                Vector3 from = cur;
+                Vector3 from = current;
                 if (isArrow)
                 {
                     Vector3 last = arrow.m_LastPosition;
-                    if (NoGarbageMath.SqrLength(NoGarbageMath.Sub(last, cur)) < 25f) from = last;
+                    if (NoGarbageMath.SqrLength(NoGarbageMath.Sub(last, current)) < 25f) from = last;
                 }
-                if (rb.isKinematic && !isArrow) return false;
+                if (rigidbody.isKinematic && !isArrow) return false;
                 if (NoGarbageMath.SqrLength(v) < 0.25f) return false;
 
                 // From its last place to three steps (frames, for a thrown thing) and a hand ahead.
-                Vector3 to = NoGarbageMath.AddScaled(NoGarbageMath.AddScaled(cur, v, System.Math.Max(Time.fixedDeltaTime, Time.deltaTime) * 3f), NoGarbageMath.Normalized(v), 0.5f);
+                Vector3 to = NoGarbageMath.AddScaled(NoGarbageMath.AddScaled(current, v, System.Math.Max(Time.fixedDeltaTime, Time.deltaTime) * 3f), NoGarbageMath.Normalized(v), 0.5f);
                 Vector3 seg = NoGarbageMath.Sub(to, from);
-                float len = NoGarbageMath.Length(seg);
-                if (len < 0.01f) return false;
-                Vector3 segDir = new Vector3(seg.x / len, seg.y / len, seg.z / len);
-                int best = FindOpenWindowCrossing(from, segDir, len, out float t, out Vector3 hit);
+                float length = NoGarbageMath.Length(seg);
+                if (length < 0.01f) return false;
+                Vector3 segDir = new Vector3(seg.x / length, seg.y / length, seg.z / length);
+                int best = FindOpenWindowCrossing(from, segDir, length, out float t, out Vector3 hit);
                 if (best < 0)
                 {
-                    if (!FindOutsideOpenWindowCrossing(from, segDir, len, out Vector3 inRoom, out int roomWindow, out OutsideInBuilding room)) return false;
-                    HoldRoomSolidFor(room, rb);
-                    Vector3 inShift = inRoom - cur;
-                    rb.position += inShift;
+                    if (!FindOutsideOpenWindowCrossing(from, segDir, length, out Vector3 inRoom, out int roomWindow, out OutsideInBuilding room)) return false;
+                    HoldRoomSolidFor(room, rigidbody);
+                    Vector3 inShift = inRoom - current;
+                    rigidbody.position += inShift;
                     projectile.transform.position = inRoom;
                     // Swept from inside the room, or the sweep would cross the room's wall over the window.
                     if (arrow != null) arrow.m_LastPosition = inRoom;
@@ -349,22 +349,22 @@ namespace SeamlessInteriors
                 }
 
                 Vector3 shift = WindowCrossingShift(best);
-                rb.position += shift;
+                rigidbody.position += shift;
                 projectile.transform.position += shift;
                 if (arrow != null)
                 {
                     arrow.m_LastPosition += shift;
                     // Its trail goes along, so the streak starts at the building's window.
                     var pts = arrow.m_LinePoints;
-                    if (pts != null) for (int i = 0; i < pts.Length; i++) pts[i] = pts[i] + shift;
+                    if (pts != null) for (int index = 0; index < pts.Length; index++) pts[index] = pts[index] + shift;
                 }
                 ModLogger.Info($"[SHOT] {projectile.name} carried out through open window {best}.");
                 return true;
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
                 s_ShotThroughFailed = true;
-                ModLogger.Warning($"[SHOT] Turned off after an error: {ex.Message}");
+                ModLogger.Warning($"[SHOT] Turned off after an error: {exception.Message}");
                 return false;
             }
         }
@@ -381,8 +381,8 @@ namespace SeamlessInteriors
         {
             if (item == null || s_Thrown.Contains(item)) return;
             // Just let go, the force is not applied yet: judged as thrown along the eye.
-            Camera cam = GameManager.GetMainCamera();
-            Vector3 launch = cam != null ? cam.transform.forward * THROWN_LAUNCH_SPEED : Vector3.zero;
+            Camera camera = GameManager.GetMainCamera();
+            Vector3 launch = camera != null ? camera.transform.forward * THROWN_LAUNCH_SPEED : Vector3.zero;
             if (MaybeCarryProjectileThroughWindow(item, launch)) return;
             s_Thrown.Add(item);
             s_ThrownUntil.Add(Time.time + THROWN_FOLLOW_SECONDS);
@@ -391,13 +391,13 @@ namespace SeamlessInteriors
         // Every frame.
         private static void TickThrownThroughWindows()
         {
-            for (int i = s_Thrown.Count - 1; i >= 0; i--)
+            for (int index = s_Thrown.Count - 1; index >= 0; index--)
             {
-                var item = s_Thrown[i];
-                if (!IsAliveDirect(item) || Time.time > s_ThrownUntil[i] || MaybeCarryProjectileThroughWindow(item))
+                var item = s_Thrown[index];
+                if (!IsAliveDirect(item) || Time.time > s_ThrownUntil[index] || MaybeCarryProjectileThroughWindow(item))
                 {
-                    s_Thrown.RemoveAt(i);
-                    s_ThrownUntil.RemoveAt(i);
+                    s_Thrown.RemoveAt(index);
+                    s_ThrownUntil.RemoveAt(index);
                 }
             }
         }
@@ -419,26 +419,26 @@ namespace SeamlessInteriors
                     if (sash.Shown <= 0.01f || sash.SharedGlass || sash.Opening >= s_WindowPortalOpenings.Count) continue;
                     var glass = s_WindowPortalOpenings[sash.Opening].Glass;
                     if (glass == null) continue;
-                    foreach (var g in glass)
-                        if (IsAliveDirect(g)) foreach (var c in g.GetComponents<Collider>()) if (IsAliveDirect(c) && !c.isTrigger) wantOff.Add(c);
+                    foreach (var renderer in glass)
+                        if (IsAliveDirect(renderer)) foreach (var collider in renderer.GetComponents<Collider>()) if (IsAliveDirect(collider) && !collider.isTrigger) wantOff.Add(collider);
                 }
-                for (int i = s_ShotGlassOff.Count - 1; i >= 0; i--)
+                for (int index = s_ShotGlassOff.Count - 1; index >= 0; index--)
                 {
-                    var c = s_ShotGlassOff[i];
-                    bool alive = IsAliveDirect(c);
-                    if (alive && wantOff.Contains(c)) continue;
-                    if (alive) c.enabled = true;
-                    s_ShotGlassOff.RemoveAt(i);
+                    var collider = s_ShotGlassOff[index];
+                    bool alive = IsAliveDirect(collider);
+                    if (alive && wantOff.Contains(collider)) continue;
+                    if (alive) collider.enabled = true;
+                    s_ShotGlassOff.RemoveAt(index);
                 }
-                foreach (var c in wantOff)
-                    if (!s_ShotGlassOff.Contains(c)) { c.enabled = false; s_ShotGlassOff.Add(c); }
+                foreach (var collider in wantOff)
+                    if (!s_ShotGlassOff.Contains(collider)) { collider.enabled = false; s_ShotGlassOff.Add(collider); }
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
                 s_ShotThroughFailed = true;
-                foreach (var c in s_ShotGlassOff) if (c != null) c.enabled = true;
+                foreach (var collider in s_ShotGlassOff) if (collider != null) collider.enabled = true;
                 s_ShotGlassOff.Clear();
-                ModLogger.Warning($"[SHOT] Turned off after an error: {ex.Message}");
+                ModLogger.Warning($"[SHOT] Turned off after an error: {exception.Message}");
             }
         }
 
@@ -448,41 +448,41 @@ namespace SeamlessInteriors
             if (IsAliveDirect(sash.Go.transform.Find("SI_SashBlock"))) return;
             var opening = s_WindowPortalOpenings[sash.Opening];
             float top = sash.RailTop > sash.Seam ? sash.RailTop : sash.Seam + 0.03f;
-            var go = new GameObject("SI_SashBlock");
-            go.layer = 0;
-            go.transform.SetParent(sash.Go.transform, false);
+            var gameObject = new GameObject("SI_SashBlock");
+            gameObject.layer = 0;
+            gameObject.transform.SetParent(sash.Go.transform, false);
             Vector3 shut = opening.GlassCenter + sash.Right * ((sash.EdgeLeft + sash.EdgeRight) * 0.5f)
                          + sash.Up * ((sash.EdgeBottom + top) * 0.5f) + sash.Outward * sash.SashMid;
             if (sash.HingedPanes != null)
             {
                 // A hinged sash's space is the window object's when shut.
-                Transform pr = sash.PaneRoot;
-                go.transform.localPosition = pr.InverseTransformPoint(shut);
-                go.transform.localRotation = Quaternion.Inverse(pr.rotation) * Quaternion.LookRotation(sash.Outward, sash.Up);
+                Transform transform = sash.PaneRoot;
+                gameObject.transform.localPosition = transform.InverseTransformPoint(shut);
+                gameObject.transform.localRotation = Quaternion.Inverse(transform.rotation) * Quaternion.LookRotation(sash.Outward, sash.Up);
             }
             else
             {
                 // Placed in world space for the shut sash, less the slide it already has.
                 Vector3 slid = sash.Up * (sash.Slide * Mathf.Max(sash.Shown, 0f));
-                go.transform.position = shut + slid;
-                go.transform.rotation = Quaternion.LookRotation(sash.Outward, sash.Up);
+                gameObject.transform.position = shut + slid;
+                gameObject.transform.rotation = Quaternion.LookRotation(sash.Outward, sash.Up);
             }
-            Vector3 ls = go.transform.lossyScale;
-            var box = go.AddComponent<BoxCollider>();
+            Vector3 ls = gameObject.transform.lossyScale;
+            var box = gameObject.AddComponent<BoxCollider>();
             box.size = new Vector3((sash.EdgeRight - sash.EdgeLeft) / Mathf.Max(ls.x, 0.001f), (top - sash.EdgeBottom) / Mathf.Max(ls.y, 0.001f), 0.03f / Mathf.Max(ls.z, 0.001f));
         }
 
         // Something in the room between the eye and the window takes the shot itself.
-        private static bool ShotBlockedInRoom(Vector3 eye, Vector3 dir, float t, Transform window)
+        private static bool ShotBlockedInRoom(Vector3 eye, Vector3 direction, float t, Transform window)
         {
             Transform player = GameManager.GetPlayerTransform();
-            var hits = Physics.RaycastAll(eye, dir, t, Utils.m_WeaponProjectileCollisionLayerMask, QueryTriggerInteraction.Ignore);
+            var hits = Physics.RaycastAll(eye, direction, t, Utils.m_WeaponProjectileCollisionLayerMask, QueryTriggerInteraction.Ignore);
             foreach (var h in hits)
             {
-                Transform ht = h.collider != null ? h.collider.transform : null;
-                if (ht == null) continue;
-                if (player != null && ht.IsChildOf(player)) continue;
-                if (window != null && ht.IsChildOf(window)) continue;
+                Transform transform = h.collider != null ? h.collider.transform : null;
+                if (transform == null) continue;
+                if (player != null && transform.IsChildOf(player)) continue;
+                if (window != null && transform.IsChildOf(window)) continue;
                 // The window's own glass, frame and sash stand within a hand of its plane.
                 if (h.distance > t - 0.15f) continue;
                 return true;

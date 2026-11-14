@@ -13,20 +13,20 @@ namespace SeamlessInteriors
             if (instance == null || instance.MasterInterior == null) return;
 
             var objs = instance.DarkOnlyObjects;
-            for (int i = 0; i < objs.Count; i++)
+            for (int index = 0; index < objs.Count; index++)
             {
-                GameObject go = objs[i];
-                if (go == null) continue;
-                bool want = dark && instance.DarkOnlyWasActive[i];
-                if (go.activeSelf != want) go.SetActive(want);
+                GameObject gameObject = objs[index];
+                if (gameObject == null) continue;
+                bool want = dark && instance.DarkOnlyWasActive[index];
+                if (gameObject.activeSelf != want) gameObject.SetActive(want);
             }
 
             foreach (var probe in instance.DarkOnlyProbes)
                 if (probe != null) probe.enabled = dark;
 
             var lights = instance.BigPointLights;
-            for (int i = 0; i < lights.Count; i++)
-                if (lights[i] != null) lights[i].enabled = dark && instance.BigPointLightWasEnabled[i];
+            for (int index = 0; index < lights.Count; index++)
+                if (lights[index] != null) lights[index].enabled = dark && instance.BigPointLightWasEnabled[index];
 
             if (dark)
             {
@@ -35,8 +35,8 @@ namespace SeamlessInteriors
             else
             {
                 // Undo exactly what dark mode switched on, nothing the template had on itself.
-                foreach (var m in instance.DarkEnabledManagers) if (m != null) m.enabled = false;
-                foreach (var go in instance.DarkActivatedObjects) if (go != null) go.SetActive(false);
+                foreach (var behaviour in instance.DarkEnabledManagers) if (behaviour != null) behaviour.enabled = false;
+                foreach (var gameObject in instance.DarkActivatedObjects) if (gameObject != null) gameObject.SetActive(false);
                 instance.DarkEnabledManagers.Clear();
                 instance.DarkActivatedObjects.Clear();
                 RestoreInteriorProbes(instance);
@@ -63,7 +63,7 @@ namespace SeamlessInteriors
                 if (instance == null || !instance.RunCompleted || instance.MasterInterior == null) continue;
                 if (instance.AppliedDarkMode == dark) continue;
                 try { ApplyLightingMode(instance, dark); switched++; }
-                catch (System.Exception ex) { ModLogger.Warning($"[LIGHT-MODE] {instance.Config.ResolvedInstanceId}: {ex.Message}"); }
+                catch (System.Exception exception) { ModLogger.Warning($"[LIGHT-MODE] {instance.Config.ResolvedInstanceId}: {exception.Message}"); }
             }
 
             if (switched > 0)
@@ -86,10 +86,10 @@ namespace SeamlessInteriors
             return null;
         }
 
-        private static bool IsUnderDarkOnlyPart(SeamlessInteriorInstance instance, Transform t)
+        private static bool IsUnderDarkOnlyPart(SeamlessInteriorInstance instance, Transform transform)
         {
-            foreach (var go in instance.DarkOnlyObjects)
-                if (go != null && t.IsChildOf(go.transform)) return true;
+            foreach (var gameObject in instance.DarkOnlyObjects)
+                if (gameObject != null && transform.IsChildOf(gameObject.transform)) return true;
             return false;
         }
     }

@@ -63,11 +63,11 @@ namespace SeamlessInteriors
             // furniture (paper on a shelf) is plain junk, the game's own clear hides it too.
             if (tag.GetComponent<Il2CppTLD.Placement.Placeable>() != null) return false;
 
-            Transform t = tag.transform;
-            while (t != null)
+            Transform transform = tag.transform;
+            while (transform != null)
             {
-                if (t.GetComponent<Il2Cpp.GearItem>() != null) return false;
-                t = t.parent;
+                if (transform.GetComponent<Il2Cpp.GearItem>() != null) return false;
+                transform = transform.parent;
             }
             return true;
         }
@@ -97,12 +97,12 @@ namespace SeamlessInteriors
             if (instance == null) return 0;
 
             int count = 0;
-            foreach (var go in instance.JunkClearedObjects)
+            foreach (var gameObject in instance.JunkClearedObjects)
             {
-                if (go == null) continue;
-                if (go.activeSelf) continue;
+                if (gameObject == null) continue;
+                if (gameObject.activeSelf) continue;
 
-                go.SetActive(true);
+                gameObject.SetActive(true);
                 count++;
             }
 
@@ -135,8 +135,8 @@ namespace SeamlessInteriors
         {
             try
             {
-                var sm = GameManager.GetSafehouseManager();
-                return IsAliveDirect(sm) && sm.IsCustomizing();
+                var safehouseManager = GameManager.GetSafehouseManager();
+                return IsAliveDirect(safehouseManager) && safehouseManager.IsCustomizing();
             }
             catch { return false; }
         }
@@ -178,12 +178,12 @@ namespace SeamlessInteriors
             if (ReferenceEquals(instance, s_JunkFlagOwner)) return;
             EndJunkFlagView();
 
-            Il2Cpp.JunkManager jm = TryGetJunkManager();
-            if (jm == null) return;
+            Il2Cpp.JunkManager junkManager = TryGetJunkManager();
+            if (junkManager == null) return;
 
-            s_RegionJunkCleared = jm.m_ClearedJunk;
+            s_RegionJunkCleared = junkManager.m_ClearedJunk;
             s_JunkFlagOwner = instance;
-            jm.m_ClearedJunk = instance.JunkCleared;
+            junkManager.m_ClearedJunk = instance.JunkCleared;
 
             if (s_DebugBounds)
                 ModLogger.Info($"[JUNK] {instance.Config.ResolvedInstanceId}: customizing mode, the junk flag was set to the clone's own state (clone={instance.JunkCleared}, region={s_RegionJunkCleared}).");
@@ -195,8 +195,8 @@ namespace SeamlessInteriors
         {
             if (s_JunkFlagOwner == null) return;
 
-            Il2Cpp.JunkManager jm = TryGetJunkManager();
-            if (jm != null) jm.m_ClearedJunk = s_RegionJunkCleared;
+            Il2Cpp.JunkManager junkManager = TryGetJunkManager();
+            if (junkManager != null) junkManager.m_ClearedJunk = s_RegionJunkCleared;
 
             s_JunkFlagOwner = null;
         }
@@ -208,16 +208,16 @@ namespace SeamlessInteriors
         {
             if (s_JunkFlagOwner == null) return;
 
-            Il2Cpp.JunkManager jm = TryGetJunkManager();
-            if (jm != null) jm.m_ClearedJunk = s_RegionJunkCleared;
+            Il2Cpp.JunkManager junkManager = TryGetJunkManager();
+            if (junkManager != null) junkManager.m_ClearedJunk = s_RegionJunkCleared;
         }
 
         public static void AfterSceneSave()
         {
             if (s_JunkFlagOwner == null) return;
 
-            Il2Cpp.JunkManager jm = TryGetJunkManager();
-            if (jm != null) jm.m_ClearedJunk = s_JunkFlagOwner.JunkCleared;
+            Il2Cpp.JunkManager junkManager = TryGetJunkManager();
+            if (junkManager != null) junkManager.m_ClearedJunk = s_JunkFlagOwner.JunkCleared;
         }
 
         // ─── Keeping ClearJunk inside the clone being customized ───
@@ -242,11 +242,11 @@ namespace SeamlessInteriors
             {
                 if (tag == null) continue;
 
-                GameObject go = tag.gameObject;
-                if (go == null || !go.activeSelf) continue;
+                GameObject gameObject = tag.gameObject;
+                if (gameObject == null || !gameObject.activeSelf) continue;
 
                 JunkBeforeClear entry;
-                entry.Go = go;
+                entry.Go = gameObject;
                 entry.Instance = FindInstanceOwning(tag.transform);
                 s_JunkBeforeClear.Add(entry);
             }
@@ -342,9 +342,9 @@ namespace SeamlessInteriors
                 {
                     cleared = SaveStore.Read(path).Contains("true");
                 }
-                catch (System.Exception ex)
+                catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[JUNK-LOAD] {instance.Config.ResolvedInstanceId} state file could not be read: {ex.Message}");
+                    ModLogger.Warning($"[JUNK-LOAD] {instance.Config.ResolvedInstanceId} state file could not be read: {exception.Message}");
                     return;
                 }
             }
@@ -366,8 +366,8 @@ namespace SeamlessInteriors
             // clone put back, a load on the doorstep): the flag has to follow.
             if (ReferenceEquals(instance, s_JunkFlagOwner))
             {
-                Il2Cpp.JunkManager jm = TryGetJunkManager();
-                if (jm != null) jm.m_ClearedJunk = instance.JunkCleared;
+                Il2Cpp.JunkManager junkManager = TryGetJunkManager();
+                if (junkManager != null) junkManager.m_ClearedJunk = instance.JunkCleared;
             }
         }
     }

@@ -95,7 +95,7 @@ namespace SeamlessInteriors
 
         private static float C01(float x) { return x < 0f ? 0f : (x > 1f ? 1f : x); }
         private static float CLerp(float a, float b, float t) { return a + (b - a) * t; }
-        private static int CFloor(float x) { int i = (int)x; return x < i ? i - 1 : i; }
+        private static int CFloor(float x) { int index = (int)x; return x < index ? index - 1 : index; }
 
         [System.Runtime.CompilerServices.MethodImpl(CoverOptimised)]
 
@@ -109,18 +109,18 @@ namespace SeamlessInteriors
         private static float CoverNoise(float x, float y)
         {
             int xi = CFloor(x), yi = CFloor(y);
-            float fx = x - xi, fy = y - yi;
-            fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
-            return CLerp(CLerp(CoverHash(xi, yi), CoverHash(xi + 1, yi), fx), CLerp(CoverHash(xi, yi + 1), CoverHash(xi + 1, yi + 1), fx), fy);
+            float effects = x - xi, fy = y - yi;
+            effects = effects * effects * (3 - 2 * effects); fy = fy * fy * (3 - 2 * fy);
+            return CLerp(CLerp(CoverHash(xi, yi), CoverHash(xi + 1, yi), effects), CLerp(CoverHash(xi, yi + 1), CoverHash(xi + 1, yi + 1), effects), fy);
         }
 
         [System.Runtime.CompilerServices.MethodImpl(CoverOptimised)]
 
         private static float CoverFbm(float x, float y, int octaves)
         {
-            float sum = 0, amp = 0.5f, norm = 0;
-            for (int i = 0; i < octaves; i++) { sum += CoverNoise(x, y) * amp; norm += amp; x = x * 2.03f + 17.1f; y = y * 2.03f + 9.7f; amp *= 0.5f; }
-            return sum / norm;
+            float total = 0, amp = 0.5f, norm = 0;
+            for (int index = 0; index < octaves; index++) { total += CoverNoise(x, y) * amp; norm += amp; x = x * 2.03f + 17.1f; y = y * 2.03f + 9.7f; amp *= 0.5f; }
+            return total / norm;
         }
 
         // The glass's own rectangle: its renderers' bounds laid on the opening's right and up.
@@ -143,9 +143,9 @@ namespace SeamlessInteriors
                 var renderer = opening.Glass[g];
                 if (renderer == null) continue;
                 var b = renderer.bounds;
-                for (int i = 0; i < 8; i++)
+                for (int innerIndex = 0; innerIndex < 8; innerIndex++)
                 {
-                    var p = new Vector3((i & 1) == 0 ? b.min.x : b.max.x, (i & 2) == 0 ? b.min.y : b.max.y, (i & 4) == 0 ? b.min.z : b.max.z) - opening.GlassCenter;
+                    var p = new Vector3((innerIndex & 1) == 0 ? b.min.x : b.max.x, (innerIndex & 2) == 0 ? b.min.y : b.max.y, (innerIndex & 4) == 0 ? b.min.z : b.max.z) - opening.GlassCenter;
                     float r = Vector3.Dot(p, opening.Right), u = Vector3.Dot(p, opening.Up);
                     minR = Mathf.Min(minR, r); maxR = Mathf.Max(maxR, r); minU = Mathf.Min(minU, u); maxU = Mathf.Max(maxU, u);
                     any = true;
@@ -162,9 +162,9 @@ namespace SeamlessInteriors
                     var slab = opening.Frost[s];
                     if (slab == null) continue;
                     var b = slab.bounds;
-                    for (int i = 0; i < 8; i++)
+                    for (int innerIndex = 0; innerIndex < 8; innerIndex++)
                     {
-                        var p = new Vector3((i & 1) == 0 ? b.min.x : b.max.x, (i & 2) == 0 ? b.min.y : b.max.y, (i & 4) == 0 ? b.min.z : b.max.z) - opening.GlassCenter;
+                        var p = new Vector3((innerIndex & 1) == 0 ? b.min.x : b.max.x, (innerIndex & 2) == 0 ? b.min.y : b.max.y, (innerIndex & 4) == 0 ? b.min.z : b.max.z) - opening.GlassCenter;
                         slabMinU = Mathf.Min(slabMinU, Vector3.Dot(p, opening.Up));
                     }
                 }
@@ -185,7 +185,7 @@ namespace SeamlessInteriors
 
         private static GameObject CoverQuad(string name, Material material, Vector3 center, Vector3 right, Vector3 up, Vector3 inward, float width, float height)
         {
-            var go = new GameObject(name);
+            var gameObject = new GameObject(name);
             var mesh = new Mesh();
             Vector3 hr = right * (width * 0.5f), hu = up * (height * 0.5f);
             mesh.vertices = new[] { center - hr - hu, center + hr - hu, center - hr + hu, center + hr + hu };
@@ -193,12 +193,12 @@ namespace SeamlessInteriors
             mesh.triangles = new[] { 0, 2, 1, 1, 2, 3, 0, 1, 2, 1, 3, 2 };
             mesh.normals = new[] { inward, inward, inward, inward };
             mesh.RecalculateBounds();
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var renderer = go.AddComponent<MeshRenderer>();
+            gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = gameObject.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             renderer.receiveShadows = false;
-            return go;
+            return gameObject;
         }
 
         private static WindowCoverLayer BuildCoverLayer(int index)
@@ -336,22 +336,22 @@ namespace SeamlessInteriors
                                              float[] glassAlpha, byte[] glassR, byte[] glassG, byte[] glassB)
             {
                 int count = n * n;
-                var t = new CoverTables
+                var coverTables = new CoverTables
                 {
                     Vein = new byte[count], Grain = new byte[count], HazeGain = new byte[count], GlassAlpha = new byte[count],
                     GlassR = glassR, GlassG = glassG, GlassB = glassB, VeinTime = new ushort[count], HazeTime = new ushort[count]
                 };
-                for (int i = 0; i < count; i++)
+                for (int index = 0; index < count; index++)
                 {
-                    t.Vein[i] = (byte)(C01(vein[i]) * 255f + 0.5f);
-                    t.VeinTime[i] = (ushort)(C01(veinTime[i] / 2f) * 65535f + 0.5f);
-                    t.HazeTime[i] = (ushort)(C01((hazeTime[i] - HazeBase) / 3f) * 65535f + 0.5f);
-                    t.Grain[i] = (byte)(C01((grain[i] - GrainBase) / 1.4f) * 255f + 0.5f);
+                    coverTables.Vein[index] = (byte)(C01(vein[index]) * 255f + 0.5f);
+                    coverTables.VeinTime[index] = (ushort)(C01(veinTime[index] / 2f) * 65535f + 0.5f);
+                    coverTables.HazeTime[index] = (ushort)(C01((hazeTime[index] - HazeBase) / 3f) * 65535f + 0.5f);
+                    coverTables.Grain[index] = (byte)(C01((grain[index] - GrainBase) / 1.4f) * 255f + 0.5f);
                     // The haze's own strength, its grain and the glow round the ferns, folded into one.
-                    t.HazeGain[i] = (byte)(C01((0.36f + 0.22f * grain[i] + 0.3f * glow[i]) / 1.2f) * 255f + 0.5f);
-                    t.GlassAlpha[i] = (byte)(C01(glassAlpha[i]) * 255f + 0.5f);
+                    coverTables.HazeGain[index] = (byte)(C01((0.36f + 0.22f * grain[index] + 0.3f * glow[index]) / 1.2f) * 255f + 0.5f);
+                    coverTables.GlassAlpha[index] = (byte)(C01(glassAlpha[index]) * 255f + 0.5f);
                 }
-                return t;
+                return coverTables;
             }
         }
 
@@ -394,7 +394,7 @@ namespace SeamlessInteriors
                     }
                     layer.Tables = tables;
                 }
-                catch (System.Exception ex) { layer.Error = ex.Message; }
+                catch (System.Exception exception) { layer.Error = exception.Message; }
                 layer.PrepareMs = watch.ElapsedMilliseconds;
                 layer.Ready = true;
             });
@@ -424,9 +424,9 @@ namespace SeamlessInteriors
                         float dx = (px + 0.5f - x) * Aspect, dy = py + 0.5f - y;
                         float k = 1f - (float)System.Math.Sqrt(dx * dx + dy * dy) / r;
                         if (k <= 0f) continue;
-                        int i = py * N + px;
-                        if (k * strength > Vein[i]) Vein[i] = k * strength;
-                        if (t < Time[i]) Time[i] = t;
+                        int index = py * N + px;
+                        if (k * strength > Vein[index]) Vein[index] = k * strength;
+                        if (t < Time[index]) Time[index] = t;
                     }
                 }
             }
@@ -457,12 +457,12 @@ namespace SeamlessInteriors
                 const float pi = 3.14159f;
                 float step = 1f / N;
                 int across = 3 + (int)(6 * Aspect), down = 3 + (int)(6 / Aspect);
-                for (int k = 0; k < across; k++) Branch(Rf() * N, 1f, pi / 2 + (Rf() - 0.5f) * 1.2f, N * (0.3f + Rf() * 0.4f), Rf() * 0.2f, step, 2, 1.6f, 1f);
-                for (int k = 0; k < across; k++) Branch(Rf() * N, N - 1.5f, -pi / 2 + (Rf() - 0.5f) * 1.2f, N * (0.3f + Rf() * 0.4f), Rf() * 0.2f, step, 2, 1.6f, 1f);
-                for (int k = 0; k < down; k++) Branch(1f, Rf() * N, (Rf() - 0.5f) * 1.2f, N * (0.3f + Rf() * 0.4f) * Aspect, Rf() * 0.2f, step, 2, 1.6f, 1f);
-                for (int k = 0; k < down; k++) Branch(N - 1.5f, Rf() * N, pi + (Rf() - 0.5f) * 1.2f, N * (0.3f + Rf() * 0.4f) * Aspect, Rf() * 0.2f, step, 2, 1.6f, 1f);
+                for (int deepIndex = 0; deepIndex < across; deepIndex++) Branch(Rf() * N, 1f, pi / 2 + (Rf() - 0.5f) * 1.2f, N * (0.3f + Rf() * 0.4f), Rf() * 0.2f, step, 2, 1.6f, 1f);
+                for (int deepIndex = 0; deepIndex < across; deepIndex++) Branch(Rf() * N, N - 1.5f, -pi / 2 + (Rf() - 0.5f) * 1.2f, N * (0.3f + Rf() * 0.4f), Rf() * 0.2f, step, 2, 1.6f, 1f);
+                for (int deepIndex = 0; deepIndex < down; deepIndex++) Branch(1f, Rf() * N, (Rf() - 0.5f) * 1.2f, N * (0.3f + Rf() * 0.4f) * Aspect, Rf() * 0.2f, step, 2, 1.6f, 1f);
+                for (int deepIndex = 0; deepIndex < down; deepIndex++) Branch(N - 1.5f, Rf() * N, pi + (Rf() - 0.5f) * 1.2f, N * (0.3f + Rf() * 0.4f) * Aspect, Rf() * 0.2f, step, 2, 1.6f, 1f);
                 // A few stars that start later out on the glass.
-                for (int k = 0; k < 6; k++)
+                for (int deepIndex = 0; deepIndex < 6; deepIndex++)
                 {
                     float cx = (0.15f + Rf() * 0.7f) * N, cy = (0.15f + Rf() * 0.7f) * N, t0 = 0.35f + Rf() * 0.4f, a0 = Rf() * 6.28f;
                     int arms = 3 + Rng.Next(4);
@@ -472,9 +472,9 @@ namespace SeamlessInteriors
         }
 
         // Separable box blur, for the soft glow around the ferns.
-        private static float[] CoverBlur(float[] src, int n, int r)
+        private static float[] CoverBlur(float[] source, int n, int r)
         {
-            var tmp = new float[n * n]; var dst = new float[n * n];
+            var temporaryValue = new float[n * n]; var destination = new float[n * n];
             float norm = 1f / (2 * r + 1);
             for (int y = 0; y < n; y++)
             {
@@ -482,9 +482,9 @@ namespace SeamlessInteriors
                 for (int x = -r; x < n + r; x++)
                 {
                     int xa = x + r, xr = x - r - 1;
-                    if (xa >= 0 && xa < n) s += src[y * n + xa];
-                    if (xr >= 0 && xr < n) s -= src[y * n + xr];
-                    if (x >= 0 && x < n) tmp[y * n + x] = s * norm;
+                    if (xa >= 0 && xa < n) s += source[y * n + xa];
+                    if (xr >= 0 && xr < n) s -= source[y * n + xr];
+                    if (x >= 0 && x < n) temporaryValue[y * n + x] = s * norm;
                 }
             }
             for (int x = 0; x < n; x++)
@@ -493,19 +493,19 @@ namespace SeamlessInteriors
                 for (int y = -r; y < n + r; y++)
                 {
                     int ya = y + r, yr = y - r - 1;
-                    if (ya >= 0 && ya < n) s += tmp[ya * n + x];
-                    if (yr >= 0 && yr < n) s -= tmp[yr * n + x];
-                    if (y >= 0 && y < n) dst[y * n + x] = s * norm;
+                    if (ya >= 0 && ya < n) s += temporaryValue[ya * n + x];
+                    if (yr >= 0 && yr < n) s -= temporaryValue[yr * n + x];
+                    if (y >= 0 && y < n) destination[y * n + x] = s * norm;
                 }
             }
-            return dst;
+            return destination;
         }
 
         // Everything that does not change with the cover, so a fill is a few sums a pixel.
         private static CoverTables PrepareCoverPixels(int n, float aspect, int seed)
         {
             var sketch = new FrostSketch { N = n, Aspect = aspect, Rng = new System.Random(seed * 7919 + 13), Time = new float[n * n], Vein = new float[n * n] };
-            for (int i = 0; i < n * n; i++) sketch.Time[i] = 9f;
+            for (int index = 0; index < n * n; index++) sketch.Time[index] = 9f;
             sketch.Grow();
             float[] veinTime = sketch.Time, vein = sketch.Vein;
             float[] glow = CoverBlur(sketch.Vein, n, 4);
@@ -517,10 +517,10 @@ namespace SeamlessInteriors
                     float u = (x + 0.5f) / n, v = (y + 0.5f) / n, ua = u * aspect;
                     float eu = (u < 1f - u ? u : 1f - u) * aspect, ev = v < 1f - v ? v : 1f - v;
                     float edge = C01((eu < ev ? eu : ev) * 2f / edgeScale);
-                    int i = y * n + x;
+                    int index = y * n + x;
                     // The haze creeps in from the edges and gathers around the ferns first.
-                    hazeTime[i] = edge * 0.85f + (CoverFbm(ua * 3f + seed * 3.1f, v * 3f + seed * 1.7f, 4) - 0.5f) * 0.4f + 0.02f - glow[i] * 0.5f;
-                    grain[i] = 0.5f + (CoverHash(x + seed * 977, y) - 0.5f) * 0.45f + (CoverFbm(ua * 28f + seed, v * 28f, 2) - 0.5f) * 0.7f;
+                    hazeTime[index] = edge * 0.85f + (CoverFbm(ua * 3f + seed * 3.1f, v * 3f + seed * 1.7f, 4) - 0.5f) * 0.4f + 0.02f - glow[index] * 0.5f;
+                    grain[index] = 0.5f + (CoverHash(x + seed * 977, y) - 0.5f) * 0.45f + (CoverFbm(ua * 28f + seed, v * 28f, 2) - 0.5f) * 0.7f;
                 }
             float[] glassAlpha = new float[n * n];
             byte[] glassR = new byte[n * n], glassG = new byte[n * n], glassB = new byte[n * n];
@@ -540,36 +540,36 @@ namespace SeamlessInteriors
         private static void PrepareCoverGlass(int n, float aspect, int seed, float[] glassAlpha, byte[] glassR, byte[] glassG, byte[] glassB)
         {
             var rng = new System.Random(seed * 31 + 7);
-            float sd = (seed % 1000) * 13.7f;
+            float saveData = (seed % 1000) * 13.7f;
             int chips = 1 + rng.Next(2);
             var cx = new float[chips]; var cy = new float[chips]; var cs = new float[chips]; var cc = new float[chips]; var sn = new float[chips];
-            for (int k = 0; k < chips; k++)
+            for (int deepIndex = 0; deepIndex < chips; deepIndex++)
             {
-                cx[k] = (0.1f + (float)rng.NextDouble() * 0.8f) * aspect; cy[k] = 0.1f + (float)rng.NextDouble() * 0.8f;
-                cs[k] = 0.012f + (float)rng.NextDouble() * 0.012f;
-                float turn = (float)rng.NextDouble() * 6.28f; cc[k] = (float)System.Math.Cos(turn); sn[k] = (float)System.Math.Sin(turn);
+                cx[deepIndex] = (0.1f + (float)rng.NextDouble() * 0.8f) * aspect; cy[deepIndex] = 0.1f + (float)rng.NextDouble() * 0.8f;
+                cs[deepIndex] = 0.012f + (float)rng.NextDouble() * 0.012f;
+                float turn = (float)rng.NextDouble() * 6.28f; cc[deepIndex] = (float)System.Math.Cos(turn); sn[deepIndex] = (float)System.Math.Sin(turn);
             }
             for (int y = 0; y < n; y++)
                 for (int x = 0; x < n; x++)
                 {
                     float u = (x + 0.5f) / n, v = (y + 0.5f) / n, ua = u * aspect;
-                    float blot = CoverFbm(ua * 1.8f + sd, v * 1.8f, 5);
-                    float warp = CoverFbm(ua * 1.5f + sd + 40f, v * 1.5f, 2);
-                    float stroke = CoverFbm(ua * 1.2f + warp * 1.2f + sd, v * 6f, 4);
+                    float blot = CoverFbm(ua * 1.8f + saveData, v * 1.8f, 5);
+                    float warp = CoverFbm(ua * 1.5f + saveData + 40f, v * 1.5f, 2);
+                    float stroke = CoverFbm(ua * 1.2f + warp * 1.2f + saveData, v * 6f, 4);
                     float shade = C01((blot - 0.40f) * 2.6f) * 0.55f + C01((stroke - 0.48f) * 3f) * 0.45f;
                     shade = CLerp(shade, CFloor(shade * 4f) / 4f, 0.5f);   // flat brush steps
-                    float wisp = C01((CoverFbm(ua * 3.5f + sd + 90f, v * 3.5f, 5) - 0.58f) * 5f);
+                    float wisp = C01((CoverFbm(ua * 3.5f + saveData + 90f, v * 3.5f, 5) - 0.58f) * 5f);
                     float tone = C01(shade * 0.8f + wisp * 0.5f);
                     float cr = CLerp(s_GlassDark[0], s_GlassLight[0], tone), cg = CLerp(s_GlassDark[1], s_GlassLight[1], tone), cb = CLerp(s_GlassDark[2], s_GlassLight[2], tone);
                     float a = 0.12f + shade * 0.09f + wisp * 0.10f;
 
                     // Mist at the sides, thicker in the corners, with a ragged painted edge.
-                    float ex = (u < 1f - u ? u : 1f - u) * aspect, ey = v < 1f - v ? v : 1f - v;
-                    float rag = (CoverFbm(ua * 7f + sd + 200f, v * 7f, 4) - 0.5f) * 0.05f;
-                    float side = C01(1f - ((ex < ey ? ex : ey) + rag) / 0.035f) * 0.75f;
-                    float nook = C01(1f - ((float)System.Math.Sqrt(ex * ey) + rag * 1.5f) / 0.075f);
+                    float exception = (u < 1f - u ? u : 1f - u) * aspect, ey = v < 1f - v ? v : 1f - v;
+                    float rag = (CoverFbm(ua * 7f + saveData + 200f, v * 7f, 4) - 0.5f) * 0.05f;
+                    float side = C01(1f - ((exception < ey ? exception : ey) + rag) / 0.035f) * 0.75f;
+                    float nook = C01(1f - ((float)System.Math.Sqrt(exception * ey) + rag * 1.5f) / 0.075f);
                     float fog = side > nook ? side : nook;
-                    fog = C01(fog * fog * (3f - 2f * fog) * (0.75f + CoverFbm(ua * 12f + sd, v * 12f, 3) * 0.5f));
+                    fog = C01(fog * fog * (3f - 2f * fog) * (0.75f + CoverFbm(ua * 12f + saveData, v * 12f, 3) * 0.5f));
                     cr = CLerp(cr, s_GlassMist[0], fog); cg = CLerp(cg, s_GlassMist[1], fog); cb = CLerp(cb, s_GlassMist[2], fog);
                     a = CLerp(a, 0.78f, fog);
 
@@ -581,15 +581,15 @@ namespace SeamlessInteriors
                         if ((ua - px) * (ua - px) + (v - py) * (v - py) < r * r)
                         { cr = s_GlassSpeck[0]; cg = s_GlassSpeck[1]; cb = s_GlassSpeck[2]; a = a > 0.6f ? a : 0.6f; }
                     }
-                    for (int k = 0; k < chips; k++)
+                    for (int deepIndex = 0; deepIndex < chips; deepIndex++)
                     {
-                        float dx = ua - cx[k], dy = v - cy[k], lx = dx * cc[k] - dy * sn[k], ly = dx * sn[k] + dy * cc[k];
+                        float dx = ua - cx[deepIndex], dy = v - cy[deepIndex], lx = dx * cc[deepIndex] - dy * sn[deepIndex], ly = dx * sn[deepIndex] + dy * cc[deepIndex];
                         float d = System.Math.Max(System.Math.Abs(lx) * 1.3f, System.Math.Abs(ly)) + System.Math.Abs(lx + ly) * 0.35f;
-                        if (d < cs[k]) { cr = s_GlassChip[0]; cg = s_GlassChip[1]; cb = s_GlassChip[2]; a = a > 0.5f ? a : 0.5f; }
+                        if (d < cs[deepIndex]) { cr = s_GlassChip[0]; cg = s_GlassChip[1]; cb = s_GlassChip[2]; a = a > 0.5f ? a : 0.5f; }
                     }
-                    int i = y * n + x;
-                    glassAlpha[i] = C01(a);
-                    glassR[i] = (byte)(C01(cr) * 255f + 0.5f); glassG[i] = (byte)(C01(cg) * 255f + 0.5f); glassB[i] = (byte)(C01(cb) * 255f + 0.5f);
+                    int index = y * n + x;
+                    glassAlpha[index] = C01(a);
+                    glassR[index] = (byte)(C01(cr) * 255f + 0.5f); glassG[index] = (byte)(C01(cg) * 255f + 0.5f); glassB[index] = (byte)(C01(cb) * 255f + 0.5f);
                 }
         }
 
@@ -659,31 +659,31 @@ namespace SeamlessInteriors
         [MethodImpl(CoverOptimised)]
         private static void FillCoverRange(WindowCoverLayer layer, float frost, int from, int to)
         {
-            var tb = layer.Tables;
+            var coverTables = layer.Tables;
             float reach = frost * 1.15f, haze0 = frost * 0.06f;
-            var veinTime = tb.VeinTime; var vein = tb.Vein; var hazeTime = tb.HazeTime; var grain = tb.Grain; var hazeGain = tb.HazeGain;
-            var glassAlpha = tb.GlassAlpha; var glassR = tb.GlassR; var glassG = tb.GlassG; var glassB = tb.GlassB; var mask = layer.FrostMask;
+            var veinTime = coverTables.VeinTime; var vein = coverTables.Vein; var hazeTime = coverTables.HazeTime; var grain = coverTables.Grain; var hazeGain = coverTables.HazeGain;
+            var glassAlpha = coverTables.GlassAlpha; var glassR = coverTables.GlassR; var glassG = coverTables.GlassG; var glassB = coverTables.GlassB; var mask = layer.FrostMask;
             var bytes = layer.FrostBytes;
             // Rows from the bottom up; above the clean's reach the frost is full whatever the record says.
             int size = layer.FrostSize;
             int reachEnds = layer.CleanTop < 1f ? Mathf.Clamp(Mathf.RoundToInt(layer.CleanTop * size), 0, size) * size : int.MaxValue;
-            for (int i = from; i < to; i++)
+            for (int index = from; index < to; index++)
             {
-                bool full = i >= reachEnds;
+                bool full = index >= reachEnds;
                 float r = full ? 1.15f : reach, h0 = full ? 0.06f : haze0;
-                float g = grain[i] * CoverTables.GrainScale + CoverTables.GrainBase;
-                float v = vein[i] * CoverTables.UnitScale * C01((r - veinTime[i] * CoverTables.TimeScale) * 12f);
-                float haze = C01((r - (hazeTime[i] * CoverTables.HazeScale + CoverTables.HazeBase)) * 2.5f);
-                float a = C01(h0 + haze * hazeGain[i] * CoverTables.GainScale + v * 0.7f);
+                float g = grain[index] * CoverTables.GrainScale + CoverTables.GrainBase;
+                float v = vein[index] * CoverTables.UnitScale * C01((r - veinTime[index] * CoverTables.TimeScale) * 12f);
+                float haze = C01((r - (hazeTime[index] * CoverTables.HazeScale + CoverTables.HazeBase)) * 2.5f);
+                float a = C01(h0 + haze * hazeGain[index] * CoverTables.GainScale + v * 0.7f);
                 float w = C01(0.80f + 0.20f * v + 0.05f * g);
                 // The frost laid over the glass.
-                float ga = glassAlpha[i] * CoverTables.UnitScale * (1f - a), all = a + ga, gs = ga * CoverTables.UnitScale;
+                float ga = glassAlpha[index] * CoverTables.UnitScale * (1f - a), all = a + ga, gs = ga * CoverTables.UnitScale;
                 float k = all > 0.0001f ? 1f / all : 0f;
-                int o = i * 4;
-                bytes[o] = (byte)(C01((w * 0.90f * a + glassR[i] * gs) * k) * 255f);
-                bytes[o + 1] = (byte)(C01((w * 0.95f * a + glassG[i] * gs) * k) * 255f);
-                bytes[o + 2] = (byte)(C01((w * a + glassB[i] * gs) * k) * 255f);
-                bytes[o + 3] = (byte)(C01(mask != null ? all * mask[i] : all) * 255f);
+                int o = index * 4;
+                bytes[o] = (byte)(C01((w * 0.90f * a + glassR[index] * gs) * k) * 255f);
+                bytes[o + 1] = (byte)(C01((w * 0.95f * a + glassG[index] * gs) * k) * 255f);
+                bytes[o + 2] = (byte)(C01((w * a + glassB[index] * gs) * k) * 255f);
+                bytes[o + 3] = (byte)(C01(mask != null ? all * mask[index] : all) * 255f);
             }
         }
 
@@ -698,18 +698,18 @@ namespace SeamlessInteriors
         [MethodImpl(CoverOptimised)]
         private static void CoverMips(byte[] bytes, int size)
         {
-            int src = 0;
+            int source = 0;
             for (int s = size; s > 1; s >>= 1)
             {
-                int half = s >> 1, dst = src + s * s * 4, row = s * 4;
+                int half = s >> 1, destination = source + s * s * 4, row = s * 4;
                 for (int y = 0; y < half; y++)
                     for (int x = 0; x < half; x++)
                     {
-                        int a = src + (y * 2) * row + x * 8, d = dst + (y * half + x) * 4;
+                        int a = source + (y * 2) * row + x * 8, d = destination + (y * half + x) * 4;
                         for (int c = 0; c < 4; c++)
                             bytes[d + c] = (byte)((bytes[a + c] + bytes[a + 4 + c] + bytes[a + row + c] + bytes[a + row + 4 + c] + 2) >> 2);
                     }
-                src = dst;
+                source = destination;
             }
         }
 
@@ -730,14 +730,14 @@ namespace SeamlessInteriors
                 int[] triangles; Vector3[] vertices;
                 if (!TryReadMesh(mesh, out vertices, out triangles)) continue;
                 Vector3[] world = CoverToWorld(renderer.transform, vertices);
-                for (int k = 0; k + 2 < triangles.Length; k += 3)
+                for (int deepIndex = 0; deepIndex + 2 < triangles.Length; deepIndex += 3)
                 {
                     float r0 = float.MaxValue, r1 = float.MinValue, u0 = float.MaxValue, u1 = float.MinValue;
                     Vector3 a0 = Vector3.zero, a1 = Vector3.zero, a2 = Vector3.zero;
-                    for (int j = 0; j < 3; j++)
+                    for (int innerIndex = 0; innerIndex < 3; innerIndex++)
                     {
-                        var p = world[triangles[k + j]] - center;
-                        if (j == 0) a0 = p; else if (j == 1) a1 = p; else a2 = p;
+                        var p = world[triangles[deepIndex + innerIndex]] - center;
+                        if (innerIndex == 0) a0 = p; else if (innerIndex == 1) a1 = p; else a2 = p;
                         float r = Vector3.Dot(p, opening.Right), u = Vector3.Dot(p, opening.Up);
                         r0 = Mathf.Min(r0, r); r1 = Mathf.Max(r1, r); u0 = Mathf.Min(u0, u); u1 = Mathf.Max(u1, u);
                     }
@@ -776,10 +776,10 @@ namespace SeamlessInteriors
             while (merged)
             {
                 merged = false;
-                for (int i = 0; i < panes.Count && !merged; i++)
-                    for (int j = i + 1; j < panes.Count && !merged; j++)
+                for (int innerIndex = 0; innerIndex < panes.Count && !merged; innerIndex++)
+                    for (int deepIndex = innerIndex + 1; deepIndex < panes.Count && !merged; deepIndex++)
                     {
-                        float[] a = panes[i], b = panes[j];
+                        float[] a = panes[innerIndex], b = panes[deepIndex];
                         bool sameRows = Mathf.Abs(a[2] - b[2]) < tol && Mathf.Abs(a[3] - b[3]) < tol;
                         bool sameColumns = Mathf.Abs(a[0] - b[0]) < tol && Mathf.Abs(a[1] - b[1]) < tol;
                         bool sideBySide = sameRows && (Mathf.Abs(a[1] - b[0]) < tol || Mathf.Abs(b[1] - a[0]) < tol);
@@ -792,7 +792,7 @@ namespace SeamlessInteriors
                         if (!sideBySide && !stacked && !overlapping) continue;
                         a[0] = Mathf.Min(a[0], b[0]); a[1] = Mathf.Max(a[1], b[1]);
                         a[2] = Mathf.Min(a[2], b[2]); a[3] = Mathf.Max(a[3], b[3]);
-                        panes.RemoveAt(j);
+                        panes.RemoveAt(deepIndex);
                         merged = true;
                     }
             }
@@ -801,9 +801,9 @@ namespace SeamlessInteriors
         // Glass running on behind a bar is two panes, one under it and one over it.
         private static void SplitPanesAtBar(List<float[]> panes, float barLow, float barHigh)
         {
-            for (int i = panes.Count - 1; i >= 0; i--)
+            for (int index = panes.Count - 1; index >= 0; index--)
             {
-                var p = panes[i];
+                var p = panes[index];
                 if (p[2] > barLow - 0.02f || p[3] < barHigh + 0.02f) continue;
                 panes.Add(new[] { p[0], p[1], barHigh, p[3], 0f });
                 p[3] = barLow;
@@ -812,18 +812,18 @@ namespace SeamlessInteriors
 
         // A mesh's vertices in world space, from the transform's matrix read once.
         [MethodImpl(CoverOptimised)]
-        private static Vector3[] CoverToWorld(Transform t, Vector3[] local)
+        private static Vector3[] CoverToWorld(Transform transform, Vector3[] local)
         {
-            Matrix4x4 m = t.localToWorldMatrix;
+            Matrix4x4 m = transform.localToWorldMatrix;
             var world = new Vector3[local.Length];
-            for (int i = 0; i < local.Length; i++)
+            for (int index = 0; index < local.Length; index++)
             {
-                Vector3 p = local[i];
+                Vector3 p = local[index];
                 var w = default(Vector3);
                 w.x = m.m00 * p.x + m.m01 * p.y + m.m02 * p.z + m.m03;
                 w.y = m.m10 * p.x + m.m11 * p.y + m.m12 * p.z + m.m13;
                 w.z = m.m20 * p.x + m.m21 * p.y + m.m22 * p.z + m.m23;
-                world[i] = w;
+                world[index] = w;
             }
             return world;
         }
@@ -855,12 +855,12 @@ namespace SeamlessInteriors
         {
             sides.Sort();
             var posts = new List<Vector2>();
-            for (int i = 0; i < sides.Count; )
+            for (int index = 0; index < sides.Count; )
             {
-                int j = i;
-                while (j + 1 < sides.Count && sides[j + 1] - sides[i] <= 0.2f) j++;
-                if (j > i && sides[j] - sides[i] >= 0.01f) posts.Add(new Vector2(sides[i], sides[j]));
-                i = j + 1;
+                int innerIndex = index;
+                while (innerIndex + 1 < sides.Count && sides[innerIndex + 1] - sides[index] <= 0.2f) innerIndex++;
+                if (innerIndex > index && sides[innerIndex] - sides[index] >= 0.01f) posts.Add(new Vector2(sides[index], sides[innerIndex]));
+                index = innerIndex + 1;
             }
             return posts;
         }
@@ -872,9 +872,9 @@ namespace SeamlessInteriors
             foreach (var post in posts)
             {
                 float middle = (post.x + post.y) * 0.5f;
-                for (int i = panes.Count - 1; i >= 0; i--)
+                for (int innerIndex = panes.Count - 1; innerIndex >= 0; innerIndex--)
                 {
-                    var p = panes[i];
+                    var p = panes[innerIndex];
                     if (p[0] > post.x - 0.02f || p[1] < post.y + 0.02f) continue;
                     panes.Add(new[] { middle + 0.001f, p[1], p[2], p[3], p[4] });
                     p[1] = middle - 0.001f;
@@ -942,11 +942,11 @@ namespace SeamlessInteriors
                 if (renderer != null && (opening.Glass.Contains(renderer) || (opening.Frost != null && opening.Frost.Contains(renderer)))) continue;
                 int[] triangles = mesh.triangles;
                 Vector3[] world = CoverToWorld(filter.transform, mesh.vertices);
-                for (int k = 0; k + 2 < triangles.Length; k += 3)
+                for (int deepIndex = 0; deepIndex + 2 < triangles.Length; deepIndex += 3)
                 {
-                    Vector3 p0 = world[triangles[k]] - center;
-                    Vector3 p1 = world[triangles[k + 1]] - center;
-                    Vector3 p2 = world[triangles[k + 2]] - center;
+                    Vector3 p0 = world[triangles[deepIndex]] - center;
+                    Vector3 p1 = world[triangles[deepIndex + 1]] - center;
+                    Vector3 p2 = world[triangles[deepIndex + 2]] - center;
                     Vector3 middle = (p0 + p1 + p2) / 3f;
                     if (Mathf.Abs(Vector3.Dot(middle, opening.Outward)) > 0.1f) continue;
                     if (Mathf.Abs(Vector3.Dot(middle, opening.Right)) > width * 0.5f) continue;
@@ -974,9 +974,9 @@ namespace SeamlessInteriors
         // the surface itself, with snow on its top faces. Where a pane root is a whole building part, as the hangar's
         // front is (STR_AF_Hangar_Interior_Main_Split_Prefab), hiding those made all eight front doors invisible
         // from inside and took a slot each off the roof, stairs and wall (2.3.1 to 2.4.0, read live 2026-10-16).
-        private static bool IsBuildingSurfaceSnow(Material m)
+        private static bool IsBuildingSurfaceSnow(Material material)
         {
-            return m.name.StartsWith("GLB_", System.StringComparison.OrdinalIgnoreCase);
+            return material.name.StartsWith("GLB_", System.StringComparison.OrdinalIgnoreCase);
         }
 
         private static void HideFrameSnowSlots(Transform paneRoot)
@@ -988,16 +988,16 @@ namespace SeamlessInteriors
                 var materials = renderer.sharedMaterials;
                 if (materials.Length < 2) continue;
                 bool changed = false;
-                for (int k = 0; k < materials.Length; k++)
+                for (int deepIndex = 0; deepIndex < materials.Length; deepIndex++)
                 {
-                    var m = materials[k];
-                    if (m == null || m.name.IndexOf("Snow", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
-                    if (IsBuildingSurfaceSnow(m))
+                    var material = materials[deepIndex];
+                    if (material == null || material.name.IndexOf("Snow", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    if (IsBuildingSurfaceSnow(material))
                     {
-                        ModLogger.Info($"[WINDOW] {renderer.gameObject.name}: '{m.name}' is a building surface, not frame snow; left drawn.");
+                        ModLogger.Info($"[WINDOW] {renderer.gameObject.name}: '{material.name}' is a building surface, not frame snow; left drawn.");
                         continue;
                     }
-                    ModLogger.Info($"[WINDOW] {renderer.gameObject.name}: '{m.name}' hidden as snow modelled into the frame.");
+                    ModLogger.Info($"[WINDOW] {renderer.gameObject.name}: '{material.name}' hidden as snow modelled into the frame.");
                     if (s_FrameSnowHiddenMaterial == null)
                     {
                         Shader shader = Shader.Find(OUTSIDE_IN_FROST_SHADER);
@@ -1005,7 +1005,7 @@ namespace SeamlessInteriors
                         s_FrameSnowHiddenMaterial = new Material(shader) { name = "SeamlessInteriors_HiddenFrameSnow", color = new Color(0f, 0f, 0f, 0f) };
                         s_FrameSnowHiddenMaterial.hideFlags = HideFlags.DontUnloadUnusedAsset;
                     }
-                    materials[k] = s_FrameSnowHiddenMaterial;
+                    materials[deepIndex] = s_FrameSnowHiddenMaterial;
                     changed = true;
                 }
                 if (changed) renderer.sharedMaterials = materials;
@@ -1039,10 +1039,10 @@ namespace SeamlessInteriors
             if (s_CoverBankPreferred == null && Time.realtimeSinceStartup >= s_CoverBankSearchAt)
             {
                 s_CoverBankSearchAt = Time.realtimeSinceStartup + 30f;
-                foreach (var m in Resources.FindObjectsOfTypeAll<Material>())
-                    if (m != null && m.name == COVER_BANK_PREFERRED)
+                foreach (var material in Resources.FindObjectsOfTypeAll<Material>())
+                    if (material != null && material.name == COVER_BANK_PREFERRED)
                     {
-                        s_CoverBankPreferred = new Material(m) { name = COVER_BANK_PREFERRED + "_SeamlessInteriors" };
+                        s_CoverBankPreferred = new Material(material) { name = COVER_BANK_PREFERRED + "_SeamlessInteriors" };
                         s_CoverBankPreferred.hideFlags = HideFlags.DontUnloadUnusedAsset;
                         break;
                     }
@@ -1050,11 +1050,11 @@ namespace SeamlessInteriors
             if (s_CoverBankPreferred != null) return s_CoverBankPreferred;
 
             if (opening.Frost != null)
-                for (int i = 0; i < opening.Frost.Count; i++)
-                    if (opening.Frost[i] != null && opening.Frost[i].sharedMaterial != null) return s_CoverBankMaterial = opening.Frost[i].sharedMaterial;
+                for (int index = 0; index < opening.Frost.Count; index++)
+                    if (opening.Frost[index] != null && opening.Frost[index].sharedMaterial != null) return s_CoverBankMaterial = opening.Frost[index].sharedMaterial;
             if (s_CoverBankMaterial != null) return s_CoverBankMaterial;
-            foreach (var m in Resources.FindObjectsOfTypeAll<Material>())
-                if (m != null && m.name.StartsWith("TRN_GroundSnowPaintyA")) return s_CoverBankMaterial = m;
+            foreach (var material in Resources.FindObjectsOfTypeAll<Material>())
+                if (material != null && material.name.StartsWith("TRN_GroundSnowPaintyA")) return s_CoverBankMaterial = material;
             return null;
         }
 
@@ -1085,9 +1085,9 @@ namespace SeamlessInteriors
 
         private static void BuildCoverBankTimed(WindowCoverLayer layer, float snow)
         {
-            const int nx = BANK_COLUMNS, rows = BANK_ROWS + BANK_ROUND_ROWS, cols = nx + 1;
+            const int nx = BANK_COLUMNS, rows = BANK_ROWS + BANK_ROUND_ROWS, colliders = nx + 1;
             // Per pane: the face on the glass, the top and rounded face as a grid, two end caps.
-            const int paneVerts = 2 * cols + (rows + 1) * cols + 2 * (rows + 2);
+            const int paneVerts = 2 * colliders + (rows + 1) * colliders + 2 * (rows + 2);
             const int paneTris = (nx + rows * nx + 2 * rows) * 6;
             if (layer.BankNoise == null) PrepareBankNoise(layer);
             int panes = layer.Panes.Count;
@@ -1100,8 +1100,8 @@ namespace SeamlessInteriors
                 layer.BankUvs = new Vector2[vertexCount];
                 layer.BankTrisSet = false;
             }
-            var verts = layer.BankVerts; var uvs = layer.BankUvs;
-            int[] tris = layer.BankTrisSet ? null : new int[panes * paneTris];
+            var vertices = layer.BankVerts; var uvs = layer.BankUvs;
+            int[] triangles = layer.BankTrisSet ? null : new int[panes * paneTris];
             int v = 0, t = 0;
 
             // The dunes roll while snow builds and settle into a full pane at the end.
@@ -1117,86 +1117,86 @@ namespace SeamlessInteriors
                 float fullTop = pane[4] > 0f ? 1f - layer.BankUnderBar / ph : 1f;
                 float sideLeft = CoverHash(seed, 1) > 0.45f ? 1f : -0.6f, sideRight = CoverHash(seed, 2) > 0.45f ? 1f : -0.6f;
                 float uOff = CoverHash(seed, 11) * 7f, vOff = CoverHash(seed, 12) * 7f;
-                int noiseBase = p * (cols * (rows + 2));
-                for (int i = 0; i <= nx; i++)
+                int noiseBase = p * (colliders * (rows + 2));
+                for (int innerIndex = 0; innerIndex <= nx; innerIndex++)
                 {
-                    float xl = (float)i / nx, wx = xl * pw / ph;
+                    float xl = (float)innerIndex / nx, wx = xl * pw / ph;
                     float el = CoverSmooth(1f - xl * pw / BANK_SIDE_WIDTH), er = CoverSmooth(1f - (1f - xl) * pw / BANK_SIDE_WIDTH);
                     // Sampled along the snow amount too, so the bank rises unevenly instead of just scaling up.
                     float shape = (el * sideLeft + er * sideRight) * BANK_SIDE_RISE
                                 + (CoverFbm(wx * 1.4f + seed, snow * BANK_DRIFT, 3) - 0.5f) * 1.8f
                                 + (CoverFbm(wx * 9f + seed, 3.5f + snow * BANK_DRIFT * 2f, 2) - 0.5f) * 0.15f;
                     // Even a full pane keeps small gaps along its top (owner, 2026-10-13).
-                    float gap = layer.BankNoise[noiseBase + (rows + 1) * cols + i];
+                    float gap = layer.BankNoise[noiseBase + (rows + 1) * colliders + innerIndex];
                     float level = snow * (fullTop + 0.03f - gap) + shape * roll;
                     float cap = fullTop - gap * snow;
-                    tops[i] = flat ? hb : hb + C01(level < cap ? level : cap) * ph;
-                    if (layer.Outline != null && !flat) tops[i] = Mathf.Max(hb, Mathf.Min(tops[i], OutlineTop(layer.Outline, x0 + pw * i / nx, tops[i])));
+                    tops[innerIndex] = flat ? hb : hb + C01(level < cap ? level : cap) * ph;
+                    if (layer.Outline != null && !flat) tops[innerIndex] = Mathf.Max(hb, Mathf.Min(tops[innerIndex], OutlineTop(layer.Outline, x0 + pw * innerIndex / nx, tops[innerIndex])));
                 }
 
                 int front = v;
-                for (int i = 0; i <= nx; i++)
+                for (int innerIndex = 0; innerIndex <= nx; innerIndex++)
                 {
-                    float xr = x0 + pw * i / nx;
-                    verts[v] = CoverPoint(layer, xr, hb, layer.BankStandOff); uvs[v++] = BankUv(uOff, vOff, xr, hb);
-                    verts[v] = CoverPoint(layer, xr, tops[i], layer.BankStandOff); uvs[v++] = BankUv(uOff, vOff, xr, tops[i]);
+                    float xr = x0 + pw * innerIndex / nx;
+                    vertices[v] = CoverPoint(layer, xr, hb, layer.BankStandOff); uvs[v++] = BankUv(uOff, vOff, xr, hb);
+                    vertices[v] = CoverPoint(layer, xr, tops[innerIndex], layer.BankStandOff); uvs[v++] = BankUv(uOff, vOff, xr, tops[innerIndex]);
                 }
-                if (tris != null)
-                    for (int i = 0; i < nx; i++)
+                if (triangles != null)
+                    for (int innerIndex = 0; innerIndex < nx; innerIndex++)
                     {
-                        int a = front + i * 2;
-                        tris[t++] = a; tris[t++] = a + 1; tris[t++] = a + 2; tris[t++] = a + 1; tris[t++] = a + 3; tris[t++] = a + 2;
+                        int a = front + innerIndex * 2;
+                        triangles[t++] = a; triangles[t++] = a + 1; triangles[t++] = a + 2; triangles[t++] = a + 1; triangles[t++] = a + 3; triangles[t++] = a + 2;
                     }
 
                 // The top slumps away from the glass, then rolls over in a rounded face down to the sill:
                 // the face seen from outside (owner, 2026-10-13).
                 int top = v;
-                for (int j = 0; j <= rows; j++)
-                    for (int i = 0; i <= nx; i++)
+                for (int innerIndex = 0; innerIndex <= rows; innerIndex++)
+                    for (int deepIndex = 0; deepIndex <= nx; deepIndex++)
                     {
-                        float xr = x0 + pw * i / nx, h, oz;
-                        BankProfile(layer, tops[i], hb, j, layer.BankNoise[noiseBase + j * cols + i], out h, out oz);
-                        verts[v] = CoverPoint(layer, xr, h, oz); uvs[v++] = BankUv(uOff, vOff, xr, oz - h + 1.5f);
+                        float xr = x0 + pw * deepIndex / nx, h, oz;
+                        BankProfile(layer, tops[deepIndex], hb, innerIndex, layer.BankNoise[noiseBase + innerIndex * colliders + deepIndex], out h, out oz);
+                        vertices[v] = CoverPoint(layer, xr, h, oz); uvs[v++] = BankUv(uOff, vOff, xr, oz - h + 1.5f);
                     }
-                if (tris != null)
-                    for (int j = 0; j < rows; j++)
-                        for (int i = 0; i < nx; i++)
+                if (triangles != null)
+                    for (int innerIndex = 0; innerIndex < rows; innerIndex++)
+                        for (int deepIndex = 0; deepIndex < nx; deepIndex++)
                         {
-                            int a = top + j * cols + i, b = a + cols;
-                            tris[t++] = a; tris[t++] = b; tris[t++] = a + 1; tris[t++] = a + 1; tris[t++] = b; tris[t++] = b + 1;
+                            int a = top + innerIndex * colliders + deepIndex, b = a + colliders;
+                            triangles[t++] = a; triangles[t++] = b; triangles[t++] = a + 1; triangles[t++] = a + 1; triangles[t++] = b; triangles[t++] = b + 1;
                         }
 
                 // End caps, both windings so they show from either side.
                 for (int e = 0; e < 2; e++)
                 {
-                    int i = e == 0 ? 0 : nx;
-                    float xr = x0 + pw * i / nx;
+                    int index = e == 0 ? 0 : nx;
+                    float xr = x0 + pw * index / nx;
                     int capStart = v;
-                    verts[v] = CoverPoint(layer, xr, hb, layer.BankStandOff); uvs[v++] = BankUv(uOff, vOff, 0f, hb);
-                    for (int j = 0; j <= rows; j++)
+                    vertices[v] = CoverPoint(layer, xr, hb, layer.BankStandOff); uvs[v++] = BankUv(uOff, vOff, 0f, hb);
+                    for (int innerIndex = 0; innerIndex <= rows; innerIndex++)
                     {
                         float h, oz;
-                        BankProfile(layer, tops[i], hb, j, layer.BankNoise[noiseBase + j * cols + i], out h, out oz);
-                        verts[v] = CoverPoint(layer, xr, h, oz); uvs[v++] = BankUv(uOff, vOff, oz, h);
+                        BankProfile(layer, tops[index], hb, innerIndex, layer.BankNoise[noiseBase + innerIndex * colliders + index], out h, out oz);
+                        vertices[v] = CoverPoint(layer, xr, h, oz); uvs[v++] = BankUv(uOff, vOff, oz, h);
                     }
-                    if (tris != null)
-                        for (int j = 1; j <= rows; j++)
+                    if (triangles != null)
+                        for (int innerIndex = 1; innerIndex <= rows; innerIndex++)
                         {
-                            tris[t++] = capStart; tris[t++] = capStart + j + 1; tris[t++] = capStart + j;
-                            tris[t++] = capStart; tris[t++] = capStart + j; tris[t++] = capStart + j + 1;
+                            triangles[t++] = capStart; triangles[t++] = capStart + innerIndex + 1; triangles[t++] = capStart + innerIndex;
+                            triangles[t++] = capStart; triangles[t++] = capStart + innerIndex; triangles[t++] = capStart + innerIndex + 1;
                         }
                 }
 
                 // Folded to one point: nothing to draw.
                 if (flat)
-                    for (int k = front + 1; k < v; k++) { verts[k] = verts[front]; uvs[k] = uvs[front]; }
+                    for (int deepIndex = front + 1; deepIndex < v; deepIndex++) { vertices[deepIndex] = vertices[front]; uvs[deepIndex] = uvs[front]; }
             }
 
             // The mesh keeps its triangles: only the points move as the snow builds.
             var mesh = layer.BankMesh;
-            mesh.vertices = verts;
+            mesh.vertices = vertices;
             mesh.uv = uvs;
-            if (tris != null) { mesh.triangles = tris; layer.BankTrisSet = true; }
+            if (triangles != null) { mesh.triangles = triangles; layer.BankTrisSet = true; }
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
             layer.SnowShown = snow;
@@ -1210,23 +1210,23 @@ namespace SeamlessInteriors
         [System.Runtime.CompilerServices.MethodImpl(CoverOptimised)]
         private static void PrepareBankNoise(WindowCoverLayer layer)
         {
-            const int nx = BANK_COLUMNS, rows = BANK_ROWS + BANK_ROUND_ROWS, cols = nx + 1;
-            var noise = new float[layer.Panes.Count * cols * (rows + 2)];
+            const int nx = BANK_COLUMNS, rows = BANK_ROWS + BANK_ROUND_ROWS, colliders = nx + 1;
+            var noise = new float[layer.Panes.Count * colliders * (rows + 2)];
             for (int p = 0; p < layer.Panes.Count; p++)
             {
                 var pane = layer.Panes[p];
-                int seed = layer.Seed * 13 + p * 7, b = p * cols * (rows + 2);
+                int seed = layer.Seed * 13 + p * 7, b = p * colliders * (rows + 2);
                 float x0 = pane[0], pw = pane[1] - pane[0], ph = pane[3] - (pane[2] - layer.BankTuck);
-                for (int i = 0; i <= nx; i++)
+                for (int innerIndex = 0; innerIndex <= nx; innerIndex++)
                 {
-                    float xr = x0 + pw * i / nx, wx = (float)i / nx * pw / ph;
-                    for (int j = 0; j <= rows; j++)
+                    float xr = x0 + pw * innerIndex / nx, wx = (float)innerIndex / nx * pw / ph;
+                    for (int deepIndex = 0; deepIndex <= rows; deepIndex++)
                     {
-                        int edgeRow = j < BANK_ROWS ? j : BANK_ROWS;
+                        int edgeRow = deepIndex < BANK_ROWS ? deepIndex : BANK_ROWS;
                         float zl = (float)edgeRow / BANK_ROWS;
-                        noise[b + j * cols + i] = (CoverFbm(xr * 6f + seed, zl * 3f, 2) - 0.5f) * 0.2f * zl;
+                        noise[b + deepIndex * colliders + innerIndex] = (CoverFbm(xr * 6f + seed, zl * 3f, 2) - 0.5f) * 0.2f * zl;
                     }
-                    noise[b + (rows + 1) * cols + i] = C01((CoverFbm(wx * 3f + seed * 1.7f, 7.5f, 3) - 0.45f) * 4f) * BANK_TOP_GAPS;
+                    noise[b + (rows + 1) * colliders + innerIndex] = C01((CoverFbm(wx * 3f + seed * 1.7f, 7.5f, 3) - 0.45f) * 4f) * BANK_TOP_GAPS;
                 }
             }
             layer.BankNoise = noise;
@@ -1343,7 +1343,7 @@ namespace SeamlessInteriors
                     s_CoverLayersInstance = id;
                     // New layers start in this room's light, not the last room's.
                     CoverRoomLight(out s_CoverLight, out s_CoverBankLight);
-                    for (int i = 0; i < s_WindowPortalOpenings.Count; i++) s_CoverLayers.Add(null);
+                    for (int index = 0; index < s_WindowPortalOpenings.Count; index++) s_CoverLayers.Add(null);
                     s_CoverLayersBuilt = 0;
                 }
                 if (s_CoverLayersInstance == null) return;
@@ -1354,21 +1354,21 @@ namespace SeamlessInteriors
 
                 if (s_CoverLayersBuilt < s_CoverLayers.Count)
                 {
-                    int i = s_CoverLayersBuilt++;
-                    s_CoverLayers[i] = BuildCoverLayer(i);
-                    UpdateCoverLayer(i, true);
+                    int index = s_CoverLayersBuilt++;
+                    s_CoverLayers[index] = BuildCoverLayer(index);
+                    UpdateCoverLayer(index, true);
                     return;
                 }
 
                 // One finished window a frame takes over its glass.
-                for (int i = 0; i < s_CoverLayers.Count; i++)
+                for (int index = 0; index < s_CoverLayers.Count; index++)
                 {
-                    var layer = s_CoverLayers[i];
+                    var layer = s_CoverLayers[index];
                     if (layer == null || layer.Shown || !layer.Ready) continue;
                     if (layer.Error != null) throw new System.Exception(layer.Error);
                     layer.Shown = true;
-                    UpdateCoverLayer(i, true);
-                    ModLogger.Info($"[WINDOW-COVER] Window {i} prepared in {layer.PrepareMs} ms (background)");
+                    UpdateCoverLayer(index, true);
+                    ModLogger.Info($"[WINDOW-COVER] Window {index} prepared in {layer.PrepareMs} ms (background)");
                     return;
                 }
 
@@ -1383,20 +1383,20 @@ namespace SeamlessInteriors
                 s_CoverLight = light; s_CoverBankLight = bankTint;
                 TickSnowedUpWindowShafts();
                 int fills = 0;
-                for (int i = 0; i < s_CoverLayers.Count; i++)
+                for (int index = 0; index < s_CoverLayers.Count; index++)
                 {
-                    var layer = s_CoverLayers[i];
+                    var layer = s_CoverLayers[index];
                     if (layer != null && layer.FrostMat.color != light) layer.FrostMat.color = light;
                     TintCoverBank(layer, bankTint);
                     // At most two fills a tick; the rest catch up on the next.
-                    if (fills < 2 && UpdateCoverLayer(i, false)) fills++;
+                    if (fills < 2 && UpdateCoverLayer(index, false)) fills++;
                 }
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
                 s_CoverFailedIn = s_WindowPortalInstanceId ?? "";
                 try { TeardownWindowCoverLayers(); } catch { }
-                ModLogger.Warning($"[WINDOW-COVER] Turned off after an error: {ex.Message}");
+                ModLogger.Warning($"[WINDOW-COVER] Turned off after an error: {exception.Message}");
             }
         }
 
@@ -1454,7 +1454,7 @@ namespace SeamlessInteriors
 
         private static void TeardownWindowCoverLayers()
         {
-            for (int i = 0; i < s_CoverLayers.Count; i++) DestroyCoverLayer(s_CoverLayers[i]);
+            for (int index = 0; index < s_CoverLayers.Count; index++) DestroyCoverLayer(s_CoverLayers[index]);
             s_CoverLayers.Clear();
             s_CoverLayersInstance = null;
             s_CoverLayersBuilt = 0;
@@ -1521,9 +1521,9 @@ namespace SeamlessInteriors
                 }
                 CoverBankMaterial(default(InteriorWindowOpening));
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
-                ModLogger.Warning($"[WINDOW-COVER] prewarm: {ex.Message}");
+                ModLogger.Warning($"[WINDOW-COVER] prewarm: {exception.Message}");
             }
         }
     }

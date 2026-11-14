@@ -37,7 +37,7 @@ namespace SeamlessInteriors
             // leave the loop running.
             ApplyOutdoorWindForInsideState(occlude, occlude ? "enter" : "exit");
             try { MakeWindLoopFollowThePlayer(occlude); }
-            catch (System.Exception e) { ModLogger.Info($"[ROOM-SOUND] wind loop: {e.Message}"); }
+            catch (System.Exception exception) { ModLogger.Info($"[ROOM-SOUND] wind loop: {exception.Message}"); }
             // The room's own sounds and the outdoor pause follow on the next frame, not up to a
             // second later: on the way out the room must not be heard outdoors.
             s_NextRoomSoundCheckTime = 0f;
@@ -73,14 +73,14 @@ namespace SeamlessInteriors
 
         private static void ApplyInsideOcclusion(bool inside)
         {
-            var gam = GameAudioManager.Instance;
-            if (gam == null) return;
+            var audioManager = GameAudioManager.Instance;
+            if (audioManager == null) return;
 
             int want = inside ? Mathf.Clamp(s_InsideOcclusionLevel, 0, 3) : 0;
             if (want == s_InsideOcclusionEntered) return;
 
-            if (s_InsideOcclusionEntered != 0) gam.ExitOcclusionTrigger(OcclusionLevelOf(s_InsideOcclusionEntered));
-            if (want != 0) gam.EnterOcclusionTrigger(OcclusionLevelOf(want));
+            if (s_InsideOcclusionEntered != 0) audioManager.ExitOcclusionTrigger(OcclusionLevelOf(s_InsideOcclusionEntered));
+            if (want != 0) audioManager.EnterOcclusionTrigger(OcclusionLevelOf(want));
             s_InsideOcclusionEntered = want;
             s_IsGlobalAudioOccluded = want != 0;
             ModLogger.Info($"[ROOM-SOUND] The game's own muffling of the outdoors is now at level {want} (0 none, 1 mild, 2 medium, 3 heavy).");
@@ -104,7 +104,7 @@ namespace SeamlessInteriors
             {
                 var player = GameManager.GetMainCamera();
                 if (player == null) return;
-                Vector3 pos = player.transform.position;
+                Vector3 position = player.transform.position;
 
                 var envs = UnityEngine.Object.FindObjectsOfType<Il2Cpp.AkEnvironment>();
                 if (envs == null || envs.Length == 0)
@@ -116,24 +116,24 @@ namespace SeamlessInteriors
                 Il2Cpp.AkEnvironment nearest = null;
                 float best = float.MaxValue;
                 bool inside = false;
-                foreach (var e in envs)
+                foreach (var akEnvironment in envs)
                 {
-                    if (e == null) continue;
-                    float d = Vector3.Distance(e.transform.position, pos);
+                    if (akEnvironment == null) continue;
+                    float d = Vector3.Distance(akEnvironment.transform.position, position);
                     if (d >= best) continue;
                     best = d;
-                    nearest = e;
-                    var col = e.GetComponent<Collider>();
-                    inside = col != null && col.bounds.Contains(pos);
+                    nearest = akEnvironment;
+                    var collider = akEnvironment.GetComponent<Collider>();
+                    inside = collider != null && collider.bounds.Contains(position);
                 }
 
                 if (nearest == null) return;
 
                 ModLogger.Info($"[ROOM-SOUND:{tag}] Nearest reverb zone '{nearest.gameObject.name}', {best:F1} m away, player inside it={inside}. Total in the scene: {envs.Length}.");
             }
-            catch (System.Exception e)
+            catch (System.Exception exception)
             {
-                ModLogger.Info($"[ROOM-SOUND:{tag}] could not be read: {e.Message}");
+                ModLogger.Info($"[ROOM-SOUND:{tag}] could not be read: {exception.Message}");
             }
         }
 
@@ -188,38 +188,38 @@ namespace SeamlessInteriors
             s_IsGlobalAudioOccluded = false;
             s_InsideOcclusionEntered = 0;
 
-            var gam = GameAudioManager.Instance;
-            if (gam == null)
+            var audioManager = GameAudioManager.Instance;
+            if (audioManager == null)
             {
                 if (s_DebugBounds) ModLogger.Info($"[AUDIO-RESET:{tag}] GameAudioManager is null, counters could not be reset.");
                 return;
             }
 
-            int heavy = gam.m_InsideHeavyOcclusionTriggerCount;
-            int medium = gam.m_InsideMediumOcclusionTriggerCount;
-            int mild = gam.m_InsideMildOcclusionTriggerCount;
+            int heavy = audioManager.m_InsideHeavyOcclusionTriggerCount;
+            int medium = audioManager.m_InsideMediumOcclusionTriggerCount;
+            int mild = audioManager.m_InsideMildOcclusionTriggerCount;
 
             if (heavy == 0 && medium == 0 && mild == 0)
             {
-                if (s_DebugBounds) ModLogger.Info($"[AUDIO-RESET:{tag}] Counters are already 0, level={gam.m_CurrentAudioOcclusionLevel}");
+                if (s_DebugBounds) ModLogger.Info($"[AUDIO-RESET:{tag}] Counters are already 0, level={audioManager.m_CurrentAudioOcclusionLevel}");
                 return;
             }
 
-            gam.m_InsideHeavyOcclusionTriggerCount = 0;
-            gam.m_InsideMediumOcclusionTriggerCount = 0;
-            gam.m_InsideMildOcclusionTriggerCount = 0;
-            gam.UpdateAudioOcclusion();
+            audioManager.m_InsideHeavyOcclusionTriggerCount = 0;
+            audioManager.m_InsideMediumOcclusionTriggerCount = 0;
+            audioManager.m_InsideMildOcclusionTriggerCount = 0;
+            audioManager.UpdateAudioOcclusion();
 
-            ModLogger.Info($"[AUDIO-RESET:{tag}] Occlusion counters reset (heavy={heavy}, medium={medium}, mild={mild}) -> level={gam.m_CurrentAudioOcclusionLevel}");
+            ModLogger.Info($"[AUDIO-RESET:{tag}] Occlusion counters reset (heavy={heavy}, medium={medium}, mild={mild}) -> level={audioManager.m_CurrentAudioOcclusionLevel}");
         }
 
         // Diagnostics: describes the occlusion counters and the current level.
         public static string DescribeAudioOcclusion()
         {
-            var gam = GameAudioManager.Instance;
-            if (gam == null) return "GameAudioManager=null";
-            return $"heavy={gam.m_InsideHeavyOcclusionTriggerCount} medium={gam.m_InsideMediumOcclusionTriggerCount} " +
-                   $"mild={gam.m_InsideMildOcclusionTriggerCount} level={gam.m_CurrentAudioOcclusionLevel} modFlag={s_IsGlobalAudioOccluded}";
+            var audioManager = GameAudioManager.Instance;
+            if (audioManager == null) return "GameAudioManager=null";
+            return $"heavy={audioManager.m_InsideHeavyOcclusionTriggerCount} medium={audioManager.m_InsideMediumOcclusionTriggerCount} " +
+                   $"mild={audioManager.m_InsideMildOcclusionTriggerCount} level={audioManager.m_CurrentAudioOcclusionLevel} modFlag={s_IsGlobalAudioOccluded}";
         }
 
         private static IEnumerator RetrySetAudioOcclusion(bool occlude)
@@ -245,51 +245,51 @@ namespace SeamlessInteriors
         // reproducing the feel of the vanilla LoadScene transition.
         public static void PlayDoorTransitionSound()
         {
-            GameObject playerObj = GameManager.GetPlayerObject();
-            GameObject camObj = GameManager.GetMainCamera()?.gameObject;
-            GameObject audioObj = GameAudioManager.Instance?.gameObject;
+            GameObject playerGameObject = GameManager.GetPlayerObject();
+            GameObject camGameObject = GameManager.GetMainCamera()?.gameObject;
+            GameObject audioGameObject = GameAudioManager.Instance?.gameObject;
 
             // Wakes up the Wwise pipeline; without it the first sound is swallowed.
             GameAudioManager.PlayGUIButtonClick();
 
             // Fired on three targets at once - this is the combination that reliably plays.
-            if (audioObj != null)
+            if (audioGameObject != null)
             {
-                GameAudioManager.PlaySound("Play_SndMechDoorWoodOpen1", audioObj);
-                GameAudioManager.PlaySound("Play_DoorMiscWhooshAOpen", audioObj);
+                GameAudioManager.PlaySound("Play_SndMechDoorWoodOpen1", audioGameObject);
+                GameAudioManager.PlaySound("Play_DoorMiscWhooshAOpen", audioGameObject);
             }
-            if (camObj != null)
+            if (camGameObject != null)
             {
-                GameAudioManager.PlaySound("Play_SndMechDoorWoodOpen1", camObj);
+                GameAudioManager.PlaySound("Play_SndMechDoorWoodOpen1", camGameObject);
             }
-            if (playerObj != null)
+            if (playerGameObject != null)
             {
-                GameAudioManager.PlaySound("Play_SndMechDoorWoodOpen1", playerObj);
+                GameAudioManager.PlaySound("Play_SndMechDoorWoodOpen1", playerGameObject);
             }
 
             // Closing sound follows after a short delay.
-            MelonCoroutines.Start(PlayDoorCloseDelayed(playerObj, camObj, audioObj));
+            MelonCoroutines.Start(PlayDoorCloseDelayed(playerGameObject, camGameObject, audioGameObject));
 
             if (s_DebugBounds)
                 ModLogger.Info("[AUDIO] Door opening sound played, the closing sound will follow after a delay.");
         }
 
-        private static IEnumerator PlayDoorCloseDelayed(GameObject playerObj, GameObject camObj, GameObject audioObj)
+        private static IEnumerator PlayDoorCloseDelayed(GameObject playerGameObject, GameObject camGameObject, GameObject audioGameObject)
         {
             yield return new WaitForSeconds(0.6f);
 
-            if (audioObj != null)
+            if (audioGameObject != null)
             {
-                GameAudioManager.PlaySound("Play_SndMechDoorWoodClose1", audioObj);
-                GameAudioManager.PlaySound("Play_DoorMiscWhooshAClose", audioObj);
+                GameAudioManager.PlaySound("Play_SndMechDoorWoodClose1", audioGameObject);
+                GameAudioManager.PlaySound("Play_DoorMiscWhooshAClose", audioGameObject);
             }
-            if (camObj != null)
+            if (camGameObject != null)
             {
-                GameAudioManager.PlaySound("Play_SndMechDoorWoodClose1", camObj);
+                GameAudioManager.PlaySound("Play_SndMechDoorWoodClose1", camGameObject);
             }
-            if (playerObj != null)
+            if (playerGameObject != null)
             {
-                GameAudioManager.PlaySound("Play_SndMechDoorWoodClose1", playerObj);
+                GameAudioManager.PlaySound("Play_SndMechDoorWoodClose1", playerGameObject);
             }
 
             if (s_DebugBounds)

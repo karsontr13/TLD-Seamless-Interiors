@@ -79,10 +79,10 @@ namespace SeamlessInteriors
 
             try
             {
-                var dict = Il2CppTLD.Placement.PlaceableManager.s_Placeables;
-                if (dict == null) return;
+                var dictionary = Il2CppTLD.Placement.PlaceableManager.s_Placeables;
+                if (dictionary == null) return;
 
-                foreach (var entry in dict)
+                foreach (var entry in dictionary)
                 {
                     var info = entry.Value;
                     if (info == null) continue;
@@ -92,10 +92,10 @@ namespace SeamlessInteriors
                     if (!string.IsNullOrEmpty(key)) s_CarriedGuids.Add(key);
                 }
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
                 if (s_DebugBounds)
-                    ModLogger.Info($"[CARRIED-DECOR] Placement record could not be read: {ex.Message}");
+                    ModLogger.Info($"[CARRIED-DECOR] Placement record could not be read: {exception.Message}");
             }
         }
 
@@ -108,16 +108,16 @@ namespace SeamlessInteriors
             return s_CarriedGuids.Contains(guid);
         }
 
-        public static bool IsCarriedDecoration(Il2CppTLD.Placement.Placeable p)
+        public static bool IsCarriedDecoration(Il2CppTLD.Placement.Placeable placeable)
         {
-            if (p == null) return false;
+            if (placeable == null) return false;
 
             // The object is standing on the player: nothing needs to be asked of anyone.
-            try { if (PlayerRefs.IsPlayerRoot(p.transform.root)) return true; }
+            try { if (PlayerRefs.IsPlayerRoot(placeable.transform.root)) return true; }
             catch { }
 
             string guid = null;
-            try { guid = p.m_Guid; }
+            try { guid = placeable.m_Guid; }
             catch { return false; }
 
             return IsCarriedDecoration(guid);
@@ -190,8 +190,8 @@ namespace SeamlessInteriors
             GameObject beingPlaced = null;
             try
             {
-                var pm = GameManager.GetPlayerManagerComponent();
-                if (IsAliveDirect(pm)) beingPlaced = pm.m_ObjectToPlace;
+                var playerManager = GameManager.GetPlayerManagerComponent();
+                if (IsAliveDirect(playerManager)) beingPlaced = playerManager.m_ObjectToPlace;
             }
             catch { }
 
@@ -205,10 +205,10 @@ namespace SeamlessInteriors
 
             try
             {
-                var dict = Il2CppTLD.Placement.PlaceableManager.s_Placeables;
-                if (dict == null) return;
+                var dictionary = Il2CppTLD.Placement.PlaceableManager.s_Placeables;
+                if (dictionary == null) return;
 
-                foreach (var entry in dict)
+                foreach (var entry in dictionary)
                 {
                     var info = entry.Value;
                     if (info == null) continue;
@@ -217,41 +217,41 @@ namespace SeamlessInteriors
                     var handle = info.m_Handle;
                     // Unity's null tests and == leave garbage per object (NoGarbageMath.cs): IsAliveDirect and pointers.
                     if (!IsAliveDirect(handle)) continue;
-                    GameObject go = handle.gameObject;
-                    if (!IsAliveDirect(go)) continue;
-                    if (!go.activeInHierarchy) continue;
-                    if (beingPlacedAlive && go.Pointer == beingPlaced.Pointer) continue;
+                    GameObject gameObject = handle.gameObject;
+                    if (!IsAliveDirect(gameObject)) continue;
+                    if (!gameObject.activeInHierarchy) continue;
+                    if (beingPlacedAlive && gameObject.Pointer == beingPlaced.Pointer) continue;
 
-                    int id = go.GetInstanceID();
+                    int id = gameObject.GetInstanceID();
                     s_CarriedSeenWrong.Add(id);
 
                     // First sighting: remembered, not acted on.
-                    if (s_CarriedSeenWrongPrev.Contains(id)) s_CarriedToHide.Add(go);
+                    if (s_CarriedSeenWrongPrev.Contains(id)) s_CarriedToHide.Add(gameObject);
                 }
             }
-            catch (System.Exception ex)
+            catch (System.Exception exception)
             {
                 if (s_DebugBounds)
-                    ModLogger.Info($"[CARRIED-DECOR] Check failed: {ex.Message}");
+                    ModLogger.Info($"[CARRIED-DECOR] Check failed: {exception.Message}");
                 return;
             }
 
             s_CarriedSeenWrongPrev.Clear();
             foreach (int id in s_CarriedSeenWrong) s_CarriedSeenWrongPrev.Add(id);
 
-            foreach (var go in s_CarriedToHide)
+            foreach (var gameObject in s_CarriedToHide)
             {
-                if (go == null) continue;
+                if (gameObject == null) continue;
 
-                try { go.SetActive(false); }
-                catch (System.Exception ex)
+                try { gameObject.SetActive(false); }
+                catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[CARRIED-DECOR] '{go.name}' could not be hidden: {ex.Message}");
+                    ModLogger.Warning($"[CARRIED-DECOR] '{gameObject.name}' could not be hidden: {exception.Message}");
                     continue;
                 }
 
                 if (s_CarriedDecorationsHidden < CARRIED_DECORATION_LOG_LIMIT)
-                    ModLogger.Info($"[CARRIED-DECOR] '{go.name}' was standing in the world even though it is in the backpack, hidden.");
+                    ModLogger.Info($"[CARRIED-DECOR] '{gameObject.name}' was standing in the world even though it is in the backpack, hidden.");
 
                 s_CarriedDecorationsHidden++;
             }

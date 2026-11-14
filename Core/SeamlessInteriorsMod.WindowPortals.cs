@@ -165,9 +165,9 @@ namespace SeamlessInteriors
             float from = relief + 0.0001f, to = relief + WINDOW_PORTAL_VIEW_LOOKS_BEYOND_FRAME;
             float nearest = float.MaxValue;
 
-            for (int i = 0; i + 2 < triangles.Length; i += 3)
+            for (int index = 0; index + 2 < triangles.Length; index += 3)
             {
-                Vector3 p0 = world[triangles[i]] - center, p1 = world[triangles[i + 1]] - center, p2 = world[triangles[i + 2]] - center;
+                Vector3 p0 = world[triangles[index]] - center, p1 = world[triangles[index + 1]] - center, p2 = world[triangles[index + 2]] - center;
                 Vector3 middle = (p0 + p1 + p2) / 3f;
                 if (Mathf.Abs(Vector3.Dot(middle, right)) > halfWidth || Mathf.Abs(Vector3.Dot(middle, Vector3.up)) > halfHeight) continue;
                 for (int c = 0; c < 3; c++)
@@ -210,9 +210,9 @@ namespace SeamlessInteriors
             var facesAtCm = new int[16];
             var proudestAtCm = new float[16];
 
-            for (int i = 0; i + 2 < triangles.Length; i += 3)
+            for (int index = 0; index + 2 < triangles.Length; index += 3)
             {
-                Vector3 p0 = world[triangles[i]], p1 = world[triangles[i + 1]], p2 = world[triangles[i + 2]];
+                Vector3 p0 = world[triangles[index]], p1 = world[triangles[index + 1]], p2 = world[triangles[index + 2]];
                 Vector3 normal = Vector3.Cross(p1 - p0, p2 - p0);
                 if (normal.sqrMagnitude < 1e-10f) continue;
                 if (Vector3.Dot(normal.normalized, outward) < 0.7f) continue;      // faces looking out of the building
@@ -264,9 +264,9 @@ namespace SeamlessInteriors
             float halfHeight = height * SHELL_COVER_PANE_SHARE;
             float nearest = float.MaxValue;
 
-            for (int i = 0; i + 2 < triangles.Length; i += 3)
+            for (int index = 0; index + 2 < triangles.Length; index += 3)
             {
-                Vector3 p0 = world[triangles[i]], p1 = world[triangles[i + 1]], p2 = world[triangles[i + 2]];
+                Vector3 p0 = world[triangles[index]], p1 = world[triangles[index + 1]], p2 = world[triangles[index + 2]];
                 Vector3 normal = Vector3.Cross(p1 - p0, p2 - p0);
                 if (normal.sqrMagnitude < 1e-10f) continue;
                 if (Vector3.Dot(normal.normalized, outward) > -0.7f) continue;     // faces looking INTO the building
@@ -596,9 +596,9 @@ namespace SeamlessInteriors
             s_WindowPortalVisible.Clear();
             s_WindowPortalPriority.Clear();
 
-            for (int i = 0; i < s_WindowPortalOpenings.Count; i++)
+            for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
             {
-                var opening = s_WindowPortalOpenings[i];
+                var opening = s_WindowPortalOpenings[index];
 
                 Vector3 corner = opening.PortalCenter
                                - opening.Right * (opening.Width * 0.5f)
@@ -625,10 +625,10 @@ namespace SeamlessInteriors
                 // An opening already drawing defends its slot. Without this, two panes of equal
                 // size on one wall tie to four decimal places and swap the last slot on every
                 // sub-centimetre wobble.
-                if (i < s_WindowPortalWasDrawn.Count && s_WindowPortalWasDrawn[i])
+                if (index < s_WindowPortalWasDrawn.Count && s_WindowPortalWasDrawn[index])
                     priority *= WINDOW_PORTAL_HYSTERESIS;
 
-                s_WindowPortalVisible.Add(i);
+                s_WindowPortalVisible.Add(index);
                 s_WindowPortalPriority.Add(priority);
             }
 
@@ -654,15 +654,15 @@ namespace SeamlessInteriors
 
             // Everything not chosen is switched off first, so an opening that loses its tile this
             // frame cannot keep drawing another window's image.
-            for (int i = 0; i < s_WindowPortalQuads.Count; i++)
+            for (int index = 0; index < s_WindowPortalQuads.Count; index++)
             {
                 bool chosen = false;
-                for (int k = 0; k < drawCount; k++)
-                    if (s_WindowPortalVisible[k] == i) { chosen = true; break; }
+                for (int deepIndex = 0; deepIndex < drawCount; deepIndex++)
+                    if (s_WindowPortalVisible[deepIndex] == index) { chosen = true; break; }
 
-                if (!chosen && s_WindowPortalQuads[i] != null)
+                if (!chosen && s_WindowPortalQuads[index] != null)
                 {
-                    var renderer = s_WindowPortalQuads[i].GetComponent<MeshRenderer>();
+                    var renderer = s_WindowPortalQuads[index].GetComponent<MeshRenderer>();
                     if (renderer != null) renderer.enabled = false;
                 }
             }
@@ -670,21 +670,21 @@ namespace SeamlessInteriors
             // Cameras with no opening this frame must stop rendering, or they keep drawing a full
             // scene into their tile at whatever projection they were last left with - the cost of
             // a portal that is not on screen, plus a stale image waiting to be shown.
-            for (int k = drawCount; k < s_WindowPortalCams.Length; k++)
-                if (s_WindowPortalCams[k] != null) s_WindowPortalCams[k].enabled = false;
+            for (int deepIndex = drawCount; deepIndex < s_WindowPortalCams.Length; deepIndex++)
+                if (s_WindowPortalCams[deepIndex] != null) s_WindowPortalCams[deepIndex].enabled = false;
 
-            for (int k = 0; k < drawCount; k++)
-                DrawOneWindowPortal(s_WindowPortalVisible[k], k, main, eye);
+            for (int deepIndex = 0; deepIndex < drawCount; deepIndex++)
+                DrawOneWindowPortal(s_WindowPortalVisible[deepIndex], deepIndex, main, eye);
 
             // Record incumbency for next frame's tie-break. Written from the CHOSEN set rather
             // than from each quad's renderer, because DrawOneWindowPortal can return early - an
             // opening clipped to nothing, or a slot whose target could not be built - and such an
             // opening won its slot fairly and should keep defending it rather than silently
             // surrendering its claim to whichever rival happens to be a rounding error ahead.
-            for (int i = 0; i < s_WindowPortalWasDrawn.Count; i++) s_WindowPortalWasDrawn[i] = false;
-            for (int k = 0; k < drawCount; k++)
+            for (int index = 0; index < s_WindowPortalWasDrawn.Count; index++) s_WindowPortalWasDrawn[index] = false;
+            for (int deepIndex = 0; deepIndex < drawCount; deepIndex++)
             {
-                int index = s_WindowPortalVisible[k];
+                int index = s_WindowPortalVisible[deepIndex];
                 if (index >= 0 && index < s_WindowPortalWasDrawn.Count) s_WindowPortalWasDrawn[index] = true;
             }
         }
@@ -722,42 +722,42 @@ namespace SeamlessInteriors
             float u0, u1, v0, v1;
             if (!TryComputeVisibleSubRect(opening, eye, out u0, out u1, out v0, out v1)) return;
 
-            Vector3 pa = opening.PortalCenter
+            Vector3 firstPoint = opening.PortalCenter
                        - right * (opening.Width * 0.5f)
                        - up * (opening.Height * 0.5f);
 
-            Vector3 qa = pa + right * u0 + up * v0;
-            Vector3 qb = pa + right * u1 + up * v0;
-            Vector3 qc = pa + right * u0 + up * v1;
-            Vector3 qd = pa + right * u1 + up * v1;
+            Vector3 otherFirstPoint = firstPoint + right * u0 + up * v0;
+            Vector3 secondPoint = firstPoint + right * u1 + up * v0;
+            Vector3 thirdPoint = firstPoint + right * u0 + up * v1;
+            Vector3 fourthPoint = firstPoint + right * u1 + up * v1;
 
-            Vector3 va = qa - eye;
-            Vector3 vb = qb - eye;
-            Vector3 vc = qc - eye;
+            Vector3 firstVector = otherFirstPoint - eye;
+            Vector3 secondVector = secondPoint - eye;
+            Vector3 thirdVector = thirdPoint - eye;
 
-            float near = Vector3.Dot(va, outward);
+            float near = Vector3.Dot(firstVector, outward);
             if (near <= WINDOW_PORTAL_MIN_EYE_DISTANCE) return;
 
             // Kooima off-axis frustum. The near plane IS the opening plane, so nothing between the
             // player and the window is drawn and the view lines up with the hole exactly.
-            float left = Vector3.Dot(right, va);
-            float rightExtent = Vector3.Dot(right, vb);
-            float bottom = Vector3.Dot(up, va);
-            float top = Vector3.Dot(up, vc);
+            float left = Vector3.Dot(right, firstVector);
+            float rightExtent = Vector3.Dot(right, secondVector);
+            float bottom = Vector3.Dot(up, firstVector);
+            float top = Vector3.Dot(up, thirdVector);
 
             int targetWidth, targetHeight;
-            ComputeWindowPortalPixelSize(qa, qb, qc, main, out targetWidth, out targetHeight);
+            ComputeWindowPortalPixelSize(otherFirstPoint, secondPoint, thirdPoint, main, out targetWidth, out targetHeight);
             if (!EnsureWindowPortalSlot(slot, main, targetWidth, targetHeight)) return;
-            Camera cam = s_WindowPortalCams[slot];
-            UseWindowViewFogPass(cam, slot, main);   // see WindowViewFog.cs
-            SharePlayerBuffersWith(cam, slot, main);   // see WindowViewFog.cs
+            Camera camera = s_WindowPortalCams[slot];
+            UseWindowViewFogPass(camera, slot, main);   // see WindowViewFog.cs
+            SharePlayerBuffersWith(camera, slot, main);   // see WindowViewFog.cs
 
             // The quad covers the sub-rectangle, and the target covers exactly the same cone, so
             // the UVs stay 0..1 and only the corners move.
             var filter = quad.GetComponent<MeshFilter>();
             if (filter != null && filter.sharedMesh != null)
                 // A window that is not a rectangle shows the picture only inside its glass's outline.
-                WriteViewSurface(filter.sharedMesh, pa, right, up, u0, u1, v0, v1, opening.Outline);
+                WriteViewSurface(filter.sharedMesh, firstPoint, right, up, u0, u1, v0, v1, opening.Outline);
 
             // The virtual eye is placed so that the player stands in the same relation to the
             // EXTERIOR pane as they do to the interior one they are looking through. That is what
@@ -769,10 +769,10 @@ namespace SeamlessInteriors
             float viewStart = openingIndex < s_WindowPortalViewStart.Count
                             ? s_WindowPortalViewStart[openingIndex]
                             : WINDOW_PORTAL_VIEW_STARTS_OUTSIDE_SHELL_GLASS;
-            cam.transform.position = eye + s_WindowPortalDelta[openingIndex] + outward * viewStart;
-            cam.transform.rotation = Quaternion.LookRotation(outward, up);
-            cam.nearClipPlane = near;
-            cam.farClipPlane = main.farClipPlane;
+            camera.transform.position = eye + s_WindowPortalDelta[openingIndex] + outward * viewStart;
+            camera.transform.rotation = Quaternion.LookRotation(outward, up);
+            camera.nearClipPlane = near;
+            camera.farClipPlane = main.farClipPlane;
 
             // FIELD OF VIEW MUST AGREE WITH THE PROJECTION, AND IT IS NOT DECORATIVE.
             //
@@ -807,23 +807,23 @@ namespace SeamlessInteriors
             float frustumWidth = rightExtent - left;
             if (frustumHeight > 0.0001f && frustumWidth > 0.0001f)
             {
-                cam.fieldOfView = s_FrustumCapturedLate ? s_LateFieldOfView : main.fieldOfView;
-                cam.aspect = frustumWidth / frustumHeight;
+                camera.fieldOfView = s_FrustumCapturedLate ? s_LateFieldOfView : main.fieldOfView;
+                camera.aspect = frustumWidth / frustumHeight;
             }
 
-            cam.projectionMatrix = Matrix4x4.Frustum(left, rightExtent, bottom, top,
+            camera.projectionMatrix = Matrix4x4.Frustum(left, rightExtent, bottom, top,
                                                      near, main.farClipPlane);
 
             // NO Render() CALL. Unity draws this camera itself, later in the frame, once the game
             // has finished activating its terrain objects and vegetation. Driving it from here
             // instead is what produces a portal with no trees and no rock outcrops.
             // The eye was carried to the camera by a plain shift, so the way back is the same shift undone.
-            TellTaaHowViewMoves(cam, main, Matrix4x4.Translate(eye - cam.transform.position));   // see ViewMotionVectors.cs
-            cam.enabled = true;
+            TellTaaHowViewMoves(camera, main, Matrix4x4.Translate(eye - camera.transform.position));   // see ViewMotionVectors.cs
+            camera.enabled = true;
 
             var quadRenderer = quad.GetComponent<MeshRenderer>();
             if (quadRenderer == null) return;
-            TellTaaWhichSheet(cam, quadRenderer);
+            TellTaaWhichSheet(camera, quadRenderer);
 
             // Point the quad at the slot it was given this frame. Openings change slots as the
             // player turns and the priority order shifts, so a quad left on last frame's material
@@ -857,7 +857,7 @@ namespace SeamlessInteriors
                 ClipWindowPortalPolygon(s_WindowPortalPoly, s_WindowPortalPolyB, s_WindowPortalPlanes[p]);
 
                 s_WindowPortalPoly.Clear();
-                for (int i = 0; i < s_WindowPortalPolyB.Count; i++) s_WindowPortalPoly.Add(s_WindowPortalPolyB[i]);
+                for (int innerIndex = 0; innerIndex < s_WindowPortalPolyB.Count; innerIndex++) s_WindowPortalPoly.Add(s_WindowPortalPolyB[innerIndex]);
 
                 if (s_WindowPortalPoly.Count == 0) return false;
             }
@@ -935,10 +935,10 @@ namespace SeamlessInteriors
             int count = polygon.Count;
             if (count == 0) return;
 
-            for (int i = 0; i < count; i++)
+            for (int index = 0; index < count; index++)
             {
-                Vector3 a = polygon[i];
-                Vector3 b = polygon[(i + 1) % count];
+                Vector3 a = polygon[index];
+                Vector3 b = polygon[(index + 1) % count];
 
                 float da = plane.x * a.x + plane.y * a.y + plane.z * a.z + plane.w;
                 float db = plane.x * b.x + plane.y * b.y + plane.z * b.z + plane.w;
@@ -965,9 +965,9 @@ namespace SeamlessInteriors
             if (outward.sqrMagnitude < 1e-6f) return Vector3.zero;
             outward.Normalize();
             Vector3 right = Vector3.Cross(Vector3.up, outward).normalized;   // the right hand of someone inside looking out
-            foreach (var v in row.ViewOutOffsets)
-                if (v != null && v.RoomWindow == roomWindow)
-                    return right * (v.RightCm / 100f) + Vector3.up * (v.UpCm / 100f) + outward * (v.OutCm / 100f);
+            foreach (var roomWindowViewOut in row.ViewOutOffsets)
+                if (roomWindowViewOut != null && roomWindowViewOut.RoomWindow == roomWindow)
+                    return right * (roomWindowViewOut.RightCm / 100f) + Vector3.up * (roomWindowViewOut.UpCm / 100f) + outward * (roomWindowViewOut.OutCm / 100f);
             return Vector3.zero;
         }
 
@@ -976,13 +976,13 @@ namespace SeamlessInteriors
             s_WindowPortalDelta.Clear();
             s_WindowPortalPairedCount = 0;
 
-            for (int i = 0; i < s_WindowPortalOpenings.Count; i++) s_WindowPortalDelta.Add(buildingDelta);
+            for (int index = 0; index < s_WindowPortalOpenings.Count; index++) s_WindowPortalDelta.Add(buildingDelta);
 
             s_WindowPortalSpot.Clear();
-            for (int i = 0; i < s_WindowPortalOpenings.Count; i++) s_WindowPortalSpot.Add(-1);
+            for (int index = 0; index < s_WindowPortalOpenings.Count; index++) s_WindowPortalSpot.Add(-1);
 
             s_WindowPortalViewStart.Clear();
-            for (int i = 0; i < s_WindowPortalOpenings.Count; i++) s_WindowPortalViewStart.Add(WINDOW_PORTAL_VIEW_STARTS_OUTSIDE_SHELL_GLASS);
+            for (int index = 0; index < s_WindowPortalOpenings.Count; index++) s_WindowPortalViewStart.Add(WINDOW_PORTAL_VIEW_STARTS_OUTSIDE_SHELL_GLASS);
 
             WindowSpot[] spots;
             string shellName = instance.Config.ExteriorShellPrefabName;
@@ -1008,20 +1008,20 @@ namespace SeamlessInteriors
                 fitShellOutward.Add(shell.TransformDirection(new Vector3(spots[s].NX, 0f, spots[s].NZ)).normalized);
             }
             var fitRoomCenters = new List<Vector3>(s_WindowPortalOpenings.Count); var fitRoomOutward = new List<Vector3>(s_WindowPortalOpenings.Count);
-            for (int i = 0; i < s_WindowPortalOpenings.Count; i++)
+            for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
             {
                 // Where this interior pane would be if the building were standing on its shell.
-                fitRoomCenters.Add(s_WindowPortalOpenings[i].UnpushedPortalCenter + buildingDelta);
-                fitRoomOutward.Add(s_WindowPortalOpenings[i].Outward);
+                fitRoomCenters.Add(s_WindowPortalOpenings[index].UnpushedPortalCenter + buildingDelta);
+                fitRoomOutward.Add(s_WindowPortalOpenings[index].Outward);
             }
             // Views out only (InteriorWindowOpening.ViewOutOnly) are left out of the fit, so they cannot take a
             // building window from a real one; unpaired, they look out from where the pairs agree the room stands.
             var fitRooms = new List<int>(s_WindowPortalOpenings.Count);
             var fitOnlyCenters = new List<Vector3>(s_WindowPortalOpenings.Count); var fitOnlyOutward = new List<Vector3>(s_WindowPortalOpenings.Count);
-            for (int i = 0; i < s_WindowPortalOpenings.Count; i++)
+            for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
             {
-                if (s_WindowPortalOpenings[i].ViewOutOnly) continue;
-                fitRooms.Add(i); fitOnlyCenters.Add(fitRoomCenters[i]); fitOnlyOutward.Add(fitRoomOutward[i]);
+                if (s_WindowPortalOpenings[index].ViewOutOnly) continue;
+                fitRooms.Add(index); fitOnlyCenters.Add(fitRoomCenters[index]); fitOnlyOutward.Add(fitRoomOutward[index]);
             }
             int[] fitOnlyToShell; Vector3 fitSlide;
             BuildingWindowOverride pairRow;
@@ -1029,28 +1029,28 @@ namespace SeamlessInteriors
                 ? PairWindowsInPlace(fitOnlyCenters, fitOnlyOutward, fitShellCenters, fitShellOutward, pairRow.PairInPlaceWithinCm / 100f, out fitOnlyToShell, out fitSlide)
                 : FitWindowPattern(fitOnlyCenters, fitOnlyOutward, fitShellCenters, fitShellOutward, out fitOnlyToShell, out fitSlide);
             int[] roomToShell = new int[s_WindowPortalOpenings.Count];
-            for (int i = 0; i < roomToShell.Length; i++) roomToShell[i] = -1;
-            if (fitted && fitOnlyToShell != null) for (int k = 0; k < fitRooms.Count && k < fitOnlyToShell.Length; k++) roomToShell[fitRooms[k]] = fitOnlyToShell[k];
+            for (int index = 0; index < roomToShell.Length; index++) roomToShell[index] = -1;
+            if (fitted && fitOnlyToShell != null) for (int deepIndex = 0; deepIndex < fitRooms.Count && deepIndex < fitOnlyToShell.Length; deepIndex++) roomToShell[fitRooms[deepIndex]] = fitOnlyToShell[deepIndex];
 
             // The building's hand pairing, when it has one, so the views out pair as the views in do
             // (BuildingWindowOverride.PairedRoomWindows). Barn A's reached only the views in at first.
             var handShellToRoom = new int[spots.Length];
             for (int s = 0; s < handShellToRoom.Length; s++) handShellToRoom[s] = -1;
-            if (fitted) for (int i = 0; i < roomToShell.Length; i++) if (roomToShell[i] >= 0) handShellToRoom[roomToShell[i]] = i;
+            if (fitted) for (int index = 0; index < roomToShell.Length; index++) if (roomToShell[index] >= 0) handShellToRoom[roomToShell[index]] = index;
             if (ApplyHandPairs(shellName, instance.Config.ResolvedInstanceId, handShellToRoom, s_WindowPortalOpenings.Count))
             {
                 if (roomToShell == null || roomToShell.Length != s_WindowPortalOpenings.Count) roomToShell = new int[s_WindowPortalOpenings.Count];
-                for (int i = 0; i < roomToShell.Length; i++) roomToShell[i] = -1;
+                for (int index = 0; index < roomToShell.Length; index++) roomToShell[index] = -1;
                 for (int s = 0; s < handShellToRoom.Length; s++) if (handShellToRoom[s] >= 0) roomToShell[handShellToRoom[s]] = s;
                 Vector3 handSlide;
                 if (MeanSlideOf(fitRoomCenters, fitShellCenters, roomToShell, out handSlide)) { fitSlide = handSlide; fitted = true; }
             }
 
-            for (int i = 0; i < s_WindowPortalOpenings.Count; i++)
+            for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
             {
-                var opening = s_WindowPortalOpenings[i];
+                var opening = s_WindowPortalOpenings[index];
 
-                int best = fitted ? roomToShell[i] : -1;
+                int best = fitted ? roomToShell[index] : -1;
                 if (best < 0)
                 {
                     // A ROOM WINDOW WITH NO PANE ON THE BUILDING (the gas station's high strip of three).
@@ -1061,7 +1061,7 @@ namespace SeamlessInteriors
                     // we're good." So it takes the slide the paired windows agree on, which is what a
                     // building pane with no room window already does in the view from outside.
                     // fitSlide runs from the building's window to the room's, hence the minus.
-                    if (fitted) s_WindowPortalDelta[i] = buildingDelta - fitSlide + ViewOutOffset(shellName, i, opening.Outward);
+                    if (fitted) s_WindowPortalDelta[index] = buildingDelta - fitSlide + ViewOutOffset(shellName, index, opening.Outward);
                     continue;
                 }
 
@@ -1101,8 +1101,8 @@ namespace SeamlessInteriors
                     }
                 }
                 // A hand move applies to a paired window as well (2026-10-02); no row moved one before.
-                s_WindowPortalDelta[i] = viewWorld - opening.UnpushedPortalCenter + ViewOutOffset(shellName, i, opening.Outward);
-                s_WindowPortalSpot[i] = best;
+                s_WindowPortalDelta[index] = viewWorld - opening.UnpushedPortalCenter + ViewOutOffset(shellName, index, opening.Outward);
+                s_WindowPortalSpot[index] = best;
                 s_WindowPortalPairedCount++;
 
                 if (shellReadable)
@@ -1112,13 +1112,13 @@ namespace SeamlessInteriors
                     float cover = relief > 0f
                                 ? MeasureShellCoverInwardFace(shellWorld, shellTriangles, pairedWorld, pairedOutward, spots[best].Width, spots[best].Height, relief)
                                 : -1f;
-                    if (relief > 0f && cover > 0f) s_WindowPortalViewStart[i] = cover + WINDOW_PORTAL_VIEW_CLEARS_FRAME_BY;
+                    if (relief > 0f && cover > 0f) s_WindowPortalViewStart[index] = cover + WINDOW_PORTAL_VIEW_CLEARS_FRAME_BY;
                     else if (relief > 0f)
                     {
                         float start = relief + WINDOW_PORTAL_VIEW_PAST_FRAME_BY;
                         float next = MeasureShellNextBeyondFrame(shellWorld, shellTriangles, pairedWorld, pairedOutward, spots[best].Width, spots[best].Height, relief);
                         if (next > 0f && next - start < WINDOW_PORTAL_VIEW_PAST_FRAME_BY) start = relief + (next - relief) * 0.5f;
-                        s_WindowPortalViewStart[i] = start;
+                        s_WindowPortalViewStart[index] = start;
                     }
                     viewStartReport.Append(relief > 0f ? (cover > 0f ? $"{relief * 100f:F1}(shutter {cover * 100f:F1}) " : $"{relief * 100f:F1} ") : "? ");
                 }
@@ -1138,20 +1138,20 @@ namespace SeamlessInteriors
             for (int g = 1; ; g++)
             {
                 float outermost = float.MinValue; int members = 0;
-                for (int i = 0; i < s_WindowPortalOpenings.Count; i++)
+                for (int innerIndex = 0; innerIndex < s_WindowPortalOpenings.Count; innerIndex++)
                 {
-                    if (s_WindowPortalOpenings[i].WallGroup != g || s_WindowPortalSpot[i] < 0) continue;
-                    var sp = spots[s_WindowPortalSpot[i]];
-                    float depth = sp.X * sp.NX + sp.Z * sp.NZ;
+                    if (s_WindowPortalOpenings[innerIndex].WallGroup != g || s_WindowPortalSpot[innerIndex] < 0) continue;
+                    var spot = spots[s_WindowPortalSpot[innerIndex]];
+                    float depth = spot.X * spot.NX + spot.Z * spot.NZ;
                     if (depth > outermost) outermost = depth;
                     members++;
                 }
                 if (members == 0) break;
-                for (int i = 0; i < s_WindowPortalOpenings.Count; i++)
+                for (int innerIndex = 0; innerIndex < s_WindowPortalOpenings.Count; innerIndex++)
                 {
-                    if (s_WindowPortalOpenings[i].WallGroup != g || s_WindowPortalSpot[i] < 0) continue;
-                    var sp = spots[s_WindowPortalSpot[i]];
-                    s_WindowPortalViewStart[i] += outermost - (sp.X * sp.NX + sp.Z * sp.NZ);
+                    if (s_WindowPortalOpenings[innerIndex].WallGroup != g || s_WindowPortalSpot[innerIndex] < 0) continue;
+                    var spot = spots[s_WindowPortalSpot[innerIndex]];
+                    s_WindowPortalViewStart[innerIndex] += outermost - (spot.X * spot.NX + spot.Z * spot.NZ);
                 }
             }
 
@@ -1233,9 +1233,9 @@ namespace SeamlessInteriors
         private static void SetGlassShown(List<Renderer> glass, bool shown)
         {
             if (glass == null) return;
-            for (int i = 0; i < glass.Count; i++)
+            for (int index = 0; index < glass.Count; index++)
             {
-                var renderer = glass[i];
+                var renderer = glass[index];
                 if (renderer == null) continue;
                 Material[] current = renderer.sharedMaterials;
                 if (!IsGlassSharingItsObject(current)) { renderer.enabled = shown; continue; }
@@ -1249,7 +1249,7 @@ namespace SeamlessInteriors
                     s_WindowPortalClearGlassMaterial.name = "SeamlessInteriors_ClearGlass";
                     s_WindowPortalClearGlassMaterial.color = new Color(1f, 1f, 1f, 0f);
                 }
-                for (int k = 0; k < current.Length; k++) if (IsGlassSlot(current[k])) current[k] = s_WindowPortalClearGlassMaterial;
+                for (int deepIndex = 0; deepIndex < current.Length; deepIndex++) if (IsGlassSlot(current[deepIndex])) current[deepIndex] = s_WindowPortalClearGlassMaterial;
                 renderer.sharedMaterials = current;
             }
         }
@@ -1263,28 +1263,28 @@ namespace SeamlessInteriors
 
         private static bool HasFrameSlot(Material[] slots)
         {
-            for (int k = 0; k < slots.Length; k++) if (slots[k] != null && !IsGlassSlot(slots[k])) return true;
+            for (int deepIndex = 0; deepIndex < slots.Length; deepIndex++) if (slots[deepIndex] != null && !IsGlassSlot(slots[deepIndex])) return true;
             return false;
         }
 
         private static void SetRenderersEnabled(List<Renderer> renderers, bool enabled)
         {
             if (renderers == null) return;
-            for (int i = 0; i < renderers.Count; i++)
+            for (int index = 0; index < renderers.Count; index++)
             {
                 // Unity's overloaded == is what detects a destroyed native object here, which a
                 // renderer belonging to a clone being torn down may well be.
-                if (renderers[i] == null) continue;
+                if (renderers[index] == null) continue;
                 // Glass that shares its object with something else is never switched off: that would take
                 // the door with it. Such a pane stays as it is when its window is cleaned.
                 if (!enabled)
                 {
-                    Material[] asMade = renderers[i].sharedMaterials;
-                    int frostedAt = s_WindowPortalFrostedGlass.IndexOf(renderers[i]);
+                    Material[] asMade = renderers[index].sharedMaterials;
+                    int frostedAt = s_WindowPortalFrostedGlass.IndexOf(renderers[index]);
                     if (frostedAt >= 0 && frostedAt < s_WindowPortalFrostedGlassSaved.Count) asMade = s_WindowPortalFrostedGlassSaved[frostedAt];
                     if (IsGlassSharingItsObject(asMade)) continue;
                 }
-                renderers[i].enabled = enabled;
+                renderers[index].enabled = enabled;
             }
         }
 
@@ -1298,7 +1298,7 @@ namespace SeamlessInteriors
         public static bool AreAllWindowPanesCleared()
         {
             if (s_WindowPaneCleared.Count == 0) return false;
-            for (int i = 0; i < s_WindowPaneCleared.Count; i++) if (!s_WindowPaneCleared[i]) return false;
+            for (int index = 0; index < s_WindowPaneCleared.Count; index++) if (!s_WindowPaneCleared[index]) return false;
             return true;
         }
 
@@ -1431,7 +1431,7 @@ namespace SeamlessInteriors
         {
             if (materials == null) return false;
             bool glass = false, other = false;
-            for (int k = 0; k < materials.Length; k++) { if (IsGlassSlot(materials[k])) glass = true; else if (materials[k] != null) other = true; }
+            for (int deepIndex = 0; deepIndex < materials.Length; deepIndex++) { if (IsGlassSlot(materials[deepIndex])) glass = true; else if (materials[deepIndex] != null) other = true; }
             return glass && other;
         }
 
@@ -1439,9 +1439,9 @@ namespace SeamlessInteriors
         {
             if (glass == null) return;
 
-            for (int i = 0; i < glass.Count; i++)
+            for (int index = 0; index < glass.Count; index++)
             {
-                var renderer = glass[i];
+                var renderer = glass[index];
                 if (renderer == null) continue;
                 // GLASS THAT SHARES ITS OBJECT WITH SOMETHING ELSE. Only the glass slots are given the frost.
                 // Thompson's Store's door glass is one of three materials on the room's doors, and every slot
@@ -1454,7 +1454,7 @@ namespace SeamlessInteriors
                     // Back from cleared: its glass slots wear the frost again.
                     if (!mixed || s_WindowPortalFrostMaterial == null) continue;
                     Material[] again = renderer.sharedMaterials;
-                    for (int k = 0; k < again.Length; k++) if (IsGlassSlot(again[k])) again[k] = s_WindowPortalFrostMaterial;
+                    for (int deepIndex = 0; deepIndex < again.Length; deepIndex++) if (IsGlassSlot(again[deepIndex])) again[deepIndex] = s_WindowPortalFrostMaterial;
                     renderer.sharedMaterials = again;
                     continue;
                 }
@@ -1462,7 +1462,7 @@ namespace SeamlessInteriors
                 Material[] current = renderer.sharedMaterials;
                 if (current == null || current.Length == 0 || current[0] == null) continue;
                 int source = 0;
-                if (mixed) for (int k = 0; k < current.Length; k++) if (IsGlassSlot(current[k])) { source = k; break; }
+                if (mixed) for (int deepIndex = 0; deepIndex < current.Length; deepIndex++) if (IsGlassSlot(current[deepIndex])) { source = deepIndex; break; }
 
                 if (s_WindowPortalFrostMaterial == null)
                 {
@@ -1480,7 +1480,7 @@ namespace SeamlessInteriors
 
                 // Frame and glass in one renderer: only the glass slots wear the frost.
                 var frosted = new Material[current.Length];
-                for (int k = 0; k < frosted.Length; k++) frosted[k] = !mixed || IsGlassSlot(current[k]) ? s_WindowPortalFrostMaterial : current[k];
+                for (int deepIndex = 0; deepIndex < frosted.Length; deepIndex++) frosted[deepIndex] = !mixed || IsGlassSlot(current[deepIndex]) ? s_WindowPortalFrostMaterial : current[deepIndex];
 
                 s_WindowPortalFrostedGlass.Add(renderer);
                 s_WindowPortalFrostedGlassSaved.Add(current);
@@ -1502,8 +1502,8 @@ namespace SeamlessInteriors
             if (s_WindowPortalSnowSlabApplied == InsideOutShowSnowSlab) return;
             s_WindowPortalSnowSlabApplied = InsideOutShowSnowSlab;
             if (WindowCoverLayers) { MarkWindowCoverDirty(); return; }
-            for (int i = 0; i < s_WindowPaneCleared.Count && i < s_WindowPortalOpenings.Count; i++)
-                if (!s_WindowPaneCleared[i]) SetRenderersEnabled(s_WindowPortalOpenings[i].Frost, InsideOutShowSnowSlab);
+            for (int index = 0; index < s_WindowPaneCleared.Count && index < s_WindowPortalOpenings.Count; index++)
+                if (!s_WindowPaneCleared[index]) SetRenderersEnabled(s_WindowPortalOpenings[index].Frost, InsideOutShowSnowSlab);
         }
 
         // ─── SETUP AND TEARDOWN ───
@@ -1526,11 +1526,11 @@ namespace SeamlessInteriors
             if (s_KeptWindowTargets != null)
             {
                 // Taken back from the last visit; a wrong size is replaced by EnsureWindowPortalSlot.
-                for (int i = 0; i < s_KeptWindowTargets.Length; i++)
+                for (int index = 0; index < s_KeptWindowTargets.Length; index++)
                 {
-                    var kept = s_KeptWindowTargets[i];
+                    var kept = s_KeptWindowTargets[index];
                     if (kept == null) continue;
-                    if (i < s_WindowPortalSlotCount) s_WindowPortalSlotTargets[i] = kept;
+                    if (index < s_WindowPortalSlotCount) s_WindowPortalSlotTargets[index] = kept;
                     else { kept.Release(); Object.Destroy(kept); }
                 }
                 s_KeptWindowTargets = null;
@@ -1546,9 +1546,9 @@ namespace SeamlessInteriors
             // Before anything measures its glass (owner, 2026-10-19).
             SquareHallWindows(openings);
 
-            for (int i = 0; i < openings.Count; i++)
+            for (int index = 0; index < openings.Count; index++)
             {
-                var opening = openings[i];
+                var opening = openings[index];
                 // An opening with no glass of its own gets a pane made for it, so it wears frost like
                 // its neighbors and can be wiped like them. Into the opening's own Glass list, before
                 // anything below reads it. See MakeGlassForAnOpeningWithNone.
@@ -1597,8 +1597,8 @@ namespace SeamlessInteriors
             s_WindowPortalSnowSlabApplied = InsideOutShowSnowSlab;
             BuildingWindowOverride glassRow;
             s_WindowPortalKeepsOwnGlass = TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out glassRow) && glassRow.RoomGlassKeepsOwnMaterial;
-            for (int i = 0; i < s_WindowPortalOpenings.Count; i++)
-                ApplyWindowPane(i, IsRoomPaneCleaned(id, i));
+            for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
+                ApplyWindowPane(index, IsRoomPaneCleaned(id, index));
 
             s_WindowPortalInstanceId = id;
             BeginHidingParkedRoomShadow(instance);
@@ -1648,16 +1648,16 @@ namespace SeamlessInteriors
             {
                 ClipWindowPortalPolygon(s_WindowPortalPoly, s_WindowPortalPolyB, s_WindowPortalPlanes[p]);
                 s_WindowPortalPoly.Clear();
-                for (int i = 0; i < s_WindowPortalPolyB.Count; i++) s_WindowPortalPoly.Add(s_WindowPortalPolyB[i]);
+                for (int innerIndex = 0; innerIndex < s_WindowPortalPolyB.Count; innerIndex++) s_WindowPortalPoly.Add(s_WindowPortalPolyB[innerIndex]);
                 if (s_WindowPortalPoly.Count == 0) return false;
             }
             if (s_WindowPortalPoly.Count < 3) return false;
 
             float minU = float.MaxValue, maxU = float.MinValue;
             float minV = float.MaxValue, maxV = float.MinValue;
-            for (int i = 0; i < s_WindowPortalPoly.Count; i++)
+            for (int index = 0; index < s_WindowPortalPoly.Count; index++)
             {
-                Vector3 d = s_WindowPortalPoly[i] - corner;
+                Vector3 d = s_WindowPortalPoly[index] - corner;
                 float u = Vector3.Dot(d, opening.Right);
                 float v = Vector3.Dot(d, opening.Up);
                 if (u < minU) minU = u;
@@ -1690,16 +1690,16 @@ namespace SeamlessInteriors
             return (u1 - u0) > 0.005f && (v1 - v0) > 0.005f;
         }
 
-        private static void ComputeWindowPortalPixelSize(Vector3 qa, Vector3 qb, Vector3 qc, Camera main,
+        private static void ComputeWindowPortalPixelSize(Vector3 firstPoint, Vector3 secondPoint, Vector3 thirdPoint, Camera main,
                                                          out int width, out int height)
         {
             float minX = float.MaxValue, maxX = float.MinValue;
             float minY = float.MaxValue, maxY = float.MinValue;
 
-            Vector3 qd = qb + (qc - qa);
-            for (int i = 0; i < 4; i++)
+            Vector3 fourthPoint = secondPoint + (thirdPoint - firstPoint);
+            for (int index = 0; index < 4; index++)
             {
-                Vector3 point = (i == 0) ? qa : (i == 1) ? qb : (i == 2) ? qc : qd;
+                Vector3 point = (index == 0) ? firstPoint : (index == 1) ? secondPoint : (index == 2) ? thirdPoint : fourthPoint;
                 Vector3 viewport = LateViewportPoint(main, point);
 
                 // A corner behind the eye projects to a mirrored, meaningless point. The opening is
@@ -1788,11 +1788,11 @@ namespace SeamlessInteriors
             var shownTexture = s_WindowPortalSlotMaterials[slot].mainTexture;
             if ((object)shownTexture == null || shownTexture.Pointer != target.Pointer) s_WindowPortalSlotMaterials[slot].mainTexture = target;
 
-            var cam = s_WindowPortalCams[slot];
-            if (!IsAliveDirect(cam))
+            var camera = s_WindowPortalCams[slot];
+            if (!IsAliveDirect(camera))
             {
                 var camObject = new GameObject("SI_WindowPortalCamera" + slot);
-                cam = camObject.AddComponent<Camera>();
+                camera = camObject.AddComponent<Camera>();
 
                 // A COPY OF THE PLAYER'S CAMERA, then only what the view needs to differ. The owner's
                 // rule (2026-09-28): "as close to the same as a player camera as possible." Built
@@ -1802,30 +1802,30 @@ namespace SeamlessInteriors
                 // Rendering path, fog and the player's world-drawing buffers: WindowViewFog.cs.
                 if (main != null)
                 {
-                    cam.CopyFrom(main);
-                    cam.targetTexture = null;
-                    cam.ResetWorldToCameraMatrix();
-                    cam.ResetProjectionMatrix();
-                    cam.ResetCullingMatrix();
-                    cam.cullingMask = main.cullingMask & ~(1 << WINDOW_PORTAL_QUAD_LAYER);   // not the window sheets themselves
+                    camera.CopyFrom(main);
+                    camera.targetTexture = null;
+                    camera.ResetWorldToCameraMatrix();
+                    camera.ResetProjectionMatrix();
+                    camera.ResetCullingMatrix();
+                    camera.cullingMask = main.cullingMask & ~(1 << WINDOW_PORTAL_QUAD_LAYER);   // not the window sheets themselves
                 }
                 else
                 {
-                    cam.clearFlags = CameraClearFlags.Skybox;
-                    cam.allowHDR = true;              // LDR here double-tonemaps and blows out
+                    camera.clearFlags = CameraClearFlags.Skybox;
+                    camera.allowHDR = true;              // LDR here double-tonemaps and blows out
                 }
 
                 // ENABLED, and rendered by Unity rather than by us. A negative depth puts it
                 // before the player's view. Each slot gets its own depth so the order is defined.
-                cam.enabled = false;
-                cam.depth = -50f - slot;
-                cam.useOcclusionCulling = false;  // baked for the player's viewpoint, wrong from here
+                camera.enabled = false;
+                camera.depth = -50f - slot;
+                camera.useOcclusionCulling = false;  // baked for the player's viewpoint, wrong from here
 
-                s_WindowPortalCams[slot] = cam;
+                s_WindowPortalCams[slot] = camera;
             }
 
-            var camTarget = cam.targetTexture;
-            if ((object)camTarget == null || camTarget.Pointer != target.Pointer) cam.targetTexture = target;
+            var camTarget = camera.targetTexture;
+            if ((object)camTarget == null || camTarget.Pointer != target.Pointer) camera.targetTexture = target;
             return true;
         }
 
@@ -1840,10 +1840,10 @@ namespace SeamlessInteriors
 
         internal static void KeepRowHiddenRoomObjectsOff()
         {
-            for (int i = s_RowHiddenRoomObjects.Count - 1; i >= 0; i--)
+            for (int index = s_RowHiddenRoomObjects.Count - 1; index >= 0; index--)
             {
-                var renderer = s_RowHiddenRoomObjects[i];
-                if (!IsAliveDirect(renderer)) { s_RowHiddenRoomObjects.RemoveAt(i); continue; }
+                var renderer = s_RowHiddenRoomObjects[index];
+                if (!IsAliveDirect(renderer)) { s_RowHiddenRoomObjects.RemoveAt(index); continue; }
                 renderer.enabled = false;   // the setter leaves no garbage; reading "enabled" first did
             }
         }
@@ -1894,26 +1894,26 @@ namespace SeamlessInteriors
             HashSet<string> disableSet = instance.Config.DisableSet;
             var seen = new HashSet<int>();
             int shown = 0, left = 0;
-            for (int i = 0; i < openings.Count; i++)
+            for (int index = 0; index < openings.Count; index++)
             {
-                var backdrop = openings[i].Backdrop;
+                var backdrop = openings[index].Backdrop;
                 if (backdrop == null || !seen.Add(backdrop.GetInstanceID())) continue;
 
                 var toActivate = new List<GameObject>();
                 bool blocked = false;
-                for (Transform t = backdrop.transform; t != null; t = t.parent)
+                for (Transform transform = backdrop.transform; transform != null; transform = transform.parent)
                 {
-                    if (t.gameObject.activeSelf) continue;
-                    if (t != backdrop.transform && !disableSet.Contains(t.name)) { blocked = true; break; }
-                    toActivate.Add(t.gameObject);
+                    if (transform.gameObject.activeSelf) continue;
+                    if (transform != backdrop.transform && !disableSet.Contains(transform.name)) { blocked = true; break; }
+                    toActivate.Add(transform.gameObject);
                 }
                 if (blocked) { left++; continue; }
 
                 // Outermost first, so each object comes on under a parent that is already on.
-                for (int k = toActivate.Count - 1; k >= 0; k--)
+                for (int deepIndex = toActivate.Count - 1; deepIndex >= 0; deepIndex--)
                 {
-                    toActivate[k].SetActive(true);
-                    s_WindowPortalActivatedBackdrops.Add(toActivate[k]);
+                    toActivate[deepIndex].SetActive(true);
+                    s_WindowPortalActivatedBackdrops.Add(toActivate[deepIndex]);
                 }
                 if (!backdrop.enabled)
                 {
@@ -1952,12 +1952,12 @@ namespace SeamlessInteriors
         // Puts back what ShowPaintedPanesInParkedRoom switched on.
         private static void RestoreShownBackdrops()
         {
-            for (int i = 0; i < s_WindowPortalShownBackdrops.Count; i++)
-                if (s_WindowPortalShownBackdrops[i] != null) s_WindowPortalShownBackdrops[i].enabled = false;
+            for (int index = 0; index < s_WindowPortalShownBackdrops.Count; index++)
+                if (s_WindowPortalShownBackdrops[index] != null) s_WindowPortalShownBackdrops[index].enabled = false;
             s_WindowPortalShownBackdrops.Clear();
             // Innermost first, the reverse of the order they were switched on in.
-            for (int i = s_WindowPortalActivatedBackdrops.Count - 1; i >= 0; i--)
-                if (s_WindowPortalActivatedBackdrops[i] != null) s_WindowPortalActivatedBackdrops[i].SetActive(false);
+            for (int index = s_WindowPortalActivatedBackdrops.Count - 1; index >= 0; index--)
+                if (s_WindowPortalActivatedBackdrops[index] != null) s_WindowPortalActivatedBackdrops[index].SetActive(false);
             s_WindowPortalActivatedBackdrops.Clear();
         }
 
@@ -1968,15 +1968,15 @@ namespace SeamlessInteriors
 
             // Vertices are world space with the object left at the origin, so the quad needs no
             // transform maintenance and cannot drift from the opening it belongs to.
-            Vector3 pa = opening.PortalCenter
+            Vector3 firstPoint = opening.PortalCenter
                        - opening.Right * (opening.Width * 0.5f)
                        - opening.Up * (opening.Height * 0.5f);
-            Vector3 pb = pa + opening.Right * opening.Width;
-            Vector3 pc = pa + opening.Up * opening.Height;
-            Vector3 pd = pb + (pc - pa);
+            Vector3 secondPoint = firstPoint + opening.Right * opening.Width;
+            Vector3 thirdPoint = firstPoint + opening.Up * opening.Height;
+            Vector3 fourthPoint = secondPoint + (thirdPoint - firstPoint);
 
             var mesh = new Mesh();
-            mesh.vertices = new Vector3[] { pa, pc, pd, pb };
+            mesh.vertices = new Vector3[] { firstPoint, thirdPoint, fourthPoint, secondPoint };
             // The whole target belongs to this quad while it holds a slot, so the UVs are the full
             // range and never change. They were per-tile while the targets were shared.
             mesh.uv = new Vector2[]
@@ -1991,23 +1991,23 @@ namespace SeamlessInteriors
             var outline = ShapedGlassOutline(opening);
             if (outline != null)
             {
-                var verts = new Vector3[outline.Count];
+                var vertices = new Vector3[outline.Count];
                 var uvs = new Vector2[outline.Count];
                 var order = new int[outline.Count];
                 // The outline is about the glass's centre; the quad's about its own, out on the view's plane.
                 Vector3 shift = opening.PortalCenter - opening.GlassCenter;
                 float shiftR = Vector3.Dot(shift, opening.Right), shiftU = Vector3.Dot(shift, opening.Up);
-                for (int i = 0; i < outline.Count; i++)
+                for (int index = 0; index < outline.Count; index++)
                 {
-                    float r = outline[i].x - shiftR, u = outline[i].y - shiftU;
-                    verts[i] = opening.PortalCenter + opening.Right * r + opening.Up * u;
-                    uvs[i] = new Vector2(Mathf.Clamp01(r / opening.Width + 0.5f), Mathf.Clamp01(u / opening.Height + 0.5f));
-                    order[i] = i;
+                    float r = outline[index].x - shiftR, u = outline[index].y - shiftU;
+                    vertices[index] = opening.PortalCenter + opening.Right * r + opening.Up * u;
+                    uvs[index] = new Vector2(Mathf.Clamp01(r / opening.Width + 0.5f), Mathf.Clamp01(u / opening.Height + 0.5f));
+                    order[index] = index;
                 }
                 // Facing the room, as the quad's own winding does.
-                for (int i = 0; i + 2 < order.Length; i += 3)
-                    if (Vector3.Dot(Vector3.Cross(verts[i + 1] - verts[i], verts[i + 2] - verts[i]), Vector3.Cross(pc - pa, pd - pa)) < 0f) { order[i + 1] = i + 2; order[i + 2] = i + 1; }
-                mesh.vertices = verts;
+                for (int index = 0; index + 2 < order.Length; index += 3)
+                    if (Vector3.Dot(Vector3.Cross(vertices[index + 1] - vertices[index], vertices[index + 2] - vertices[index]), Vector3.Cross(thirdPoint - firstPoint, fourthPoint - firstPoint)) < 0f) { order[index + 1] = index + 2; order[index + 2] = index + 1; }
+                mesh.vertices = vertices;
                 mesh.uv = uvs;
                 mesh.triangles = order;
             }
@@ -2032,22 +2032,22 @@ namespace SeamlessInteriors
 
         private static List<Vector2> ShapedGlassOutline(InteriorWindowOpening opening)
         {
-            var mf = opening.PaneRoot != null ? opening.PaneRoot.GetComponent<MeshFilter>() : null;
-            if (mf == null || mf.sharedMesh == null || !mf.sharedMesh.isReadable || opening.GlassWidth < 0.05f || opening.GlassHeight < 0.05f) return null;
-            var world = WorldVerts(mf);
-            int[] tris = mf.sharedMesh.triangles;
+            var meshFilter = opening.PaneRoot != null ? opening.PaneRoot.GetComponent<MeshFilter>() : null;
+            if (meshFilter == null || meshFilter.sharedMesh == null || !meshFilter.sharedMesh.isReadable || opening.GlassWidth < 0.05f || opening.GlassHeight < 0.05f) return null;
+            var world = WorldVerts(meshFilter);
+            int[] triangles = meshFilter.sharedMesh.triangles;
             Vector3 c = opening.GlassCenter, R = opening.Right, U = opening.Up, O = opening.Outward;
             float halfW = opening.GlassWidth * 0.5f + 0.02f, halfH = opening.GlassHeight * 0.5f + 0.02f;
             var points = new List<Vector2>();
-            for (int t = 0; t + 2 < tris.Length; t += 3)
+            for (int t = 0; t + 2 < triangles.Length; t += 3)
             {
                 var p = new Vector2[3];
                 bool own = true;
-                for (int k = 0; k < 3 && own; k++)
+                for (int deepIndex = 0; deepIndex < 3 && own; deepIndex++)
                 {
-                    Vector3 d = world[tris[t + k]] - c;
-                    p[k] = new Vector2(Vector3.Dot(d, R), Vector3.Dot(d, U));
-                    own = Mathf.Abs(Vector3.Dot(d, O)) < 0.03f && Mathf.Abs(p[k].x) < halfW && Mathf.Abs(p[k].y) < halfH;
+                    Vector3 d = world[triangles[t + deepIndex]] - c;
+                    p[deepIndex] = new Vector2(Vector3.Dot(d, R), Vector3.Dot(d, U));
+                    own = Mathf.Abs(Vector3.Dot(d, O)) < 0.03f && Mathf.Abs(p[deepIndex].x) < halfW && Mathf.Abs(p[deepIndex].y) < halfH;
                 }
                 if (own) points.AddRange(p);
             }
@@ -2069,9 +2069,9 @@ namespace SeamlessInteriors
             for (int pass = 0; pass < 2; pass++)
             {
                 int start = hull.Count;
-                for (int i = 0; i < sorted.Count; i++)
+                for (int innerIndex = 0; innerIndex < sorted.Count; innerIndex++)
                 {
-                    var p = sorted[pass == 0 ? i : sorted.Count - 1 - i];
+                    var p = sorted[pass == 0 ? innerIndex : sorted.Count - 1 - innerIndex];
                     while (hull.Count >= start + 2)
                     {
                         Vector2 a = hull[hull.Count - 2], b = hull[hull.Count - 1];
@@ -2083,9 +2083,9 @@ namespace SeamlessInteriors
                 hull.RemoveAt(hull.Count - 1);
             }
             float area = 0f;
-            for (int i = 0; i < hull.Count; i++)
+            for (int index = 0; index < hull.Count; index++)
             {
-                Vector2 a = hull[i], b = hull[(i + 1) % hull.Count];
+                Vector2 a = hull[index], b = hull[(index + 1) % hull.Count];
                 area += a.x * b.y - b.x * a.y;
             }
             return Mathf.Abs(area) * 0.5f;
@@ -2105,9 +2105,9 @@ namespace SeamlessInteriors
                 {
                     float r = centreAcross + ((x + 0.5f) / size - 0.5f) * width;
                     if (mirrored) r = 2f * centreAcross - r;
-                    var pt = new Vector2(r, u);
-                    for (int k = 0; k + 2 < outline.Count; k += 3)
-                        if (InTriangle(pt, outline[k], outline[k + 1], outline[k + 2])) { mask[y * size + x] = 1f; break; }
+                    var point = new Vector2(r, u);
+                    for (int deepIndex = 0; deepIndex + 2 < outline.Count; deepIndex += 3)
+                        if (InTriangle(point, outline[deepIndex], outline[deepIndex + 1], outline[deepIndex + 2])) { mask[y * size + x] = 1f; break; }
                 }
             }
             return mask;
@@ -2117,10 +2117,10 @@ namespace SeamlessInteriors
         private static float OutlineTop(List<Vector2> outline, float x, float none)
         {
             float top = float.MinValue;
-            for (int k = 0; k + 2 < outline.Count; k += 3)
+            for (int deepIndex = 0; deepIndex + 2 < outline.Count; deepIndex += 3)
                 for (int e = 0; e < 3; e++)
                 {
-                    Vector2 a = outline[k + e], b = outline[k + (e + 1) % 3];
+                    Vector2 a = outline[deepIndex + e], b = outline[deepIndex + (e + 1) % 3];
                     if ((x < a.x && x < b.x) || (x > a.x && x > b.x)) continue;
                     float y = Mathf.Abs(b.x - a.x) < 1e-5f ? Mathf.Max(a.y, b.y) : Mathf.Lerp(a.y, b.y, (x - a.x) / (b.x - a.x));
                     top = Mathf.Max(top, y);
@@ -2174,9 +2174,9 @@ namespace SeamlessInteriors
             try { TeardownWindowCoverLayers(); } catch { }
 
             s_RowHiddenRoomObjects.Clear();   // before the list below switches them back on
-            for (int i = 0; i < s_WindowPortalHiddenBackdrops.Count; i++)
+            for (int index = 0; index < s_WindowPortalHiddenBackdrops.Count; index++)
             {
-                var backdrop = s_WindowPortalHiddenBackdrops[i];
+                var backdrop = s_WindowPortalHiddenBackdrops[index];
                 // Unity's overloaded == is what detects a destroyed native object, so this is
                 // deliberately not a null-reference check: the clone may have been torn down with
                 // its backdrops still on our list.
@@ -2190,10 +2190,10 @@ namespace SeamlessInteriors
 
             // The glass gets its own material back first. The clone outlives the portal system, so a
             // pane left wearing ours would keep a destroyed material for the rest of the save.
-            for (int i = 0; i < s_WindowPortalFrostedGlass.Count && i < s_WindowPortalFrostedGlassSaved.Count; i++)
+            for (int index = 0; index < s_WindowPortalFrostedGlass.Count && index < s_WindowPortalFrostedGlassSaved.Count; index++)
             {
-                var glassRenderer = s_WindowPortalFrostedGlass[i];
-                if (glassRenderer != null) glassRenderer.sharedMaterials = s_WindowPortalFrostedGlassSaved[i];
+                var glassRenderer = s_WindowPortalFrostedGlass[index];
+                if (glassRenderer != null) glassRenderer.sharedMaterials = s_WindowPortalFrostedGlassSaved[index];
             }
             s_WindowPortalFrostedGlass.Clear();
             s_WindowPortalFrostedGlassSaved.Clear();
@@ -2201,9 +2201,9 @@ namespace SeamlessInteriors
             s_WindowPortalFrostMaterial = null;
 
             // The panes made for openings with no glass are ours, and go with the views.
-            for (int i = 0; i < s_WindowPortalMadeGlass.Count; i++)
+            for (int index = 0; index < s_WindowPortalMadeGlass.Count; index++)
             {
-                var made = s_WindowPortalMadeGlass[i];
+                var made = s_WindowPortalMadeGlass[index];
                 if (made == null) continue;
                 var madeFilter = made.GetComponent<MeshFilter>();
                 if (madeFilter != null && madeFilter.sharedMesh != null) Object.Destroy(madeFilter.sharedMesh);
@@ -2217,10 +2217,10 @@ namespace SeamlessInteriors
             //
             // EVERY pane, not only the cleared ones: the snow slab lever can hide the slab on a pane
             // that was never cleared, and that pane has to get it back too.
-            for (int i = 0; i < s_WindowPortalOpenings.Count; i++)
+            for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
             {
-                SetRenderersEnabled(s_WindowPortalOpenings[i].Glass, true);
-                SetRenderersEnabled(s_WindowPortalOpenings[i].Frost, true);
+                SetRenderersEnabled(s_WindowPortalOpenings[index].Glass, true);
+                SetRenderersEnabled(s_WindowPortalOpenings[index].Frost, true);
             }
             s_WindowPortalSnowSlabApplied = true;
             s_WindowPaneCleared.Clear();
@@ -2229,9 +2229,9 @@ namespace SeamlessInteriors
             s_WindowPortalDelta.Clear();
             s_WindowPortalPairedCount = 0;
 
-            for (int i = 0; i < s_WindowPortalQuads.Count; i++)
+            for (int index = 0; index < s_WindowPortalQuads.Count; index++)
             {
-                var quad = s_WindowPortalQuads[i];
+                var quad = s_WindowPortalQuads[index];
                 if (quad == null) continue;
 
                 var filter = quad.GetComponent<MeshFilter>();
@@ -2244,15 +2244,15 @@ namespace SeamlessInteriors
 
             if (s_WindowPortalCams != null)
             {
-                for (int i = 0; i < s_WindowPortalCams.Length; i++)
+                for (int index = 0; index < s_WindowPortalCams.Length; index++)
                 {
-                    var cam = s_WindowPortalCams[i];
-                    if (cam == null) continue;
+                    var camera = s_WindowPortalCams[index];
+                    if (camera == null) continue;
                     // Cleared before destroying the camera: a camera still pointing at a render
                     // texture that is about to be released is the ordering that produces a
                     // "RenderTexture in use" warning and, on some drivers, a frame of garbage.
-                    cam.targetTexture = null;
-                    Object.Destroy(cam.gameObject);
+                    camera.targetTexture = null;
+                    Object.Destroy(camera.gameObject);
                 }
                 s_WindowPortalCams = null;
             }
@@ -2269,8 +2269,8 @@ namespace SeamlessInteriors
 
             if (s_WindowPortalSlotMaterials != null)
             {
-                for (int i = 0; i < s_WindowPortalSlotMaterials.Length; i++)
-                    if (s_WindowPortalSlotMaterials[i] != null) Object.Destroy(s_WindowPortalSlotMaterials[i]);
+                for (int index = 0; index < s_WindowPortalSlotMaterials.Length; index++)
+                    if (s_WindowPortalSlotMaterials[index] != null) Object.Destroy(s_WindowPortalSlotMaterials[index]);
                 s_WindowPortalSlotMaterials = null;
             }
 

@@ -56,9 +56,9 @@ namespace SeamlessInteriors
                 *(IntPtr*)slot = Marshal.GetFunctionPointerForDelegate(s_FindView);
                 ModLogger.Info("[OBJECT-VIEW] Installed: mods searching with FindObjectsOfType find only the objects of the place the player is in, as in the vanilla game.");
             }
-            catch (Exception ex)
+            catch (Exception exception)
             {
-                ModLogger.Warning($"[OBJECT-VIEW] Could not be installed: {((ex.InnerException ?? ex).Message)}");
+                ModLogger.Warning($"[OBJECT-VIEW] Could not be installed: {((exception.InnerException ?? exception).Message)}");
             }
         }
 
@@ -66,9 +66,9 @@ namespace SeamlessInteriors
         private static unsafe IntPtr FindIcallSlot()
         {
             FieldInfo field = null;
-            foreach (FieldInfo f in typeof(UnityEngine.Object).GetFields(BindingFlags.NonPublic | BindingFlags.Static))
+            foreach (FieldInfo fieldInfo in typeof(UnityEngine.Object).GetFields(BindingFlags.NonPublic | BindingFlags.Static))
             {
-                if (f.Name.StartsWith("NativeMethodInfoPtr_FindObjectsOfType_") && f.Name.EndsWith("_Type_Boolean_0")) { field = f; break; }
+                if (fieldInfo.Name.StartsWith("NativeMethodInfoPtr_FindObjectsOfType_") && fieldInfo.Name.EndsWith("_Type_Boolean_0")) { field = fieldInfo; break; }
             }
             if (field == null) return IntPtr.Zero;
 
@@ -78,12 +78,12 @@ namespace SeamlessInteriors
 
             IntPtr slot = IntPtr.Zero;
             bool named = false;
-            for (int i = 0; i < 0x60; i++)
+            for (int index = 0; index < 0x60; index++)
             {
-                if (code[i] != 0x48) continue;
-                IntPtr target = (IntPtr)(code + i + 7 + *(int*)(code + i + 3));
-                if (code[i + 1] == 0x8B && code[i + 2] == 0x05 && slot == IntPtr.Zero) slot = target;
-                else if (code[i + 1] == 0x8D && code[i + 2] == 0x0D && !named) named = Marshal.PtrToStringAnsi(target) == FIND_ICALL;
+                if (code[index] != 0x48) continue;
+                IntPtr target = (IntPtr)(code + index + 7 + *(int*)(code + index + 3));
+                if (code[index + 1] == 0x8B && code[index + 2] == 0x05 && slot == IntPtr.Zero) slot = target;
+                else if (code[index + 1] == 0x8D && code[index + 2] == 0x0D && !named) named = Marshal.PtrToStringAnsi(target) == FIND_ICALL;
             }
             return named ? slot : IntPtr.Zero;
         }
@@ -100,10 +100,10 @@ namespace SeamlessInteriors
             {
                 return ObjectViewOf(type, found);
             }
-            catch (Exception ex)
+            catch (Exception exception)
             {
                 s_ObjectViewFailed = true;
-                ModLogger.Warning($"[OBJECT-VIEW] Switched off, mods now find every object: {ex.Message}");
+                ModLogger.Warning($"[OBJECT-VIEW] Switched off, mods now find every object: {exception.Message}");
                 return found;
             }
             finally
@@ -139,12 +139,12 @@ namespace SeamlessInteriors
 
             IntPtr* items = (IntPtr*)((byte*)found + ARRAY_DATA_OFFSET);
             var kept = new List<IntPtr>(count);
-            for (int i = 0; i < count; i++)
+            for (int index = 0; index < count; index++)
             {
-                IntPtr item = items[i];
+                IntPtr item = items[index];
                 if (item == IntPtr.Zero) { kept.Add(item); continue; }
-                Transform t = components ? new Component(item).transform : new GameObject(item).transform;
-                if (t == null || IsVisibleToMods(t, building, inside)) kept.Add(item);
+                Transform transform = components ? new Component(item).transform : new GameObject(item).transform;
+                if (transform == null || IsVisibleToMods(transform, building, inside)) kept.Add(item);
             }
             PerfProbe.Scanned(PerfProbe.Scan.ViewFilter, count, perf);
             if (kept.Count == count) return found;
@@ -160,7 +160,7 @@ namespace SeamlessInteriors
 
             var view = new Il2CppReferenceArray<UnityEngine.Object>(kept.Count);
             IntPtr* viewItems = (IntPtr*)((byte*)view.Pointer + ARRAY_DATA_OFFSET);
-            for (int i = 0; i < kept.Count; i++) viewItems[i] = kept[i];
+            for (int index = 0; index < kept.Count; index++) viewItems[index] = kept[index];
 
             // Held until the next search so the array outlives the caller's copy.
             s_LastObjectView = view;
@@ -169,16 +169,16 @@ namespace SeamlessInteriors
 
         // Inside: the clone, the game's systems, anything outside the region's scenes, and items dropped in
         // the building but not yet moved under its clone. Outdoors: everything but the clones.
-        private static bool IsVisibleToMods(Transform t, string building, SeamlessInteriorInstance inside)
+        private static bool IsVisibleToMods(Transform transform, string building, SeamlessInteriorInstance inside)
         {
-            Transform root = t.root;
+            Transform root = transform.root;
             int rootId = root.GetInstanceID();
 
             string owner;
             if (s_ViewCloneRoots.TryGetValue(rootId, out owner)) return owner == building;
             if (inside == null) return true;
             if (s_ViewSystemRoots.Contains(rootId)) return true;
-            if (!s_ViewRegionScenes.Contains(t.gameObject.scene.handle)) return true;
+            if (!s_ViewRegionScenes.Contains(transform.gameObject.scene.handle)) return true;
             return inside.IsPositionInVolume(root.position);
         }
 
@@ -201,9 +201,9 @@ namespace SeamlessInteriors
             s_ViewRegionScenes.Clear();
             UnityEngine.SceneManagement.Scene regionScene = default(UnityEngine.SceneManagement.Scene);
             int sceneCount = RealSceneCount();
-            for (int i = 0; i < sceneCount; i++)
+            for (int index = 0; index < sceneCount; index++)
             {
-                var scene = RealSceneAt(i);
+                var scene = RealSceneAt(index);
                 string name = RealSceneName(scene);
                 if (name != region && (name == null || !name.StartsWith(region + "_"))) continue;
                 s_ViewRegionScenes.Add(scene.handle);
@@ -234,9 +234,9 @@ namespace SeamlessInteriors
         {
             var trace = new StackTrace(false);
             bool pastHook = false;
-            for (int i = 0; i < trace.FrameCount; i++)
+            for (int index = 0; index < trace.FrameCount; index++)
             {
-                MethodBase method = trace.GetFrame(i).GetMethod();
+                MethodBase method = trace.GetFrame(index).GetMethod();
                 Type declaring = method != null ? method.DeclaringType : null;
                 if (!pastHook)
                 {

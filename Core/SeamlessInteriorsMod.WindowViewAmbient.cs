@@ -58,7 +58,7 @@ namespace SeamlessInteriors
                 if (!IsWindowPortalCamera(camera)) return;
                 ClonedInteriorLightingGuard.BeginExteriorAmbientForViewOut();
             }
-            catch (System.Exception e) { FaultWindowViewAmbient(e); }
+            catch (System.Exception exception) { FaultWindowViewAmbient(exception); }
         }
 
         private static void OnViewAmbientPostRender(Camera camera)
@@ -68,7 +68,7 @@ namespace SeamlessInteriors
                 if (!IsWindowPortalCamera(camera)) return;
                 ClonedInteriorLightingGuard.EndExteriorAmbientForViewOut();
             }
-            catch (System.Exception e) { FaultWindowViewAmbient(e); }
+            catch (System.Exception exception) { FaultWindowViewAmbient(exception); }
         }
 
         // Also called at the top of every portal tick: a camera switched off between its two
@@ -80,12 +80,12 @@ namespace SeamlessInteriors
 
         // Off first, said once, and never tried again this session: a callback that throws does
         // so for every camera of every frame.
-        private static void FaultWindowViewAmbient(System.Exception e)
+        private static void FaultWindowViewAmbient(System.Exception exception)
         {
             if (s_ViewAmbientFaulted) return;
             s_ViewAmbientFaulted = true;
             try { EndWindowViewAmbient(); } catch { }
-            ModLogger.Warning($"[WINDOW-AMBIENT] Giving the window views the outdoor ambient light failed and is switched off until the game is restarted: {e.Message}");
+            ModLogger.Warning($"[WINDOW-AMBIENT] Giving the window views the outdoor ambient light failed and is switched off until the game is restarted: {exception.Message}");
         }
     }
 }

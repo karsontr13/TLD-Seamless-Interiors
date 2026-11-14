@@ -39,8 +39,8 @@ namespace SeamlessInteriors
         }
 
         internal static float Clamp01(float v) { return v < 0f ? 0f : (v > 1f ? 1f : v); }
-        internal static float Clamp(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
-        internal static int Clamp(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
+        internal static float Clamp(float v, float lowerBound, float upperBound) { return v < lowerBound ? lowerBound : (v > upperBound ? upperBound : v); }
+        internal static int Clamp(int v, int lowerBound, int upperBound) { return v < lowerBound ? lowerBound : (v > upperBound ? upperBound : v); }
 
         internal static Vector4 Mul(Matrix4x4 m, Vector4 v)
         {
@@ -104,9 +104,9 @@ namespace SeamlessInteriors
         }
 
         // Matrix4x4.GetRow
-        internal static Vector4 Row(Matrix4x4 m, int i)
+        internal static Vector4 Row(Matrix4x4 m, int index)
         {
-            switch (i)
+            switch (index)
             {
                 case 0: return new Vector4(m.m00, m.m01, m.m02, m.m03);
                 case 1: return new Vector4(m.m10, m.m11, m.m12, m.m13);
@@ -131,9 +131,9 @@ namespace SeamlessInteriors
         // for classes outside SeamlessInteriorsMod; the same reading of m_CachedPtr as its IsAliveDirect.
         private static int s_CachedPtrOffset = -2;
 
-        internal static bool IsAlive(Object obj)
+        internal static bool IsAlive(Object targetObject)
         {
-            if ((object)obj == null) return false;
+            if ((object)targetObject == null) return false;
             if (s_CachedPtrOffset == -2)
             {
                 s_CachedPtrOffset = -1;
@@ -144,16 +144,16 @@ namespace SeamlessInteriors
                 }
                 catch { s_CachedPtrOffset = -1; }
             }
-            if (s_CachedPtrOffset <= 0) return obj != null;
-            return System.Runtime.InteropServices.Marshal.ReadIntPtr(obj.Pointer, s_CachedPtrOffset) != System.IntPtr.Zero;
+            if (s_CachedPtrOffset <= 0) return targetObject != null;
+            return System.Runtime.InteropServices.Marshal.ReadIntPtr(targetObject.Pointer, s_CachedPtrOffset) != System.IntPtr.Zero;
         }
 
         // Unity's `a == b` on two objects: both gone (C# null or destroyed) counts as equal, as there.
-        internal static bool SameObject(Object a, Object b)
+        internal static bool SameObject(Object otherObject, Object targetObject)
         {
-            bool aAlive = IsAlive(a), bAlive = IsAlive(b);
+            bool aAlive = IsAlive(otherObject), bAlive = IsAlive(targetObject);
             if (!aAlive || !bAlive) return aAlive == bAlive;
-            return a.Pointer == b.Pointer;
+            return otherObject.Pointer == targetObject.Pointer;
         }
     }
 }
