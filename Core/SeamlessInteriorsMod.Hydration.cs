@@ -127,7 +127,7 @@ namespace SeamlessInteriors
                     if (!more) break;
                     yield return routine.Current;
                 }
-                trace?.Log("PERF-DOLUM", next.Config.ResolvedInstanceId, $"arka plan, {frames} kare, en uzun blok adimi: {worstStep}");
+                trace?.Log("PERF-HYDRATE", next.Config.ResolvedInstanceId, $"arka plan, {frames} kare, en uzun blok adimi: {worstStep}");
             }
 
             s_HydrationPumpRunning = false;
@@ -166,7 +166,7 @@ namespace SeamlessInteriors
                 takeover?.Begin();
                 while (running.MoveNext()) { }
                 takeover?.End("devralma");
-                takeover?.Log("PERF-DOLUM", instance.Config.ResolvedInstanceId, reason);
+                takeover?.Log("PERF-HYDRATE", instance.Config.ResolvedInstanceId, reason);
                 return;
             }
 
@@ -183,7 +183,7 @@ namespace SeamlessInteriors
             trace?.Begin();
             while (routine.MoveNext()) { }
             trace?.End("immediate");
-            trace?.Log("PERF-DOLUM", instance.Config.ResolvedInstanceId, reason);
+            trace?.Log("PERF-HYDRATE", instance.Config.ResolvedInstanceId, reason);
         }
 
         // ─── The actual work ───

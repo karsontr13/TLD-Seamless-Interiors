@@ -16,15 +16,13 @@ namespace SeamlessInteriors
             var instance = SeamlessInteriorsMod.FindInstanceOwning(__instance.transform);
             if (instance == null) return true;
 
-            string saveKey = instance.Config.SaveKeyPrefix + Il2Cpp.SaveGameSystem.m_CurrentSaveName;
-
-            // Loot was already generated for this save (key == 1): drop the spawner.
+            // Loot was already generated for this save: drop the spawner.
             //
             // NOTE: clone loot filtering no longer depends on this patch.
             // PerformInitialLootRoll does it before the scene is activated and then
             // destroys every RandomSpawnObject component. This patch is only a safety
             // net, kept as-is because it has worked without trouble for a long time.
-            if (UnityEngine.PlayerPrefs.GetInt(saveKey, 0) == 1)
+            if (SeamlessInteriorsMod.IsLootGenerated(instance.Config))
             {
                 UnityEngine.Object.Destroy(__instance.gameObject);
                 return false;

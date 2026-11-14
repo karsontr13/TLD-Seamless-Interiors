@@ -723,7 +723,7 @@ namespace SeamlessInteriors
 
             if (s_DebugBounds)
             {
-                ModLogger.Info($"[LIGHT-BIND] {instance.Config.ResolvedInstanceId}: managers={managers} (running={running}, reactivated={reactivated}), bound outside the clone={orphanBindings}, rebound={rebound}, clone ambient object={(own != null ? own.gameObject.name : "YOK")}");
+                ModLogger.Info($"[LIGHT-BIND] {instance.Config.ResolvedInstanceId}: managers={managers} (running={running}, reactivated={reactivated}), bound outside the clone={orphanBindings}, rebound={rebound}, clone ambient object={(own != null ? own.gameObject.name : "none")}");
             }
 
             return own != null;

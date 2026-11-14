@@ -82,8 +82,7 @@ namespace SeamlessInteriors
                 string id = cfg.ResolvedInstanceId;
 
                 // A building the mod owns has its gear file, so ProbeLegacySave never imports it again.
-                string gearPath = GetExportFilePath(saveName, id, "_inactive_scene_gear.json");
-                if (!SaveFiles.Exists(gearPath)) continue;
+                if (!SaveStore.Exists(id + "_inactive_scene_gear.json")) continue;
 
                 try
                 {
@@ -321,18 +320,18 @@ namespace SeamlessInteriors
         {
             int nGear, nCont, nPlace, nRemoved, nState, nFire;
 
-            var placeRecords = ReadPlaceableRecords(GetExportFilePath(saveName, id, "_placeables.json"));
-            var spawnRecords = ReadSpawnRecords(GetExportFilePath(saveName, id, "_spawn_placeables.json"));
+            var placeRecords = ReadPlaceableRecords(id + "_placeables.json");
+            var spawnRecords = ReadSpawnRecords(id + "_spawn_placeables.json");
 
-            string gear = BuildExportGear(GetExportFilePath(saveName, id, "_inactive_scene_gear.json"), out nGear);
-            string containers = BuildExportContainers(GetExportFilePath(saveName, id, "_containers.json"), facts, placeRecords, spawnRecords, out nCont);
+            string gear = BuildExportGear(id + "_inactive_scene_gear.json", out nGear);
+            string containers = BuildExportContainers(id + "_containers.json", facts, placeRecords, spawnRecords, out nCont);
             string curing, photos;
             string placements = BuildExportPlacements(facts, placeRecords, spawnRecords, out nPlace, out nRemoved, out curing, out photos);
             string breakDowns, harvestables, openClosers, brokenDecor;
-            nState = BuildExportStates(GetExportFilePath(saveName, id, "_interactive_v2.json"), facts,
+            nState = BuildExportStates(id + "_interactive_v2.json", facts,
                                        out breakDowns, out harvestables, out openClosers, out brokenDecor);
             string fires = BuildExportFires(facts, regionFires, out nFire);
-            bool junkCleared = ReadJunkCleared(GetExportFilePath(saveName, id, "_junk.json"));
+            bool junkCleared = ReadJunkCleared(id + "_junk.json");
 
             float hours = 0f;
             try { hours = GameManager.GetTimeOfDayComponent().GetHoursPlayedNotPaused(); } catch { }
@@ -408,11 +407,11 @@ namespace SeamlessInteriors
         // ─── The mod's files ───
         private class SpawnRecord { public string Guid, Data, Element; public Vector3 Position; public bool HasPosition; }
 
-        private static Dictionary<string, PlaceableEntry> ReadPlaceableRecords(string path)
+        private static Dictionary<string, PlaceableEntry> ReadPlaceableRecords(string entryName)
         {
             var records = new Dictionary<string, PlaceableEntry>();
-            if (!SaveFiles.Exists(path)) return records;
-            foreach (var element in SplitJsonArray(SaveFiles.Read(path)))
+            if (!SaveStore.Exists(entryName)) return records;
+            foreach (var element in SplitJsonArray(SaveStore.Read(entryName)))
             {
                 var e = ParseEntry(element);
                 if (e == null || string.IsNullOrEmpty(e.guid) || e.guid == StableGuidMarker) continue;
@@ -421,11 +420,11 @@ namespace SeamlessInteriors
             return records;
         }
 
-        private static List<SpawnRecord> ReadSpawnRecords(string path)
+        private static List<SpawnRecord> ReadSpawnRecords(string entryName)
         {
             var result = new List<SpawnRecord>();
-            if (!SaveFiles.Exists(path)) return result;
-            foreach (var element in SplitJsonArray(SaveFiles.Read(path)))
+            if (!SaveStore.Exists(entryName)) return result;
+            foreach (var element in SplitJsonArray(SaveStore.Read(entryName)))
             {
                 var r = new SpawnRecord { Guid = ExtractString(element, "\"g\":\"", "\""), Data = ExtractEscapedField(element, "d"), Element = element };
                 if (string.IsNullOrEmpty(r.Guid) || string.IsNullOrEmpty(r.Data)) continue;
@@ -435,19 +434,19 @@ namespace SeamlessInteriors
             return result;
         }
 
-        private static bool ReadJunkCleared(string path)
+        private static bool ReadJunkCleared(string entryName)
         {
-            try { return SaveFiles.Exists(path) && SaveFiles.Read(path).Replace(" ", "").Contains("\"cleared\":true"); }
+            try { return SaveStore.Exists(entryName) && SaveStore.Read(entryName).Replace(" ", "").Contains("\"cleared\":true"); }
             catch { return false; }
         }
 
         // Gear: the payload's world position replaced by the clone-local one the file records.
-        private static string BuildExportGear(string path, out int count)
+        private static string BuildExportGear(string entryName, out int count)
         {
             var items = new List<string>();
-            if (SaveFiles.Exists(path))
+            if (SaveStore.Exists(entryName))
             {
-                foreach (var e in ParseGearFile(SaveFiles.Read(path)))
+                foreach (var e in ParseGearFile(SaveStore.Read(entryName)))
                 {
                     if (e == null || string.IsNullOrEmpty(e.name) || string.IsNullOrEmpty(e.serialized)) continue;
                     string s = SetTopVector(e.serialized, "m_Position", Vec(e.position));
@@ -461,7 +460,7 @@ namespace SeamlessInteriors
 
         // Containers are matched by id on load: the scene's container where it now stands (after the
         // furniture it sits on was moved), else furniture the player placed at that spot.
-        private static string BuildExportContainers(string path, VanillaRoomFacts facts, Dictionary<string, PlaceableEntry> placeRecords,
+        private static string BuildExportContainers(string entryName, VanillaRoomFacts facts, Dictionary<string, PlaceableEntry> placeRecords,
                                                     List<SpawnRecord> spawnRecords, out int count)
         {
             var where = new List<Vector3>(facts.Containers.Count);
@@ -479,9 +478,9 @@ namespace SeamlessInteriors
             float radiusSqr = CONTAINER_RESTORE_RADIUS * CONTAINER_RESTORE_RADIUS;
 
             var items = new List<string>();
-            if (SaveFiles.Exists(path))
+            if (SaveStore.Exists(entryName))
             {
-                foreach (var rec in ParseContainerFile(SaveFiles.Read(path)))
+                foreach (var rec in ParseContainerFile(SaveStore.Read(entryName)))
                 {
                     if (!rec.hasPosition || string.IsNullOrEmpty(rec.data)) continue;
 
@@ -578,7 +577,7 @@ namespace SeamlessInteriors
 
         // Broken-down, harvested, opened objects and repaired cabinet doors, from the mod's file.
         // Smashables and locks have no list of their own in a scene save.
-        private static int BuildExportStates(string path, VanillaRoomFacts facts,
+        private static int BuildExportStates(string entryName, VanillaRoomFacts facts,
                                              out string breakDowns, out string harvestables, out string openClosers, out string brokenDecor)
         {
             var bd = new List<string>();
@@ -586,9 +585,9 @@ namespace SeamlessInteriors
             var oc = new List<string>();
             var br = new List<string>();
 
-            if (SaveFiles.Exists(path))
+            if (SaveStore.Exists(entryName))
             {
-                foreach (var kv in ParseStateFile(SaveFiles.Read(path)))
+                foreach (var kv in ParseStateFile(SaveStore.Read(entryName)))
                 {
                     int bar = kv.Key.IndexOf('|');
                     string tag = bar > 0 ? kv.Key.Substring(0, bar) : kv.Key;

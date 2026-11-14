@@ -219,7 +219,7 @@ namespace SeamlessInteriors
                     // Naming the OBJECT matters as much as naming the type: "the game
                     // picked a ContainerInteraction" and "the game picked the safe's
                     // ContainerInteraction" are different answers.
-                    active = "var";
+                    active = "set";
                     try
                     {
                         var bi = ai.TryCast<Il2CppTLD.Interactions.BaseInteraction>();

@@ -24,12 +24,12 @@ namespace SeamlessInteriors
         // written through the game's own Serialize()/Deserialize() methods.
         // ─────────────────────────────────────────────────────────────────
 
-        private static string GetInteractiveStateSavePath(SeamlessInteriorInstance instance)
+        private static string GetInteractiveStateEntryName(SeamlessInteriorInstance instance)
         {
             // v2 = guid based key scheme. v1 files used order-dependent "#N" suffixes
             // and could apply a state to the wrong object; the file name was changed so
             // they are never read (old files are silently ignored).
-            return GetInstanceSavePath(instance, "_interactive_v2.json");
+            return GetInstanceEntryName(instance, "_interactive_v2.json");
         }
 
         private static string BuildStateKey(string typeTag, Transform interiorT, Component c, string serialized)
@@ -288,7 +288,7 @@ namespace SeamlessInteriors
             if (instance.MasterInterior == null || !instance.RunCompleted) return;
             if (!CanPersistContent(instance)) return;
 
-            string path = GetInteractiveStateSavePath(instance);
+            string path = GetInteractiveStateEntryName(instance);
             if (path == null) return;
 
             var entries = new List<string>();
@@ -304,7 +304,7 @@ namespace SeamlessInteriors
             CollectStates<Il2Cpp.WaterSource>(instance, TAG_WATERSOURCE, entries, usedKeys);
 
             string json = "[\n" + string.Join(",\n", entries) + "\n]";
-            JsonWriteCache.Write(path, json);
+            SaveStore.Write(path, json);
 
             if (s_DebugBounds)
                 ModLogger.Info($"[STATE-SAVE] {instance.Config.ResolvedInstanceId}: BreakDown={nBreak} Harvestable={nHarv} Smashable={nSmash} OpenClose={nOpen} Lock={nLock} ({entries.Count} total)");
@@ -314,15 +314,15 @@ namespace SeamlessInteriors
         {
             if (instance.MasterInterior == null) return;
 
-            string path = GetInteractiveStateSavePath(instance);
-            if (path == null || !SaveFiles.Exists(path))
+            string path = GetInteractiveStateEntryName(instance);
+            if (path == null || !SaveStore.Exists(path))
             {
                 if (s_DebugBounds)
                     ModLogger.Info($"[STATE-LOAD] {instance.Config.ResolvedInstanceId} has no state file, skipping.");
                 return;
             }
 
-            var keyToData = ParseStateFile(SaveFiles.Read(path));
+            var keyToData = ParseStateFile(SaveStore.Read(path));
             if (keyToData.Count == 0)
             {
                 if (s_DebugBounds)

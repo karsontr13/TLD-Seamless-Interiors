@@ -8,7 +8,7 @@ using UnityEngine;
 [assembly: MelonGame("Hinterland", "TheLongDark")]
 // The in-game settings page needs ModSettings; without it the mod runs on its preferences file alone.
 [assembly: MelonOptionalDependencies("ModSettings")]
-[assembly: MelonAdditionalDependencies("ComplexLogger")]
+[assembly: MelonAdditionalDependencies("ComplexLogger", "ModData")]
 
 namespace SeamlessInteriors
 {
@@ -1855,7 +1855,7 @@ namespace SeamlessInteriors
 
             PrepareMasterInterior(instance);
             AlignWithExteriorShell(instance);
-            trace?.End("hazirlama");
+            trace?.End("prepare");
 
             // EARLY ACTIVATION: if the player saved inside this scene, activate
             // MasterInterior right away and move the player to the spawn position, so they
@@ -1944,12 +1944,7 @@ namespace SeamlessInteriors
             // the building is treated exactly as one the mod itself has already
             // generated. (The actual data is imported later, during hydration.)
             ProbeLegacySave(instance);
-            if (IsLegacyImportPending(instance))
-            {
-                string legacySaveKey = instance.Config.SaveKeyPrefix + SaveGameSystem.m_CurrentSaveName;
-                UnityEngine.PlayerPrefs.SetInt(legacySaveKey, 1);
-                UnityEngine.PlayerPrefs.Save();
-            }
+            if (IsLegacyImportPending(instance)) SetLootGenerated(instance.Config, true);
 
             trace?.End("legacy-save");
 
@@ -2040,7 +2035,7 @@ namespace SeamlessInteriors
             }
             // Template loot with live physics would fall once the room's colliders go off.
             FreezeGearPhysicsIn(instance.MasterInterior);
-            trace?.End("ganimet-aktiflestirme");
+            trace?.End("loot-activation");
 
             // Give container Awake time to fire.
             // Minimal wait when the player is inside; the normal delay for other scenes.
@@ -2097,7 +2092,7 @@ namespace SeamlessInteriors
             CleanupLostAndFoundBoxes();
 
             ApplySafehouseCustomizationFix(instance);
-            trace?.End("temizlik");
+            trace?.End("cleanup");
             trace?.Begin();
 
             // ─── CONTENT ───
@@ -2130,7 +2125,7 @@ namespace SeamlessInteriors
                 EnsureHydratedNow(instance, playerSavedInside ? "player saved inside" : "lazy loading off");
             }
 
-            trace?.End("doldurma-istegi");
+            trace?.End("hydrate-request");
             trace?.Begin();
             InitializeVisibilityAndWatchdog(instance);
 
@@ -2139,7 +2134,7 @@ namespace SeamlessInteriors
 
             if (trace != null)
             {
-                trace.End("gorunurluk-bekci");
+                trace.End("visibility-watchdog");
                 trace.Log("PERF-LOAD", instance.Config.ResolvedInstanceId,
                     $"items={InteriorScan.Gear(instance.MasterInterior).Length} furniture={InteriorScan.Placeables(instance.MasterInterior).Length} inside={playerSavedInside}");
             }

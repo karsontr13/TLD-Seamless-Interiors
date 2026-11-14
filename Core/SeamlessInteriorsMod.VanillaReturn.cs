@@ -26,9 +26,12 @@ namespace SeamlessInteriors
     {
         // Per save: "seen|<slot ticks at SI's last disk save>", "X|<id>|<key>" exported,
         // "R|<id>|<key>" to import again from the base game's record.
+        // Kept as a file, not in ModData: it is written after the game's disk save, too late for ModData.
+        private const string VanillaStateFileSuffix = "_vanilla_state.txt";
+
         private static string GetVanillaStatePath(string saveName)
         {
-            return Path.Combine(ModPaths.DataDir(), saveName + "_vanilla_state.txt");
+            return Path.Combine(ModPaths.DataDir(), saveName + VanillaStateFileSuffix);
         }
 
         private class VanillaState
@@ -121,31 +124,70 @@ namespace SeamlessInteriors
             ModExceptions.ReturnSafehouseCustomizationPlus(saveName, returned);
         }
 
-        // The building's content files and import marker, renamed so the next fill imports it again.
+        // The building's content entries and import marker, set aside so the next fill imports it again.
         private static readonly string[] s_ReturnSuffixes =
         {
             "_inactive_scene_gear.json", "_containers.json", "_placeables.json", "_spawn_placeables.json",
             "_interactive_v2.json", "_junk.json", "_legacy.json", "_legacy_backup.json"
         };
 
+        // Buildings waiting to be set aside until ModData has loaded the save.
+        private static readonly List<string> s_PendingSetAsideIds = new List<string>();
+        private static string s_PendingSetAsideSave;
+        private static string s_PendingSetAsideStamp;
+
         private static void SetAsideSiFiles(string saveName, string id, string stamp)
+        {
+            // Old files not yet imported into ModData are renamed, so they are never imported.
+            foreach (string suffix in s_ReturnSuffixes)
+            {
+                string filePath = GetExportFilePath(saveName, id, suffix);
+                try
+                {
+                    if (File.Exists(filePath)) File.Move(filePath, filePath + ".before_reinstall_" + stamp);
+                }
+                catch (System.Exception ex)
+                {
+                    ModLogger.Warning($"[UNINSTALL] {id}: file not set aside ({Path.GetFileName(filePath)}) - {ex.Message}");
+                }
+            }
+
+            if (SaveStore.Prepare()) SetAsideEntries(saveName, id, stamp);
+            else
+            {
+                s_PendingSetAsideSave = saveName;
+                s_PendingSetAsideStamp = stamp;
+                s_PendingSetAsideIds.Add(id);
+                ModLogger.Info($"[UNINSTALL] {id}: ModData is not loaded yet; its entries are set aside once it is.");
+            }
+        }
+
+        // Called when ModData has loaded a save.
+        private static void ApplyPendingSetAside(string saveName)
+        {
+            if (s_PendingSetAsideIds.Count == 0) return;
+            if (saveName == s_PendingSetAsideSave)
+                foreach (string id in s_PendingSetAsideIds) SetAsideEntries(saveName, id, s_PendingSetAsideStamp);
+            s_PendingSetAsideIds.Clear();
+        }
+
+        // Each entry is copied to a file beside the data and cleared in ModData.
+        private static void SetAsideEntries(string saveName, string id, string stamp)
         {
             foreach (string suffix in s_ReturnSuffixes)
             {
-                string path = GetExportFilePath(saveName, id, suffix);
-                foreach (string p in new[] { path, SaveFiles.PendingPath(path) })
+                string entryName = id + suffix;
+                string text = SaveStore.Read(entryName);
+                if (text == null) continue;
+                try
                 {
-                    try
-                    {
-                        if (!File.Exists(p)) continue;
-                        File.Move(p, p + ".before_reinstall_" + stamp);
-                    }
-                    catch (System.Exception ex)
-                    {
-                        ModLogger.Warning($"[UNINSTALL] {id}: file not set aside ({Path.GetFileName(p)}) - {ex.Message}");
-                    }
+                    File.WriteAllText(GetExportFilePath(saveName, id, suffix) + ".before_reinstall_" + stamp, text);
+                    SaveStore.Delete(entryName);
                 }
-                JsonWriteCache.Forget(path);
+                catch (System.Exception ex)
+                {
+                    ModLogger.Warning($"[UNINSTALL] {id}: entry not set aside ({entryName}) - {ex.Message}");
+                }
             }
         }
 

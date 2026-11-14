@@ -79,16 +79,16 @@ namespace SeamlessInteriors
 
         // Marker: written once the import has been decided, whatever the outcome.
         // Its existence alone stops the import from ever being attempted again.
-        private static string GetLegacyMarkerPath(SeamlessInteriorInstance instance)
+        private static string GetLegacyMarkerEntryName(SeamlessInteriorInstance instance)
         {
-            return GetInstanceSavePath(instance, "_legacy.json");
+            return GetInstanceEntryName(instance, "_legacy.json");
         }
 
         // The untouched vanilla blob, kept next to the marker so nothing is ever lost
         // and the import can be re-checked by hand.
-        private static string GetLegacyBackupPath(SeamlessInteriorInstance instance)
+        private static string GetLegacyBackupEntryName(SeamlessInteriorInstance instance)
         {
-            return GetInstanceSavePath(instance, "_legacy_backup.json");
+            return GetInstanceEntryName(instance, "_legacy_backup.json");
         }
 
         // ─────────────────────────────────────────────────────────────────────
@@ -125,9 +125,9 @@ namespace SeamlessInteriors
             //
             //    ...with ONE exception, and it is the exception that used to eat a whole
             //    playthrough's worth of interior history. See ShouldHonourMarker.
-            string markerPath = GetLegacyMarkerPath(instance);
+            string markerPath = GetLegacyMarkerEntryName(instance);
             if (markerPath == null) return;
-            if (SaveFiles.Exists(markerPath))
+            if (SaveStore.Exists(markerPath))
             {
                 if (ShouldHonourMarker(instance, markerPath)) return;
                 TryDelete(markerPath);
@@ -148,8 +148,8 @@ namespace SeamlessInteriors
 
             // 2) The mod already owns this save's data for this building - it has been
             //    played with the mod at least once, so there is nothing legacy about it.
-            string gearPath = GetInactiveSceneGearSavePath(instance);
-            if (gearPath != null && SaveFiles.Exists(gearPath))
+            string gearPath = GetInactiveSceneGearEntryName(instance);
+            if (gearPath != null && SaveStore.Exists(gearPath))
             {
                 WriteLegacyMarker(instance, "mod-data-exists", null, 0, 0, 0, 0);
                 return;
@@ -264,7 +264,7 @@ namespace SeamlessInteriors
             }
 
             // Older builds gave up on shared scenes too early; asked again while the mod owns no data here.
-            if (result == "ambiguous" && !SaveFiles.Exists(GetInactiveSceneGearSavePath(instance)))
+            if (result == "ambiguous" && !SaveStore.Exists(GetInactiveSceneGearEntryName(instance)))
             {
                 ModLogger.Info($"[LEGACY] {instance.Config.ResolvedInstanceId}: an old 'ambiguous' verdict is checked again.");
                 return false;
@@ -279,25 +279,16 @@ namespace SeamlessInteriors
         // rather than deserialized - a malformed file must not throw inside Run().
         private static string ReadLegacyMarkerResult(string markerPath)
         {
-            try { return ExtractString(SaveFiles.Read(markerPath), "\"result\":\"", "\""); }
+            try { return ExtractString(SaveStore.Read(markerPath), "\"result\":\"", "\""); }
             catch { return null; }
         }
 
-        // For the F6 dump: the marker's verdict and when it was written. The timestamp
-        // matters - a marker older than the save it is answering for is the signature of
-        // a recycled slot name.
+        // For the F6 dump: the marker's verdict.
         private static string DescribeLegacyMarker(SeamlessInteriorInstance instance)
         {
-            string path = GetLegacyMarkerPath(instance);
-            if (path == null) return "(no path)";
-
-            try
-            {
-                if (!SaveFiles.Exists(path)) return "(none)";
-                return $"'{ReadLegacyMarkerResult(path) ?? "?"}' " +
-                       $"({File.GetLastWriteTime(path):yyyy-MM-dd HH:mm:ss})";
-            }
-            catch { return "(unreadable)"; }
+            string entryName = GetLegacyMarkerEntryName(instance);
+            if (!SaveStore.Exists(entryName)) return "(none)";
+            return $"'{ReadLegacyMarkerResult(entryName) ?? "?"}'";
         }
 
         // ─────────────────────────────────────────────────────────────────────
@@ -664,17 +655,8 @@ namespace SeamlessInteriors
                 yield break;
             }
 
-            // Keep the untouched original next to the mod's own files. If anything ever
-            // goes wrong with the transcode the player's real data is still on disk.
-            try
-            {
-                string backupPath = GetLegacyBackupPath(instance);
-                if (backupPath != null) File.WriteAllText(backupPath, raw);
-            }
-            catch (System.Exception ex)
-            {
-                ModLogger.Warning($"[LEGACY] {id}: backup could not be written - {ex.Message}");
-            }
+            // Keep the untouched original beside the mod's own data, in case the transcode goes wrong.
+            SaveStore.Write(GetLegacyBackupEntryName(instance), raw);
 
             yield return null;
 
@@ -776,14 +758,9 @@ namespace SeamlessInteriors
             string id = instance.Config.ResolvedInstanceId;
 
             ModLogger.Warning($"[LEGACY] {id}: {why}. Import canceled.");
-            ModLogger.Warning($"[LEGACY] {id}: this building may show too much loot this session; it will return to the normal loot flow on the next region load. To try again, delete the '*_{id}_legacy.json' file inside SeamlessInteriorsData.");
+            ModLogger.Warning($"[LEGACY] {id}: this building may show too much loot this session; it will return to the normal loot flow on the next region load. It is tried again on a new save of this game.");
 
-            string saveName = SaveGameSystem.m_CurrentSaveName;
-            if (!string.IsNullOrEmpty(saveName))
-            {
-                UnityEngine.PlayerPrefs.SetInt(instance.Config.SaveKeyPrefix + saveName, 0);
-                UnityEngine.PlayerPrefs.Save();
-            }
+            SetLootGenerated(instance.Config, false);
 
             WriteLegacyMarker(instance, result, instance.LegacySourceId, 0, 0, 0, 0);
             instance.LegacyImport = LegacyImportState.Failed;
@@ -999,13 +976,13 @@ namespace SeamlessInteriors
                     $"\"s\":\"{EscapeJson(serialized)}\"}}");
             }
 
-            string path = GetInactiveSceneGearSavePath(instance);
+            string path = GetInactiveSceneGearEntryName(instance);
             if (path == null) return 0;
 
             // NOTE: the file is written even when it ends up empty. An empty gear file
             // is meaningful - it tells RestoreInactiveSceneGearItems to clear the raw
             // template loot out of a building the player already stripped bare.
-            JsonWriteCache.Write(path, "[\n" + string.Join(",\n", entries) + "\n]");
+            SaveStore.Write(path, "[\n" + string.Join(",\n", entries) + "\n]");
             return entries.Count;
         }
 
@@ -1181,10 +1158,10 @@ namespace SeamlessInteriors
                 }
             }
 
-            string path = GetContainerSavePath(instance);
+            string path = GetContainerEntryName(instance);
             if (path == null) return 0;
 
-            JsonWriteCache.Write(path, "[\n" + string.Join(",\n", entries) + "\n]");
+            SaveStore.Write(path, "[\n" + string.Join(",\n", entries) + "\n]");
             return matched;
         }
 
@@ -1221,10 +1198,10 @@ namespace SeamlessInteriors
             n += CollectLegacyStates(fmt.m_OpenClosersSerialized, TAG_OPENCLOSE, instance, entries, usedKeys);
             n += CollectLegacyBrokenDecorations(fmt, entries, usedKeys);
 
-            string path = GetInteractiveStateSavePath(instance);
+            string path = GetInteractiveStateEntryName(instance);
             if (path == null) return 0;
 
-            JsonWriteCache.Write(path, "[\n" + string.Join(",\n", entries) + "\n]");
+            SaveStore.Write(path, "[\n" + string.Join(",\n", entries) + "\n]");
             return n;
         }
 
@@ -1307,10 +1284,10 @@ namespace SeamlessInteriors
             try { cleared = fmt.m_JunkManagedSerialized.m_ClearedJunk; }
             catch { }
 
-            string path = GetJunkStateSavePath(instance);
+            string path = GetJunkStateEntryName(instance);
             if (path == null) return;
 
-            JsonWriteCache.Write(path, $"{{\"cleared\":{(cleared ? "true" : "false")}}}");
+            SaveStore.Write(path, $"{{\"cleared\":{(cleared ? "true" : "false")}}}");
         }
 
         // ─── 5. Placed furniture and decorations ───────────────────────────────
@@ -1483,9 +1460,9 @@ namespace SeamlessInteriors
 
             // Written even when empty: an empty file means "the player placed nothing
             // here", and RestoreSpawnedPlaceables must not resurrect a stale list.
-            string spawnPath = GetSpawnedPlaceableSavePath(instance);
+            string spawnPath = GetSpawnedPlaceableEntryName(instance);
             if (spawnPath != null)
-                JsonWriteCache.Write(spawnPath, "[\n" + string.Join(",\n", spawnEntries) + "\n]");
+                SaveStore.Write(spawnPath, "[\n" + string.Join(",\n", spawnEntries) + "\n]");
 
             ModLogger.Info($"[LEGACY-PLACEABLE] {instance.Config.ResolvedInstanceId}: {movedCount} moved, {spawnCount} placed by the player, {removedCount} removed (disabled in the clone), {missingRemovals} removed but not present in the clone (total records {list.Count}).");
 
@@ -1514,40 +1491,28 @@ namespace SeamlessInteriors
         private static void WriteLegacyMarker(SeamlessInteriorInstance instance, string result, string sourceId,
                                               int gear, int containers, int states, int placeables)
         {
-            string path = GetLegacyMarkerPath(instance);
-            if (path == null) return;
-
             string json =
                 $"{{\"v\":1,\"result\":\"{EscapeJson(result)}\",\"source\":\"{EscapeJson(sourceId ?? "")}\"," +
                 $"\"gear\":{gear},\"containers\":{containers},\"states\":{states},\"placeables\":{placeables}}}";
 
-            try { JsonWriteCache.Write(path, json); }
-            catch (System.Exception ex) { ModLogger.Warning($"[LEGACY] Marker could not be written: {ex.Message}"); }
-
-            JsonWriteCache.Forget(path);
+            SaveStore.Write(GetLegacyMarkerEntryName(instance), json);
         }
 
         // Called by CheckNewGameLootLock: a brand new game must not inherit the previous
         // run's import markers.
         public static void ClearLegacyImportFiles(SeamlessInteriorInstance instance)
         {
-            TryDelete(GetLegacyMarkerPath(instance));
-            TryDelete(GetLegacyBackupPath(instance));
+            TryDelete(GetLegacyMarkerEntryName(instance));
+            TryDelete(GetLegacyBackupEntryName(instance));
             instance.LegacyImport = LegacyImportState.Unknown;
             instance.LegacySource = LegacySourceKind.None;
             instance.LegacySourceId = null;
             instance.LegacyRawBlob = null;
         }
 
-        private static void TryDelete(string path)
+        private static void TryDelete(string entryName)
         {
-            if (string.IsNullOrEmpty(path)) return;
-            try
-            {
-                SaveFiles.Delete(path);
-                JsonWriteCache.Forget(path);
-            }
-            catch { }
+            SaveStore.Delete(entryName);
         }
 
         // ─── JSON helpers ──────────────────────────────────────────────────────

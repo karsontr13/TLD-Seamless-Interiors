@@ -352,13 +352,13 @@ namespace SeamlessInteriors
                     if (instance == null || instance.MasterInterior == null || !instance.RunCompleted || instance.ContentHydrated) continue;
                     Bounds filter;
                     if (!TryGetWorldFilterBounds(instance, out filter, 1.6f)) continue;
-                    string path = GetInactiveSceneGearSavePath(instance);
-                    if (path == null || !SaveFiles.Exists(path)) continue;
+                    string path = GetInactiveSceneGearEntryName(instance);
+                    if (path == null || !SaveStore.Exists(path)) continue;
 
                     Transform interiorT = instance.MasterInterior.transform;
                     var guids = new HashSet<string>();
                     var cells = new Dictionary<long, List<DedupEntry>>();
-                    foreach (var e in ParseGearFile(SaveFiles.Read(path)))
+                    foreach (var e in ParseGearFile(SaveStore.Read(path)))
                     {
                         if (e == null || string.IsNullOrEmpty(e.name)) continue;
                         if (!string.IsNullOrEmpty(e.guid)) guids.Add(e.guid);

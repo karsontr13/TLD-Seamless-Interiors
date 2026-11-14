@@ -117,9 +117,13 @@
       <HintPath>$(TheLongDarkPath)\Mods\ModSettings.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    <!-- Required at run time (MelonAdditionalDependencies): the mod's log. -->
+    <!-- Required at run time (MelonAdditionalDependencies): the mod's log and its per-save data. -->
     <Reference Include="ComplexLogger">
       <HintPath>$(TheLongDarkPath)\Mods\ComplexLogger.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="ModData">
+      <HintPath>$(TheLongDarkPath)\Mods\ModData.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="MelonLoader">
@@ -188,6 +192,8 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Core\ModLogger.cs" />
+    <Compile Include="Core\SaveStore.cs" />
+    <Compile Include="Core\SeamlessInteriorsMod.SaveStoreMigration.cs" />
     <EmbeddedResource Include="Core\VanillaIndex.txt" />
     <Compile Include="Compat\ModExceptions.cs" />
     <Compile Include="Compat\SeamlessInteriorsApi.cs" />

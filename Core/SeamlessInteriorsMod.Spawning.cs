@@ -22,52 +22,47 @@ namespace SeamlessInteriors
             var tod = GameManager.GetTimeOfDayComponent();
             if (tod != null && tod.GetHoursPlayedNotPaused() < 0.05f)
             {
-                string keyToReset = instance.Config.SaveKeyPrefix + SaveGameSystem.m_CurrentSaveName;
-                UnityEngine.PlayerPrefs.SetInt(keyToReset, 0);
+                SetLootGenerated(instance.Config, false);
 
-                // CRITICAL: clear the "player is inside" flag AND the saved local position
-                // left over from the previous save. Without this the player spawns at the
-                // wrong spot inside a clone scene and the wind audio breaks.
+                // Clear the "player is inside" record left by a previous save, or the player spawns inside a room.
                 ClearSavedPlayerInsideState();
 
-                UnityEngine.PlayerPrefs.Save();
-
-                string jsonPath = GetPlaceableSavePath(instance);
-                if (jsonPath != null && SaveFiles.Exists(jsonPath))
+                string jsonPath = GetPlaceableEntryName(instance);
+                if (jsonPath != null && SaveStore.Exists(jsonPath))
                 {
-                    SaveFiles.Delete(jsonPath);
+                    SaveStore.Delete(jsonPath);
                     if (s_DebugBounds)
                         ModLogger.Info($"[NEW GAME] Old Placeable JSON deleted: {jsonPath}");
                 }
 
-                string gearJsonPath = GetInactiveSceneGearSavePath(instance);
-                if (gearJsonPath != null && SaveFiles.Exists(gearJsonPath))
+                string gearJsonPath = GetInactiveSceneGearEntryName(instance);
+                if (gearJsonPath != null && SaveStore.Exists(gearJsonPath))
                 {
-                    SaveFiles.Delete(gearJsonPath);
+                    SaveStore.Delete(gearJsonPath);
                     if (s_DebugBounds)
                         ModLogger.Info($"[NEW GAME] Old Gear JSON deleted: {gearJsonPath}");
                 }
 
-                string containerJsonPath = GetContainerSavePath(instance);
-                if (containerJsonPath != null && SaveFiles.Exists(containerJsonPath))
+                string containerJsonPath = GetContainerEntryName(instance);
+                if (containerJsonPath != null && SaveStore.Exists(containerJsonPath))
                 {
-                    SaveFiles.Delete(containerJsonPath);
+                    SaveStore.Delete(containerJsonPath);
                     if (s_DebugBounds)
                         ModLogger.Info($"[NEW GAME] Old Container JSON deleted: {containerJsonPath}");
                 }
 
-                string statePath = GetInteractiveStateSavePath(instance);
-                if (statePath != null && SaveFiles.Exists(statePath))
+                string statePath = GetInteractiveStateEntryName(instance);
+                if (statePath != null && SaveStore.Exists(statePath))
                 {
-                    SaveFiles.Delete(statePath);
+                    SaveStore.Delete(statePath);
                     if (s_DebugBounds)
                         ModLogger.Info($"[NEW GAME] Old interaction state JSON deleted: {statePath}");
                 }
 
-                string junkPath = GetJunkStateSavePath(instance);
-                if (junkPath != null && SaveFiles.Exists(junkPath))
+                string junkPath = GetJunkStateEntryName(instance);
+                if (junkPath != null && SaveStore.Exists(junkPath))
                 {
-                    SaveFiles.Delete(junkPath);
+                    SaveStore.Delete(junkPath);
                     if (s_DebugBounds)
                         ModLogger.Info($"[NEW GAME] Old junk state JSON deleted: {junkPath}");
                 }
@@ -81,6 +76,22 @@ namespace SeamlessInteriors
                 if (s_DebugBounds)
                     ModLogger.Info($"[NEW GAME DETECTED] {instance.Config.InteriorSceneBaseName} loot lock reset! Items will spawn.");
             }
+        }
+
+        // Whether this building's loot was rolled in this save.
+        private static string GetLootGeneratedEntryName(InteriorConfig config)
+        {
+            return config.ResolvedInstanceId + "_loot_generated";
+        }
+
+        internal static bool IsLootGenerated(InteriorConfig config)
+        {
+            return SaveStore.Read(GetLootGeneratedEntryName(config)) == "1";
+        }
+
+        private static void SetLootGenerated(InteriorConfig config, bool generated)
+        {
+            SaveStore.Write(GetLootGeneratedEntryName(config), generated ? "1" : "0");
         }
 
         // Placeables in a fresh clone must not be registered with the game yet; their
@@ -103,8 +114,8 @@ namespace SeamlessInteriors
         {
             if (instance == null) return false;
 
-            string gearJsonPath = GetInactiveSceneGearSavePath(instance);
-            if (gearJsonPath != null && SaveFiles.Exists(gearJsonPath)) return true;
+            string gearJsonPath = GetInactiveSceneGearEntryName(instance);
+            if (gearJsonPath != null && SaveStore.Exists(gearJsonPath)) return true;
 
             return IsLegacyImportPending(instance);
         }
@@ -116,9 +127,6 @@ namespace SeamlessInteriors
 
         private void ProcessSpawnsAndDeduplication(SeamlessInteriorInstance instance)
         {
-            string currentSaveName = SaveGameSystem.m_CurrentSaveName;
-            string saveKey = instance.Config.SaveKeyPrefix + currentSaveName;
-
             // THE FLAG ALONE IS NOT ENOUGH - THE SAVED CONTENTS HAVE TO EXIST TOO.
             //
             // The flag is written for EVERY building in the region the moment its clone is
@@ -138,7 +146,7 @@ namespace SeamlessInteriors
             // first time they are searched. That is exactly what it looked like in play:
             // searchable containers in a house with nothing lying around them.
             bool hasSavedContents = HasPersistedLootRecord(instance);
-            bool lootFlagSet = UnityEngine.PlayerPrefs.GetInt(saveKey, 0) == 1;
+            bool lootFlagSet = IsLootGenerated(instance.Config);
             bool isAlreadyGenerated = lootFlagSet && hasSavedContents;
 
             if (lootFlagSet && !hasSavedContents)
@@ -183,21 +191,20 @@ namespace SeamlessInteriors
                     // (RandomSpawnObject) to be destroyed before it could ever run.
                     instance.PendingInitialLootRoll = true;
                 }
-                else if (!string.IsNullOrEmpty(currentSaveName))
+                else
                 {
                     // With the roll disabled the old behaviour is preserved exactly.
-                    UnityEngine.PlayerPrefs.SetInt(saveKey, 1);
-                    UnityEngine.PlayerPrefs.Save();
+                    SetLootGenerated(instance.Config, true);
                 }
             }
 
-            s_LoadTrace?.End("zar-hazirlik");
+            s_LoadTrace?.End("roll-prepare");
             s_LoadTrace?.Begin();
             SpatialDeduplication(instance.MasterInterior);
-            s_LoadTrace?.End("konum-ayiklama");
+            s_LoadTrace?.End("position-dedup");
             s_LoadTrace?.Begin();
             DestroyDuplicateGuidGear(instance);
-            s_LoadTrace?.End("guid-ayiklama");
+            s_LoadTrace?.End("guid-dedup");
         }
 
         private static void DestroyDuplicateGuidGear(SeamlessInteriorInstance instance)
@@ -303,12 +310,7 @@ namespace SeamlessInteriors
             ModLogger.Info($"[LOOT-ROLL] {instance.Config.ResolvedInstanceId} (mode={GetCurrentModeName()}): {rolled} of {allRSO.Length} RandomSpawnObjects were filtered out. Candidates={candidateTotal} (disabled before filtering={preInactiveTotal}), difficulty quota={quotaTotal}. Spawn chance: {spawnRemoved} of {spawnRolled} items filtered out. Enabled items: {before} -> {after}.");
 
             // The loot really has been generated now: only NOW write the flag.
-            string currentSaveName = SaveGameSystem.m_CurrentSaveName;
-            if (!string.IsNullOrEmpty(currentSaveName))
-            {
-                UnityEngine.PlayerPrefs.SetInt(instance.Config.SaveKeyPrefix + currentSaveName, 1);
-                UnityEngine.PlayerPrefs.Save();
-            }
+            SetLootGenerated(instance.Config, true);
 
             instance.PendingInitialLootRoll = false;
         }

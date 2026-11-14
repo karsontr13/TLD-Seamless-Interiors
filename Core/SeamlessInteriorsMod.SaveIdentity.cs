@@ -82,11 +82,7 @@ namespace SeamlessInteriors
         // and not once per building.
         private static string s_SaveIdentityCheckedFor;
 
-        private static string GetSaveIdentityPath(string saveName)
-        {
-            if (string.IsNullOrEmpty(saveName)) return null;
-            return Path.Combine(ModPaths.DataDir(), saveName + "_save_id.json");
-        }
+        private const string SaveIdentityEntry = "save_id.json";
 
         // ─────────────────────────────────────────────────────────────────────
         // BACK TO THE MAIN MENU - FORGET WHAT WAS DECIDED FOR THE LAST SAVE
@@ -302,52 +298,47 @@ namespace SeamlessInteriors
         // ─────────────────────────────────────────────────────────────────────
         // QUARANTINE - move, never delete
         // ─────────────────────────────────────────────────────────────────────
+        // Copies every entry of this save to a folder on disk, then clears it from ModData.
         private static void QuarantineSaveData(string saveName, string reason)
         {
-            string dataDir = ModPaths.DataDir();
-            string prefix = saveName + "_";   // "sandbox1_" cannot match "sandbox13_"
-
             string stamp = System.DateTime.Now.ToString("yyyyMMdd_HHmmss");
-            string targetDir = Path.Combine(Path.Combine(dataDir, STALE_DATA_DIR_NAME), saveName + "_" + stamp);
+            string targetDir = Path.Combine(Path.Combine(ModPaths.DataDir(), STALE_DATA_DIR_NAME), saveName + "_" + stamp);
 
             int moved = 0;
             try
             {
                 Directory.CreateDirectory(targetDir);
 
-                foreach (string path in Directory.GetFiles(dataDir, prefix + "*"))
+                foreach (string entryName in SaveStore.ListEntries())
                 {
-                    string name = Path.GetFileName(path);
+                    if (entryName == LegacyDataImportedEntry) continue;
                     try
                     {
-                        File.Move(path, Path.Combine(targetDir, name));
+                        File.WriteAllText(Path.Combine(targetDir, entryName), SaveStore.Read(entryName));
+                        SaveStore.Delete(entryName);
                         moved++;
                     }
                     catch (System.Exception ex)
                     {
-                        ModLogger.Warning($"[SAVE-IDENTITY] '{name}' could not be moved: {ex.Message}");
+                        ModLogger.Warning($"[SAVE-IDENTITY] '{entryName}' could not be quarantined: {ex.Message}");
                     }
-                    JsonWriteCache.Forget(path);
                 }
 
-                File.WriteAllText(Path.Combine(targetDir, "_NEDEN.txt"),
+                File.WriteAllText(Path.Combine(targetDir, "_REASON.txt"),
                     $"Save: {saveName}\r\nDate: {System.DateTime.Now}\r\nReason: {reason}\r\n\r\n" +
-                    "These files looked like they belonged to ANOTHER game that used this slot name before.\r\n" +
-                    "If you think this was a mistake, move the files back into the SeamlessInteriorsData folder.\r\n");
+                    "This data looked like it belonged to ANOTHER game that used this slot name before.\r\n");
             }
             catch (System.Exception ex)
             {
                 ModLogger.Error($"[SAVE-IDENTITY] The quarantine folder could not be prepared: {ex.Message}");
             }
 
-            ClearSaveScopedPrefs(saveName);
             ResetInstanceStateAfterQuarantine();
 
-            ModLogger.Info($"[SAVE-IDENTITY] {moved} files quarantined: {targetDir}");
+            ModLogger.Info($"[SAVE-IDENTITY] {moved} entries quarantined: {targetDir}");
         }
 
-        // The loot locks and the "player was inside" record live in PlayerPrefs and are
-        // addressed by save name too, so they are just as stale as the files.
+        // PlayerPrefs records of older versions, addressed by save name.
         private static void ClearSaveScopedPrefs(string saveName)
         {
             foreach (var cfg in SupportedInteriors)
@@ -549,12 +540,11 @@ namespace SeamlessInteriors
             tag = null;
             hours = 0f;
 
-            string path = GetSaveIdentityPath(saveName);
-            if (path == null || !File.Exists(path)) return false;
+            string text = SaveStore.Read(SaveIdentityEntry);
+            if (text == null) return false;
 
             try
             {
-                string text = File.ReadAllText(path);
                 tag = ExtractTag(text);
                 hours = ExtractFloat(text, "\"hours\":");
                 return !string.IsNullOrEmpty(tag);
@@ -568,17 +558,11 @@ namespace SeamlessInteriors
 
         private static void WriteSaveIdentityFile(string saveName, string tag, float hours)
         {
-            string path = GetSaveIdentityPath(saveName);
-            if (path == null) return;
-
             string json = "{\"v\":1,\"tag\":\"" + tag + "\"," +
                           "\"hours\":" + hours.ToString("F4", System.Globalization.CultureInfo.InvariantCulture) + "," +
                           "\"saved\":\"" + System.DateTime.Now.ToString("s") + "\"}";
 
-            try { JsonWriteCache.WriteAtomic(path, json); }
-            catch (System.Exception ex) { ModLogger.Warning($"[SAVE-IDENTITY] The identity file could not be written: {ex.Message}"); }
-
-            JsonWriteCache.Forget(path);
+            SaveStore.Write(SaveIdentityEntry, json);
         }
 
         // Both sides store {"v":1,"tag":"..."}, but the game is free to wrap what it is
@@ -647,23 +631,16 @@ namespace SeamlessInteriors
 
         private static bool HasAnyModDataFor(string saveName)
         {
-            try
-            {
-                // The identity file itself does not count as history.
-                foreach (string path in Directory.GetFiles(ModPaths.DataDir(), saveName + "_*"))
-                {
-                    if (!path.EndsWith("_save_id.json", System.StringComparison.OrdinalIgnoreCase)) return true;
-                }
-            }
-            catch { }
+            // The identity entry and the import marker do not count as history.
+            foreach (string entryName in SaveStore.ListEntries())
+                if (entryName != SaveIdentityEntry && entryName != LegacyDataImportedEntry) return true;
             return false;
         }
 
-        // Runs after EnsureSaveIdentity, which moves away an identity file of another game.
+        // Runs after EnsureSaveIdentity, which quarantines an identity entry of another game.
         private static bool HasOwnSaveIdentityFile()
         {
-            string path = GetSaveIdentityPath(SaveGameSystem.m_CurrentSaveName);
-            return path != null && File.Exists(path);
+            return SaveStore.Exists(SaveIdentityEntry);
         }
 
         private static float GetHoursPlayedSafe()

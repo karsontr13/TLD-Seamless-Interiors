@@ -9,24 +9,21 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // Key prefix recording which clone scene the player was in.
+        // PlayerPrefs keys of older versions, read once by the ModData import and cleared with deleted saves.
         private const string PLAYER_INSIDE_KEY_PREFIX = "SeamlessInteriors_PlayerInside_";
-
-        // Key prefixes recording the player's position relative (local-space) to the clone scene.
         private const string PLAYER_LOCALPOS_KEY_PREFIX = "SeamlessInteriors_PlayerLocalPos_";
         private const string PLAYER_LOCALROT_KEY_PREFIX = "SeamlessInteriors_PlayerLocalRot_";
 
+        // Which building the player saved in, and where in it (local to the clone scene).
+        private const string PlayerInsideEntry = "player_inside";
+        private const string PlayerOutsideValue = "outside";
+        private const string PlayerLocalPositionEntry = "player_local_position";
+        private const string PlayerLocalRotationEntry = "player_local_rotation";
+
         public static void SavePlayerInsideState()
         {
-            string saveName = SaveGameSystem.m_CurrentSaveName;
-            if (string.IsNullOrEmpty(saveName)) return;
-
             Transform playerT = GameManager.GetPlayerTransform();
             if (playerT == null) return;
-
-            string insideKey = PLAYER_INSIDE_KEY_PREFIX + saveName;
-            string posKey = PLAYER_LOCALPOS_KEY_PREFIX + saveName;
-            string rotKey = PLAYER_LOCALROT_KEY_PREFIX + saveName;
 
             string insideInstanceId = "";
             bool localTransformWritten = false;
@@ -52,8 +49,8 @@ namespace SeamlessInteriors
                         Quaternion localRot = Quaternion.Inverse(instance.MasterInterior.transform.rotation) * playerT.rotation;
 
                         // ":R" keeps full float precision through the round trip.
-                        UnityEngine.PlayerPrefs.SetString(posKey, $"{localPos.x:R},{localPos.y:R},{localPos.z:R}");
-                        UnityEngine.PlayerPrefs.SetString(rotKey, $"{localRot.x:R},{localRot.y:R},{localRot.z:R},{localRot.w:R}");
+                        SaveStore.Write(PlayerLocalPositionEntry, System.FormattableString.Invariant($"{localPos.x:R},{localPos.y:R},{localPos.z:R}"));
+                        SaveStore.Write(PlayerLocalRotationEntry, System.FormattableString.Invariant($"{localRot.x:R},{localRot.y:R},{localRot.z:R},{localRot.w:R}"));
                         localTransformWritten = true;
 
                         if (s_DebugBounds)
@@ -63,43 +60,31 @@ namespace SeamlessInteriors
                 }
             }
 
-            // CRITICAL: if the player is OUTSIDE a clone scene in this save, the local
-            // position left over from the previous save MUST be deleted. Otherwise the old
-            // record stays in PlayerPrefs and the next load teleports the player to the
-            // point where they last saved inside a clone scene, even though they saved outside.
+            // Saved outside: an old local position would teleport the player into a room on the next load.
             if (!localTransformWritten)
             {
-                UnityEngine.PlayerPrefs.DeleteKey(posKey);
-                UnityEngine.PlayerPrefs.DeleteKey(rotKey);
-
-                if (s_DebugBounds)
-                    ModLogger.Info("[SAVE-STATE] The player saved outside, the old local position record was deleted.");
+                SaveStore.Delete(PlayerLocalPositionEntry);
+                SaveStore.Delete(PlayerLocalRotationEntry);
             }
 
-            UnityEngine.PlayerPrefs.SetString(insideKey, insideInstanceId);
-            UnityEngine.PlayerPrefs.Save();
+            SaveStore.Write(PlayerInsideEntry, string.IsNullOrEmpty(insideInstanceId) ? PlayerOutsideValue : insideInstanceId);
 
             if (s_DebugBounds)
-                ModLogger.Info($"[SAVE-STATE] Player save position: {(string.IsNullOrEmpty(insideInstanceId) ? "DISARIDA" : insideInstanceId)}");
+                ModLogger.Info($"[SAVE-STATE] Player save position: {(string.IsNullOrEmpty(insideInstanceId) ? "outside" : insideInstanceId)}");
         }
 
         public static void ClearSavedPlayerInsideState()
         {
-            string saveName = SaveGameSystem.m_CurrentSaveName;
-            if (string.IsNullOrEmpty(saveName)) return;
-
-            UnityEngine.PlayerPrefs.SetString(PLAYER_INSIDE_KEY_PREFIX + saveName, "");
-            UnityEngine.PlayerPrefs.DeleteKey(PLAYER_LOCALPOS_KEY_PREFIX + saveName);
-            UnityEngine.PlayerPrefs.DeleteKey(PLAYER_LOCALROT_KEY_PREFIX + saveName);
-            UnityEngine.PlayerPrefs.Save();
+            SaveStore.Write(PlayerInsideEntry, PlayerOutsideValue);
+            SaveStore.Delete(PlayerLocalPositionEntry);
+            SaveStore.Delete(PlayerLocalRotationEntry);
         }
+
+        // The building the player saved in, or "" when they saved outside.
         public static string GetSavedPlayerInsideInstanceId()
         {
-            string saveName = SaveGameSystem.m_CurrentSaveName;
-            if (string.IsNullOrEmpty(saveName)) return "";
-
-            string insideKey = PLAYER_INSIDE_KEY_PREFIX + saveName;
-            return UnityEngine.PlayerPrefs.GetString(insideKey, "");
+            string insideId = SaveStore.Read(PlayerInsideEntry);
+            return insideId == null || insideId == PlayerOutsideValue ? "" : insideId;
         }
 
         // ─── THE SAVE FILE OUTRANKS THE RECORD ───
@@ -168,10 +153,9 @@ namespace SeamlessInteriors
                 s_SavePositionInParkedRoomId = id;
                 if (savedInsideId == id) return savedInsideId;
 
-                UnityEngine.PlayerPrefs.SetString(PLAYER_INSIDE_KEY_PREFIX + saveName, id);
-                UnityEngine.PlayerPrefs.DeleteKey(PLAYER_LOCALPOS_KEY_PREFIX + saveName);
-                UnityEngine.PlayerPrefs.DeleteKey(PLAYER_LOCALROT_KEY_PREFIX + saveName);
-                UnityEngine.PlayerPrefs.Save();
+                SaveStore.Write(PlayerInsideEntry, id);
+                SaveStore.Delete(PlayerLocalPositionEntry);
+                SaveStore.Delete(PlayerLocalRotationEntry);
 
                 string was = string.IsNullOrEmpty(savedInsideId) ? "-" : savedInsideId;
                 ModLogger.Warning($"[SAVE-POSITION] '{saveName}': the save file puts the player in {id}'s parked room (X {savePos.x:F1}, Z {savePos.z:F1}, {savePos.y - best.FallbackPosition.y:F1} m over the building) but the mod's own record said '{(was == "-" ? "outside" : was)}'. The file wins: record repaired, the room will be built first and the player put back where the save had them.");
@@ -186,21 +170,14 @@ namespace SeamlessInteriors
 
         public static bool HasSavedPlayerInsideState()
         {
-            string saveName = SaveGameSystem.m_CurrentSaveName;
-            if (string.IsNullOrEmpty(saveName)) return false;
-
-            return UnityEngine.PlayerPrefs.HasKey(PLAYER_INSIDE_KEY_PREFIX + saveName);
+            return SaveStore.Exists(PlayerInsideEntry);
         }
 
         public static Vector3? GetSavedPlayerLocalPosition(string instanceId = null)
         {
-            string saveName = SaveGameSystem.m_CurrentSaveName;
-            if (string.IsNullOrEmpty(saveName)) return null;
-
             if (instanceId != null && GetSavedPlayerInsideInstanceId() != instanceId) return null;
 
-            string posKey = PLAYER_LOCALPOS_KEY_PREFIX + saveName;
-            string posStr = UnityEngine.PlayerPrefs.GetString(posKey, "");
+            string posStr = SaveStore.Read(PlayerLocalPositionEntry);
             if (string.IsNullOrEmpty(posStr)) return null;
 
             string[] parts = posStr.Split(',');
@@ -219,13 +196,9 @@ namespace SeamlessInteriors
 
         public static Quaternion? GetSavedPlayerLocalRotation(string instanceId = null)
         {
-            string saveName = SaveGameSystem.m_CurrentSaveName;
-            if (string.IsNullOrEmpty(saveName)) return null;
-
             if (instanceId != null && GetSavedPlayerInsideInstanceId() != instanceId) return null;
 
-            string rotKey = PLAYER_LOCALROT_KEY_PREFIX + saveName;
-            string rotStr = UnityEngine.PlayerPrefs.GetString(rotKey, "");
+            string rotStr = SaveStore.Read(PlayerLocalRotationEntry);
             if (string.IsNullOrEmpty(rotStr)) return null;
 
             string[] parts = rotStr.Split(',');
@@ -241,30 +214,29 @@ namespace SeamlessInteriors
             return null;
         }
 
-        private static string GetInstanceSavePath(SeamlessInteriorInstance instance, string suffix)
+        // A building's ModData entry name, for example "CampOffice_placeables.json".
+        private static string GetInstanceEntryName(SeamlessInteriorInstance instance, string suffix)
         {
-            string saveName = SaveGameSystem.m_CurrentSaveName;
-            if (string.IsNullOrEmpty(saveName)) return null;
-            return Path.Combine(ModPaths.DataDir(), saveName + "_" + instance.Config.ResolvedInstanceId + suffix);
+            return instance.Config.ResolvedInstanceId + suffix;
         }
 
-        // A save file that could not be read is copied aside before the next save replaces it.
-        private static void KeepUnreadableFile(string path)
+        // An entry that could not be parsed is copied to a file before the next save replaces it.
+        private static void KeepUnreadableEntry(string entryName)
         {
             try
             {
-                string copy = path + ".okunamadi_" + System.DateTime.Now.ToString("yyyyMMdd_HHmmss");
-                string src = File.Exists(SaveFiles.PendingPath(path)) ? SaveFiles.PendingPath(path) : path;
-                File.Copy(src, copy, true);
-                ModLogger.Warning($"[SAVE-GUARD] Unreadable file kept aside: {copy}");
+                string fileName = SaveGameSystem.m_CurrentSaveName + "_" + entryName + ".unreadable_" + System.DateTime.Now.ToString("yyyyMMdd_HHmmss");
+                string copyPath = Path.Combine(ModPaths.DataDir(), fileName);
+                File.WriteAllText(copyPath, SaveStore.Read(entryName) ?? "");
+                ModLogger.Warning($"[SAVE-GUARD] Unreadable entry kept aside: {copyPath}");
             }
             catch (System.Exception ex) { ModLogger.Warning($"[SAVE-GUARD] Could not back it up: {ex.Message}"); }
         }
 
         // Each building's data now lives in its own file, named after its instance id.
-        private static string GetPlaceableSavePath(SeamlessInteriorInstance instance)
+        private static string GetPlaceableEntryName(SeamlessInteriorInstance instance)
         {
-            return GetInstanceSavePath(instance, "_placeables.json");
+            return GetInstanceEntryName(instance, "_placeables.json");
         }
 
         // Global save trigger (called from the Harmony patch).
@@ -285,7 +257,7 @@ namespace SeamlessInteriors
             if (!CanPersistContent(instance)) return;
             if (instance.PlaceableSaveBlocked) return;
 
-            string path = GetPlaceableSavePath(instance);
+            string path = GetPlaceableEntryName(instance);
             if (path == null) return;
 
             Transform interiorT = instance.MasterInterior.transform;
@@ -383,7 +355,7 @@ namespace SeamlessInteriors
             // NOTE: this used to write "\\n" (backslash + n) instead of a real newline.
             // The parser ignores the separators, so old files still read fine.
             string json = "[\n" + string.Join(",\n", entries) + "\n]";
-            JsonWriteCache.Write(path, json);
+            SaveStore.Write(path, json);
 
             // Furniture the player put down themselves needs more than a transform - it
             // has to be re-created from scratch on the next load. See SaveSpawnedPlaceables.
@@ -420,9 +392,9 @@ namespace SeamlessInteriors
         // The file is rewritten from the clone on every save, so an item the player
         // picks up again simply stops being in it.
         // ─────────────────────────────────────────────────────────────────
-        private static string GetSpawnedPlaceableSavePath(SeamlessInteriorInstance instance)
+        private static string GetSpawnedPlaceableEntryName(SeamlessInteriorInstance instance)
         {
-            return GetInstanceSavePath(instance, "_spawn_placeables.json");
+            return GetInstanceEntryName(instance, "_spawn_placeables.json");
         }
 
         // Cached: reading an IL2CPP static string property allocates a fresh managed
@@ -459,7 +431,7 @@ namespace SeamlessInteriors
 
         private static void SaveSpawnedPlaceables(SeamlessInteriorInstance instance)
         {
-            string path = GetSpawnedPlaceableSavePath(instance);
+            string path = GetSpawnedPlaceableEntryName(instance);
             if (path == null) return;
 
             Transform interiorT = instance.MasterInterior.transform;
@@ -513,7 +485,7 @@ namespace SeamlessInteriors
             }
 
             entries.AddRange(instance.OrphanSpawnEntries);
-            JsonWriteCache.Write(path, "[\n" + string.Join(",\n", entries) + "\n]");
+            SaveStore.Write(path, "[\n" + string.Join(",\n", entries) + "\n]");
 
             if (s_DebugBounds)
                 ModLogger.Info($"[SPAWN-PLACEABLE-SAVE] {instance.Config.ResolvedInstanceId}: {entries.Count} placed objects saved.");
@@ -560,11 +532,11 @@ namespace SeamlessInteriors
             done?.Invoke(0);
             if (instance == null || instance.MasterInterior == null) yield break;
 
-            string path = GetSpawnedPlaceableSavePath(instance);
-            if (path == null || !SaveFiles.Exists(path)) yield break;
+            string path = GetSpawnedPlaceableEntryName(instance);
+            if (path == null || !SaveStore.Exists(path)) yield break;
 
             string json;
-            try { json = SaveFiles.Read(path); }
+            try { json = SaveStore.Read(path); }
             catch { yield break; }
 
             var elements = SplitJsonArray(json);
@@ -861,15 +833,15 @@ namespace SeamlessInteriors
         {
             if (instance.MasterInterior == null) return;
 
-            string path = GetPlaceableSavePath(instance);
-            if (path == null || !SaveFiles.Exists(path))
+            string path = GetPlaceableEntryName(instance);
+            if (path == null || !SaveStore.Exists(path))
             {
                 if (s_DebugBounds)
                     ModLogger.Info($"[PLACEABLE-LOAD] {instance.Config.InteriorSceneBaseName} save file not found, skipping.");
                 return;
             }
 
-            string json = SaveFiles.Read(path);
+            string json = SaveStore.Read(path);
             var guidToPosRot = new Dictionary<string, PlaceableEntry>();
             int idx = 0;
             while (idx < json.Length)
@@ -1724,9 +1696,9 @@ namespace SeamlessInteriors
         }
 
         // ─── Loose GearItems inside clone scenes, saved to JSON ───
-        private static string GetInactiveSceneGearSavePath(SeamlessInteriorInstance instance)
+        private static string GetInactiveSceneGearEntryName(SeamlessInteriorInstance instance)
         {
-            return GetInstanceSavePath(instance, "_inactive_scene_gear.json");
+            return GetInstanceEntryName(instance, "_inactive_scene_gear.json");
         }
 
         public static void SaveAllInactiveSceneGearItems()
@@ -1816,7 +1788,7 @@ namespace SeamlessInteriors
             if (!CanPersistContent(instance)) return;
             if (instance.GearSaveBlocked) return;
 
-            string path = GetInactiveSceneGearSavePath(instance);
+            string path = GetInactiveSceneGearEntryName(instance);
             if (path == null) return;
 
             Transform interiorT = instance.MasterInterior.transform;
@@ -1911,7 +1883,7 @@ namespace SeamlessInteriors
 
             entries.AddRange(instance.OrphanGearEntries);
             string json = "[\n" + string.Join(",\n", entries) + "\n]";
-            JsonWriteCache.Write(path, json);
+            SaveStore.Write(path, json);
 
             // Reported at normal level - see the same note in SavePlaceablePositions.
             // These items were lying OUTSIDE the clone and have just been written into
@@ -2154,15 +2126,15 @@ namespace SeamlessInteriors
         {
             if (instance.MasterInterior == null) yield break;
 
-            string path = GetInactiveSceneGearSavePath(instance);
-            if (path == null || !SaveFiles.Exists(path))
+            string path = GetInactiveSceneGearEntryName(instance);
+            if (path == null || !SaveStore.Exists(path))
             {
                 if (s_DebugBounds)
                     ModLogger.Info($"[GEAR-RESTORE] {instance.Config.InteriorSceneBaseName} gear save file not found, skipping.");
                 yield break;
             }
 
-            string fileText = SaveFiles.Read(path);
+            string fileText = SaveStore.Read(path);
             var savedEntries = ParseGearFile(fileText);
 
             if (savedEntries.Count == 0)
@@ -2183,7 +2155,7 @@ namespace SeamlessInteriors
                 if (fileText.IndexOf(GEAR_ENTRY_MARKER, System.StringComparison.Ordinal) >= 0)
                 {
                     ModLogger.Warning($"[GEAR-RESTORE] {instance.Config.InteriorSceneBaseName}: the gear file could not be read (a save appears to exist but could not be parsed), the items are being left alone.");
-                    KeepUnreadableFile(path);
+                    KeepUnreadableEntry(path);
                     instance.GearSaveBlocked = true;
                     yield break;
                 }
@@ -2523,9 +2495,9 @@ namespace SeamlessInteriors
         }
 
         // ─── Saving/loading the container data of a clone scene ───
-        private static string GetContainerSavePath(SeamlessInteriorInstance instance)
+        private static string GetContainerEntryName(SeamlessInteriorInstance instance)
         {
-            return GetInstanceSavePath(instance, "_containers.json");
+            return GetInstanceEntryName(instance, "_containers.json");
         }
 
         public static void SaveAllContainerData()
@@ -2542,7 +2514,7 @@ namespace SeamlessInteriors
             if (instance.ContainerSaveBlocked) return;
             if (!CanPersistContent(instance)) return;
 
-            string path = GetContainerSavePath(instance);
+            string path = GetContainerEntryName(instance);
             if (path == null) return;
 
             Transform interiorT = instance.MasterInterior.transform;
@@ -2599,7 +2571,7 @@ namespace SeamlessInteriors
 
             entries.AddRange(instance.OrphanContainerEntries);
             string json = "[\n" + string.Join(",\n", entries) + "\n]";
-            JsonWriteCache.Write(path, json);
+            SaveStore.Write(path, json);
 
             if (s_DebugBounds)
                 ModLogger.Info($"[CONTAINER-SAVE] {instance.Config.InteriorSceneBaseName}: {entries.Count} containers saved: {path}");
@@ -2700,22 +2672,22 @@ namespace SeamlessInteriors
         {
             if (instance.MasterInterior == null) yield break;
 
-            string path = GetContainerSavePath(instance);
-            if (path == null || !SaveFiles.Exists(path))
+            string path = GetContainerEntryName(instance);
+            if (path == null || !SaveStore.Exists(path))
             {
                 if (s_DebugBounds)
                     ModLogger.Info($"[CONTAINER-LOAD] {instance.Config.InteriorSceneBaseName} container save file not found, skipping.");
                 yield break;
             }
 
-            string containerText = SaveFiles.Read(path);
+            string containerText = SaveStore.Read(path);
             var records = ParseContainerFile(containerText);
             instance.OrphanContainerEntries.Clear();
             if (records.Count == 0 && containerText.IndexOf("\"data\":\"", System.StringComparison.Ordinal) >= 0)
             {
                 // Records are there but none parsed: keep the file instead of overwriting it.
                 ModLogger.Warning($"[CONTAINER-LOAD] {instance.Config.InteriorSceneBaseName}: the container file could not be read, it is kept untouched.");
-                KeepUnreadableFile(path);
+                KeepUnreadableEntry(path);
                 instance.ContainerSaveBlocked = true;
                 yield break;
             }

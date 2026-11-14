@@ -211,17 +211,13 @@ namespace SeamlessInteriors
                 catch (System.Exception ex)
                 {
                     ModLogger.Warning($"[SAVE-DELETE] '{name}' could not be deleted: {ex.Message}");
-                    continue;
-                }
-                finally
-                {
-                    // The write cache remembers what is already on disk under this path and
-                    // skips writing identical content again. Left alone, the next game to
-                    // be handed this slot name would write the same bytes, be told "already
-                    // there", and end up with no file at all.
-                    JsonWriteCache.Forget(path);
                 }
             }
+
+            // Old files already copied into ModData; ModData deletes its own file with the save.
+            string importedFolder = Path.Combine(Path.Combine(dataDir, ImportedFilesFolderName), saveName);
+            try { if (Directory.Exists(importedFolder)) { Directory.Delete(importedFolder, true); deleted++; } }
+            catch (System.Exception ex) { ModLogger.Warning($"[SAVE-DELETE] '{importedFolder}' could not be deleted: {ex.Message}"); }
 
             bool prefsCleared = ClearSaveScopedPrefsIfAny(saveName);
 
@@ -231,7 +227,7 @@ namespace SeamlessInteriors
 
             if (deleted > 0 || prefsCleared)
             {
-                ModLogger.Info($"[SAVE-DELETE] Mod data for '{saveName}' was removed ({why}): {deleted} files{(prefsCleared ? " + loot bayraklari" : "")}.");
+                ModLogger.Info($"[SAVE-DELETE] Mod data for '{saveName}' was removed ({why}): {deleted} files{(prefsCleared ? " + PlayerPrefs records" : "")}.");
             }
             else if (s_DebugBounds)
             {

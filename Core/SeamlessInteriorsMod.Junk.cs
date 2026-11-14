@@ -50,9 +50,9 @@ namespace SeamlessInteriors
         //     JSON and re-applied once the clone is ready.
         // ─────────────────────────────────────────────────────────────────
 
-        private static string GetJunkStateSavePath(SeamlessInteriorInstance instance)
+        private static string GetJunkStateEntryName(SeamlessInteriorInstance instance)
         {
-            return GetInstanceSavePath(instance, "_junk.json");
+            return GetInstanceEntryName(instance, "_junk.json");
         }
 
         private static bool IsPlainJunk(Il2Cpp.JunkTag tag)
@@ -319,11 +319,11 @@ namespace SeamlessInteriors
             if (instance.MasterInterior == null || !instance.RunCompleted) return;
             if (!CanPersistContent(instance)) return;
 
-            string path = GetJunkStateSavePath(instance);
+            string path = GetJunkStateEntryName(instance);
             if (path == null) return;
 
             // A single flag is all this needs, so the JSON is written by hand.
-            JsonWriteCache.Write(path, $"{{\"cleared\":{(instance.JunkCleared ? "true" : "false")}}}");
+            SaveStore.Write(path, $"{{\"cleared\":{(instance.JunkCleared ? "true" : "false")}}}");
 
             if (s_DebugBounds)
                 ModLogger.Info($"[JUNK-SAVE] {instance.Config.ResolvedInstanceId}: cleared={instance.JunkCleared}");
@@ -333,14 +333,14 @@ namespace SeamlessInteriors
         {
             if (instance == null || instance.MasterInterior == null) return;
 
-            string path = GetJunkStateSavePath(instance);
+            string path = GetJunkStateEntryName(instance);
             bool cleared = false;
 
-            if (path != null && SaveFiles.Exists(path))
+            if (path != null && SaveStore.Exists(path))
             {
                 try
                 {
-                    cleared = SaveFiles.Read(path).Contains("true");
+                    cleared = SaveStore.Read(path).Contains("true");
                 }
                 catch (System.Exception ex)
                 {
