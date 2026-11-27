@@ -1820,6 +1820,14 @@ namespace SeamlessInteriors
             trace?.Begin();
             InitializeVisibilityAndWatchdog(instance);
 
+            // The screen is open, so the environment was already fixed for it: a building finished
+            // behind it shows itself instead of waiting for the rest of the region.
+            if (!s_ScreenHeldBlack && !playerSavedInside && instance.MasterInterior != null)
+            {
+                ShowCloneRenderers(instance);
+                RestoreInteriorItemColliders(instance);
+            }
+
             // Fix the wind audio once Run() finishes in a new save.
             MelonCoroutines.Start(FixWindAfterRun(instance));
 

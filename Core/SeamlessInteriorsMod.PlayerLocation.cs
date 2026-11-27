@@ -202,7 +202,7 @@ namespace SeamlessInteriors
             s_NextDoorlessExitCheck = Time.time + DOORLESS_EXIT_CHECK_INTERVAL;
 
             if (Time.time - s_LastPortalUseTime <= PORTAL_SUPPRESS_WINDOW
-                || IsLoadStateAuthoritative() || IsAnyCloningActive() || s_ScreenHeldBlack)
+                || IsLoadStateAuthoritative() || IsCloningNearPlayer() || s_ScreenHeldBlack)
             {
                 s_DoorlessExitConfirmations = 0;
                 return;

@@ -1022,24 +1022,51 @@ namespace SeamlessInteriors
             MelonCoroutines.Start(DelayedFireRestore());
         }
 
-        // Re-applies the fire data we stole, looping over every active clone.
+        private const float FIRE_RESTORE_POLL_SECONDS = 0.25f;
+
+        // Re-applies the saved fires: buildings near the player as soon as they are built, the far ones once the region is done.
         public static IEnumerator DelayedFireRestore()
         {
-            // Wait for every building, not for three frames: the blob must be consumed only after all buildings are cloned (the screen is held black until then anyway).
+            // The game's save is kept until the whole region is built, because it is the fallback for every building without a fire file.
             float waited = 0f;
-            while (waited < FIRE_RESTORE_MAXIMUM_WAIT)
+            while (true)
             {
-                if (AreAllInstancesReady() && !IsAnyCloningActive()) break;
+                bool regionBuilt = AreAllInstancesReady() && !IsAnyCloningActive();
+                bool lastPass = regionBuilt || waited >= FIRE_RESTORE_MAXIMUM_WAIT;
+                if (lastPass || HasNearbyBuildingAwaitingFires())
+                {
+                    // A couple of frames, so the newest building's fire objects have finished waking up.
+                    yield return null;
+                    yield return null;
+                    yield return RestoreFiresOfBuiltBuildings(waited);
+                }
+                if (lastPass) break;
 
-                yield return new WaitForSeconds(0.25f);
-                waited += 0.25f;
+                yield return new WaitForSeconds(FIRE_RESTORE_POLL_SECONDS);
+                waited += FIRE_RESTORE_POLL_SECONDS;
             }
 
-            // A couple of frames on top, so the last building's fire objects have finished
-            // waking up.
-            yield return null;
-            yield return null;
+            FireManagerStealerPatch.s_StolenFireData = "";
+            s_FireRestorePending = false;
+        }
 
+        // A built building near the player whose fires still carry the template's state instead of the saved one.
+        private static bool HasNearbyBuildingAwaitingFires()
+        {
+            Vector3 playerPosition;
+            if (!TryGetPlacedPlayerPosition(out playerPosition)) return false;
+            string region = ReadReal(() => GameManager.m_ActiveScene);
+            foreach (var instance in ActiveInteriors.Values)
+            {
+                if (instance == null || instance.Config == null || instance.FiresRestored || !IsBuiltForPlay(instance)) continue;
+                if (!string.IsNullOrEmpty(region) && instance.Config.ExteriorSceneName != region) continue;
+                if (instance.DistanceFrom(playerPosition) <= NEARBY_BUILDING_RANGE) return true;
+            }
+            return false;
+        }
+
+        private static IEnumerator RestoreFiresOfBuiltBuildings(float waited)
+        {
             string blob = FireManagerStealerPatch.s_StolenFireData;
             int registered = RegisterCloneFiresWithManager();
 
@@ -1054,10 +1081,8 @@ namespace SeamlessInteriors
             DumpFireState("before-load");
 
             // No second FireManager.Deserialize: it skips fires in switched-off hierarchies and re-creates fires with new guids; instead the same per-fire restore is applied to the fires this mod owns, matched by guid, and PruneDuplicateFires clears old duplicates.
-            RestoreAllCloneFireStates(blob);
+            if (RestoreAllCloneFireStates(blob) == 0) yield break;
             PruneDuplicateFires();
-
-            FireManagerStealerPatch.s_StolenFireData = "";
 
             // The same fires, straight after. Compared with the dump above this says
             // whether the restore actually reached them.
@@ -1065,12 +1090,11 @@ namespace SeamlessInteriors
 
             // A pruned duplicate is a destroyed object, so the closed-clone time lists may hold a reference to one (see FrozenTime.cs).
             InvalidateClosedInteriorTimeCaches();
-
-            s_FireRestorePending = false;
         }
 
         // Every built building's fires, from its own fire file, or from the game's save when it has none yet; each is then marked restored.
-        private static void RestoreAllCloneFireStates(string blob)
+        // Returns how many buildings were handled.
+        private static int RestoreAllCloneFireStates(string blob)
         {
             Dictionary<string, string> blobRecords = null;
             if (!string.IsNullOrEmpty(blob))
@@ -1081,10 +1105,10 @@ namespace SeamlessInteriors
 
             // Only the loaded region's buildings: a clone kept for another region has live fires of its own.
             string region = ReadReal(() => GameManager.m_ActiveScene);
-            int restored = 0, fromFiles = 0, fromGameSave = 0, opened = 0;
+            int restored = 0, fromFiles = 0, fromGameSave = 0, opened = 0, handled = 0;
             foreach (var instance in ActiveInteriors.Values)
             {
-                if (instance == null || instance.MasterInterior == null || !instance.RunCompleted || instance.InteriorPersisted) continue;
+                if (instance == null || instance.MasterInterior == null || !IsBuiltForPlay(instance)) continue;
                 if (!string.IsNullOrEmpty(region) && instance.Config.ExteriorSceneName != region) continue;
                 // Restored once per build: applied again later it would relight a fire put out since the save.
                 if (instance.FiresRestored) continue;
@@ -1100,9 +1124,12 @@ namespace SeamlessInteriors
                     if (openedNow) opened++;
                 }
                 instance.FiresRestored = true;
+                handled++;
             }
 
-            ModLogger.Info($"[FIRE-RESTORE] {restored} fires in closed buildings restored ({opened} buildings were opened for one frame to do it; {fromFiles} buildings read their own fire file, {fromGameSave} the game's save).");
+            if (handled > 0)
+                ModLogger.Info($"[FIRE-RESTORE] {restored} fires in closed buildings restored ({opened} buildings were opened for one frame to do it; {fromFiles} buildings read their own fire file, {fromGameSave} the game's save).");
+            return handled;
         }
 
         // Fires stacked on top of each other: fires within a few centimetres are copies, and only unlit, unowned copies that are not the keeper may be removed.

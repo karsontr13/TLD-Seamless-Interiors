@@ -65,7 +65,7 @@ namespace SeamlessInteriors
             }
 
             // Right after a load the saved state outranks everything else, since the clone the player saved in may not be built yet.
-            if (IsLoadStateAuthoritative() || IsAnyCloningActive() || s_ScreenHeldBlack)
+            if (IsLoadStateAuthoritative() || IsCloningNearPlayer() || s_ScreenHeldBlack)
             {
                 s_InsideFlagOutsideConfirmations = 0;
                 return;
@@ -74,7 +74,8 @@ namespace SeamlessInteriors
             // The deciding test is not geometric: entering a building opens its clone, so with every clone closed the player cannot be inside it.
             foreach (var instance in ActiveInteriors.Values)
             {
-                if (instance == null) continue;
+                // A building being built far away is switched on unseen, with nobody inside it.
+                if (instance == null || instance.IsCloningRoutineActive) continue;
                 if (instance.MasterInterior == null) continue;
                 if (instance.MasterInterior.activeInHierarchy)
                 {

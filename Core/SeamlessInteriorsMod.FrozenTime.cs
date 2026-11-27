@@ -13,9 +13,8 @@ namespace SeamlessInteriors
 
         public static void TickClosedInteriorTime()
         {
-            // Cloning toggles MasterInterior on and off repeatedly and the screen is black
-            // while it runs - there is no game time passing that anyone can observe.
-            if (s_ScreenHeldBlack || IsAnyCloningActive()) return;
+            // Behind the loading screen no game time passes that anyone can observe.
+            if (s_ScreenHeldBlack) return;
 
             var timeOfDay = GameManager.GetTimeOfDayComponent();
             if (timeOfDay == null) return;
@@ -29,7 +28,8 @@ namespace SeamlessInteriors
 
             foreach (var instance in ActiveInteriors.Values)
             {
-                if (instance == null || !instance.RunCompleted) continue;
+                // A building being built switches its clone on and off; it is skipped until it is done.
+                if (instance == null || !instance.RunCompleted || instance.IsCloningRoutineActive) continue;
 
                 GameObject master = instance.MasterInterior;
                 if (master == null) continue;

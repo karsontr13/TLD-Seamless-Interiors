@@ -230,8 +230,8 @@ namespace SeamlessInteriors
                 return;
             }
 
-            // A load is switching the clones on and off behind a black screen.
-            if (s_ScreenHeldBlack || IsAnyCloningActive()) return;
+            // A load is switching the clones on and off behind a black screen; a building still being built is skipped below.
+            if (s_ScreenHeldBlack) return;
 
             float now = Time.realtimeSinceStartup;
             bool slowTick = now >= s_NextExteriorEffectsTick;
@@ -247,7 +247,7 @@ namespace SeamlessInteriors
 
             foreach (var instance in ActiveInteriors.Values)
             {
-                if (instance == null || !instance.RunCompleted || instance.InteriorPersisted) continue;
+                if (instance == null || !instance.RunCompleted || instance.IsCloningRoutineActive || instance.InteriorPersisted) continue;
                 if (instance.MasterInterior == null || instance.ExteriorShell == null) continue;
 
                 ExteriorFireEffect effects = instance.ExteriorEffects;
