@@ -64,6 +64,9 @@ namespace SeamlessInteriors
 
             if (anyInstance != null)
                 UpdateGlobalEnvironment(anyInstance);
+            // Nothing built near the player: the outdoor lighting strength is still put back, since a template room may have written its own.
+            else
+                LightingManager.SetLightingStrengthDefault();
 
             // Enable the renderers of every instance.
             foreach (var instance in ActiveInteriors.Values)
@@ -283,6 +286,41 @@ namespace SeamlessInteriors
             var exteriorScene = RealSceneByName(regionSceneName);
             if (exteriorScene.isLoaded) UnityEngine.SceneManagement.SceneManager.SetActiveScene(exteriorScene);
             s_PristineTemplates[baseName] = template;
+            TakeTemplateOffGameLists(template, baseName);
+        }
+
+        // The template's objects woke up as the scene loaded and registered with the game, so its gear and furniture
+        // would go into the game's save; they are taken off those lists (destroying them took the region's lightmaps with them).
+        private static void TakeTemplateOffGameLists(GameObject template, string baseName)
+        {
+            int gearRemoved = 0, placeablesRemoved = 0;
+            try
+            {
+                var gearList = Il2Cpp.GearManager.m_Gear;
+                if (gearList != null)
+                    foreach (var gear in template.GetComponentsInChildren<Il2Cpp.GearItem>(true))
+                        if (gear != null && gearList.Remove(gear)) gearRemoved++;
+
+                var placeables = Il2CppTLD.Placement.PlaceableManager.s_Placeables;
+                if (placeables != null)
+                {
+                    var keys = new List<string>();
+                    foreach (var entry in placeables)
+                    {
+                        var handle = entry.Value != null ? entry.Value.m_Handle : null;
+                        if (handle == null || handle.gameObject == null) continue;
+                        if (handle.transform.root.gameObject == template) keys.Add(entry.Key);
+                    }
+                    foreach (string key in keys) placeables.Remove(key);
+                    placeablesRemoved = keys.Count;
+                }
+            }
+            catch (System.Exception exception)
+            {
+                ModLogger.Warning($"[TEMPLATE] {baseName}: the template could not be taken off the game's lists: {exception.Message}");
+            }
+            if (s_DebugBounds)
+                ModLogger.Info($"[TEMPLATE] {baseName}: {gearRemoved} gear items and {placeablesRemoved} placeables taken off the game's lists.");
         }
 
         private static bool IsSceneSharedInRegion(InteriorConfig config)

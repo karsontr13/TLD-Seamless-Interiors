@@ -694,7 +694,9 @@ namespace SeamlessInteriors
                 clone = ClonedInteriorLightingGuard.FindOwningInstance(__instance.transform);
                 if (clone != null) s_CloneOf[id] = clone;
             }
-            if (clone == null || ClonedInteriorLightingGuard.IsOwner(clone)) return;
+            // A template scene's manager (OnDemandBuild.cs) is no room anyone stands in: its write is undone too.
+            if (clone == null && !ClonedInteriorLightingGuard.IsInCloneTemplateScene(__instance)) return;
+            if (clone != null && ClonedInteriorLightingGuard.IsOwner(clone)) return;
 
             __state = true;
             s_Clone = clone;
@@ -711,7 +713,7 @@ namespace SeamlessInteriors
         {
             if (!__state) return null;
             Vector4 written = Shader.GetGlobalVector(s_LightingStrengthId);
-            if (written != s_Before) ClonedInteriorLightingGuard.RecordRoomLightingStrength(s_Clone, written);
+            if (written != s_Before && s_Clone != null) ClonedInteriorLightingGuard.RecordRoomLightingStrength(s_Clone, written);
             if (ClonedInteriorLightingGuard.Owner == null) Il2Cpp.LightingManager.SetLightingStrengthDefault();
             else Shader.SetGlobalVector(s_LightingStrengthId, s_Saved);
             return null;
