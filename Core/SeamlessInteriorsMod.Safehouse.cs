@@ -122,6 +122,7 @@ namespace SeamlessInteriors
         // session, which never finish again. A room nobody asked to build yet does not count.
         public static bool AreAllInstancesReady()
         {
+            if (IsTemplatePrewarmPending) return false;
             string region = ReadReal(() => GameManager.m_ActiveScene);
             foreach (var instance in ActiveInteriors.Values)
             {

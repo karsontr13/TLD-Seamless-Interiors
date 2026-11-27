@@ -432,7 +432,7 @@ namespace SeamlessInteriors
         // A lighting component in an interior scene loaded only to be cloned: its ambient write darkened the whole world for a frame on every building load.
         public static bool IsInCloneTemplateScene(Component component)
         {
-            if (component == null || !SeamlessInteriorsMod.IsAnyCloningActive()) return false;
+            if (component == null || !(SeamlessInteriorsMod.IsAnyCloningActive() || SeamlessInteriorsMod.IsLoadingInteriorScene)) return false;
             return SeamlessInteriorsMod.IsInteriorLoadedAsCloneTemplate(SeamlessInteriorsMod.RealSceneName(component.gameObject.scene));
         }
 

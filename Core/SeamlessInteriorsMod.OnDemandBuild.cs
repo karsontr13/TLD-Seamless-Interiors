@@ -1,4 +1,6 @@
 using MelonLoader;
+using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace SeamlessInteriors
@@ -11,6 +13,7 @@ namespace SeamlessInteriors
         private static float OnDemandBuildRange => Mathf.Clamp(s_PrefInteriorBuildRange?.Value ?? DEFAULT_BUILD_RANGE, MINIMUM_BUILD_RANGE, MAXIMUM_BUILD_RANGE);
         private const float ON_DEMAND_BUILD_CHECK_INTERVAL = 0.5f;
         private static float s_NextOnDemandBuildCheck;
+        private const float MILLISECONDS_PER_SECOND = 1000f;
 
         // One building can jump the queue: the others wait for the scene load lock until it has taken it.
         private static SeamlessInteriorInstance s_PriorityBuildInstance;
@@ -46,9 +49,72 @@ namespace SeamlessInteriors
             return true;
         }
 
+        // Every house type of the region with a building not built yet is loaded once behind the loading screen, so a build during play
+        // copies a kept template instead of loading scenes, whose arrival took one frame of 100-175 ms.
+        private static bool s_TemplatePrewarmPending;
+        private static string s_PrewarmingBaseName;
+
+        public static bool IsTemplatePrewarmPending => s_TemplatePrewarmPending;
+
+        public static bool IsPrewarmingTemplate(string baseName)
+        {
+            return baseName != null && baseName == s_PrewarmingBaseName;
+        }
+
+        private static IEnumerator PrewarmRegionTemplates(string regionSceneName)
+        {
+            s_TemplatePrewarmPending = true;
+            float startedAt = Time.realtimeSinceStartup;
+            int loaded = 0;
+            var seen = new HashSet<string>();
+            foreach (var config in SupportedInteriors)
+            {
+                if (config == null || config.ExteriorSceneName != regionSceneName) continue;
+                string baseName = config.InteriorSceneBaseName;
+                if (string.IsNullOrEmpty(baseName) || !seen.Add(baseName)) continue;
+                if (s_PristineTemplates.TryGetValue(baseName, out GameObject existing) && existing != null) continue;
+                if (!NeedsTemplate(regionSceneName, baseName)) continue;
+
+                while (IsLoadingInteriorScene) yield return null;
+                if (!RealSceneByName(regionSceneName).isLoaded) break;
+                // A build of this type took the lock first and keeps its own copy.
+                if (s_PristineTemplates.TryGetValue(baseName, out existing) && existing != null) continue;
+
+                TakeSceneLoadLock();
+                s_PrewarmingBaseName = baseName;
+                yield return LoadPristineTemplate(baseName, regionSceneName);
+                s_PrewarmingBaseName = null;
+                s_SceneLoadLock = false;
+                loaded++;
+            }
+            s_TemplatePrewarmPending = false;
+            if (loaded > 0)
+                ModLogger.Info($"[ON-DEMAND] {loaded} house types were prepared behind the loading screen in {(Time.realtimeSinceStartup - startedAt) * MILLISECONDS_PER_SECOND:F0} ms; buildings built later copy them.");
+        }
+
+        // A building of this type is left for later and no build of it is running to keep a copy.
+        private static bool NeedsTemplate(string regionSceneName, string baseName)
+        {
+            bool waiting = false;
+            foreach (var instance in ActiveInteriors.Values)
+            {
+                if (instance == null || instance.Config == null || instance.Config.ExteriorSceneName != regionSceneName) continue;
+                if (instance.Config.InteriorSceneBaseName != baseName) continue;
+                if (instance.BuildQueued || instance.IsCloningRoutineActive) return false;
+                if (!instance.RunCompleted && !instance.InteriorPersisted) waiting = true;
+            }
+            return waiting;
+        }
+
+        // The longest frame seen while a building is built during play, reported when it is done.
+        private static float s_LongestFrameWhileBuilding;
+
         // The nearest unbuilt building within range is built; one at a time, so a build during play costs one building's frames.
         public static void TickOnDemandBuilds(Vector3 playerPosition)
         {
+            if (s_RegionBatchDone && IsAnyCloningActive() && Time.unscaledDeltaTime > s_LongestFrameWhileBuilding)
+                s_LongestFrameWhileBuilding = Time.unscaledDeltaTime;
+
             if (!IsOnDemandBuildEnabled || s_ScreenHeldBlack || s_Instance == null) return;
             if (Time.time < s_NextOnDemandBuildCheck) return;
             s_NextOnDemandBuildCheck = Time.time + ON_DEMAND_BUILD_CHECK_INTERVAL;
@@ -70,6 +136,7 @@ namespace SeamlessInteriors
             if (nearest == null) return;
 
             nearest.BuildQueued = true;
+            s_LongestFrameWhileBuilding = 0f;
             ModLogger.Info($"[ON-DEMAND] {nearest.Config.ResolvedInstanceId} is {nearestDistance:F0} m away, building it.");
             MelonCoroutines.Start(s_Instance.Run(nearest));
         }
@@ -79,6 +146,8 @@ namespace SeamlessInteriors
         {
             GuardedCall(() => RevalidateExteriorShell(instance, "built on demand"), instance.Config.ResolvedInstanceId, "shell check after an on-demand build");
             FixPlaceableManagerSerializeInventoryPatch.PruneCloneEntries("built on demand");
+            ModLogger.Info($"[ON-DEMAND] {instance.Config.ResolvedInstanceId} built; the longest frame while it was built took {s_LongestFrameWhileBuilding * MILLISECONDS_PER_SECOND:F0} ms.");
+            s_LongestFrameWhileBuilding = 0f;
         }
 
         // Another building asked to go first and has not loaded its scene yet; a request older than the lock cap is ignored.
@@ -118,6 +187,8 @@ namespace SeamlessInteriors
             s_PriorityBuildInstance = null;
             s_PriorityBuildTookLock = false;
             s_DoorBuildHeldBlack = false;
+            s_TemplatePrewarmPending = false;
+            s_PrewarmingBaseName = null;
         }
 
         // Holds the loading text over a door's black screen while its building is built.

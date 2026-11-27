@@ -1105,6 +1105,10 @@ namespace SeamlessInteriors
                 }
             }
 
+            // The house types left for later are loaded now, behind the loading screen.
+            if (IsOnDemandBuildEnabled && playerPlaced && leftForLater > 0 && configs.Count > 0)
+                MelonCoroutines.Start(PrewarmRegionTemplates(configs[0].ExteriorSceneName));
+
             // Nothing near the player to build: no Run will finish to close the load, so it is closed here.
             if (started == 0 && priorityInstance == null)
                 MelonCoroutines.Start(TryBatchUpdateEnvironment());
@@ -1190,7 +1194,8 @@ namespace SeamlessInteriors
                     else if (squaredDistance < nearestBuilt) { environmentSource = instance; nearestBuilt = squaredDistance; }
                     continue;
                 }
-                // A building left for later (OnDemandBuild.cs) is not waited for.
+                // A building left for later (OnDemandBuild.cs) is not waited for; the templates prepared for it are.
+                if (s_TemplatePrewarmPending) return false;
                 if (!savedInside && !instance.BuildQueued && !instance.IsCloningRoutineActive) continue;
                 if (savedInside || squaredDistance <= nearbySquared) return false;
                 stillBuilding++;
