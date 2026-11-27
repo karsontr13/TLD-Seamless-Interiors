@@ -1136,7 +1136,8 @@ namespace SeamlessInteriors
             LightingManager.OnLevelLoadComplete();
             LightingManager.SetLightingStrengthDefault();
 
-            UnityEngine.DynamicGI.UpdateEnvironment();
+            // With the screen open it showed as a blue tint for a frame or two until the game rewrote the ambient probe itself.
+            if (s_ScreenHeldBlack) UnityEngine.DynamicGI.UpdateEnvironment();
 
             // Restore the lightmaps - the outdoor ones must survive in both modes.
             UnityEngine.LightmapSettings.lightmaps = cachedLightmaps;

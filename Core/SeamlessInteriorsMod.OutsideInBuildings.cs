@@ -218,6 +218,8 @@ namespace SeamlessInteriors
                 var instance = pair.Value;
                 if (instance == null || instance.ExteriorShell == null || instance.MasterInterior == null) continue;
                 if (instance.Config == null || string.IsNullOrEmpty(instance.Config.ExteriorShellPrefabName)) continue;
+                // A room still being built behind an early-opened loading screen is not shown yet.
+                if (!IsBuiltForPlay(instance)) continue;
 
                 string id = instance.Config.ResolvedInstanceId;
                 if (s_OutsideInUnsupported.Contains(id) || IsOutsideInBuilding(id)) continue;

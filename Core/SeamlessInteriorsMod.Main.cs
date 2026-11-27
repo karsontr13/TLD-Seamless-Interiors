@@ -48,6 +48,11 @@ namespace SeamlessInteriors
 
         public static bool IsLazyContentEnabled => s_PrefEnableLazyInteriorContent?.Value ?? true;
 
+        // Whether the loading screen opens once the player's own and nearby buildings are built, the far ones finishing behind it.
+        private static MelonPreferences_Entry<bool> s_PrefEarlyScreenRelease;
+
+        public static bool IsEarlyScreenReleaseEnabled => s_PrefEarlyScreenRelease?.Value ?? true;
+
         // Whether the import switches off scene furniture the game's save lists as "Removed"; off is the safer direction if the flag is ever read wrong.
         private static MelonPreferences_Entry<bool> s_PrefApplyLegacyRemovedObjects;
 
@@ -145,6 +150,13 @@ namespace SeamlessInteriors
                 true,
                 "Lazy Interior Content",
                 "Restores a building's items and container contents only when the player comes near it, instead of filling every building in the region during the loading screen. Turn off to go back to the old, eager behaviour."
+            );
+
+            s_PrefEarlyScreenRelease = s_PrefCategory.CreateEntry<bool>(
+                "EarlyScreenRelease",
+                true,
+                "Early Loading Screen Release",
+                "Opens the loading screen as soon as the building the player is in and the buildings near the player are built; the far ones finish in the first seconds of play. Turn off to keep the screen black until every building of the region is built."
             );
 
             s_PrefApplyLegacyRemovedObjects = s_PrefCategory.CreateEntry<bool>(
@@ -1016,9 +1028,13 @@ namespace SeamlessInteriors
             {
                 MelonCoroutines.Start(StartDeferredInstances(deferredConfigs, priorityInstance));
             }
+
+            if (expectedInstanceCount > 0 && IsEarlyScreenReleaseEnabled)
+                MelonCoroutines.Start(ReleaseScreenWhenNearbyBuilt(sceneName, savedInsideId));
         }
 
         private const float PRIORITY_INSTANCE_MAXIMUM_WAIT_SECONDS = 30f;
+        private const float PLAYER_PLACEMENT_MAXIMUM_WAIT_SECONDS = 10f;
 
         private IEnumerator StartDeferredInstances(List<InteriorConfig> configs, SeamlessInteriorInstance priorityInstance)
         {
@@ -1030,6 +1046,15 @@ namespace SeamlessInteriors
                     yield return null;
             }
 
+            // Nearest first: scene loads take turns, and the loading screen waits only for the buildings near the player.
+            float placementGiveUpAt = Time.time + PLAYER_PLACEMENT_MAXIMUM_WAIT_SECONDS;
+            Vector3 playerPosition;
+            while (!TryGetPlacedPlayerPosition(out playerPosition) && Time.time < placementGiveUpAt)
+                yield return null;
+            if (TryGetPlacedPlayerPosition(out playerPosition))
+                configs.Sort((first, second) => NoGarbageMath.SquaredLength(NoGarbageMath.Sub(first.FallbackPosition, playerPosition))
+                    .CompareTo(NoGarbageMath.SquaredLength(NoGarbageMath.Sub(second.FallbackPosition, playerPosition))));
+
             foreach (var config in configs)
             {
                 string key = config.ResolvedInstanceId;
@@ -1040,6 +1065,89 @@ namespace SeamlessInteriors
                     MelonCoroutines.Start(WaitForPlayerThenRun(instance, false));
                 }
             }
+        }
+
+        private static bool TryGetPlacedPlayerPosition(out Vector3 position)
+        {
+            position = Vector3.zero;
+            Transform playerTransform = GameManager.GetPlayerTransform();
+            if (playerTransform == null) return false;
+            position = playerTransform.position;
+            return NoGarbageMath.SquaredLength(position) > 1f;
+        }
+
+        private static bool IsBuiltForPlay(SeamlessInteriorInstance instance)
+        {
+            return instance.RunCompleted && !instance.IsCloningRoutineActive && !instance.InteriorPersisted;
+        }
+
+        // The buildings within the window dressing range: the ones the player can see into or reach in the first seconds of play.
+        private const float EARLY_RELEASE_NEARBY_RANGE = OUTSIDE_IN_DRESSING_RANGE;
+        private const float EARLY_RELEASE_MAXIMUM_WAIT_SECONDS = 60f;
+
+        // Opens the loading screen once the player's own building and the nearby ones are built; the far ones finish behind it and the batch fix still runs when they are done.
+        private IEnumerator ReleaseScreenWhenNearbyBuilt(string regionSceneName, string savedInsideId)
+        {
+            float startedAt = Time.realtimeSinceStartup;
+            float giveUpAt = Time.time + EARLY_RELEASE_MAXIMUM_WAIT_SECONDS;
+            SeamlessInteriorInstance environmentSource = null;
+            int stillBuilding = 0;
+            while (s_ScreenHeldBlack && Time.time < giveUpAt)
+            {
+                if (NearbyBuildingsBuilt(regionSceneName, savedInsideId, out environmentSource, out stillBuilding)) break;
+                yield return null;
+            }
+
+            // Every building done: the batch environment fix opens the screen as before.
+            if (!s_ScreenHeldBlack || environmentSource == null || stillBuilding == 0) yield break;
+
+            // A couple more frames, so the renderers come up.
+            yield return null;
+            yield return null;
+            if (!s_ScreenHeldBlack) yield break;
+
+            UpdateGlobalEnvironment(environmentSource);
+            foreach (var instance in ActiveInteriors.Values)
+            {
+                if (instance == null || instance.Config == null || instance.Config.ExteriorSceneName != regionSceneName) continue;
+                if (!IsBuiltForPlay(instance) || instance.MasterInterior == null) continue;
+                ShowCloneRenderers(instance);
+                RestoreInteriorItemColliders(instance);
+            }
+            PrewarmBuildingFrostSheet();
+
+            s_ScreenHeldBlack = false;
+            HideLoadingOverlay();
+            CameraFade.FadeIn(0.5f, 0f, null);
+            MelonCoroutines.Start(FinishPendingArrival());
+            ModLogger.Info($"[SCREEN-RELEASE] Early: the player's building and those within {EARLY_RELEASE_NEARBY_RANGE:F0} m are built, opening the screen; {stillBuilding} far buildings finish behind it (waited {(Time.realtimeSinceStartup - startedAt) * 1000f:F0} ms).");
+        }
+
+        // True when the saved-inside building and every building near the player are built and at least one of them can lend the environment fix.
+        private static bool NearbyBuildingsBuilt(string regionSceneName, string savedInsideId, out SeamlessInteriorInstance environmentSource, out int stillBuilding)
+        {
+            environmentSource = null;
+            stillBuilding = 0;
+            Vector3 playerPosition;
+            if (!TryGetPlacedPlayerPosition(out playerPosition)) return false;
+
+            float nearestBuilt = float.MaxValue;
+            float nearbySquared = EARLY_RELEASE_NEARBY_RANGE * EARLY_RELEASE_NEARBY_RANGE;
+            foreach (var instance in ActiveInteriors.Values)
+            {
+                if (instance == null || instance.Config == null || instance.Config.ExteriorSceneName != regionSceneName) continue;
+                bool savedInside = instance.Config.ResolvedInstanceId == savedInsideId;
+                float squaredDistance = NoGarbageMath.SquaredLength(NoGarbageMath.Sub(instance.Config.FallbackPosition, playerPosition));
+                if (IsBuiltForPlay(instance))
+                {
+                    if (savedInside) { environmentSource = instance; nearestBuilt = -1f; }
+                    else if (squaredDistance < nearestBuilt) { environmentSource = instance; nearestBuilt = squaredDistance; }
+                    continue;
+                }
+                if (savedInside || squaredDistance <= nearbySquared) return false;
+                stillBuilding++;
+            }
+            return environmentSource != null;
         }
 
         // Closes what OnSceneWasInitialized opened for the persist flow; one release is enough however many buildings the region reattached.
@@ -1109,6 +1217,13 @@ namespace SeamlessInteriors
                 s_ScreenHeldBlack = false;
                 HideLoadingOverlay();
                 CameraFade.FadeIn(0.5f, 0f, null);
+            }
+
+            // An early-opened screen leaves far buildings building: their scans keep sharing the load window until they are done.
+            while (IsAnyCloningActive() && waited < maximumWait)
+            {
+                yield return new WaitForSeconds(1f);
+                waited += 1f;
             }
 
             // The load window has to be closed here too: if TryBatchUpdateEnvironment never
