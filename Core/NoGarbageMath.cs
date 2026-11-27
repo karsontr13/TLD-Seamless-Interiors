@@ -49,6 +49,14 @@ namespace SeamlessInteriors
                                matrix.m30 * point.x + matrix.m31 * point.y + matrix.m32 * point.z + matrix.m33);
         }
 
+        // Matrix4x4.MultiplyPoint3x4: rotation, scale and translation, no projection.
+        internal static Vector3 MulPoint(Matrix4x4 matrix, Vector3 point)
+        {
+            return new Vector3(matrix.m00 * point.x + matrix.m01 * point.y + matrix.m02 * point.z + matrix.m03,
+                               matrix.m10 * point.x + matrix.m11 * point.y + matrix.m12 * point.z + matrix.m13,
+                               matrix.m20 * point.x + matrix.m21 * point.y + matrix.m22 * point.z + matrix.m23);
+        }
+
         // Matrix4x4.MultiplyVector: the upper 3x3 only.
         internal static Vector3 MulDirection(Matrix4x4 matrix, Vector3 direction)
         {

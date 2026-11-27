@@ -710,29 +710,33 @@ namespace SeamlessInteriors
             }
             s_OutsideInPairedCount = paired;
 
-            // Step-by-step timing of the setup, so the slow step can be found by measurement.
-            var stepTimer = System.Diagnostics.Stopwatch.StartNew();
             ApplyWindowFitsToApertures(shellName);
-            double fitsMilliseconds = stepTimer.Elapsed.TotalMilliseconds;
             AssignOutsideInViews(id);
-            double viewsMilliseconds = stepTimer.Elapsed.TotalMilliseconds;
-            BuildOutsideInFrostOverlays(instance);
-            double frostMilliseconds = stepTimer.Elapsed.TotalMilliseconds;
-            BuildOutsideInRecessObjects(instance);
-            BuildCopiedShellDrifts(instance);
+            s_OutsideInDressingPretendCount = pretend;
+            // The frost, recess, drifts and covers follow in DressOutsideInStep, one step a frame.
+            return true;
+        }
+
+        // The dressing after the pairing, one step a frame: all in one frame it stalled the game for 75-630 ms on the way up to a building.
+        private const int OUTSIDE_IN_DRESSING_STEP_COUNT = 4;
+        private static int s_OutsideInDressingPretendCount;
+
+        // Runs one step on the bound building; true once the last one is done.
+        private static bool DressOutsideInStep(SeamlessInteriorInstance instance, int step)
+        {
+            switch (step)
+            {
+                case 0: BuildOutsideInFrostOverlays(instance); return false;
+                case 1: BuildOutsideInRecessObjects(instance); return false;
+                case 2: BuildCopiedShellDrifts(instance); return false;
+            }
+
             BuildOutsideCovers(instance);
-            double recessMilliseconds = stepTimer.Elapsed.TotalMilliseconds;
-
-            int driftSlabs = 0;
-            for (int index = 0; index < s_OutsideInApertureDrifts.Count; index++)
-                if (s_OutsideInApertureDrifts[index] != null) driftSlabs += s_OutsideInApertureDrifts[index].Count;
-
-            ModLogger.Info($"[OUTSIDE-IN] {id}: setup step by step, ms: window fits {fitsMilliseconds:F1}, views {(viewsMilliseconds - fitsMilliseconds):F1}, frost {(frostMilliseconds - viewsMilliseconds):F1}, recess {(recessMilliseconds - frostMilliseconds):F1}, whole function {lapTimer.Elapsed.TotalMilliseconds:F1}; {s_OutsideInApertures.Count} windows, {driftSlabs} snow slabs copied.");
             s_OutsideInAppliedRecess = -1f;     // force ApplyOutsideInRecess on the next tick
             // Always said when NOTHING paired, which is a building with no view through any window;
             // otherwise only with Verbose Logging on (F7).
-            if (s_DebugBounds || paired == 0)
-                ModLogger.Info($"[OUTSIDE-IN] {id} ({shellName}): {s_OutsideInApertures.Count} windows on the outside of the building, {paired} matched to a window of the room, {pretend} more shown with no window in the room behind them; frost and snow set up on them.");
+            if (s_DebugBounds || s_OutsideInPairedCount == 0)
+                ModLogger.Info($"[OUTSIDE-IN] {s_OutsideInInstanceId} ({instance.Config.ExteriorShellPrefabName}): {s_OutsideInApertures.Count} windows on the outside of the building, {s_OutsideInPairedCount} matched to a window of the room, {s_OutsideInDressingPretendCount} more shown with no window in the room behind them; frost and snow set up on them.");
             return true;
         }
 
@@ -747,6 +751,8 @@ namespace SeamlessInteriors
             SceneScan.Begin();
             try
             {
+                // The physics search of the building's box, as on the way out: a whole-scene search here cost 140-190 ms in one frame.
+                QuickExitSearch(instance);
                 // Copies first, then what is left: an object at the building with no twin in the room is the room's own and is never carried up (TryCarryStrayToParkedRoom).
                 PurgeLeakedCloneGearDuplicates(instance);
                 AdoptStrayInteriorObjects(instance);
@@ -755,7 +761,11 @@ namespace SeamlessInteriors
             {
                 ModLogger.Warning($"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: could not clean up the copies of this room's items that the game's save left at the building: {exception.Message}");
             }
-            finally { SceneScan.End(); }
+            finally
+            {
+                SceneScan.SetLocal(null, null);
+                SceneScan.End();
+            }
         }
 
         private static bool BorrowInteriorForOutsideIn(SeamlessInteriorInstance instance)
@@ -1769,29 +1779,12 @@ namespace SeamlessInteriors
             }
             if (frostTexture == null)
             {
-                Material best = null;
-                var loaded = Resources.FindObjectsOfTypeAll<Material>();
-                for (int index = 0; index < loaded.Length; index++)
-                {
-                    var material = loaded[index];
-                    if (material == null || material.mainTexture == null || material.renderQueue < 2500) continue;
-                    string name = material.name;
-                    if (name.IndexOf("WindowGlassMix", System.StringComparison.Ordinal) < 0) continue;
-                    if (name.StartsWith("SeamlessInteriors_", System.StringComparison.Ordinal)) continue;
-                    bool exterior = name.IndexOf("Ext", System.StringComparison.Ordinal) >= 0;
-                    if (best == null || (exterior && best.name.IndexOf("Ext", System.StringComparison.Ordinal) < 0)) best = material;
-                }
+                Material best = FindLoadedGlassSheetMaterial();
                 if (best != null)
                 {
                     frostTexture = best.mainTexture;
                     frostScale = best.mainTextureScale;
                     frostOffset = best.mainTextureOffset;
-                    if (best.name.IndexOf("Ext", System.StringComparison.Ordinal) >= 0)
-                    {
-                        s_OutsideInBuildingFrostSheet = frostTexture;
-                        s_OutsideInBuildingFrostScale = frostScale;
-                        s_OutsideInBuildingFrostOffset = frostOffset;
-                    }
                     if (s_DebugBounds)
                         ModLogger.Info($"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: the room has no frosted glass of its own; the frost is taken from the see-through variant of the building's own pane sheet ('{best.name}', texture '{frostTexture.name}').");
                 }
@@ -1988,6 +1981,38 @@ namespace SeamlessInteriors
         // Unity's own null test tells when a region change has unloaded it; it is then looked for again.
         private static Texture s_OutsideInBuildingFrostSheet;
         private static Vector2 s_OutsideInBuildingFrostScale = Vector2.one, s_OutsideInBuildingFrostOffset = Vector2.zero;
+
+        // The see-through glass material among all loaded ones, the building's own ("Ext") preferred and kept; the search walks every material in the game.
+        private static Material FindLoadedGlassSheetMaterial()
+        {
+            Material best = null;
+            var loaded = Resources.FindObjectsOfTypeAll<Material>();
+            for (int index = 0; index < loaded.Length; index++)
+            {
+                var material = loaded[index];
+                if (material == null || material.mainTexture == null || material.renderQueue < 2500) continue;
+                string name = material.name;
+                if (name.IndexOf("WindowGlassMix", System.StringComparison.Ordinal) < 0) continue;
+                if (name.StartsWith("SeamlessInteriors_", System.StringComparison.Ordinal)) continue;
+                bool exterior = name.IndexOf("Ext", System.StringComparison.Ordinal) >= 0;
+                if (best == null || (exterior && best.name.IndexOf("Ext", System.StringComparison.Ordinal) < 0)) best = material;
+            }
+            if (best != null && best.name.IndexOf("Ext", System.StringComparison.Ordinal) >= 0)
+            {
+                s_OutsideInBuildingFrostSheet = best.mainTexture;
+                s_OutsideInBuildingFrostScale = best.mainTextureScale;
+                s_OutsideInBuildingFrostOffset = best.mainTextureOffset;
+            }
+            return best;
+        }
+
+        // Done behind the loading screen: on the way up to the first building it cost about 100 ms in one frame.
+        internal static void PrewarmBuildingFrostSheet()
+        {
+            if (!OutsideInFrostFromBuildingSheet || s_OutsideInBuildingFrostSheet != null) return;
+            try { FindLoadedGlassSheetMaterial(); }
+            catch (System.Exception exception) { ModLogger.Warning($"[OUTSIDE-IN] frost sheet prewarm: {exception.Message}"); }
+        }
 
         private const float OUTSIDE_IN_FROST_BORROW_TEXTURE_COORDINATE_TOLERANCE = 0.04f;
         private const float OUTSIDE_IN_FROST_BORROW_SIZE_TOLERANCE = 0.10f;
@@ -2497,40 +2522,9 @@ namespace SeamlessInteriors
         {
             DestroyOutsideInBarCaps();
 
-            // The shell's most detailed readable mesh, to world space once for all its windows.
-            Mesh shellMesh = null;
-            Vector3[] shellWorld = null;
-            if (s_OutsideInInstance != null && s_OutsideInInstance.ExteriorShell != null)
-            {
-                Transform shellTransform = null;
-                var shellFilters = s_OutsideInInstance.ExteriorShell.GetComponentsInChildren<MeshFilter>(true);
-                for (int index = 0; index < shellFilters.Length; index++)
-                {
-                    var candidate = shellFilters[index];
-                    if (candidate == null || candidate.sharedMesh == null || !candidate.sharedMesh.isReadable) continue;
-                    if (shellMesh != null && candidate.sharedMesh.vertexCount <= shellMesh.vertexCount) continue;
-
-                    // The wall mesh is the one that carries the panes. A roof-snow mesh can be bigger.
-                    var candidateRenderer = candidate.GetComponent<MeshRenderer>();
-                    if (candidateRenderer == null) continue;
-                    bool carriesGlass = false;
-                    Material[] candidateMaterials = candidateRenderer.sharedMaterials;
-                    for (int deepIndex = 0; deepIndex < candidateMaterials.Length; deepIndex++)
-                        if (candidateMaterials[deepIndex] != null && IsShellGlassMaterial(candidateMaterials[deepIndex])) { carriesGlass = true; break; }
-                    // While the building is dressed the panes wear the hidden-pane material instead.
-                    for (int deepIndex = 0; deepIndex < candidateMaterials.Length && !carriesGlass; deepIndex++)
-                        if (candidateMaterials[deepIndex] != null && candidateMaterials[deepIndex] == s_OutsideInHiddenPaneMaterial) carriesGlass = true;
-                    if (!carriesGlass) continue;
-                    shellMesh = candidate.sharedMesh;
-                    shellTransform = candidate.transform;
-                }
-                if (shellMesh != null)
-                {
-                    Vector3[] local = shellMesh.vertices;
-                    shellWorld = new Vector3[local.Length];
-                    for (int index = 0; index < local.Length; index++) shellWorld[index] = shellTransform.TransformPoint(local[index]);
-                }
-            }
+            // The shell's wall mesh in world space, read once for all its windows (cached by TryGetShellWorldMesh).
+            Vector3[] shellWorld; int[] shellTriangles;
+            TryGetShellWorldMesh(s_OutsideInInstance, out shellWorld, out shellTriangles);
 
             for (int apertureIndex = 0; apertureIndex < s_OutsideInApertures.Count; apertureIndex++)
             {
@@ -2595,7 +2589,7 @@ namespace SeamlessInteriors
 
                 // Sized from the shell's bar, not the interior's: the portal lines the two windows up glass centre to glass centre, so the shell bar's heights carry across.
                 float shellLow, shellHigh;
-                if (TryMeasureShellBar(s_OutsideInApertures[apertureIndex], shellMesh, shellWorld, out shellLow, out shellHigh))
+                if (TryMeasureShellBar(s_OutsideInApertures[apertureIndex], shellTriangles, shellWorld, out shellLow, out shellHigh))
                 {
                     // The bar itself is brought to the same heights, using a private copy of the frame mesh that is given back on return; the game's shared mesh is never written to.
                     float wantedLow = shellLow + OUTSIDE_IN_BAR_UNDERSIDE_OVER_SHELL;
@@ -2755,14 +2749,6 @@ namespace SeamlessInteriors
 
         // The shell's own horizontal bar across one window: the heights of its top and underside
         // relative to the pane center. Same test as for the interior's bar, in the shell's frame.
-        private static bool TryMeasureShellBar(ShellAperture pane, Mesh shellMesh, Vector3[] shellWorld, out float low, out float high)
-        {
-            low = float.MaxValue;
-            high = float.MinValue;
-            if (shellMesh == null || shellWorld == null) return false;
-            return TryMeasureShellBar(pane, shellMesh.triangles, shellWorld, out low, out high);
-        }
-
         [System.Runtime.CompilerServices.MethodImpl(CoverOptimised)]
 
         private static bool TryMeasureShellBar(ShellAperture pane, int[] triangles, Vector3[] shellWorld, out float low, out float high)
@@ -2930,7 +2916,24 @@ namespace SeamlessInteriors
                  + pane.RoomOutward * Vector3.Dot(fromPane, pane.Outward);
         }
 
-        // The shell's most detailed readable wall mesh, in world space.
+        // A shell's wall mesh in world space, kept while the mesh and the shell's placement stay the same: each read copies every vertex out of the engine.
+        private sealed class ShellWorldMesh
+        {
+            public Mesh Source;
+            public Matrix4x4 LocalToWorld;
+            public Vector3[] World;
+            public int[] Triangles;
+        }
+
+        private static readonly Dictionary<int, ShellWorldMesh> s_ShellWorldMeshes = new Dictionary<int, ShellWorldMesh>();
+
+        // Called when a region unloads: its shells are gone.
+        internal static void ForgetShellWorldMeshes()
+        {
+            s_ShellWorldMeshes.Clear();
+        }
+
+        // The shell's most detailed readable wall mesh, in world space. The arrays are shared: callers only read them.
         private static bool TryGetShellWorldMesh(SeamlessInteriorInstance instance, out Vector3[] world, out int[] triangles)
         {
             world = null; triangles = null;
@@ -2955,10 +2958,20 @@ namespace SeamlessInteriors
             }
             if (best == null) return false;
 
+            int shellKey = instance.ExteriorShell.GetInstanceID();
+            Matrix4x4 localToWorld = bestTransform.localToWorldMatrix;
+            ShellWorldMesh cached;
+            if (s_ShellWorldMeshes.TryGetValue(shellKey, out cached) && NoGarbageMath.SameObject(cached.Source, best) && cached.LocalToWorld == localToWorld)
+            {
+                world = cached.World; triangles = cached.Triangles;
+                return true;
+            }
+
             Vector3[] local = best.vertices;
             world = new Vector3[local.Length];
-            for (int index = 0; index < local.Length; index++) world[index] = bestTransform.TransformPoint(local[index]);
+            for (int index = 0; index < local.Length; index++) world[index] = NoGarbageMath.MulPoint(localToWorld, local[index]);
             triangles = best.triangles;
+            s_ShellWorldMeshes[shellKey] = new ShellWorldMesh { Source = best, LocalToWorld = localToWorld, World = world, Triangles = triangles };
             return true;
         }
 

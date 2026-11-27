@@ -89,6 +89,7 @@ namespace SeamlessInteriors
             FixPlaceableManagerSerializeInventoryPatch.PruneCloneEntries("end of load");
             PurgeSavedCopiesOfUnopenedRooms();
             PrewarmWindowCovers();
+            PrewarmBuildingFrostSheet();
             DestroyPristineTemplates();
 
             // RELEASE THE SCREEN: all instances are ready.

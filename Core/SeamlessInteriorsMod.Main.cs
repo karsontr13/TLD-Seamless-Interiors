@@ -1084,6 +1084,7 @@ namespace SeamlessInteriors
 
             if (s_ScreenHeldBlack)
             {
+                PrewarmBuildingFrostSheet();
                 s_ScreenHeldBlack = false;
                 HideLoadingOverlay();
                 CameraFade.FadeIn(0.5f, 0f, null);
@@ -1154,6 +1155,10 @@ namespace SeamlessInteriors
             // region. (see SeamlessInteriorsMod.ExteriorFireEffects.cs)
             if (unloadedSupportedExterior)
                 ForgetExteriorFireEffects();
+
+            // The shells measured for window dressing go with the region.
+            if (unloadedSupportedExterior)
+                ForgetShellWorldMeshes();
 
             // Reset the light ownership state: nobody owns it in the new scene, the outside
             // world writes.

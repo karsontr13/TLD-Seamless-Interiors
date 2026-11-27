@@ -159,6 +159,7 @@ namespace SeamlessInteriors
         // inside a building, or no camera.
         private static void TeardownAllOutsideIn()
         {
+            AbandonOutsideInDressing();
             for (int buildingIndex = s_OutsideInBuildings.Count - 1; buildingIndex >= 0; buildingIndex--)
             {
                 BindOutsideIn(s_OutsideInBuildings[buildingIndex]);
@@ -202,6 +203,12 @@ namespace SeamlessInteriors
                 }
             }
 
+            if (s_OutsideInDressing != null)
+            {
+                ContinueOutsideInDressing(eye, keepRange);
+                return;
+            }
+
             SeamlessInteriorInstance next = null;
             string nextId = null;
             float nextDistance = OUTSIDE_IN_DRESSING_RANGE * OUTSIDE_IN_DRESSING_RANGE;
@@ -229,25 +236,79 @@ namespace SeamlessInteriors
 
             if (next == null) return;
 
-            var timer = System.Diagnostics.Stopwatch.StartNew();
+            // The room's contents are filled in the background from here, so switching the room on at the closer range finds them ready.
+            if (IsLazyContentEnabled) RequestHydration(next);
+
+            long startTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
             var fresh = new OutsideInBuilding();
             fresh.ShellDistance = Mathf.Sqrt(nextDistance);
             BindOutsideIn(fresh);
             if (SetupOutsideInPortals(next, nextId))
             {
-                s_OutsideInBuildings.Add(fresh);
-                if (s_DebugBounds)
-                    ModLogger.Info($"[OUTSIDE-IN] {nextId}: window frost and snow set up (building is {fresh.ShellDistance:F0} m away, took {timer.Elapsed.TotalMilliseconds:F1} ms). Buildings set up so far: {s_OutsideInBuildings.Count}.");
+                s_OutsideInDressing = fresh;
+                s_OutsideInDressingStep = 0;
+                s_OutsideInDressingMilliseconds[0] = ElapsedMillisecondsSince(startTimestamp);
             }
             else
             {
                 s_OutsideInUnsupported.Add(nextId);
-                BindOutsideIn(null);
             }
+            BindOutsideIn(null);
+        }
+
+        // The building being dressed, one step a frame, and joined to the set once every step is done; until then the tick leaves it alone and the shell looks as the game made it.
+        private static OutsideInBuilding s_OutsideInDressing;
+        private static int s_OutsideInDressingStep;
+        private static readonly double[] s_OutsideInDressingMilliseconds = new double[OUTSIDE_IN_DRESSING_STEP_COUNT + 1];
+
+        private static double ElapsedMillisecondsSince(long startTimestamp)
+        {
+            return (System.Diagnostics.Stopwatch.GetTimestamp() - startTimestamp) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        }
+
+        // One dressing step for the building being dressed; it is given up if it went away or out of range meanwhile.
+        private static void ContinueOutsideInDressing(Vector3 eye, float keepRange)
+        {
+            var building = s_OutsideInDressing;
+            var instance = building.Instance;
+            SeamlessInteriorInstance current;
+            bool alive = instance != null && instance.ExteriorShell != null && instance.MasterInterior != null
+                         && building.InstanceId != null
+                         && ActiveInteriors.TryGetValue(building.InstanceId, out current) && current == instance;
+            if (alive) building.ShellDistance = ShellDistanceFrom(instance, eye);
+            if (!alive || building.ShellDistance > keepRange)
+            {
+                AbandonOutsideInDressing();
+                return;
+            }
+
+            long startTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
+            BindOutsideIn(building);
+            int step = s_OutsideInDressingStep++;
+            bool finished = DressOutsideInStep(instance, step);
+            s_OutsideInDressingMilliseconds[step + 1] = ElapsedMillisecondsSince(startTimestamp);
+            if (!finished)
+            {
+                BindOutsideIn(null);
+                return;
+            }
+
+            s_OutsideInDressing = null;
+            s_OutsideInBuildings.Add(building);
+            ModLogger.Info($"[OUTSIDE-IN] {building.InstanceId}: window frost and snow set up over {step + 2} frames (building is {building.ShellDistance:F0} m away); ms per frame: pairing {s_OutsideInDressingMilliseconds[0]:F1}, frost {s_OutsideInDressingMilliseconds[1]:F1}, recess {s_OutsideInDressingMilliseconds[2]:F1}, drifts {s_OutsideInDressingMilliseconds[3]:F1}, covers {s_OutsideInDressingMilliseconds[4]:F1}. Buildings set up so far: {s_OutsideInBuildings.Count}.");
+        }
+
+        private static void AbandonOutsideInDressing()
+        {
+            if (s_OutsideInDressing == null) return;
+            BindOutsideIn(s_OutsideInDressing);
+            s_OutsideInDressing = null;
+            TeardownOutsideInPortals();
         }
 
         private static bool IsOutsideInBuilding(string id)
         {
+            if (s_OutsideInDressing != null && s_OutsideInDressing.InstanceId == id) return true;
             for (int buildingIndex = 0; buildingIndex < s_OutsideInBuildings.Count; buildingIndex++)
                 if (s_OutsideInBuildings[buildingIndex].InstanceId == id) return true;
             return false;
