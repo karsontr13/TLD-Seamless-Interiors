@@ -1018,18 +1018,16 @@ namespace SeamlessInteriors
             }
         }
 
+        private const float PRIORITY_INSTANCE_MAXIMUM_WAIT_SECONDS = 30f;
+
         private IEnumerator StartDeferredInstances(List<InteriorConfig> configs, SeamlessInteriorInstance priorityInstance)
         {
-            // Wait for the priority instance to finish, if there is one.
+            // Wait for the priority instance to finish, if there is one; asked every frame, since every half second of polling kept the loading screen up longer.
             if (priorityInstance != null)
             {
-                float maximumWait = 30f;
-                float waited = 0f;
-                while (!priorityInstance.RunCompleted && waited < maximumWait)
-                {
-                    yield return new WaitForSeconds(0.5f);
-                    waited += 0.5f;
-                }
+                float giveUpAt = Time.time + PRIORITY_INSTANCE_MAXIMUM_WAIT_SECONDS;
+                while (!priorityInstance.RunCompleted && Time.time < giveUpAt)
+                    yield return null;
             }
 
             foreach (var config in configs)
@@ -1556,7 +1554,8 @@ namespace SeamlessInteriors
             trace?.Begin();
             HandleInitialPlaceables(instance);
             trace?.End("first-furniture");
-            if (!playerSavedInside)
+            // Behind the loading screen every building takes the short waits of the one the player loaded in: nobody sees it, and the long ones kept the screen black for seconds.
+            if (!playerSavedInside && !s_ScreenHeldBlack)
                 yield return new WaitForSeconds(0.5f);
             else
                 yield return null;
@@ -1631,8 +1630,8 @@ namespace SeamlessInteriors
             trace?.End("loot-activation");
 
             // Give container Awake time to fire.
-            // Minimal wait when the player is inside; the normal delay for other scenes.
-            if (!playerSavedInside)
+            // Minimal wait when the player is inside or the loading screen is up; the normal delay otherwise.
+            if (!playerSavedInside && !s_ScreenHeldBlack)
                 yield return new WaitForSeconds(3f);
             else
                 yield return new WaitForSeconds(0.5f);

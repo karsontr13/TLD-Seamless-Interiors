@@ -31,6 +31,8 @@ namespace SeamlessInteriors
 
         // Is a batched environment fix already scheduled? Stops several coroutines starting.
         private static bool s_BatchEnvironmentPending = false;
+        private const float BATCH_ENVIRONMENT_MAXIMUM_WAIT_SECONDS = 30f;
+
         private IEnumerator TryBatchUpdateEnvironment()
         {
             if (s_BatchEnvironmentPending)
@@ -38,14 +40,12 @@ namespace SeamlessInteriors
 
             s_BatchEnvironmentPending = true;
 
-            // Wait for all active instances to finish (30 second cap).
-            float timeout = 30f;
-            float elapsed = 0f;
-            while (elapsed < timeout)
+            // Wait for all active instances to finish (30 second cap), asked every frame so the screen opens as soon as the last one is done.
+            float giveUpAt = Time.time + BATCH_ENVIRONMENT_MAXIMUM_WAIT_SECONDS;
+            while (Time.time < giveUpAt)
             {
                 if (AreAllInstancesReady() && !IsAnyCloningActive()) break;
-                yield return new WaitForSeconds(0.5f);
-                elapsed += 0.5f;
+                yield return null;
             }
 
             // Fix the environment in one go (one flash, not 15).
