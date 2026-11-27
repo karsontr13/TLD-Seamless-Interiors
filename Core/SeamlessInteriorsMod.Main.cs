@@ -1317,6 +1317,7 @@ namespace SeamlessInteriors
             {
                 ResetPriorityBuild();
                 s_RegionBatchDone = false;
+                ResetClosedInteriorClock();
             }
 
             // The game's "junk cleared" flag goes back to the region's own value before the

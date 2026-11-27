@@ -11,21 +11,42 @@ namespace SeamlessInteriors
         // A closed clone's component lists are rebuilt at most this often, as a safety net for save/load paths that put objects into it.
         private const float CLOSED_INTERIOR_RESCAN_INTERVAL = 60f;
 
+        // The game clock at the last tick; -1 until the first tick after a load.
+        private static float s_ClosedTimeLastHours = -1f;
+
+        // A long jump of the clock is advanced in steps of this many game seconds, so a fire runs out before the pot on it stops cooking.
+        private const float CLOSED_TIME_STEP_SECONDS = 600f;
+        private const float SECONDS_PER_HOUR = 3600f;
+
         public static void TickClosedInteriorTime()
         {
-            // Behind the loading screen no game time passes that anyone can observe.
-            if (s_ScreenHeldBlack) return;
-
             var timeOfDay = GameManager.GetTimeOfDayComponent();
             if (timeOfDay == null) return;
 
-            // The exact conversion Fire.Update and CookingPotItem.Update use. With the game
-            // paused Time.deltaTime is 0, so a paused game adds nothing.
-            float timeOfDaySeconds = timeOfDay.GetTODSeconds(Time.deltaTime);
-            if (timeOfDaySeconds <= 0f) return;
+            // Measured on the game clock, not the frame time: time acceleration and waiting move the clock further than the frames say.
+            // Behind the loading screen the clock is set from the save, which is no time spent.
+            float hoursNow = timeOfDay.GetHoursPlayedNotPaused();
+            float hoursBefore = s_ClosedTimeLastHours;
+            s_ClosedTimeLastHours = hoursNow;
+            if (s_ScreenHeldBlack || hoursBefore < 0f || hoursNow <= hoursBefore) return;
 
-            float timeOfDayHours = timeOfDaySeconds / 3600f;
+            float totalSeconds = (hoursNow - hoursBefore) * SECONDS_PER_HOUR;
+            while (totalSeconds > 0f)
+            {
+                float stepSeconds = Mathf.Min(totalSeconds, CLOSED_TIME_STEP_SECONDS);
+                totalSeconds -= stepSeconds;
+                AdvanceAllClosedInteriors(stepSeconds, stepSeconds / SECONDS_PER_HOUR);
+            }
+        }
 
+        // A load sets the clock from the save: the next tick starts counting from there.
+        public static void ResetClosedInteriorClock()
+        {
+            s_ClosedTimeLastHours = -1f;
+        }
+
+        private static void AdvanceAllClosedInteriors(float timeOfDaySeconds, float timeOfDayHours)
+        {
             foreach (var instance in ActiveInteriors.Values)
             {
                 // A building being built switches its clone on and off; it is skipped until it is done.
@@ -334,13 +355,20 @@ namespace SeamlessInteriors
             return fire.GetRemainingLifeTimeSeconds() > 0f;
         }
 
-        // Fuel gone: the game goes Off once m_EmberTimer reaches the ember duration, while the elapsed
-        // clock runs on (measured). Both are counted here, so a fire left for days is out on return.
+        // Fuel gone: the game goes Off once m_EmberTimer reaches the ember duration, so both clocks are counted here.
+        // Fire.Update switches m_UseEmbers on when the fuel ends, but it never runs while the building is closed, so it is switched on here.
         private static void AdvanceClosedEmbers(Il2Cpp.Fire fire, float timeOfDaySeconds)
         {
-            if (fire == null || !fire.IsBurning() || !fire.m_UseEmbers) return;
+            if (fire == null || fire.m_FireState != Il2Cpp.FireState.FullBurn) return;
 
             float duration = fire.m_EmberDurationSecondsTOD;
+            if (duration <= 0f) return;
+            if (!fire.m_UseEmbers)
+            {
+                fire.m_UseEmbers = true;
+                fire.m_EmberTimer = 0f;
+            }
+
             float timer = fire.m_EmberTimer;
             if (timer >= duration) return;
 
