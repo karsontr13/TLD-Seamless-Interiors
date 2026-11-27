@@ -979,6 +979,7 @@ namespace SeamlessInteriors
                 {
                     var candidate = s_OutsideInApertures[innerIndex];
                     if (!candidate.Paired || candidate.ViewFollows >= 0) continue;      // a follower is drawn by its leader
+                    if (IsOutsideViewSnowedOver(innerIndex)) continue;
 
                     // The player must be outside this pane: a positive distance from pane to eye along Outward means standing in the yard, which also rejects panes on the far side.
                     float eyeDistance = Vector3.Dot(eye - candidate.Center, candidate.Outward);
