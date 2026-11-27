@@ -429,6 +429,13 @@ namespace SeamlessInteriors
             s_RoomLightingStrength.Clear();
         }
 
+        // A lighting component in an interior scene loaded only to be cloned: its ambient write darkened the whole world for a frame on every building load.
+        public static bool IsInCloneTemplateScene(Component component)
+        {
+            if (component == null || !SeamlessInteriorsMod.IsAnyCloningActive()) return false;
+            return SeamlessInteriorsMod.IsInteriorLoadedAsCloneTemplate(SeamlessInteriorsMod.RealSceneName(component.gameObject.scene));
+        }
+
         public static SeamlessInteriorInstance FindOwningInstance(Transform transform)
         {
             SeamlessInteriorsMod.PerfProbe.Count(SeamlessInteriorsMod.PerfProbe.Hit.LightOwnerLookup);
@@ -563,6 +570,8 @@ namespace SeamlessInteriors
 
             var instance = ClonedInteriorLightingGuard.FindOwningInstance(__instance.transform);
 
+            if (instance == null && ClonedInteriorLightingGuard.IsInCloneTemplateScene(__instance)) return false;
+
             if (instance == null)
             {
                 // Not a clone: the outside world's TodAmbientLight (or one the owner picked up by mistake); a call inside the owner's write window is let through, otherwise the outdoor writer is cut off here because Utils.SetAmbientLight may be inlined.
@@ -602,7 +611,7 @@ namespace SeamlessInteriors
             if (__instance == null) return true;
 
             var instance = ClonedInteriorLightingGuard.FindOwningInstance(__instance.transform);
-            if (instance == null) return true;
+            if (instance == null) return !ClonedInteriorLightingGuard.IsInCloneTemplateScene(__instance);
 
             if (ClonedInteriorLightingGuard.IsOwner(instance))
             {
