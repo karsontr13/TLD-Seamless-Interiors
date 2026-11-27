@@ -403,7 +403,12 @@ namespace SeamlessInteriors
 
                 if (wantPortals && !s_OutsideInBorrowed)
                 {
-                    if (!borrowedThisFrame)
+                    // A room whose contents are not restored yet is filled by the background fill first; filling it here took one frame of up to 100 ms.
+                    if (IsLazyContentEnabled && !instance.ContentHydrated && (instance.HydrationInProgress || NeedsHydration(instance)))
+                    {
+                        RequestHydration(instance);
+                    }
+                    else if (!borrowedThisFrame)
                     {
                         borrowedThisFrame = true;
                         var borrowTimer = System.Diagnostics.Stopwatch.StartNew();

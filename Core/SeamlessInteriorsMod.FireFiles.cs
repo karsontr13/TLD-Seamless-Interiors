@@ -56,6 +56,35 @@ namespace SeamlessInteriors
             return SaveStore.Write(entryName, "[\n" + string.Join(",\n", records) + "\n]");
         }
 
+        private const string REGION_FIRE_FALLBACK_SUFFIX = "_fires_fallback.json";
+
+        // The game's fire records as first seen in this save, kept per region: a building never built since has no fire
+        // file of its own, and the game's later saves hold only the fires of built buildings.
+        private static void KeepRegionFireFallback(string region, string blob)
+        {
+            if (string.IsNullOrEmpty(region) || string.IsNullOrEmpty(blob)) return;
+            string entryName = region + REGION_FIRE_FALLBACK_SUFFIX;
+            if (SaveStore.Exists(entryName)) return;
+            if (SaveStore.Write(entryName, blob))
+                ModLogger.Info($"[FIRE-FILE] {region}: the game's fire records were kept for the buildings that have no fire file yet.");
+        }
+
+        private static Dictionary<string, string> ReadRegionFireFallback(string region)
+        {
+            if (string.IsNullOrEmpty(region)) return null;
+            string entryName = region + REGION_FIRE_FALLBACK_SUFFIX;
+            string text = SaveStore.Read(entryName);
+            if (text == null) return null;
+
+            try { return ParseBurningFireRecords(text); }
+            catch (System.Exception exception)
+            {
+                ModLogger.Warning($"[FIRE-FILE] {region}: the kept fire records could not be read, the game's save is used instead: {exception.Message}");
+                KeepUnreadableEntry(entryName);
+                return null;
+            }
+        }
+
         // The building's own fire records, or null when it has no file yet (a save made before this file existed).
         private static Dictionary<string, string> ReadBurningFireRecords(SeamlessInteriorInstance instance)
         {

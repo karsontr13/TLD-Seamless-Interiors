@@ -272,6 +272,7 @@
     <Compile Include="Core\SeamlessInteriorsMod.PlayerLocation.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.Profiler.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.FireFiles.cs" />
+    <Compile Include="Core\SeamlessInteriorsMod.OnDemandBuild.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.Safehouse.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.SaveData.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.SaveDeletion.cs" />

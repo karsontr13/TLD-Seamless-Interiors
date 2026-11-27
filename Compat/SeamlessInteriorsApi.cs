@@ -74,6 +74,28 @@ namespace SeamlessInteriors
             }
         }
 
+        // True once the building's interior exists in the world and its saved state is restored.
+        public static bool IsInteriorBuilt(string interiorId)
+        {
+            try
+            {
+                SeamlessInteriorInstance instance;
+                return TryGetInstance(interiorId, out instance) && SeamlessInteriorsMod.IsBuiltAndReadyForPlay(instance);
+            }
+            catch { return false; }
+        }
+
+        // Builds the building ahead of the others; false when it cannot be built now (its region is not loaded). Poll IsInteriorBuilt for the result.
+        public static bool RequestInteriorBuild(string interiorId)
+        {
+            try
+            {
+                SeamlessInteriorInstance instance;
+                return TryGetInstance(interiorId, out instance) && SeamlessInteriorsMod.RequestPriorityBuild(instance);
+            }
+            catch { return false; }
+        }
+
         public static bool IsInteriorOpen(string interiorId)
         {
             try

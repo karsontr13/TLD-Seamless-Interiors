@@ -31,6 +31,9 @@ namespace SeamlessInteriors
 
         // Is a batched environment fix already scheduled? Stops several coroutines starting.
         private static bool s_BatchEnvironmentPending = false;
+
+        // The region's load batch has run; a building built after it finishes on its own (OnDemandBuild.cs).
+        private static bool s_RegionBatchDone = false;
         private const float BATCH_ENVIRONMENT_MAXIMUM_WAIT_SECONDS = 30f;
 
         private IEnumerator TryBatchUpdateEnvironment()
@@ -79,6 +82,7 @@ namespace SeamlessInteriors
             CleanupOrphanPlaceables(true);
 
             s_BatchEnvironmentPending = false;
+            s_RegionBatchDone = true;
 
             // Close the load window: the shared scan snapshots and the name index (tens of
             // thousands of entries) are released here.
@@ -90,7 +94,8 @@ namespace SeamlessInteriors
             PurgeSavedCopiesOfUnopenedRooms();
             PrewarmWindowCovers();
             PrewarmBuildingFrostSheet();
-            DestroyPristineTemplates();
+            // Buildings built later in play copy these instead of loading their scene again.
+            if (!IsOnDemandBuildEnabled) DestroyPristineTemplates();
 
             // RELEASE THE SCREEN: all instances are ready.
             if (s_ScreenHeldBlack)
@@ -762,10 +767,15 @@ namespace SeamlessInteriors
             if (gameObject != null) parts.Add(gameObject.transform);
         }
 
+        // Milliseconds per frame the strip below may take when it is spread over frames during play.
+        private const float PREPARE_FRAME_BUDGET_MILLISECONDS = 4f;
+
         // Strips the freshly cloned scene: removes or disables the configured objects, cleans up lights and probes, and brings up the lighting managers in dark mode.
-        private void PrepareMasterInterior(SeamlessInteriorInstance instance)
+        // Spread over frames during play; the clone stays switched off until it is done, so nothing of it runs in between.
+        private IEnumerator PrepareMasterInterior(SeamlessInteriorInstance instance, bool spreadOverFrames)
         {
-            if (instance.MasterInterior == null) return;
+            if (instance.MasterInterior == null) yield break;
+            if (spreadOverFrames) FrameBudget.Reset();
 
             bool darkMode = IsDarkAtmosphereMode;
 
@@ -784,6 +794,12 @@ namespace SeamlessInteriors
             Transform[] masterChildren = instance.MasterInterior.GetComponentsInChildren<Transform>(true);
             foreach (Transform transform in masterChildren)
             {
+                // A destroyed parent takes its children with it at the end of the frame, so after a yield they read as null.
+                if (spreadOverFrames && FrameBudget.Exceeded(PREPARE_FRAME_BUDGET_MILLISECONDS))
+                {
+                    yield return null;
+                    if (instance.MasterInterior == null) yield break;
+                }
                 if (transform == null || transform.gameObject == null) continue;
 
                 string transformName = transform.name;
@@ -846,6 +862,12 @@ namespace SeamlessInteriors
             if (keptForLightingManagers > 0)
                 ModLogger.Info($"[LIGHT-KEEP] {instance.Config.ResolvedInstanceId}: {keptForLightingManagers} objects on the destroy list were switched off instead, because the room's lighting manager uses them.");
 
+            if (spreadOverFrames)
+            {
+                yield return null;
+                if (instance.MasterInterior == null) yield break;
+            }
+
             // --- SHADER AND REFLECTION FIXES ---
 
             // Reflection probes are kept in both modes, scoped so they cannot reach the outside;
@@ -894,6 +916,12 @@ namespace SeamlessInteriors
             foreach (var listener in instance.MasterInterior.GetComponentsInChildren<AudioListener>(true))
                 if (listener != null) UnityEngine.Object.Destroy(listener);
 
+            if (spreadOverFrames)
+            {
+                yield return null;
+                if (instance.MasterInterior == null) yield break;
+            }
+
             // Static batching fix and collision-only geometry: hides renderers on the collision-only layer or wearing Unity's Default-Material, which show as white shapes in the outdoor scene.
             int collideOnlyHidden = 0;
             foreach (var meshRenderer in instance.MasterInterior.GetComponentsInChildren<MeshRenderer>(true))
@@ -920,6 +948,12 @@ namespace SeamlessInteriors
                 ModLogger.Info($"[CLONE-HIDE] {instance.Config.ResolvedInstanceId}: {collideOnlyHidden} collision helpers that were never meant to be seen were hidden, which is what an interior scene's own camera does with them.");
             }
             // ---------------------------------
+
+            if (spreadOverFrames)
+            {
+                yield return null;
+                if (instance.MasterInterior == null) yield break;
+            }
 
             // Enable the interior lighting managers that arrive disabled in dark mode, after the Destroy/Disable steps so they are not closed again.
             ApplyLightingMode(instance, darkMode);

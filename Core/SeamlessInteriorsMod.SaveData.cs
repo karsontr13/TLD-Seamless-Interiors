@@ -1027,7 +1027,7 @@ namespace SeamlessInteriors
         // Re-applies the saved fires: buildings near the player as soon as they are built, the far ones once the region is done.
         public static IEnumerator DelayedFireRestore()
         {
-            // The game's save is kept until the whole region is built, because it is the fallback for every building without a fire file.
+            // The game's records stay after the last pass: a building built later in the session falls back on them too.
             float waited = 0f;
             while (true)
             {
@@ -1046,7 +1046,6 @@ namespace SeamlessInteriors
                 waited += FIRE_RESTORE_POLL_SECONDS;
             }
 
-            FireManagerStealerPatch.s_StolenFireData = "";
             s_FireRestorePending = false;
         }
 
@@ -1092,19 +1091,21 @@ namespace SeamlessInteriors
             InvalidateClosedInteriorTimeCaches();
         }
 
-        // Every built building's fires, from its own fire file, or from the game's save when it has none yet; each is then marked restored.
+        // Every built building's fires, from its own fire file, else the region's kept records, else the game's save; each is then marked restored.
         // Returns how many buildings were handled.
         private static int RestoreAllCloneFireStates(string blob)
         {
-            Dictionary<string, string> blobRecords = null;
-            if (!string.IsNullOrEmpty(blob))
+            // Only the loaded region's buildings: a clone kept for another region has live fires of its own.
+            string region = ReadReal(() => GameManager.m_ActiveScene);
+            KeepRegionFireFallback(region, blob);
+
+            Dictionary<string, string> blobRecords = ReadRegionFireFallback(region);
+            if (blobRecords == null && !string.IsNullOrEmpty(blob))
             {
                 try { blobRecords = ParseBurningFireRecords(blob); }
                 catch (System.Exception exception) { ModLogger.Warning($"[FIRE-RESTORE] Fire records could not be parsed: {exception.Message}"); }
             }
 
-            // Only the loaded region's buildings: a clone kept for another region has live fires of its own.
-            string region = ReadReal(() => GameManager.m_ActiveScene);
             int restored = 0, fromFiles = 0, fromGameSave = 0, opened = 0, handled = 0;
             foreach (var instance in ActiveInteriors.Values)
             {

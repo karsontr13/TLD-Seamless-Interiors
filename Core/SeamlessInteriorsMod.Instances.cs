@@ -139,6 +139,9 @@ namespace SeamlessInteriors
 
         public bool RunCompleted = false;
         public bool IsCloningRoutineActive = false;
+
+        // A build was asked for (at load, by distance, by a door or a mod) and has not finished.
+        public bool BuildQueued = false;
         public bool InteriorPersisted = false;
 
         // This building's loot has not been generated for this save yet; the RandomSpawnObject selection is still due (see PerformInitialLootRoll).

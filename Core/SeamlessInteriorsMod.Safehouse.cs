@@ -106,8 +106,20 @@ namespace SeamlessInteriors
             return false;
         }
 
+        // A building of the region being played is being built; a real indoor scene loading elsewhere is not one.
+        public static bool IsCloningInActiveRegion()
+        {
+            string region = ReadReal(() => GameManager.m_ActiveScene);
+            foreach (var instance in ActiveInteriors.Values)
+            {
+                if (instance == null || !instance.IsCloningRoutineActive || instance.Config == null) continue;
+                if (string.IsNullOrEmpty(region) || instance.Config.ExteriorSceneName == region) return true;
+            }
+            return false;
+        }
+
         // Only the loaded region's rooms: ActiveInteriors keeps rooms of regions loaded earlier in the
-        // session, which never finish again, so every wait on this ran to its cap.
+        // session, which never finish again. A room nobody asked to build yet does not count.
         public static bool AreAllInstancesReady()
         {
             string region = ReadReal(() => GameManager.m_ActiveScene);
@@ -115,7 +127,7 @@ namespace SeamlessInteriors
             {
                 if (instance == null) continue;
                 if (!string.IsNullOrEmpty(region) && instance.Config != null && instance.Config.ExteriorSceneName != region) continue;
-                if (!instance.RunCompleted) return false;
+                if (instance.BuildQueued || instance.IsCloningRoutineActive) return false;
             }
             return true;
         }

@@ -285,8 +285,10 @@ namespace SeamlessInteriors
                     // player's decorations off.
                     RepairSpawnedPlaceables(interiorInstance);
 
-                    // The game's own copies of this building's loot are purged now rather than waiting for the stray sweep, which only runs while the building is closed (see GearLeak.cs).
-                    PurgeLeakedCloneGearDuplicates(interiorInstance);
+                    // The game's own copies of this building's loot are purged now, not by the stray sweep (GearLeak.cs);
+                    // during play only the building's own box is searched, a whole-world search cost about 50 ms in one frame.
+                    if (s_RegionBatchDone) PurgeLeakedCopiesOncePerRoom(interiorInstance);
+                    else PurgeLeakedCloneGearDuplicates(interiorInstance);
 
                     Transform playerTransform = GameManager.GetPlayerTransform();
                     if (playerTransform != null) ApplyInitialSyncState(interiorInstance, playerTransform.position);

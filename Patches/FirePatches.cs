@@ -14,10 +14,10 @@ namespace SeamlessInteriors
 
         public static void Prefix(string text)
         {
-            // While a clone routine is running the data is incomplete, so skip it.
-            bool isAnyCloningActive = SeamlessInteriorsMod.IsAnyCloningActive();
+            // A call made while an interior scene is pulled in for cloning is not the region's save, so it is skipped.
+            bool isLoadingInteriorScene = SeamlessInteriorsMod.IsLoadingInteriorScene;
 
-            if (!string.IsNullOrEmpty(text) && !isAnyCloningActive)
+            if (!string.IsNullOrEmpty(text) && !isLoadingInteriorScene)
             {
                 s_StolenFireData = text;
 
