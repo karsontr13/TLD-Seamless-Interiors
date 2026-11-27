@@ -106,6 +106,31 @@ namespace SeamlessInteriors
             return waiting;
         }
 
+        // The mask is emptied instead of the light being disabled, because the room's own scripts switch lights back on.
+        private static void HoldLightsOffWhileBuilding(SeamlessInteriorInstance instance)
+        {
+            instance.LightsHeldOffWhileBuilding.Clear();
+            instance.HeldLightMasks.Clear();
+            if (instance.MasterInterior == null) return;
+            foreach (var light in instance.MasterInterior.GetComponentsInChildren<Light>(true))
+            {
+                if (light == null || light.cullingMask == 0) continue;
+                instance.LightsHeldOffWhileBuilding.Add(light);
+                instance.HeldLightMasks.Add(light.cullingMask);
+                light.cullingMask = 0;
+            }
+        }
+
+        // After the building's first visibility pass, which closes it when the player is outside.
+        private static void ReleaseLightsHeldOffWhileBuilding(SeamlessInteriorInstance instance)
+        {
+            var lights = instance.LightsHeldOffWhileBuilding;
+            for (int index = 0; index < lights.Count && index < instance.HeldLightMasks.Count; index++)
+                if (lights[index] != null && lights[index].cullingMask == 0) lights[index].cullingMask = instance.HeldLightMasks[index];
+            lights.Clear();
+            instance.HeldLightMasks.Clear();
+        }
+
         // The longest frame seen while a building is built during play, reported when it is done.
         private static float s_LongestFrameWhileBuilding;
 

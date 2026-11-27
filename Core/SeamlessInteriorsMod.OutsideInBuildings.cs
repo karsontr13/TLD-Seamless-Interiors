@@ -95,6 +95,8 @@ namespace SeamlessInteriors
             public bool ActivatedClone;
             public List<Renderer> Relayered = new List<Renderer>();
             public List<int> SavedLayers = new List<int>();
+            public List<Light> MaskedLights = new List<Light>();
+            public List<int> SavedLightMasks = new List<int>();
             public List<Collider> DisabledColliders = new List<Collider>();
             public HashSet<Collider> DisabledSet = new HashSet<Collider>();
             public Color AmbientDay;

@@ -1811,6 +1811,9 @@ namespace SeamlessInteriors
                 foreach (var renderer in InteriorScan.Renderers(instance.MasterInterior))
                     if (renderer != null) renderer.enabled = false;
 
+                // Its lights would shine through the walls onto the snow outside until the room closes again.
+                HoldLightsOffWhileBuilding(instance);
+
                 instance.MasterInterior.SetActive(true);
 
                 if (s_DebugBounds)
@@ -1897,6 +1900,7 @@ namespace SeamlessInteriors
             trace?.End("hydrate-request");
             trace?.Begin();
             InitializeVisibilityAndWatchdog(instance);
+            ReleaseLightsHeldOffWhileBuilding(instance);
 
             // The screen is open, so the environment was already fixed for it: a building finished
             // behind it shows itself instead of waiting for the rest of the region.
