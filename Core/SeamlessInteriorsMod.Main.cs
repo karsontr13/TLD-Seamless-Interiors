@@ -1352,6 +1352,7 @@ namespace SeamlessInteriors
                     // The clone is gone and its contents with it, so the next Run() has to fill it again (the persist path deliberately does not reset this).
                     instance.ContentHydrated = false;
                     instance.HydrationInProgress = false;
+                    instance.FiresRestored = false;
                     instance.SpawnedPlaceableGuids.Clear();
                     instance.LegacyRemovedGuids.Clear();
                     instance.SpawnedShouldBeActive.Clear();

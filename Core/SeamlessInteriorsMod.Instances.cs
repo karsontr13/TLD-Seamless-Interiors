@@ -167,6 +167,9 @@ namespace SeamlessInteriors
         public bool ContentHydrated = false;
         public bool HydrationInProgress = false;
 
+        // The clone's fires carry the saved state; until then its fire file must not be written (FireFiles.cs).
+        public bool FiresRestored = false;
+
         // Decorations filed under the BoxSector they stand in (see BoxSectors.cs); cleared when positions are restored.
         public bool BoxSectorsSynced = false;
 

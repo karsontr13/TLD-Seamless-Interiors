@@ -1002,10 +1002,8 @@ namespace SeamlessInteriors
             string currentSaveName = SaveGameSystem.m_CurrentSaveName;
             if (!string.IsNullOrEmpty(currentSaveName))
             {
-                if (!string.IsNullOrEmpty(FireManagerStealerPatch.s_StolenFireData))
-                {
-                    RequestFireRestore();
-                }
+                // Always: a building with no saved fires is marked restored too, so its fire file starts being written.
+                RequestFireRestore();
                 // LoadSceneDataAdditive was removed: gear, container and placeable data now come entirely from JSON, and fire data is handled by FireManagerStealerPatch.
             }
         }
@@ -1042,36 +1040,69 @@ namespace SeamlessInteriors
             yield return null;
             yield return null;
 
-            if (!string.IsNullOrEmpty(FireManagerStealerPatch.s_StolenFireData))
-            {
-                string blob = FireManagerStealerPatch.s_StolenFireData;
-                int registered = RegisterCloneFiresWithManager();
+            string blob = FireManagerStealerPatch.s_StolenFireData;
+            int registered = RegisterCloneFiresWithManager();
 
-                yield return null;
-                yield return null;
+            yield return null;
+            yield return null;
 
-                if (s_DebugBounds)
-                    ModLogger.Info($"[FIRE-RESTORE] Waited {waited:F2}s, {registered} clone fire objects registered with FireManager, applying fire data.");
+            if (s_DebugBounds)
+                ModLogger.Info($"[FIRE-RESTORE] Waited {waited:F2}s, {registered} clone fire objects registered with FireManager, applying fire data.");
 
-                // Diagnostics (verbose only, see SeamlessInteriorsMod.FireDiagnostics.cs).
-                DumpFireBlob(blob, "load");
-                DumpFireState("before-load");
+            // Diagnostics (verbose only, see SeamlessInteriorsMod.FireDiagnostics.cs).
+            if (!string.IsNullOrEmpty(blob)) DumpFireBlob(blob, "load");
+            DumpFireState("before-load");
 
-                // No second FireManager.Deserialize: it skips fires in switched-off hierarchies and re-creates fires with new guids; instead the same per-fire restore is applied to the fires this mod owns, matched by guid, and PruneDuplicateFires clears old duplicates.
-                RestoreCloneFireStates(blob);
-                PruneDuplicateFires();
+            // No second FireManager.Deserialize: it skips fires in switched-off hierarchies and re-creates fires with new guids; instead the same per-fire restore is applied to the fires this mod owns, matched by guid, and PruneDuplicateFires clears old duplicates.
+            RestoreAllCloneFireStates(blob);
+            PruneDuplicateFires();
 
-                FireManagerStealerPatch.s_StolenFireData = "";
+            FireManagerStealerPatch.s_StolenFireData = "";
 
-                // The same fires, straight after. Compared with the dump above this says
-                // whether the restore actually reached them.
-                DumpFireState("after-load");
+            // The same fires, straight after. Compared with the dump above this says
+            // whether the restore actually reached them.
+            DumpFireState("after-load");
 
-                // A pruned duplicate is a destroyed object, so the closed-clone time lists may hold a reference to one (see FrozenTime.cs).
-                InvalidateClosedInteriorTimeCaches();
-            }
+            // A pruned duplicate is a destroyed object, so the closed-clone time lists may hold a reference to one (see FrozenTime.cs).
+            InvalidateClosedInteriorTimeCaches();
 
             s_FireRestorePending = false;
+        }
+
+        // Every built building's fires, from its own fire file, or from the game's save when it has none yet; each is then marked restored.
+        private static void RestoreAllCloneFireStates(string blob)
+        {
+            Dictionary<string, string> blobRecords = null;
+            if (!string.IsNullOrEmpty(blob))
+            {
+                try { blobRecords = ParseBurningFireRecords(blob); }
+                catch (System.Exception exception) { ModLogger.Warning($"[FIRE-RESTORE] Fire records could not be parsed: {exception.Message}"); }
+            }
+
+            // Only the loaded region's buildings: a clone kept for another region has live fires of its own.
+            string region = ReadReal(() => GameManager.m_ActiveScene);
+            int restored = 0, fromFiles = 0, fromGameSave = 0, opened = 0;
+            foreach (var instance in ActiveInteriors.Values)
+            {
+                if (instance == null || instance.MasterInterior == null || !instance.RunCompleted || instance.InteriorPersisted) continue;
+                if (!string.IsNullOrEmpty(region) && instance.Config.ExteriorSceneName != region) continue;
+                // Restored once per build: applied again later it would relight a fire put out since the save.
+                if (instance.FiresRestored) continue;
+
+                Dictionary<string, string> records = ReadBurningFireRecords(instance);
+                if (records != null) fromFiles++;
+                else if (blobRecords != null) { records = blobRecords; fromGameSave++; }
+
+                if (records != null && records.Count > 0)
+                {
+                    bool openedNow;
+                    restored += RestoreCloneFireStates(records, instance, out openedNow);
+                    if (openedNow) opened++;
+                }
+                instance.FiresRestored = true;
+            }
+
+            ModLogger.Info($"[FIRE-RESTORE] {restored} fires in closed buildings restored ({opened} buildings were opened for one frame to do it; {fromFiles} buildings read their own fire file, {fromGameSave} the game's save).");
         }
 
         // Fires stacked on top of each other: fires within a few centimetres are copies, and only unlit, unowned copies that are not the keeper may be removed.
@@ -1189,8 +1220,8 @@ namespace SeamlessInteriors
             return best;
         }
 
-        // Applying the saved fire state to a closed building's fires: records are matched to clone fires by guid and the game's own per-fire Fire.Deserialize is applied, only to fires the save says should be burning and are not.
-        private static int RestoreCloneFireStates(string blob, SeamlessInteriorInstance only = null)
+        // The same from a fire blob in the game's own format (a pre-mod save's region fires).
+        private static int RestoreCloneFireStates(string blob, SeamlessInteriorInstance instance)
         {
             if (string.IsNullOrEmpty(blob)) return 0;
 
@@ -1202,48 +1233,43 @@ namespace SeamlessInteriors
                 return 0;
             }
 
-            if (burning.Count == 0) return 0;
+            bool opened;
+            return RestoreCloneFireStates(burning, instance, out opened);
+        }
 
-            // Which fires actually need putting back, and which buildings they are in.
+        // Applying the saved fire state to one building's fires: records are matched to clone fires by guid and the game's own per-fire Fire.Deserialize is applied, only to fires the save says should be burning and are not.
+        private static int RestoreCloneFireStates(Dictionary<string, string> burning, SeamlessInteriorInstance instance, out bool opened)
+        {
+            opened = false;
+            if (burning == null || burning.Count == 0 || instance == null || instance.MasterInterior == null) return 0;
+
+            // Which fires actually need putting back.
             var work = new List<KeyValuePair<Il2Cpp.Fire, string>>();
-            var toOpen = new List<GameObject>();
-
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var fire in instance.MasterInterior.GetComponentsInChildren<Il2Cpp.Fire>(true))
             {
-                if (instance == null || instance.MasterInterior == null) continue;
-                if (only != null && instance != only) continue;
+                if (fire == null || fire.gameObject == null) continue;
 
-                bool needsThisOne = false;
+                string key = GetFireKey(fire);
+                if (string.IsNullOrEmpty(key)) continue;
 
-                foreach (var fire in instance.MasterInterior.GetComponentsInChildren<Il2Cpp.Fire>(true))
-                {
-                    if (fire == null || fire.gameObject == null) continue;
+                string record;
+                if (!burning.TryGetValue(key, out record)) continue;
 
-                    string key = GetFireKey(fire);
-                    if (string.IsNullOrEmpty(key)) continue;
+                bool alreadyLit = false;
+                try { alreadyLit = fire.IsBurning(); } catch { }
+                if (alreadyLit) continue;
 
-                    string record;
-                    if (!burning.TryGetValue(key, out record)) continue;
-
-                    bool alreadyLit = false;
-                    try { alreadyLit = fire.IsBurning(); } catch { }
-                    if (alreadyLit) continue;
-
-                    work.Add(new KeyValuePair<Il2Cpp.Fire, string>(fire, record));
-                    needsThisOne = true;
-                }
-
-                // Only buildings that have something to put back are opened, and only for
-                // the few statements below.
-                if (needsThisOne && !instance.MasterInterior.activeSelf)
-                    toOpen.Add(instance.MasterInterior);
+                work.Add(new KeyValuePair<Il2Cpp.Fire, string>(fire, record));
             }
 
             if (work.Count == 0) return 0;
 
             int restored = 0;
 
-            // No yield or coroutine between these two loops: a clone opened here must be shut again before Unity draws anything.
+            // A closed building is opened only for the few statements below, with no yield before it is shut again, so Unity draws nothing of it.
+            var toOpen = new List<GameObject>();
+            if (!instance.MasterInterior.activeSelf) toOpen.Add(instance.MasterInterior);
+            opened = toOpen.Count > 0;
             foreach (var gameObject in toOpen)
                 if (gameObject != null) gameObject.SetActive(true);
 
@@ -1287,8 +1313,6 @@ namespace SeamlessInteriors
                 foreach (var gameObject in toOpen)
                     if (gameObject != null) gameObject.SetActive(false);
             }
-
-            ModLogger.Info($"[FIRE-RESTORE] {restored} fires in closed buildings restored ({toOpen.Count} buildings were opened for one frame to do it).");
 
             return restored;
         }
