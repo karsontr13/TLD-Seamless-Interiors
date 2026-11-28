@@ -221,6 +221,7 @@ namespace SeamlessInteriors
         // Global save trigger (called from the Harmony patch).
         public static void SaveAllPlaceablePositions()
         {
+            SaveCarriedOrigins();
             foreach (var instance in ActiveInteriors.Values)
             {
                 SavePlaceablePositions(instance);
@@ -242,6 +243,7 @@ namespace SeamlessInteriors
             Transform interiorTransform = instance.MasterInterior.transform;
 
             var placeablesInInterior = InteriorScan.Placeables(instance.MasterInterior);
+            BindArrivedChildren(instance, placeablesInInterior);
             var entries = new List<string>();
             var savedGuids = new HashSet<string>();
             var bestByGuid = BestPlaceablePerGuid(placeablesInInterior);
@@ -281,7 +283,7 @@ namespace SeamlessInteriors
             foreach (var placeable in allPlaceables)
             {
                 if (placeable == null || string.IsNullOrEmpty(placeable.m_Guid)) continue;
-                if (savedGuids.Contains(placeable.m_Guid)) continue;
+                if (savedGuids.Contains(placeable.m_Guid) && !IsArrivedTwin(instance, placeable)) continue;
 
                 Vector3 position = placeable.transform.position;
                 StrayVerdict verdict = ClassifyStray(instance, hasFilter, filter, position, placeable.transform);
@@ -302,6 +304,7 @@ namespace SeamlessInteriors
                 }
 
                 BindForeignPlaceable(instance, placeable);
+                if (savedGuids.Contains(placeable.m_Guid)) continue;
                 AppendPlaceableEntry(placeable, interiorTransform, entries, savedGuids, instance.MovedContainers);
                 strays.Add(placeable);
                 movedCount++;
@@ -315,10 +318,11 @@ namespace SeamlessInteriors
                 foreach (var placeable in pending)
                 {
                     if (placeable == null || placeable.gameObject == null) continue;
-                    if (savedGuids.Contains(placeable.m_Guid)) continue;
+                    if (savedGuids.Contains(placeable.m_Guid) && !IsArrivedTwin(instance, placeable)) continue;
                     if (!instance.IsPositionInsideRaycastOnly(placeable.transform.position, SeamlessInteriorInstance.ITEM_RAY_ORIGIN_LIFT)) continue;
 
                     BindForeignPlaceable(instance, placeable);
+                    if (savedGuids.Contains(placeable.m_Guid)) continue;
                     AppendPlaceableEntry(placeable, interiorTransform, entries, savedGuids, instance.MovedContainers);
                     strays.Add(placeable);
                     movedCount++;
@@ -373,15 +377,61 @@ namespace SeamlessInteriors
             return s_SpawnedNameSuffix;
         }
 
+        private static void RememberOwnPlaceableObjects(SeamlessInteriorInstance instance)
+        {
+            instance.OwnPlaceableObjects.Clear();
+            instance.OwnPlaceableGuids.Clear();
+            foreach (var placeable in InteriorScan.Placeables(instance.MasterInterior))
+            {
+                if (placeable == null) continue;
+                instance.OwnPlaceableObjects.Add(placeable.GetInstanceID());
+                if (!string.IsNullOrEmpty(placeable.m_Guid)) instance.OwnPlaceableGuids.Add(placeable.m_Guid);
+            }
+        }
+
+        // A guid some house was built with: another piece carrying it would be taken for that house's own.
+        private static bool IsHouseFurnitureGuid(string guid)
+        {
+            foreach (var instance in ActiveInteriors.Values)
+                if (instance != null && instance.OwnPlaceableGuids.Contains(guid)) return true;
+            foreach (string baseName in s_PristineTemplates.Keys)
+                if (TemplateHoldsPlaceable(baseName, guid)) return true;
+            return false;
+        }
+
+        // A piece put down in a room can become its child straight away, where the pass over strays never sees it.
+        private static void BindArrivedChildren(SeamlessInteriorInstance instance, IEnumerable<Il2CppTLD.Placement.Placeable> roomPlaceables)
+        {
+            foreach (var placeable in roomPlaceables)
+            {
+                if (placeable == null || placeable.gameObject == null || !placeable.gameObject.activeSelf) continue;
+                if (string.IsNullOrEmpty(placeable.m_Guid) || IsRoomsOwnObject(instance, placeable)) continue;
+                if (IsHouseFurnitureGuid(placeable.m_Guid)) BindForeignPlaceable(instance, placeable);
+            }
+        }
+
+        private static bool IsRoomsOwnObject(SeamlessInteriorInstance instance, Il2CppTLD.Placement.Placeable placeable)
+        {
+            return instance.OwnPlaceableObjects.Contains(placeable.GetInstanceID());
+        }
+
+        // A piece from a house of the same type standing outside the room's hierarchy under a guid the room already holds.
+        private static bool IsArrivedTwin(SeamlessInteriorInstance instance, Il2CppTLD.Placement.Placeable placeable)
+        {
+            return !IsRoomsOwnObject(instance, placeable) && placeable.gameObject.activeInHierarchy
+                && !IsUnderAnyMasterInterior(placeable.transform) && !IsUnderPristineTemplate(placeable.transform);
+        }
+
         // Furniture brought in from elsewhere becomes this room's own object, saved in full and rebuilt without its source.
         // It gets a new guid, since the game hands back the existing object for a guid the source building still holds.
         private static void BindForeignPlaceable(SeamlessInteriorInstance instance, Il2CppTLD.Placement.Placeable placeable)
         {
             if (placeable == null || placeable.gameObject == null || string.IsNullOrEmpty(placeable.m_Guid)) return;
             // The room's own furniture, moved out of its hierarchy, keeps its identity.
-            if (instance.RoomPlaceableGuids.Contains(placeable.m_Guid)) return;
+            if (IsRoomsOwnObject(instance, placeable)) return;
 
-            if (placeable.gameObject.name.IndexOf(SpawnedNameSuffix(), System.StringComparison.Ordinal) < 0)
+            bool hasSuffix = placeable.gameObject.name.IndexOf(SpawnedNameSuffix(), System.StringComparison.Ordinal) >= 0;
+            if (!hasSuffix || IsHouseFurnitureGuid(placeable.m_Guid))
             {
                 var objectGuid = placeable.GetComponent<Il2Cpp.ObjectGuid>();
                 if (objectGuid == null) return;
@@ -399,7 +449,7 @@ namespace SeamlessInteriors
                     return;
                 }
                 placeable.m_Guid = newGuid;
-                placeable.gameObject.name += SpawnedNameSuffix();
+                if (!hasSuffix) placeable.gameObject.name += SpawnedNameSuffix();
                 ModLogger.Info($"[BIND] {instance.Config.ResolvedInstanceId}: '{placeable.gameObject.name}' now belongs to this building ({oldGuid} -> {newGuid}).");
             }
 
@@ -510,7 +560,7 @@ namespace SeamlessInteriors
             foreach (var placeable in SceneScan.PlaceablesAll())
             {
                 if (placeable == null || placeable.gameObject == null || string.IsNullOrEmpty(placeable.m_Guid)) continue;
-                if (!instance.RoomPlaceableGuids.Contains(placeable.m_Guid)) continue;
+                if (!instance.RoomPlaceableGuids.Contains(placeable.m_Guid) || !IsRoomsOwnObject(instance, placeable)) continue;
                 if (placeable.transform.IsChildOf(roomTransform)) continue;
                 if (!placeable.gameObject.activeInHierarchy) continue;
                 if (hasRoomArea && !roomArea.Contains(placeable.transform.position)) continue;
@@ -662,7 +712,7 @@ namespace SeamlessInteriors
                 if (PlayerRefs.IsPlayerRoot(placeable.transform.root)) continue;
 
                 // Picked up since the file was written: "should be active" describes where it stood, so a carried decoration is skipped (see CarriedDecorations.cs).
-                if (IsCarriedDecoration(placeable)) continue;
+                if (IsCarriedOutOfRoom(instance, placeable)) continue;
 
                 // Switched on is not the same as visible: the hide pass also turned the renderers and colliders off, so they are turned back on too.
                 bool wasOff = !placeable.gameObject.activeSelf;
@@ -847,7 +897,7 @@ namespace SeamlessInteriors
                 }
 
                 // In the backpack since the file was written: restoring the record would stand a second copy in the building, so it is treated like the "missing from the file" branch (see CarriedDecorations.cs).
-                if (IsCarriedDecoration(placeable))
+                if (IsCarriedOutOfRoom(instance, placeable))
                 {
                     placeable.gameObject.SetActive(false);
                     carriedHidden++;

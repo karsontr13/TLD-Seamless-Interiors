@@ -100,6 +100,7 @@ namespace SeamlessInteriors
             StabilizeRuntimeGuids(instance);
             CollectInteriorPlaceableGuids(instance.MasterInterior);
             RememberRoomPlaceableGuids(instance, InteriorScan.Placeables(instance.MasterInterior));
+            RememberOwnPlaceableObjects(instance);
         }
 
         // Is there a record on disk of what is lying around inside this building? The gear JSON is that record, an empty file counts, and so does a pending pre-mod import.
