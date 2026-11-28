@@ -341,6 +341,7 @@ namespace SeamlessInteriors
             foreach (var snapshot in s_PristineTemplates.Values)
                 if (snapshot != null) UnityEngine.Object.Destroy(snapshot);
             s_PristineTemplates.Clear();
+            s_TemplatePlaceableGuids.Clear();
         }
 
         private static List<Renderer> CollectDisabledRenderers(GameObject root)

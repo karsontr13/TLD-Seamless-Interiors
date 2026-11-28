@@ -145,7 +145,8 @@ namespace SeamlessInteriors
             s_NextOnDemandBuildCheck = Time.time + ON_DEMAND_BUILD_CHECK_INTERVAL;
 
             SeamlessInteriorInstance nearest = null;
-            float nearestDistance = OnDemandBuildRange;
+            float nearestDistance = float.MaxValue;
+            bool nearestIsAwaited = false;
             foreach (var instance in ActiveInteriors.Values)
             {
                 if (instance == null || instance.Config == null || instance.InteriorPersisted) continue;
@@ -153,9 +154,14 @@ namespace SeamlessInteriors
                 if (instance.BuildQueued || instance.IsCloningRoutineActive) return;
                 if (instance.RunCompleted) continue;
 
+                // A building whose furniture another room waits for is built at any distance, before the others.
+                bool awaited = IsBuildingTypeAwaited(instance.Config.InteriorSceneBaseName);
+                if (nearestIsAwaited && !awaited) continue;
                 float distance = instance.DistanceFrom(playerPosition);
-                if (distance > nearestDistance) continue;
+                if (!awaited && distance > OnDemandBuildRange) continue;
+                if (awaited == nearestIsAwaited && distance > nearestDistance) continue;
                 nearestDistance = distance;
+                nearestIsAwaited = awaited;
                 nearest = instance;
             }
             if (nearest == null) return;
@@ -164,6 +170,37 @@ namespace SeamlessInteriors
             s_LongestFrameWhileBuilding = 0f;
             ModLogger.Info($"[ON-DEMAND] {nearest.Config.ResolvedInstanceId} is {nearestDistance:F0} m away, building it.");
             MelonCoroutines.Start(s_Instance.Run(nearest));
+        }
+
+        // The kept template of a house type tells which furniture comes from it. A hidden record shows nothing,
+        // so only furniture that should be visible calls for its building.
+        private static bool IsBuildingTypeAwaited(string baseName)
+        {
+            foreach (var instance in ActiveInteriors.Values)
+            {
+                if (instance == null || instance.InteriorPersisted || instance.WaitingMoves.Count == 0 || !IsExteriorSceneLoaded(instance)) continue;
+                foreach (var entry in instance.WaitingMoves.Values)
+                    if (entry.active && TemplateHoldsPlaceable(baseName, entry.guid)) return true;
+            }
+            return false;
+        }
+
+        // Each template's furniture guids, read once.
+        private static readonly Dictionary<string, HashSet<string>> s_TemplatePlaceableGuids = new Dictionary<string, HashSet<string>>();
+
+        private static bool TemplateHoldsPlaceable(string baseName, string guid)
+        {
+            HashSet<string> guids;
+            if (!s_TemplatePlaceableGuids.TryGetValue(baseName, out guids))
+            {
+                GameObject template;
+                if (!s_PristineTemplates.TryGetValue(baseName, out template) || template == null) return false;
+                guids = new HashSet<string>();
+                foreach (var placeable in template.GetComponentsInChildren<Il2CppTLD.Placement.Placeable>(true))
+                    if (placeable != null && !string.IsNullOrEmpty(placeable.m_Guid)) guids.Add(placeable.m_Guid);
+                s_TemplatePlaceableGuids[baseName] = guids;
+            }
+            return guids.Contains(guid);
         }
 
         // A building built after the region's load batch: its share of that batch, without the region-wide environment reset the batch does.
