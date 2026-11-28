@@ -13,6 +13,18 @@ namespace SeamlessInteriors
             return ReadReal(() => GameManager.m_ActiveScene);
         }
 
+        internal static bool BeginRealView()
+        {
+            bool previous = s_BypassSceneView;
+            s_BypassSceneView = true;
+            return previous;
+        }
+
+        internal static void EndRealView(bool previous)
+        {
+            s_BypassSceneView = previous;
+        }
+
         // The region the co-op mod shares now; comparing names costs nothing per frame, asking Unity for the scene does.
         private static string s_SharedRegionName;
 
@@ -160,17 +172,6 @@ namespace SeamlessInteriors
             for (Transform node = transform; node != null; node = node.parent)
                 if (!node.gameObject.activeSelf && !s_ExternalHideSet.Contains(node.gameObject.GetInstanceID())) return false;
             return true;
-        }
-
-        internal static Container FindRoomContainer(string guid)
-        {
-            foreach (var instance in ActiveInteriors.Values)
-            {
-                if (instance == null || instance.MasterInterior == null || !IsExteriorSceneLoaded(instance)) continue;
-                foreach (Container container in instance.MasterInterior.GetComponentsInChildren<Container>(true))
-                    if (container != null && SharedGuidOf(container.gameObject) == guid) return container;
-            }
-            return null;
         }
 
         private static SeamlessInteriorInstance BuildingStandingAt(Vector3 position)

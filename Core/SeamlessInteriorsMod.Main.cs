@@ -51,7 +51,7 @@ namespace SeamlessInteriors
         // Whether the loading screen opens once the player's own and nearby buildings are built, the far ones finishing behind it.
         private static MelonPreferences_Entry<bool> s_PrefEarlyScreenRelease;
 
-        public static bool IsEarlyScreenReleaseEnabled => s_PrefEarlyScreenRelease?.Value ?? true;
+        public static bool IsEarlyScreenReleaseEnabled => !MultiplayerCompat.IsInstalled && (s_PrefEarlyScreenRelease?.Value ?? true);
 
         // Whether only the buildings near the player are built, the others as the player comes near them.
         private static MelonPreferences_Entry<bool> s_PrefBuildNearbyInteriorsOnly;

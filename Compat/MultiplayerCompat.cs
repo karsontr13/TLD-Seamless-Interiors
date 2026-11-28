@@ -57,13 +57,16 @@ namespace SeamlessInteriors
             Type partnerCollisionType = ModAssembly.GetType(NETWORK_NAMESPACE + "PartnerCollision");
 
             RedirectGameCalls(harmony, missing);
+            Type modType = ModAssembly.GetType(OWN_CODE_NAMESPACE + ".Main");
+            foreach (string update in new[] { "OnUpdate", "OnLateUpdate" })
+                Patch(harmony, modType, update, nameof(BeginModUpdate), null, missing, nameof(EndModUpdate));
 
             RedirectActiveChecks(harmony, s_WorldSyncType, "IsLoose", missing);
             RedirectActiveChecks(harmony, decorationSyncType, "PoseOf", missing);
             RedirectActiveChecks(harmony, objectSyncType, "Apply", missing);
 
             Patch(harmony, s_WorldSyncType, "Update", nameof(HoldSyncUntilRoomsReady), null, missing);
-            Patch(harmony, s_WorldSyncType, "FindContainer", null, nameof(FindContainerInRooms), missing);
+            Patch(harmony, s_WorldSyncType, "FindContainer", nameof(FindContainerByItsId), null, missing);
             Patch(harmony, s_WorldSyncType, "OnGearPlaced", null, nameof(RehomePlacedGear), missing);
             Patch(harmony, s_WorldSyncType, "Spawn", null, nameof(RehomeSpawnedGear), missing);
             Patch(harmony, partnerCollisionType, "Update", null, nameof(ShowPartnerWhereTheyStand), missing);
@@ -82,14 +85,16 @@ namespace SeamlessInteriors
 
         // ─── Patching ───
 
-        private static void Patch(HarmonyLib.Harmony harmony, Type type, string methodName, string prefixName, string postfixName, List<string> missing)
+        private static void Patch(HarmonyLib.Harmony harmony, Type type, string methodName, string prefixName, string postfixName, List<string> missing,
+            string finalizerName = null)
         {
             string label = (type != null ? type.Name : "?") + "." + methodName;
             try
             {
                 MethodInfo target = type != null ? AccessTools.Method(type, methodName) : null;
                 if (target == null) { missing.Add(label); return; }
-                harmony.Patch(target, prefixName != null ? Hook(prefixName) : null, postfixName != null ? Hook(postfixName) : null);
+                harmony.Patch(target, prefixName != null ? Hook(prefixName) : null, postfixName != null ? Hook(postfixName) : null,
+                    finalizer: finalizerName != null ? Hook(finalizerName) : null);
             }
             catch (Exception exception)
             {
@@ -250,12 +255,35 @@ namespace SeamlessInteriors
             __0 = null;
         }
 
-        // The mod searches only switched-on objects, so a closed room's containers are looked up here.
-        private static void FindContainerInRooms(string __0, ref Container __result)
+        // The mod sees the real region, so SI's views and their check of who is asking are off while it updates.
+        private static void BeginModUpdate(out bool __state)
         {
-            if (__result != null || string.IsNullOrEmpty(__0)) return;
-            try { __result = SeamlessInteriorsMod.FindRoomContainer(__0); }
-            catch (Exception exception) { ReportOnce("container search", exception); }
+            __state = SeamlessInteriorsMod.BeginRealView();
+        }
+
+        private static void EndModUpdate(bool __state)
+        {
+            SeamlessInteriorsMod.EndRealView(__state);
+        }
+
+        // The mod searches only switched-on objects and searches the whole scene again for each one it misses,
+        // as every container of a closed room would; the id finds it at once.
+        private static bool FindContainerByItsId(string __0, ref Container __result)
+        {
+            if (string.IsNullOrEmpty(__0)) return true;
+            try
+            {
+                GameObject found = SeamlessInteriorsMod.FindBySharedGuid(__0);
+                Container container = found != null ? found.GetComponent<Container>() : null;
+                if (container == null) return true;
+                __result = container;
+                return false;
+            }
+            catch (Exception exception)
+            {
+                ReportOnce("container search", exception);
+                return true;
+            }
         }
 
         private static void RehomeSpawnedGear(GearItem __result)
