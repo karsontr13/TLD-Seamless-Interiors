@@ -9,20 +9,29 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    // 13bit Multiplayer shares one world per region, so it is shown the whole region.
+    // 13bit Multiplayer shares one world per region, so it is shown the whole region, fully built.
     // It has no API: its methods are patched by name, only while it is installed.
     internal static class MultiplayerCompat
     {
         private const string TAG = "[MULTIPLAYER]";
         private const string MOD_NAME = "13bit Multiplayer";
+        private const string WORLD_NAMESPACE = "TLDMultiplayer.Network.World.";
+        private const string NETWORK_NAMESPACE = "TLDMultiplayer.Network.";
         // The mod's own code; the network library packed into it is left alone.
         private const string OWN_CODE_NAMESPACE = "TLDMultiplayer";
 
         internal static bool IsInstalled { get; private set; }
         internal static Assembly ModAssembly { get; private set; }
 
+        private static Type s_WorldSyncType;
         private static readonly List<CallRedirect> s_Redirects = new List<CallRedirect>();
 
+        private const float WAITING_REPORT_SECONDS = 15f;
+        private static float s_NextWaitingReport;
+        private static bool s_ReportedReady;
+        private static readonly HashSet<string> s_ReportedErrors = new HashSet<string>();
+
+        // Called before the first building is built, so the build settings are already forced then.
         internal static void Detect()
         {
             foreach (MelonBase melon in MelonBase.RegisteredMelons)
@@ -30,7 +39,7 @@ namespace SeamlessInteriors
                 if (melon == null || melon.Info == null || melon.Info.Name != MOD_NAME) continue;
                 IsInstalled = true;
                 ModAssembly = melon.GetType().Assembly;
-                ModLogger.Info($"{TAG} {MOD_NAME} {melon.Info.Version} found.");
+                ModLogger.Info($"{TAG} {MOD_NAME} {melon.Info.Version} found: every building of a region is built and filled while it loads.");
             }
         }
 
@@ -40,7 +49,10 @@ namespace SeamlessInteriors
             if (!IsInstalled) return;
 
             var missing = new List<string>();
+            s_WorldSyncType = ModAssembly.GetType(WORLD_NAMESPACE + "WorldSync");
+
             RedirectGameCalls(harmony, missing);
+            Patch(harmony, s_WorldSyncType, "Update", nameof(HoldSyncUntilRoomsReady), null, missing);
 
             if (missing.Count == 0)
                 ModLogger.Info($"{TAG} Compatibility installed ({string.Join(", ", s_Redirects)}).");
@@ -49,6 +61,21 @@ namespace SeamlessInteriors
         }
 
         // ─── Patching ───
+
+        private static void Patch(HarmonyLib.Harmony harmony, Type type, string methodName, string prefixName, string postfixName, List<string> missing)
+        {
+            string label = (type != null ? type.Name : "?") + "." + methodName;
+            try
+            {
+                MethodInfo target = type != null ? AccessTools.Method(type, methodName) : null;
+                if (target == null) { missing.Add(label); return; }
+                harmony.Patch(target, prefixName != null ? Hook(prefixName) : null, postfixName != null ? Hook(postfixName) : null);
+            }
+            catch (Exception exception)
+            {
+                missing.Add($"{label} ({exception.Message})");
+            }
+        }
 
         private static HarmonyMethod Hook(string name)
         {
@@ -134,6 +161,37 @@ namespace SeamlessInteriors
                 }
                 yield return instruction;
             }
+        }
+
+        // ─── Shared world ───
+
+        // The mod compares the world with its record once per region; a room built or filled later would read as changes.
+        // Until then the mod is told there is no world, so it also drops the previous region's state.
+        private static void HoldSyncUntilRoomsReady(ref string __0)
+        {
+            if (__0 == null) return;
+
+            string waitingFor;
+            if (SeamlessInteriorsMod.AreRegionRoomsReady(__0, out waitingFor))
+            {
+                if (!s_ReportedReady) ModLogger.Info($"{TAG} Every building is ready; the world is shared.");
+                s_ReportedReady = true;
+                return;
+            }
+
+            s_ReportedReady = false;
+            if (Time.unscaledTime >= s_NextWaitingReport)
+            {
+                s_NextWaitingReport = Time.unscaledTime + WAITING_REPORT_SECONDS;
+                ModLogger.Info($"{TAG} The world is not shared yet, waiting for {waitingFor}.");
+            }
+            __0 = null;
+        }
+
+        private static void ReportOnce(string what, Exception exception)
+        {
+            if (s_ReportedErrors.Add(what + exception.GetType().Name))
+                ModLogger.Warning($"{TAG} {what} failed: {exception}");
         }
     }
 }

@@ -46,7 +46,7 @@ namespace SeamlessInteriors
         // Whether a building's contents are restored only when the player comes near (see Hydration.cs).
         private static MelonPreferences_Entry<bool> s_PrefEnableLazyInteriorContent;
 
-        public static bool IsLazyContentEnabled => s_PrefEnableLazyInteriorContent?.Value ?? true;
+        public static bool IsLazyContentEnabled => !MultiplayerCompat.IsInstalled && (s_PrefEnableLazyInteriorContent?.Value ?? true);
 
         // Whether the loading screen opens once the player's own and nearby buildings are built, the far ones finishing behind it.
         private static MelonPreferences_Entry<bool> s_PrefEarlyScreenRelease;
@@ -56,7 +56,7 @@ namespace SeamlessInteriors
         // Whether only the buildings near the player are built, the others as the player comes near them.
         private static MelonPreferences_Entry<bool> s_PrefBuildNearbyInteriorsOnly;
 
-        public static bool IsOnDemandBuildEnabled => s_PrefBuildNearbyInteriorsOnly?.Value ?? true;
+        public static bool IsOnDemandBuildEnabled => !MultiplayerCompat.IsInstalled && (s_PrefBuildNearbyInteriorsOnly?.Value ?? true);
 
         // How close the player comes before a building is built, in metres.
         private static MelonPreferences_Entry<float> s_PrefInteriorBuildRange;
