@@ -71,6 +71,12 @@ namespace SeamlessInteriors
             [ModSettings.Choice(new string[] { "Outdoor Lighting", "Dark Atmosphere" })]
             public LightingChoice InteriorLighting = LightingChoice.OutdoorLighting;
 
+            [ModSettings.Section("Building interiors")]
+            [ModSettings.Name("Interior build distance (m)")]
+            [ModSettings.Description("A building's interior is built once you are this close to it, and its windows show the real room from then on. Raise it on a strong PC to have buildings ready earlier, at the cost of a longer loading screen and more memory. 0: only when you use its door.")]
+            [ModSettings.Slider(MINIMUM_BUILD_RANGE, MAXIMUM_BUILD_RANGE, BUILD_RANGE_SLIDER_STEPS, NumberFormat = "{0:F0}")]
+            public float InteriorBuildDistance = DEFAULT_BUILD_RANGE;
+
             [ModSettings.Section("Windows")]
             [ModSettings.Name("See through windows")]
             [ModSettings.Description("Windows show the real world outside, and the real room from outside, instead of painted backdrops. Off is the cheapest setting on a slow machine.")]
@@ -171,6 +177,7 @@ namespace SeamlessInteriors
             {
                 DoorFade = s_PrefDoorFade?.Value ?? true;
                 InteriorLighting = (s_PrefInteriorLightingMode?.Value ?? 0) == 1 ? LightingChoice.DarkAtmosphere : LightingChoice.OutdoorLighting;
+                InteriorBuildDistance = OnDemandBuildRange;
                 SeeThroughWindows = s_PrefEnableWindowPortals?.Value ?? true;
                 CleanWindowsByHand = s_PrefCleanWindowsByHand?.Value ?? true;
                 OpenableWindows = s_PrefOpenableWindows?.Value ?? true;
@@ -198,6 +205,7 @@ namespace SeamlessInteriors
             {
                 Set(s_PrefDoorFade, DoorFade);
                 Set(s_PrefInteriorLightingMode, InteriorLighting == LightingChoice.DarkAtmosphere ? 1 : 0);
+                Set(s_PrefInteriorBuildRange, InteriorBuildDistance);
                 Set(s_PrefEnableWindowPortals, SeeThroughWindows);
                 Set(s_PrefCleanWindowsByHand, CleanWindowsByHand);
                 Set(s_PrefOpenableWindows, OpenableWindows);

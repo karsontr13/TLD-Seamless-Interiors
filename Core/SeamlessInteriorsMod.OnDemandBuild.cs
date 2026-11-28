@@ -10,6 +10,8 @@ namespace SeamlessInteriors
         // A building is built at load and during play once the player is this close (a setting); 0 builds it only at its door.
         private const float MINIMUM_BUILD_RANGE = 0f;
         private const float MAXIMUM_BUILD_RANGE = 500f;
+        // The settings page's slider moves in steps of 10 m across the range.
+        private const int BUILD_RANGE_SLIDER_STEPS = 51;
         private static float OnDemandBuildRange => Mathf.Clamp(s_PrefInteriorBuildRange?.Value ?? DEFAULT_BUILD_RANGE, MINIMUM_BUILD_RANGE, MAXIMUM_BUILD_RANGE);
         private const float ON_DEMAND_BUILD_CHECK_INTERVAL = 0.5f;
         private static float s_NextOnDemandBuildCheck;
