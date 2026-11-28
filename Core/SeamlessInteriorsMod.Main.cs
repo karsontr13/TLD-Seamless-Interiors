@@ -1675,7 +1675,9 @@ namespace SeamlessInteriors
             yield return PrepareMasterInterior(instance, spreadOverFrames);
             if (instance.MasterInterior == null) { instance.IsCloningRoutineActive = false; instance.BuildQueued = false; FinishPriorityBuild(instance); yield break; }
             if (spreadOverFrames) yield return null;
+            long stepStart = PerfProbe.Begin();
             AlignWithExteriorShell(instance);
+            PerfProbe.Step("align", stepStart);
             trace?.End("prepare");
 
             // Early activation: if the player saved inside this scene, activate MasterInterior right away and move the player to the spawn position.
@@ -1744,7 +1746,9 @@ namespace SeamlessInteriors
             }
 
             trace?.Begin();
+            stepStart = PerfProbe.Begin();
             HandleInitialPlaceables(instance);
+            PerfProbe.Step("first-furniture", stepStart);
             trace?.End("first-furniture");
             // Behind the loading screen every building takes the short waits of the one the player loaded in: nobody sees it, and the long ones kept the screen black for seconds.
             if (!playerSavedInside && !s_ScreenHeldBlack && !IsUrgentBuild(instance))
@@ -1753,6 +1757,7 @@ namespace SeamlessInteriors
                 yield return null;
 
             trace?.Begin();
+            stepStart = PerfProbe.Begin();
             // Pre-mod save check, before ProcessSpawnsAndDeduplication: a building visited in the original interior must not roll fresh loot; the data is imported later during hydration.
             ProbeLegacySave(instance);
             if (IsLegacyImportPending(instance)) SetLootGenerated(instance.Config, true);
@@ -1761,22 +1766,27 @@ namespace SeamlessInteriors
 
             // The template's own ids, while it still has them (VanillaIndex.cs).
             CaptureVanillaFacts(instance);
+            stepStart = PerfProbe.Step("legacy-check+facts", stepStart);
             s_LoadTrace = trace;
             trace?.Begin();
             ProcessSpawnsAndDeduplication(instance);
+            stepStart = PerfProbe.Step("spawns+dedup", stepStart);
 
             s_LoadTrace = null;
             trace?.Begin();
             DisableInteriorContainerSerialization(instance.MasterInterior);
             RestoreSceneSaveData(instance);
+            PerfProbe.Step("scene-save-restore", stepStart);
             trace?.End("save-restore");
             yield return null;
+            stepStart = PerfProbe.Begin();
 
             // Nothing saved for this building yet: its interior loads for mods as on a first visit, before the
             // spawn chance roll below so what they spawn rolls with the rest (SeamlessInteriorsMod.SceneLoadReplay.cs).
             trace?.Begin();
             if (!HasPersistedLootRecord(instance))
                 LoadBuildingContentForMods(instance);
+            stepStart = PerfProbe.Step("content-for-mods", stepStart);
             trace?.End("content-for-mods");
             trace?.Begin();
 
@@ -1814,14 +1824,17 @@ namespace SeamlessInteriors
 
                 // Its lights would shine through the walls onto the snow outside until the room closes again.
                 HoldLightsOffWhileBuilding(instance);
+                stepStart = PerfProbe.Step("loot-roll+hide", stepStart);
 
                 instance.MasterInterior.SetActive(true);
+                stepStart = PerfProbe.Step("first-switch-on", stepStart);
 
                 if (s_DebugBounds)
                     ModLogger.Info($"[GEAR-INIT] {instance.Config.InteriorSceneBaseName} activated invisibly (to trigger container Awake).");
             }
             // Template loot with live physics would fall once the room's colliders go off.
             FreezeGearPhysicsIn(instance.MasterInterior);
+            PerfProbe.Step("freeze-physics", stepStart);
             trace?.End("loot-activation");
 
             // Give container Awake time to fire.
@@ -1834,6 +1847,7 @@ namespace SeamlessInteriors
             // Do not enable the renderers yet: lightmap stripping and the environment fix come first.
 
             trace?.Begin();
+            stepStart = PerfProbe.Begin();
             Bounds interiorBounds = ComputeLocalInteriorBounds(instance.MasterInterior, instance.Config.BoundsRadius);
 
             SetupWeatherAndParticles(instance, interiorBounds);
@@ -1845,6 +1859,7 @@ namespace SeamlessInteriors
             // Lightmap stripping - the environment fix itself is now done in one batch once
             // all instances are finished.
             StripBakedLightmaps(instance);
+            stepStart = PerfProbe.Step("bounds-weather-perimeter-lightmaps", stepStart);
 
             // Player is in this scene: bring the renderers and the environment up
             // immediately, no waiting.
@@ -1867,17 +1882,22 @@ namespace SeamlessInteriors
             FinishPriorityBuild(instance);
             GuardedCall(() => ClaimWaitingMoves(instance), instance.Config.ResolvedInstanceId, "moved object handover");
             UpdateVanillaFacts(instance);
+            stepStart = PerfProbe.Step("handover+facts", stepStart);
 
             // Check whether all instances are ready; if so, run the batched environment fix.
             if (s_RegionBatchDone) FinishBuildAfterLoad(instance);
             else MelonCoroutines.Start(TryBatchUpdateEnvironment());
+            stepStart = PerfProbe.Step("finish-build", stepStart);
 
             // Scene-wide cleanups: these run once per scene, not once per building
             // (see ResetSceneWideCleanupState).
             CleanupOrphanPlaceables();
+            stepStart = PerfProbe.Step("orphan-furniture-cleanup", stepStart);
             CleanupLostAndFoundBoxes();
+            stepStart = PerfProbe.Step("lost-and-found-cleanup", stepStart);
 
             ApplySafehouseCustomizationFix(instance);
+            stepStart = PerfProbe.Step("safehouse-fix", stepStart);
             trace?.End("cleanup");
             trace?.Begin();
 
@@ -1898,10 +1918,12 @@ namespace SeamlessInteriors
                 EnsureHydratedNow(instance, playerSavedInside ? "player saved inside" : "lazy loading off");
             }
 
+            stepStart = PerfProbe.Step("hydrate-request", stepStart);
             trace?.End("hydrate-request");
             trace?.Begin();
             InitializeVisibilityAndWatchdog(instance);
             ReleaseLightsHeldOffWhileBuilding(instance);
+            stepStart = PerfProbe.Step("visibility-init", stepStart);
 
             // The screen is open, so the environment was already fixed for it: a building finished
             // behind it shows itself instead of waiting for the rest of the region.
@@ -1909,6 +1931,7 @@ namespace SeamlessInteriors
             {
                 ShowCloneRenderers(instance);
                 RestoreInteriorItemColliders(instance);
+                PerfProbe.Step("show-renderers+colliders", stepStart);
             }
 
             // Fix the wind audio once Run() finishes in a new save.

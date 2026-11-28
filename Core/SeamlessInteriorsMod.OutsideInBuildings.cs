@@ -291,6 +291,7 @@ namespace SeamlessInteriors
             int step = s_OutsideInDressingStep++;
             bool finished = DressOutsideInStep(instance, step);
             s_OutsideInDressingMilliseconds[step + 1] = ElapsedMillisecondsSince(startTimestamp);
+            if (PerfProbe.On) PerfProbe.Step("window-dressing-" + (step + 1), startTimestamp);
             if (!finished)
             {
                 BindOutsideIn(null);

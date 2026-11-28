@@ -132,6 +132,7 @@ namespace SeamlessInteriors
             if (s_PristineTemplates.TryGetValue(baseName, out pristine) && pristine != null)
             {
                 // Deep copy of the scene as it loaded, so this building rolls its own loot from full lists.
+                long copyStart = PerfProbe.Begin();
                 IsCopyingCloneTemplate = true;
                 try { instance.MasterInterior = UnityEngine.Object.Instantiate(pristine); }
                 finally { IsCopyingCloneTemplate = false; }
@@ -147,6 +148,7 @@ namespace SeamlessInteriors
 
                 if (s_DebugBounds)
                     ModLogger.Info($"[CLONE] {instance.Config.ResolvedInstanceId}: template '{baseName}' copied (Instantiate).");
+                PerfProbe.Step("copy-template", copyStart);
 
                 yield break;
             }
@@ -178,6 +180,8 @@ namespace SeamlessInteriors
             var sandboxScene = sandboxSceneOperation.Result.Scene;
             var downloadableContentScene = downloadableContentSceneOperation.Result.Scene;
 
+            long arrivedStart = PerfProbe.Begin();
+
             // The interior's baked probes, read before anything is moved (dark mode lights items with them).
             try { CaptureInteriorProbes(baseName, mainScene); }
             catch (System.Exception exception) { ModLogger.Warning($"[INTERIOR-PROBES] {baseName}: {exception.Message}"); }
@@ -204,6 +208,7 @@ namespace SeamlessInteriors
             {
                 UnityEngine.SceneManagement.SceneManager.SetActiveScene(exteriorScene2);
             }
+            PerfProbe.Step("scene-arrived", arrivedStart);
 
             // Other buildings of this scene copy a snapshot taken now, before this clone's loot roll and destroy lists touch it; kept inactive and parked in the emptied scene.
             if (IsSceneSharedInRegion(instance.Config))
@@ -211,11 +216,13 @@ namespace SeamlessInteriors
                 // During play the copy gets a frame of its own instead of the one the scene arrived in.
                 if (duringPlay) yield return null;
                 if (instance.MasterInterior == null) yield break;
+                long snapshotStart = PerfProbe.Begin();
                 GameObject snapshot = UnityEngine.Object.Instantiate(instance.MasterInterior);
                 snapshot.name = $"SI_PristineTemplate_{baseName}";
                 if (mainScene.isLoaded)
                     UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(snapshot, mainScene);
                 s_PristineTemplates[baseName] = snapshot;
+                PerfProbe.Step("snapshot-copy", snapshotStart);
             }
         }
 
@@ -874,14 +881,17 @@ namespace SeamlessInteriors
             List<Transform> lightingManagerParts = null;
             int keptForLightingManagers = 0;
 
+            long stripStart = PerfProbe.Begin();
             Transform[] masterChildren = instance.MasterInterior.GetComponentsInChildren<Transform>(true);
             foreach (Transform transform in masterChildren)
             {
                 // A destroyed parent takes its children with it at the end of the frame, so after a yield they read as null.
                 if (spreadOverFrames && FrameBudget.Exceeded(PREPARE_FRAME_BUDGET_MILLISECONDS))
                 {
+                    PerfProbe.Step("strip-objects", stripStart);
                     yield return null;
                     if (instance.MasterInterior == null) yield break;
+                    stripStart = PerfProbe.Begin();
                 }
                 if (transform == null || transform.gameObject == null) continue;
 
@@ -945,11 +955,13 @@ namespace SeamlessInteriors
             if (keptForLightingManagers > 0)
                 ModLogger.Info($"[LIGHT-KEEP] {instance.Config.ResolvedInstanceId}: {keptForLightingManagers} objects on the destroy list were switched off instead, because the room's lighting manager uses them.");
 
+            PerfProbe.Step("strip-objects", stripStart);
             if (spreadOverFrames)
             {
                 yield return null;
                 if (instance.MasterInterior == null) yield break;
             }
+            stripStart = PerfProbe.Begin();
 
             // --- SHADER AND REFLECTION FIXES ---
 
@@ -999,11 +1011,13 @@ namespace SeamlessInteriors
             foreach (var listener in instance.MasterInterior.GetComponentsInChildren<AudioListener>(true))
                 if (listener != null) UnityEngine.Object.Destroy(listener);
 
+            PerfProbe.Step("strip-lights-cameras", stripStart);
             if (spreadOverFrames)
             {
                 yield return null;
                 if (instance.MasterInterior == null) yield break;
             }
+            stripStart = PerfProbe.Begin();
 
             // Static batching fix and collision-only geometry: hides renderers on the collision-only layer or wearing Unity's Default-Material, which show as white shapes in the outdoor scene.
             int collideOnlyHidden = 0;

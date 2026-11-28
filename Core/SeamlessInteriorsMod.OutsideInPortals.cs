@@ -779,9 +779,11 @@ namespace SeamlessInteriors
             if (interior == null) return false;
 
             // What is seen through the window must be the room the player will walk into, so the lazy content fill is forced here before anything is drawn.
+            long stepStart = PerfProbe.Begin();
             var lap = System.Diagnostics.Stopwatch.StartNew();
             EnsureHydratedNow(instance, "view in from outside");
             PurgeLeakedCopiesOncePerRoom(instance);
+            stepStart = PerfProbe.Step("view-in-fill", stepStart);
             double hydrateMilliseconds = lap.Elapsed.TotalMilliseconds;
 
             s_OutsideInActivatedClone = !interior.activeSelf;
@@ -805,6 +807,7 @@ namespace SeamlessInteriors
 
             DisableInteriorCollisionForOutsideIn(interior);
             double collisionMilliseconds = lap.Elapsed.TotalMilliseconds - hydrateMilliseconds - activateMilliseconds - lootMilliseconds - relayerMilliseconds;
+            PerfProbe.Step("view-in-switch-on", stepStart);
             s_OutsideInLastBorrowLaps = $"ms per step: fill room contents {hydrateMilliseconds:F1}, switch on {activateMilliseconds:F1}, show items {lootMilliseconds:F1}, move to hidden layer {relayerMilliseconds:F1}, turn collision off {collisionMilliseconds:F1}";
 
             // The main camera's mask is edited once, by the first room held, and given back by the

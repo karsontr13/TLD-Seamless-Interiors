@@ -100,10 +100,68 @@ namespace SeamlessInteriors
                 return On ? Stopwatch.GetTimestamp() : 0L;
             }
 
+            // Frames at least this long are listed with the build steps that ran in them.
+            private const double HITCH_REPORT_MILLISECONDS = 25.0;
+            private const double LISTED_STEP_MILLISECONDS = 1.0;
+            private const double HITCH_WATCH_SECONDS_AFTER_STEP = 3.0;
+
+            private static readonly StringBuilder s_FrameSteps = new StringBuilder();
+            private static readonly StringBuilder s_FrameSections = new StringBuilder();
+            private static double s_FrameStepMilliseconds;
+            private static long s_FrameStartTimestamp;
+            private static long s_LastStepTimestamp;
+            private static int s_FrameModCollections, s_FrameGameCollections;
+
+            // Records the block since `start` for this frame and returns the start of the next block.
+            internal static long Step(string name, long start)
+            {
+                if (start == 0L) return Begin();
+                long now = Stopwatch.GetTimestamp();
+                double milliseconds = (now - start) * 1000.0 / Stopwatch.Frequency;
+                s_FrameStepMilliseconds += milliseconds;
+                s_LastStepTimestamp = now;
+                if (milliseconds >= LISTED_STEP_MILLISECONDS)
+                    s_FrameSteps.Append(' ').Append(name).Append('=').Append(milliseconds.ToString("F1", CultureInfo.InvariantCulture));
+                return Stopwatch.GetTimestamp();
+            }
+
+            // Writes the frame that just ended if it was long and a building was being prepared around it.
+            private static void ReportHitch()
+            {
+                long now = Stopwatch.GetTimestamp();
+                int modCollections = GC.CollectionCount(0);
+                int gameCollections = Il2CppSystem.GC.CollectionCount(0);
+                if (s_FrameStartTimestamp != 0L && !s_ScreenHeldBlack)
+                {
+                    double frameMilliseconds = (now - s_FrameStartTimestamp) * 1000.0 / Stopwatch.Frequency;
+                    bool watched = IsAnyCloningActive()
+                        || (s_LastStepTimestamp != 0L && (now - s_LastStepTimestamp) / (double)Stopwatch.Frequency <= HITCH_WATCH_SECONDS_AFTER_STEP);
+                    if (watched && frameMilliseconds >= HITCH_REPORT_MILLISECONDS)
+                        ModLogger.Info(FormattableString.Invariant(
+                            $"[PERF-HITCH] frame {frameMilliseconds:F0} ms | building={CloningInstanceId() ?? "-"} sceneLoad={IsLoadingInteriorScene} | steps {s_FrameStepMilliseconds:F0} ms:{s_FrameSteps} | sections:{s_FrameSections} | gc mod +{modCollections - s_FrameModCollections} game +{gameCollections - s_FrameGameCollections}"));
+                }
+                s_FrameSteps.Clear();
+                s_FrameSections.Clear();
+                s_FrameStepMilliseconds = 0.0;
+                s_FrameModCollections = modCollections;
+                s_FrameGameCollections = gameCollections;
+                s_FrameStartTimestamp = Stopwatch.GetTimestamp();
+            }
+
+            private static string CloningInstanceId()
+            {
+                foreach (var instance in ActiveInteriors.Values)
+                    if (instance != null && instance.IsCloningRoutineActive) return instance.Config.ResolvedInstanceId;
+                return null;
+            }
+
             internal static void End(Section section, long start)
             {
                 if (start == 0L) return;
                 long elapsed = Stopwatch.GetTimestamp() - start;
+                double sectionMilliseconds = elapsed * 1000.0 / Stopwatch.Frequency;
+                if (sectionMilliseconds >= MAX_REPORT_MILLISECONDS)
+                    s_FrameSections.Append(' ').Append(s_SectionNames[(int)section]).Append('=').Append(sectionMilliseconds.ToString("F1", CultureInfo.InvariantCulture));
                 s_Ticks[(int)section] += elapsed;
                 if (elapsed > s_MaximumTicks[(int)section]) s_MaximumTicks[(int)section] = elapsed;
             }
@@ -226,6 +284,7 @@ namespace SeamlessInteriors
             internal static void Frame()
             {
                 if (!On) return;
+                ReportHitch();
 
                 // Switched on by the preference rather than the hotkey, so no window has been opened yet and a zero start would print a garbage line.
                 if (s_WindowStart <= 0f)
