@@ -69,6 +69,92 @@ namespace SeamlessInteriors
             return IsCarriedDecoration(guid);
         }
 
+        // Houses of one type share guids, so each save records which building a carried piece was taken from.
+        private const string CarriedOriginsEntry = "carried_origins";
+        private const char CARRIED_ORIGIN_SEPARATOR = '=';
+        private static readonly System.Collections.Generic.Dictionary<string, string> s_CarriedOrigins =
+            new System.Collections.Generic.Dictionary<string, string>();
+        private static string s_CarriedOriginsSession;
+
+        // Read once per loaded save.
+        private static void LoadCarriedOrigins()
+        {
+            if (!SaveStore.Prepare() || s_CarriedOriginsSession == SaveStore.SessionToken) return;
+            s_CarriedOriginsSession = SaveStore.SessionToken;
+            s_CarriedOrigins.Clear();
+
+            string text = SaveStore.Read(CarriedOriginsEntry);
+            if (text == null) return;
+            foreach (string line in text.Split('\n'))
+            {
+                int separator = line.IndexOf(CARRIED_ORIGIN_SEPARATOR);
+                if (separator > 0) s_CarriedOrigins[line.Substring(0, separator)] = line.Substring(separator + 1);
+            }
+        }
+
+        // The inventory is asked, not the placement registry: furniture picked up from a room is not in the registry until a load.
+        // A piece picked up in this session is still the building's own object; one restored by a load keeps its recorded origin.
+        private static void SaveCarriedOrigins()
+        {
+            LoadCarriedOrigins();
+            var origins = new System.Collections.Generic.Dictionary<string, string>();
+            try
+            {
+                var inventory = GameManager.GetInventoryComponent();
+                var decorations = inventory != null ? inventory.m_DecorationItems : null;
+                if (decorations == null) return;
+
+                for (int index = 0; index < decorations.Count; index++)
+                {
+                    var decoration = decorations[index];
+                    if (!IsAliveDirect(decoration)) continue;
+
+                    var placeable = decoration.GetComponent<Il2CppTLD.Placement.Placeable>();
+                    if (placeable == null || string.IsNullOrEmpty(placeable.m_Guid)) continue;
+
+                    string origin = FindOwningBuildingId(placeable);
+                    if (origin == null) s_CarriedOrigins.TryGetValue(placeable.m_Guid, out origin);
+                    if (origin != null) origins[placeable.m_Guid] = origin;
+                }
+            }
+            catch (System.Exception exception)
+            {
+                ModLogger.Warning($"[CARRIED-DECOR] Where the carried furniture came from could not be recorded: {exception.Message}");
+                return;
+            }
+
+            s_CarriedOrigins.Clear();
+            var lines = new System.Collections.Generic.List<string>();
+            foreach (var pair in origins)
+            {
+                s_CarriedOrigins[pair.Key] = pair.Value;
+                lines.Add(pair.Key + CARRIED_ORIGIN_SEPARATOR + pair.Value);
+            }
+            SaveStore.Write(CarriedOriginsEntry, string.Join("\n", lines));
+            if (s_DebugBounds)
+                ModLogger.Info($"[CARRIED-DECOR] {lines.Count} carried pieces recorded with the building they came from.");
+        }
+
+        private static string FindOwningBuildingId(Il2CppTLD.Placement.Placeable placeable)
+        {
+            foreach (var instance in ActiveInteriors.Values)
+                if (instance != null && instance.MasterInterior != null && IsRoomsOwnObject(instance, placeable))
+                    return instance.Config.ResolvedInstanceId;
+            return null;
+        }
+
+        // Is this room's piece the one in the backpack? Not when the carried one is known to come from another building.
+        private static bool IsCarriedOutOfRoom(SeamlessInteriorInstance instance, Il2CppTLD.Placement.Placeable placeable)
+        {
+            if (!IsCarriedDecoration(placeable)) return false;
+            try { if (PlayerRefs.IsPlayerRoot(placeable.transform.root)) return true; }
+            catch { }
+
+            LoadCarriedOrigins();
+            string origin;
+            return !s_CarriedOrigins.TryGetValue(placeable.m_Guid, out origin) || origin == instance.Config.ResolvedInstanceId;
+        }
+
         // A carried decoration must not also stand in the world: checked once a second, switching off only the GameObject.
         private const float CARRIED_DECORATION_CHECK_INTERVAL = 1f;
         private static float s_NextCarriedDecorationCheck;

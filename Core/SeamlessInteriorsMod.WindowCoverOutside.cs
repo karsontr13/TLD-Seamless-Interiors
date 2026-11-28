@@ -337,6 +337,20 @@ namespace SeamlessInteriors
             }
         }
 
+        // A window whose snow bank is up and fills the pane hides the room, so its view is not drawn; cleaning it
+        // from outside clears the snow and brings the view back. A bank not built or not quite full keeps the view.
+        private static bool IsOutsideViewSnowedOver(int aperture)
+        {
+            if (!WindowCoverBuildUp || !InsideOutShowSnowSlab || aperture < 0 || aperture >= s_OutsideIn.Covers.Count) return false;
+            var layer = s_OutsideIn.Covers[aperture];
+            if (layer == null || layer.BankGameObject == null || !layer.BankGameObject.activeSelf || layer.SnowShown < FULL_SNOW_COVER) return false;
+            float frost, snow;
+            GetWindowCover(s_OutsideInInstanceId, aperture, false, out frost, out snow);
+            return snow >= FULL_SNOW_COVER;
+        }
+
+        private const float FULL_SNOW_COVER = 1f;
+
         // A window cleaned only part way up never uses the old overlay, which is all frost or none.
         private static bool HasOldOutsideFrost(int aperture)
         {

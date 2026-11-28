@@ -139,6 +139,13 @@ namespace SeamlessInteriors
 
         public bool RunCompleted = false;
         public bool IsCloningRoutineActive = false;
+
+        // A build was asked for (at load, by distance, by a door or a mod) and has not finished.
+        public bool BuildQueued = false;
+
+        // The room's lights, and their layer masks, emptied while it is built switched on but unseen (OnDemandBuild.cs).
+        public List<Light> LightsHeldOffWhileBuilding = new List<Light>();
+        public List<int> HeldLightMasks = new List<int>();
         public bool InteriorPersisted = false;
 
         // This building's loot has not been generated for this save yet; the RandomSpawnObject selection is still due (see PerformInitialLootRoll).
@@ -166,6 +173,12 @@ namespace SeamlessInteriors
         // Lazy content hydration: while ContentHydrated is false the mod must never write this instance's content save files; every Save* function checks this flag first.
         public bool ContentHydrated = false;
         public bool HydrationInProgress = false;
+
+        // The clone's fires carry the saved state; until then its fire file must not be written (FireFiles.cs).
+        public bool FiresRestored = false;
+
+        // The delayed check after a load (placed decorations, leaked gear copies) has run for this building.
+        public bool InitialCheckDone = false;
 
         // Decorations filed under the BoxSector they stand in (see BoxSectors.cs); cleared when positions are restored.
         public bool BoxSectorsSynced = false;
@@ -234,8 +247,19 @@ namespace SeamlessInteriors
         // Guids of this room's furniture; kept when customize mode moves a piece out of the room's hierarchy.
         public readonly HashSet<string> RoomPlaceableGuids = new HashSet<string>();
 
+        // The furniture objects the room was built with. Houses of one type share guids, so only the object tells whose it is.
+        public readonly HashSet<int> OwnPlaceableObjects = new HashSet<int>();
+        public readonly HashSet<string> OwnPlaceableGuids = new HashSet<string>();
+
+        // Records of other buildings' furniture put down in this room, not found yet because that building is not built.
+        internal readonly Dictionary<string, SeamlessInteriorsMod.PlaceableEntry> WaitingMoves =
+            new Dictionary<string, SeamlessInteriorsMod.PlaceableEntry>();
+
         public void ClearOrphans()
         {
+            WaitingMoves.Clear();
+            OwnPlaceableObjects.Clear();
+            OwnPlaceableGuids.Clear();
             OrphanGearEntries.Clear();
             OrphanContainerEntries.Clear();
             OrphanSpawnEntries.Clear();

@@ -108,6 +108,9 @@ namespace SeamlessInteriors
 
                 // Which windows are frosted and which have been cleaned.
                 SeamlessInteriorsMod.SaveAllWindowStates();
+
+                // Each building's fires, so a building not built in a session keeps them.
+                SeamlessInteriorsMod.SaveAllFireStates();
             }
             catch (System.Exception exception)
             {

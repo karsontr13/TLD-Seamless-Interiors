@@ -100,6 +100,7 @@ namespace SeamlessInteriors
             StabilizeRuntimeGuids(instance);
             CollectInteriorPlaceableGuids(instance.MasterInterior);
             RememberRoomPlaceableGuids(instance, InteriorScan.Placeables(instance.MasterInterior));
+            RememberOwnPlaceableObjects(instance);
         }
 
         // Is there a record on disk of what is lying around inside this building? The gear JSON is that record, an empty file counts, and so does a pending pre-mod import.
@@ -800,6 +801,7 @@ namespace SeamlessInteriors
         {
             var placeable = transform.GetComponent<Il2CppTLD.Placement.Placeable>();
             if (placeable == null || string.IsNullOrEmpty(placeable.m_Guid)) return;
+            BindForeignPlaceable(instance, placeable);
             if (!instance.SpawnedPlaceableGuids.Add(placeable.m_Guid)) return;
             if (placeable.gameObject.activeSelf) instance.SpawnedShouldBeActive.Add(placeable.m_Guid);
             ModLogger.Info($"[ADOPT] {instance.Config.ResolvedInstanceId}: '{placeable.gameObject.name}' will be saved as the player's own object.");

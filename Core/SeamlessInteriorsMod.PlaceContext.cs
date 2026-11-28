@@ -205,10 +205,25 @@ namespace SeamlessInteriors
             return InPlaceTick ? s_TickDeltaTime : originalFunction();
         }
 
-        // No wind reaches a building the player is not in; Candlelight's candles put themselves out (issue #7).
+        // No wind reaches inside a building, whoever runs the code there: Candlelight's candles put themselves out
+        // in a room ticked for the player elsewhere (issue #7) or switched on by the game after a region change (issue #12).
         private static bool WindOccludedInPlace(Func<Wind, Vector3, bool> originalFunction, Wind self, Vector3 position)
         {
-            return InPlaceTick && s_TickPlace.Indoor || originalFunction(self, position);
+            if (InPlaceTick && s_TickPlace.Indoor) return true;
+            return originalFunction(self, position) || IsInsideSwitchedOnInterior(position);
+        }
+
+        // Only rooms the game itself runs: a closed room's components are run by the place tick above.
+        private static bool IsInsideSwitchedOnInterior(Vector3 position)
+        {
+            foreach (var instance in ActiveInteriors.Values)
+            {
+                if (instance == null || !instance.RunCompleted || instance.InteriorPersisted) continue;
+                GameObject master = instance.MasterInterior;
+                if (master == null || !master.activeSelf) continue;
+                if (instance.IsPositionInVolume(position)) return true;
+            }
+            return false;
         }
 
         // ─── Per frame ───

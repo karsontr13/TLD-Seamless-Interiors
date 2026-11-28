@@ -31,6 +31,9 @@ namespace SeamlessInteriors
 
         // Is a batched environment fix already scheduled? Stops several coroutines starting.
         private static bool s_BatchEnvironmentPending = false;
+
+        // The region's load batch has run; a building built after it finishes on its own (OnDemandBuild.cs).
+        private static bool s_RegionBatchDone = false;
         private const float BATCH_ENVIRONMENT_MAXIMUM_WAIT_SECONDS = 30f;
 
         private IEnumerator TryBatchUpdateEnvironment()
@@ -61,6 +64,9 @@ namespace SeamlessInteriors
 
             if (anyInstance != null)
                 UpdateGlobalEnvironment(anyInstance);
+            // Nothing built near the player: the outdoor lighting strength is still put back, since a template room may have written its own.
+            else
+                LightingManager.SetLightingStrengthDefault();
 
             // Enable the renderers of every instance.
             foreach (var instance in ActiveInteriors.Values)
@@ -79,6 +85,7 @@ namespace SeamlessInteriors
             CleanupOrphanPlaceables(true);
 
             s_BatchEnvironmentPending = false;
+            s_RegionBatchDone = true;
 
             // Close the load window: the shared scan snapshots and the name index (tens of
             // thousands of entries) are released here.
@@ -90,7 +97,8 @@ namespace SeamlessInteriors
             PurgeSavedCopiesOfUnopenedRooms();
             PrewarmWindowCovers();
             PrewarmBuildingFrostSheet();
-            DestroyPristineTemplates();
+            // Buildings built later in play copy these instead of loading their scene again.
+            if (!IsOnDemandBuildEnabled) DestroyPristineTemplates();
 
             // RELEASE THE SCREEN: all instances are ready.
             if (s_ScreenHeldBlack)
@@ -149,13 +157,22 @@ namespace SeamlessInteriors
             var cachedLightProbes = UnityEngine.LightmapSettings.lightProbes;
             // ---------------------------------------------------------------
 
+            // During play the load is given a low background priority, so Unity spreads the scene's integration over many short frames.
+            bool duringPlay = !s_ScreenHeldBlack && !IsDoorBuildHoldingScreen;
+            UnityEngine.ThreadPriority priorityBefore = UnityEngine.Application.backgroundLoadingPriority;
+            if (duringPlay) UnityEngine.Application.backgroundLoadingPriority = UnityEngine.ThreadPriority.Low;
+
             // All three scenes are requested at once and awaited together, so Addressables overlaps the loads instead of serializing them behind the load lock.
             RefreshSceneEventShield();
+            // During play they come one after another, so each scene's activation lands in a frame of its own.
             var mainSceneOperation =UnityEngine.AddressableAssets.Addressables.LoadSceneAsync(baseName, UnityEngine.SceneManagement.LoadSceneMode.Additive);
+            if (duringPlay) while (!mainSceneOperation.IsDone) yield return null;
             var sandboxSceneOperation = UnityEngine.AddressableAssets.Addressables.LoadSceneAsync(baseName + "_SANDBOX", UnityEngine.SceneManagement.LoadSceneMode.Additive);
+            if (duringPlay) while (!sandboxSceneOperation.IsDone) yield return null;
             var downloadableContentSceneOperation = UnityEngine.AddressableAssets.Addressables.LoadSceneAsync(baseName + "_DLC01", UnityEngine.SceneManagement.LoadSceneMode.Additive);
 
             while (!mainSceneOperation.IsDone || !sandboxSceneOperation.IsDone || !downloadableContentSceneOperation.IsDone) yield return null;
+            if (duringPlay) UnityEngine.Application.backgroundLoadingPriority = priorityBefore;
 
             var mainScene = mainSceneOperation.Result.Scene;
             var sandboxScene = sandboxSceneOperation.Result.Scene;
@@ -165,31 +182,7 @@ namespace SeamlessInteriors
             try { CaptureInteriorProbes(baseName, mainScene); }
             catch (System.Exception exception) { ModLogger.Warning($"[INTERIOR-PROBES] {baseName}: {exception.Message}"); }
 
-            // BOTH MODES merge the interior lightmaps into the outdoor array, keeping the outdoor
-            // ones intact; outdoor mode only stops the renderers using them, so F8 can switch live.
-            {
-                var interiorLightmaps = UnityEngine.LightmapSettings.lightmaps;
-
-                if (cachedLightmaps != null && interiorLightmaps != null && interiorLightmaps.Length > cachedLightmaps.Length)
-                {
-                    // The interior scene load added new lightmaps - merge them in.
-                    var merged = new LightmapData[interiorLightmaps.Length];
-                    for (int index = 0; index < interiorLightmaps.Length; index++)
-                    {
-                        if (index < cachedLightmaps.Length)
-                            merged[index] = cachedLightmaps[index]; // keep the outdoor lightmaps
-                        else
-                            merged[index] = interiorLightmaps[index]; // append the interior ones
-                    }
-                    UnityEngine.LightmapSettings.lightmaps = merged;
-                }
-                else
-                {
-                    // No new lightmaps: just restore the outdoor ones.
-                    UnityEngine.LightmapSettings.lightmaps = cachedLightmaps;
-                }
-                UnityEngine.LightmapSettings.lightProbes = cachedLightProbes;
-            }
+            MergeInteriorLightmaps(cachedLightmaps, cachedLightProbes);
 
             instance.MasterInterior = new GameObject($"Master_{instance.Config.ResolvedInstanceId}_Interior");
             instance.MasterInterior.SetActive(false);
@@ -197,21 +190,8 @@ namespace SeamlessInteriors
             var exteriorScene2 = RealSceneByName(instance.Config.ExteriorSceneName);
             UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(instance.MasterInterior, exteriorScene2);
 
-            // Reparent the roots of all three scenes under MasterInterior; the now empty
-            // scenes are left behind.
-            List<UnityEngine.SceneManagement.Scene> loadedScenes = new List<UnityEngine.SceneManagement.Scene>() { mainScene, sandboxScene, downloadableContentScene };
-
-            foreach (var loadedScene in loadedScenes)
-            {
-                if (!loadedScene.isLoaded) continue;
-                GameObject[] sceneRoots = RealRootObjects(loadedScene);
-                ModExceptions.ApplySafehouseCustomizationPlus(loadedScene, sceneRoots);
-                foreach (GameObject rootGameObject in sceneRoots)
-                {
-                    if (rootGameObject == instance.MasterInterior) continue;
-                    rootGameObject.transform.SetParent(instance.MasterInterior.transform, false);
-                }
-            }
+            // Reparent the roots of all three scenes under MasterInterior; the now empty scenes are left behind.
+            MoveSceneRootsUnder(instance.MasterInterior, mainScene, sandboxScene, downloadableContentScene);
 
             // Nothing has touched the renderers yet, so this is the state the scene shipped.
             instance.SceneDisabledRenderers = CollectDisabledRenderers(instance.MasterInterior);
@@ -228,12 +208,119 @@ namespace SeamlessInteriors
             // Other buildings of this scene copy a snapshot taken now, before this clone's loot roll and destroy lists touch it; kept inactive and parked in the emptied scene.
             if (IsSceneSharedInRegion(instance.Config))
             {
+                // During play the copy gets a frame of its own instead of the one the scene arrived in.
+                if (duringPlay) yield return null;
+                if (instance.MasterInterior == null) yield break;
                 GameObject snapshot = UnityEngine.Object.Instantiate(instance.MasterInterior);
                 snapshot.name = $"SI_PristineTemplate_{baseName}";
                 if (mainScene.isLoaded)
                     UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(snapshot, mainScene);
                 s_PristineTemplates[baseName] = snapshot;
             }
+        }
+
+        // BOTH MODES merge the interior lightmaps into the outdoor array, keeping the outdoor
+        // ones intact; outdoor mode only stops the renderers using them, so F8 can switch live.
+        private static void MergeInteriorLightmaps(LightmapData[] cachedLightmaps, LightProbes cachedLightProbes)
+        {
+            var interiorLightmaps = UnityEngine.LightmapSettings.lightmaps;
+
+            if (cachedLightmaps != null && interiorLightmaps != null && interiorLightmaps.Length > cachedLightmaps.Length)
+            {
+                // The interior scene load added new lightmaps - merge them in.
+                var merged = new LightmapData[interiorLightmaps.Length];
+                for (int index = 0; index < interiorLightmaps.Length; index++)
+                {
+                    if (index < cachedLightmaps.Length)
+                        merged[index] = cachedLightmaps[index]; // keep the outdoor lightmaps
+                    else
+                        merged[index] = interiorLightmaps[index]; // append the interior ones
+                }
+                UnityEngine.LightmapSettings.lightmaps = merged;
+            }
+            else
+            {
+                // No new lightmaps: just restore the outdoor ones.
+                UnityEngine.LightmapSettings.lightmaps = cachedLightmaps;
+            }
+            UnityEngine.LightmapSettings.lightProbes = cachedLightProbes;
+        }
+
+        private static void MoveSceneRootsUnder(GameObject parent, params UnityEngine.SceneManagement.Scene[] loadedScenes)
+        {
+            foreach (var loadedScene in loadedScenes)
+            {
+                if (!loadedScene.isLoaded) continue;
+                GameObject[] sceneRoots = RealRootObjects(loadedScene);
+                ModExceptions.ApplySafehouseCustomizationPlus(loadedScene, sceneRoots);
+                foreach (GameObject rootGameObject in sceneRoots)
+                {
+                    if (rootGameObject == parent) continue;
+                    rootGameObject.transform.SetParent(parent.transform, false);
+                }
+            }
+        }
+
+        // A house type's scenes loaded only to keep their untouched copy, which later buildings of the type copy (OnDemandBuild.cs).
+        private static IEnumerator LoadPristineTemplate(string baseName, string regionSceneName)
+        {
+            var cachedLightmaps = UnityEngine.LightmapSettings.lightmaps;
+            var cachedLightProbes = UnityEngine.LightmapSettings.lightProbes;
+
+            RefreshSceneEventShield();
+            var mainSceneOperation = UnityEngine.AddressableAssets.Addressables.LoadSceneAsync(baseName, UnityEngine.SceneManagement.LoadSceneMode.Additive);
+            var sandboxSceneOperation = UnityEngine.AddressableAssets.Addressables.LoadSceneAsync(baseName + "_SANDBOX", UnityEngine.SceneManagement.LoadSceneMode.Additive);
+            var downloadableContentSceneOperation = UnityEngine.AddressableAssets.Addressables.LoadSceneAsync(baseName + "_DLC01", UnityEngine.SceneManagement.LoadSceneMode.Additive);
+            while (!mainSceneOperation.IsDone || !sandboxSceneOperation.IsDone || !downloadableContentSceneOperation.IsDone) yield return null;
+
+            var mainScene = mainSceneOperation.Result.Scene;
+            try { CaptureInteriorProbes(baseName, mainScene); }
+            catch (System.Exception exception) { ModLogger.Warning($"[INTERIOR-PROBES] {baseName}: {exception.Message}"); }
+            MergeInteriorLightmaps(cachedLightmaps, cachedLightProbes);
+
+            var template = new GameObject($"SI_PristineTemplate_{baseName}");
+            template.SetActive(false);
+            if (mainScene.isLoaded) UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(template, mainScene);
+            MoveSceneRootsUnder(template, mainScene, sandboxSceneOperation.Result.Scene, downloadableContentSceneOperation.Result.Scene);
+
+            var exteriorScene = RealSceneByName(regionSceneName);
+            if (exteriorScene.isLoaded) UnityEngine.SceneManagement.SceneManager.SetActiveScene(exteriorScene);
+            s_PristineTemplates[baseName] = template;
+            TakeTemplateOffGameLists(template, baseName);
+        }
+
+        // The template's objects woke up as the scene loaded and registered with the game, so its gear and furniture
+        // would go into the game's save; they are taken off those lists (destroying them took the region's lightmaps with them).
+        private static void TakeTemplateOffGameLists(GameObject template, string baseName)
+        {
+            int gearRemoved = 0, placeablesRemoved = 0;
+            try
+            {
+                var gearList = Il2Cpp.GearManager.m_Gear;
+                if (gearList != null)
+                    foreach (var gear in template.GetComponentsInChildren<Il2Cpp.GearItem>(true))
+                        if (gear != null && gearList.Remove(gear)) gearRemoved++;
+
+                var placeables = Il2CppTLD.Placement.PlaceableManager.s_Placeables;
+                if (placeables != null)
+                {
+                    var keys = new List<string>();
+                    foreach (var entry in placeables)
+                    {
+                        var handle = entry.Value != null ? entry.Value.m_Handle : null;
+                        if (handle == null || handle.gameObject == null) continue;
+                        if (handle.transform.root.gameObject == template) keys.Add(entry.Key);
+                    }
+                    foreach (string key in keys) placeables.Remove(key);
+                    placeablesRemoved = keys.Count;
+                }
+            }
+            catch (System.Exception exception)
+            {
+                ModLogger.Warning($"[TEMPLATE] {baseName}: the template could not be taken off the game's lists: {exception.Message}");
+            }
+            if (s_DebugBounds)
+                ModLogger.Info($"[TEMPLATE] {baseName}: {gearRemoved} gear items and {placeablesRemoved} placeables taken off the game's lists.");
         }
 
         private static bool IsSceneSharedInRegion(InteriorConfig config)
@@ -254,6 +341,7 @@ namespace SeamlessInteriors
             foreach (var snapshot in s_PristineTemplates.Values)
                 if (snapshot != null) UnityEngine.Object.Destroy(snapshot);
             s_PristineTemplates.Clear();
+            s_TemplatePlaceableGuids.Clear();
         }
 
         private static List<Renderer> CollectDisabledRenderers(GameObject root)
@@ -762,10 +850,15 @@ namespace SeamlessInteriors
             if (gameObject != null) parts.Add(gameObject.transform);
         }
 
+        // Milliseconds per frame the strip below may take when it is spread over frames during play.
+        private const float PREPARE_FRAME_BUDGET_MILLISECONDS = 4f;
+
         // Strips the freshly cloned scene: removes or disables the configured objects, cleans up lights and probes, and brings up the lighting managers in dark mode.
-        private void PrepareMasterInterior(SeamlessInteriorInstance instance)
+        // Spread over frames during play; the clone stays switched off until it is done, so nothing of it runs in between.
+        private IEnumerator PrepareMasterInterior(SeamlessInteriorInstance instance, bool spreadOverFrames)
         {
-            if (instance.MasterInterior == null) return;
+            if (instance.MasterInterior == null) yield break;
+            if (spreadOverFrames) FrameBudget.Reset();
 
             bool darkMode = IsDarkAtmosphereMode;
 
@@ -784,6 +877,12 @@ namespace SeamlessInteriors
             Transform[] masterChildren = instance.MasterInterior.GetComponentsInChildren<Transform>(true);
             foreach (Transform transform in masterChildren)
             {
+                // A destroyed parent takes its children with it at the end of the frame, so after a yield they read as null.
+                if (spreadOverFrames && FrameBudget.Exceeded(PREPARE_FRAME_BUDGET_MILLISECONDS))
+                {
+                    yield return null;
+                    if (instance.MasterInterior == null) yield break;
+                }
                 if (transform == null || transform.gameObject == null) continue;
 
                 string transformName = transform.name;
@@ -846,6 +945,12 @@ namespace SeamlessInteriors
             if (keptForLightingManagers > 0)
                 ModLogger.Info($"[LIGHT-KEEP] {instance.Config.ResolvedInstanceId}: {keptForLightingManagers} objects on the destroy list were switched off instead, because the room's lighting manager uses them.");
 
+            if (spreadOverFrames)
+            {
+                yield return null;
+                if (instance.MasterInterior == null) yield break;
+            }
+
             // --- SHADER AND REFLECTION FIXES ---
 
             // Reflection probes are kept in both modes, scoped so they cannot reach the outside;
@@ -894,6 +999,12 @@ namespace SeamlessInteriors
             foreach (var listener in instance.MasterInterior.GetComponentsInChildren<AudioListener>(true))
                 if (listener != null) UnityEngine.Object.Destroy(listener);
 
+            if (spreadOverFrames)
+            {
+                yield return null;
+                if (instance.MasterInterior == null) yield break;
+            }
+
             // Static batching fix and collision-only geometry: hides renderers on the collision-only layer or wearing Unity's Default-Material, which show as white shapes in the outdoor scene.
             int collideOnlyHidden = 0;
             foreach (var meshRenderer in instance.MasterInterior.GetComponentsInChildren<MeshRenderer>(true))
@@ -920,6 +1031,12 @@ namespace SeamlessInteriors
                 ModLogger.Info($"[CLONE-HIDE] {instance.Config.ResolvedInstanceId}: {collideOnlyHidden} collision helpers that were never meant to be seen were hidden, which is what an interior scene's own camera does with them.");
             }
             // ---------------------------------
+
+            if (spreadOverFrames)
+            {
+                yield return null;
+                if (instance.MasterInterior == null) yield break;
+            }
 
             // Enable the interior lighting managers that arrive disabled in dark mode, after the Destroy/Disable steps so they are not closed again.
             ApplyLightingMode(instance, darkMode);

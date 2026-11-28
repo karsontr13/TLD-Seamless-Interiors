@@ -221,6 +221,7 @@ namespace SeamlessInteriors
         // Global save trigger (called from the Harmony patch).
         public static void SaveAllPlaceablePositions()
         {
+            SaveCarriedOrigins();
             foreach (var instance in ActiveInteriors.Values)
             {
                 SavePlaceablePositions(instance);
@@ -242,6 +243,7 @@ namespace SeamlessInteriors
             Transform interiorTransform = instance.MasterInterior.transform;
 
             var placeablesInInterior = InteriorScan.Placeables(instance.MasterInterior);
+            BindArrivedChildren(instance, placeablesInInterior);
             var entries = new List<string>();
             var savedGuids = new HashSet<string>();
             var bestByGuid = BestPlaceablePerGuid(placeablesInInterior);
@@ -276,11 +278,12 @@ namespace SeamlessInteriors
             Bounds filter;
             bool hasFilter = TryGetWorldFilterBounds(instance, out filter);
             List<Il2CppTLD.Placement.Placeable> pending = null;
+            var strays = new List<Il2CppTLD.Placement.Placeable>();
 
             foreach (var placeable in allPlaceables)
             {
                 if (placeable == null || string.IsNullOrEmpty(placeable.m_Guid)) continue;
-                if (savedGuids.Contains(placeable.m_Guid)) continue;
+                if (savedGuids.Contains(placeable.m_Guid) && !IsArrivedTwin(instance, placeable)) continue;
 
                 Vector3 position = placeable.transform.position;
                 StrayVerdict verdict = ClassifyStray(instance, hasFilter, filter, position, placeable.transform);
@@ -300,7 +303,10 @@ namespace SeamlessInteriors
                     continue;
                 }
 
+                BindForeignPlaceable(instance, placeable);
+                if (savedGuids.Contains(placeable.m_Guid)) continue;
                 AppendPlaceableEntry(placeable, interiorTransform, entries, savedGuids, instance.MovedContainers);
+                strays.Add(placeable);
                 movedCount++;
             }
 
@@ -312,15 +318,22 @@ namespace SeamlessInteriors
                 foreach (var placeable in pending)
                 {
                     if (placeable == null || placeable.gameObject == null) continue;
-                    if (savedGuids.Contains(placeable.m_Guid)) continue;
+                    if (savedGuids.Contains(placeable.m_Guid) && !IsArrivedTwin(instance, placeable)) continue;
                     if (!instance.IsPositionInsideRaycastOnly(placeable.transform.position, SeamlessInteriorInstance.ITEM_RAY_ORIGIN_LIFT)) continue;
 
+                    BindForeignPlaceable(instance, placeable);
+                    if (savedGuids.Contains(placeable.m_Guid)) continue;
                     AppendPlaceableEntry(placeable, interiorTransform, entries, savedGuids, instance.MovedContainers);
+                    strays.Add(placeable);
                     movedCount++;
                 }
 
                 if (!wasActive) instance.MasterInterior.SetActive(false);
             }
+
+            // Furniture this room is still waiting for stays on record until its source building is built.
+            foreach (var waiting in instance.WaitingMoves)
+                if (!savedGuids.Contains(waiting.Key)) entries.Add(PlaceableRecordJson(waiting.Value));
 
             // Tells the restore this file was written with stable guids (see StableGuids.cs).
             entries.Add($"{{\"g\":\"{StableGuidMarker}\"}}");
@@ -332,7 +345,7 @@ namespace SeamlessInteriors
 
             // Furniture the player put down themselves needs more than a transform - it
             // has to be re-created from scratch on the next load. See SaveSpawnedPlaceables.
-            SaveSpawnedPlaceables(instance);
+            SaveSpawnedPlaceables(instance, strays);
 
             if (s_DebugBounds)
                 ModLogger.Info($"[PLACEABLE-SAVE] {instance.Config.InteriorSceneBaseName}: {entries.Count} Placeables saved ({movedCount} moved): {path}");
@@ -364,6 +377,86 @@ namespace SeamlessInteriors
             return s_SpawnedNameSuffix;
         }
 
+        private static void RememberOwnPlaceableObjects(SeamlessInteriorInstance instance)
+        {
+            instance.OwnPlaceableObjects.Clear();
+            instance.OwnPlaceableGuids.Clear();
+            foreach (var placeable in InteriorScan.Placeables(instance.MasterInterior))
+            {
+                if (placeable == null) continue;
+                instance.OwnPlaceableObjects.Add(placeable.GetInstanceID());
+                if (!string.IsNullOrEmpty(placeable.m_Guid)) instance.OwnPlaceableGuids.Add(placeable.m_Guid);
+            }
+        }
+
+        // A guid some house was built with: another piece carrying it would be taken for that house's own.
+        private static bool IsHouseFurnitureGuid(string guid)
+        {
+            foreach (var instance in ActiveInteriors.Values)
+                if (instance != null && instance.OwnPlaceableGuids.Contains(guid)) return true;
+            foreach (string baseName in s_PristineTemplates.Keys)
+                if (TemplateHoldsPlaceable(baseName, guid)) return true;
+            return false;
+        }
+
+        // A piece put down in a room can become its child straight away, where the pass over strays never sees it.
+        private static void BindArrivedChildren(SeamlessInteriorInstance instance, IEnumerable<Il2CppTLD.Placement.Placeable> roomPlaceables)
+        {
+            foreach (var placeable in roomPlaceables)
+            {
+                if (placeable == null || placeable.gameObject == null || !placeable.gameObject.activeSelf) continue;
+                if (string.IsNullOrEmpty(placeable.m_Guid) || IsRoomsOwnObject(instance, placeable)) continue;
+                if (IsHouseFurnitureGuid(placeable.m_Guid)) BindForeignPlaceable(instance, placeable);
+            }
+        }
+
+        private static bool IsRoomsOwnObject(SeamlessInteriorInstance instance, Il2CppTLD.Placement.Placeable placeable)
+        {
+            return instance.OwnPlaceableObjects.Contains(placeable.GetInstanceID());
+        }
+
+        // A piece from a house of the same type standing outside the room's hierarchy under a guid the room already holds.
+        private static bool IsArrivedTwin(SeamlessInteriorInstance instance, Il2CppTLD.Placement.Placeable placeable)
+        {
+            return !IsRoomsOwnObject(instance, placeable) && placeable.gameObject.activeInHierarchy
+                && !IsUnderAnyMasterInterior(placeable.transform) && !IsUnderPristineTemplate(placeable.transform);
+        }
+
+        // Furniture brought in from elsewhere becomes this room's own object, saved in full and rebuilt without its source.
+        // It gets a new guid, since the game hands back the existing object for a guid the source building still holds.
+        private static void BindForeignPlaceable(SeamlessInteriorInstance instance, Il2CppTLD.Placement.Placeable placeable)
+        {
+            if (placeable == null || placeable.gameObject == null || string.IsNullOrEmpty(placeable.m_Guid)) return;
+            // The room's own furniture, moved out of its hierarchy, keeps its identity.
+            if (IsRoomsOwnObject(instance, placeable)) return;
+
+            bool hasSuffix = placeable.gameObject.name.IndexOf(SpawnedNameSuffix(), System.StringComparison.Ordinal) >= 0;
+            if (!hasSuffix || IsHouseFurnitureGuid(placeable.m_Guid))
+            {
+                var objectGuid = placeable.GetComponent<Il2Cpp.ObjectGuid>();
+                if (objectGuid == null) return;
+
+                string oldGuid = placeable.m_Guid;
+                string newGuid = System.Guid.NewGuid().ToString();
+                try
+                {
+                    Il2CppTLD.Placement.PlaceableManager.Remove(placeable);
+                    Il2CppTLD.PDID.PdidTable.RuntimeAddOrReplace(objectGuid, newGuid);
+                }
+                catch (System.Exception exception)
+                {
+                    ModLogger.Warning($"[BIND] {instance.Config.ResolvedInstanceId}: '{placeable.gameObject.name}' could not be given its own guid: {exception.Message}");
+                    return;
+                }
+                placeable.m_Guid = newGuid;
+                if (!hasSuffix) placeable.gameObject.name += SpawnedNameSuffix();
+                ModLogger.Info($"[BIND] {instance.Config.ResolvedInstanceId}: '{placeable.gameObject.name}' now belongs to this building ({oldGuid} -> {newGuid}).");
+            }
+
+            instance.SpawnedPlaceableGuids.Add(placeable.m_Guid);
+            if (placeable.gameObject.activeSelf) instance.SpawnedShouldBeActive.Add(placeable.m_Guid);
+        }
+
         // Is this a placeable the player put down? The guid set is the reliable answer; the name suffix is only the fallback.
         public static bool IsSpawnedPlaceable(SeamlessInteriorInstance instance, Il2CppTLD.Placement.Placeable placeable)
         {
@@ -376,7 +469,7 @@ namespace SeamlessInteriors
             return placeable.gameObject.name.IndexOf(SpawnedNameSuffix(), System.StringComparison.Ordinal) >= 0;
         }
 
-        private static void SaveSpawnedPlaceables(SeamlessInteriorInstance instance)
+        private static void SaveSpawnedPlaceables(SeamlessInteriorInstance instance, List<Il2CppTLD.Placement.Placeable> strays)
         {
             string path = GetSpawnedPlaceableEntryName(instance);
             if (path == null) return;
@@ -386,7 +479,9 @@ namespace SeamlessInteriors
 
             // One record per object, keyed by name and position, since a copy created from an old record can come back with a fresh guid and the file would otherwise double on every load.
             var seen = new HashSet<string>();
-            var all = InteriorScan.Placeables(instance.MasterInterior);
+            var all = new List<Il2CppTLD.Placement.Placeable>(InteriorScan.Placeables(instance.MasterInterior));
+            // What stands in the room but outside its hierarchy is saved in full too.
+            all.AddRange(strays);
             var bestByGuid = BestPlaceablePerGuid(all);
 
             foreach (var placeable in all)
@@ -465,7 +560,7 @@ namespace SeamlessInteriors
             foreach (var placeable in SceneScan.PlaceablesAll())
             {
                 if (placeable == null || placeable.gameObject == null || string.IsNullOrEmpty(placeable.m_Guid)) continue;
-                if (!instance.RoomPlaceableGuids.Contains(placeable.m_Guid)) continue;
+                if (!instance.RoomPlaceableGuids.Contains(placeable.m_Guid) || !IsRoomsOwnObject(instance, placeable)) continue;
                 if (placeable.transform.IsChildOf(roomTransform)) continue;
                 if (!placeable.gameObject.activeInHierarchy) continue;
                 if (hasRoomArea && !roomArea.Contains(placeable.transform.position)) continue;
@@ -617,7 +712,7 @@ namespace SeamlessInteriors
                 if (PlayerRefs.IsPlayerRoot(placeable.transform.root)) continue;
 
                 // Picked up since the file was written: "should be active" describes where it stood, so a carried decoration is skipped (see CarriedDecorations.cs).
-                if (IsCarriedDecoration(placeable)) continue;
+                if (IsCarriedOutOfRoom(instance, placeable)) continue;
 
                 // Switched on is not the same as visible: the hide pass also turned the renderers and colliders off, so they are turned back on too.
                 bool wasOff = !placeable.gameObject.activeSelf;
@@ -719,10 +814,20 @@ namespace SeamlessInteriors
                 ModLogger.Info($"[PLACEABLE-SAVE] MOVED object: guid={placeable.m_Guid} parent={placeable.transform.parent?.name ?? "ROOT"} relPos={relativePosition}");
         }
 
+        // A parsed record back in the file's own format.
+        private static string PlaceableRecordJson(PlaceableEntry entry)
+        {
+            Vector3 position = entry.position;
+            Quaternion rotation = entry.rotation;
+            Vector3 scale = entry.scale;
+            return $"{{\"g\":\"{entry.guid}\",\"px\":{position.x:R},\"py\":{position.y:R},\"pz\":{position.z:R},\"rx\":{rotation.x:R},\"ry\":{rotation.y:R},\"rz\":{rotation.z:R},\"rw\":{rotation.w:R},\"sx\":{scale.x:R},\"sy\":{scale.y:R},\"sz\":{scale.z:R},\"a\":{(entry.active ? "true" : "false")}}}";
+        }
+
         // Applies the saved placeable positions back onto the freshly built clone (static, since the hydration coroutine also calls it).
         private static void RestorePlaceablePositions(SeamlessInteriorInstance instance)
         {
             if (instance.MasterInterior == null) return;
+            instance.WaitingMoves.Clear();
 
             string path = GetPlaceableEntryName(instance);
             if (path == null || !SaveStore.Exists(path))
@@ -771,12 +876,7 @@ namespace SeamlessInteriors
                 if (!guidToPlacement.ContainsKey(placeable.m_Guid))
                 {
                     // Carried over from this building into another one whose room was restored first.
-                    if (s_UnclaimedMoves.TryGetValue(placeable.m_Guid, out var claim) && claim.Key != instance && claim.Key.MasterInterior != null)
-                    {
-                        s_UnclaimedMoves.Remove(placeable.m_Guid);
-                        MoveIntoInstance(claim.Key, placeable, claim.Value);
-                        continue;
-                    }
+                    if (TryHandOverWaitingMove(instance, placeable)) continue;
 
                     // A spawned object is never switched off here: the rule below is about the scene template's own furniture, and a spawned object may carry a guid the other file never saw.
                     if (IsSpawnedPlaceable(instance, placeable))
@@ -797,7 +897,7 @@ namespace SeamlessInteriors
                 }
 
                 // In the backpack since the file was written: restoring the record would stand a second copy in the building, so it is treated like the "missing from the file" branch (see CarriedDecorations.cs).
-                if (IsCarriedDecoration(placeable))
+                if (IsCarriedOutOfRoom(instance, placeable))
                 {
                     placeable.gameObject.SetActive(false);
                     carriedHidden++;
@@ -848,6 +948,9 @@ namespace SeamlessInteriors
                     // NEVER touch objects on the player, in their hands or in their inventory.
                     if (IsPlayerOrInventory(placeable.transform)) continue;
 
+                    // A kept house template holds the same guids; its furniture is not the one that was moved.
+                    if (IsUnderPristineTemplate(placeable.transform)) continue;
+
                     // Files written before shells were excluded may still claim shell decorations.
                     if (IsOnExteriorShell(placeable.transform)) continue;
 
@@ -884,7 +987,7 @@ namespace SeamlessInteriors
             // Not found anywhere: it may sit in a building whose room is not built yet (taken from there, put down here).
             foreach (var pair in guidToPlacement)
                 if (!restoredGuids.Contains(pair.Key))
-                    s_UnclaimedMoves[pair.Key] = new KeyValuePair<SeamlessInteriorInstance, PlaceableEntry>(instance, pair.Value);
+                    instance.WaitingMoves[pair.Key] = pair.Value;
 
             if (protectedUnstable > 0)
                 ModLogger.Info($"[PLACEABLE-LOAD] {instance.Config.ResolvedInstanceId}: {protectedUnstable} objects whose guid did not match an older save were kept switched on.");
@@ -893,22 +996,69 @@ namespace SeamlessInteriors
                 ModLogger.Info($"[PLACEABLE-LOAD] {instance.Config.InteriorSceneBaseName}: {restoredCount}/{guidToPlacement.Count} Placeables restored ({changedCount} changed, {protectedSpawned} placed objects protected from being disabled, {carriedHidden} objects hidden because they are in the player's backpack).");
         }
 
-        // Records of objects another building's room should hold, not found when that room was restored.
-        private static readonly Dictionary<string, KeyValuePair<SeamlessInteriorInstance, PlaceableEntry>> s_UnclaimedMoves =
-            new Dictionary<string, KeyValuePair<SeamlessInteriorInstance, PlaceableEntry>>();
+        private static bool IsUnderPristineTemplate(Transform candidate)
+        {
+            foreach (var template in s_PristineTemplates.Values)
+                if (template != null && candidate.IsChildOf(template.transform)) return true;
+            return false;
+        }
 
         // A room just built holds objects that another, already restored room is waiting for: hand them over now,
         // not when this room's content is loaded (which waits until the player comes near).
         internal static void ClaimWaitingMoves(SeamlessInteriorInstance instance)
         {
-            if (s_UnclaimedMoves.Count == 0 || instance == null || instance.MasterInterior == null) return;
+            if (instance == null || instance.MasterInterior == null || !IsAnyRoomWaitingForMoves()) return;
             foreach (var placeable in InteriorScan.Placeables(instance.MasterInterior))
+                if (placeable != null && !string.IsNullOrEmpty(placeable.m_Guid)) TryHandOverWaitingMove(instance, placeable);
+        }
+
+        // Gives an object of the source building to the room whose file is waiting for it.
+        private static bool TryHandOverWaitingMove(SeamlessInteriorInstance source, Il2CppTLD.Placement.Placeable placeable)
+        {
+            foreach (var target in ActiveInteriors.Values)
             {
-                if (placeable == null || string.IsNullOrEmpty(placeable.m_Guid)) continue;
-                if (!s_UnclaimedMoves.TryGetValue(placeable.m_Guid, out var claim)) continue;
-                if (claim.Key == instance || claim.Key.MasterInterior == null) continue;
-                s_UnclaimedMoves.Remove(placeable.m_Guid);
-                MoveIntoInstance(claim.Key, placeable, claim.Value);
+                if (target == null || target == source || target.MasterInterior == null) continue;
+                PlaceableEntry entry;
+                if (!target.WaitingMoves.TryGetValue(placeable.m_Guid, out entry)) continue;
+                target.WaitingMoves.Remove(placeable.m_Guid);
+                MoveIntoInstance(target, placeable, entry);
+                return true;
+            }
+            return false;
+        }
+
+        private static bool IsAnyRoomWaitingForMoves()
+        {
+            foreach (var instance in ActiveInteriors.Values)
+                if (instance != null && instance.WaitingMoves.Count > 0) return true;
+            return false;
+        }
+
+        // The contents of a trunk that arrived after its room's containers were restored, from the records carried forward.
+        private static void RestoreArrivedContainers(SeamlessInteriorInstance target, Il2CppTLD.Placement.Placeable placeable)
+        {
+            Transform roomTransform = target.MasterInterior.transform;
+            foreach (var container in placeable.GetComponentsInChildren<Il2Cpp.Container>(true))
+            {
+                if (container == null) continue;
+                Vector3 localPosition = roomTransform.InverseTransformPoint(container.transform.position);
+                for (int index = 0; index < target.OrphanContainerEntries.Count; index++)
+                {
+                    var records = ParseContainerFile("[" + target.OrphanContainerEntries[index] + "]");
+                    if (records.Count != 1 || !records[0].hasPosition) continue;
+                    if ((records[0].position - localPosition).sqrMagnitude > CONTAINER_RESTORE_RADIUS * CONTAINER_RESTORE_RADIUS) continue;
+
+                    try
+                    {
+                        container.Deserialize(records[0].data, new Il2CppSystem.Collections.Generic.List<Il2Cpp.GearItem>());
+                        target.OrphanContainerEntries.RemoveAt(index);
+                    }
+                    catch (System.Exception exception)
+                    {
+                        ModLogger.Warning($"[CONTAINER-LOAD] {target.Config.ResolvedInstanceId}: the contents of a moved '{container.gameObject.name}' could not be restored: {exception.Message}");
+                    }
+                    break;
+                }
             }
         }
 
@@ -922,6 +1072,8 @@ namespace SeamlessInteriors
             if (entry.scale.sqrMagnitude > 1e-8f) placeable.transform.localScale = entry.scale;
             placeable.gameObject.SetActive(entry.active);
             placeable.m_Invalidated = false;
+            BindForeignPlaceable(target, placeable);
+            RestoreArrivedContainers(target, placeable);
 
             if (entry.active && target.MasterInterior.activeSelf)
             {
@@ -933,7 +1085,7 @@ namespace SeamlessInteriors
             ModLogger.Info($"[PLACEABLE-LOAD] {target.Config.ResolvedInstanceId}: '{placeable.gameObject.name}' was taken from another building and put down here; moved over.");
         }
 
-        private class PlaceableEntry
+        internal class PlaceableEntry
         {
             public string guid;
             public Vector3 position;
@@ -1002,10 +1154,8 @@ namespace SeamlessInteriors
             string currentSaveName = SaveGameSystem.m_CurrentSaveName;
             if (!string.IsNullOrEmpty(currentSaveName))
             {
-                if (!string.IsNullOrEmpty(FireManagerStealerPatch.s_StolenFireData))
-                {
-                    RequestFireRestore();
-                }
+                // Always: a building with no saved fires is marked restored too, so its fire file starts being written.
+                RequestFireRestore();
                 // LoadSceneDataAdditive was removed: gear, container and placeable data now come entirely from JSON, and fire data is handled by FireManagerStealerPatch.
             }
         }
@@ -1024,54 +1174,115 @@ namespace SeamlessInteriors
             MelonCoroutines.Start(DelayedFireRestore());
         }
 
-        // Re-applies the fire data we stole, looping over every active clone.
+        private const float FIRE_RESTORE_POLL_SECONDS = 0.25f;
+
+        // Re-applies the saved fires: buildings near the player as soon as they are built, the far ones once the region is done.
         public static IEnumerator DelayedFireRestore()
         {
-            // Wait for every building, not for three frames: the blob must be consumed only after all buildings are cloned (the screen is held black until then anyway).
+            // The game's records stay after the last pass: a building built later in the session falls back on them too.
             float waited = 0f;
-            while (waited < FIRE_RESTORE_MAXIMUM_WAIT)
+            while (true)
             {
-                if (AreAllInstancesReady() && !IsAnyCloningActive()) break;
+                bool regionBuilt = AreAllInstancesReady() && !IsAnyCloningActive();
+                bool lastPass = regionBuilt || waited >= FIRE_RESTORE_MAXIMUM_WAIT;
+                if (lastPass || HasNearbyBuildingAwaitingFires())
+                {
+                    // A couple of frames, so the newest building's fire objects have finished waking up.
+                    yield return null;
+                    yield return null;
+                    yield return RestoreFiresOfBuiltBuildings(waited);
+                }
+                if (lastPass) break;
 
-                yield return new WaitForSeconds(0.25f);
-                waited += 0.25f;
-            }
-
-            // A couple of frames on top, so the last building's fire objects have finished
-            // waking up.
-            yield return null;
-            yield return null;
-
-            if (!string.IsNullOrEmpty(FireManagerStealerPatch.s_StolenFireData))
-            {
-                string blob = FireManagerStealerPatch.s_StolenFireData;
-                int registered = RegisterCloneFiresWithManager();
-
-                yield return null;
-                yield return null;
-
-                if (s_DebugBounds)
-                    ModLogger.Info($"[FIRE-RESTORE] Waited {waited:F2}s, {registered} clone fire objects registered with FireManager, applying fire data.");
-
-                // Diagnostics (verbose only, see SeamlessInteriorsMod.FireDiagnostics.cs).
-                DumpFireBlob(blob, "load");
-                DumpFireState("before-load");
-
-                // No second FireManager.Deserialize: it skips fires in switched-off hierarchies and re-creates fires with new guids; instead the same per-fire restore is applied to the fires this mod owns, matched by guid, and PruneDuplicateFires clears old duplicates.
-                RestoreCloneFireStates(blob);
-                PruneDuplicateFires();
-
-                FireManagerStealerPatch.s_StolenFireData = "";
-
-                // The same fires, straight after. Compared with the dump above this says
-                // whether the restore actually reached them.
-                DumpFireState("after-load");
-
-                // A pruned duplicate is a destroyed object, so the closed-clone time lists may hold a reference to one (see FrozenTime.cs).
-                InvalidateClosedInteriorTimeCaches();
+                yield return new WaitForSeconds(FIRE_RESTORE_POLL_SECONDS);
+                waited += FIRE_RESTORE_POLL_SECONDS;
             }
 
             s_FireRestorePending = false;
+        }
+
+        // A built building near the player whose fires still carry the template's state instead of the saved one.
+        private static bool HasNearbyBuildingAwaitingFires()
+        {
+            Vector3 playerPosition;
+            if (!TryGetPlacedPlayerPosition(out playerPosition)) return false;
+            string region = ReadReal(() => GameManager.m_ActiveScene);
+            foreach (var instance in ActiveInteriors.Values)
+            {
+                if (instance == null || instance.Config == null || instance.FiresRestored || !IsBuiltForPlay(instance)) continue;
+                if (!string.IsNullOrEmpty(region) && instance.Config.ExteriorSceneName != region) continue;
+                if (instance.DistanceFrom(playerPosition) <= NEARBY_BUILDING_RANGE) return true;
+            }
+            return false;
+        }
+
+        private static IEnumerator RestoreFiresOfBuiltBuildings(float waited)
+        {
+            string blob = FireManagerStealerPatch.s_StolenFireData;
+            int registered = RegisterCloneFiresWithManager();
+
+            yield return null;
+            yield return null;
+
+            if (s_DebugBounds)
+                ModLogger.Info($"[FIRE-RESTORE] Waited {waited:F2}s, {registered} clone fire objects registered with FireManager, applying fire data.");
+
+            // Diagnostics (verbose only, see SeamlessInteriorsMod.FireDiagnostics.cs).
+            if (!string.IsNullOrEmpty(blob)) DumpFireBlob(blob, "load");
+            DumpFireState("before-load");
+
+            // No second FireManager.Deserialize: it skips fires in switched-off hierarchies and re-creates fires with new guids; instead the same per-fire restore is applied to the fires this mod owns, matched by guid, and PruneDuplicateFires clears old duplicates.
+            if (RestoreAllCloneFireStates(blob) == 0) yield break;
+            PruneDuplicateFires();
+
+            // The same fires, straight after. Compared with the dump above this says
+            // whether the restore actually reached them.
+            DumpFireState("after-load");
+
+            // A pruned duplicate is a destroyed object, so the closed-clone time lists may hold a reference to one (see FrozenTime.cs).
+            InvalidateClosedInteriorTimeCaches();
+        }
+
+        // Every built building's fires, from its own fire file, else the region's kept records, else the game's save; each is then marked restored.
+        // Returns how many buildings were handled.
+        private static int RestoreAllCloneFireStates(string blob)
+        {
+            // Only the loaded region's buildings: a clone kept for another region has live fires of its own.
+            string region = ReadReal(() => GameManager.m_ActiveScene);
+            KeepRegionFireFallback(region, blob);
+
+            Dictionary<string, string> blobRecords = ReadRegionFireFallback(region);
+            if (blobRecords == null && !string.IsNullOrEmpty(blob))
+            {
+                try { blobRecords = ParseBurningFireRecords(blob); }
+                catch (System.Exception exception) { ModLogger.Warning($"[FIRE-RESTORE] Fire records could not be parsed: {exception.Message}"); }
+            }
+
+            int restored = 0, fromFiles = 0, fromGameSave = 0, opened = 0, handled = 0;
+            foreach (var instance in ActiveInteriors.Values)
+            {
+                if (instance == null || instance.MasterInterior == null || !IsBuiltForPlay(instance)) continue;
+                if (!string.IsNullOrEmpty(region) && instance.Config.ExteriorSceneName != region) continue;
+                // Restored once per build: applied again later it would relight a fire put out since the save.
+                if (instance.FiresRestored) continue;
+
+                Dictionary<string, string> records = ReadBurningFireRecords(instance);
+                if (records != null) fromFiles++;
+                else if (blobRecords != null) { records = blobRecords; fromGameSave++; }
+
+                if (records != null && records.Count > 0)
+                {
+                    bool openedNow;
+                    restored += RestoreCloneFireStates(records, instance, out openedNow);
+                    if (openedNow) opened++;
+                }
+                instance.FiresRestored = true;
+                handled++;
+            }
+
+            if (handled > 0)
+                ModLogger.Info($"[FIRE-RESTORE] {restored} fires in closed buildings restored ({opened} buildings were opened for one frame to do it; {fromFiles} buildings read their own fire file, {fromGameSave} the game's save).");
+            return handled;
         }
 
         // Fires stacked on top of each other: fires within a few centimetres are copies, and only unlit, unowned copies that are not the keeper may be removed.
@@ -1189,8 +1400,8 @@ namespace SeamlessInteriors
             return best;
         }
 
-        // Applying the saved fire state to a closed building's fires: records are matched to clone fires by guid and the game's own per-fire Fire.Deserialize is applied, only to fires the save says should be burning and are not.
-        private static int RestoreCloneFireStates(string blob, SeamlessInteriorInstance only = null)
+        // The same from a fire blob in the game's own format (a pre-mod save's region fires).
+        private static int RestoreCloneFireStates(string blob, SeamlessInteriorInstance instance)
         {
             if (string.IsNullOrEmpty(blob)) return 0;
 
@@ -1202,48 +1413,43 @@ namespace SeamlessInteriors
                 return 0;
             }
 
-            if (burning.Count == 0) return 0;
+            bool opened;
+            return RestoreCloneFireStates(burning, instance, out opened);
+        }
 
-            // Which fires actually need putting back, and which buildings they are in.
+        // Applying the saved fire state to one building's fires: records are matched to clone fires by guid and the game's own per-fire Fire.Deserialize is applied, only to fires the save says should be burning and are not.
+        private static int RestoreCloneFireStates(Dictionary<string, string> burning, SeamlessInteriorInstance instance, out bool opened)
+        {
+            opened = false;
+            if (burning == null || burning.Count == 0 || instance == null || instance.MasterInterior == null) return 0;
+
+            // Which fires actually need putting back.
             var work = new List<KeyValuePair<Il2Cpp.Fire, string>>();
-            var toOpen = new List<GameObject>();
-
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var fire in instance.MasterInterior.GetComponentsInChildren<Il2Cpp.Fire>(true))
             {
-                if (instance == null || instance.MasterInterior == null) continue;
-                if (only != null && instance != only) continue;
+                if (fire == null || fire.gameObject == null) continue;
 
-                bool needsThisOne = false;
+                string key = GetFireKey(fire);
+                if (string.IsNullOrEmpty(key)) continue;
 
-                foreach (var fire in instance.MasterInterior.GetComponentsInChildren<Il2Cpp.Fire>(true))
-                {
-                    if (fire == null || fire.gameObject == null) continue;
+                string record;
+                if (!burning.TryGetValue(key, out record)) continue;
 
-                    string key = GetFireKey(fire);
-                    if (string.IsNullOrEmpty(key)) continue;
+                bool alreadyLit = false;
+                try { alreadyLit = fire.IsBurning(); } catch { }
+                if (alreadyLit) continue;
 
-                    string record;
-                    if (!burning.TryGetValue(key, out record)) continue;
-
-                    bool alreadyLit = false;
-                    try { alreadyLit = fire.IsBurning(); } catch { }
-                    if (alreadyLit) continue;
-
-                    work.Add(new KeyValuePair<Il2Cpp.Fire, string>(fire, record));
-                    needsThisOne = true;
-                }
-
-                // Only buildings that have something to put back are opened, and only for
-                // the few statements below.
-                if (needsThisOne && !instance.MasterInterior.activeSelf)
-                    toOpen.Add(instance.MasterInterior);
+                work.Add(new KeyValuePair<Il2Cpp.Fire, string>(fire, record));
             }
 
             if (work.Count == 0) return 0;
 
             int restored = 0;
 
-            // No yield or coroutine between these two loops: a clone opened here must be shut again before Unity draws anything.
+            // A closed building is opened only for the few statements below, with no yield before it is shut again, so Unity draws nothing of it.
+            var toOpen = new List<GameObject>();
+            if (!instance.MasterInterior.activeSelf) toOpen.Add(instance.MasterInterior);
+            opened = toOpen.Count > 0;
             foreach (var gameObject in toOpen)
                 if (gameObject != null) gameObject.SetActive(true);
 
@@ -1287,8 +1493,6 @@ namespace SeamlessInteriors
                 foreach (var gameObject in toOpen)
                     if (gameObject != null) gameObject.SetActive(false);
             }
-
-            ModLogger.Info($"[FIRE-RESTORE] {restored} fires in closed buildings restored ({toOpen.Count} buildings were opened for one frame to do it).");
 
             return restored;
         }

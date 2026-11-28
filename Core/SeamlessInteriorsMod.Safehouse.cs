@@ -86,16 +86,49 @@ namespace SeamlessInteriors
             return false;
         }
 
+        // The buildings the player can see into or walk to within the next seconds.
+        private const float NEARBY_BUILDING_RANGE = OUTSIDE_IN_DRESSING_RANGE;
+
+        // A building built far away changes nothing the player can see or stand in, so only the
+        // player's own building or one within reach pauses the player-facing checks.
+        public static bool IsCloningNearPlayer()
+        {
+            Vector3 playerPosition;
+            bool playerPlaced = TryGetPlacedPlayerPosition(out playerPosition);
+            string playerInteriorId = PlayerInteriorId;
+            foreach (var instance in ActiveInteriors.Values)
+            {
+                if (instance == null || !instance.IsCloningRoutineActive) continue;
+                if (!playerPlaced || instance.Config == null) return true;
+                if (playerInteriorId != null && instance.Config.ResolvedInstanceId == playerInteriorId) return true;
+                if (instance.DistanceFrom(playerPosition) <= NEARBY_BUILDING_RANGE) return true;
+            }
+            return false;
+        }
+
+        // A building of the region being played is being built; a real indoor scene loading elsewhere is not one.
+        public static bool IsCloningInActiveRegion()
+        {
+            string region = ReadReal(() => GameManager.m_ActiveScene);
+            foreach (var instance in ActiveInteriors.Values)
+            {
+                if (instance == null || !instance.IsCloningRoutineActive || instance.Config == null) continue;
+                if (string.IsNullOrEmpty(region) || instance.Config.ExteriorSceneName == region) return true;
+            }
+            return false;
+        }
+
         // Only the loaded region's rooms: ActiveInteriors keeps rooms of regions loaded earlier in the
-        // session, which never finish again, so every wait on this ran to its cap.
+        // session, which never finish again. A room nobody asked to build yet does not count.
         public static bool AreAllInstancesReady()
         {
+            if (IsTemplatePrewarmPending) return false;
             string region = ReadReal(() => GameManager.m_ActiveScene);
             foreach (var instance in ActiveInteriors.Values)
             {
                 if (instance == null) continue;
                 if (!string.IsNullOrEmpty(region) && instance.Config != null && instance.Config.ExteriorSceneName != region) continue;
-                if (!instance.RunCompleted) return false;
+                if (instance.BuildQueued || instance.IsCloningRoutineActive) return false;
             }
             return true;
         }

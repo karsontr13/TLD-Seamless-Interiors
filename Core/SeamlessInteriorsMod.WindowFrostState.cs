@@ -143,7 +143,7 @@ namespace SeamlessInteriors
 
                 // A load: whatever the clock does across it is not time spent in this weather.
                 float now = WindowGameHoursNow();
-                if (s_ScreenHeldBlack || IsAnyCloningActive() || now < 0.05f) { s_WindowFrostWeatherLastHour = -1f; return; }
+                if (s_ScreenHeldBlack || now < 0.05f) { s_WindowFrostWeatherLastHour = -1f; return; }
 
                 float last = s_WindowFrostWeatherLastHour;
                 s_WindowFrostWeatherLastHour = now;
@@ -276,8 +276,8 @@ namespace SeamlessInteriors
 
             try
             {
-                // A load is switching the rooms on and off behind a black screen.
-                if (s_ScreenHeldBlack || IsAnyCloningActive()) return;
+                // A load is switching the rooms on and off behind a black screen; a room still being built is skipped below.
+                if (s_ScreenHeldBlack) return;
                 if (WindowGameHoursNow() < 0.05f) return;
                 float now = WindowHoursNow();
 
@@ -315,7 +315,7 @@ namespace SeamlessInteriors
         {
             SeamlessInteriorInstance instance;
             if (!ActiveInteriors.TryGetValue(instanceId, out instance) || instance == null) return false;
-            if (!instance.RunCompleted || instance.InteriorPersisted || instance.MasterInterior == null) return false;
+            if (!instance.RunCompleted || instance.IsCloningRoutineActive || instance.InteriorPersisted || instance.MasterInterior == null) return false;
 
             WindowFrostFires fires;
             if (!s_WindowFrostFires.TryGetValue(instanceId, out fires))

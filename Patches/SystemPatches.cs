@@ -24,6 +24,11 @@ namespace SeamlessInteriors
                 UnityEngine.Object.Destroy(__instance);
                 return false;
             }
+            if (SeamlessInteriorsMod.IsPrewarmingTemplate(baseName))
+            {
+                UnityEngine.Object.Destroy(__instance.gameObject);
+                return false;
+            }
             foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (instance.IsCloningRoutineActive && baseName != null && baseName == instance.Config.InteriorSceneBaseName)
@@ -46,10 +51,25 @@ namespace SeamlessInteriors
         public static bool Prefix()
         {
             if (!SeamlessInteriorsMod.IsLoadingInteriorScene && !SeamlessInteriorsMod.IsCopyingCloneTemplate
-                && !SeamlessInteriorsMod.IsAnyCloningActive()) return true;
+                && !SeamlessInteriorsMod.IsCloningInActiveRegion()) return true;
             s_SkippedCount++;
             if (SeamlessInteriorsMod.s_DebugBounds) ModLogger.Info($"[INDOOR-GUARD] An interior scene loaded for cloning asked the weather to go indoors; skipped ({s_SkippedCount} so far).");
             return false;
+        }
+    }
+
+    // A room's GenericIndoors puts the indoor colour grading on the camera when it starts, which tinted the outdoors for a frame as a building was built.
+    // Clones and rooms loaded for cloning never start it; a real interior scene still does.
+    [HarmonyLib.HarmonyPatch(typeof(GenericIndoors), nameof(GenericIndoors.Start))]
+    public class KeepOutdoorColourGradingDuringCloneBuildPatch
+    {
+        public static bool Prefix(GenericIndoors __instance)
+        {
+            if (__instance == null) return true;
+            if (SeamlessInteriorsMod.IsUnderAnyMasterInteriorPublic(__instance.transform)) return false;
+            if (SeamlessInteriorsMod.IsLoadingInteriorScene || SeamlessInteriorsMod.IsCopyingCloneTemplate) return false;
+            string baseName = SeamlessInteriorsMod.GetInteriorBaseName(SeamlessInteriorsMod.RealSceneName(__instance.gameObject.scene));
+            return !SeamlessInteriorsMod.IsPrewarmingTemplate(baseName);
         }
     }
 }

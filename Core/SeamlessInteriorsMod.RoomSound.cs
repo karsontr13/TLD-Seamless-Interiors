@@ -285,7 +285,7 @@ namespace SeamlessInteriors
             foreach (var instance in ActiveInteriors.Values)
             {
                 if (instance == null || instance.Config == null) continue;
-                if (instance.Config.ExteriorSceneName == region && !instance.RunCompleted) return true;
+                if (instance.Config.ExteriorSceneName == region && (instance.BuildQueued || instance.IsCloningRoutineActive)) return true;
             }
             return false;
         }

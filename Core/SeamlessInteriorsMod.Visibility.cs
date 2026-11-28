@@ -245,7 +245,7 @@ namespace SeamlessInteriors
             int myGeneration = s_InitialCheckGeneration;
 
             float guard = Time.realtimeSinceStartup + INITIAL_CHECK_SETTLE_TIMEOUT;
-            while (Time.realtimeSinceStartup < guard && (s_ScreenHeldBlack || IsAnyCloningActive()))
+            while (Time.realtimeSinceStartup < guard && (s_ScreenHeldBlack || IsCloningNearPlayer()))
                 yield return new WaitForSeconds(0.5f);
 
             yield return new WaitForSeconds(10f);
@@ -260,8 +260,10 @@ namespace SeamlessInteriors
             s_InitialCheckTargets.Clear();
             foreach (var interiorInstance in ActiveInteriors.Values)
             {
-                if (interiorInstance == null || !interiorInstance.RunCompleted) continue;
-                if (interiorInstance.MasterInterior == null || interiorInstance.InteriorPersisted) continue;
+                // Buildings finished after this check schedule their own, so each building is checked once per region load.
+                if (interiorInstance == null || !interiorInstance.RunCompleted || interiorInstance.IsCloningRoutineActive) continue;
+                if (interiorInstance.MasterInterior == null || interiorInstance.InteriorPersisted || interiorInstance.InitialCheckDone) continue;
+                interiorInstance.InitialCheckDone = true;
                 s_InitialCheckTargets.Add(interiorInstance);
             }
 
@@ -283,8 +285,10 @@ namespace SeamlessInteriors
                     // player's decorations off.
                     RepairSpawnedPlaceables(interiorInstance);
 
-                    // The game's own copies of this building's loot are purged now rather than waiting for the stray sweep, which only runs while the building is closed (see GearLeak.cs).
-                    PurgeLeakedCloneGearDuplicates(interiorInstance);
+                    // The game's own copies of this building's loot are purged now, not by the stray sweep (GearLeak.cs);
+                    // during play only the building's own box is searched, a whole-world search cost about 50 ms in one frame.
+                    if (s_RegionBatchDone) PurgeLeakedCopiesOncePerRoom(interiorInstance);
+                    else PurgeLeakedCloneGearDuplicates(interiorInstance);
 
                     Transform playerTransform = GameManager.GetPlayerTransform();
                     if (playerTransform != null) ApplyInitialSyncState(interiorInstance, playerTransform.position);
@@ -486,7 +490,7 @@ namespace SeamlessInteriors
             // A door transition owns the visibility state for a moment after it runs, and
             // a load is switching clones on and off behind a black screen.
             if (Time.time - s_LastPortalUseTime <= PORTAL_SUPPRESS_WINDOW) return;
-            if (s_ScreenHeldBlack || IsAnyCloningActive()) return;
+            if (s_ScreenHeldBlack || IsLoadingInteriorScene || IsCloningNearPlayer()) return;
 
             if (Time.time < s_NextStraySweep) return;
             s_NextStraySweep = Time.time + s_StraySweepInterval;
@@ -501,7 +505,7 @@ namespace SeamlessInteriors
             s_SweepTargets.Clear();
             foreach (var instance in ActiveInteriors.Values)
             {
-                if (instance == null || !instance.RunCompleted || instance.InteriorPersisted) continue;
+                if (instance == null || !instance.RunCompleted || instance.IsCloningRoutineActive || instance.InteriorPersisted) continue;
                 if (instance.MasterInterior == null || instance.MasterInterior.activeSelf) continue;
                 if (Vector3.Distance(playerPosition, instance.Config.FallbackPosition) > WATCHDOG_NEAR_DISTANCE) continue;
 
@@ -565,6 +569,8 @@ namespace SeamlessInteriors
         {
             s_InitialCheckGeneration++;
             s_InitialCheckScheduled = false;
+            foreach (var instance in ActiveInteriors.Values)
+                if (instance != null) instance.InitialCheckDone = false;
             s_NextStraySweep = 0f;
             s_LastFullStraySweep = 0f;
             s_FirstStraySweepDone = false;

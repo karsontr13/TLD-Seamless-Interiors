@@ -403,7 +403,12 @@ namespace SeamlessInteriors
 
                 if (wantPortals && !s_OutsideInBorrowed)
                 {
-                    if (!borrowedThisFrame)
+                    // A room whose contents are not restored yet is filled by the background fill first; filling it here took one frame of up to 100 ms.
+                    if (IsLazyContentEnabled && !instance.ContentHydrated && (instance.HydrationInProgress || NeedsHydration(instance)))
+                    {
+                        RequestHydration(instance);
+                    }
+                    else if (!borrowedThisFrame)
                     {
                         borrowedThisFrame = true;
                         var borrowTimer = System.Diagnostics.Stopwatch.StartNew();
@@ -835,6 +840,37 @@ namespace SeamlessInteriors
                 s_OutsideInSavedLayers.Add(gameObject.layer);
                 gameObject.layer = s_OutsideIn.Layer;
             }
+            KeepRoomLightsOnHiddenLayer(interior);
+        }
+
+        // A room switched on for the window view lights only its hidden layer, so its lamps do not tint the outdoors.
+        // Lights with an empty mask are already switched off by another system and are left alone.
+        private static void KeepRoomLightsOnHiddenLayer(GameObject interior)
+        {
+            int roomOnlyMask = 1 << s_OutsideIn.Layer;
+            var lights = interior.GetComponentsInChildren<Light>(true);
+            for (int index = 0; index < lights.Length; index++)
+            {
+                var light = lights[index];
+                if (light == null || light.cullingMask == 0 || light.cullingMask == roomOnlyMask) continue;
+                if (!s_OutsideIn.MaskedLights.Contains(light))
+                {
+                    s_OutsideIn.MaskedLights.Add(light);
+                    s_OutsideIn.SavedLightMasks.Add(light.cullingMask);
+                }
+                light.cullingMask = roomOnlyMask;
+            }
+        }
+
+        private static void RestoreRoomLightMasks()
+        {
+            for (int index = 0; index < s_OutsideIn.MaskedLights.Count && index < s_OutsideIn.SavedLightMasks.Count; index++)
+            {
+                var light = s_OutsideIn.MaskedLights[index];
+                if (light != null && light.cullingMask == (1 << s_OutsideIn.Layer)) light.cullingMask = s_OutsideIn.SavedLightMasks[index];
+            }
+            s_OutsideIn.MaskedLights.Clear();
+            s_OutsideIn.SavedLightMasks.Clear();
         }
 
         // The clone's own TodAmbientLight holds the values the room was authored under; if it is missing the ambient swap does not happen.
@@ -974,6 +1010,7 @@ namespace SeamlessInteriors
                 {
                     var candidate = s_OutsideInApertures[innerIndex];
                     if (!candidate.Paired || candidate.ViewFollows >= 0) continue;      // a follower is drawn by its leader
+                    if (IsOutsideViewSnowedOver(innerIndex)) continue;
 
                     // The player must be outside this pane: a positive distance from pane to eye along Outward means standing in the yard, which also rejects panes on the far side.
                     float eyeDistance = Vector3.Dot(eye - candidate.Center, candidate.Outward);
@@ -3577,6 +3614,7 @@ namespace SeamlessInteriors
             }
             s_OutsideInRelayered.Clear();
             s_OutsideInSavedLayers.Clear();
+            RestoreRoomLightMasks();
             double layersMilliseconds = lap.Elapsed.TotalMilliseconds;
 
             // The clone becomes solid again here, the only place that clears the record, since the player may be about to walk into the building.

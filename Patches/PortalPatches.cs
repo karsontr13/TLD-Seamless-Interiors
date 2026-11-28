@@ -237,12 +237,11 @@ namespace SeamlessInteriors
                 return true;
             }
 
-            // Matched but not ready yet - BLOCK the original scene transition.
-            if (!matchedInstance.RunCompleted)
+            // Matched but not built yet: the original scene must not load; the building is built behind a black screen and the door used again.
+            if (!SeamlessInteriorsMod.IsBuiltAndReadyForPlay(matchedInstance))
             {
-                if (SeamlessInteriorsMod.s_DebugBounds)
-                    ModLogger.Info($"[PORTAL-BLOCK] {matchedInstance.Config.ResolvedInstanceId} is not ready yet, the transition was blocked.");
-                return false; // neither load the original scene nor teleport; just block
+                BuildThenUseDoor(matchedInstance, __instance);
+                return false;
             }
 
             if (SeamlessInteriorsMod.s_DebugBounds)
@@ -764,6 +763,77 @@ namespace SeamlessInteriors
             s_DoorFadeBusy = false;
         }
 
+        // A door to a building that is not built yet: black screen with the loading text, the building is built first, then the door is used again.
+        private const float DOOR_BUILD_FADE_OUT_SECONDS = 0.25f, DOOR_BUILD_FADE_IN_SECONDS = 0.5f;
+        private const float DOOR_BUILD_MAXIMUM_WAIT_SECONDS = 30f, DOOR_BUILD_FIRE_WAIT_SECONDS = 3f;
+        private static bool s_DoorBuildBusy;
+
+        private static void BuildThenUseDoor(SeamlessInteriorInstance instance, LoadScene door)
+        {
+            if (s_DoorBuildBusy || SeamlessInteriorsMod.s_ScreenHeldBlack) return;
+            if (!SeamlessInteriorsMod.RequestPriorityBuild(instance))
+            {
+                ModLogger.Warning($"[DOOR-BUILD] {instance.Config.ResolvedInstanceId} cannot be built now, the door stays shut.");
+                return;
+            }
+            s_DoorBuildBusy = true;
+            MelonCoroutines.Start(BuildThenUseDoorRoutine(instance, door));
+        }
+
+        private static System.Collections.IEnumerator BuildThenUseDoorRoutine(SeamlessInteriorInstance instance, LoadScene door)
+        {
+            string instanceId = instance.Config.ResolvedInstanceId;
+            string region = SeamlessInteriorsMod.RealSceneName(door.gameObject.scene);
+            float startedAt = Time.realtimeSinceStartup;
+            ModLogger.Info($"[DOOR-BUILD] {instanceId} is not built yet: building it behind a black screen before the door is used.");
+
+            try { CameraFade.FadeOut(DOOR_BUILD_FADE_OUT_SECONDS, 0f, null); }
+            catch (System.Exception exception) { ModLogger.Warning($"[DOOR-BUILD] The fade to black failed: {exception.Message}"); }
+            float until = Time.realtimeSinceStartup + DOOR_BUILD_FADE_OUT_SECONDS;
+            while (Time.realtimeSinceStartup < until) yield return null;
+            SeamlessInteriorsMod.SetDoorBuildHoldingScreen(true);
+
+            float giveUpAt = Time.realtimeSinceStartup + DOOR_BUILD_MAXIMUM_WAIT_SECONDS;
+            while (!SeamlessInteriorsMod.IsBuiltAndReadyForPlay(instance) && Time.realtimeSinceStartup < giveUpAt)
+            {
+                if (door == null || SeamlessInteriorsMod.RealSceneName(door.gameObject.scene) != region) break;
+                yield return null;
+            }
+
+            // The saved fires are put back by the fire restore within a few polls; the room is entered after it so nothing lights up on arrival.
+            float fireGiveUpAt = Time.realtimeSinceStartup + DOOR_BUILD_FIRE_WAIT_SECONDS;
+            while (SeamlessInteriorsMod.IsBuiltAndReadyForPlay(instance) && !instance.FiresRestored && Time.realtimeSinceStartup < fireGiveUpAt)
+                yield return null;
+            yield return null;
+
+            SeamlessInteriorsMod.SetDoorBuildHoldingScreen(false);
+            s_DoorBuildBusy = false;
+
+            // The region changed under the wait: the new region's own loading screen owns the fade.
+            if (door == null || SeamlessInteriorsMod.RealSceneName(door.gameObject.scene) != region) yield break;
+
+            bool built = SeamlessInteriorsMod.IsBuiltAndReadyForPlay(instance);
+            if (built)
+            {
+                ModLogger.Info($"[DOOR-BUILD] {instanceId} built in {(Time.realtimeSinceStartup - startedAt) * 1000f:F0} ms, using the door.");
+                s_DoorFadeThrough = true;
+                try { door.PerformInteraction(); }
+                catch (System.Exception exception) { ModLogger.Warning($"[DOOR-BUILD] The door failed after the build: {exception.Message}"); }
+                finally { s_DoorFadeThrough = false; }
+            }
+            else
+            {
+                ModLogger.Warning($"[DOOR-BUILD] {instanceId} was not built within {DOOR_BUILD_MAXIMUM_WAIT_SECONDS:F0} seconds, the door stays shut.");
+            }
+
+            try { CameraFade.FadeIn(DOOR_BUILD_FADE_IN_SECONDS, 0f, null); }
+            catch (System.Exception exception)
+            {
+                ModLogger.Warning($"[DOOR-BUILD] The fade back failed, the screen is cleared at once: {exception.Message}");
+                try { CameraFade.FadeIn(0f, 0f, null); } catch { }
+            }
+        }
+
         private static bool? TryHandleSubInteriorLink(LoadScene door)
         {
             Vector3 doorPosition = door.transform.position;
@@ -793,10 +863,9 @@ namespace SeamlessInteriors
                         new Vector2(link.ParentDoorPosition.x, link.ParentDoorPosition.z));
                     if (distance > 15f) continue;
 
-                    if (!targetInstance.RunCompleted)
+                    if (!SeamlessInteriorsMod.IsBuiltAndReadyForPlay(targetInstance))
                     {
-                        if (SeamlessInteriorsMod.s_DebugBounds)
-                            ModLogger.Info($"[SUB-LINK-BLOCK] {link.TargetInstanceId} is not ready yet.");
+                        BuildThenUseDoor(targetInstance, door);
                         return false;
                     }
 
