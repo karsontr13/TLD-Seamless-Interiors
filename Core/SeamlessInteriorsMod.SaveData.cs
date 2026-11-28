@@ -957,7 +957,9 @@ namespace SeamlessInteriors
             // Moved objects: placeables inside the bounds at save time that are not children of the clone (such as carried furniture) must be searched for scene-wide.
             if (restoredGuids.Count < guidToPlacement.Count)
             {
+                long searchStart = PerfProbe.Begin();
                 var allPlaceables = SceneScan.PlaceablesAll();
+                PerfProbe.Step("moved-furniture-scene-search", searchStart);
                 foreach (var placeable in allPlaceables)
                 {
                     if (placeable == null || string.IsNullOrEmpty(placeable.m_Guid)) continue;

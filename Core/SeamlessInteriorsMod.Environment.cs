@@ -1059,6 +1059,7 @@ namespace SeamlessInteriors
         // Places the clone exactly on top of its exterior shell (position, rotation, scale).
         private void AlignWithExteriorShell(SeamlessInteriorInstance instance)
         {
+            long stepStart = PerfProbe.Begin();
             // There can be several shells with the same name. Find them all and match the
             // one closest to FallbackPosition.
             instance.ExteriorShell = FindClosestShell(instance.Config.ExteriorShellPrefabName, instance.Config.FallbackPosition);
@@ -1083,6 +1084,8 @@ namespace SeamlessInteriors
                     }
                 }
             }
+
+            stepStart = PerfProbe.Step("align-shell-search", stepStart);
 
             // Even with a shell found, an exact position from the config wins when requested.
             Vector3 targetPosition;
@@ -1119,8 +1122,11 @@ namespace SeamlessInteriors
             // A parked room loads at its own size: the config's ScaleAdjustment only applies to rooms standing inside their building.
             instance.MasterInterior.transform.localScale = instance.Config.IsParked ? Vector3.one : instance.Config.ScaleAdjustment;
 
+            stepStart = PerfProbe.Step("align-place", stepStart);
+
             // Last, because it reads the room's windows where the lines above have just put them.
             TurnParkedRoomToShell(instance);
+            PerfProbe.Step("align-turn-room", stepStart);
         }
 
         // Builds an invisible wall around the interior: keeps the player from walking out
