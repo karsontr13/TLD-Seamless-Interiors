@@ -17,79 +17,68 @@ namespace SeamlessInteriors
         private const float OUTSIDE_SHALLOW_BAR = 0.01f;
         private const int OUTSIDE_BANKS_PER_FRAME = 1;
 
-        // Built with the building's dressing, after its glass has been measured.
-        private static void BuildOutsideCovers(SeamlessInteriorInstance instance)
-        {
-            long perf = PerfProbe.Begin();
-            try { BuildOutsideCoversTimed(instance); } finally { PerfProbe.End(PerfProbe.Section.CoverBuild, perf); }
-        }
-
-        private static void BuildOutsideCoversTimed(SeamlessInteriorInstance instance)
+        // Built with the building's dressing, after its glass has been measured; false when no covers are wanted.
+        private static bool BeginOutsideCovers(SeamlessInteriorInstance instance)
         {
             DestroyOutsideCovers();
-            if (!WindowCoverLayers || instance == null) return;
-            var trace = PerfProbe.Trace.Start();
-            // The shell is read only when a window has not been measured yet this session.
-            Vector3[] shellWorld = null; int[] shellTriangles = null; bool shellRead = false;
-            double measureMilliseconds = 0, frostMilliseconds = 0, bankMilliseconds = 0; long stageStartTimestamp;
-            for (int apertureIndex = 0; apertureIndex < s_OutsideInApertures.Count; apertureIndex++)
-            {
-                s_OutsideIn.Covers.Add(null);
-                var pane = s_OutsideInApertures[apertureIndex];
-                // Pretend panes keep theirs; the lighthouse
-                // lantern's panes are unpaired since their eye must land in the room.
-                if (!pane.Paired || IsLeftAloneAt(instance.Config.ExteriorShellPrefabName, apertureIndex)) continue;
-                Vector4 glass = apertureIndex < s_OutsideInGlassRectangles.Count ? s_OutsideInGlassRectangles[apertureIndex]
-                              : new Vector4(-pane.Width * 0.5f, pane.Width * 0.5f, -pane.Height * 0.5f, pane.Height * 0.5f);
-                float width = glass.y - glass.x, height = glass.w - glass.z;
-                if (width < 0.05f || height < 0.05f) continue;
+            return WindowCoverLayers && instance != null;
+        }
 
-                // Across runs the room's way (the building's right is the room's left), so the room's
-                // frost pattern lands where it is seen from inside.
-                var layer = new WindowCoverLayer { Opening = apertureIndex, Seed = apertureIndex, FrostSize = COVER_OUTSIDE_FROST_SIZE };
-                Vector3 across = -pane.Right;
-                Vector3 frostCenter = pane.Center + pane.Right * ((glass.x + glass.y) * 0.5f) + pane.Up * ((glass.z + glass.w) * 0.5f)
-                                    + pane.Outward * (pane.Toward + OUTSIDE_IN_FROST_PROUD_OF_QUAD);
-                stageStartTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
-                if (!MakeCoverFrost(layer, "SeamlessInteriors_OutsideFrost_" + apertureIndex, frostCenter, across, pane.Up, pane.Outward,
-                                    width, height, WINDOW_VIEW_FADE_RENDER_QUEUE + 10)) continue;
-                frostMilliseconds += CoverElapsedMilliseconds(stageStartTimestamp); stageStartTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
+        // One window's cover; windows are built in order, each adding its own list entry.
+        private static void BuildOutsideCoverWindow(SeamlessInteriorInstance instance, int apertureIndex)
+        {
+            long sectionStart = PerfProbe.Begin();
+            try { BuildOutsideCoverWindowTimed(instance, apertureIndex); } finally { PerfProbe.End(PerfProbe.Section.CoverBuild, sectionStart); }
+        }
 
-                string shapeKey = s_OutsideInInstanceId + ":" + apertureIndex + ":" + glass.x.ToString("F3") + "," + glass.y.ToString("F3") + "," + glass.z.ToString("F3") + "," + glass.w.ToString("F3");
-                OutsideCoverShape shape;
-                if (!s_OutsideCoverShapes.TryGetValue(shapeKey, out shape))
-                {
-                    if (!shellRead)
-                    {
-                        shellRead = true;
-                        long modelStartTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
-                        TryGetShellWorldMesh(instance, out shellWorld, out shellTriangles);
-                        trace?.Add("model", CoverElapsedMilliseconds(modelStartTimestamp));
-                    }
-                    shape = MeasureOutsideCoverShape(apertureIndex, pane, glass, shellWorld, shellTriangles);
-                    s_OutsideCoverShapes[shapeKey] = shape;
-                }
-                layer.BankDepth = shape.BankDepth; layer.BankReach = shape.BankReach;
-                layer.BankTuck = 0f; layer.BankUnderBar = shape.BankUnderBar;
-                layer.FrostMask = shape.FrostMask;
-                layer.Panes = new List<float[]>();
-                foreach (var paneRectangle in shape.Panes) layer.Panes.Add((float[])paneRectangle.Clone());
-                layer.Center = pane.Center + pane.Outward * pane.Toward; layer.Right = across; layer.Up = pane.Up; layer.Outward = pane.Outward;
-                // The quad is the glass's own rectangle here, so the cut is the fraction itself.
-                if (CleansLowerThirdOnly(s_OutsideInInstanceId, apertureIndex)) layer.CleanTop = CLEAN_REACH_FRACTION;
-                var opening = apertureIndex < s_OutsideIn.ApertureOpenings.Count ? s_OutsideIn.ApertureOpenings[apertureIndex] : default(InteriorWindowOpening);
-                measureMilliseconds += CoverElapsedMilliseconds(stageStartTimestamp); stageStartTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
-                MakeCoverBank(layer, CoverBankMaterial(opening), "SeamlessInteriors_OutsideSnow_" + apertureIndex);
-                // Built one a frame from TickOutsideCovers: all at once they stalled the dressing.
-                bankMilliseconds += CoverElapsedMilliseconds(stageStartTimestamp);
-                StartCoverTables(layer, width / height);
-                s_OutsideIn.Covers[apertureIndex] = layer;
-            }
-            if (trace != null)
+        private static void BuildOutsideCoverWindowTimed(SeamlessInteriorInstance instance, int apertureIndex)
+        {
+            long stepStart = PerfProbe.Begin();
+            s_OutsideIn.Covers.Add(null);
+            var pane = s_OutsideInApertures[apertureIndex];
+            // Pretend panes keep theirs; the lighthouse
+            // lantern's panes are unpaired since their eye must land in the room.
+            if (!pane.Paired || IsLeftAloneAt(instance.Config.ExteriorShellPrefabName, apertureIndex)) return;
+            Vector4 glass = apertureIndex < s_OutsideInGlassRectangles.Count ? s_OutsideInGlassRectangles[apertureIndex]
+                          : new Vector4(-pane.Width * 0.5f, pane.Width * 0.5f, -pane.Height * 0.5f, pane.Height * 0.5f);
+            float width = glass.y - glass.x, height = glass.w - glass.z;
+            if (width < 0.05f || height < 0.05f) return;
+
+            // Across runs the room's way (the building's right is the room's left), so the room's
+            // frost pattern lands where it is seen from inside.
+            var layer = new WindowCoverLayer { Opening = apertureIndex, Seed = apertureIndex, FrostSize = COVER_OUTSIDE_FROST_SIZE };
+            Vector3 across = -pane.Right;
+            Vector3 frostCenter = pane.Center + pane.Right * ((glass.x + glass.y) * 0.5f) + pane.Up * ((glass.z + glass.w) * 0.5f)
+                                + pane.Outward * (pane.Toward + OUTSIDE_IN_FROST_PROUD_OF_QUAD);
+            if (!MakeCoverFrost(layer, "SeamlessInteriors_OutsideFrost_" + apertureIndex, frostCenter, across, pane.Up, pane.Outward,
+                                width, height, WINDOW_VIEW_FADE_RENDER_QUEUE + 10)) return;
+            stepStart = PerfProbe.Step("cover-window-frost", stepStart);
+
+            string shapeKey = s_OutsideInInstanceId + ":" + apertureIndex + ":" + glass.x.ToString("F3") + "," + glass.y.ToString("F3") + "," + glass.z.ToString("F3") + "," + glass.w.ToString("F3");
+            OutsideCoverShape shape;
+            if (!s_OutsideCoverShapes.TryGetValue(shapeKey, out shape))
             {
-                trace.Add("measure", measureMilliseconds); trace.Add("frost", frostMilliseconds); trace.Add("snow", bankMilliseconds);
-                trace.Log("PERF-COVER-OUTSIDE", s_OutsideInInstanceId, (shellRead ? (shellTriangles != null ? shellTriangles.Length / 3 : 0) + " triangles measured, " : "measurements were ready, ") + s_OutsideInApertures.Count + " windows");
+                // The shell is read only when a window has not been measured yet this session.
+                Vector3[] shellWorld; int[] shellTriangles;
+                TryGetShellWorldMesh(instance, out shellWorld, out shellTriangles);
+                shape = MeasureOutsideCoverShape(apertureIndex, pane, glass, shellWorld, shellTriangles);
+                s_OutsideCoverShapes[shapeKey] = shape;
             }
+            layer.BankDepth = shape.BankDepth; layer.BankReach = shape.BankReach;
+            layer.BankTuck = 0f; layer.BankUnderBar = shape.BankUnderBar;
+            layer.FrostMask = shape.FrostMask;
+            layer.Panes = new List<float[]>();
+            foreach (var paneRectangle in shape.Panes) layer.Panes.Add((float[])paneRectangle.Clone());
+            layer.Center = pane.Center + pane.Outward * pane.Toward; layer.Right = across; layer.Up = pane.Up; layer.Outward = pane.Outward;
+            // The quad is the glass's own rectangle here, so the cut is the fraction itself.
+            if (CleansLowerThirdOnly(s_OutsideInInstanceId, apertureIndex)) layer.CleanTop = CLEAN_REACH_FRACTION;
+            var opening = apertureIndex < s_OutsideIn.ApertureOpenings.Count ? s_OutsideIn.ApertureOpenings[apertureIndex] : default(InteriorWindowOpening);
+            stepStart = PerfProbe.Step("cover-window-measure", stepStart);
+            MakeCoverBank(layer, CoverBankMaterial(opening), "SeamlessInteriors_OutsideSnow_" + apertureIndex);
+            // Built one a frame from TickOutsideCovers: all at once they stalled the dressing.
+            StartCoverTables(layer, width / height);
+            s_OutsideIn.Covers[apertureIndex] = layer;
+            PerfProbe.Step("cover-window-finish", stepStart);
         }
 
         // What a building window's frame makes of the bank, measured once a session: the shell does not change,
