@@ -955,7 +955,7 @@ namespace SeamlessInteriors
             }
 
             // Moved objects: placeables inside the bounds at save time that are not children of the clone (such as carried furniture) must be searched for scene-wide.
-            if (restoredGuids.Count < guidToPlacement.Count)
+            if (HasRecordAnotherHouseCouldHold(instance, guidToPlacement, restoredGuids))
             {
                 long searchStart = PerfProbe.Begin();
                 var allPlaceables = SceneScan.PlaceablesAll();
@@ -1017,6 +1017,14 @@ namespace SeamlessInteriors
 
             if (s_DebugBounds || protectedSpawned > 0 || carriedHidden > 0)
                 ModLogger.Info($"[PLACEABLE-LOAD] {instance.Config.InteriorSceneBaseName}: {restoredCount}/{guidToPlacement.Count} Placeables restored ({changedCount} changed, {protectedSpawned} placed objects protected from being disabled, {carriedHidden} objects hidden because they are in the player's backpack).");
+        }
+
+        // The scene search takes nothing under a guid of this house's own type, so it runs only when another guid is still missing.
+        private static bool HasRecordAnotherHouseCouldHold(SeamlessInteriorInstance instance, Dictionary<string, PlaceableEntry> records, HashSet<string> restoredGuids)
+        {
+            foreach (string guid in records.Keys)
+                if (!restoredGuids.Contains(guid) && !IsOfOwnHouseType(instance, guid)) return true;
+            return false;
         }
 
         // A hidden record never takes anything, and houses of one type share guids, so a building keeps what it still lists.
