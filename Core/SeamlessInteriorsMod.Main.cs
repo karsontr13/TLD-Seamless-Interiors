@@ -440,6 +440,7 @@ namespace SeamlessInteriors
 
             // The two cases no vanilla answer can cover (see Compat/ModExceptions.cs).
             ModExceptions.Install(HarmonyInstance);
+            MultiplayerCompat.Install(HarmonyInstance);
 
             // Which mods' scene load hooks a building's load will run (SeamlessInteriorsMod.SceneLoadReplay.cs).
             ReportBuildingLoadHooks();
