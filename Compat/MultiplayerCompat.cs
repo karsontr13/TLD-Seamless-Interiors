@@ -54,6 +54,7 @@ namespace SeamlessInteriors
             s_WorldSyncType = ModAssembly.GetType(WORLD_NAMESPACE + "WorldSync");
             Type decorationSyncType = ModAssembly.GetType(WORLD_NAMESPACE + "DecorationSync");
             Type objectSyncType = ModAssembly.GetType(WORLD_NAMESPACE + "ObjectSync");
+            Type partnerCollisionType = ModAssembly.GetType(NETWORK_NAMESPACE + "PartnerCollision");
 
             RedirectGameCalls(harmony, missing);
 
@@ -65,6 +66,7 @@ namespace SeamlessInteriors
             Patch(harmony, s_WorldSyncType, "FindContainer", null, nameof(FindContainerInRooms), missing);
             Patch(harmony, s_WorldSyncType, "OnGearPlaced", null, nameof(RehomePlacedGear), missing);
             Patch(harmony, s_WorldSyncType, "Spawn", null, nameof(RehomeSpawnedGear), missing);
+            Patch(harmony, partnerCollisionType, "Update", null, nameof(ShowPartnerWhereTheyStand), missing);
 
             s_FindLooseGear = s_WorldSyncType != null ? AccessTools.Method(s_WorldSyncType, "FindLoose") : null;
             Type itemRecordType = ModAssembly.GetType(NETWORK_NAMESPACE + "ItemRecord");
@@ -271,6 +273,16 @@ namespace SeamlessInteriors
                 SeamlessInteriorsMod.RehomeSharedGear(gear);
             }
             catch (Exception exception) { ReportOnce("placed item", exception); }
+        }
+
+        // ─── Partner figures ───
+
+        // Runs every frame for every visible partner, right after the mod moved the figure.
+        private static void ShowPartnerWhereTheyStand(int __0, GameObject __1)
+        {
+            if (__1 == null) return;
+            try { SeamlessInteriorsMod.PlacePartnerFigureInView(__0, __1); }
+            catch (Exception exception) { ReportOnce("partner figure", exception); }
         }
 
         private static void ReportOnce(string what, Exception exception)

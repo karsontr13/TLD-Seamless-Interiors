@@ -212,5 +212,89 @@ namespace SeamlessInteriors
             return ActiveInteriors.TryGetValue(buildingId, out instance) && instance != null && instance.Config.IsParked
                 && !instance.IsPositionInParkedRoom(position, 0f);
         }
+
+        // ─── Partner figures ───
+
+        private const float PARTNER_RENDERER_REFRESH_SECONDS = 0.5f;
+
+        private sealed class PartnerFigure
+        {
+            internal int RootInstanceId;
+            internal readonly List<Renderer> Renderers = new List<Renderer>();
+            internal readonly List<int> SavedLayers = new List<int>();
+            internal bool Altered;
+            internal int Layer = -1;
+            internal bool Hidden;
+            internal float NextRefresh;
+        }
+
+        private static readonly Dictionary<int, PartnerFigure> s_PartnerFigures = new Dictionary<int, PartnerFigure>();
+
+        // A partner in a room the player is not in is drawn on the layer the window cameras draw, or not at all.
+        internal static void PlacePartnerFigureInView(int playerId, GameObject root)
+        {
+            PartnerFigure figure;
+            if (!s_PartnerFigures.TryGetValue(playerId, out figure))
+            {
+                figure = new PartnerFigure();
+                s_PartnerFigures.Add(playerId, figure);
+            }
+            if (figure.RootInstanceId != root.GetInstanceID())
+            {
+                ForgetPartnerRenderers(figure);
+                figure.RootInstanceId = root.GetInstanceID();
+            }
+
+            int layer = -1;
+            bool hidden = false;
+            SeamlessInteriorInstance building = BuildingStandingAt(root.transform.position);
+            if (building != null && PlayerInteriorId != building.Config.ResolvedInstanceId)
+            {
+                layer = OutsideInHeldRoomLayer(building.Config.ResolvedInstanceId);
+                hidden = layer < 0 && building.Config.IsParked;
+            }
+
+            bool wanted = layer >= 0 || hidden;
+            if (!wanted)
+            {
+                if (figure.Altered) RestorePartnerFigure(figure);
+                return;
+            }
+            // Held items and clothing arrive later, so the renderer list is taken again now and then.
+            if (figure.Altered && figure.Layer == layer && figure.Hidden == hidden && Time.unscaledTime < figure.NextRefresh) return;
+
+            RestorePartnerFigure(figure);
+            foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>(true))
+            {
+                if (renderer == null) continue;
+                figure.Renderers.Add(renderer);
+                figure.SavedLayers.Add(renderer.gameObject.layer);
+                if (layer >= 0) renderer.gameObject.layer = layer;
+                if (hidden) renderer.forceRenderingOff = true;
+            }
+            figure.Altered = true;
+            figure.Layer = layer;
+            figure.Hidden = hidden;
+            figure.NextRefresh = Time.unscaledTime + PARTNER_RENDERER_REFRESH_SECONDS;
+        }
+
+        private static void RestorePartnerFigure(PartnerFigure figure)
+        {
+            for (int index = 0; index < figure.Renderers.Count; index++)
+            {
+                Renderer renderer = figure.Renderers[index];
+                if (renderer == null) continue;
+                renderer.gameObject.layer = figure.SavedLayers[index];
+                renderer.forceRenderingOff = false;
+            }
+            ForgetPartnerRenderers(figure);
+        }
+
+        private static void ForgetPartnerRenderers(PartnerFigure figure)
+        {
+            figure.Renderers.Clear();
+            figure.SavedLayers.Clear();
+            figure.Altered = false;
+        }
     }
 }
