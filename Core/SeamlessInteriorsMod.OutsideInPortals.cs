@@ -142,6 +142,7 @@ namespace SeamlessInteriors
 
             try
             {
+                long stepStart = PerfProbe.Begin();
                 int width = source.width, height = source.height;
                 // The game's sheet cannot be read where it is, so it is drawn into a texture that can.
                 var target = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
@@ -152,18 +153,16 @@ namespace SeamlessInteriors
                 made.ReadPixels(new Rect(0, 0, width, height), 0, 0, false);
                 RenderTexture.active = before;
                 RenderTexture.ReleaseTemporary(target);
+                stepStart = PerfProbe.Step("frost-sheet-read", stepStart);
 
                 var spread = new byte[256];
                 for (int level = 0; level < 256; level++) spread[level] = (byte)Mathf.RoundToInt(Mathf.Clamp01((level / 255f - 0.5f) * contrast + 0.5f) * 255f);
                 var pixels = made.GetPixels32(0);
-                for (int index = 0; index < pixels.Length; index++)
-                {
-                    var pixel = pixels[index];
-                    pixel.r = spread[pixel.r]; pixel.g = spread[pixel.g]; pixel.b = spread[pixel.b];
-                    pixels[index] = pixel;
-                }
+                RemapPixelColours(pixels, spread);
+                stepStart = PerfProbe.Step("frost-sheet-contrast", stepStart);
                 made.SetPixels32(pixels, 0);
                 made.Apply(true, false);
+                PerfProbe.Step("frost-sheet-upload", stepStart);
                 made.name = "SeamlessInteriors_FrostSheet";
                 made.wrapMode = source.wrapMode;
                 made.filterMode = source.filterMode;
@@ -178,6 +177,24 @@ namespace SeamlessInteriors
                 ModLogger.Warning($"[OUTSIDE-IN] The frost sheet could not be copied for its contrast and is used as painted: {exception.Message}");
                 return source;
             }
+        }
+
+        private const int BYTES_PER_PIXEL = 4;
+        private const int ALPHA_BYTE_OFFSET = 3;
+        // The words ahead of an IL2CPP array's first element.
+        private const int ARRAY_HEADER_WORDS = 4;
+
+        // Replaces each colour byte through the table, alpha kept; the pixels are copied out and back in one block each,
+        // since reading and writing them one by one crosses into the game every time and took over 200 ms.
+        [System.Runtime.CompilerServices.MethodImpl(CoverOptimised)]
+        private static void RemapPixelColours(Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Color32> pixels, byte[] table)
+        {
+            var bytes = new byte[pixels.Length * BYTES_PER_PIXEL];
+            System.IntPtr firstPixel = pixels.Pointer + ARRAY_HEADER_WORDS * System.IntPtr.Size;
+            System.Runtime.InteropServices.Marshal.Copy(firstPixel, bytes, 0, bytes.Length);
+            for (int index = 0; index < bytes.Length; index++)
+                if (index % BYTES_PER_PIXEL != ALPHA_BYTE_OFFSET) bytes[index] = table[bytes[index]];
+            System.Runtime.InteropServices.Marshal.Copy(bytes, 0, firstPixel, bytes.Length);
         }
 
         private static Shader FindOutsideInShadowedFrostShader()
