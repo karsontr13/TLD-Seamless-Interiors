@@ -27,6 +27,16 @@ namespace SeamlessInteriors
 
         private static Type s_WorldSyncType;
         private static PropertyInfo s_IsHost;
+        // SI's window changes travel as the mod's own object records: it stores and passes on kinds it does not know.
+        private const string WINDOW_RECORD_KIND = "si_window";
+        private const string WINDOW_ON = "1";
+        private const string WINDOW_OFF = "0";
+        private static PropertyInfo s_WorldSyncInstance;
+        private static MethodInfo s_SendObjectRecord;
+        private static PropertyInfo s_ObjectRecordKind;
+        private static PropertyInfo s_ObjectRecordGuid;
+        private static PropertyInfo s_ObjectRecordData;
+        private static bool s_ApplyingLiveRecord;
         private static MethodInfo s_FindLooseGear;
         private static PropertyInfo s_ItemRecordGuid;
         private static readonly List<CallRedirect> s_Redirects = new List<CallRedirect>();
@@ -73,6 +83,8 @@ namespace SeamlessInteriors
             Type coopNetworkType = ModAssembly.GetType(NETWORK_NAMESPACE + "CoopNetwork");
             s_IsHost = coopNetworkType != null ? AccessTools.Property(coopNetworkType, "IsHost") : null;
             if (s_IsHost == null) missing.Add("CoopNetwork.IsHost");
+
+            InstallWindowSharing(harmony, objectSyncType, missing);
 
             RedirectActiveChecks(harmony, s_WorldSyncType, "IsLoose", missing);
             RedirectActiveChecks(harmony, decorationSyncType, "PoseOf", missing);
@@ -280,6 +292,62 @@ namespace SeamlessInteriors
                     ModLogger.Info($"{TAG} {settled} room containers with a spawn chance were " + (isHost ? "rolled by the host." : "left to the host's roll."));
             }
             catch (Exception exception) { ReportOnce("container spawn chance", exception); }
+        }
+
+        private static void InstallWindowSharing(HarmonyLib.Harmony harmony, Type objectSyncType, List<string> missing)
+        {
+            Type objectRecordType = ModAssembly.GetType(NETWORK_NAMESPACE + "ObjectRecord");
+            s_ObjectRecordKind = objectRecordType != null ? AccessTools.Property(objectRecordType, "Kind") : null;
+            s_ObjectRecordGuid = objectRecordType != null ? AccessTools.Property(objectRecordType, "Guid") : null;
+            s_ObjectRecordData = objectRecordType != null ? AccessTools.Property(objectRecordType, "Data") : null;
+            s_WorldSyncInstance = s_WorldSyncType != null ? AccessTools.Property(s_WorldSyncType, "Instance") : null;
+            s_SendObjectRecord = s_WorldSyncType != null ? AccessTools.Method(s_WorldSyncType, "SendObjectRecord") : null;
+            if (s_ObjectRecordKind == null || s_ObjectRecordGuid == null || s_ObjectRecordData == null) missing.Add("ObjectRecord");
+            if (s_WorldSyncInstance == null || s_SendObjectRecord == null) missing.Add("WorldSync.SendObjectRecord");
+
+            Patch(harmony, s_WorldSyncType, "OnObjectState", nameof(BeginLiveRecord), null, missing, nameof(EndLiveRecord));
+            Patch(harmony, objectSyncType, "Apply", nameof(TakeWindowRecord), null, missing);
+        }
+
+        // The mod sends nothing outside a session, before the world is shared, or while it applies what it received.
+        internal static void SendWindowState(string key, bool on)
+        {
+            if (s_WorldSyncInstance == null || s_SendObjectRecord == null) return;
+            try
+            {
+                object worldSync = s_WorldSyncInstance.GetValue(null);
+                if (worldSync != null) s_SendObjectRecord.Invoke(worldSync, new object[] { WINDOW_RECORD_KIND, key, on ? WINDOW_ON : WINDOW_OFF });
+            }
+            catch (Exception exception) { ReportOnce("window change", exception); }
+        }
+
+        // A change made just now, as opposed to one read from the shared world when a region is entered.
+        private static void BeginLiveRecord()
+        {
+            s_ApplyingLiveRecord = true;
+        }
+
+        private static void EndLiveRecord()
+        {
+            s_ApplyingLiveRecord = false;
+        }
+
+        private static bool TakeWindowRecord(object __0)
+        {
+            if (__0 == null || s_ObjectRecordKind == null || s_ObjectRecordGuid == null || s_ObjectRecordData == null) return true;
+            try
+            {
+                if (!WINDOW_RECORD_KIND.Equals(s_ObjectRecordKind.GetValue(__0))) return true;
+                var key = s_ObjectRecordGuid.GetValue(__0) as string;
+                if (key != null)
+                    SeamlessInteriorsMod.ApplySharedWindowChange(key, WINDOW_ON.Equals(s_ObjectRecordData.GetValue(__0)), s_ApplyingLiveRecord);
+                return false;
+            }
+            catch (Exception exception)
+            {
+                ReportOnce("window record", exception);
+                return true;
+            }
         }
 
         // The mod sees the real region, so SI's views and their check of who is asking are off while it updates.
