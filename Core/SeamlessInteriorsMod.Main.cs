@@ -907,6 +907,9 @@ namespace SeamlessInteriors
             {
                 ForgetSaveIdentity("returned to the main menu");
 
+                // The last loaded save's fire records must not light the stoves of a new game.
+                FireManagerStealerPatch.s_StolenFireData = "";
+
                 // Which windows are frosted is remembered per building, not per save, so it goes
                 // the same way. Every route to a different save passes through here.
                 ForgetAllWindowStates();
