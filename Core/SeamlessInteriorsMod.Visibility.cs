@@ -161,15 +161,20 @@ namespace SeamlessInteriors
                 // The player is about to see the inside, so contents cannot wait for the prefetch queue; normally a no-op because entering through a door already forced it.
                 EnsureHydratedNow(instance, "visibility sync: player inside");
 
+                long stepStart = PerfProbe.Begin();
                 instance.MasterInterior.SetActive(true);
                 if (instance.ExteriorShell != null) instance.ExteriorShell.SetActive(false);
                 SetInteriorItemsVisible(instance, true);
+                stepStart = PerfProbe.Step("sync-show-items", stepStart);
 
                 SyncExternalHiddenObjects();
+                stepStart = PerfProbe.Step("sync-outside-objects", stepStart);
 
                 // Player is inside after the load: set the global flags.
                 MarkPlayerInside(instance, "gorunurluk senkronu");
+                stepStart = PerfProbe.Step("sync-mark-inside", stepStart);
                 SetAudioOcclusion(true);
+                PerfProbe.Step("sync-audio", stepStart);
             }
             else
             {
@@ -270,6 +275,20 @@ namespace SeamlessInteriors
             SceneScan.Begin();
             try
             {
+                // Showing the room the player stands in searches the whole scene twice; each search gets a frame of its own.
+                if (IsPlayerRoomAwaitingFirstShow(s_InitialCheckTargets))
+                {
+                    long searchStart = PerfProbe.Begin();
+                    SceneScan.GearAll();
+                    PerfProbe.Step("first-check-items-search", searchStart);
+                    yield return null;
+
+                    searchStart = PerfProbe.Begin();
+                    SceneScan.PlaceablesAll();
+                    PerfProbe.Step("first-check-furniture-search", searchStart);
+                    yield return null;
+                }
+
                 for (int index = 0; index < s_InitialCheckTargets.Count; index++)
                 {
                     SeamlessInteriorInstance interiorInstance = s_InitialCheckTargets[index];
@@ -281,17 +300,21 @@ namespace SeamlessInteriors
 
                     long perf = PerfProbe.Begin();
 
+                    long stepStart = PerfProbe.Begin();
                     // The last point at which the game's restore can have switched the
                     // player's decorations off.
                     RepairSpawnedPlaceables(interiorInstance);
+                    stepStart = PerfProbe.Step("first-check-repair", stepStart);
 
                     // The game's own copies of this building's loot are purged now, not by the stray sweep (GearLeak.cs);
                     // during play only the building's own box is searched, a whole-world search cost about 50 ms in one frame.
                     if (s_RegionBatchDone) PurgeLeakedCopiesOncePerRoom(interiorInstance);
                     else PurgeLeakedCloneGearDuplicates(interiorInstance);
+                    stepStart = PerfProbe.Step("first-check-leaked-copies", stepStart);
 
                     Transform playerTransform = GameManager.GetPlayerTransform();
                     if (playerTransform != null) ApplyInitialSyncState(interiorInstance, playerTransform.position);
+                    PerfProbe.Step("first-check-visibility", stepStart);
 
                     PerfProbe.End(PerfProbe.Section.InitialSync, perf);
 
@@ -303,6 +326,14 @@ namespace SeamlessInteriors
                 SceneScan.End();
                 s_InitialCheckTargets.Clear();
             }
+        }
+
+        // Has the player's own room never been hidden, so that showing it looks through the scene for what stands in it?
+        private static bool IsPlayerRoomAwaitingFirstShow(List<SeamlessInteriorInstance> targets)
+        {
+            for (int index = 0; index < targets.Count; index++)
+                if (targets[index].Config.ResolvedInstanceId == PlayerInteriorId && !targets[index].OutsidersRecorded) return true;
+            return false;
         }
 
         private static readonly List<SeamlessInteriorInstance> s_InitialCheckTargets =

@@ -1321,13 +1321,17 @@ namespace SeamlessInteriors
                 // Gone with their scene (a save loaded while they stood): built again next frame.
                 foreach (var built in s_CoverLayers)
                     if (built != null && (!IsAliveDirect(built.FrostGameObject) || !IsAliveDirect(built.FrostMaterial))) { TeardownWindowCoverLayers(); return; }
+                long stepStart = PerfProbe.Begin();
                 PumpCoverFills(s_CoverLayers);
+                stepStart = PerfProbe.Step("room-cover-pump", stepStart);
 
                 if (s_CoverLayersBuilt < s_CoverLayers.Count)
                 {
                     int index = s_CoverLayersBuilt++;
                     s_CoverLayers[index] = BuildCoverLayer(index);
+                    stepStart = PerfProbe.Step("room-cover-build", stepStart);
                     UpdateCoverLayer(index, true);
+                    PerfProbe.Step("room-cover-first-fill", stepStart);
                     return;
                 }
 
@@ -1339,6 +1343,7 @@ namespace SeamlessInteriors
                     if (layer.Error != null) throw new System.Exception(layer.Error);
                     layer.Shown = true;
                     UpdateCoverLayer(index, true);
+                    PerfProbe.Step("room-cover-show", stepStart);
                     ModLogger.Info($"[WINDOW-COVER] Window {index} prepared in {layer.PrepareMilliseconds} ms (background)");
                     return;
                 }
@@ -1352,7 +1357,9 @@ namespace SeamlessInteriors
                 Color light, bankTint;
                 CoverRoomLight(out light, out bankTint);
                 s_CoverLight = light; s_CoverBankLight = bankTint;
+                stepStart = PerfProbe.Step("room-cover-light", stepStart);
                 TickSnowedUpWindowShafts();
+                stepStart = PerfProbe.Step("room-cover-light-shafts", stepStart);
                 int fills = 0;
                 for (int index = 0; index < s_CoverLayers.Count; index++)
                 {
@@ -1362,6 +1369,7 @@ namespace SeamlessInteriors
                     // At most two fills a tick; the rest catch up on the next.
                     if (fills < 2 && UpdateCoverLayer(index, false)) fills++;
                 }
+                PerfProbe.Step("room-cover-update", stepStart);
             }
             catch (System.Exception exception)
             {
