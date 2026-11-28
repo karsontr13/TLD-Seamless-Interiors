@@ -34,6 +34,8 @@ namespace SeamlessInteriors
         // Starts every per-building id, so an id given to a spawned copy is not derived a second time.
         private const string SHARED_GUID_MARKER = "5ea111d5";
         private const float SHARED_GUID_INDEX_INTERVAL_SECONDS = 2f;
+        // The game's spawn chances are percentages.
+        private const float CERTAIN_SPAWN_CHANCE = 100f;
 
         private sealed class SharedGuidEntry
         {
@@ -172,6 +174,27 @@ namespace SeamlessInteriors
             for (Transform node = transform; node != null; node = node.parent)
                 if (!node.gameObject.activeSelf && !s_ExternalHideSet.Contains(node.gameObject.GetInstanceID())) return false;
             return true;
+        }
+
+        // The game rolls a container's spawn chance long after its room is built, and the co-op mod read that as a removal.
+        // Only the host rolls; two separate rolls would take away the containers either of them missed.
+        internal static int SettleRoomContainerChances(bool rollHere)
+        {
+            int settled = 0;
+            foreach (var instance in ActiveInteriors.Values)
+            {
+                if (instance == null || instance.MasterInterior == null || instance.Config.ExteriorSceneName != s_SharedRegionName) continue;
+                foreach (Container container in instance.MasterInterior.GetComponentsInChildren<Container>(true))
+                {
+                    if (container == null || container.m_RolledSpawnChance || !container.m_StartHasBeenCalled) continue;
+                    if (container.m_SpawnChance >= CERTAIN_SPAWN_CHANCE || !container.gameObject.activeSelf) continue;
+
+                    if (rollHere) container.UpdateContainer();
+                    else container.m_RolledSpawnChance = true;
+                    settled++;
+                }
+            }
+            return settled;
         }
 
         private static SeamlessInteriorInstance BuildingStandingAt(Vector3 position)

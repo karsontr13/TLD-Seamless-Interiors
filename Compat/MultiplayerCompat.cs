@@ -26,6 +26,7 @@ namespace SeamlessInteriors
         internal static Assembly ModAssembly { get; private set; }
 
         private static Type s_WorldSyncType;
+        private static PropertyInfo s_IsHost;
         private static MethodInfo s_FindLooseGear;
         private static PropertyInfo s_ItemRecordGuid;
         private static readonly List<CallRedirect> s_Redirects = new List<CallRedirect>();
@@ -67,6 +68,11 @@ namespace SeamlessInteriors
             Type modType = ModAssembly.GetType(OWN_CODE_NAMESPACE + ".Main");
             foreach (string update in new[] { "OnUpdate", "OnLateUpdate" })
                 Patch(harmony, modType, update, nameof(BeginModUpdate), null, missing, nameof(EndModUpdate));
+
+            Patch(harmony, decorationSyncType, "Baseline", null, nameof(SettleContainersAfterBaseline), missing);
+            Type coopNetworkType = ModAssembly.GetType(NETWORK_NAMESPACE + "CoopNetwork");
+            s_IsHost = coopNetworkType != null ? AccessTools.Property(coopNetworkType, "IsHost") : null;
+            if (s_IsHost == null) missing.Add("CoopNetwork.IsHost");
 
             RedirectActiveChecks(harmony, s_WorldSyncType, "IsLoose", missing);
             RedirectActiveChecks(harmony, decorationSyncType, "PoseOf", missing);
@@ -260,6 +266,20 @@ namespace SeamlessInteriors
                 ModLogger.Info($"{TAG} The world is not shared yet, waiting for {waitingFor}.");
             }
             __0 = null;
+        }
+
+        // Runs once the mod has noted how the region's furniture stands, so what the roll switches off is sent to the others.
+        private static void SettleContainersAfterBaseline()
+        {
+            if (s_IsHost == null) return;
+            try
+            {
+                bool isHost = (bool)s_IsHost.GetValue(null);
+                int settled = SeamlessInteriorsMod.SettleRoomContainerChances(isHost);
+                if (settled > 0)
+                    ModLogger.Info($"{TAG} {settled} room containers with a spawn chance were " + (isHost ? "rolled by the host." : "left to the host's roll."));
+            }
+            catch (Exception exception) { ReportOnce("container spawn chance", exception); }
         }
 
         // The mod sees the real region, so SI's views and their check of who is asking are off while it updates.
