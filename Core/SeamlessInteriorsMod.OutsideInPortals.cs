@@ -376,8 +376,11 @@ namespace SeamlessInteriors
             // Which buildings are dressed and which have rooms held open are decided in OutsideInBuildings.cs; a lever that changes the set-up asks for everything to be set up again.
             if (s_OutsideInRebuildAsked) { s_OutsideInRebuildAsked = false; TeardownAllOutsideIn(); }
 
+            long stepStart = PerfProbe.Begin();
             UpdateOutsideInBuildingSet(eye);
+            stepStart = PerfProbe.Step("windows-building-set", stepStart);
             ChooseOutsideInHeldRooms(eye);
+            PerfProbe.Step("windows-choose-rooms", stepStart);
 
             // ONE ROOM SWITCHED ON PER FRAME, however many are wanted. Switching one on was timed at
             // three in one frame is a stall, three in three frames is not.
@@ -412,11 +415,15 @@ namespace SeamlessInteriors
                     {
                         borrowedThisFrame = true;
                         var borrowTimer = System.Diagnostics.Stopwatch.StartNew();
+                        long borrowStart = PerfProbe.Begin();
                         CaptureOutsideInAmbient(instance);
+                        PerfProbe.Step("view-in-ambient", borrowStart);
                         double ambientMilliseconds = borrowTimer.Elapsed.TotalMilliseconds;
                         s_OutsideInBorrowed = BorrowInteriorForOutsideIn(instance);
                         double beforeCapsMilliseconds = borrowTimer.Elapsed.TotalMilliseconds;
+                        borrowStart = PerfProbe.Begin();
                         if (s_OutsideInBorrowed) BuildOutsideInBarCaps();
+                        PerfProbe.Step("view-in-bar-caps", borrowStart);
                         double capsMilliseconds = borrowTimer.Elapsed.TotalMilliseconds - beforeCapsMilliseconds;
                         s_OutsideInLastBorrowLaps += $", read room lighting {ambientMilliseconds:F1}, fit window bars {capsMilliseconds:F1}";
                         if (s_OutsideInBorrowed && s_DebugBounds)
@@ -432,11 +439,13 @@ namespace SeamlessInteriors
                         ModLogger.Info($"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: room switched OFF (building is {building.ShellDistance:F0} m away), its window frost and snow stay in place. Took {returnTimer.Elapsed.TotalMilliseconds:F1} ms ({s_OutsideInLastReturnLaps}). Rooms now switched on: {CountOutsideInHeldRooms()}. Player at X {eye.x:F0}, Z {eye.z:F0}; window cameras work out to {OutsideInPortalRange:F0} m; player could be inside this room: {mayBeInside}.");
                 }
 
+                stepStart = PerfProbe.Begin();
                 // Re-assert the hold every frame, because the visibility watchdog closes the clone whenever it decides the player is outside.
                 if (s_OutsideInBorrowed) ReassertOutsideInHold(instance, main);
                 if (s_OutsideInBorrowed) ApplyOutsideInBarCaps();
 
                 ApplyOutsideInRecess(instance);
+                stepStart = PerfProbe.Step("windows-hold-room", stepStart);
 
                 // Followed every frame rather than set once, so the dial works in the running game.
                 if (s_OutsideInFrostMaterial != null)
@@ -484,7 +493,12 @@ namespace SeamlessInteriors
                 // Drawn after the game has finished moving the player's camera, when it can be. See
                 // DrawOutsideInViewsLate.
                 if (OutsideInViewsDrawLate()) s_OutsideInDrawLateFrame = Time.frameCount;
-                else RenderOutsideInPortals(main);
+                else
+                {
+                    stepStart = PerfProbe.Begin();
+                    RenderOutsideInPortals(main);
+                    PerfProbe.Step("windows-draw-views", stepStart);
+                }
             }
 
             // Left bound to the building the player is nearest, which is what the code outside this

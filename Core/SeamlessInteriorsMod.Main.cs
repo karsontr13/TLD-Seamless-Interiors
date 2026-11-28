@@ -716,11 +716,15 @@ namespace SeamlessInteriors
             if (s_IsPlayerInsideClone)
             {
                 TickOutsideInPortals();
+                long viewsStart = PerfProbe.Begin();
                 TickWindowPortals();
+                PerfProbe.Step("windows-from-inside", viewsStart);
             }
             else
             {
+                long viewsStart = PerfProbe.Begin();
                 TickWindowPortals();
+                PerfProbe.Step("windows-from-inside", viewsStart);
                 TickOutsideInPortals();
             }
             PerfProbe.End(PerfProbe.Section.LateUpdate, perf);

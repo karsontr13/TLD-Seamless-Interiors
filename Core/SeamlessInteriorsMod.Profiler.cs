@@ -119,9 +119,10 @@ namespace SeamlessInteriors
                 long now = Stopwatch.GetTimestamp();
                 double milliseconds = (now - start) * 1000.0 / Stopwatch.Frequency;
                 s_FrameStepMilliseconds += milliseconds;
+                // A block too short to list, such as one run every frame, does not keep the frames watched.
+                if (milliseconds < LISTED_STEP_MILLISECONDS) return Stopwatch.GetTimestamp();
                 s_LastStepTimestamp = now;
-                if (milliseconds >= LISTED_STEP_MILLISECONDS)
-                    s_FrameSteps.Append(' ').Append(name).Append('=').Append(milliseconds.ToString("F1", CultureInfo.InvariantCulture));
+                s_FrameSteps.Append(' ').Append(name).Append('=').Append(milliseconds.ToString("F1", CultureInfo.InvariantCulture));
                 return Stopwatch.GetTimestamp();
             }
 
