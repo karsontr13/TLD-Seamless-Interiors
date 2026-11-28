@@ -250,6 +250,8 @@ namespace SeamlessInteriors
         // The furniture objects the room was built with. Houses of one type share guids, so only the object tells whose it is.
         public readonly HashSet<int> OwnPlaceableObjects = new HashSet<int>();
         public readonly HashSet<string> OwnPlaceableGuids = new HashSet<string>();
+        // Every guid the interior itself came with, filled only while a co-op mod is installed (SharedWorld.cs).
+        public readonly HashSet<string> AuthoredGuids = new HashSet<string>();
         // Other houses' furniture guids that this room's placed records were rebuilt without.
         public readonly HashSet<string> ReplacedPlacedGuids = new HashSet<string>();
 

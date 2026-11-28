@@ -1869,6 +1869,8 @@ namespace SeamlessInteriors
             else
                 yield return new WaitForSeconds(0.5f);
 
+            if (MultiplayerCompat.IsInstalled) GuardedCall(() => RememberAuthoredGuids(instance), instance.Config.ResolvedInstanceId, "authored ids");
+
             // Do not enable the renderers yet: lightmap stripping and the environment fix come first.
 
             trace?.Begin();

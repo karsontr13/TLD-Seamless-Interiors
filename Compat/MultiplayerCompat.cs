@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    // 13bit Multiplayer shares one world per region, so it is shown the whole region, fully built.
+    // 13bit Multiplayer shares one world per region, so it is shown the whole region and every room as present.
     // It has no API: its methods are patched by name, only while it is installed.
     internal static class MultiplayerCompat
     {
@@ -24,6 +24,8 @@ namespace SeamlessInteriors
         internal static Assembly ModAssembly { get; private set; }
 
         private static Type s_WorldSyncType;
+        private static MethodInfo s_FindLooseGear;
+        private static PropertyInfo s_ItemRecordGuid;
         private static readonly List<CallRedirect> s_Redirects = new List<CallRedirect>();
 
         private const float WAITING_REPORT_SECONDS = 15f;
@@ -50,9 +52,25 @@ namespace SeamlessInteriors
 
             var missing = new List<string>();
             s_WorldSyncType = ModAssembly.GetType(WORLD_NAMESPACE + "WorldSync");
+            Type decorationSyncType = ModAssembly.GetType(WORLD_NAMESPACE + "DecorationSync");
+            Type objectSyncType = ModAssembly.GetType(WORLD_NAMESPACE + "ObjectSync");
 
             RedirectGameCalls(harmony, missing);
+
+            RedirectActiveChecks(harmony, s_WorldSyncType, "IsLoose", missing);
+            RedirectActiveChecks(harmony, decorationSyncType, "PoseOf", missing);
+            RedirectActiveChecks(harmony, objectSyncType, "Apply", missing);
+
             Patch(harmony, s_WorldSyncType, "Update", nameof(HoldSyncUntilRoomsReady), null, missing);
+            Patch(harmony, s_WorldSyncType, "FindContainer", null, nameof(FindContainerInRooms), missing);
+            Patch(harmony, s_WorldSyncType, "OnGearPlaced", null, nameof(RehomePlacedGear), missing);
+            Patch(harmony, s_WorldSyncType, "Spawn", null, nameof(RehomeSpawnedGear), missing);
+
+            s_FindLooseGear = s_WorldSyncType != null ? AccessTools.Method(s_WorldSyncType, "FindLoose") : null;
+            Type itemRecordType = ModAssembly.GetType(NETWORK_NAMESPACE + "ItemRecord");
+            s_ItemRecordGuid = itemRecordType != null ? AccessTools.Property(itemRecordType, "Guid") : null;
+            if (s_FindLooseGear == null) missing.Add("WorldSync.FindLoose");
+            if (s_ItemRecordGuid == null) missing.Add("ItemRecord.Guid");
 
             if (missing.Count == 0)
                 ModLogger.Info($"{TAG} Compatibility installed ({string.Join(", ", s_Redirects)}).");
@@ -99,12 +117,18 @@ namespace SeamlessInteriors
             s_Redirects.Add(new CallRedirect { Label = label, Original = original, Replacement = replacement });
         }
 
-        // Inside a building SI shows mods the interior's scene name, which would split the one shared world.
-        // The mod's own reads are therefore answered by SI.
+        // Inside a building SI shows mods the interior's scene name, and buildings of one type share guids.
+        // Both would break the one shared world, so the mod's own reads are answered by SI.
         private static void RedirectGameCalls(HarmonyLib.Harmony harmony, List<string> missing)
         {
             AddRedirect("real scene name", AccessTools.PropertyGetter(typeof(GameManager), "m_ActiveScene"),
                 nameof(SeamlessInteriorsMod.RealActiveSceneName), missing);
+            AddRedirect("object ids", AccessTools.Method(typeof(ObjectGuid), "MaybeGetGuidFromGameObject", new[] { typeof(GameObject) }),
+                nameof(SeamlessInteriorsMod.SharedGuidOf), missing);
+            AddRedirect("id lookups", AccessTools.Method(typeof(Il2CppTLD.PDID.PdidTable), "GetGameObject", new[] { typeof(string) }),
+                nameof(SeamlessInteriorsMod.FindBySharedGuid), missing);
+            AddRedirect("fire lookups", AccessTools.Method(typeof(FireManager), "FindFireByGuid", new[] { typeof(string) }),
+                nameof(SeamlessInteriorsMod.FindFireBySharedGuid), missing);
 
             Type[] types;
             try { types = ModAssembly.GetTypes(); }
@@ -163,6 +187,42 @@ namespace SeamlessInteriors
             }
         }
 
+        // A closed room is switched off; its content still exists for the other players.
+        private static void RedirectActiveChecks(HarmonyLib.Harmony harmony, Type type, string methodName, List<string> missing)
+        {
+            string label = (type != null ? type.Name : "?") + "." + methodName;
+            try
+            {
+                MethodInfo target = type != null ? AccessTools.Method(type, methodName) : null;
+                MethodInfo activeCheck = AccessTools.PropertyGetter(typeof(GameObject), "activeInHierarchy");
+                if (target == null || !Calls(target, activeCheck)) { missing.Add(label); return; }
+                harmony.Patch(target, transpiler: Hook(nameof(CountClosedRoomsAsPresent)));
+            }
+            catch (Exception exception)
+            {
+                missing.Add($"{label} ({exception.Message})");
+            }
+        }
+
+        private static IEnumerable<CodeInstruction> CountClosedRoomsAsPresent(IEnumerable<CodeInstruction> instructions)
+        {
+            return ReplaceCall(instructions, AccessTools.PropertyGetter(typeof(GameObject), "activeInHierarchy"),
+                AccessTools.Method(typeof(SeamlessInteriorsMod), nameof(SeamlessInteriorsMod.IsPresentForOtherPlayers)));
+        }
+
+        private static IEnumerable<CodeInstruction> ReplaceCall(IEnumerable<CodeInstruction> instructions, MethodInfo from, MethodInfo to)
+        {
+            foreach (CodeInstruction instruction in instructions)
+            {
+                if (from.Equals(instruction.operand))
+                {
+                    instruction.opcode = OpCodes.Call;
+                    instruction.operand = to;
+                }
+                yield return instruction;
+            }
+        }
+
         // ─── Shared world ───
 
         // The mod compares the world with its record once per region; a room built or filled later would read as changes.
@@ -186,6 +246,31 @@ namespace SeamlessInteriors
                 ModLogger.Info($"{TAG} The world is not shared yet, waiting for {waitingFor}.");
             }
             __0 = null;
+        }
+
+        // The mod searches only switched-on objects, so a closed room's containers are looked up here.
+        private static void FindContainerInRooms(string __0, ref Container __result)
+        {
+            if (__result != null || string.IsNullOrEmpty(__0)) return;
+            try { __result = SeamlessInteriorsMod.FindRoomContainer(__0); }
+            catch (Exception exception) { ReportOnce("container search", exception); }
+        }
+
+        private static void RehomeSpawnedGear(GearItem __result)
+        {
+            try { SeamlessInteriorsMod.RehomeSharedGear(__result); }
+            catch (Exception exception) { ReportOnce("new item", exception); }
+        }
+
+        private static void RehomePlacedGear(object __1)
+        {
+            if (__1 == null || s_FindLooseGear == null || s_ItemRecordGuid == null) return;
+            try
+            {
+                var gear = s_FindLooseGear.Invoke(null, new[] { s_ItemRecordGuid.GetValue(__1) }) as GearItem;
+                SeamlessInteriorsMod.RehomeSharedGear(gear);
+            }
+            catch (Exception exception) { ReportOnce("placed item", exception); }
         }
 
         private static void ReportOnce(string what, Exception exception)
