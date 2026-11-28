@@ -97,6 +97,8 @@ namespace SeamlessInteriors
             PurgeSavedCopiesOfUnopenedRooms();
             PrewarmWindowCovers();
             PrewarmBuildingFrostSheet();
+            // The first building built in play finds its shell in this: making it then cost 150 ms in one frame.
+            if (IsOnDemandBuildEnabled) SceneObjectIndex.BuildAhead();
             // Buildings built later in play copy these instead of loading their scene again.
             if (!IsOnDemandBuildEnabled) DestroyPristineTemplates();
 

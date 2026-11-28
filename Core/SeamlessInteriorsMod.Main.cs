@@ -457,44 +457,63 @@ namespace SeamlessInteriors
             perf = PerfProbe.Begin();
 
             // A region gear restore the mod turned away must always be replayed.
+            long tickStart = PerfProbe.Begin();
             TickDeferredGearRestore();
+            tickStart = PerfProbe.Step("TickDeferredGearRestore", tickStart);
 
             // Interior data belonging to saves that no longer exist. Costs one call every
             // few seconds and does nothing at all outside the main menu.
             TickDeletedSaveSweep();
+            tickStart = PerfProbe.Step("TickDeletedSaveSweep", tickStart);
 
             // A decoration in the backpack must not also be standing in the world.
             // (see SeamlessInteriorsMod.CarriedDecorations.cs)
             TickCarriedDecorationGuard();
+            tickStart = PerfProbe.Step("TickCarriedDecorationGuard", tickStart);
 
             // Safehouse Customization+ objects standing in a parked room show and hide with it.
             ModExceptions.TickSafehouseCustomizationPlus();
+            tickStart = PerfProbe.Step("TickSafehouseCustomizationPlus", tickStart);
 
             // A shell left in a RandomBurnedHouses group the game switched off after the load.
             TickShellVariantGuard();
+            tickStart = PerfProbe.Step("TickShellVariantGuard", tickStart);
 
             // While the player customizes inside a clone, the game's single "junk cleared"
             // flag has to answer for that clone. (see SeamlessInteriorsMod.Junk.cs)
             TickJunkFlagView();
+            tickStart = PerfProbe.Step("TickJunkFlagView", tickStart);
 
             // The player cleaning one window by hand. (see SeamlessInteriorsMod.WindowClearing.cs)
             TickWindowClearing();
+            tickStart = PerfProbe.Step("TickWindowClearing", tickStart);
 
             // Heavy weather brings the frost back sooner, and a fire in a building holds it off its
             // cleaned windows. (see SeamlessInteriorsMod.WindowFrostState.cs)
             TickWindowFrostWeather();
+            tickStart = PerfProbe.Step("TickWindowFrostWeather", tickStart);
             TickWindowFrostFires();
+            tickStart = PerfProbe.Step("TickWindowFrostFires", tickStart);
             TickWindowFrostReturn();
+            tickStart = PerfProbe.Step("TickWindowFrostReturn", tickStart);
             TickOutsideOpenWindows();  // open windows seen from outside, taken down first on the way in
+            tickStart = PerfProbe.Step("TickOutsideOpenWindows", tickStart);
             TickWindowCoverLayers();   // the frost and snow drawn on the room's glass
+            tickStart = PerfProbe.Step("TickWindowCoverLayers", tickStart);
             TickWindowSashes();        // windows that open (see SeamlessInteriorsMod.WindowSashes.cs)
+            tickStart = PerfProbe.Step("TickWindowSashes", tickStart);
             TickShotWindowColliders(); // and their glass let shots through while open (SeamlessInteriorsMod.ShootThroughWindow.cs)
+            tickStart = PerfProbe.Step("TickShotWindowColliders", tickStart);
             TickThrownThroughWindows(); // and thrown torches and flares out
+            tickStart = PerfProbe.Step("TickThrownThroughWindows", tickStart);
             TickThrownIn();            // and what was thrown in from outside settles on a solid floor
+            tickStart = PerfProbe.Step("TickThrownIn", tickStart);
             TickOpenWindowAir();       // and the cold and wind they let in (SeamlessInteriorsMod.OpenWindowAir.cs)
+            tickStart = PerfProbe.Step("TickOpenWindowAir", tickStart);
 
             // Room objects a building's row hides stay hidden. (see HideRoomObjectsByRow)
             KeepRowHiddenRoomObjectsOff();
+            tickStart = PerfProbe.Step("KeepRowHiddenRoomObjectsOff", tickStart);
 
             PerfProbe.End(PerfProbe.Section.FrameTicks, perf);
 
@@ -905,10 +924,11 @@ namespace SeamlessInteriors
             // Reset the caches only on a real region change or while the load window is closed, since this callback also fires for the mod's own additive interior scenes.
             if (isSupportedExteriorScene || !SceneScan.InLoadPhase)
             {
-                SceneScan.InvalidateAll();
+                // An interior scene pulled in to build a room is no new region: the scan caches, the name index and the whole-world cleanups stay.
+                bool cloneTemplateScene = !isSupportedExteriorScene && IsInteriorLoadedAsCloneTemplate(sceneName);
+                if (!cloneTemplateScene) SceneScan.InvalidateAll();
                 PlayerRefs.Reset();
-                // An interior scene pulled in to build a room during play is no new region: the whole-world cleanups stay done.
-                if (isSupportedExteriorScene || !IsInteriorLoadedAsCloneTemplate(sceneName)) ResetSceneWideCleanupState();
+                if (!cloneTemplateScene) ResetSceneWideCleanupState();
             }
 
             // New-game check: clear the "player is inside" data left over from the previous save, only in a real region scene and while no restore is in progress.
