@@ -15,6 +15,8 @@ namespace SeamlessInteriors
     {
         private const string TAG = "[MULTIPLAYER]";
         private const string MOD_NAME = "13bit Multiplayer";
+        // The hooks name this version's internals; another version could take them and still behave differently.
+        private const string SUPPORTED_VERSION = "1.0.0";
         private const string WORLD_NAMESPACE = "TLDMultiplayer.Network.World.";
         private const string NETWORK_NAMESPACE = "TLDMultiplayer.Network.";
         // The mod's own code; the network library packed into it is left alone.
@@ -39,6 +41,11 @@ namespace SeamlessInteriors
             foreach (MelonBase melon in MelonBase.RegisteredMelons)
             {
                 if (melon == null || melon.Info == null || melon.Info.Name != MOD_NAME) continue;
+                if (melon.Info.Version != SUPPORTED_VERSION)
+                {
+                    ModLogger.Error($"{TAG} {MOD_NAME} {melon.Info.Version} is not supported yet (only {SUPPORTED_VERSION}); playing both together can delete items and furniture.");
+                    continue;
+                }
                 IsInstalled = true;
                 ModAssembly = melon.GetType().Assembly;
                 ModLogger.Info($"{TAG} {MOD_NAME} {melon.Info.Version} found: every building of a region is built and filled while it loads.");
