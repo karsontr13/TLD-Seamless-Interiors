@@ -250,6 +250,8 @@ namespace SeamlessInteriors
         // The furniture objects the room was built with. Houses of one type share guids, so only the object tells whose it is.
         public readonly HashSet<int> OwnPlaceableObjects = new HashSet<int>();
         public readonly HashSet<string> OwnPlaceableGuids = new HashSet<string>();
+        // Other houses' furniture guids that this room's placed records were rebuilt without.
+        public readonly HashSet<string> ReplacedPlacedGuids = new HashSet<string>();
 
         // Records of other buildings' furniture put down in this room, not found yet because that building is not built.
         internal readonly Dictionary<string, SeamlessInteriorsMod.PlaceableEntry> WaitingMoves =
@@ -260,6 +262,7 @@ namespace SeamlessInteriors
             WaitingMoves.Clear();
             OwnPlaceableObjects.Clear();
             OwnPlaceableGuids.Clear();
+            ReplacedPlacedGuids.Clear();
             OrphanGearEntries.Clear();
             OrphanContainerEntries.Clear();
             OrphanSpawnEntries.Clear();

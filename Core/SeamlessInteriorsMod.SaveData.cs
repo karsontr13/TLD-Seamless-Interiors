@@ -243,6 +243,7 @@ namespace SeamlessInteriors
             Transform interiorTransform = instance.MasterInterior.transform;
 
             var placeablesInInterior = InteriorScan.Placeables(instance.MasterInterior);
+            RememberOwnPlaceableGuids(instance);
             BindArrivedChildren(instance, placeablesInInterior);
             var entries = new List<string>();
             var savedGuids = new HashSet<string>();
@@ -382,11 +383,15 @@ namespace SeamlessInteriors
             instance.OwnPlaceableObjects.Clear();
             instance.OwnPlaceableGuids.Clear();
             foreach (var placeable in InteriorScan.Placeables(instance.MasterInterior))
-            {
-                if (placeable == null) continue;
-                instance.OwnPlaceableObjects.Add(placeable.GetInstanceID());
-                if (!string.IsNullOrEmpty(placeable.m_Guid)) instance.OwnPlaceableGuids.Add(placeable.m_Guid);
-            }
+                if (placeable != null) instance.OwnPlaceableObjects.Add(placeable.GetInstanceID());
+        }
+
+        // The game gives the furniture its guids after the room is first switched on, so they are read before a record is compared with them.
+        private static void RememberOwnPlaceableGuids(SeamlessInteriorInstance instance)
+        {
+            foreach (var placeable in InteriorScan.Placeables(instance.MasterInterior))
+                if (placeable != null && !string.IsNullOrEmpty(placeable.m_Guid) && IsRoomsOwnObject(instance, placeable))
+                    instance.OwnPlaceableGuids.Add(placeable.m_Guid);
         }
 
         // A guid some house was built with: another piece carrying it would be taken for that house's own.
@@ -605,6 +610,7 @@ namespace SeamlessInteriors
             var elements = SplitJsonArray(json);
             if (elements.Count == 0) yield break;
 
+            RememberOwnPlaceableGuids(instance);
             Transform interiorTransform = instance.MasterInterior.transform;
             int applied = 0;
             int carried = 0;
@@ -643,6 +649,16 @@ namespace SeamlessInteriors
                 {
                     carried++;
                     continue;
+                }
+
+                // The game hands back the existing object for a guid, a kept template's included, so such a record never asks by a house's guid.
+                // The room's own piece is placed by its position record; another house's piece is rebuilt under a new guid.
+                if (instance.OwnPlaceableGuids.Contains(guid)) continue;
+                if (IsHouseFurnitureGuid(guid))
+                {
+                    instance.ReplacedPlacedGuids.Add(guid);
+                    guid = System.Guid.NewGuid().ToString();
+                    instance.SpawnedPlaceableGuids.Add(guid);
                 }
 
                 // Newtonsoft omits a false bool, so "no m_ActiveSelf field" means the
@@ -828,6 +844,7 @@ namespace SeamlessInteriors
         {
             if (instance.MasterInterior == null) return;
             instance.WaitingMoves.Clear();
+            RememberOwnPlaceableGuids(instance);
 
             string path = GetPlaceableEntryName(instance);
             if (path == null || !SaveStore.Exists(path))
@@ -857,6 +874,8 @@ namespace SeamlessInteriors
 
             // Files from before stable guids hold the old random ones: those objects are kept, not switched off.
             bool stableFile = guidToPlacement.Remove(StableGuidMarker);
+            // Already standing, rebuilt from its placed record.
+            foreach (string replaced in instance.ReplacedPlacedGuids) guidToPlacement.Remove(replaced);
 
             Transform interiorTransform = instance.MasterInterior.transform;
             var placeables = InteriorScan.Placeables(instance.MasterInterior);
@@ -951,6 +970,8 @@ namespace SeamlessInteriors
                     // A kept house template holds the same guids; its furniture is not the one that was moved.
                     if (IsUnderPristineTemplate(placeable.transform)) continue;
 
+                    if (IsKeptByAnotherBuilding(instance, placeable, guidToPlacement[placeable.m_Guid])) continue;
+
                     // Files written before shells were excluded may still claim shell decorations.
                     if (IsOnExteriorShell(placeable.transform)) continue;
 
@@ -996,6 +1017,38 @@ namespace SeamlessInteriors
                 ModLogger.Info($"[PLACEABLE-LOAD] {instance.Config.InteriorSceneBaseName}: {restoredCount}/{guidToPlacement.Count} Placeables restored ({changedCount} changed, {protectedSpawned} placed objects protected from being disabled, {carriedHidden} objects hidden because they are in the player's backpack).");
         }
 
+        // A hidden record never takes anything, and houses of one type share guids, so a building keeps what it still lists.
+        private static bool IsKeptByAnotherBuilding(SeamlessInteriorInstance instance, Il2CppTLD.Placement.Placeable placeable, PlaceableEntry wanted)
+        {
+            if (IsOfOwnHouseType(instance, placeable.m_Guid)) return true;
+            foreach (var other in ActiveInteriors.Values)
+            {
+                if (other == null || other == instance || other.MasterInterior == null) continue;
+                if (placeable.transform.IsChildOf(other.MasterInterior.transform))
+                    return !wanted.active || StillStandsIn(other, placeable.m_Guid);
+            }
+            return false;
+        }
+
+        // Furniture of the room's own house type is never fetched from elsewhere: some of it gets its guid only after the records are read.
+        private static bool IsOfOwnHouseType(SeamlessInteriorInstance instance, string guid)
+        {
+            return HouseTypeHoldsPlaceable(instance.Config.InteriorSceneBaseName, guid);
+        }
+
+        // A building with no saved file has had nothing taken from it.
+        private static bool StillStandsIn(SeamlessInteriorInstance building, string guid)
+        {
+            string path = GetPlaceableEntryName(building);
+            if (path == null || !SaveStore.Exists(path)) return true;
+
+            string json = SaveStore.Read(path);
+            int start = json.IndexOf("\"g\":\"" + guid + "\"", System.StringComparison.Ordinal);
+            if (start < 0) return false;
+            int end = json.IndexOf('}', start);
+            return end > start && json.IndexOf("\"a\":true", start, end - start, System.StringComparison.Ordinal) >= 0;
+        }
+
         private static bool IsUnderPristineTemplate(Transform candidate)
         {
             foreach (var template in s_PristineTemplates.Values)
@@ -1008,6 +1061,7 @@ namespace SeamlessInteriors
         internal static void ClaimWaitingMoves(SeamlessInteriorInstance instance)
         {
             if (instance == null || instance.MasterInterior == null || !IsAnyRoomWaitingForMoves()) return;
+            RememberOwnPlaceableGuids(instance);
             foreach (var placeable in InteriorScan.Placeables(instance.MasterInterior))
                 if (placeable != null && !string.IsNullOrEmpty(placeable.m_Guid)) TryHandOverWaitingMove(instance, placeable);
         }
@@ -1020,6 +1074,7 @@ namespace SeamlessInteriors
                 if (target == null || target == source || target.MasterInterior == null) continue;
                 PlaceableEntry entry;
                 if (!target.WaitingMoves.TryGetValue(placeable.m_Guid, out entry)) continue;
+                if (!entry.active || IsOfOwnHouseType(target, placeable.m_Guid) || StillStandsIn(source, placeable.m_Guid)) continue;
                 target.WaitingMoves.Remove(placeable.m_Guid);
                 MoveIntoInstance(target, placeable, entry);
                 return true;

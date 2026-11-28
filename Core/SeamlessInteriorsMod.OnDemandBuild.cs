@@ -180,12 +180,21 @@ namespace SeamlessInteriors
             {
                 if (instance == null || instance.InteriorPersisted || instance.WaitingMoves.Count == 0 || !IsExteriorSceneLoaded(instance)) continue;
                 foreach (var entry in instance.WaitingMoves.Values)
-                    if (entry.active && TemplateHoldsPlaceable(baseName, entry.guid)) return true;
+                    if (entry.active && !IsOfOwnHouseType(instance, entry.guid) && HouseTypeHoldsPlaceable(baseName, entry.guid)) return true;
             }
             return false;
         }
 
-        // Each template's furniture guids, read once.
+        // A built house of the type knows its guids; a template copied before its room was ever switched on has none.
+        private static bool HouseTypeHoldsPlaceable(string baseName, string guid)
+        {
+            foreach (var instance in ActiveInteriors.Values)
+                if (instance != null && instance.Config != null && instance.Config.InteriorSceneBaseName == baseName
+                    && instance.OwnPlaceableGuids.Contains(guid)) return true;
+            return TemplateHoldsPlaceable(baseName, guid);
+        }
+
+        // Each template's furniture guids, read once it has them.
         private static readonly Dictionary<string, HashSet<string>> s_TemplatePlaceableGuids = new Dictionary<string, HashSet<string>>();
 
         private static bool TemplateHoldsPlaceable(string baseName, string guid)
@@ -198,7 +207,7 @@ namespace SeamlessInteriors
                 guids = new HashSet<string>();
                 foreach (var placeable in template.GetComponentsInChildren<Il2CppTLD.Placement.Placeable>(true))
                     if (placeable != null && !string.IsNullOrEmpty(placeable.m_Guid)) guids.Add(placeable.m_Guid);
-                s_TemplatePlaceableGuids[baseName] = guids;
+                if (guids.Count > 0) s_TemplatePlaceableGuids[baseName] = guids;
             }
             return guids.Contains(guid);
         }
