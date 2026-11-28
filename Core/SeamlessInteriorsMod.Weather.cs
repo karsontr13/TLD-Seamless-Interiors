@@ -261,7 +261,7 @@ namespace SeamlessInteriors
             // Give the wind system a few frames to stabilise.
             yield return new WaitForSeconds(2f);
 
-            var wind = UnityEngine.Object.FindObjectOfType<Il2Cpp.Wind>();
+            var wind = GameManager.GetWindComponent();
             if (wind == null) yield break;
 
             Transform playerTransform = GameManager.GetPlayerTransform();

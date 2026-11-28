@@ -457,44 +457,63 @@ namespace SeamlessInteriors
             perf = PerfProbe.Begin();
 
             // A region gear restore the mod turned away must always be replayed.
+            long tickStart = PerfProbe.Begin();
             TickDeferredGearRestore();
+            tickStart = PerfProbe.Step("TickDeferredGearRestore", tickStart);
 
             // Interior data belonging to saves that no longer exist. Costs one call every
             // few seconds and does nothing at all outside the main menu.
             TickDeletedSaveSweep();
+            tickStart = PerfProbe.Step("TickDeletedSaveSweep", tickStart);
 
             // A decoration in the backpack must not also be standing in the world.
             // (see SeamlessInteriorsMod.CarriedDecorations.cs)
             TickCarriedDecorationGuard();
+            tickStart = PerfProbe.Step("TickCarriedDecorationGuard", tickStart);
 
             // Safehouse Customization+ objects standing in a parked room show and hide with it.
             ModExceptions.TickSafehouseCustomizationPlus();
+            tickStart = PerfProbe.Step("TickSafehouseCustomizationPlus", tickStart);
 
             // A shell left in a RandomBurnedHouses group the game switched off after the load.
             TickShellVariantGuard();
+            tickStart = PerfProbe.Step("TickShellVariantGuard", tickStart);
 
             // While the player customizes inside a clone, the game's single "junk cleared"
             // flag has to answer for that clone. (see SeamlessInteriorsMod.Junk.cs)
             TickJunkFlagView();
+            tickStart = PerfProbe.Step("TickJunkFlagView", tickStart);
 
             // The player cleaning one window by hand. (see SeamlessInteriorsMod.WindowClearing.cs)
             TickWindowClearing();
+            tickStart = PerfProbe.Step("TickWindowClearing", tickStart);
 
             // Heavy weather brings the frost back sooner, and a fire in a building holds it off its
             // cleaned windows. (see SeamlessInteriorsMod.WindowFrostState.cs)
             TickWindowFrostWeather();
+            tickStart = PerfProbe.Step("TickWindowFrostWeather", tickStart);
             TickWindowFrostFires();
+            tickStart = PerfProbe.Step("TickWindowFrostFires", tickStart);
             TickWindowFrostReturn();
+            tickStart = PerfProbe.Step("TickWindowFrostReturn", tickStart);
             TickOutsideOpenWindows();  // open windows seen from outside, taken down first on the way in
+            tickStart = PerfProbe.Step("TickOutsideOpenWindows", tickStart);
             TickWindowCoverLayers();   // the frost and snow drawn on the room's glass
+            tickStart = PerfProbe.Step("TickWindowCoverLayers", tickStart);
             TickWindowSashes();        // windows that open (see SeamlessInteriorsMod.WindowSashes.cs)
+            tickStart = PerfProbe.Step("TickWindowSashes", tickStart);
             TickShotWindowColliders(); // and their glass let shots through while open (SeamlessInteriorsMod.ShootThroughWindow.cs)
+            tickStart = PerfProbe.Step("TickShotWindowColliders", tickStart);
             TickThrownThroughWindows(); // and thrown torches and flares out
+            tickStart = PerfProbe.Step("TickThrownThroughWindows", tickStart);
             TickThrownIn();            // and what was thrown in from outside settles on a solid floor
+            tickStart = PerfProbe.Step("TickThrownIn", tickStart);
             TickOpenWindowAir();       // and the cold and wind they let in (SeamlessInteriorsMod.OpenWindowAir.cs)
+            tickStart = PerfProbe.Step("TickOpenWindowAir", tickStart);
 
             // Room objects a building's row hides stay hidden. (see HideRoomObjectsByRow)
             KeepRowHiddenRoomObjectsOff();
+            tickStart = PerfProbe.Step("KeepRowHiddenRoomObjectsOff", tickStart);
 
             PerfProbe.End(PerfProbe.Section.FrameTicks, perf);
 
@@ -716,11 +735,15 @@ namespace SeamlessInteriors
             if (s_IsPlayerInsideClone)
             {
                 TickOutsideInPortals();
+                long viewsStart = PerfProbe.Begin();
                 TickWindowPortals();
+                PerfProbe.Step("windows-from-inside", viewsStart);
             }
             else
             {
+                long viewsStart = PerfProbe.Begin();
                 TickWindowPortals();
+                PerfProbe.Step("windows-from-inside", viewsStart);
                 TickOutsideInPortals();
             }
             PerfProbe.End(PerfProbe.Section.LateUpdate, perf);
@@ -901,10 +924,11 @@ namespace SeamlessInteriors
             // Reset the caches only on a real region change or while the load window is closed, since this callback also fires for the mod's own additive interior scenes.
             if (isSupportedExteriorScene || !SceneScan.InLoadPhase)
             {
-                SceneScan.InvalidateAll();
+                // An interior scene pulled in to build a room is no new region: the scan caches, the name index and the whole-world cleanups stay.
+                bool cloneTemplateScene = !isSupportedExteriorScene && IsInteriorLoadedAsCloneTemplate(sceneName);
+                if (!cloneTemplateScene) SceneScan.InvalidateAll();
                 PlayerRefs.Reset();
-                // An interior scene pulled in to build a room during play is no new region: the whole-world cleanups stay done.
-                if (isSupportedExteriorScene || !IsInteriorLoadedAsCloneTemplate(sceneName)) ResetSceneWideCleanupState();
+                if (!cloneTemplateScene) ResetSceneWideCleanupState();
             }
 
             // New-game check: clear the "player is inside" data left over from the previous save, only in a real region scene and while no restore is in progress.
@@ -1675,7 +1699,9 @@ namespace SeamlessInteriors
             yield return PrepareMasterInterior(instance, spreadOverFrames);
             if (instance.MasterInterior == null) { instance.IsCloningRoutineActive = false; instance.BuildQueued = false; FinishPriorityBuild(instance); yield break; }
             if (spreadOverFrames) yield return null;
+            long stepStart = PerfProbe.Begin();
             AlignWithExteriorShell(instance);
+            PerfProbe.Step("align", stepStart);
             trace?.End("prepare");
 
             // Early activation: if the player saved inside this scene, activate MasterInterior right away and move the player to the spawn position.
@@ -1744,7 +1770,9 @@ namespace SeamlessInteriors
             }
 
             trace?.Begin();
+            stepStart = PerfProbe.Begin();
             HandleInitialPlaceables(instance);
+            PerfProbe.Step("first-furniture", stepStart);
             trace?.End("first-furniture");
             // Behind the loading screen every building takes the short waits of the one the player loaded in: nobody sees it, and the long ones kept the screen black for seconds.
             if (!playerSavedInside && !s_ScreenHeldBlack && !IsUrgentBuild(instance))
@@ -1753,6 +1781,7 @@ namespace SeamlessInteriors
                 yield return null;
 
             trace?.Begin();
+            stepStart = PerfProbe.Begin();
             // Pre-mod save check, before ProcessSpawnsAndDeduplication: a building visited in the original interior must not roll fresh loot; the data is imported later during hydration.
             ProbeLegacySave(instance);
             if (IsLegacyImportPending(instance)) SetLootGenerated(instance.Config, true);
@@ -1761,22 +1790,27 @@ namespace SeamlessInteriors
 
             // The template's own ids, while it still has them (VanillaIndex.cs).
             CaptureVanillaFacts(instance);
+            stepStart = PerfProbe.Step("legacy-check+facts", stepStart);
             s_LoadTrace = trace;
             trace?.Begin();
             ProcessSpawnsAndDeduplication(instance);
+            stepStart = PerfProbe.Step("spawns+dedup", stepStart);
 
             s_LoadTrace = null;
             trace?.Begin();
             DisableInteriorContainerSerialization(instance.MasterInterior);
             RestoreSceneSaveData(instance);
+            PerfProbe.Step("scene-save-restore", stepStart);
             trace?.End("save-restore");
             yield return null;
+            stepStart = PerfProbe.Begin();
 
             // Nothing saved for this building yet: its interior loads for mods as on a first visit, before the
             // spawn chance roll below so what they spawn rolls with the rest (SeamlessInteriorsMod.SceneLoadReplay.cs).
             trace?.Begin();
             if (!HasPersistedLootRecord(instance))
                 LoadBuildingContentForMods(instance);
+            stepStart = PerfProbe.Step("content-for-mods", stepStart);
             trace?.End("content-for-mods");
             trace?.Begin();
 
@@ -1814,14 +1848,17 @@ namespace SeamlessInteriors
 
                 // Its lights would shine through the walls onto the snow outside until the room closes again.
                 HoldLightsOffWhileBuilding(instance);
+                stepStart = PerfProbe.Step("loot-roll+hide", stepStart);
 
                 instance.MasterInterior.SetActive(true);
+                stepStart = PerfProbe.Step("first-switch-on", stepStart);
 
                 if (s_DebugBounds)
                     ModLogger.Info($"[GEAR-INIT] {instance.Config.InteriorSceneBaseName} activated invisibly (to trigger container Awake).");
             }
             // Template loot with live physics would fall once the room's colliders go off.
             FreezeGearPhysicsIn(instance.MasterInterior);
+            PerfProbe.Step("freeze-physics", stepStart);
             trace?.End("loot-activation");
 
             // Give container Awake time to fire.
@@ -1834,6 +1871,7 @@ namespace SeamlessInteriors
             // Do not enable the renderers yet: lightmap stripping and the environment fix come first.
 
             trace?.Begin();
+            stepStart = PerfProbe.Begin();
             Bounds interiorBounds = ComputeLocalInteriorBounds(instance.MasterInterior, instance.Config.BoundsRadius);
 
             SetupWeatherAndParticles(instance, interiorBounds);
@@ -1845,6 +1883,7 @@ namespace SeamlessInteriors
             // Lightmap stripping - the environment fix itself is now done in one batch once
             // all instances are finished.
             StripBakedLightmaps(instance);
+            stepStart = PerfProbe.Step("bounds-weather-perimeter-lightmaps", stepStart);
 
             // Player is in this scene: bring the renderers and the environment up
             // immediately, no waiting.
@@ -1867,17 +1906,22 @@ namespace SeamlessInteriors
             FinishPriorityBuild(instance);
             GuardedCall(() => ClaimWaitingMoves(instance), instance.Config.ResolvedInstanceId, "moved object handover");
             UpdateVanillaFacts(instance);
+            stepStart = PerfProbe.Step("handover+facts", stepStart);
 
             // Check whether all instances are ready; if so, run the batched environment fix.
             if (s_RegionBatchDone) FinishBuildAfterLoad(instance);
             else MelonCoroutines.Start(TryBatchUpdateEnvironment());
+            stepStart = PerfProbe.Step("finish-build", stepStart);
 
             // Scene-wide cleanups: these run once per scene, not once per building
             // (see ResetSceneWideCleanupState).
             CleanupOrphanPlaceables();
+            stepStart = PerfProbe.Step("orphan-furniture-cleanup", stepStart);
             CleanupLostAndFoundBoxes();
+            stepStart = PerfProbe.Step("lost-and-found-cleanup", stepStart);
 
             ApplySafehouseCustomizationFix(instance);
+            stepStart = PerfProbe.Step("safehouse-fix", stepStart);
             trace?.End("cleanup");
             trace?.Begin();
 
@@ -1898,10 +1942,12 @@ namespace SeamlessInteriors
                 EnsureHydratedNow(instance, playerSavedInside ? "player saved inside" : "lazy loading off");
             }
 
+            stepStart = PerfProbe.Step("hydrate-request", stepStart);
             trace?.End("hydrate-request");
             trace?.Begin();
             InitializeVisibilityAndWatchdog(instance);
             ReleaseLightsHeldOffWhileBuilding(instance);
+            stepStart = PerfProbe.Step("visibility-init", stepStart);
 
             // The screen is open, so the environment was already fixed for it: a building finished
             // behind it shows itself instead of waiting for the rest of the region.
@@ -1909,6 +1955,7 @@ namespace SeamlessInteriors
             {
                 ShowCloneRenderers(instance);
                 RestoreInteriorItemColliders(instance);
+                PerfProbe.Step("show-renderers+colliders", stepStart);
             }
 
             // Fix the wind audio once Run() finishes in a new save.

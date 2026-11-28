@@ -74,6 +74,7 @@ namespace SeamlessInteriors
                 {
                     long startTimestamp = PerfProbe.Begin();
                     bool more = routine.MoveNext();
+                    if (startTimestamp != 0L) PerfProbe.Step(s_HydrateStepNow, startTimestamp);
                     if (trace != null)
                     {
                         double milliseconds = (System.Diagnostics.Stopwatch.GetTimestamp() - startTimestamp) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;

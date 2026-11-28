@@ -107,6 +107,7 @@ namespace SeamlessInteriors
             s_IsPlayerInsideClone = true;
             s_PlayerInteriorId = instanceId;
 
+            long stepStart = PerfProbe.Begin();
             if (previous != instanceId)
             {
                 if (s_DebugBounds)
@@ -118,8 +119,11 @@ namespace SeamlessInteriors
                 SeamlessInteriorsApi.RaisePlayerEnteredInterior(instanceId);
             }
 
+            stepStart = PerfProbe.Step("inside-events", stepStart);
+
             // After the events: the game's own indoor space follows (see SeamlessInteriorsMod.VanillaView.cs).
             SyncVanillaIndoorSpace();
+            PerfProbe.Step("inside-game-space", stepStart);
         }
 
         public static void MarkPlayerOutside(string reason)
@@ -177,7 +181,7 @@ namespace SeamlessInteriors
             MarkPlayerOutside(reason);
 
             // Make sure wind is running again (ForceStopped may have been left set).
-            var wind = UnityEngine.Object.FindObjectOfType<Il2Cpp.Wind>();
+            var wind = GameManager.GetWindComponent();
             if (wind != null) wind.m_WindAudioForceStopped = false;
         }
 

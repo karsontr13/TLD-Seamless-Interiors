@@ -205,10 +205,16 @@ namespace SeamlessInteriors
             s_ByName = null;
         }
 
+        public static void BuildAhead()
+        {
+            Index();
+        }
+
         private static Dictionary<string, List<GameObject>> Index()
         {
             if (s_ByName != null) return s_ByName;
 
+            long buildStart = Probe.Begin();
             var map = new Dictionary<string, List<GameObject>>(4096);
             var all = UnityEngine.Object.FindObjectsOfType<GameObject>();
 
@@ -228,6 +234,7 @@ namespace SeamlessInteriors
             }
 
             s_ByName = map;
+            Probe.Step("scene-name-index", buildStart);
             return map;
         }
 

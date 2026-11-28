@@ -198,7 +198,10 @@ namespace SeamlessInteriors
 
             // Scene-wide, count ONLY our own keys.
             var counts = new Dictionary<string, int>(insideKeys.Count);
-            foreach (var guid in SceneScan.GuidsAll())
+            long searchStart = PerfProbe.Begin();
+            var sceneGuids = SceneScan.GuidsAll();
+            PerfProbe.Step("duplicate-scene-search", searchStart);
+            foreach (var guid in sceneGuids)
             {
                 if (guid == null) continue;
                 string key = ModGuid(guid);

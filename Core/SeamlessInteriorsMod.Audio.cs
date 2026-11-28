@@ -29,6 +29,7 @@ namespace SeamlessInteriors
                 return;
             }
 
+            long stepStart = PerfProbe.Begin();
             // Runs outside the occlusion balance guard because the wind loop has no counter and must follow the player on every call.
             ApplyOutdoorWindForInsideState(occlude, occlude ? "enter" : "exit");
             try { MakeWindLoopFollowThePlayer(occlude); }
@@ -36,10 +37,13 @@ namespace SeamlessInteriors
             // The room's own sounds and the outdoor pause follow on the next frame, not up to a
             // second later: on the way out the room must not be heard outdoors.
             s_NextRoomSoundCheckTime = 0f;
+            stepStart = PerfProbe.Step("audio-wind-loop", stepStart);
             LogRoomSoundscape(occlude ? "enter" : "exit");
+            stepStart = PerfProbe.Step("audio-verbose-room-report", stepStart);
 
             // Applies the game's occlusion filter at the configured level while the player is inside a room.
             ApplyInsideOcclusion(occlude);
+            PerfProbe.Step("audio-muffling", stepStart);
         }
 
         // How far the outdoors is turned down inside a room: 0 none, 1 mild, 2 medium, 3 heavy (the game's own levels).
@@ -114,23 +118,17 @@ namespace SeamlessInteriors
         // Makes sure a wind loop exists; the indoor loop is handled in MakeWindLoopFollowThePlayer (RoomSound.cs).
         public static void ApplyOutdoorWindForInsideState(bool inside, string tag)
         {
-            Il2Cpp.Wind[] winds;
-            try { winds = UnityEngine.Object.FindObjectsOfType<Il2Cpp.Wind>(); }
-            catch { return; }
-            if (winds == null || winds.Length == 0) return;
+            // The game's own wind: a scene search for it ran on every door and cost tens of milliseconds.
+            var wind = GameManager.GetWindComponent();
+            if (wind == null) return;
 
-            foreach (var wind in winds)
-            {
-                if (wind == null) continue;
+            wind.m_WindAudioForceStopped = false;
+            if (wind.m_WindLoopAudioInstance != 0) return;
 
-                wind.m_WindAudioForceStopped = false;
-                if (wind.m_WindLoopAudioInstance != 0) continue;
+            wind.m_WindLoopAudioInstance = wind.PlayProceduralWindAudio();
 
-                wind.m_WindLoopAudioInstance = wind.PlayProceduralWindAudio();
-
-                if (s_DebugBounds)
-                    ModLogger.Info($"[WIND-INDOOR:{tag}] There was no wind loop; it was started again (id {wind.m_WindLoopAudioInstance}).");
-            }
+            if (s_DebugBounds)
+                ModLogger.Info($"[WIND-INDOOR:{tag}] There was no wind loop; it was started again (id {wind.m_WindLoopAudioInstance}).");
         }
 
         // Resets the game's occlusion enter/exit counters while a scene unloads, so a saved-inside state cannot leave the audio muffled.

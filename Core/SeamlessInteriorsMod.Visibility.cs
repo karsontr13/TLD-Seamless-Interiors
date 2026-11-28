@@ -161,15 +161,20 @@ namespace SeamlessInteriors
                 // The player is about to see the inside, so contents cannot wait for the prefetch queue; normally a no-op because entering through a door already forced it.
                 EnsureHydratedNow(instance, "visibility sync: player inside");
 
+                long stepStart = PerfProbe.Begin();
                 instance.MasterInterior.SetActive(true);
                 if (instance.ExteriorShell != null) instance.ExteriorShell.SetActive(false);
                 SetInteriorItemsVisible(instance, true);
+                stepStart = PerfProbe.Step("sync-show-items", stepStart);
 
                 SyncExternalHiddenObjects();
+                stepStart = PerfProbe.Step("sync-outside-objects", stepStart);
 
                 // Player is inside after the load: set the global flags.
                 MarkPlayerInside(instance, "gorunurluk senkronu");
+                stepStart = PerfProbe.Step("sync-mark-inside", stepStart);
                 SetAudioOcclusion(true);
+                PerfProbe.Step("sync-audio", stepStart);
             }
             else
             {
@@ -270,6 +275,20 @@ namespace SeamlessInteriors
             SceneScan.Begin();
             try
             {
+                // Showing the room the player stands in searches the whole scene twice; each search gets a frame of its own.
+                if (IsPlayerRoomAwaitingFirstShow(s_InitialCheckTargets))
+                {
+                    long searchStart = PerfProbe.Begin();
+                    SceneScan.GearAll();
+                    PerfProbe.Step("first-check-items-search", searchStart);
+                    yield return null;
+
+                    searchStart = PerfProbe.Begin();
+                    SceneScan.PlaceablesAll();
+                    PerfProbe.Step("first-check-furniture-search", searchStart);
+                    yield return null;
+                }
+
                 for (int index = 0; index < s_InitialCheckTargets.Count; index++)
                 {
                     SeamlessInteriorInstance interiorInstance = s_InitialCheckTargets[index];
@@ -281,17 +300,21 @@ namespace SeamlessInteriors
 
                     long perf = PerfProbe.Begin();
 
+                    long stepStart = PerfProbe.Begin();
                     // The last point at which the game's restore can have switched the
                     // player's decorations off.
                     RepairSpawnedPlaceables(interiorInstance);
+                    stepStart = PerfProbe.Step("first-check-repair", stepStart);
 
                     // The game's own copies of this building's loot are purged now, not by the stray sweep (GearLeak.cs);
                     // during play only the building's own box is searched, a whole-world search cost about 50 ms in one frame.
                     if (s_RegionBatchDone) PurgeLeakedCopiesOncePerRoom(interiorInstance);
                     else PurgeLeakedCloneGearDuplicates(interiorInstance);
+                    stepStart = PerfProbe.Step("first-check-leaked-copies", stepStart);
 
                     Transform playerTransform = GameManager.GetPlayerTransform();
                     if (playerTransform != null) ApplyInitialSyncState(interiorInstance, playerTransform.position);
+                    PerfProbe.Step("first-check-visibility", stepStart);
 
                     PerfProbe.End(PerfProbe.Section.InitialSync, perf);
 
@@ -303,6 +326,14 @@ namespace SeamlessInteriors
                 SceneScan.End();
                 s_InitialCheckTargets.Clear();
             }
+        }
+
+        // Has the player's own room never been hidden, so that showing it looks through the scene for what stands in it?
+        private static bool IsPlayerRoomAwaitingFirstShow(List<SeamlessInteriorInstance> targets)
+        {
+            for (int index = 0; index < targets.Count; index++)
+                if (targets[index].Config.ResolvedInstanceId == PlayerInteriorId && !targets[index].OutsidersRecorded) return true;
+            return false;
         }
 
         private static readonly List<SeamlessInteriorInstance> s_InitialCheckTargets =
@@ -475,6 +506,7 @@ namespace SeamlessInteriors
         private static float s_NextStraySweep = 0f;
         private static float s_LastFullStraySweep = 0f;
         private static bool s_FirstStraySweepDone;
+        private static bool s_FirstStraySweepRunning;
         private static float s_StraySweepInterval = STRAY_SWEEP_INTERVAL;
         private static int s_QuietStraySweeps = 0;
         private static int s_SweptGearCount = -1;
@@ -487,10 +519,7 @@ namespace SeamlessInteriors
 
         public static void TickStraySweep(Vector3 playerPosition)
         {
-            // A door transition owns the visibility state for a moment after it runs, and
-            // a load is switching clones on and off behind a black screen.
-            if (Time.time - s_LastPortalUseTime <= PORTAL_SUPPRESS_WINDOW) return;
-            if (s_ScreenHeldBlack || IsLoadingInteriorScene || IsCloningNearPlayer()) return;
+            if (s_FirstStraySweepRunning || !CanSweepStraysNow()) return;
 
             if (Time.time < s_NextStraySweep) return;
             s_NextStraySweep = Time.time + s_StraySweepInterval;
@@ -517,7 +546,14 @@ namespace SeamlessInteriors
             if (full || timed) s_LastFullStraySweep = Time.time;
             s_FirstStraySweepDone = true;
 
-            long perf = PerfProbe.Begin();
+            if (full)
+            {
+                s_FirstStraySweepRunning = true;
+                MelonCoroutines.Start(RunFirstStraySweep(s_InitialCheckGeneration));
+                return;
+            }
+
+            long sectionStart = PerfProbe.Begin();
             int adopted = 0, purged = 0;
 
             SceneScan.Begin();
@@ -528,13 +564,8 @@ namespace SeamlessInteriors
                     SeamlessInteriorInstance instance = s_SweepTargets[index];
                     if (instance.MasterInterior == null) continue;
 
-                    if (!full) QuickExitSearch(instance);
-
-                    adopted += AdoptStrayInteriorObjects(instance);
-
-                    // Copies of this building's own loot that the game's save restored into the region are purged too, since adoption only catches part of them (see GearLeak.cs).
-                    purged += PurgeLeakedCloneGearDuplicates(instance);
-                    SceneScan.SetLocal(null, null);
+                    QuickExitSearch(instance);
+                    SweepStraysOfBuilding(instance, ref adopted, ref purged);
                 }
             }
             finally
@@ -543,8 +574,74 @@ namespace SeamlessInteriors
                 SceneScan.End();
             }
 
-            PerfProbe.End(PerfProbe.Section.WatchdogSweep, perf);
+            PerfProbe.End(PerfProbe.Section.WatchdogSweep, sectionStart);
+            FinishStraySweep(adopted, purged);
+        }
 
+        // A door transition owns the visibility state for a moment after it runs, and a load is switching clones on and off behind a black screen.
+        private static bool CanSweepStraysNow()
+        {
+            if (Time.time - s_LastPortalUseTime <= PORTAL_SUPPRESS_WINDOW) return false;
+            return !s_ScreenHeldBlack && !IsLoadingInteriorScene && !IsCloningNearPlayer();
+        }
+
+        // The whole-scene sweep after a load, one search or building a frame: all in one frame it stalled the game for about 130 ms.
+        private static System.Collections.IEnumerator RunFirstStraySweep(int regionGeneration)
+        {
+            long stepStart = PerfProbe.Begin();
+            var sceneGear = SceneScan.GearAll();
+            PerfProbe.Step("first-sweep-items", stepStart);
+            yield return null;
+
+            stepStart = PerfProbe.Begin();
+            var scenePlaceables = SceneScan.PlaceablesAll();
+            PerfProbe.Step("first-sweep-furniture", stepStart);
+            yield return null;
+
+            int adopted = 0, purged = 0;
+            for (int index = 0; index < s_SweepTargets.Count; index++)
+            {
+                while (regionGeneration == s_InitialCheckGeneration && !CanSweepStraysNow()) yield return null;
+                if (regionGeneration != s_InitialCheckGeneration) yield break;
+
+                SeamlessInteriorInstance instance = s_SweepTargets[index];
+                // Opened or rebuilt since the sweep began: an open building looks after its own contents.
+                if (instance.MasterInterior == null || instance.MasterInterior.activeSelf || !instance.RunCompleted || instance.IsCloningRoutineActive) continue;
+
+                stepStart = PerfProbe.Begin();
+                SceneScan.Begin();
+                try
+                {
+                    SceneScan.SetLocal(sceneGear, scenePlaceables);
+                    SweepStraysOfBuilding(instance, ref adopted, ref purged);
+                }
+                // A building that fails must not leave the sweep marked as running, which would stop every later sweep.
+                catch (System.Exception exception) { ModLogger.Warning($"[STRAY-SWEEP] {instance.Config.ResolvedInstanceId}: the first sweep failed for this building: {exception}"); }
+                finally
+                {
+                    SceneScan.SetLocal(null, null);
+                    SceneScan.End();
+                }
+                PerfProbe.Step("first-sweep-building", stepStart);
+                yield return null;
+            }
+
+            if (regionGeneration != s_InitialCheckGeneration) yield break;
+            s_FirstStraySweepRunning = false;
+            FinishStraySweep(adopted, purged);
+        }
+
+        private static void SweepStraysOfBuilding(SeamlessInteriorInstance instance, ref int adopted, ref int purged)
+        {
+            adopted += AdoptStrayInteriorObjects(instance);
+
+            // Copies of this building's own loot that the game's save restored into the region are purged too, since adoption only catches part of them (see GearLeak.cs).
+            purged += PurgeLeakedCloneGearDuplicates(instance);
+            SceneScan.SetLocal(null, null);
+        }
+
+        private static void FinishStraySweep(int adopted, int purged)
+        {
             s_SweptGearCount = CountGameGear();
             s_SweptPlaceableCount = CountGamePlaceables();
             s_SweepTargets.Clear();
@@ -574,6 +671,7 @@ namespace SeamlessInteriors
             s_NextStraySweep = 0f;
             s_LastFullStraySweep = 0f;
             s_FirstStraySweepDone = false;
+            s_FirstStraySweepRunning = false;
             s_StraySweepInterval = STRAY_SWEEP_INTERVAL;
             s_QuietStraySweeps = 0;
             s_SweptGearCount = -1;

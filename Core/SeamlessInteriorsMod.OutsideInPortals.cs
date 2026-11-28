@@ -142,6 +142,7 @@ namespace SeamlessInteriors
 
             try
             {
+                long stepStart = PerfProbe.Begin();
                 int width = source.width, height = source.height;
                 // The game's sheet cannot be read where it is, so it is drawn into a texture that can.
                 var target = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
@@ -152,18 +153,16 @@ namespace SeamlessInteriors
                 made.ReadPixels(new Rect(0, 0, width, height), 0, 0, false);
                 RenderTexture.active = before;
                 RenderTexture.ReleaseTemporary(target);
+                stepStart = PerfProbe.Step("frost-sheet-read", stepStart);
 
                 var spread = new byte[256];
                 for (int level = 0; level < 256; level++) spread[level] = (byte)Mathf.RoundToInt(Mathf.Clamp01((level / 255f - 0.5f) * contrast + 0.5f) * 255f);
                 var pixels = made.GetPixels32(0);
-                for (int index = 0; index < pixels.Length; index++)
-                {
-                    var pixel = pixels[index];
-                    pixel.r = spread[pixel.r]; pixel.g = spread[pixel.g]; pixel.b = spread[pixel.b];
-                    pixels[index] = pixel;
-                }
+                RemapPixelColours(pixels, spread);
+                stepStart = PerfProbe.Step("frost-sheet-contrast", stepStart);
                 made.SetPixels32(pixels, 0);
                 made.Apply(true, false);
+                PerfProbe.Step("frost-sheet-upload", stepStart);
                 made.name = "SeamlessInteriors_FrostSheet";
                 made.wrapMode = source.wrapMode;
                 made.filterMode = source.filterMode;
@@ -178,6 +177,24 @@ namespace SeamlessInteriors
                 ModLogger.Warning($"[OUTSIDE-IN] The frost sheet could not be copied for its contrast and is used as painted: {exception.Message}");
                 return source;
             }
+        }
+
+        private const int BYTES_PER_PIXEL = 4;
+        private const int ALPHA_BYTE_OFFSET = 3;
+        // The words ahead of an IL2CPP array's first element.
+        private const int ARRAY_HEADER_WORDS = 4;
+
+        // Replaces each colour byte through the table, alpha kept; the pixels are copied out and back in one block each,
+        // since reading and writing them one by one crosses into the game every time and took over 200 ms.
+        [System.Runtime.CompilerServices.MethodImpl(CoverOptimised)]
+        private static void RemapPixelColours(Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Color32> pixels, byte[] table)
+        {
+            var bytes = new byte[pixels.Length * BYTES_PER_PIXEL];
+            System.IntPtr firstPixel = pixels.Pointer + ARRAY_HEADER_WORDS * System.IntPtr.Size;
+            System.Runtime.InteropServices.Marshal.Copy(firstPixel, bytes, 0, bytes.Length);
+            for (int index = 0; index < bytes.Length; index++)
+                if (index % BYTES_PER_PIXEL != ALPHA_BYTE_OFFSET) bytes[index] = table[bytes[index]];
+            System.Runtime.InteropServices.Marshal.Copy(bytes, 0, firstPixel, bytes.Length);
         }
 
         private static Shader FindOutsideInShadowedFrostShader()
@@ -376,8 +393,11 @@ namespace SeamlessInteriors
             // Which buildings are dressed and which have rooms held open are decided in OutsideInBuildings.cs; a lever that changes the set-up asks for everything to be set up again.
             if (s_OutsideInRebuildAsked) { s_OutsideInRebuildAsked = false; TeardownAllOutsideIn(); }
 
+            long stepStart = PerfProbe.Begin();
             UpdateOutsideInBuildingSet(eye);
+            stepStart = PerfProbe.Step("windows-building-set", stepStart);
             ChooseOutsideInHeldRooms(eye);
+            PerfProbe.Step("windows-choose-rooms", stepStart);
 
             // ONE ROOM SWITCHED ON PER FRAME, however many are wanted. Switching one on was timed at
             // three in one frame is a stall, three in three frames is not.
@@ -412,11 +432,15 @@ namespace SeamlessInteriors
                     {
                         borrowedThisFrame = true;
                         var borrowTimer = System.Diagnostics.Stopwatch.StartNew();
+                        long borrowStart = PerfProbe.Begin();
                         CaptureOutsideInAmbient(instance);
+                        PerfProbe.Step("view-in-ambient", borrowStart);
                         double ambientMilliseconds = borrowTimer.Elapsed.TotalMilliseconds;
                         s_OutsideInBorrowed = BorrowInteriorForOutsideIn(instance);
                         double beforeCapsMilliseconds = borrowTimer.Elapsed.TotalMilliseconds;
+                        borrowStart = PerfProbe.Begin();
                         if (s_OutsideInBorrowed) BuildOutsideInBarCaps();
+                        PerfProbe.Step("view-in-bar-caps", borrowStart);
                         double capsMilliseconds = borrowTimer.Elapsed.TotalMilliseconds - beforeCapsMilliseconds;
                         s_OutsideInLastBorrowLaps += $", read room lighting {ambientMilliseconds:F1}, fit window bars {capsMilliseconds:F1}";
                         if (s_OutsideInBorrowed && s_DebugBounds)
@@ -432,11 +456,13 @@ namespace SeamlessInteriors
                         ModLogger.Info($"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: room switched OFF (building is {building.ShellDistance:F0} m away), its window frost and snow stay in place. Took {returnTimer.Elapsed.TotalMilliseconds:F1} ms ({s_OutsideInLastReturnLaps}). Rooms now switched on: {CountOutsideInHeldRooms()}. Player at X {eye.x:F0}, Z {eye.z:F0}; window cameras work out to {OutsideInPortalRange:F0} m; player could be inside this room: {mayBeInside}.");
                 }
 
+                stepStart = PerfProbe.Begin();
                 // Re-assert the hold every frame, because the visibility watchdog closes the clone whenever it decides the player is outside.
                 if (s_OutsideInBorrowed) ReassertOutsideInHold(instance, main);
                 if (s_OutsideInBorrowed) ApplyOutsideInBarCaps();
 
                 ApplyOutsideInRecess(instance);
+                stepStart = PerfProbe.Step("windows-hold-room", stepStart);
 
                 // Followed every frame rather than set once, so the dial works in the running game.
                 if (s_OutsideInFrostMaterial != null)
@@ -484,7 +510,12 @@ namespace SeamlessInteriors
                 // Drawn after the game has finished moving the player's camera, when it can be. See
                 // DrawOutsideInViewsLate.
                 if (OutsideInViewsDrawLate()) s_OutsideInDrawLateFrame = Time.frameCount;
-                else RenderOutsideInPortals(main);
+                else
+                {
+                    stepStart = PerfProbe.Begin();
+                    RenderOutsideInPortals(main);
+                    PerfProbe.Step("windows-draw-views", stepStart);
+                }
             }
 
             // Left bound to the building the player is nearest, which is what the code outside this
@@ -718,25 +749,42 @@ namespace SeamlessInteriors
             ApplyWindowFitsToApertures(shellName);
             AssignOutsideInViews(id);
             s_OutsideInDressingPretendCount = pretend;
-            // The frost, recess, drifts and covers follow in DressOutsideInStep, one step a frame.
+            // The frost, recess, drifts and covers follow in DressOutsideInStep, one slice a frame.
             return true;
         }
 
-        // The dressing after the pairing, one step a frame: all in one frame it stalled the game for 75-630 ms on the way up to a building.
-        private const int OUTSIDE_IN_DRESSING_STEP_COUNT = 4;
+        // The dressing after the pairing, one slice a frame: all in one frame it stalled the game for 75-630 ms on the way up to a building.
+        private enum OutsideInDressingStage { Frost, Recess, Drifts, Covers, Count }
+        private const int OUTSIDE_IN_DRESSING_STAGE_COUNT = (int)OutsideInDressingStage.Count;
         private static int s_OutsideInDressingPretendCount;
 
-        // Runs one step on the bound building; true once the last one is done.
-        private static bool DressOutsideInStep(SeamlessInteriorInstance instance, int step)
+        // Runs one slice of the bound building's dressing and moves the stage and window on; true once the last one is done.
+        private static bool DressOutsideInStep(SeamlessInteriorInstance instance, ref OutsideInDressingStage stage, ref int windowIndex)
         {
-            switch (step)
+            switch (stage)
             {
-                case 0: BuildOutsideInFrostOverlays(instance); return false;
-                case 1: BuildOutsideInRecessObjects(instance); return false;
-                case 2: BuildCopiedShellDrifts(instance); return false;
+                case OutsideInDressingStage.Frost:
+                    BuildOutsideInFrostOverlays(instance);
+                    stage = OutsideInDressingStage.Recess;
+                    return false;
+                case OutsideInDressingStage.Recess:
+                    if (windowIndex == 0) BeginOutsideInRecessObjects();
+                    if (windowIndex < s_OutsideInApertures.Count) BuildOutsideInRecessWindow(instance, windowIndex++);
+                    if (windowIndex < s_OutsideInApertures.Count) return false;
+                    ReportLiftedWindowSnow(instance);
+                    stage = OutsideInDressingStage.Drifts;
+                    windowIndex = 0;
+                    return false;
+                case OutsideInDressingStage.Drifts:
+                    BuildCopiedShellDrifts(instance);
+                    stage = OutsideInDressingStage.Covers;
+                    return false;
             }
 
-            BuildOutsideCovers(instance);
+            bool coversWanted = windowIndex > 0 || BeginOutsideCovers(instance);
+            if (coversWanted && windowIndex < s_OutsideInApertures.Count) BuildOutsideCoverWindow(instance, windowIndex++);
+            if (coversWanted && windowIndex < s_OutsideInApertures.Count) return false;
+
             s_OutsideInAppliedRecess = -1f;     // force ApplyOutsideInRecess on the next tick
             // Always said when NOTHING paired, which is a building with no view through any window;
             // otherwise only with Verbose Logging on (F7).
@@ -779,9 +827,11 @@ namespace SeamlessInteriors
             if (interior == null) return false;
 
             // What is seen through the window must be the room the player will walk into, so the lazy content fill is forced here before anything is drawn.
+            long stepStart = PerfProbe.Begin();
             var lap = System.Diagnostics.Stopwatch.StartNew();
             EnsureHydratedNow(instance, "view in from outside");
             PurgeLeakedCopiesOncePerRoom(instance);
+            stepStart = PerfProbe.Step("view-in-fill", stepStart);
             double hydrateMilliseconds = lap.Elapsed.TotalMilliseconds;
 
             s_OutsideInActivatedClone = !interior.activeSelf;
@@ -805,6 +855,7 @@ namespace SeamlessInteriors
 
             DisableInteriorCollisionForOutsideIn(interior);
             double collisionMilliseconds = lap.Elapsed.TotalMilliseconds - hydrateMilliseconds - activateMilliseconds - lootMilliseconds - relayerMilliseconds;
+            PerfProbe.Step("view-in-switch-on", stepStart);
             s_OutsideInLastBorrowLaps = $"ms per step: fill room contents {hydrateMilliseconds:F1}, switch on {activateMilliseconds:F1}, show items {lootMilliseconds:F1}, move to hidden layer {relayerMilliseconds:F1}, turn collision off {collisionMilliseconds:F1}";
 
             // The main camera's mask is edited once, by the first room held, and given back by the
@@ -1791,6 +1842,7 @@ namespace SeamlessInteriors
 
             if (instance == null || instance.ExteriorShell == null || instance.MasterInterior == null) return;
 
+            long stepStart = PerfProbe.Begin();
             // The frost outside is painted from the building's own see-through sheet in every building; off, the room's sheet is looked for first.
             Texture frostTexture = null;
             Vector2 frostScale = Vector2.one, frostOffset = Vector2.zero;
@@ -1827,6 +1879,7 @@ namespace SeamlessInteriors
                 }
             }
 
+            stepStart = PerfProbe.Step("frost-sheet-search", stepStart);
             Shader frostShader = OutsideInFrostTakesShadows ? FindOutsideInShadowedFrostShader() : null;
             bool shadowed = frostShader != null;
             if (!shadowed) frostShader = Shader.Find(OUTSIDE_IN_FROST_SHADER);
@@ -1864,6 +1917,7 @@ namespace SeamlessInteriors
             var world = new Vector3[vertices.Length];
             for (int index = 0; index < vertices.Length; index++) world[index] = shellTransform.TransformPoint(vertices[index]);
 
+            stepStart = PerfProbe.Step("frost-shell-mesh", stepStart);
             s_OutsideInFrostMaterial = new Material(frostShader);
             s_OutsideInFrostMaterial.name = "SeamlessInteriors_FrostedPane";
             s_OutsideIn.FrostSheetSource = frostTexture;
@@ -1899,6 +1953,7 @@ namespace SeamlessInteriors
                 s_OutsideInFrostMaterial.color = new Color(bright, bright, bright, Mathf.Clamp01(OutsideInFrostStrength));
             }
 
+            stepStart = PerfProbe.Step("frost-material", stepStart);
             var paneVertices = new List<Vector3>(64);
             var paneTextureCoordinates = new List<Vector2>(64);
             int built = 0;
@@ -1959,6 +2014,7 @@ namespace SeamlessInteriors
                 layoutTextureCoordinates[apertureIndex] = paneTextureCoordinates.ToArray();
             }
 
+            stepStart = PerfProbe.Step("frost-layouts", stepStart);
             BorrowOutsideInFrostLayouts(instance, layoutVertices, layoutTextureCoordinates);
 
             for (int apertureIndex = 0; apertureIndex < s_OutsideInApertures.Count; apertureIndex++)
@@ -2009,6 +2065,7 @@ namespace SeamlessInteriors
                 built++;
             }
 
+            stepStart = PerfProbe.Step("frost-overlays", stepStart);
             if (s_PrefVerboseLogging != null && s_PrefVerboseLogging.Value)
                 ModLogger.Info($"[OUTSIDE-IN] Frost overlay built on {built} windows (from {triangles.Length / 3} glass triangles).");
         }
@@ -2355,9 +2412,26 @@ namespace SeamlessInteriors
 
         // ─── THE RECESSED WINDOW ───
 
+        // Deeper than any face the snow measures accept, the sill ledge included.
+        private const float RECESS_NEAR_DEPTH = 1f;
+
+        private static int s_OutsideInLiftedSnowCount;
+        private static int s_OutsideInLiftedBarCount;
+
         private static void BuildOutsideInRecessObjects(SeamlessInteriorInstance instance)
         {
+            BeginOutsideInRecessObjects();
+            for (int apertureIndex = 0; apertureIndex < s_OutsideInApertures.Count; apertureIndex++)
+                BuildOutsideInRecessWindow(instance, apertureIndex);
+            ReportLiftedWindowSnow(instance);
+        }
+
+        // Clears the old recess objects and makes what every window of the building shares.
+        private static void BeginOutsideInRecessObjects()
+        {
             DestroyOutsideInRecessObjects();
+            s_OutsideInLiftedSnowCount = 0;
+            s_OutsideInLiftedBarCount = 0;
 
             Shader backingShader = Shader.Find("Unlit/Texture");
             if (backingShader != null)
@@ -2367,190 +2441,203 @@ namespace SeamlessInteriors
                 s_OutsideInBackingMaterial.hideFlags = HideFlags.DontUnloadUnusedAsset;
                 EnsureOutsideInBackingTexture();
             }
+        }
 
+        // One window's backing and ledge snow; windows are built in order, each adding its own list entry.
+        private static void BuildOutsideInRecessWindow(SeamlessInteriorInstance instance, int apertureIndex)
+        {
             Vector3[] shellWorld; int[] shellTriangles;
             TryGetShellWorldMesh(instance, out shellWorld, out shellTriangles);
-            int liftedCount = 0, liftedBarCount = 0;
 
-            for (int apertureIndex = 0; apertureIndex < s_OutsideInApertures.Count; apertureIndex++)
+            long stepStart = PerfProbe.Begin();
+            var pane = s_OutsideInApertures[apertureIndex];
+            s_OutsideInBackings.Add(null);
+            s_OutsideInLedgeDrifts.Add(null);
+            s_OutsideInLedgeDriftBase.Add(null);
+
+            // Every window gets a backing, paired or not, except a window left alone, which keeps the building's own pane.
+            if (s_OutsideInBackingMaterial != null && !IsLeftAloneAt(instance.Config.ExteriorShellPrefabName, apertureIndex))
             {
-                var pane = s_OutsideInApertures[apertureIndex];
-                s_OutsideInBackings.Add(null);
-                s_OutsideInLedgeDrifts.Add(null);
-                s_OutsideInLedgeDriftBase.Add(null);
+                Vector3 halfRight = pane.Right * (pane.Width * 0.5f + 0.01f);
+                Vector3 halfUp = pane.Up * (pane.Height * 0.5f + 0.01f);
 
-                // Every window gets a backing, paired or not, except a window left alone, which keeps the building's own pane.
-                if (s_OutsideInBackingMaterial != null && !IsLeftAloneAt(instance.Config.ExteriorShellPrefabName, apertureIndex))
+                var mesh = new Mesh();
+                mesh.name = "SeamlessInteriors_WindowBackingMesh";
+                if (pane.Outline != null)
+                    // A window that is not a rectangle: the backing in the glass's own outline, so no dark
+                    // rectangle stands out past its slanted edges. See ShapedViews.cs.
+                    BuildOutlineSheet(mesh, pane.Outline, pane.Center, pane.Right, pane.Up);
+                else
                 {
-                    Vector3 halfRight = pane.Right * (pane.Width * 0.5f + 0.01f);
-                    Vector3 halfUp = pane.Up * (pane.Height * 0.5f + 0.01f);
-
-                    var mesh = new Mesh();
-                    mesh.name = "SeamlessInteriors_WindowBackingMesh";
-                    if (pane.Outline != null)
-                        // A window that is not a rectangle: the backing in the glass's own outline, so no dark
-                        // rectangle stands out past its slanted edges. See ShapedViews.cs.
-                        BuildOutlineSheet(mesh, pane.Outline, pane.Center, pane.Right, pane.Up);
-                    else
-                    {
-                        mesh.vertices = new Vector3[] { pane.Center - halfRight - halfUp, pane.Center - halfRight + halfUp,
-                                                        pane.Center + halfRight + halfUp, pane.Center + halfRight - halfUp };
-                        mesh.uv = new Vector2[] { new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0f) };
-                        // Both windings, so the facing cannot be got wrong for any window normal.
-                        mesh.triangles = new int[] { 0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2 };
-                    }
-                    mesh.RecalculateBounds();
-
-                    var backing = new GameObject("SeamlessInteriors_WindowBacking_" + apertureIndex);
-                    backing.AddComponent<MeshFilter>().sharedMesh = mesh;
-                    var backingRenderer = backing.AddComponent<MeshRenderer>();
-                    backingRenderer.sharedMaterial = s_OutsideInBackingMaterial;
-                    backingRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    backingRenderer.receiveShadows = false;
-                    backing.SetActive(false);
-                    s_OutsideInBackings[apertureIndex] = backing;
+                    mesh.vertices = new Vector3[] { pane.Center - halfRight - halfUp, pane.Center - halfRight + halfUp,
+                                                    pane.Center + halfRight + halfUp, pane.Center + halfRight - halfUp };
+                    mesh.uv = new Vector2[] { new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0f) };
+                    // Both windings, so the facing cannot be got wrong for any window normal.
+                    mesh.triangles = new int[] { 0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2 };
                 }
+                mesh.RecalculateBounds();
 
-                // The drift: a copy of each paired interior opening's snow slabs, carried from the interior's glass to the shell's with its standoff kept, which is why it needs the ledge.
-                if (!pane.Paired || apertureIndex >= s_OutsideInApertureDrifts.Count || s_OutsideInApertureDrifts[apertureIndex] == null) continue;
-
-                // A copy of an interior slab looks like a drift from outside only if it is mirrored front to back, seated on the sill and sized to the shell's pane; some rooms have no snow object (see WindowSnow.RoomToBuilding.cs).
-                if (s_OutsideInApertureDrifts[apertureIndex].Count == 0)
-                {
-                    if (pane.Pretend) continue;
-                    Vector4 liftedGlass = apertureIndex < s_OutsideInGlassRectangles.Count ? s_OutsideInGlassRectangles[apertureIndex]
-                                        : new Vector4(-pane.Width * 0.5f, pane.Width * 0.5f, -pane.Height * 0.5f, pane.Height * 0.5f);
-                    bool liftedBar;
-                    var lifted = BuildLiftedWindowSnow(apertureIndex, pane, liftedGlass, shellWorld, shellTriangles, out liftedBar);
-                    if (lifted == null) continue;
-                    s_OutsideInLedgeDrifts[apertureIndex] = new List<GameObject> { lifted };
-                    s_OutsideInLedgeDriftBase[apertureIndex] = new List<Vector3> { lifted.transform.position };
-                    liftedCount++; if (liftedBar) liftedBarCount++;
-                    continue;
-                }
-
-                Vector3 interiorGlass = s_OutsideInApertureGlass[apertureIndex];
-                Vector2 interiorSize = s_OutsideInApertureInteriorSize[apertureIndex];
-                float scaleAcross = interiorSize.x > 0.01f ? pane.Width / interiorSize.x : 1f;
-                float scaleUp = interiorSize.y > 0.01f ? pane.Height / interiorSize.y : 1f;
-                Vector3 interiorSill = interiorGlass - pane.Up * (interiorSize.y * 0.5f);
-                Vector3 shellSill = pane.Center - pane.Up * (pane.Height * 0.5f);
-
-                var copies = new List<GameObject>();
-                var bases = new List<Vector3>();
-                var slabs = s_OutsideInApertureDrifts[apertureIndex];
-                for (int deepIndex = 0; deepIndex < slabs.Count; deepIndex++)
-                {
-                    var slab = slabs[deepIndex];
-                    if (slab == null) continue;
-
-                    var source = slab.gameObject;
-                    var copy = Object.Instantiate(source);
-                    copy.name = "SeamlessInteriors_LedgeDrift_" + apertureIndex;
-                    copy.transform.SetParent(null, false);
-                    copy.transform.rotation = source.transform.rotation;
-
-                    // Made live before it is measured, because Renderer.bounds of an inactive object is a box at the origin; it goes inactive again at the end of this block.
-                    copy.SetActive(true);
-                    var copyRenderers = copy.GetComponentsInChildren<Renderer>(true);
-                    for (int rendererIndex = 0; rendererIndex < copyRenderers.Length; rendererIndex++) if (copyRenderers[rendererIndex] != null) copyRenderers[rendererIndex].enabled = true;
-
-                    // Where it stood relative to the interior's sill, re-expressed at the shell's,
-                    // with the in-plane distances resized. Its standoff from the glass is kept.
-                    Vector3 fromSill = source.transform.position - interiorSill;
-                    copy.transform.position = shellSill
-                        + pane.Right * (Vector3.Dot(fromSill, pane.Right) * scaleAcross)
-                        + pane.Up * (Vector3.Dot(fromSill, pane.Up) * scaleUp)
-                        + pane.Outward * Vector3.Dot(fromSill, pane.Outward);
-
-                    // Each of the copy's own axes lines up with one of the window's. Resize the two
-                    // that lie in the pane and mirror the one along the normal.
-                    Vector3 scale = source.transform.lossyScale;
-                    Vector3[] localAxes = { copy.transform.right, copy.transform.up, copy.transform.forward };
-                    for (int axis = 0; axis < 3; axis++)
-                    {
-                        float across = Mathf.Abs(Vector3.Dot(localAxes[axis], pane.Right));
-                        float up = Mathf.Abs(Vector3.Dot(localAxes[axis], pane.Up));
-                        float along = Mathf.Abs(Vector3.Dot(localAxes[axis], pane.Outward));
-                        float factor = (along >= across && along >= up) ? -1f : (across >= up ? scaleAcross : scaleUp);
-                        if (axis == 0) scale.x *= factor; else if (axis == 1) scale.y *= factor; else scale.z *= factor;
-                    }
-
-                    // Mirroring is about the object's pivot, which is not the middle of the slab, so
-                    // it jumps along the normal. Measure the jump and take it back out.
-                    var copyRenderer = copy.GetComponentInChildren<Renderer>(true);
-                    Vector3 unmirrored = new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z));
-                    copy.transform.localScale = unmirrored;
-                    float before = copyRenderer != null ? Vector3.Dot(copyRenderer.bounds.center, pane.Outward) : 0f;
-                    copy.transform.localScale = scale;
-                    float after = copyRenderer != null ? Vector3.Dot(copyRenderer.bounds.center, pane.Outward) : 0f;
-                    copy.transform.position += pane.Outward * (before - after);
-
-                    // Seated by its own lowest point and fitted to this window's own glass (width, centring, bottom edge), measured in the window's own axes from the mesh bounds rather than the world-aligned Renderer.bounds.
-                    if (copyRenderer != null)
-                    {
-                        Vector4 glass = apertureIndex < s_OutsideInGlassRectangles.Count ? s_OutsideInGlassRectangles[apertureIndex]
-                                      : new Vector4(-pane.Width * 0.5f, pane.Width * 0.5f, -pane.Height * 0.5f, pane.Height * 0.5f);
-
-                        float lowerBound, upperBound;
-                        MeasureAlong(copy, pane.Center, pane.Right, out lowerBound, out upperBound);
-                        float widthWanted = (glass.y - glass.x) + 2f * (OUTSIDE_IN_DRIFT_PAST_GLASS + Mathf.Max(OutsideInDriftOverlap, 0f));
-                        if (upperBound - lowerBound > 0.01f)
-                        {
-                            Vector3 fitted = copy.transform.localScale;
-                            Vector3[] axes = { copy.transform.right, copy.transform.up, copy.transform.forward };
-                            int acrossAxis = 0; float bestDot = 0f;
-                            for (int axis = 0; axis < 3; axis++) { float alignment = Mathf.Abs(Vector3.Dot(axes[axis], pane.Right)); if (alignment > bestDot) { bestDot = alignment; acrossAxis = axis; } }
-                            float factor = widthWanted / (upperBound - lowerBound);
-                            if (acrossAxis == 0) fitted.x *= factor; else if (acrossAxis == 1) fitted.y *= factor; else fitted.z *= factor;
-                            copy.transform.localScale = fitted;
-                        }
-
-                        MeasureAlong(copy, pane.Center, pane.Right, out lowerBound, out upperBound);
-                        copy.transform.position += pane.Right * ((glass.x + glass.y) * 0.5f - (lowerBound + upperBound) * 0.5f);
-
-                        MeasureAlong(copy, pane.Center, pane.Up, out lowerBound, out upperBound);
-                        copy.transform.position += pane.Up * (glass.z - lowerBound);
-
-                        // ...AND UP BY PART OF THE SILL'S LIP. See TryMeasureSillLip.
-                        float lip;
-                        if (TryMeasureSillLip(pane, glass, shellWorld, shellTriangles, out lip))
-                            copy.transform.position += pane.Up * Mathf.Clamp(lip * OUTSIDE_IN_DRIFT_RISES_BY_SHARE_OF_SILL_LIP, 0f, 0.015f);
-
-                        // HOW FAR OUT: A FIXED DISTANCE BEHIND THE WINDOW'S OWN BAR, or behind its frame
-                        // where it has no bar. See OUTSIDE_IN_DRIFT_BEHIND_RELIEF.
-                        float relief;
-                        if (TryMeasureWindowRelief(pane, glass, shellWorld, shellTriangles, out relief))
-                        {
-                            MeasureAlong(copy, pane.Center, pane.Outward, out lowerBound, out upperBound);
-                            copy.transform.position += pane.Outward * ((relief - OUTSIDE_IN_DRIFT_BEHIND_RELIEF) - upperBound);
-                        }
-                        else
-                        {
-                            copy.transform.position += pane.Outward * OUTSIDE_IN_DRIFT_LEGACY_OFFSET;
-                        }
-                    }
-
-                    // A copy of an interior object is on whatever layer outside-in moved the interior
-                    // to, which the player's camera does not draw, and may carry a collider.
-                    var parts = copy.GetComponentsInChildren<Transform>(true);
-                    for (int partIndex = 0; partIndex < parts.Length; partIndex++) if (parts[partIndex] != null) parts[partIndex].gameObject.layer = 0;
-                    var colliders = copy.GetComponentsInChildren<Collider>(true);
-                    for (int colliderIndex = 0; colliderIndex < colliders.Length; colliderIndex++) if (colliders[colliderIndex] != null) colliders[colliderIndex].enabled = false;
-
-                    // Last, once it sits where it will be seen: the crop is by height in this window.
-                    if (IsDriftSillOnly(instance.Config.ExteriorShellPrefabName, apertureIndex)) CropLedgeDriftToSill(copy, pane);
-
-                    copy.SetActive(false);
-                    copies.Add(copy);
-                    bases.Add(copy.transform.position);
-                }
-                s_OutsideInLedgeDrifts[apertureIndex] = copies;
-                s_OutsideInLedgeDriftBase[apertureIndex] = bases;
+                var backing = new GameObject("SeamlessInteriors_WindowBacking_" + apertureIndex);
+                backing.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var backingRenderer = backing.AddComponent<MeshRenderer>();
+                backingRenderer.sharedMaterial = s_OutsideInBackingMaterial;
+                backingRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                backingRenderer.receiveShadows = false;
+                backing.SetActive(false);
+                s_OutsideInBackings[apertureIndex] = backing;
             }
 
-            if (liftedCount > 0 && s_DebugBounds)
-                ModLogger.Info($"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: {liftedCount} windows' snow was part of the frame's own mesh in the room and was lifted out of it and set on the outside ({liftedBarCount} of them with snow on the center bar too).");
+            // The drift: a copy of each paired interior opening's snow slabs, carried from the interior's glass to the shell's with its standoff kept, which is why it needs the ledge.
+            stepStart = PerfProbe.Step("recess-backing", stepStart);
+            if (!pane.Paired || apertureIndex >= s_OutsideInApertureDrifts.Count || s_OutsideInApertureDrifts[apertureIndex] == null) return;
+
+            Vector4 windowGlass = apertureIndex < s_OutsideInGlassRectangles.Count ? s_OutsideInGlassRectangles[apertureIndex]
+                                : new Vector4(-pane.Width * 0.5f, pane.Width * 0.5f, -pane.Height * 0.5f, pane.Height * 0.5f);
+            // The snow measures look only around this window; walking the whole shell for each took most of the frame.
+            int[] nearTriangles = shellWorld != null ? TrianglesNearWindow(shellWorld, shellTriangles, pane, windowGlass, RECESS_NEAR_DEPTH) : null;
+
+            // A copy of an interior slab looks like a drift from outside only if it is mirrored front to back, seated on the sill and sized to the shell's pane; some rooms have no snow object (see WindowSnow.RoomToBuilding.cs).
+            if (s_OutsideInApertureDrifts[apertureIndex].Count == 0)
+            {
+                if (pane.Pretend) return;
+                bool liftedBar;
+                var lifted = BuildLiftedWindowSnow(apertureIndex, pane, windowGlass, shellWorld, nearTriangles, out liftedBar);
+                PerfProbe.Step("recess-lifted-snow", stepStart);
+                if (lifted == null) return;
+                s_OutsideInLedgeDrifts[apertureIndex] = new List<GameObject> { lifted };
+                s_OutsideInLedgeDriftBase[apertureIndex] = new List<Vector3> { lifted.transform.position };
+                s_OutsideInLiftedSnowCount++; if (liftedBar) s_OutsideInLiftedBarCount++;
+                return;
+            }
+
+            Vector3 interiorGlass = s_OutsideInApertureGlass[apertureIndex];
+            Vector2 interiorSize = s_OutsideInApertureInteriorSize[apertureIndex];
+            float scaleAcross = interiorSize.x > 0.01f ? pane.Width / interiorSize.x : 1f;
+            float scaleUp = interiorSize.y > 0.01f ? pane.Height / interiorSize.y : 1f;
+            Vector3 interiorSill = interiorGlass - pane.Up * (interiorSize.y * 0.5f);
+            Vector3 shellSill = pane.Center - pane.Up * (pane.Height * 0.5f);
+
+            var copies = new List<GameObject>();
+            var bases = new List<Vector3>();
+            var slabs = s_OutsideInApertureDrifts[apertureIndex];
+            for (int deepIndex = 0; deepIndex < slabs.Count; deepIndex++)
+            {
+                var slab = slabs[deepIndex];
+                if (slab == null) continue;
+
+                var source = slab.gameObject;
+                stepStart = PerfProbe.Begin();
+                var copy = Object.Instantiate(source);
+                copy.name = "SeamlessInteriors_LedgeDrift_" + apertureIndex;
+                copy.transform.SetParent(null, false);
+                copy.transform.rotation = source.transform.rotation;
+
+                // Made live before it is measured, because Renderer.bounds of an inactive object is a box at the origin; it goes inactive again at the end of this block.
+                copy.SetActive(true);
+                var copyRenderers = copy.GetComponentsInChildren<Renderer>(true);
+                for (int rendererIndex = 0; rendererIndex < copyRenderers.Length; rendererIndex++) if (copyRenderers[rendererIndex] != null) copyRenderers[rendererIndex].enabled = true;
+
+                // Where it stood relative to the interior's sill, re-expressed at the shell's,
+                // with the in-plane distances resized. Its standoff from the glass is kept.
+                stepStart = PerfProbe.Step("recess-drift-copy", stepStart);
+                Vector3 fromSill = source.transform.position - interiorSill;
+                copy.transform.position = shellSill
+                    + pane.Right * (Vector3.Dot(fromSill, pane.Right) * scaleAcross)
+                    + pane.Up * (Vector3.Dot(fromSill, pane.Up) * scaleUp)
+                    + pane.Outward * Vector3.Dot(fromSill, pane.Outward);
+
+                // Each of the copy's own axes lines up with one of the window's. Resize the two
+                // that lie in the pane and mirror the one along the normal.
+                Vector3 scale = source.transform.lossyScale;
+                Vector3[] localAxes = { copy.transform.right, copy.transform.up, copy.transform.forward };
+                for (int axis = 0; axis < 3; axis++)
+                {
+                    float across = Mathf.Abs(Vector3.Dot(localAxes[axis], pane.Right));
+                    float up = Mathf.Abs(Vector3.Dot(localAxes[axis], pane.Up));
+                    float along = Mathf.Abs(Vector3.Dot(localAxes[axis], pane.Outward));
+                    float factor = (along >= across && along >= up) ? -1f : (across >= up ? scaleAcross : scaleUp);
+                    if (axis == 0) scale.x *= factor; else if (axis == 1) scale.y *= factor; else scale.z *= factor;
+                }
+
+                // Mirroring is about the object's pivot, which is not the middle of the slab, so
+                // it jumps along the normal. Measure the jump and take it back out.
+                var copyRenderer = copy.GetComponentInChildren<Renderer>(true);
+                Vector3 unmirrored = new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z));
+                copy.transform.localScale = unmirrored;
+                float before = copyRenderer != null ? Vector3.Dot(copyRenderer.bounds.center, pane.Outward) : 0f;
+                copy.transform.localScale = scale;
+                float after = copyRenderer != null ? Vector3.Dot(copyRenderer.bounds.center, pane.Outward) : 0f;
+                copy.transform.position += pane.Outward * (before - after);
+
+                // Seated by its own lowest point and fitted to this window's own glass (width, centring, bottom edge), measured in the window's own axes from the mesh bounds rather than the world-aligned Renderer.bounds.
+                if (copyRenderer != null)
+                {
+                    Vector4 glass = windowGlass;
+
+                    float lowerBound, upperBound;
+                    MeasureAlong(copy, pane.Center, pane.Right, out lowerBound, out upperBound);
+                    float widthWanted = (glass.y - glass.x) + 2f * (OUTSIDE_IN_DRIFT_PAST_GLASS + Mathf.Max(OutsideInDriftOverlap, 0f));
+                    if (upperBound - lowerBound > 0.01f)
+                    {
+                        Vector3 fitted = copy.transform.localScale;
+                        Vector3[] axes = { copy.transform.right, copy.transform.up, copy.transform.forward };
+                        int acrossAxis = 0; float bestDot = 0f;
+                        for (int axis = 0; axis < 3; axis++) { float alignment = Mathf.Abs(Vector3.Dot(axes[axis], pane.Right)); if (alignment > bestDot) { bestDot = alignment; acrossAxis = axis; } }
+                        float factor = widthWanted / (upperBound - lowerBound);
+                        if (acrossAxis == 0) fitted.x *= factor; else if (acrossAxis == 1) fitted.y *= factor; else fitted.z *= factor;
+                        copy.transform.localScale = fitted;
+                    }
+
+                    MeasureAlong(copy, pane.Center, pane.Right, out lowerBound, out upperBound);
+                    copy.transform.position += pane.Right * ((glass.x + glass.y) * 0.5f - (lowerBound + upperBound) * 0.5f);
+
+                    MeasureAlong(copy, pane.Center, pane.Up, out lowerBound, out upperBound);
+                    copy.transform.position += pane.Up * (glass.z - lowerBound);
+
+                    stepStart = PerfProbe.Step("recess-drift-fit", stepStart);
+                    // ...AND UP BY PART OF THE SILL'S LIP. See TryMeasureSillLip.
+                    float lip;
+                    if (TryMeasureSillLip(pane, glass, shellWorld, nearTriangles, out lip))
+                        copy.transform.position += pane.Up * Mathf.Clamp(lip * OUTSIDE_IN_DRIFT_RISES_BY_SHARE_OF_SILL_LIP, 0f, 0.015f);
+
+                    // HOW FAR OUT: A FIXED DISTANCE BEHIND THE WINDOW'S OWN BAR, or behind its frame
+                    // where it has no bar. See OUTSIDE_IN_DRIFT_BEHIND_RELIEF.
+                    float relief;
+                    if (TryMeasureWindowRelief(pane, glass, shellWorld, nearTriangles, out relief))
+                    {
+                        MeasureAlong(copy, pane.Center, pane.Outward, out lowerBound, out upperBound);
+                        copy.transform.position += pane.Outward * ((relief - OUTSIDE_IN_DRIFT_BEHIND_RELIEF) - upperBound);
+                    }
+                    else
+                    {
+                        copy.transform.position += pane.Outward * OUTSIDE_IN_DRIFT_LEGACY_OFFSET;
+                    }
+                }
+
+                stepStart = PerfProbe.Step("recess-drift-measure", stepStart);
+                // A copy of an interior object is on whatever layer outside-in moved the interior
+                // to, which the player's camera does not draw, and may carry a collider.
+                var parts = copy.GetComponentsInChildren<Transform>(true);
+                for (int partIndex = 0; partIndex < parts.Length; partIndex++) if (parts[partIndex] != null) parts[partIndex].gameObject.layer = 0;
+                var colliders = copy.GetComponentsInChildren<Collider>(true);
+                for (int colliderIndex = 0; colliderIndex < colliders.Length; colliderIndex++) if (colliders[colliderIndex] != null) colliders[colliderIndex].enabled = false;
+
+                // Last, once it sits where it will be seen: the crop is by height in this window.
+                if (IsDriftSillOnly(instance.Config.ExteriorShellPrefabName, apertureIndex)) CropLedgeDriftToSill(copy, pane);
+
+                copy.SetActive(false);
+                copies.Add(copy);
+                bases.Add(copy.transform.position);
+                PerfProbe.Step("recess-drift-finish", stepStart);
+            }
+            s_OutsideInLedgeDrifts[apertureIndex] = copies;
+            s_OutsideInLedgeDriftBase[apertureIndex] = bases;
+        }
+
+        private static void ReportLiftedWindowSnow(SeamlessInteriorInstance instance)
+        {
+            if (s_OutsideInLiftedSnowCount > 0 && s_DebugBounds)
+                ModLogger.Info($"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: {s_OutsideInLiftedSnowCount} windows' snow was part of the frame's own mesh in the room and was lifted out of it and set on the outside ({s_OutsideInLiftedBarCount} of them with snow on the center bar too).");
         }
 
         // ─── THE BAR CAPS ───
