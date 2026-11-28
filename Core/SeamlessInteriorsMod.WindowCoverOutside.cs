@@ -136,7 +136,7 @@ namespace SeamlessInteriors
 
         [System.Runtime.CompilerServices.MethodImpl(CoverOptimised)]
 
-        private static int[] TrianglesNearWindow(Vector3[] world, int[] triangles, ShellAperture pane, Vector4 glass)
+        private static int[] TrianglesNearWindow(Vector3[] world, int[] triangles, ShellAperture pane, Vector4 glass, float maximumDepth = COVER_NEAR_DEPTH)
         {
             s_CoverNearTriangles.Clear();
             Vector3 paneCenter = pane.Center, paneRight = pane.Right, paneUp = pane.Up, paneOutward = pane.Outward;
@@ -151,7 +151,7 @@ namespace SeamlessInteriors
                 float up = middleOffsetX * paneUp.x + middleOffsetY * paneUp.y + middleOffsetZ * paneUp.z;
                 if (up < minimumUp || up > maximumUp) continue;
                 float outward = middleOffsetX * paneOutward.x + middleOffsetY * paneOutward.y + middleOffsetZ * paneOutward.z;
-                if (outward > COVER_NEAR_DEPTH || outward < -COVER_NEAR_DEPTH) continue;
+                if (outward > maximumDepth || outward < -maximumDepth) continue;
                 s_CoverNearTriangles.Add(triangles[triangleStart]); s_CoverNearTriangles.Add(triangles[triangleStart + 1]); s_CoverNearTriangles.Add(triangles[triangleStart + 2]);
             }
             return s_CoverNearTriangles.ToArray();

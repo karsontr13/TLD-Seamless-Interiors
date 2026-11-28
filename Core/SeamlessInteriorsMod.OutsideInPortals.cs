@@ -2381,6 +2381,9 @@ namespace SeamlessInteriors
 
         // ─── THE RECESSED WINDOW ───
 
+        // Deeper than any face the snow measures accept, the sill ledge included.
+        private const float RECESS_NEAR_DEPTH = 1f;
+
         private static int s_OutsideInLiftedSnowCount;
         private static int s_OutsideInLiftedBarCount;
 
@@ -2457,14 +2460,17 @@ namespace SeamlessInteriors
             stepStart = PerfProbe.Step("recess-backing", stepStart);
             if (!pane.Paired || apertureIndex >= s_OutsideInApertureDrifts.Count || s_OutsideInApertureDrifts[apertureIndex] == null) return;
 
+            Vector4 windowGlass = apertureIndex < s_OutsideInGlassRectangles.Count ? s_OutsideInGlassRectangles[apertureIndex]
+                                : new Vector4(-pane.Width * 0.5f, pane.Width * 0.5f, -pane.Height * 0.5f, pane.Height * 0.5f);
+            // The snow measures look only around this window; walking the whole shell for each took most of the frame.
+            int[] nearTriangles = shellWorld != null ? TrianglesNearWindow(shellWorld, shellTriangles, pane, windowGlass, RECESS_NEAR_DEPTH) : null;
+
             // A copy of an interior slab looks like a drift from outside only if it is mirrored front to back, seated on the sill and sized to the shell's pane; some rooms have no snow object (see WindowSnow.RoomToBuilding.cs).
             if (s_OutsideInApertureDrifts[apertureIndex].Count == 0)
             {
                 if (pane.Pretend) return;
-                Vector4 liftedGlass = apertureIndex < s_OutsideInGlassRectangles.Count ? s_OutsideInGlassRectangles[apertureIndex]
-                                    : new Vector4(-pane.Width * 0.5f, pane.Width * 0.5f, -pane.Height * 0.5f, pane.Height * 0.5f);
                 bool liftedBar;
-                var lifted = BuildLiftedWindowSnow(apertureIndex, pane, liftedGlass, shellWorld, shellTriangles, out liftedBar);
+                var lifted = BuildLiftedWindowSnow(apertureIndex, pane, windowGlass, shellWorld, nearTriangles, out liftedBar);
                 PerfProbe.Step("recess-lifted-snow", stepStart);
                 if (lifted == null) return;
                 s_OutsideInLedgeDrifts[apertureIndex] = new List<GameObject> { lifted };
@@ -2535,8 +2541,7 @@ namespace SeamlessInteriors
                 // Seated by its own lowest point and fitted to this window's own glass (width, centring, bottom edge), measured in the window's own axes from the mesh bounds rather than the world-aligned Renderer.bounds.
                 if (copyRenderer != null)
                 {
-                    Vector4 glass = apertureIndex < s_OutsideInGlassRectangles.Count ? s_OutsideInGlassRectangles[apertureIndex]
-                                  : new Vector4(-pane.Width * 0.5f, pane.Width * 0.5f, -pane.Height * 0.5f, pane.Height * 0.5f);
+                    Vector4 glass = windowGlass;
 
                     float lowerBound, upperBound;
                     MeasureAlong(copy, pane.Center, pane.Right, out lowerBound, out upperBound);
@@ -2561,13 +2566,13 @@ namespace SeamlessInteriors
                     stepStart = PerfProbe.Step("recess-drift-fit", stepStart);
                     // ...AND UP BY PART OF THE SILL'S LIP. See TryMeasureSillLip.
                     float lip;
-                    if (TryMeasureSillLip(pane, glass, shellWorld, shellTriangles, out lip))
+                    if (TryMeasureSillLip(pane, glass, shellWorld, nearTriangles, out lip))
                         copy.transform.position += pane.Up * Mathf.Clamp(lip * OUTSIDE_IN_DRIFT_RISES_BY_SHARE_OF_SILL_LIP, 0f, 0.015f);
 
                     // HOW FAR OUT: A FIXED DISTANCE BEHIND THE WINDOW'S OWN BAR, or behind its frame
                     // where it has no bar. See OUTSIDE_IN_DRIFT_BEHIND_RELIEF.
                     float relief;
-                    if (TryMeasureWindowRelief(pane, glass, shellWorld, shellTriangles, out relief))
+                    if (TryMeasureWindowRelief(pane, glass, shellWorld, nearTriangles, out relief))
                     {
                         MeasureAlong(copy, pane.Center, pane.Outward, out lowerBound, out upperBound);
                         copy.transform.position += pane.Outward * ((relief - OUTSIDE_IN_DRIFT_BEHIND_RELIEF) - upperBound);
