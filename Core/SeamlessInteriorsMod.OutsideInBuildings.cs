@@ -222,6 +222,8 @@ namespace SeamlessInteriors
                 if (instance.Config == null || string.IsNullOrEmpty(instance.Config.ExteriorShellPrefabName)) continue;
                 // A room still being built behind an early-opened loading screen is not shown yet.
                 if (!IsBuiltForPlay(instance)) continue;
+                // The frame that finishes a build is long enough without its window setup.
+                if (instance.BuiltAtFrame == Time.frameCount) continue;
 
                 string id = instance.Config.ResolvedInstanceId;
                 if (s_OutsideInUnsupported.Contains(id) || IsOutsideInBuilding(id)) continue;

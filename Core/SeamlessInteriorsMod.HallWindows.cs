@@ -30,6 +30,35 @@ namespace SeamlessInteriors
 
         // ─── SQUARING THE FRAME ───
 
+        // Squaring a hall's frames the first time is slow, so a template is squared behind the loading screen.
+        // Buildings copied from it get the squared meshes.
+        private static void PrepareTemplateHallWindows(InteriorConfig config, string baseName)
+        {
+            if (s_PrefEnableWindowPortals == null || !s_PrefEnableWindowPortals.Value) return;
+            GameObject template;
+            if (!s_PristineTemplates.TryGetValue(baseName, out template) || template == null || !HasHallGlass(template)) return;
+
+            try
+            {
+                var startedAt = System.Diagnostics.Stopwatch.StartNew();
+                var openings = FindInteriorWindowOpenings(new SeamlessInteriorInstance(config) { MasterInterior = template });
+                s_WindowOpeningsFound.Remove(template.GetInstanceID());
+                SquareHallWindows(openings);
+                ModLogger.Info($"[HALL-WINDOW] {baseName}: the hall windows were prepared on the template in {startedAt.Elapsed.TotalMilliseconds:F0} ms.");
+            }
+            catch (System.Exception exception)
+            {
+                ModLogger.Warning($"[HALL-WINDOW] {baseName}: the template's windows could not be prepared: {exception.Message}");
+            }
+        }
+
+        private static bool HasHallGlass(GameObject root)
+        {
+            foreach (var child in root.GetComponentsInChildren<Transform>(true))
+                if (StartsWithModel(child.name, HALL_GLASS_MODELS)) return true;
+            return false;
+        }
+
         private struct HallPoint { public int Set, Index; public float Right, Up, Outward; }
 
         // Before the room's covers measure its glass. The frame becomes a readable copy read from the GPU; the
@@ -45,6 +74,7 @@ namespace SeamlessInteriors
                 if (hall.Count == 0 || glassMeshFilter == null || glassMeshFilter.sharedMesh == null || !glassMeshFilter.sharedMesh.isReadable) return;
                 MeshFilter frameMeshFilter = FindHallFrames(glassMeshFilter.transform);
                 if (frameMeshFilter == null || frameMeshFilter.sharedMesh == null) return;
+                long stepStart = PerfProbe.Begin();
                 if (!frameMeshFilter.sharedMesh.isReadable)
                 {
                     var renderer = frameMeshFilter.GetComponent<MeshRenderer>();
@@ -55,6 +85,7 @@ namespace SeamlessInteriors
                         return;
                     }
                     frameMeshFilter.sharedMesh = copy;
+                    stepStart = PerfProbe.Step("hall-frame-gpu-copy", stepStart);
                 }
                 if (!glassMeshFilter.sharedMesh.name.EndsWith("_SI"))
                 {
@@ -90,6 +121,7 @@ namespace SeamlessInteriors
                 frameMeshFilter.sharedMesh.RecalculateBounds();
                 glassMeshFilter.sharedMesh.vertices = glassLocal;
                 glassMeshFilter.sharedMesh.RecalculateBounds();
+                PerfProbe.Step("hall-squaring", stepStart);
                 if (s_DebugBounds)
                     ModLogger.Info($"[HALL-WINDOW] {hall.Count} windows squared, {moved} points moved.");
             }

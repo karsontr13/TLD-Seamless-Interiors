@@ -875,11 +875,16 @@ namespace SeamlessInteriors
                 s_ScanManyPaneJoinWithin = instance.Config != null && TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out byHand)
                     && !float.IsNaN(byHand.RoomManyPaneJoinWithinCentimeters) ? byHand.RoomManyPaneJoinWithinCentimeters / 100f : -1f;
                 s_ScanBuildingId = instance.Config != null ? instance.Config.InstanceId : null;
+                long stepStart = PerfProbe.Begin();
                 try { found = new WindowOpeningsFound { Room = room, Placed = placed, Openings = ScanInteriorWindowOpenings(instance) }; }
                 finally { s_ScanWindowsWithoutBackdrop = null; s_ScanWindowJoins = null; s_ScanManyPaneJoinWithin = -1f; s_ScanBuildingId = null; }
+                stepStart = PerfProbe.Step("openings-scan", stepStart);
                 MarkViewOutOnly(found.Openings, instance);
+                stepStart = PerfProbe.Step("openings-view-only", stepStart);
                 MeasureRoomWindowOutlines(found.Openings, instance.Config != null ? instance.Config.InstanceId : "?");
+                stepStart = PerfProbe.Step("openings-outlines", stepStart);
                 PushRoomViewsOut(found.Openings, instance);
+                PerfProbe.Step("openings-push-out", stepStart);
                 s_WindowOpeningsFound[key] = found;
             }
 
