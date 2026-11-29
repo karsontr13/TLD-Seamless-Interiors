@@ -138,6 +138,8 @@ namespace SeamlessInteriors
         public InteriorConfig Config { get; private set; }
 
         public bool RunCompleted = false;
+        // The frame the build finished in; the window setup waits for a later one.
+        public int BuiltAtFrame = -1;
         public bool IsCloningRoutineActive = false;
 
         // A build was asked for (at load, by distance, by a door or a mod) and has not finished.

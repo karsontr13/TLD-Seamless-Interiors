@@ -87,6 +87,7 @@ namespace SeamlessInteriors
                 yield return LoadPristineTemplate(baseName, regionSceneName);
                 s_PrewarmingBaseName = null;
                 s_SceneLoadLock = false;
+                PrepareTemplateHallWindows(config, baseName);
                 loaded++;
             }
             s_TemplatePrewarmPending = false;

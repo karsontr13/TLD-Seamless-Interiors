@@ -15,7 +15,6 @@ namespace SeamlessInteriors
 
         private static Il2Cpp.GearItem[] s_Gear;
         private static Il2CppTLD.Placement.Placeable[] s_Placeables;
-        private static Il2Cpp.ObjectGuid[] s_Guids;
         private static Il2Cpp.Container[] s_Containers;
 
         private static Renderer[] s_Renderers;
@@ -62,7 +61,6 @@ namespace SeamlessInteriors
         {
             s_Gear = null;
             s_Placeables = null;
-            s_Guids = null;
             s_Containers = null;
         }
 
@@ -76,7 +74,7 @@ namespace SeamlessInteriors
             SceneObjectIndex.Invalidate();
         }
 
-        // The four scans below share a single shape: reuse the cached array inside a
+        // The scans below share a single shape: reuse the cached array inside a
         // batch scope, otherwise scan fresh.
         public static Il2Cpp.GearItem[] GearAll()
         {
@@ -98,16 +96,6 @@ namespace SeamlessInteriors
             Probe.Scanned(Probe.Scan.ScenePlaceables, placeables.Length, perf);
             if (s_BatchDepth > 0) s_Placeables = placeables;
             return placeables;
-        }
-
-        public static Il2Cpp.ObjectGuid[] GuidsAll()
-        {
-            if (s_BatchDepth > 0 && s_Guids != null) return s_Guids;
-            long perf = Probe.Begin();
-            var objectGuids = UnityEngine.Object.FindObjectsOfType<Il2Cpp.ObjectGuid>(true);
-            Probe.Scanned(Probe.Scan.SceneGuids, objectGuids.Length, perf);
-            if (s_BatchDepth > 0) s_Guids = objectGuids;
-            return objectGuids;
         }
 
         public static Il2Cpp.Container[] ContainersAll()

@@ -608,9 +608,12 @@ namespace SeamlessInteriors
             // The interior's own apertures, found by glass material. This reads the clone's mesh
             // renderers with includeInactive true, so it works before the clone is switched on.
             double lapShellWindows = lapTimer.Elapsed.TotalMilliseconds;
+            long openingsStart = PerfProbe.Begin();
             var allRoomOpenings = FindInteriorWindowOpenings(instance);
+            openingsStart = PerfProbe.Step("setup-room-openings", openingsStart);
             // The room seen through its windows is squared too, entered or not.
             SquareHallWindows(allRoomOpenings);
+            PerfProbe.Step("setup-hall-windows", openingsStart);
             var interiorOpenings = WithoutViewOutOnly(allRoomOpenings);
             double lapRoomOpenings = lapTimer.Elapsed.TotalMilliseconds;
 

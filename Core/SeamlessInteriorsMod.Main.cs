@@ -1909,6 +1909,7 @@ namespace SeamlessInteriors
             // UpdateGlobalEnvironment call.
             instance.IsCloningRoutineActive = false;
             instance.RunCompleted = true;
+            instance.BuiltAtFrame = Time.frameCount;
             instance.BuildQueued = false;
             FinishPriorityBuild(instance);
             GuardedCall(() => ClaimWaitingMoves(instance), instance.Config.ResolvedInstanceId, "moved object handover");
