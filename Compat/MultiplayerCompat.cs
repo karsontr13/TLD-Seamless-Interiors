@@ -2,6 +2,7 @@ using Il2Cpp;
 using MelonLoader;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
@@ -31,6 +32,9 @@ namespace SeamlessInteriors
         private const string WINDOW_RECORD_KIND = "si_window";
         private const string WINDOW_ON = "1";
         private const string WINDOW_OFF = "0";
+        // Stands between the state and the shared clock's hour at which the window was changed.
+        private const char WINDOW_HOUR_SEPARATOR = '@';
+        private static MethodInfo s_SharedClockHours;
         private static PropertyInfo s_WorldSyncInstance;
         private static MethodInfo s_SendObjectRecord;
         private static PropertyInfo s_ObjectRecordKind;
@@ -85,6 +89,7 @@ namespace SeamlessInteriors
             if (s_IsHost == null) missing.Add("CoopNetwork.IsHost");
 
             InstallWindowSharing(harmony, objectSyncType, missing);
+            Patch(harmony, decorationSyncType, "Baseline", null, nameof(ShareHostWindowsAfterBaseline), missing);
 
             RedirectActiveChecks(harmony, s_WorldSyncType, "IsLoose", missing);
             RedirectActiveChecks(harmony, decorationSyncType, "PoseOf", missing);
@@ -280,6 +285,17 @@ namespace SeamlessInteriors
             __0 = null;
         }
 
+        // Windows the host cleaned or opened before the region was shared are not in the shared record yet.
+        private static void ShareHostWindowsAfterBaseline()
+        {
+            if (s_IsHost == null) return;
+            try
+            {
+                if ((bool)s_IsHost.GetValue(null)) SeamlessInteriorsMod.ShareRegionWindowStates();
+            }
+            catch (Exception exception) { ReportOnce("host windows", exception); }
+        }
+
         // Runs once the mod has noted how the region's furniture stands, so what the roll switches off is sent to the others.
         private static void SettleContainersAfterBaseline()
         {
@@ -304,21 +320,43 @@ namespace SeamlessInteriors
             s_SendObjectRecord = s_WorldSyncType != null ? AccessTools.Method(s_WorldSyncType, "SendObjectRecord") : null;
             if (s_ObjectRecordKind == null || s_ObjectRecordGuid == null || s_ObjectRecordData == null) missing.Add("ObjectRecord");
             if (s_WorldSyncInstance == null || s_SendObjectRecord == null) missing.Add("WorldSync.SendObjectRecord");
+            Type evolveSyncType = ModAssembly.GetType(WORLD_NAMESPACE + "EvolveSync");
+            s_SharedClockHours = evolveSyncType != null ? AccessTools.Method(evolveSyncType, "SharedHours") : null;
+            if (s_SharedClockHours == null) missing.Add("EvolveSync.SharedHours");
 
             Patch(harmony, s_WorldSyncType, "OnObjectState", nameof(BeginLiveRecord), null, missing, nameof(EndLiveRecord));
             Patch(harmony, objectSyncType, "Apply", nameof(TakeWindowRecord), null, missing);
         }
 
         // The mod sends nothing outside a session, before the world is shared, or while it applies what it received.
-        internal static void SendWindowState(string key, bool on)
+        internal static void SendWindowState(string key, bool on, float hoursSinceChange)
         {
-            if (s_WorldSyncInstance == null || s_SendObjectRecord == null) return;
+            if (s_WorldSyncInstance == null || s_SendObjectRecord == null || s_SharedClockHours == null) return;
             try
             {
                 object worldSync = s_WorldSyncInstance.GetValue(null);
-                if (worldSync != null) s_SendObjectRecord.Invoke(worldSync, new object[] { WINDOW_RECORD_KIND, key, on ? WINDOW_ON : WINDOW_OFF });
+                if (worldSync == null) return;
+                float changedAtHour = SharedClockHours() - hoursSinceChange;
+                string data = (on ? WINDOW_ON : WINDOW_OFF) + WINDOW_HOUR_SEPARATOR + changedAtHour.ToString("R", CultureInfo.InvariantCulture);
+                s_SendObjectRecord.Invoke(worldSync, new object[] { WINDOW_RECORD_KIND, key, data });
             }
             catch (Exception exception) { ReportOnce("window change", exception); }
+        }
+
+        private static float SharedClockHours()
+        {
+            return (float)s_SharedClockHours.Invoke(null, null);
+        }
+
+        private static void ApplyWindowRecord(string key, string data)
+        {
+            string[] parts = data.Split(WINDOW_HOUR_SEPARATOR);
+            float? hoursSinceChange = null;
+            float changedAtHour;
+            if (parts.Length > 1 && s_SharedClockHours != null
+                && float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out changedAtHour))
+                hoursSinceChange = Mathf.Max(0f, SharedClockHours() - changedAtHour);
+            SeamlessInteriorsMod.ApplySharedWindowChange(key, WINDOW_ON.Equals(parts[0]), s_ApplyingLiveRecord, hoursSinceChange);
         }
 
         // A change made just now, as opposed to one read from the shared world when a region is entered.
@@ -339,8 +377,8 @@ namespace SeamlessInteriors
             {
                 if (!WINDOW_RECORD_KIND.Equals(s_ObjectRecordKind.GetValue(__0))) return true;
                 var key = s_ObjectRecordGuid.GetValue(__0) as string;
-                if (key != null)
-                    SeamlessInteriorsMod.ApplySharedWindowChange(key, WINDOW_ON.Equals(s_ObjectRecordData.GetValue(__0)), s_ApplyingLiveRecord);
+                var data = s_ObjectRecordData.GetValue(__0) as string;
+                if (key != null && data != null) ApplyWindowRecord(key, data);
                 return false;
             }
             catch (Exception exception)
