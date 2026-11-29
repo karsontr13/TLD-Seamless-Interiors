@@ -912,6 +912,7 @@ namespace SeamlessInteriors
 
                     // An object missing from the save file was taken into the inventory or destroyed, so it is switched off to avoid duplicating the inventory copy.
                     placeable.gameObject.SetActive(false);
+                    s_FurnitureTakenFromRooms.Add(placeable.gameObject.GetInstanceID());
                     continue;
                 }
 
@@ -919,6 +920,7 @@ namespace SeamlessInteriors
                 if (IsCarriedOutOfRoom(instance, placeable))
                 {
                     placeable.gameObject.SetActive(false);
+                    s_FurnitureTakenFromRooms.Add(placeable.gameObject.GetInstanceID());
                     carriedHidden++;
 
                     // Dealt with: the "moved objects" pass must be told, otherwise it would ask the placement registry about a clone placeable, which the registry has been told to forget.

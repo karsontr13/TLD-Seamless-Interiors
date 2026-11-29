@@ -358,69 +358,85 @@ namespace SeamlessInteriors
         {
             try
             {
-                var list = randomSpawnObject.m_ObjectList;
-                if (list == null || list.Length == 0) return false;
-
-                var candidates = new List<GameObject>();
-                var weights = new List<int>();
-
-                // m_Weights is optional; missing entries default to weight 1.
-                Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<int> rawWeights = null;
-                try { rawWeights = randomSpawnObject.m_Weights; } catch { }
-
-                for (int index = 0; index < list.Length; index++)
-                {
-                    var gameObject = list[index];
-                    if (gameObject == null) continue;
-
-                    if (!gameObject.activeSelf) preInactiveTotal++;
-
-                    gameObject.SetActive(false);
-                    candidates.Add(gameObject);
-
-                    int weight = 1;
-                    if (rawWeights != null && index < rawWeights.Length && rawWeights[index] > 0)
-                        weight = rawWeights[index];
-                    weights.Add(weight);
-                }
-
-                if (candidates.Count == 0) return false;
+                List<GameObject> candidates;
+                List<int> weights;
+                if (!ReadSpawnerCandidates(randomSpawnObject, out candidates, out weights)) return false;
                 candidateTotal += candidates.Count;
+                foreach (var candidate in candidates)
+                    if (!candidate.activeSelf) preInactiveTotal++;
 
-                int enableCount = 1;
-                try { enableCount = randomSpawnObject.GetNumObjectsToEnableCurrentXPMode(); }
-                catch { }
-
-                enableCount = Mathf.Clamp(enableCount, 0, candidates.Count);
+                int enableCount = ReadEnableCount(randomSpawnObject, candidates.Count);
                 quotaTotal += enableCount;
 
-                // Weighted selection without repetition: each round draws one of the
-                // remaining candidates by weight and removes it from the pool.
-                for (int picked = 0; picked < enableCount; picked++)
-                {
-                    int total = 0;
-                    for (int innerIndex = 0; innerIndex < weights.Count; innerIndex++) total += weights[innerIndex];
-                    if (total <= 0) break;
-
-                    int roll = UnityEngine.Random.Range(0, total);
-                    int chosen = weights.Count - 1;
-                    for (int innerIndex = 0; innerIndex < weights.Count; innerIndex++)
-                    {
-                        roll -= weights[innerIndex];
-                        if (roll < 0) { chosen = innerIndex; break; }
-                    }
-
-                    candidates[chosen].SetActive(true);
-                    candidates.RemoveAt(chosen);
-                    weights.RemoveAt(chosen);
-                }
-
+                EnableWeightedPick(candidates, weights, enableCount);
                 return true;
             }
             catch (System.Exception exception)
             {
                 ModLogger.Warning($"[LOOT-ROLL] Filtering failed: {exception.Message}");
                 return false;
+            }
+        }
+
+        // False when the set has no candidates.
+        private static bool ReadSpawnerCandidates(Il2Cpp.RandomSpawnObject randomSpawnObject,
+                                                  out List<GameObject> candidates, out List<int> weights)
+        {
+            candidates = new List<GameObject>();
+            weights = new List<int>();
+            var list = randomSpawnObject.m_ObjectList;
+            if (list == null || list.Length == 0) return false;
+
+            // m_Weights is optional; missing entries default to weight 1.
+            Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<int> rawWeights = null;
+            try { rawWeights = randomSpawnObject.m_Weights; } catch { }
+
+            for (int index = 0; index < list.Length; index++)
+            {
+                var gameObject = list[index];
+                if (gameObject == null) continue;
+                candidates.Add(gameObject);
+
+                int weight = 1;
+                if (rawWeights != null && index < rawWeights.Length && rawWeights[index] > 0)
+                    weight = rawWeights[index];
+                weights.Add(weight);
+            }
+
+            return candidates.Count > 0;
+        }
+
+        private static int ReadEnableCount(Il2Cpp.RandomSpawnObject randomSpawnObject, int candidateCount)
+        {
+            int enableCount = 1;
+            try { enableCount = randomSpawnObject.GetNumObjectsToEnableCurrentXPMode(); }
+            catch { }
+
+            return Mathf.Clamp(enableCount, 0, candidateCount);
+        }
+
+        // Switches every candidate off, then draws by weight without repetition. Both lists are used up.
+        private static void EnableWeightedPick(List<GameObject> candidates, List<int> weights, int enableCount)
+        {
+            foreach (var candidate in candidates) candidate.SetActive(false);
+
+            for (int picked = 0; picked < enableCount; picked++)
+            {
+                int total = 0;
+                for (int innerIndex = 0; innerIndex < weights.Count; innerIndex++) total += weights[innerIndex];
+                if (total <= 0) break;
+
+                int roll = UnityEngine.Random.Range(0, total);
+                int chosen = weights.Count - 1;
+                for (int innerIndex = 0; innerIndex < weights.Count; innerIndex++)
+                {
+                    roll -= weights[innerIndex];
+                    if (roll < 0) { chosen = innerIndex; break; }
+                }
+
+                candidates[chosen].SetActive(true);
+                candidates.RemoveAt(chosen);
+                weights.RemoveAt(chosen);
             }
         }
 

@@ -43,6 +43,7 @@ namespace SeamlessInteriors
             Dictionary<int, float> from;
             if (!all.TryGetValue(instanceId, out from)) { from = new Dictionary<int, float>(); all[instanceId] = from; }
             from[window] = WindowSnowHoursNow();
+            ShareWindowChange(roomWindow ? SHARED_ROOM_WINDOW_SNOW : SHARED_BUILDING_WINDOW_SNOW, instanceId, window, true);
         }
 
         // The setting's clean-all and frost-all: cleared snow, or the record dropped so it reads full again.
@@ -52,6 +53,7 @@ namespace SeamlessInteriors
             if (!roomWindow) window = SharedWindowRecord(instanceId, window);
             Dictionary<int, float> from;
             if ((roomWindow ? s_RoomWindowSnowFrom : s_WindowSnowFrom).TryGetValue(instanceId, out from)) from.Remove(window);
+            ShareWindowChange(roomWindow ? SHARED_ROOM_WINDOW_SNOW : SHARED_BUILDING_WINDOW_SNOW, instanceId, window, false);
         }
 
         // Frost and snow cover of a building window (roomWindow false) or a room-only window.

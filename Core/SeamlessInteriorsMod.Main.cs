@@ -46,17 +46,17 @@ namespace SeamlessInteriors
         // Whether a building's contents are restored only when the player comes near (see Hydration.cs).
         private static MelonPreferences_Entry<bool> s_PrefEnableLazyInteriorContent;
 
-        public static bool IsLazyContentEnabled => s_PrefEnableLazyInteriorContent?.Value ?? true;
+        public static bool IsLazyContentEnabled => !MultiplayerCompat.IsInstalled && (s_PrefEnableLazyInteriorContent?.Value ?? true);
 
         // Whether the loading screen opens once the player's own and nearby buildings are built, the far ones finishing behind it.
         private static MelonPreferences_Entry<bool> s_PrefEarlyScreenRelease;
 
-        public static bool IsEarlyScreenReleaseEnabled => s_PrefEarlyScreenRelease?.Value ?? true;
+        public static bool IsEarlyScreenReleaseEnabled => !MultiplayerCompat.IsInstalled && (s_PrefEarlyScreenRelease?.Value ?? true);
 
         // Whether only the buildings near the player are built, the others as the player comes near them.
         private static MelonPreferences_Entry<bool> s_PrefBuildNearbyInteriorsOnly;
 
-        public static bool IsOnDemandBuildEnabled => s_PrefBuildNearbyInteriorsOnly?.Value ?? true;
+        public static bool IsOnDemandBuildEnabled => !MultiplayerCompat.IsInstalled && (s_PrefBuildNearbyInteriorsOnly?.Value ?? true);
 
         // How close the player comes before a building is built, in metres.
         private static MelonPreferences_Entry<float> s_PrefInteriorBuildRange;
@@ -440,6 +440,7 @@ namespace SeamlessInteriors
 
             // The two cases no vanilla answer can cover (see Compat/ModExceptions.cs).
             ModExceptions.Install(HarmonyInstance);
+            MultiplayerCompat.Install(HarmonyInstance);
 
             // Which mods' scene load hooks a building's load will run (SeamlessInteriorsMod.SceneLoadReplay.cs).
             ReportBuildingLoadHooks();
@@ -1793,6 +1794,7 @@ namespace SeamlessInteriors
 
             // The template's own ids, while it still has them (VanillaIndex.cs).
             CaptureVanillaFacts(instance);
+            if (MultiplayerCompat.IsInstalled) GuardedCall(() => RememberRoomLoot(instance), instance.Config.ResolvedInstanceId, "random sets");
             stepStart = PerfProbe.Step("legacy-check+facts", stepStart);
             s_LoadTrace = trace;
             trace?.Begin();
@@ -1870,6 +1872,8 @@ namespace SeamlessInteriors
                 yield return new WaitForSeconds(3f);
             else
                 yield return new WaitForSeconds(0.5f);
+
+            if (MultiplayerCompat.IsInstalled) GuardedCall(() => RememberAuthoredGuids(instance), instance.Config.ResolvedInstanceId, "authored ids");
 
             // Do not enable the renderers yet: lightmap stripping and the environment fix come first.
 

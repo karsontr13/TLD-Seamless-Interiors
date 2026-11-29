@@ -643,10 +643,10 @@ namespace SeamlessInteriors
             SeamlessInteriorsMod.s_WeatherRegionView--;
         }
 
-        // Its blood moon keeps acting on the region's animals, which SI keeps alive while the player is inside.
+        // Both act on the whole region (blood moon animals, shared world) while the player is inside a building.
         internal static bool SeesWholeRegion(Assembly assembly)
         {
-            return assembly != null && assembly == s_WeatherOverhaul;
+            return assembly != null && (assembly == s_WeatherOverhaul || assembly == MultiplayerCompat.ModAssembly);
         }
 
         private static readonly Dictionary<Assembly, bool> s_DebugTools = new Dictionary<Assembly, bool>();
