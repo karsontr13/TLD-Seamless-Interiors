@@ -14,7 +14,7 @@ namespace SeamlessInteriors
 
         private static bool IsSingleCasementWindow(InteriorWindowOpening opening)
         {
-            return opening.PaneRoot != null && IsWindowModel(opening, SINGLE_CASEMENT_MODELS);
+            return IsWindowModel(opening, SINGLE_CASEMENT_MODELS);
         }
 
         private static List<WindowSash> BuildSingleCasement(InteriorWindowOpening opening, int index, out string why)
@@ -49,7 +49,7 @@ namespace SeamlessInteriors
         // The tall narrow ones only, by their glass's proportions.
         private static bool IsRadarUpperCasement(InteriorWindowOpening opening)
         {
-            return opening.PaneRoot != null && IsWindowModel(opening, RADAR_GLASS_MODELS) && opening.GlassHeight > opening.GlassWidth * 1.8f;
+            return IsWindowModel(opening, RADAR_GLASS_MODELS) && opening.GlassHeight > opening.GlassWidth * 1.8f;
         }
 
         private static List<WindowSash> BuildRadarCasement(InteriorWindowOpening opening, int index, out string why)
