@@ -40,6 +40,21 @@ namespace SeamlessInteriors
                 ViewCaller, ViewFilter, RootView, Count
             }
 
+            // The co-op mod's whole update and what SI answers for it, reported apart: the first holds the others.
+            internal enum CoopCall
+            {
+                ModUpdate, GuidOfObject, GuidSearch, GuidIndex, PresenceCheck, FireSearch, Count
+            }
+
+            private static readonly string[] s_CoopCallNames =
+            {
+                "13bit-update", "id-of-object", "id-search", "id-room-index", "present-check", "fire-search"
+            };
+
+            private static readonly long[] s_CoopCalls = new long[(int)CoopCall.Count];
+            private static readonly long[] s_CoopTicks = new long[(int)CoopCall.Count];
+            private static readonly long[] s_CoopMaximumTicks = new long[(int)CoopCall.Count];
+
             private static readonly string[] s_SectionNames =
             {
                 "light-guard", "frame-ticks", "closed-time", "exterior-fx", "doorless-exit",
@@ -249,6 +264,36 @@ namespace SeamlessInteriors
                 if (elapsed > s_ScanMaximumTicks[index]) s_ScanMaximumTicks[index] = elapsed;
             }
 
+            // Times one call; a long one is also listed among the steps of its frame.
+            internal static void Timed(CoopCall kind, long start)
+            {
+                if (start == 0L) return;
+
+                long elapsed = Stopwatch.GetTimestamp() - start;
+                int index = (int)kind;
+                s_CoopCalls[index]++;
+                s_CoopTicks[index] += elapsed;
+                if (elapsed > s_CoopMaximumTicks[index]) s_CoopMaximumTicks[index] = elapsed;
+
+                if (elapsed * 1000.0 / Stopwatch.Frequency >= MAX_REPORT_MILLISECONDS) Step(s_CoopCallNames[index], start);
+            }
+
+            // "name = time per frame (calls per frame, worst single call)".
+            private static void LogCoopCalls(double millisecondsPerTick)
+            {
+                var line = new StringBuilder();
+                for (int index = 0; index < (int)CoopCall.Count; index++)
+                {
+                    if (s_CoopCalls[index] == 0) continue;
+                    line.Append(' ').Append(s_CoopCallNames[index]).Append('=')
+                        .Append((s_CoopTicks[index] * millisecondsPerTick / s_Frames).ToString("F3", CultureInfo.InvariantCulture)).Append("ms(")
+                        .Append(((double)s_CoopCalls[index] / s_Frames).ToString("F2", CultureInfo.InvariantCulture)).Append("x, worst ")
+                        .Append((s_CoopMaximumTicks[index] * millisecondsPerTick).ToString("F1", CultureInfo.InvariantCulture)).Append("ms)");
+                }
+
+                if (line.Length > 0) ModLogger.Info($"[PERF-MULTIPLAYER] per frame:{line}");
+            }
+
             internal static void Toggle()
             {
                 SetEnabled(!On, true);
@@ -369,6 +414,7 @@ namespace SeamlessInteriors
                     $"[PERF-MEMORY] {selfKb + otherKb:F0} KB allocated per frame: SI {selfKb:F0} KB, others {otherKb:F0} KB | heap {heapMb} MB"));
 
                 LogScans(millisecondsPerTick);
+                LogCoopCalls(millisecondsPerTick);
 
                 s_LightingModeMessage = FormattableString.Invariant($"FPS {fps:F0} | SI {totalMilliseconds:F2} ms/kare | {place}");
                 s_LightingModeMessageTimer = 3f;
@@ -416,6 +462,9 @@ namespace SeamlessInteriors
                 Array.Clear(s_ScanTicks, 0, s_ScanTicks.Length);
                 Array.Clear(s_ScanMaximumTicks, 0, s_ScanMaximumTicks.Length);
                 Array.Clear(s_ScanObjects, 0, s_ScanObjects.Length);
+                Array.Clear(s_CoopCalls, 0, s_CoopCalls.Length);
+                Array.Clear(s_CoopTicks, 0, s_CoopTicks.Length);
+                Array.Clear(s_CoopMaximumTicks, 0, s_CoopMaximumTicks.Length);
                 s_BytesSelf = 0;
                 s_BytesOther = 0;
                 s_Frames = 0;

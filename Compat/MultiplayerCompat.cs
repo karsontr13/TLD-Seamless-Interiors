@@ -32,6 +32,7 @@ namespace SeamlessInteriors
         // The mod keys a region's furniture records by their kind and the object's id.
         private const string FURNITURE_RECORD_KEY_PREFIX = "decoration|";
         private static object s_RegionRecord;
+        private static long s_ModUpdateStart;
         private static string s_SettledRoomsRegion;
         private static int s_SettledRoomsGeneration;
         private static PropertyInfo s_RecordContainers;
@@ -470,12 +471,14 @@ namespace SeamlessInteriors
         // The mod sees the real region, so SI's views and their check of who is asking are off while it updates.
         private static void BeginModUpdate(out bool __state)
         {
+            s_ModUpdateStart = SeamlessInteriorsMod.PerfProbe.Begin();
             __state = SeamlessInteriorsMod.BeginRealView();
         }
 
         private static void EndModUpdate(bool __state)
         {
             SeamlessInteriorsMod.EndRealView(__state);
+            SeamlessInteriorsMod.PerfProbe.Timed(SeamlessInteriorsMod.PerfProbe.CoopCall.ModUpdate, s_ModUpdateStart);
         }
 
         // The mod searches only switched-on objects and searches the whole scene again for each one it misses,

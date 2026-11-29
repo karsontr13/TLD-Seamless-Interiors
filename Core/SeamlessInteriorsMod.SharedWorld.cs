@@ -45,6 +45,8 @@ namespace SeamlessInteriors
         private static readonly Dictionary<int, SharedGuidEntry> s_SharedGuidEntries = new Dictionary<int, SharedGuidEntry>();
         private static readonly Dictionary<string, GameObject> s_SharedGuidObjects = new Dictionary<string, GameObject>();
         private static float s_NextSharedGuidIndexTime;
+        private const float MISSING_GUID_RETRY_SECONDS = 60f;
+        private static readonly Dictionary<string, float> s_MissingGuids = new Dictionary<string, float>();
 
         // Read before the saved content returns, so ids that content or the co-op mod bring later are never changed.
         private static void RememberAuthoredGuids(SeamlessInteriorInstance instance)
@@ -62,6 +64,14 @@ namespace SeamlessInteriors
         }
 
         internal static string SharedGuidOf(GameObject gameObject)
+        {
+            long timingStart = PerfProbe.Begin();
+            string guid = ReadSharedGuid(gameObject);
+            PerfProbe.Timed(PerfProbe.CoopCall.GuidOfObject, timingStart);
+            return guid;
+        }
+
+        private static string ReadSharedGuid(GameObject gameObject)
         {
             string ownGuid = ObjectGuid.MaybeGetGuidFromGameObject(gameObject);
             if (string.IsNullOrEmpty(ownGuid) || ownGuid.StartsWith(SHARED_GUID_MARKER, System.StringComparison.Ordinal)) return ownGuid;
@@ -85,6 +95,14 @@ namespace SeamlessInteriors
 
         internal static GameObject FindBySharedGuid(string guid)
         {
+            long timingStart = PerfProbe.Begin();
+            GameObject found = SearchBySharedGuid(guid);
+            PerfProbe.Timed(PerfProbe.CoopCall.GuidSearch, timingStart);
+            return found;
+        }
+
+        private static GameObject SearchBySharedGuid(string guid)
+        {
             // An object another player's mod spawned carries the id as its own, so the game knows it.
             GameObject registered = Il2CppTLD.PDID.PdidTable.GetGameObject(guid);
             if (guid == null || !guid.StartsWith(SHARED_GUID_MARKER, System.StringComparison.Ordinal)) return registered;
@@ -93,14 +111,31 @@ namespace SeamlessInteriors
             GameObject found;
             if (s_SharedGuidObjects.TryGetValue(guid, out found) && found != null) return found;
 
+            // Walking every room is slow, so an id it did not turn up is left alone for a while.
+            float searchAgainTime;
+            if (s_MissingGuids.TryGetValue(guid, out searchAgainTime) && Time.unscaledTime < searchAgainTime) return null;
             if (Time.unscaledTime < s_NextSharedGuidIndexTime) return null;
             s_NextSharedGuidIndexTime = Time.unscaledTime + SHARED_GUID_INDEX_INTERVAL_SECONDS;
+
+            long indexStart = PerfProbe.Begin();
             IndexRoomGuids();
-            return s_SharedGuidObjects.TryGetValue(guid, out found) && found != null ? found : null;
+            PerfProbe.Timed(PerfProbe.CoopCall.GuidIndex, indexStart);
+            if (s_SharedGuidObjects.TryGetValue(guid, out found) && found != null) return found;
+
+            s_MissingGuids[guid] = Time.unscaledTime + MISSING_GUID_RETRY_SECONDS;
+            return null;
         }
 
         // The game's own fire search compares the fire's real guid, so a per-building id is resolved first.
         internal static Fire FindFireBySharedGuid(string guid)
+        {
+            long timingStart = PerfProbe.Begin();
+            Fire fire = SearchFireBySharedGuid(guid);
+            PerfProbe.Timed(PerfProbe.CoopCall.FireSearch, timingStart);
+            return fire;
+        }
+
+        private static Fire SearchFireBySharedGuid(string guid)
         {
             if (guid != null && guid.StartsWith(SHARED_GUID_MARKER, System.StringComparison.Ordinal))
             {
@@ -125,6 +160,7 @@ namespace SeamlessInteriors
         {
             s_SharedGuidEntries.Clear();
             s_SharedGuidObjects.Clear();
+            s_MissingGuids.Clear();
             s_NextSharedGuidIndexTime = 0f;
         }
 
@@ -157,6 +193,14 @@ namespace SeamlessInteriors
 
         // Switched on, or switched off only because SI closed its room or hid it behind an open one.
         internal static bool IsPresentForOtherPlayers(GameObject gameObject)
+        {
+            long timingStart = PerfProbe.Begin();
+            bool present = IsSwitchedOnApartFromRooms(gameObject);
+            PerfProbe.Timed(PerfProbe.CoopCall.PresenceCheck, timingStart);
+            return present;
+        }
+
+        private static bool IsSwitchedOnApartFromRooms(GameObject gameObject)
         {
             if (gameObject.activeInHierarchy) return true;
 
