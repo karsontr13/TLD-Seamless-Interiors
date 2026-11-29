@@ -252,6 +252,9 @@ namespace SeamlessInteriors
         public readonly HashSet<string> OwnPlaceableGuids = new HashSet<string>();
         // Every guid the interior itself came with, filled only while a co-op mod is installed (SharedWorld.cs).
         public readonly HashSet<string> AuthoredGuids = new HashSet<string>();
+        // The random sets holding containers, and the containers that came switched off (SharedLoot.cs).
+        internal readonly List<RoomRandomSet> RandomSets = new List<RoomRandomSet>();
+        public readonly HashSet<int> AuthoredOffContainers = new HashSet<int>();
         // Other houses' furniture guids that this room's placed records were rebuilt without.
         public readonly HashSet<string> ReplacedPlacedGuids = new HashSet<string>();
 

@@ -32,6 +32,8 @@ namespace SeamlessInteriors
         // The mod keys a region's furniture records by their kind and the object's id.
         private const string FURNITURE_RECORD_KEY_PREFIX = "decoration|";
         private static object s_RegionRecord;
+        private static string s_SettledRoomsRegion;
+        private static int s_SettledRoomsGeneration;
         private static PropertyInfo s_RecordContainers;
         private static PropertyInfo s_RecordObjects;
         private static PropertyInfo s_HostWorldInfo;
@@ -285,10 +287,12 @@ namespace SeamlessInteriors
             {
                 if (!s_ReportedReady) ModLogger.Info($"{TAG} Every building is ready; the world is shared.");
                 s_ReportedReady = true;
+                SettleRoomsOnce(__0);
                 return;
             }
 
             s_ReportedReady = false;
+            s_SettledRoomsRegion = null;
             if (Time.unscaledTime >= s_NextWaitingReport)
             {
                 s_NextWaitingReport = Time.unscaledTime + WAITING_REPORT_SECONDS;
@@ -314,28 +318,39 @@ namespace SeamlessInteriors
             s_RegionRecord = __1;
         }
 
-        // Runs before the mod notes how the region's furniture stands, so what is settled here is not sent as a change.
-        private static void SettleContainersBeforeBaseline()
+        // Before the mod first reads the region, once per load: the rooms get the random sets and boxes every player gets.
+        private static void SettleRoomsOnce(string region)
+        {
+            if (s_SettledRoomsGeneration == SeamlessInteriorsMod.s_SceneGeneration && s_SettledRoomsRegion == region) return;
+            try
+            {
+                string worldId = SharedWorldId();
+                if (string.IsNullOrEmpty(worldId)) return;
+                s_SettledRoomsGeneration = SeamlessInteriorsMod.s_SceneGeneration;
+                s_SettledRoomsRegion = region;
+
+                int pickedSets, keptSets;
+                SeamlessInteriorsMod.SettleRoomLoot(worldId, out pickedSets, out keptSets);
+                ModLogger.Info($"{TAG} Rooms settled by the shared world: {pickedSets} random sets picked, {keptSets} kept as searched; "
+                    + SeamlessInteriorsMod.DescribeRoomContainers() + ".");
+            }
+            catch (Exception exception) { ReportOnce("room random sets", exception); }
+        }
+
+        // Runs after the mod applied the record and before it notes how the furniture stands, so nothing here is sent as a change.
+        private static void ShowRecordedContainersBeforeBaseline()
         {
             if (s_RegionRecord == null || s_RecordContainers == null || s_RecordObjects == null) return;
             try
             {
-                string worldId = SharedWorldId();
                 var sharedContainers = s_RecordContainers.GetValue(s_RegionRecord) as IDictionary;
                 var sharedObjects = s_RecordObjects.GetValue(s_RegionRecord) as IDictionary;
-                if (string.IsNullOrEmpty(worldId) || sharedContainers == null || sharedObjects == null)
-                {
-                    ModLogger.Warning($"{TAG} The shared world's id or record could not be read; room containers may differ between players.");
-                    return;
-                }
+                if (sharedContainers == null || sharedObjects == null) return;
 
-                int standing, absent;
-                SeamlessInteriorsMod.SettleRoomContainerChances(worldId, sharedContainers, sharedObjects, FURNITURE_RECORD_KEY_PREFIX,
-                    out standing, out absent);
-                if (standing + absent > 0)
-                    ModLogger.Info($"{TAG} Room containers with a spawn chance, settled by the shared world: {standing} stand, {absent} are absent.");
+                SeamlessInteriorsMod.ShowRecordedContainers(sharedContainers, sharedObjects, FURNITURE_RECORD_KEY_PREFIX);
+                ModLogger.Info($"{TAG} With the shared record applied, {SeamlessInteriorsMod.DescribeRoomContainers()}.");
             }
-            catch (Exception exception) { ReportOnce("container spawn chance", exception); }
+            catch (Exception exception) { ReportOnce("recorded containers", exception); }
         }
 
         // A client is told the world's id when it joins; the host holds it in its own record.
@@ -371,7 +386,7 @@ namespace SeamlessInteriors
                 || s_WorldHostStore == null || s_WorldStoreId == null) missing.Add("shared world id");
 
             Patch(harmony, s_WorldSyncType, "OnSceneSnapshot", nameof(RememberRegionRecord), null, missing);
-            Patch(harmony, decorationSyncType, "Baseline", nameof(SettleContainersBeforeBaseline), null, missing);
+            Patch(harmony, decorationSyncType, "Baseline", nameof(ShowRecordedContainersBeforeBaseline), null, missing);
         }
 
         private static void InstallWindowSharing(HarmonyLib.Harmony harmony, Type objectSyncType, List<string> missing)

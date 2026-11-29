@@ -1794,6 +1794,7 @@ namespace SeamlessInteriors
 
             // The template's own ids, while it still has them (VanillaIndex.cs).
             CaptureVanillaFacts(instance);
+            if (MultiplayerCompat.IsInstalled) GuardedCall(() => RememberRoomLoot(instance), instance.Config.ResolvedInstanceId, "random sets");
             stepStart = PerfProbe.Step("legacy-check+facts", stepStart);
             s_LoadTrace = trace;
             trace?.Begin();

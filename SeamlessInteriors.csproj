@@ -199,6 +199,7 @@
     <Compile Include="Compat\MultiplayerCompat.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.SharedWorld.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.SharedWindows.cs" />
+    <Compile Include="Core\SeamlessInteriorsMod.SharedLoot.cs" />
     <Compile Include="Compat\SeamlessInteriorsApi.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.Audio.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.RoomSound.cs" />
