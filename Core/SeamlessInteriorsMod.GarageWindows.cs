@@ -16,13 +16,17 @@ namespace SeamlessInteriors
         // The transom lies within this of the glass's row seam, on the room side.
         private const float GARAGE_TRANSOM_REACH = 0.07f, GARAGE_TRANSOM_DEPTH = 0.05f;
 
-        private static readonly Dictionary<string, bool> s_GarageWindowKnown = new Dictionary<string, bool>();
+        // Windows on one pane are told apart by their glass centre, to the centimetre.
+        private const float GARAGE_KEY_STEPS_PER_METER = 100f;
+        private static readonly Dictionary<(int, int, int, int), bool> s_GarageWindowKnown = new Dictionary<(int, int, int, int), bool>();
 
         private static bool IsGarageWindow(InteriorWindowOpening opening)
         {
-            if (opening.PaneRoot == null || !IsWindowModel(opening, GARAGE_GLASS_MODELS)) return false;
+            if (!IsWindowModel(opening, GARAGE_GLASS_MODELS)) return false;
             // Asked every frame from outside; the panes are measured once a window.
-            string key = opening.PaneRoot.GetInstanceID() + ":" + opening.GlassCenter.ToString("F2");
+            Vector3 glassCenter = opening.GlassCenter;
+            var key = (opening.PaneRoot.GetInstanceID(), Mathf.RoundToInt(glassCenter.x * GARAGE_KEY_STEPS_PER_METER),
+                Mathf.RoundToInt(glassCenter.y * GARAGE_KEY_STEPS_PER_METER), Mathf.RoundToInt(glassCenter.z * GARAGE_KEY_STEPS_PER_METER));
             bool known;
             if (s_GarageWindowKnown.TryGetValue(key, out known)) return known;
             MeshFilter glassMeshFilter;

@@ -1363,15 +1363,35 @@ namespace SeamlessInteriors
         private static bool IsSlideUpWindowModel(InteriorWindowOpening opening) { return IsWindowModel(opening, SLIDE_UP_WINDOW_MODELS); }
         private static bool IsSlideRightWindowModel(InteriorWindowOpening opening) { return IsWindowModel(opening, SLIDE_RIGHT_WINDOW_MODELS); }
 
+        // Reading a name from the game allocates, and these are asked about every window every frame.
+        private static readonly Dictionary<int, string[]> s_WindowModelNames = new Dictionary<int, string[]>();
+
         private static bool IsWindowModel(InteriorWindowOpening opening, string[] models)
         {
             var paneRoot = opening.PaneRoot;
-            if (paneRoot == null) return false;
-            if (StartsWithModel(paneRoot.name, models)) return true;
-            // Coastal House H and Grey Mother's number their panes (Object022, GlassPane029); their group carries the model.
-            if (paneRoot.parent != null && StartsWithModel(paneRoot.parent.name, models)) return true;
-            for (int childIndex = 0; childIndex < paneRoot.childCount; childIndex++) if (StartsWithModel(paneRoot.GetChild(childIndex).name, models)) return true;
+            if (!IsAliveDirect(paneRoot)) return false;
+
+            int paneId = paneRoot.GetInstanceID();
+            string[] names;
+            if (!s_WindowModelNames.TryGetValue(paneId, out names))
+            {
+                names = ReadWindowModelNames(paneRoot);
+                s_WindowModelNames[paneId] = names;
+            }
+
+            for (int index = 0; index < names.Length; index++)
+                if (StartsWithModel(names[index], models)) return true;
             return false;
+        }
+
+        // The pane's own name, its group's and its children's, any of which may carry the model.
+        private static string[] ReadWindowModelNames(Transform paneRoot)
+        {
+            var names = new List<string> { paneRoot.name };
+            // Coastal House H and Grey Mother's number their panes (Object022, GlassPane029); their group carries the model.
+            if (paneRoot.parent != null) names.Add(paneRoot.parent.name);
+            for (int childIndex = 0; childIndex < paneRoot.childCount; childIndex++) names.Add(paneRoot.GetChild(childIndex).name);
+            return names.ToArray();
         }
 
         private static bool StartsWithModel(string name, string[] models)
