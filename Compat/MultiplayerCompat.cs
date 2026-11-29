@@ -1,6 +1,7 @@
 using Il2Cpp;
 using MelonLoader;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
@@ -28,6 +29,17 @@ namespace SeamlessInteriors
 
         private static Type s_WorldSyncType;
         private static PropertyInfo s_IsHost;
+        // The mod keys a region's furniture records by their kind and the object's id.
+        private const string FURNITURE_RECORD_KEY_PREFIX = "decoration|";
+        private static object s_RegionRecord;
+        private static PropertyInfo s_RecordContainers;
+        private static PropertyInfo s_RecordObjects;
+        private static PropertyInfo s_HostWorldInfo;
+        private static FieldInfo s_WorldInfoId;
+        private static FieldInfo s_WorldLink;
+        private static PropertyInfo s_WorldLinkHost;
+        private static PropertyInfo s_WorldHostStore;
+        private static PropertyInfo s_WorldStoreId;
         // SI's window changes travel as the mod's own object records: it stores and passes on kinds it does not know.
         private const string WINDOW_RECORD_KIND = "si_window";
         private const string WINDOW_ON = "1";
@@ -83,10 +95,10 @@ namespace SeamlessInteriors
             foreach (string update in new[] { "OnUpdate", "OnLateUpdate" })
                 Patch(harmony, modType, update, nameof(BeginModUpdate), null, missing, nameof(EndModUpdate));
 
-            Patch(harmony, decorationSyncType, "Baseline", null, nameof(SettleContainersAfterBaseline), missing);
             Type coopNetworkType = ModAssembly.GetType(NETWORK_NAMESPACE + "CoopNetwork");
             s_IsHost = coopNetworkType != null ? AccessTools.Property(coopNetworkType, "IsHost") : null;
             if (s_IsHost == null) missing.Add("CoopNetwork.IsHost");
+            InstallContainerSharing(harmony, decorationSyncType, coopNetworkType, missing);
 
             InstallWindowSharing(harmony, objectSyncType, missing);
             Patch(harmony, decorationSyncType, "Baseline", null, nameof(ShareHostWindowsAfterBaseline), missing);
@@ -296,18 +308,70 @@ namespace SeamlessInteriors
             catch (Exception exception) { ReportOnce("host windows", exception); }
         }
 
-        // Runs once the mod has noted how the region's furniture stands, so what the roll switches off is sent to the others.
-        private static void SettleContainersAfterBaseline()
+        // The shared record of the region being entered, which the mod applies before it notes how the furniture stands.
+        private static void RememberRegionRecord(object __1)
         {
-            if (s_IsHost == null) return;
+            s_RegionRecord = __1;
+        }
+
+        // Runs before the mod notes how the region's furniture stands, so what is settled here is not sent as a change.
+        private static void SettleContainersBeforeBaseline()
+        {
+            if (s_RegionRecord == null || s_RecordContainers == null || s_RecordObjects == null) return;
             try
             {
-                bool isHost = (bool)s_IsHost.GetValue(null);
-                int settled = SeamlessInteriorsMod.SettleRoomContainerChances(isHost);
-                if (settled > 0)
-                    ModLogger.Info($"{TAG} {settled} room containers with a spawn chance were " + (isHost ? "rolled by the host." : "left to the host's roll."));
+                string worldId = SharedWorldId();
+                var sharedContainers = s_RecordContainers.GetValue(s_RegionRecord) as IDictionary;
+                var sharedObjects = s_RecordObjects.GetValue(s_RegionRecord) as IDictionary;
+                if (string.IsNullOrEmpty(worldId) || sharedContainers == null || sharedObjects == null)
+                {
+                    ModLogger.Warning($"{TAG} The shared world's id or record could not be read; room containers may differ between players.");
+                    return;
+                }
+
+                int standing, absent;
+                SeamlessInteriorsMod.SettleRoomContainerChances(worldId, sharedContainers, sharedObjects, FURNITURE_RECORD_KEY_PREFIX,
+                    out standing, out absent);
+                if (standing + absent > 0)
+                    ModLogger.Info($"{TAG} Room containers with a spawn chance, settled by the shared world: {standing} stand, {absent} are absent.");
             }
             catch (Exception exception) { ReportOnce("container spawn chance", exception); }
+        }
+
+        // A client is told the world's id when it joins; the host holds it in its own record.
+        private static string SharedWorldId()
+        {
+            object hostWorld = s_HostWorldInfo.GetValue(null);
+            if (hostWorld != null) return s_WorldInfoId.GetValue(hostWorld) as string;
+
+            object worldLink = s_WorldLink.GetValue(null);
+            object worldHost = worldLink != null ? s_WorldLinkHost.GetValue(worldLink) : null;
+            object store = worldHost != null ? s_WorldHostStore.GetValue(worldHost) : null;
+            return store != null ? s_WorldStoreId.GetValue(store) as string : null;
+        }
+
+        private static void InstallContainerSharing(HarmonyLib.Harmony harmony, Type decorationSyncType, Type coopNetworkType, List<string> missing)
+        {
+            Type sceneRecordType = ModAssembly.GetType(WORLD_NAMESPACE + "SceneRecord");
+            s_RecordContainers = sceneRecordType != null ? AccessTools.Property(sceneRecordType, "Containers") : null;
+            s_RecordObjects = sceneRecordType != null ? AccessTools.Property(sceneRecordType, "Objects") : null;
+            if (s_RecordContainers == null || s_RecordObjects == null) missing.Add("SceneRecord");
+
+            Type worldInfoType = ModAssembly.GetType(NETWORK_NAMESPACE + "WorldInfoData");
+            s_HostWorldInfo = coopNetworkType != null ? AccessTools.Property(coopNetworkType, "HostWorld") : null;
+            s_WorldInfoId = worldInfoType != null ? AccessTools.Field(worldInfoType, "WorldId") : null;
+            s_WorldLink = coopNetworkType != null ? AccessTools.Field(coopNetworkType, "s_World") : null;
+            Type worldLinkType = ModAssembly.GetType(WORLD_NAMESPACE + "WorldLink");
+            Type worldHostType = ModAssembly.GetType(WORLD_NAMESPACE + "WorldHost");
+            Type worldStoreType = ModAssembly.GetType(WORLD_NAMESPACE + "WorldStore");
+            s_WorldLinkHost = worldLinkType != null ? AccessTools.Property(worldLinkType, "Host") : null;
+            s_WorldHostStore = worldHostType != null ? AccessTools.Property(worldHostType, "Store") : null;
+            s_WorldStoreId = worldStoreType != null ? AccessTools.Property(worldStoreType, "WorldId") : null;
+            if (s_HostWorldInfo == null || s_WorldInfoId == null || s_WorldLink == null || s_WorldLinkHost == null
+                || s_WorldHostStore == null || s_WorldStoreId == null) missing.Add("shared world id");
+
+            Patch(harmony, s_WorldSyncType, "OnSceneSnapshot", nameof(RememberRegionRecord), null, missing);
+            Patch(harmony, decorationSyncType, "Baseline", nameof(SettleContainersBeforeBaseline), null, missing);
         }
 
         private static void InstallWindowSharing(HarmonyLib.Harmony harmony, Type objectSyncType, List<string> missing)

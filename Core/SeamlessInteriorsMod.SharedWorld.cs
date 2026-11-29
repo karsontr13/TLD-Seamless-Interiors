@@ -1,4 +1,5 @@
 using Il2Cpp;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -176,25 +177,42 @@ namespace SeamlessInteriors
             return true;
         }
 
-        // The game rolls a container's spawn chance long after its room is built, and the co-op mod read that as a removal.
-        // Only the host rolls; two separate rolls would take away the containers either of them missed.
-        internal static int SettleRoomContainerChances(bool rollHere)
+        // Furniture SI switched off because it left its room; a shared spawn chance never brings it back.
+        private static readonly HashSet<int> s_FurnitureTakenFromRooms = new HashSet<int>();
+
+        // Each game rolls a container's spawn chance by itself, at no fixed time. In a shared world every player works out
+        // the same answer from the world's id and the container's id, whatever the player's own game rolled.
+        internal static void SettleRoomContainerChances(string worldId, IDictionary sharedContainers, IDictionary sharedObjects,
+            string furnitureKeyPrefix, out int standing, out int absent)
         {
-            int settled = 0;
+            standing = 0;
+            absent = 0;
             foreach (var instance in ActiveInteriors.Values)
             {
                 if (instance == null || instance.MasterInterior == null || instance.Config.ExteriorSceneName != s_SharedRegionName) continue;
                 foreach (Container container in instance.MasterInterior.GetComponentsInChildren<Container>(true))
                 {
-                    if (container == null || container.m_RolledSpawnChance || !container.m_StartHasBeenCalled) continue;
-                    if (container.m_SpawnChance >= CERTAIN_SPAWN_CHANCE || !container.gameObject.activeSelf) continue;
+                    if (container == null || container.m_SpawnChance >= CERTAIN_SPAWN_CHANCE) continue;
+                    string guid = SharedGuidOf(container.gameObject);
+                    if (string.IsNullOrEmpty(guid)) continue;
 
-                    if (rollHere) container.UpdateContainer();
-                    else container.m_RolledSpawnChance = true;
-                    settled++;
+                    container.m_RolledSpawnChance = true;
+                    // What the shared record says about the furniture, or this player's own doing, stands as it is.
+                    if (sharedObjects.Contains(furnitureKeyPrefix + guid)) continue;
+                    if (s_FurnitureTakenFromRooms.Contains(container.gameObject.GetInstanceID())) continue;
+                    if (container.m_Inspected || (container.m_Items != null && container.m_Items.Count > 0)) continue;
+
+                    bool stands = sharedContainers.Contains(guid) || DoesSharedContainerSpawn(worldId, guid, container.m_SpawnChance);
+                    if (container.gameObject.activeSelf != stands) container.gameObject.SetActive(stands);
+                    if (stands) standing++;
+                    else absent++;
                 }
             }
-            return settled;
+        }
+
+        private static bool DoesSharedContainerSpawn(string worldId, string guid, float spawnChance)
+        {
+            return (uint)StableHash(worldId + "/" + guid) % (uint)CERTAIN_SPAWN_CHANCE < spawnChance;
         }
 
         private static SeamlessInteriorInstance BuildingStandingAt(Vector3 position)
