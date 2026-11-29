@@ -196,21 +196,9 @@ namespace SeamlessInteriors
             }
             if (insideKeys.Count == 0) return;
 
-            // Scene-wide, count ONLY our own keys.
-            var counts = new Dictionary<string, int>(insideKeys.Count);
-            long searchStart = PerfProbe.Begin();
-            var sceneGuids = SceneScan.GuidsAll();
-            PerfProbe.Step("duplicate-scene-search", searchStart);
-            foreach (var guid in sceneGuids)
-            {
-                if (guid == null) continue;
-                string key = ModGuid(guid);
-                if (string.IsNullOrEmpty(key) || !insideKeys.Contains(key)) continue;
-
-                int count;
-                counts.TryGetValue(key, out count);
-                counts[key] = count + 1;
-            }
+            long countStart = PerfProbe.Begin();
+            Dictionary<string, int> counts = CountModGuidHolders(insideKeys);
+            PerfProbe.Step("duplicate-id-count", countStart);
 
             // Count > 1 means the key exists outside the clone too: drop the clone's copy.
             foreach (var objectGuid in insideGuidComponents)

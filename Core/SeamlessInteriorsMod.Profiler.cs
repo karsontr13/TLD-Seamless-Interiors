@@ -35,7 +35,7 @@ namespace SeamlessInteriors
             // Object searches counted apart from the sections that contain them, so a scan says which search spent the time.
             internal enum Scan
             {
-                SceneGear, ScenePlaceables, SceneGuids, SceneContainers, SceneRenderers,
+                SceneGear, ScenePlaceables, SceneContainers, SceneRenderers,
                 CloneGear, ClonePlaceables, CloneRenderers, CloneColliders, CloneComponents,
                 ViewCaller, ViewFilter, RootView, Count
             }
@@ -60,7 +60,7 @@ namespace SeamlessInteriors
 
             private static readonly string[] s_ScanNames =
             {
-                "scene-items", "scene-furniture", "scene-guids", "scene-containers", "scene-renderers",
+                "scene-items", "scene-furniture", "scene-containers", "scene-renderers",
                 "clone-items", "clone-furniture", "clone-renderers", "clone-colliders", "clone-components",
                 "view-caller", "view-filter", "root-view"
             };
