@@ -239,6 +239,13 @@ namespace SeamlessInteriors
 
         private static WindowSash BuildSash(InteriorWindowOpening opening, int index, bool cutFrame, out string why)
         {
+            s_SashBuildWorldVertices = new Dictionary<int, CachedWorldVertices>();
+            try { return BuildSashForModel(opening, index, cutFrame, out why); }
+            finally { s_SashBuildWorldVertices = null; }
+        }
+
+        private static WindowSash BuildSashForModel(InteriorWindowOpening opening, int index, bool cutFrame, out string why)
+        {
             if (IsSlideRightWindowModel(opening)) return BuildPaneSash(opening, index, false, out why);
             if (IsWindowModel(opening, PANE_SLIDE_UP_WINDOW_MODELS)) return BuildPaneSash(opening, index, true, out why);
             if (IsWindowModel(opening, GLASS_ONLY_SLIDE_UP_MODELS)) return BuildGlassOnlySash(opening, index, out why);
@@ -492,12 +499,30 @@ namespace SeamlessInteriors
             sashMesh.uv = barTextureCoordinate;
         }
 
-        // A mesh's points in world space, worked out here from its matrix: one engine call a point froze the game
-        // on a house's whole interior mesh (12 000 points, Grey Mother's).
+        private struct CachedWorldVertices { public Matrix4x4 LocalToWorld; public Vector3[] Points; }
+
+        // World points already worked out for the sash being built; null outside a build, where meshes may change. Read only.
+        private static Dictionary<int, CachedWorldVertices> s_SashBuildWorldVertices;
+
         private static Vector3[] WorldVerts(MeshFilter meshFilter)
         {
-            var localToWorld = meshFilter.transform.localToWorldMatrix;
-            var localVertices = meshFilter.sharedMesh.vertices;
+            Mesh mesh = meshFilter.sharedMesh;
+            Matrix4x4 localToWorld = meshFilter.transform.localToWorldMatrix;
+            if (s_SashBuildWorldVertices == null) return ComputeWorldVertices(mesh, localToWorld);
+
+            int meshId = mesh.GetInstanceID();
+            CachedWorldVertices cached;
+            if (s_SashBuildWorldVertices.TryGetValue(meshId, out cached) && cached.LocalToWorld == localToWorld) return cached.Points;
+            Vector3[] points = ComputeWorldVertices(mesh, localToWorld);
+            s_SashBuildWorldVertices[meshId] = new CachedWorldVertices { LocalToWorld = localToWorld, Points = points };
+            return points;
+        }
+
+        // A mesh's points in world space, worked out here from its matrix: one engine call a point froze the game
+        // on a house's whole interior mesh (12 000 points, Grey Mother's).
+        private static Vector3[] ComputeWorldVertices(Mesh mesh, Matrix4x4 localToWorld)
+        {
+            var localVertices = mesh.vertices;
             int vertexCount = localVertices.Length;
             var worldVertices = new Vector3[vertexCount];
             for (int index = 0; index < vertexCount; index++)
@@ -1302,8 +1327,11 @@ namespace SeamlessInteriors
                         var layer = apertureIndex < outsideInBuilding.Covers.Count ? outsideInBuilding.Covers[apertureIndex] : null;
 
                         // Open or shut: the sash is part of the window.
+                        bool waitingForBuildTurn = false;
                         bool sashHere = roomShown && room >= 0 && apertureIndex < outsideInBuilding.ApertureOpenings.Count && IsOpenableWindow(row, room, outsideInBuilding.ApertureOpenings[apertureIndex])
-                                     && KeepOutsideSash(outsideInBuilding.InstanceId, room, outsideInBuilding.ApertureOpenings[apertureIndex], layer, open);
+                                     && KeepOutsideSash(outsideInBuilding.InstanceId, room, outsideInBuilding.ApertureOpenings[apertureIndex], layer, open, out waitingForBuildTurn);
+                        // Its cover is left as it is until the sash is there: a cut made without it would take the wrong seam.
+                        if (waitingForBuildTurn) continue;
 
                         // Open, the building's cover is cut at the rail and the sash carries its lower part up; shut, the whole cover is the glass on the snow bank's plane.
                         bool hall = room >= 0 && apertureIndex < outsideInBuilding.ApertureOpenings.Count && IsHingedWindow(outsideInBuilding.ApertureOpenings[apertureIndex]);
@@ -1459,14 +1487,25 @@ namespace SeamlessInteriors
             s_OutsideSashFailures.Remove(OutsideSashFailureKey(opening, roomWindow));
         }
 
-        // True while the window has its sash standing in the borrowed room.
-        private static bool KeepOutsideSash(string instanceId, int roomWindow, InteriorWindowOpening opening, WindowCoverLayer layer, bool open)
+        private static int s_OutsideSashBuildFrame = -1;
+
+        // One outside sash is built a frame, so a room shown from outside does not build all of them in one.
+        private static bool TryTakeOutsideSashBuildTurn()
         {
+            if (s_OutsideSashBuildFrame == Time.frameCount) return false;
+            s_OutsideSashBuildFrame = Time.frameCount;
+            return true;
+        }
+
+        // True while the window has its sash standing in the borrowed room.
+        private static bool KeepOutsideSash(string instanceId, int roomWindow, InteriorWindowOpening opening, WindowCoverLayer layer, bool open, out bool waitingForBuildTurn)
+        {
+            waitingForBuildTurn = false;
             if (!OpenableWindows) return false;
             // The room's own sash, there until the frame after the player leaves, still holds the glass cut.
             if (opening.PaneRoot == null) return false;
             // The hall's pair of hinged sashes.
-            if (IsHingedWindow(opening)) return KeepOutsideHallSashes(instanceId, roomWindow, opening);
+            if (IsHingedWindow(opening)) return KeepOutsideHallSashes(instanceId, roomWindow, opening, out waitingForBuildTurn);
             foreach (var inside in s_WindowSashes) if (inside.PaneRoot == opening.PaneRoot) return false;
 
             OutsideSash kept = null;
@@ -1482,6 +1521,7 @@ namespace SeamlessInteriors
             // A failed build is tried again a little later, a limited number of times.
             if (kept.Sash == null && Time.realtimeSinceStartup >= kept.RetryAt)
             {
+                if (!TryTakeOutsideSashBuildTurn()) { waitingForBuildTurn = true; return false; }
                 string failureReason;
                 kept.Sash = BuildSash(opening, roomWindow, false, out failureReason);
                 if (kept.Sash == null) kept.RetryAt = NextOutsideSashAttemptTime(instanceId, opening, roomWindow, failureReason);

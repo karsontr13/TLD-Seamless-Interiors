@@ -699,6 +699,13 @@ namespace SeamlessInteriors
 
         private static List<WindowSash> BuildHallSashes(InteriorWindowOpening opening, int index, out string why)
         {
+            s_SashBuildWorldVertices = new Dictionary<int, CachedWorldVertices>();
+            try { return BuildHingedSashesForModel(opening, index, out why); }
+            finally { s_SashBuildWorldVertices = null; }
+        }
+
+        private static List<WindowSash> BuildHingedSashesForModel(InteriorWindowOpening opening, int index, out string why)
+        {
             why = null;
             if (IsGarageWindow(opening)) return BuildGarageSashes(opening, index, out why);
             if (IsSingleCasementWindow(opening)) return BuildSingleCasement(opening, index, out why);
@@ -1130,8 +1137,9 @@ namespace SeamlessInteriors
 
         // Seen from outside: the borrowed room gets both the hopper and the casement turned as their states say, and the building's cover loses the cells of open panes.
 
-        private static bool KeepOutsideHallSashes(string instanceId, int roomWindow, InteriorWindowOpening opening)
+        private static bool KeepOutsideHallSashes(string instanceId, int roomWindow, InteriorWindowOpening opening, out bool waitingForBuildTurn)
         {
+            waitingForBuildTurn = false;
             OutsideSash kept = null;
             foreach (var held in s_OutsideSashes)
                 if (held.InstanceId == instanceId && held.RoomWindow == roomWindow) { kept = held; break; }
@@ -1143,6 +1151,7 @@ namespace SeamlessInteriors
             kept.Wanted = true;
             if (kept.Sash == null && Time.realtimeSinceStartup >= kept.RetryAt)
             {
+                if (!TryTakeOutsideSashBuildTurn()) { waitingForBuildTurn = true; return false; }
                 string failureReason;
                 var builtSashes = BuildHallSashes(opening, roomWindow, out failureReason);
                 if (builtSashes != null && builtSashes.Count > 0)
