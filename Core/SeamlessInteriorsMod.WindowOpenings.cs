@@ -912,6 +912,9 @@ namespace SeamlessInteriors
             var seenPaneRoots = new HashSet<int>();
             var renderers = instance.MasterInterior.GetComponentsInChildren<MeshRenderer>(true);
 
+            // Which objects have a backdrop beneath them, asked once per object in this scan.
+            var backdropBelowByObject = new Dictionary<int, bool>();
+
             // Loose panes first: a parent holding glass on more than one wall is a house, not a window; its panes are joined into windows by where they stand.
             var loosePanes = new HashSet<int>();
             {
@@ -924,7 +927,7 @@ namespace SeamlessInteriors
                     if (!candidate.gameObject.activeSelf) continue;   // switched off by the game; see the loop below
                     // A row's many-pane sheet is cut by its own geometry below, not read as one piece.
                     if (IsRoomManyPaneObject(instance, candidate.gameObject.name)) continue;
-                    Transform root = FindWindowRoot(candidate.transform, rootTransform);
+                    Transform root = FindWindowRoot(candidate.transform, rootTransform, backdropBelowByObject);
                     if (root == null) continue;
                     List<MeshRenderer> under;
                     if (!byRoot.TryGetValue(root.GetInstanceID(), out under)) { under = new List<MeshRenderer>(); byRoot[root.GetInstanceID()] = under; rootNames[root.GetInstanceID()] = root.name; }
@@ -974,7 +977,7 @@ namespace SeamlessInteriors
                 // The window's root is the nearest ancestor that owns a backdrop, not always the glass's parent; a bent glass is several windows.
                 if (TryAddBentGlassOpenings(glassRenderer, renderers, result)) continue;
 
-                Transform paneRoot = FindWindowRoot(glassRenderer.transform, rootTransform);
+                Transform paneRoot = FindWindowRoot(glassRenderer.transform, rootTransform, backdropBelowByObject);
                 if (paneRoot == null) continue;
                 if (!seenPaneRoots.Add(paneRoot.GetInstanceID())) continue;   // one opening per window
 
@@ -1636,6 +1639,56 @@ namespace SeamlessInteriors
             return true;
         }
 
+        // The renderers that can be the wall around a hole: no backdrop, glass or shadow, with a readable mesh.
+        private static List<MeshFilter> CollectNoGlassWallFilters(MeshRenderer[] renderers)
+        {
+            var wallFilters = new List<MeshFilter>();
+            for (int index = 0; index < renderers.Length; index++)
+            {
+                var wall = renderers[index];
+                if (wall == null || wall.sharedMaterial == null) continue;
+                string objectName = wall.gameObject.name, materialName = wall.sharedMaterial.name;
+                if (MatchesWindowRole(3, objectName, materialName) || MatchesWindowRole(0, objectName, materialName)) continue;
+                if (objectName.IndexOf("Shadow", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                var wallFilter = wall.GetComponent<MeshFilter>();
+                if (wallFilter == null || wallFilter.sharedMesh == null || !wallFilter.sharedMesh.isReadable) continue;
+                wallFilters.Add(wallFilter);
+            }
+            return wallFilters;
+        }
+
+        // The box round each connected piece's points, keyed by the piece's root point, in the order the pieces appear.
+        private static Dictionary<int, Bounds> PieceBounds(Vector3[] worldVertices, int[] parent)
+        {
+            var lowestCorners = new Dictionary<int, Vector3>();
+            var highestCorners = new Dictionary<int, Vector3>();
+            var pieceOrder = new List<int>();
+            for (int index = 0; index < worldVertices.Length; index++)
+            {
+                int piece = RootOf(parent, index);
+                Vector3 point = worldVertices[index], lowest, highest;
+                if (!lowestCorners.TryGetValue(piece, out lowest))
+                {
+                    pieceOrder.Add(piece);
+                    lowestCorners[piece] = point;
+                    highestCorners[piece] = point;
+                    continue;
+                }
+                highest = highestCorners[piece];
+                lowestCorners[piece] = new Vector3(System.Math.Min(lowest.x, point.x), System.Math.Min(lowest.y, point.y), System.Math.Min(lowest.z, point.z));
+                highestCorners[piece] = new Vector3(System.Math.Max(highest.x, point.x), System.Math.Max(highest.y, point.y), System.Math.Max(highest.z, point.z));
+            }
+
+            var pieces = new Dictionary<int, Bounds>();
+            foreach (int piece in pieceOrder)
+            {
+                var bounds = new Bounds();
+                bounds.SetMinMax(lowestCorners[piece], highestCorners[piece]);
+                pieces[piece] = bounds;
+            }
+            return pieces;
+        }
+
         private static void TryAddOpeningsWithNoGlass(SeamlessInteriorInstance instance, MeshRenderer[] renderers, List<InteriorWindowOpening> result)
         {
             Transform rootTransform = instance.MasterInterior.transform;
@@ -1647,6 +1700,8 @@ namespace SeamlessInteriors
             if (!any) return;                                                                            // a room with no window found is not helped by this
 
             int found = result.Count;
+            List<MeshFilter> wallFilters = null;
+            var wallPointsByFilter = new Dictionary<int, Vector3[]>();
             for (int index = 0; index < renderers.Length; index++)
             {
                 var sheet = renderers[index];
@@ -1662,7 +1717,8 @@ namespace SeamlessInteriors
                 var byPlace = new Dictionary<Vector3Int, int>();
                 for (int vertexIndex = 0; vertexIndex < vertices.Length; vertexIndex++)
                 {
-                    var place = new Vector3Int(Mathf.RoundToInt(vertices[vertexIndex].x * 100f), Mathf.RoundToInt(vertices[vertexIndex].y * 100f), Mathf.RoundToInt(vertices[vertexIndex].z * 100f));
+                    Vector3 vertex = vertices[vertexIndex];
+                    var place = new Vector3Int((int)System.Math.Round(vertex.x * 100f), (int)System.Math.Round(vertex.y * 100f), (int)System.Math.Round(vertex.z * 100f));
                     int first;
                     if (byPlace.TryGetValue(place, out first)) parent[vertexIndex] = first; else { byPlace[place] = vertexIndex; parent[vertexIndex] = vertexIndex; }
                 }
@@ -1674,16 +1730,8 @@ namespace SeamlessInteriors
                 }
 
                 Transform sheetTransform = sheet.transform;
-                var world = new Vector3[vertices.Length];
-                var pieces = new Dictionary<int, Bounds>();
-                for (int vertexIndex = 0; vertexIndex < vertices.Length; vertexIndex++)
-                {
-                    world[vertexIndex] = sheetTransform.TransformPoint(vertices[vertexIndex]);
-                    int piece = RootOf(parent, vertexIndex);
-                    Bounds bounds;
-                    if (pieces.TryGetValue(piece, out bounds)) { bounds.Encapsulate(world[vertexIndex]); pieces[piece] = bounds; }
-                    else pieces[piece] = new Bounds(world[vertexIndex], Vector3.zero);
-                }
+                var world = WorldVerts(filter);
+                var pieces = PieceBounds(world, parent);
 
                 foreach (var pair in pieces)
                 {
@@ -1715,29 +1763,31 @@ namespace SeamlessInteriors
                     // The wall's corners round the piece, in the piece's own frame.
                     float reachAlong = 0f;
                     for (int vertexIndex = 0; vertexIndex < world.Length; vertexIndex++)
-                        if (RootOf(parent, vertexIndex) == pair.Key) reachAlong = Mathf.Max(reachAlong, Mathf.Abs(Vector3.Dot(world[vertexIndex] - middle, along)));
+                        if (RootOf(parent, vertexIndex) == pair.Key) reachAlong = System.Math.Max(reachAlong, System.Math.Abs(NoGarbageMath.Dot(NoGarbageMath.Sub(world[vertexIndex], middle), along)));
                     reachAlong = Mathf.Max(reachAlong, 1.2f);
                     float reachUp = Mathf.Max(pieceBounds.extents.y, 0.6f);
                     var corners = new List<Vector2>();
-                    for (int rendererIndex = 0; rendererIndex < renderers.Length; rendererIndex++)
+                    if (wallFilters == null) wallFilters = CollectNoGlassWallFilters(renderers);
+                    for (int wallIndex = 0; wallIndex < wallFilters.Count; wallIndex++)
                     {
-                        var wall = renderers[rendererIndex];
-                        if (wall == null || wall == sheet || wall.sharedMaterial == null) continue;
-                        if (MatchesWindowRole(3, wall.gameObject.name, wall.sharedMaterial.name) || MatchesWindowRole(0, wall.gameObject.name, wall.sharedMaterial.name)) continue;
-                        if (wall.gameObject.name.IndexOf("Shadow", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
-                        var wallFilter = wall.GetComponent<MeshFilter>();
-                        if (wallFilter == null || wallFilter.sharedMesh == null || !wallFilter.sharedMesh.isReadable) continue;
-                        Transform wallTransform = wall.transform;
+                        var wallFilter = wallFilters[wallIndex];
+                        Transform wallTransform = wallFilter.transform;
                         // Only a mesh that contains the hole, judged by the mesh's own box, since renderer bounds cannot be trusted while the room is switched off.
                         if (wallFilter.sharedMesh.bounds.SqrDistance(wallTransform.InverseTransformPoint(middle)) > 0.01f) continue;
-                        Vector3[] wallVertices = wallFilter.sharedMesh.vertices;
-                        for (int vertexIndex = 0; vertexIndex < wallVertices.Length; vertexIndex++)
+                        int filterId = wallFilter.GetInstanceID();
+                        Vector3[] wallPoints;
+                        if (!wallPointsByFilter.TryGetValue(filterId, out wallPoints))
                         {
-                            Vector3 wallPoint = wallTransform.TransformPoint(wallVertices[vertexIndex]) - middle;
-                            float depth = Vector3.Dot(wallPoint, intoRoom);
-                            if (Mathf.Abs(depth) > NO_GLASS_WALL_EITHER_SIDE) continue;
-                            float alongCoordinate = Vector3.Dot(wallPoint, along);
-                            if (Mathf.Abs(alongCoordinate) > reachAlong + 0.3f || Mathf.Abs(wallPoint.y) > reachUp + 0.3f) continue;
+                            wallPoints = WorldVerts(wallFilter);
+                            wallPointsByFilter[filterId] = wallPoints;
+                        }
+                        for (int vertexIndex = 0; vertexIndex < wallPoints.Length; vertexIndex++)
+                        {
+                            Vector3 wallPoint = NoGarbageMath.Sub(wallPoints[vertexIndex], middle);
+                            float depth = NoGarbageMath.Dot(wallPoint, intoRoom);
+                            if (System.Math.Abs(depth) > NO_GLASS_WALL_EITHER_SIDE) continue;
+                            float alongCoordinate = NoGarbageMath.Dot(wallPoint, along);
+                            if (System.Math.Abs(alongCoordinate) > reachAlong + 0.3f || System.Math.Abs(wallPoint.y) > reachUp + 0.3f) continue;
                             corners.Add(new Vector2(alongCoordinate, wallPoint.y));
                         }
                     }
@@ -1746,7 +1796,7 @@ namespace SeamlessInteriors
                     float left = -(reachAlong + 0.3f), right = reachAlong + 0.3f, bottom = -(reachUp + 0.3f), top = reachUp + 0.3f;
                     for (int cornerIndex = 0; cornerIndex < corners.Count; cornerIndex++)
                     {
-                        if (Mathf.Abs(corners[cornerIndex].y) >= NO_GLASS_MIDDLE_BAND) continue;
+                        if (System.Math.Abs(corners[cornerIndex].y) >= NO_GLASS_MIDDLE_BAND) continue;
                         if (corners[cornerIndex].x < 0f && corners[cornerIndex].x > left) left = corners[cornerIndex].x;
                         if (corners[cornerIndex].x > 0f && corners[cornerIndex].x < right) right = corners[cornerIndex].x;
                     }
@@ -1805,21 +1855,34 @@ namespace SeamlessInteriors
         }
 
         // The nearest ancestor of a glass pane, at most three levels up and never the clone root, that has a backdrop beneath it; falls back to the glass's parent.
-        private static Transform FindWindowRoot(Transform glass, Transform cloneRoot)
+        private static Transform FindWindowRoot(Transform glass, Transform cloneRoot, Dictionary<int, bool> backdropBelowByObject)
         {
             Transform current = glass.parent;
             for (int up = 0; up < 3 && current != null && current != cloneRoot; up++, current = current.parent)
             {
-                var renderers = current.GetComponentsInChildren<MeshRenderer>(true);
-                for (int innerIndex = 0; innerIndex < renderers.Length; innerIndex++)
+                int objectId = current.GetInstanceID();
+                bool backdropBelow;
+                if (!backdropBelowByObject.TryGetValue(objectId, out backdropBelow))
                 {
-                    var meshRenderer = renderers[innerIndex];
-                    if (meshRenderer == null) continue;
-                    string materialName = meshRenderer.sharedMaterial != null ? meshRenderer.sharedMaterial.name : string.Empty;
-                    if (MatchesWindowRole(3, meshRenderer.gameObject.name, materialName)) return current;
+                    backdropBelow = HasBackdropBelow(current);
+                    backdropBelowByObject[objectId] = backdropBelow;
                 }
+                if (backdropBelow) return current;
             }
             return glass.parent;
+        }
+
+        private static bool HasBackdropBelow(Transform root)
+        {
+            var renderers = root.GetComponentsInChildren<MeshRenderer>(true);
+            for (int index = 0; index < renderers.Length; index++)
+            {
+                var meshRenderer = renderers[index];
+                if (meshRenderer == null) continue;
+                string materialName = meshRenderer.sharedMaterial != null ? meshRenderer.sharedMaterial.name : string.Empty;
+                if (MatchesWindowRole(3, meshRenderer.gameObject.name, materialName)) return true;
+            }
+            return false;
         }
 
         // Every renderer of one role under a pane, since a pane can carry several (for example one frost mesh per variant).
