@@ -350,6 +350,7 @@ namespace SeamlessInteriors
                 if (eyeDistance <= WINDOW_PORTAL_MINIMUM_EYE_DISTANCE) continue;
 
                 if (!IsWindowOpeningOnScreen(opening, corner)) continue;
+                if (IsWindowBehindWalls(index, opening, main, eye)) continue;   // see HiddenWindows.cs
 
                 // The pane's apparent size (foreshortened area over squared straight-line distance), used only to rank openings when more are visible than there are slots.
                 float straight = Mathf.Max((opening.PortalCenter - eye).magnitude, 0.1f);
@@ -1183,6 +1184,7 @@ namespace SeamlessInteriors
             s_WindowPortalInstanceId = id;
             BeginHidingParkedRoomShadow(instance);
             BeginLimitingParkedViewDistance(instance);   // see ParkedViewDistance.cs
+            BeginSkippingHiddenWindows(instance, s_WindowPortalOpenings.Count);
             BeginWindowViewAmbient();       // see WindowViewAmbient.cs
             QueueGlassSnow(instance, id);   // see WindowSnow.BuildingToRoom.cs
 
@@ -1672,6 +1674,7 @@ namespace SeamlessInteriors
 
             try { EndHidingParkedRoomShadow(); } catch { }
             try { EndLimitingParkedViewDistance(); } catch { }
+            try { EndSkippingHiddenWindows(); } catch { }
             try { EndWindowViewAmbient(); } catch { }
             try { TeardownWallCameras(); } catch { }
             try { TeardownViewMotion(); } catch { }
