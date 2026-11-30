@@ -326,6 +326,7 @@ namespace SeamlessInteriors
         private static void RenderWindowPortals(Camera main)
         {
             RestoreParkedRoomShadow();      // the backstop; see ParkedRoomShadow.cs
+            RestoreParkedViewDistance();
             RestoreWindowViewAmbient();
             Vector3 eye = main.transform.position;
 
@@ -1181,6 +1182,7 @@ namespace SeamlessInteriors
 
             s_WindowPortalInstanceId = id;
             BeginHidingParkedRoomShadow(instance);
+            BeginLimitingParkedViewDistance(instance);   // see ParkedViewDistance.cs
             BeginWindowViewAmbient();       // see WindowViewAmbient.cs
             QueueGlassSnow(instance, id);   // see WindowSnow.BuildingToRoom.cs
 
@@ -1669,6 +1671,7 @@ namespace SeamlessInteriors
             // Each cleanup step stands alone, so one failure does not abandon the rest and leave a half-removed portal system.
 
             try { EndHidingParkedRoomShadow(); } catch { }
+            try { EndLimitingParkedViewDistance(); } catch { }
             try { EndWindowViewAmbient(); } catch { }
             try { TeardownWallCameras(); } catch { }
             try { TeardownViewMotion(); } catch { }
