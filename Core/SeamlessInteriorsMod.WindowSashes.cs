@@ -72,6 +72,8 @@ namespace SeamlessInteriors
 
         private static readonly List<WindowSash> s_WindowSashes = new List<WindowSash>();
         private static string s_WindowSashesKey;
+        // The first room window not yet looked at for a sash under that key.
+        private static int s_NextSashRoomWindow;
         private static bool s_WindowSashesFailed;
 
         // Room windows standing open, by building. Written with the window record at the game's save.
@@ -138,8 +140,8 @@ namespace SeamlessInteriors
                 {
                     TeardownWindowSashes();
                     s_WindowSashesKey = key;
-                    if (key != null) BuildWindowSashes();
                 }
+                if (s_WindowSashesKey != null) BuildNextWindowSash();
 
                 float now = Time.realtimeSinceStartup;
                 for (int index = 0; index < s_WindowSashes.Count; index++)
@@ -161,35 +163,40 @@ namespace SeamlessInteriors
             }
         }
 
-        private static void BuildWindowSashes()
+        // One window's sashes a frame: a whole room's in one frame stalled the entry for 100-240 ms.
+        private static void BuildNextWindowSash()
         {
+            if (s_NextSashRoomWindow >= s_WindowPortalOpenings.Count) return;
             SeamlessInteriorInstance instance;
             if (!ActiveInteriors.TryGetValue(s_WindowPortalInstanceId, out instance) || instance == null) return;
             BuildingWindowOverride row;
             if (!TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out row)) row = null;
 
-            for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
+            while (s_NextSashRoomWindow < s_WindowPortalOpenings.Count)
             {
-                if (!IsOpenableWindow(row, index, s_WindowPortalOpenings[index])) continue;
-                string why;
-                if (IsHingedWindow(s_WindowPortalOpenings[index]))
-                {
-                    var hinged = BuildHallSashes(s_WindowPortalOpenings[index], index, out why);
-                    if (hinged != null) s_WindowSashes.AddRange(hinged);
-                    if (why != null)
-                        ModLogger.Warning($"[WINDOW-SASH] {s_WindowPortalInstanceId}: room window {index} got no sash: {why}");
-                    continue;
-                }
-                var sash = BuildSash(s_WindowPortalOpenings[index], index, true, out why);
-                if (sash == null)
-                {
-                    ModLogger.Warning($"[WINDOW-SASH] {s_WindowPortalInstanceId}: room window {index} got no sash: {why}");
-                    continue;
-                }
-                s_WindowSashes.Add(sash);
+                int roomWindow = s_NextSashRoomWindow++;
+                if (!IsOpenableWindow(row, roomWindow, s_WindowPortalOpenings[roomWindow])) continue;
+                BuildRoomWindowSashes(roomWindow);
+                break;
             }
-            if (s_DebugBounds)
+            if (s_DebugBounds && s_NextSashRoomWindow >= s_WindowPortalOpenings.Count)
                 ModLogger.Info($"[WINDOW-SASH] {s_WindowPortalInstanceId}: {s_WindowSashes.Count} openable windows.");
+        }
+
+        private static void BuildRoomWindowSashes(int roomWindow)
+        {
+            string why;
+            if (IsHingedWindow(s_WindowPortalOpenings[roomWindow]))
+            {
+                var hinged = BuildHallSashes(s_WindowPortalOpenings[roomWindow], roomWindow, out why);
+                if (hinged != null) s_WindowSashes.AddRange(hinged);
+                if (why != null)
+                    ModLogger.Warning($"[WINDOW-SASH] {s_WindowPortalInstanceId}: room window {roomWindow} got no sash: {why}");
+                return;
+            }
+            var sash = BuildSash(s_WindowPortalOpenings[roomWindow], roomWindow, true, out why);
+            if (sash == null) ModLogger.Warning($"[WINDOW-SASH] {s_WindowPortalInstanceId}: room window {roomWindow} got no sash: {why}");
+            else s_WindowSashes.Add(sash);
         }
 
         // The frame: the window's widest mesh that is not glass, frost or snow and is not deeper than a frame.
@@ -465,15 +472,16 @@ namespace SeamlessInteriors
         }
 
         // Each bar is laid on the frame's face using the frame's own texture coordinates so it carries the frame's grain and wear.
-        private static void LayBarsOnFrame(Mesh sashMesh, Transform paneRoot, MeshFilter frameMeshFilter, Vector3 origin, Vector3 firstAxis, Vector3 secondAxis, Vector3 outwardDirection,
-                                           float postLow, float postHigh, float bStart, Vector2 fallback)
+        // Returns the frame's faces it read, so a caller that needs them again does not read the mesh twice.
+        private static FrameFaces LayBarsOnFrame(Mesh sashMesh, Transform paneRoot, MeshFilter frameMeshFilter, Vector3 origin, Vector3 firstAxis, Vector3 secondAxis, Vector3 outwardDirection,
+                                                 float postLow, float postHigh, float secondAxisStart, Vector2 fallback)
         {
             var frame = new FrameFaces(frameMeshFilter, origin, firstAxis, secondAxis, outwardDirection);
             float postIn = postLow + 0.005f;
             int triangle;
-            Vector2 originTextureCoordinate = frame.TextureCoordinateAt(new Vector2(postIn, bStart), fallback, out triangle);
-            Vector2 perSecondAxis = (frame.TextureCoordinateAt(new Vector2(postIn, bStart + 0.3f), originTextureCoordinate, out triangle) - originTextureCoordinate) / 0.3f;
-            Vector2 perFirstAxis = (frame.TextureCoordinateAt(new Vector2(postIn + 0.02f, bStart), originTextureCoordinate, out triangle) - originTextureCoordinate) / 0.02f;
+            Vector2 originTextureCoordinate = frame.TextureCoordinateAt(new Vector2(postIn, secondAxisStart), fallback, out triangle);
+            Vector2 perSecondAxis = (frame.TextureCoordinateAt(new Vector2(postIn, secondAxisStart + 0.3f), originTextureCoordinate, out triangle) - originTextureCoordinate) / 0.3f;
+            Vector2 perFirstAxis = (frame.TextureCoordinateAt(new Vector2(postIn + 0.02f, secondAxisStart), originTextureCoordinate, out triangle) - originTextureCoordinate) / 0.02f;
             float postSpan = Mathf.Max(postHigh - postLow - 0.01f, 0.005f);
             var local = sashMesh.vertices;
             var barTextureCoordinate = new Vector2[local.Length];
@@ -497,6 +505,7 @@ namespace SeamlessInteriors
                 }
             }
             sashMesh.uv = barTextureCoordinate;
+            return frame;
         }
 
         private struct CachedWorldVertices { public Matrix4x4 LocalToWorld; public Vector3[] Points; }
@@ -529,9 +538,11 @@ namespace SeamlessInteriors
             {
                 Vector3 localVertex = localVertices[index];
                 float vertexX = localVertex.x, vertexY = localVertex.y, vertexZ = localVertex.z;
-                worldVertices[index] = new Vector3(localToWorld.m00 * vertexX + localToWorld.m01 * vertexY + localToWorld.m02 * vertexZ + localToWorld.m03,
-                                   localToWorld.m10 * vertexX + localToWorld.m11 * vertexY + localToWorld.m12 * vertexZ + localToWorld.m13,
-                                   localToWorld.m20 * vertexX + localToWorld.m21 * vertexY + localToWorld.m22 * vertexZ + localToWorld.m23);
+                Vector3 worldVertex = default(Vector3);
+                worldVertex.x = localToWorld.m00 * vertexX + localToWorld.m01 * vertexY + localToWorld.m02 * vertexZ + localToWorld.m03;
+                worldVertex.y = localToWorld.m10 * vertexX + localToWorld.m11 * vertexY + localToWorld.m12 * vertexZ + localToWorld.m13;
+                worldVertex.z = localToWorld.m20 * vertexX + localToWorld.m21 * vertexY + localToWorld.m22 * vertexZ + localToWorld.m23;
+                worldVertices[index] = worldVertex;
             }
             return worldVertices;
         }
@@ -555,7 +566,10 @@ namespace SeamlessInteriors
                 for (int index = 0; index < world.Length; index++)
                 {
                     Vector3 cornerOffset = NoGarbageMath.Sub(world[index], origin);
-                    ProjectedPoints[index] = new Vector2(NoGarbageMath.Dot(cornerOffset, firstAxis), NoGarbageMath.Dot(cornerOffset, secondAxis));
+                    // Field by field: a Vector2 constructor is a call into the game, once a point.
+                    Vector2 projected = default(Vector2);
+                    projected.x = NoGarbageMath.Dot(cornerOffset, firstAxis); projected.y = NoGarbageMath.Dot(cornerOffset, secondAxis);
+                    ProjectedPoints[index] = projected;
                     OutwardDistances[index] = NoGarbageMath.Dot(cornerOffset, outwardDirection);
                 }
             }
@@ -686,13 +700,12 @@ namespace SeamlessInteriors
             if (float.IsNaN(seam)) { why = "the glass is one pane"; return null; }
 
             // The opening inside the frame, from its room face, leaving out the rail round the seam.
-            var frameVerts = CopyVerts(frameMeshFilter.sharedMesh);
             var frameTransform = frameMeshFilter.transform;
             float roomFace = float.MaxValue;
             var world = WorldVerts(frameMeshFilter);
             // A frame beside the glass may hold other windows' frames too: only this window's part counts.
-            var near = new bool[frameVerts.Length];
-            for (int innerIndex = 0; innerIndex < frameVerts.Length; innerIndex++)
+            var near = new bool[world.Length];
+            for (int innerIndex = 0; innerIndex < world.Length; innerIndex++)
             {
                 near[innerIndex] = !frameBeside || IsNearOpening(NoGarbageMath.Sub(world[innerIndex], origin), opening, rightDirection, upDirection, outwardDirection);
                 if (near[innerIndex]) roomFace = System.Math.Min(roomFace, NoGarbageMath.Dot(NoGarbageMath.Sub(world[innerIndex], origin), outwardDirection));
@@ -798,6 +811,7 @@ namespace SeamlessInteriors
                 sash.FrameMf = frameMeshFilter;
                 sash.FrameOwn = frameMeshFilter.sharedMesh;
                 sash.FrameCut = Object.Instantiate(sash.FrameOwn);
+                var frameVertices = CopyVerts(sash.FrameOwn);
                 for (int innerIndex = 0; innerIndex < world.Length; innerIndex++)
                 {
                     if (!near[innerIndex]) continue;
@@ -805,9 +819,9 @@ namespace SeamlessInteriors
                     float depthCoordinate = NoGarbageMath.Dot(cornerOffset, outwardDirection), rightCoordinate = NoGarbageMath.Dot(cornerOffset, rightDirection), upCoordinate = NoGarbageMath.Dot(cornerOffset, upDirection);
                     // A double window's bays end at the jambs already: its cut stays inside them.
                     if (depthCoordinate >= 0f || System.Math.Abs(upCoordinate - seam) >= 0.1f || !InBays(rightCoordinate, bays, left, right, bays != null ? 0.01f : 0.1f)) continue;
-                    frameVerts[innerIndex] = frameTransform.InverseTransformPoint(NoGarbageMath.AddScaled(world[innerIndex], outwardDirection, -depthCoordinate));
+                    frameVertices[innerIndex] = frameTransform.InverseTransformPoint(NoGarbageMath.AddScaled(world[innerIndex], outwardDirection, -depthCoordinate));
                 }
-                sash.FrameCut.vertices = frameVerts;
+                sash.FrameCut.vertices = frameVertices;
                 sash.FrameCut.RecalculateBounds();
                 frameMeshFilter.sharedMesh = sash.FrameCut;
             }
@@ -829,9 +843,8 @@ namespace SeamlessInteriors
             // the material of the part the rail is in (Grey Mother's frame is in the house's 7-material mesh).
             if (frameBeside && railLow < railHigh)
             {
-                LayBarsOnFrame(sash.SashMesh, paneRoot, frameMeshFilter, origin, upDirection, rightDirection, outwardDirection, railLow, railHigh, left + 0.04f, Vector2.zero);
+                var faces = LayBarsOnFrame(sash.SashMesh, paneRoot, frameMeshFilter, origin, upDirection, rightDirection, outwardDirection, railLow, railHigh, left + 0.04f, Vector2.zero);
                 int triangle;
-                var faces = new FrameFaces(frameMeshFilter, origin, upDirection, rightDirection, outwardDirection);
                 faces.TextureCoordinateAt(new Vector2(seam, (left + right) * 0.5f), Vector2.zero, out triangle);
                 sashMaterial = faces.MaterialOf(triangle, frameRenderer, sashMaterial);
             }
@@ -1684,6 +1697,7 @@ namespace SeamlessInteriors
             foreach (var sash in s_WindowSashes) TeardownSash(sash);
             s_WindowSashes.Clear();
             s_WindowSashesKey = null;
+            s_NextSashRoomWindow = 0;
         }
 
         private static void TeardownSash(WindowSash sash)
