@@ -441,6 +441,7 @@ namespace SeamlessInteriors
             if (main == null) return;
 
             RestoreParkedRoomShadow();      // the backstops; a camera switched off between its callbacks
+            RestoreParkedViewDistance();
             RestoreWindowViewAmbient();     // must not leave its switch in the player's own view
             RestoreWallShell();
 
@@ -470,6 +471,7 @@ namespace SeamlessInteriors
                     if (eyeDistance <= WINDOW_PORTAL_MINIMUM_EYE_DISTANCE) continue;
                     // Leaves the visible part in s_WindowPortalPoly.
                     if (!IsWindowOpeningOnScreen(opening, corner)) continue;
+                    if (IsWindowBehindWalls(index, opening, main, eye)) continue;   // see HiddenWindows.cs
                     s_WallMemberOnScreen[index] = true;
                     group.Visible = true;
                     for (int pointIndex = 0; pointIndex < s_WindowPortalPoly.Count; pointIndex++)

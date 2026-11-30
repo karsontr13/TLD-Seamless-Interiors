@@ -277,11 +277,11 @@ namespace SeamlessInteriors
                 if (room == RoomCenters.Count)
                 {
                     if (pairsSoFar == 0) return;
-                    Vector3 mean = Vector3.zero;
-                    for (int index = 0; index < Current.Length; index++) if (Current[index] >= 0) mean += Flat(RoomCenters[index] - ShellCenters[Current[index]]);
-                    mean /= pairsSoFar;
+                    Vector3 total = new Vector3(0f, 0f, 0f);
+                    for (int index = 0; index < Current.Length; index++) if (Current[index] >= 0) total = NoGarbageMath.Add(total, FlatOffset(index));
+                    Vector3 mean = new Vector3(total.x / pairsSoFar, total.y / pairsSoFar, total.z / pairsSoFar);
                     float error = 0f;
-                    for (int index = 0; index < Current.Length; index++) if (Current[index] >= 0) error += (Flat(RoomCenters[index] - ShellCenters[Current[index]]) - mean).magnitude;
+                    for (int index = 0; index < Current.Length; index++) if (Current[index] >= 0) error += NoGarbageMath.Length(NoGarbageMath.Sub(FlatOffset(index), mean));
                     error /= pairsSoFar;
 
                     // Height breaks a tie on the plan, and only a tie: between layouts equal on the plan, the one whose heights agree better wins.
@@ -289,13 +289,13 @@ namespace SeamlessInteriors
                     for (int index = 0; index < Current.Length; index++) if (Current[index] >= 0) meanUp += RoomCenters[index].y - ShellCenters[Current[index]].y;
                     meanUp /= pairsSoFar;
                     float errorUp = 0f;
-                    for (int index = 0; index < Current.Length; index++) if (Current[index] >= 0) errorUp += Mathf.Abs(RoomCenters[index].y - ShellCenters[Current[index]].y - meanUp);
+                    for (int index = 0; index < Current.Length; index++) if (Current[index] >= 0) errorUp += System.Math.Abs(RoomCenters[index].y - ShellCenters[Current[index]].y - meanUp);
                     errorUp /= pairsSoFar;
 
                     // More pairs first; between equal counts, the layout that agrees best.
                     bool better = pairsSoFar > BestPairs
                                || (pairsSoFar == BestPairs && error < BestError - WINDOW_PATTERN_PLAN_TIE)
-                               || (pairsSoFar == BestPairs && Mathf.Abs(error - BestError) <= WINDOW_PATTERN_PLAN_TIE && errorUp < BestErrorUp);
+                               || (pairsSoFar == BestPairs && System.Math.Abs(error - BestError) <= WINDOW_PATTERN_PLAN_TIE && errorUp < BestErrorUp);
                     if (better)
                     {
                         BestPairs = pairsSoFar; BestError = error; BestErrorUp = errorUp;
@@ -307,7 +307,7 @@ namespace SeamlessInteriors
                 for (int shellIndex = 0; shellIndex < ShellCenters.Count; shellIndex++)
                 {
                     if (Used[shellIndex]) continue;
-                    if (Vector3.Dot(ShellOutward[shellIndex], RoomOutward[room]) < WINDOW_PATTERN_SAME_FACING) continue;
+                    if (NoGarbageMath.Dot(ShellOutward[shellIndex], RoomOutward[room]) < WINDOW_PATTERN_SAME_FACING) continue;
                     Used[shellIndex] = true; Current[room] = shellIndex;
                     Step(room + 1, pairsSoFar + 1);
                     Used[shellIndex] = false;
@@ -318,7 +318,13 @@ namespace SeamlessInteriors
                 Step(room + 1, pairsSoFar);
             }
 
-            private static Vector3 Flat(Vector3 vector) { vector.y = 0f; return vector; }
+            // On the plan, from this room window to the building window it is paired with. NoGarbageMath: the search runs this very often.
+            private Vector3 FlatOffset(int room)
+            {
+                Vector3 offset = NoGarbageMath.Sub(RoomCenters[room], ShellCenters[Current[room]]);
+                offset.y = 0f;
+                return offset;
+            }
         }
 
         private static bool FitWindowPatternBySteps(List<Vector3> roomCenters, List<Vector3> roomOutward,
