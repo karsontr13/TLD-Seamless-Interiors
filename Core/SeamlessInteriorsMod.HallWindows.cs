@@ -1135,14 +1135,23 @@ namespace SeamlessInteriors
             OutsideSash kept = null;
             foreach (var held in s_OutsideSashes)
                 if (held.InstanceId == instanceId && held.RoomWindow == roomWindow) { kept = held; break; }
-            if (kept == null) { kept = new OutsideSash { InstanceId = instanceId, RoomWindow = roomWindow }; s_OutsideSashes.Add(kept); }
+            if (kept == null)
+            {
+                kept = new OutsideSash { InstanceId = instanceId, RoomWindow = roomWindow, RetryAt = FirstOutsideSashAttemptTime(opening, roomWindow) };
+                s_OutsideSashes.Add(kept);
+            }
             kept.Wanted = true;
             if (kept.Sash == null && Time.realtimeSinceStartup >= kept.RetryAt)
             {
-                string why;
-                var built = BuildHallSashes(opening, roomWindow, out why);
-                if (built != null && built.Count > 0) { kept.Sash = built[0]; kept.Extra = built; }
-                else kept.RetryAt = Time.realtimeSinceStartup + OUTSIDE_SASH_RETRY_SECONDS;
+                string failureReason;
+                var builtSashes = BuildHallSashes(opening, roomWindow, out failureReason);
+                if (builtSashes != null && builtSashes.Count > 0)
+                {
+                    kept.Sash = builtSashes[0];
+                    kept.Extra = builtSashes;
+                    ForgetOutsideSashFailures(opening, roomWindow);
+                }
+                else kept.RetryAt = NextOutsideSashAttemptTime(instanceId, opening, roomWindow, failureReason);
             }
             if (kept.Extra == null) return false;
             foreach (var windowSash in kept.Extra)

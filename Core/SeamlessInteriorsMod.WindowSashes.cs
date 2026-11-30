@@ -1415,6 +1415,42 @@ namespace SeamlessInteriors
         }
 
         private const float OUTSIDE_SASH_RETRY_SECONDS = 2f;
+        private const int OUTSIDE_SASH_MAXIMUM_ATTEMPTS = 3;
+
+        // Failed builds per window object and room window; one that keeps failing is not built again.
+        private static readonly Dictionary<long, int> s_OutsideSashFailures = new Dictionary<long, int>();
+
+        private static long OutsideSashFailureKey(InteriorWindowOpening opening, int roomWindow)
+        {
+            return ((long)opening.PaneRoot.GetInstanceID() << 32) | (uint)roomWindow;
+        }
+
+        // When a new entry may first build: at once, or never for a window already given up.
+        private static float FirstOutsideSashAttemptTime(InteriorWindowOpening opening, int roomWindow)
+        {
+            int failureCount;
+            bool givenUp = s_OutsideSashFailures.TryGetValue(OutsideSashFailureKey(opening, roomWindow), out failureCount)
+                           && failureCount >= OUTSIDE_SASH_MAXIMUM_ATTEMPTS;
+            return givenUp ? float.PositiveInfinity : 0f;
+        }
+
+        // Counts a failed build and returns when the next one may run.
+        private static float NextOutsideSashAttemptTime(string instanceId, InteriorWindowOpening opening, int roomWindow, string failureReason)
+        {
+            long failureKey = OutsideSashFailureKey(opening, roomWindow);
+            int failureCount;
+            s_OutsideSashFailures.TryGetValue(failureKey, out failureCount);
+            s_OutsideSashFailures[failureKey] = ++failureCount;
+            if (failureCount < OUTSIDE_SASH_MAXIMUM_ATTEMPTS) return Time.realtimeSinceStartup + OUTSIDE_SASH_RETRY_SECONDS;
+            if (s_DebugBounds)
+                ModLogger.Info($"[WINDOW-SASH] {instanceId}: room window {roomWindow} seen from outside stays without a sash: {failureReason}");
+            return float.PositiveInfinity;
+        }
+
+        private static void ForgetOutsideSashFailures(InteriorWindowOpening opening, int roomWindow)
+        {
+            s_OutsideSashFailures.Remove(OutsideSashFailureKey(opening, roomWindow));
+        }
 
         // True while the window has its sash standing in the borrowed room.
         private static bool KeepOutsideSash(string instanceId, int roomWindow, InteriorWindowOpening opening, WindowCoverLayer layer, bool open)
@@ -1429,20 +1465,20 @@ namespace SeamlessInteriors
             OutsideSash kept = null;
             foreach (var held in s_OutsideSashes)
                 if (held.InstanceId == instanceId && held.RoomWindow == roomWindow) { kept = held; break; }
-            if (kept == null) { kept = new OutsideSash { InstanceId = instanceId, RoomWindow = roomWindow }; s_OutsideSashes.Add(kept); }
+            if (kept == null)
+            {
+                kept = new OutsideSash { InstanceId = instanceId, RoomWindow = roomWindow, RetryAt = FirstOutsideSashAttemptTime(opening, roomWindow) };
+                s_OutsideSashes.Add(kept);
+            }
             kept.Wanted = true;
 
-            // A failed build is tried again a little later, not given up for the whole borrowing.
+            // A failed build is tried again a little later, a limited number of times.
             if (kept.Sash == null && Time.realtimeSinceStartup >= kept.RetryAt)
             {
-                string why;
-                kept.Sash = BuildSash(opening, roomWindow, false, out why);
-                if (kept.Sash == null)
-                {
-                    kept.RetryAt = Time.realtimeSinceStartup + OUTSIDE_SASH_RETRY_SECONDS;
-                    if (s_DebugBounds)
-                        ModLogger.Info($"[WINDOW-SASH] {instanceId}: room window {roomWindow} seen from outside got no sash: {why}");
-                }
+                string failureReason;
+                kept.Sash = BuildSash(opening, roomWindow, false, out failureReason);
+                if (kept.Sash == null) kept.RetryAt = NextOutsideSashAttemptTime(instanceId, opening, roomWindow, failureReason);
+                else ForgetOutsideSashFailures(opening, roomWindow);
             }
             if (kept.Sash == null || kept.Sash.GameObject == null) return false;
 
