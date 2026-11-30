@@ -1609,24 +1609,44 @@ namespace SeamlessInteriors
 
         // The frost texture left out past a shaped pane's glass: (x, y) over the cover's width and height, centred on
         // `centre` (across, up from the glass's centre). Null for an ordinary pane.
+        // Plain floats, and each triangle tries only the pixels in its own box: this runs while a window is built.
+        [System.Runtime.CompilerServices.MethodImpl(CoverOptimised)]
         private static float[] ShapedGlassFrostMask(InteriorWindowOpening opening, int size, float centreAcross, float centreUp, float width, float height, bool mirrored)
         {
             var outline = ShapedGlassOutline(opening);
             if (outline == null) return null;
             var mask = new float[size * size];
-            for (int rowIndex = 0; rowIndex < size; rowIndex++)
+            // A mirrored mask's columns run the other way across.
+            float acrossStep = mirrored ? -width : width;
+            for (int cornerIndex = 0; cornerIndex + 2 < outline.Count; cornerIndex += 3)
             {
-                float upCoordinate = centreUp + ((rowIndex + 0.5f) / size - 0.5f) * height;
-                for (int columnIndex = 0; columnIndex < size; columnIndex++)
+                Vector2 firstCorner = outline[cornerIndex], secondCorner = outline[cornerIndex + 1], thirdCorner = outline[cornerIndex + 2];
+                int firstColumn, lastColumn, firstRow, lastRow;
+                MaskPixelRange(System.Math.Min(firstCorner.x, System.Math.Min(secondCorner.x, thirdCorner.x)), System.Math.Max(firstCorner.x, System.Math.Max(secondCorner.x, thirdCorner.x)),
+                               centreAcross, acrossStep, size, out firstColumn, out lastColumn);
+                MaskPixelRange(System.Math.Min(firstCorner.y, System.Math.Min(secondCorner.y, thirdCorner.y)), System.Math.Max(firstCorner.y, System.Math.Max(secondCorner.y, thirdCorner.y)),
+                               centreUp, height, size, out firstRow, out lastRow);
+                for (int rowIndex = firstRow; rowIndex <= lastRow; rowIndex++)
                 {
-                    float acrossCoordinate = centreAcross + ((columnIndex + 0.5f) / size - 0.5f) * width;
-                    if (mirrored) acrossCoordinate = 2f * centreAcross - acrossCoordinate;
-                    var point = new Vector2(acrossCoordinate, upCoordinate);
-                    for (int deepIndex = 0; deepIndex + 2 < outline.Count; deepIndex += 3)
-                        if (InTriangle(point, outline[deepIndex], outline[deepIndex + 1], outline[deepIndex + 2])) { mask[rowIndex * size + columnIndex] = 1f; break; }
+                    float upCoordinate = centreUp + ((rowIndex + 0.5f) / size - 0.5f) * height;
+                    for (int columnIndex = firstColumn; columnIndex <= lastColumn; columnIndex++)
+                    {
+                        float acrossCoordinate = centreAcross + ((columnIndex + 0.5f) / size - 0.5f) * acrossStep;
+                        int pixel = rowIndex * size + columnIndex;
+                        if (mask[pixel] == 0f && InTriangle(acrossCoordinate, upCoordinate, firstCorner, secondCorner, thirdCorner)) mask[pixel] = 1f;
+                    }
                 }
             }
             return mask;
+        }
+
+        // The pixels whose centres can lie between two coordinates, with one spare on each side against rounding.
+        private static void MaskPixelRange(float lowest, float highest, float centre, float step, int size, out int firstPixel, out int lastPixel)
+        {
+            double atLowest = ((lowest - centre) / (double)step + 0.5) * size - 0.5;
+            double atHighest = ((highest - centre) / (double)step + 0.5) * size - 0.5;
+            firstPixel = (int)System.Math.Max(0.0, System.Math.Floor(System.Math.Min(atLowest, atHighest)) - 1.0);
+            lastPixel = (int)System.Math.Min(size - 1.0, System.Math.Ceiling(System.Math.Max(atLowest, atHighest)) + 1.0);
         }
 
         // The outline's top at this across, or `none` where it does not reach.
@@ -1644,11 +1664,12 @@ namespace SeamlessInteriors
             return top == float.MinValue ? none : top;
         }
 
-        private static bool InTriangle(Vector2 point, Vector2 firstCorner, Vector2 secondCorner, Vector2 thirdCorner)
+        [System.Runtime.CompilerServices.MethodImpl(CoverOptimised)]
+        private static bool InTriangle(float pointAcross, float pointUp, Vector2 firstCorner, Vector2 secondCorner, Vector2 thirdCorner)
         {
-            float firstSide = (point.x - secondCorner.x) * (firstCorner.y - secondCorner.y) - (firstCorner.x - secondCorner.x) * (point.y - secondCorner.y);
-            float secondSide = (point.x - thirdCorner.x) * (secondCorner.y - thirdCorner.y) - (secondCorner.x - thirdCorner.x) * (point.y - thirdCorner.y);
-            float thirdSide = (point.x - firstCorner.x) * (thirdCorner.y - firstCorner.y) - (thirdCorner.x - firstCorner.x) * (point.y - firstCorner.y);
+            float firstSide = (pointAcross - secondCorner.x) * (firstCorner.y - secondCorner.y) - (firstCorner.x - secondCorner.x) * (pointUp - secondCorner.y);
+            float secondSide = (pointAcross - thirdCorner.x) * (secondCorner.y - thirdCorner.y) - (secondCorner.x - thirdCorner.x) * (pointUp - thirdCorner.y);
+            float thirdSide = (pointAcross - firstCorner.x) * (thirdCorner.y - firstCorner.y) - (thirdCorner.x - firstCorner.x) * (pointUp - firstCorner.y);
             bool negative = firstSide < 0f || secondSide < 0f || thirdSide < 0f, positive = firstSide > 0f || secondSide > 0f || thirdSide > 0f;
             return !(negative && positive);
         }
