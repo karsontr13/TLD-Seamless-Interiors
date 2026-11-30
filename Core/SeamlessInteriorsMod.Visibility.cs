@@ -506,7 +506,7 @@ namespace SeamlessInteriors
         private static float s_NextStraySweep = 0f;
         private static float s_LastFullStraySweep = 0f;
         private static bool s_FirstStraySweepDone;
-        private static bool s_FirstStraySweepRunning;
+        private static bool s_StraySweepRunning;
         private static float s_StraySweepInterval = STRAY_SWEEP_INTERVAL;
         private static int s_QuietStraySweeps = 0;
         private static int s_SweptGearCount = -1;
@@ -519,7 +519,7 @@ namespace SeamlessInteriors
 
         public static void TickStraySweep(Vector3 playerPosition)
         {
-            if (s_FirstStraySweepRunning || !CanSweepStraysNow()) return;
+            if (s_StraySweepRunning || !CanSweepStraysNow()) return;
 
             if (Time.time < s_NextStraySweep) return;
             s_NextStraySweep = Time.time + s_StraySweepInterval;
@@ -546,36 +546,8 @@ namespace SeamlessInteriors
             if (full || timed) s_LastFullStraySweep = Time.time;
             s_FirstStraySweepDone = true;
 
-            if (full)
-            {
-                s_FirstStraySweepRunning = true;
-                MelonCoroutines.Start(RunFirstStraySweep(s_InitialCheckGeneration));
-                return;
-            }
-
-            long sectionStart = PerfProbe.Begin();
-            int adopted = 0, purged = 0;
-
-            SceneScan.Begin();
-            try
-            {
-                for (int index = 0; index < s_SweepTargets.Count; index++)
-                {
-                    SeamlessInteriorInstance instance = s_SweepTargets[index];
-                    if (instance.MasterInterior == null) continue;
-
-                    QuickExitSearch(instance);
-                    SweepStraysOfBuilding(instance, ref adopted, ref purged);
-                }
-            }
-            finally
-            {
-                SceneScan.SetLocal(null, null);
-                SceneScan.End();
-            }
-
-            PerfProbe.End(PerfProbe.Section.WatchdogSweep, sectionStart);
-            FinishStraySweep(adopted, purged);
+            s_StraySweepRunning = true;
+            MelonCoroutines.Start(RunStraySweep(s_InitialCheckGeneration, full));
         }
 
         // A door transition owns the visibility state for a moment after it runs, and a load is switching clones on and off behind a black screen.
@@ -585,18 +557,25 @@ namespace SeamlessInteriors
             return !s_ScreenHeldBlack && !IsLoadingInteriorScene && !IsCloningNearPlayer();
         }
 
-        // The whole-scene sweep after a load, one search or building a frame: all in one frame it stalled the game for about 130 ms.
-        private static System.Collections.IEnumerator RunFirstStraySweep(int regionGeneration)
+        // One search or building a frame: in one frame the sweep stalled the game for over 100 ms.
+        // The first sweep after a load searches the whole scene; later ones query the physics around each building.
+        private static System.Collections.IEnumerator RunStraySweep(int regionGeneration, bool searchWholeScene)
         {
-            long stepStart = PerfProbe.Begin();
-            var sceneGear = SceneScan.GearAll();
-            PerfProbe.Step("first-sweep-items", stepStart);
-            yield return null;
+            int gearCountAtStart = CountGameGear(), placeableCountAtStart = CountGamePlaceables();
+            Il2Cpp.GearItem[] sceneGear = null;
+            Il2CppTLD.Placement.Placeable[] scenePlaceables = null;
+            if (searchWholeScene)
+            {
+                long searchStart = PerfProbe.Begin();
+                sceneGear = SceneScan.GearAll();
+                PerfProbe.Step("first-sweep-items", searchStart);
+                yield return null;
 
-            stepStart = PerfProbe.Begin();
-            var scenePlaceables = SceneScan.PlaceablesAll();
-            PerfProbe.Step("first-sweep-furniture", stepStart);
-            yield return null;
+                searchStart = PerfProbe.Begin();
+                scenePlaceables = SceneScan.PlaceablesAll();
+                PerfProbe.Step("first-sweep-furniture", searchStart);
+                yield return null;
+            }
 
             int adopted = 0, purged = 0;
             for (int index = 0; index < s_SweepTargets.Count; index++)
@@ -608,27 +587,36 @@ namespace SeamlessInteriors
                 // Opened or rebuilt since the sweep began: an open building looks after its own contents.
                 if (instance.MasterInterior == null || instance.MasterInterior.activeSelf || !instance.RunCompleted || instance.IsCloningRoutineActive) continue;
 
-                stepStart = PerfProbe.Begin();
+                long buildingStart = PerfProbe.Begin();
                 SceneScan.Begin();
                 try
                 {
-                    SceneScan.SetLocal(sceneGear, scenePlaceables);
+                    if (searchWholeScene) SceneScan.SetLocal(sceneGear, scenePlaceables);
+                    else if (!QuickExitSearch(instance))
+                    {
+                        // Without the physics query the whole scene is searched, once for all the buildings left.
+                        if (sceneGear == null) sceneGear = SceneScan.GearAll();
+                        if (scenePlaceables == null) scenePlaceables = SceneScan.PlaceablesAll();
+                        SceneScan.SetLocal(sceneGear, scenePlaceables);
+                    }
                     SweepStraysOfBuilding(instance, ref adopted, ref purged);
                 }
                 // A building that fails must not leave the sweep marked as running, which would stop every later sweep.
-                catch (System.Exception exception) { ModLogger.Warning($"[STRAY-SWEEP] {instance.Config.ResolvedInstanceId}: the first sweep failed for this building: {exception}"); }
+                catch (System.Exception exception) { ModLogger.Warning($"[STRAY-SWEEP] {instance.Config.ResolvedInstanceId}: the sweep failed for this building: {exception}"); }
                 finally
                 {
                     SceneScan.SetLocal(null, null);
                     SceneScan.End();
                 }
-                PerfProbe.Step("first-sweep-building", stepStart);
+                if (searchWholeScene) PerfProbe.Step("first-sweep-building", buildingStart);
+                else PerfProbe.End(PerfProbe.Section.WatchdogSweep, buildingStart);
                 yield return null;
             }
 
             if (regionGeneration != s_InitialCheckGeneration) yield break;
-            s_FirstStraySweepRunning = false;
-            FinishStraySweep(adopted, purged);
+            s_StraySweepRunning = false;
+            // The counts from before the sweep: anything the game added while it ran brings another sweep.
+            FinishStraySweep(adopted, purged, gearCountAtStart, placeableCountAtStart);
         }
 
         private static void SweepStraysOfBuilding(SeamlessInteriorInstance instance, ref int adopted, ref int purged)
@@ -640,10 +628,10 @@ namespace SeamlessInteriors
             SceneScan.SetLocal(null, null);
         }
 
-        private static void FinishStraySweep(int adopted, int purged)
+        private static void FinishStraySweep(int adopted, int purged, int sweptGearCount, int sweptPlaceableCount)
         {
-            s_SweptGearCount = CountGameGear();
-            s_SweptPlaceableCount = CountGamePlaceables();
+            s_SweptGearCount = sweptGearCount;
+            s_SweptPlaceableCount = sweptPlaceableCount;
             s_SweepTargets.Clear();
 
             // Something was found: go back to the shortest interval; nothing for several sweeps in a row: widen it, as the collider repair does.
@@ -671,7 +659,7 @@ namespace SeamlessInteriors
             s_NextStraySweep = 0f;
             s_LastFullStraySweep = 0f;
             s_FirstStraySweepDone = false;
-            s_FirstStraySweepRunning = false;
+            s_StraySweepRunning = false;
             s_StraySweepInterval = STRAY_SWEEP_INTERVAL;
             s_QuietStraySweeps = 0;
             s_SweptGearCount = -1;
