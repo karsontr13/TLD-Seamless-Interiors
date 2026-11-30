@@ -342,13 +342,51 @@ namespace SeamlessInteriors
             {
                 var facts = FindVanillaFacts(instance.Config.ResolvedInstanceId);
                 if (facts == null || facts.Doors.Count == 0) return null;
-                var region = RegionSaveOf(saveName, facts.Region ?? instance.Config.ExteriorSceneName, new Dictionary<string, RegionSave>());
+                var region = LegacyRegionSaveOf(saveName, facts.Region ?? instance.Config.ExteriorSceneName);
                 bool guessed;
                 string key = facts.KeyFor(region.Choices, region.Doors, out absent, out guessed);
                 if (absent) return null;
                 return guessed ? null : key;
             }
             catch { absent = false; return null; }
+        }
+
+        // Region records already read, so buildings sharing a scene do not each parse the whole record again.
+        private static readonly Dictionary<string, RegionSave> s_LegacyRegionSaves = new Dictionary<string, RegionSave>();
+
+        // Only a record that was found is kept; a missing one is cheap to ask for again.
+        private static RegionSave LegacyRegionSaveOf(string saveName, string region)
+        {
+            string cacheKey = saveName + "|" + region;
+            RegionSave regionSave;
+            if (s_LegacyRegionSaves.TryGetValue(cacheKey, out regionSave)) return regionSave;
+
+            long readStart = PerfProbe.Begin();
+            regionSave = RegionSaveOf(saveName, region, new Dictionary<string, RegionSave>());
+            PerfProbe.Step("legacy-region-record", readStart);
+            if (regionSave.Doors != null) s_LegacyRegionSaves[cacheKey] = regionSave;
+            return regionSave;
+        }
+
+        // Reads the record behind the loading screen when a building left for later will need it.
+        private static void PrimeLegacyRegionSave(string regionSceneName)
+        {
+            if (!IsLegacySaveImportEnabled) return;
+            string saveName = SaveGameSystem.m_CurrentSaveName;
+            if (string.IsNullOrEmpty(saveName)) return;
+
+            foreach (var instance in ActiveInteriors.Values)
+            {
+                if (instance == null || instance.Config == null || instance.RunCompleted) continue;
+                if (instance.Config.ExteriorSceneName != regionSceneName || CountInstancesSharingScene(instance) <= 1) continue;
+                LegacyRegionSaveOf(saveName, regionSceneName);
+                return;
+            }
+        }
+
+        private static void ForgetLegacyRegionSaves()
+        {
+            s_LegacyRegionSaves.Clear();
         }
 
         private static bool LegacyKeyClaimedByOther(SeamlessInteriorInstance instance, string key)

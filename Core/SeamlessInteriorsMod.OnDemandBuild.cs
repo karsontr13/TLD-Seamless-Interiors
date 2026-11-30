@@ -66,6 +66,7 @@ namespace SeamlessInteriors
         private static IEnumerator PrewarmRegionTemplates(string regionSceneName)
         {
             s_TemplatePrewarmPending = true;
+            PrimeLegacyRegionSave(regionSceneName);
             float startedAt = Time.realtimeSinceStartup;
             int loaded = 0;
             var seen = new HashSet<string>();

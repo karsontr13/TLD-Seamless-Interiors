@@ -1362,6 +1362,10 @@ namespace SeamlessInteriors
             if (unloadedSupportedExterior)
                 ForgetShellWorldMeshes();
 
+            // The region records read for pre-mod save lookups go with the region.
+            if (unloadedSupportedExterior)
+                ForgetLegacyRegionSaves();
+
             // Reset the light ownership state: nobody owns it in the new scene, the outside
             // world writes.
             ClonedInteriorLightingGuard.Reset();
