@@ -59,6 +59,17 @@ namespace SeamlessInteriors
         private static MethodInfo s_FindLooseGear;
         private static PropertyInfo s_ItemRecordGuid;
         private static MethodInfo s_FindFurniture;
+        private static MethodInfo s_SetDoor;
+
+        // A door another player moved while its room was switched off, waiting for the room to show.
+        private struct WaitingDoor
+        {
+            internal OpenClose Door;
+            internal bool Open;
+        }
+
+        private static readonly Dictionary<string, WaitingDoor> s_WaitingDoors = new Dictionary<string, WaitingDoor>();
+        private static readonly List<string> s_ReadyDoors = new List<string>();
         private static readonly List<CallRedirect> s_Redirects = new List<CallRedirect>();
 
         private const float WAITING_REPORT_SECONDS = 15f;
@@ -120,6 +131,10 @@ namespace SeamlessInteriors
             Patch(harmony, decorationSyncType, "Apply", null, nameof(RehomeMovedFurniture), missing);
             s_FindFurniture = decorationSyncType != null ? AccessTools.Method(decorationSyncType, "Find") : null;
             if (s_FindFurniture == null) missing.Add("DecorationSync.Find");
+
+            s_SetDoor = objectSyncType != null ? AccessTools.Method(objectSyncType, "SetDoor") : null;
+            Patch(harmony, objectSyncType, "SetDoor", nameof(HoldDoorOfHiddenRoom), null, missing);
+            Patch(harmony, s_WorldSyncType, "ApplyPartnerLid", nameof(HoldLidOfHiddenRoom), null, missing);
 
             s_FindLooseGear = s_WorldSyncType != null ? AccessTools.Method(s_WorldSyncType, "FindLoose") : null;
             Type itemRecordType = ModAssembly.GetType(NETWORK_NAMESPACE + "ItemRecord");
@@ -478,6 +493,7 @@ namespace SeamlessInteriors
         {
             s_ModUpdateStart = SeamlessInteriorsMod.PerfProbe.Begin();
             __state = SeamlessInteriorsMod.BeginRealView();
+            ApplyWaitingDoors();
         }
 
         private static void EndModUpdate(bool __state)
@@ -504,6 +520,61 @@ namespace SeamlessInteriors
                 ReportOnce("container search", exception);
                 return true;
             }
+        }
+
+        private static bool HoldDoorOfHiddenRoom(OpenClose __0, string __1, bool __2)
+        {
+            if (__0 == null || string.IsNullOrEmpty(__1)) return true;
+            try
+            {
+                if (!SeamlessInteriorsMod.IsInHiddenRoom(__0.gameObject))
+                {
+                    s_WaitingDoors.Remove(__1);
+                    return true;
+                }
+                s_WaitingDoors[__1] = new WaitingDoor { Door = __0, Open = __2 };
+                return false;
+            }
+            catch (Exception exception)
+            {
+                ReportOnce("door in a hidden room", exception);
+                return true;
+            }
+        }
+
+        // The mod keeps a lid it has not played and asks again every frame, so skipping it is enough.
+        private static bool HoldLidOfHiddenRoom(string __0)
+        {
+            if (string.IsNullOrEmpty(__0)) return true;
+            try
+            {
+                GameObject container = SeamlessInteriorsMod.FindBySharedGuid(__0);
+                return container == null || !SeamlessInteriorsMod.IsInHiddenRoom(container);
+            }
+            catch (Exception exception)
+            {
+                ReportOnce("container lid in a hidden room", exception);
+                return true;
+            }
+        }
+
+        private static void ApplyWaitingDoors()
+        {
+            if (s_WaitingDoors.Count == 0) return;
+            try
+            {
+                s_ReadyDoors.Clear();
+                foreach (var pair in s_WaitingDoors)
+                    if (pair.Value.Door == null || !SeamlessInteriorsMod.IsInHiddenRoom(pair.Value.Door.gameObject)) s_ReadyDoors.Add(pair.Key);
+
+                for (int index = 0; index < s_ReadyDoors.Count; index++)
+                {
+                    WaitingDoor waiting = s_WaitingDoors[s_ReadyDoors[index]];
+                    s_WaitingDoors.Remove(s_ReadyDoors[index]);
+                    if (waiting.Door != null) s_SetDoor.Invoke(null, new object[] { waiting.Door, s_ReadyDoors[index], waiting.Open });
+                }
+            }
+            catch (Exception exception) { ReportOnce("waiting door", exception); }
         }
 
         // The object is asked of the co-op mod itself, so it is the one the mod just moved.

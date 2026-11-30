@@ -230,6 +230,12 @@ namespace SeamlessInteriors
             return true;
         }
 
+        // True while SI has the object's whole room switched off: an animation started then never ends.
+        internal static bool IsInHiddenRoom(GameObject gameObject)
+        {
+            return !gameObject.activeInHierarchy && BuildingOf(gameObject.transform) != null;
+        }
+
         private static SeamlessInteriorInstance BuildingStandingAt(Vector3 position)
         {
             foreach (var instance in ActiveInteriors.Values)
