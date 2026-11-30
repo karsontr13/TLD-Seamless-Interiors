@@ -27,25 +27,48 @@ namespace SeamlessInteriors
         private const float WINDOW_PORTAL_VIEW_LOOKS_BEYOND_FRAME = 0.005f;
         private const float WINDOW_PORTAL_VIEW_LOOKS_BESIDE_PANE = 0.6f;
 
+        // Shared by the per-triangle shell measures, which use NoGarbageMath: Unity's vector math is far too slow there.
+        private static Vector3 ShellWindowRight(Vector3 outward)
+        {
+            return NoGarbageMath.Normalized(NoGarbageMath.Cross(new Vector3(0f, 1f, 0f), NoGarbageMath.Neg(outward)));
+        }
+
+        private static Vector3 TriangleMiddle(Vector3 firstPoint, Vector3 secondPoint, Vector3 thirdPoint)
+        {
+            return new Vector3((firstPoint.x + secondPoint.x + thirdPoint.x) / 3f,
+                               (firstPoint.y + secondPoint.y + thirdPoint.y) / 3f,
+                               (firstPoint.z + secondPoint.z + thirdPoint.z) / 3f);
+        }
+
+        // False for a triangle too thin to have a direction.
+        private static bool TryGetTriangleNormal(Vector3 firstPoint, Vector3 secondPoint, Vector3 thirdPoint, out Vector3 normal)
+        {
+            Vector3 cross = NoGarbageMath.Cross(NoGarbageMath.Sub(secondPoint, firstPoint), NoGarbageMath.Sub(thirdPoint, firstPoint));
+            normal = NoGarbageMath.Normalized(cross);
+            return NoGarbageMath.SquaredLength(cross) >= 1e-10f;
+        }
+
         // The nearest corner of anything of the shell that stands just beyond the casing's face,
         // in front of the window or beside it; -1 when nothing does.
         private static float MeasureShellNextBeyondFrame(Vector3[] world, int[] triangles, Vector3 center, Vector3 outward, float width, float height, float relief)
         {
             if (world == null || triangles == null) return -1f;
 
-            Vector3 right = Vector3.Cross(Vector3.up, -outward).normalized;
+            Vector3 right = ShellWindowRight(outward);
             float halfWidth = width * 0.5f + WINDOW_PORTAL_VIEW_LOOKS_BESIDE_PANE, halfHeight = height * 0.5f + 0.2f;
             float from = relief + 0.0001f, to = relief + WINDOW_PORTAL_VIEW_LOOKS_BEYOND_FRAME;
             float nearest = float.MaxValue;
 
             for (int index = 0; index + 2 < triangles.Length; index += 3)
             {
-                Vector3 firstPoint = world[triangles[index]] - center, secondPoint = world[triangles[index + 1]] - center, thirdPoint = world[triangles[index + 2]] - center;
-                Vector3 middle = (firstPoint + secondPoint + thirdPoint) / 3f;
-                if (Mathf.Abs(Vector3.Dot(middle, right)) > halfWidth || Mathf.Abs(Vector3.Dot(middle, Vector3.up)) > halfHeight) continue;
+                Vector3 firstPoint = NoGarbageMath.Sub(world[triangles[index]], center);
+                Vector3 secondPoint = NoGarbageMath.Sub(world[triangles[index + 1]], center);
+                Vector3 thirdPoint = NoGarbageMath.Sub(world[triangles[index + 2]], center);
+                Vector3 middle = TriangleMiddle(firstPoint, secondPoint, thirdPoint);
+                if (System.Math.Abs(NoGarbageMath.Dot(middle, right)) > halfWidth || System.Math.Abs(middle.y) > halfHeight) continue;
                 for (int cornerIndex = 0; cornerIndex < 3; cornerIndex++)
                 {
-                    float proud = Vector3.Dot(cornerIndex == 0 ? firstPoint : cornerIndex == 1 ? secondPoint : thirdPoint, outward);
+                    float proud = NoGarbageMath.Dot(cornerIndex == 0 ? firstPoint : cornerIndex == 1 ? secondPoint : thirdPoint, outward);
                     if (proud > from && proud <= to && proud < nearest) nearest = proud;
                 }
             }
@@ -64,7 +87,7 @@ namespace SeamlessInteriors
         {
             if (world == null || triangles == null) return -1f;
 
-            Vector3 right = Vector3.Cross(Vector3.up, -outward).normalized;
+            Vector3 right = ShellWindowRight(outward);
             float halfWidth = width * 0.5f + SHELL_FRAME_SEARCH_SIDE;
             float halfHeight = height * 0.5f + SHELL_FRAME_SEARCH_SIDE;
 
@@ -74,18 +97,17 @@ namespace SeamlessInteriors
             for (int index = 0; index + 2 < triangles.Length; index += 3)
             {
                 Vector3 firstPoint = world[triangles[index]], secondPoint = world[triangles[index + 1]], thirdPoint = world[triangles[index + 2]];
-                Vector3 normal = Vector3.Cross(secondPoint - firstPoint, thirdPoint - firstPoint);
-                if (normal.sqrMagnitude < 1e-10f) continue;
-                if (Vector3.Dot(normal.normalized, outward) < 0.7f) continue;      // faces looking out of the building
 
-                Vector3 fromGlass = (firstPoint + secondPoint + thirdPoint) / 3f - center;
-                if (Mathf.Abs(Vector3.Dot(fromGlass, right)) > halfWidth) continue;
-                if (Mathf.Abs(Vector3.Dot(fromGlass, Vector3.up)) > halfHeight) continue;
+                Vector3 fromGlass = NoGarbageMath.Sub(TriangleMiddle(firstPoint, secondPoint, thirdPoint), center);
+                if (System.Math.Abs(NoGarbageMath.Dot(fromGlass, right)) > halfWidth) continue;
+                if (System.Math.Abs(fromGlass.y) > halfHeight) continue;
 
-                float proud = Vector3.Dot(fromGlass, outward);
+                float proud = NoGarbageMath.Dot(fromGlass, outward);
                 if (proud < 0.003f || proud > SHELL_FRAME_SEARCH_DEPTH) continue;
+                if (!TryGetTriangleNormal(firstPoint, secondPoint, thirdPoint, out Vector3 normal)) continue;
+                if (NoGarbageMath.Dot(normal, outward) < 0.7f) continue;      // faces looking out of the building
 
-                int centimeterIndex = Mathf.Min((int)(proud * 100f), facesAtCentimeters.Length - 1);
+                int centimeterIndex = System.Math.Min((int)(proud * 100f), facesAtCentimeters.Length - 1);
                 facesAtCentimeters[centimeterIndex]++;
                 if (proud > proudestAtCentimeters[centimeterIndex]) proudestAtCentimeters[centimeterIndex] = proud;
             }
@@ -103,7 +125,7 @@ namespace SeamlessInteriors
         {
             if (world == null || triangles == null) return -1f;
 
-            Vector3 right = Vector3.Cross(Vector3.up, -outward).normalized;
+            Vector3 right = ShellWindowRight(outward);
             float halfWidth = width * SHELL_COVER_PANE_SHARE;
             float halfHeight = height * SHELL_COVER_PANE_SHARE;
             float nearest = float.MaxValue;
@@ -111,17 +133,17 @@ namespace SeamlessInteriors
             for (int index = 0; index + 2 < triangles.Length; index += 3)
             {
                 Vector3 firstPoint = world[triangles[index]], secondPoint = world[triangles[index + 1]], thirdPoint = world[triangles[index + 2]];
-                Vector3 normal = Vector3.Cross(secondPoint - firstPoint, thirdPoint - firstPoint);
-                if (normal.sqrMagnitude < 1e-10f) continue;
-                if (Vector3.Dot(normal.normalized, outward) > -0.7f) continue;     // faces looking INTO the building
 
-                Vector3 fromGlass = (firstPoint + secondPoint + thirdPoint) / 3f - center;
-                if (Mathf.Abs(Vector3.Dot(fromGlass, right)) > halfWidth) continue;
-                if (Mathf.Abs(Vector3.Dot(fromGlass, Vector3.up)) > halfHeight) continue;
+                Vector3 fromGlass = NoGarbageMath.Sub(TriangleMiddle(firstPoint, secondPoint, thirdPoint), center);
+                if (System.Math.Abs(NoGarbageMath.Dot(fromGlass, right)) > halfWidth) continue;
+                if (System.Math.Abs(fromGlass.y) > halfHeight) continue;
 
-                float proud = Mathf.Min(Vector3.Dot(firstPoint - center, outward),
-                              Mathf.Min(Vector3.Dot(secondPoint - center, outward), Vector3.Dot(thirdPoint - center, outward)));
+                float proud = System.Math.Min(NoGarbageMath.Dot(NoGarbageMath.Sub(firstPoint, center), outward),
+                              System.Math.Min(NoGarbageMath.Dot(NoGarbageMath.Sub(secondPoint, center), outward),
+                                              NoGarbageMath.Dot(NoGarbageMath.Sub(thirdPoint, center), outward)));
                 if (proud < SHELL_COVER_SEARCH_FROM || proud > noFurtherThan) continue;
+                if (!TryGetTriangleNormal(firstPoint, secondPoint, thirdPoint, out Vector3 normal)) continue;
+                if (NoGarbageMath.Dot(normal, outward) > -0.7f) continue;     // faces looking INTO the building
                 if (proud < nearest) nearest = proud;
             }
 
