@@ -58,6 +58,7 @@ namespace SeamlessInteriors
         private static bool s_ApplyingLiveRecord;
         private static MethodInfo s_FindLooseGear;
         private static PropertyInfo s_ItemRecordGuid;
+        private static MethodInfo s_FindFurniture;
         private static readonly List<CallRedirect> s_Redirects = new List<CallRedirect>();
 
         private const float WAITING_REPORT_SECONDS = 15f;
@@ -115,6 +116,10 @@ namespace SeamlessInteriors
             Patch(harmony, s_WorldSyncType, "OnGearPlaced", null, nameof(RehomePlacedGear), missing);
             Patch(harmony, s_WorldSyncType, "Spawn", null, nameof(RehomeSpawnedGear), missing);
             Patch(harmony, partnerCollisionType, "Update", null, nameof(ShowPartnerWhereTheyStand), missing);
+
+            Patch(harmony, decorationSyncType, "Apply", null, nameof(RehomeMovedFurniture), missing);
+            s_FindFurniture = decorationSyncType != null ? AccessTools.Method(decorationSyncType, "Find") : null;
+            if (s_FindFurniture == null) missing.Add("DecorationSync.Find");
 
             s_FindLooseGear = s_WorldSyncType != null ? AccessTools.Method(s_WorldSyncType, "FindLoose") : null;
             Type itemRecordType = ModAssembly.GetType(NETWORK_NAMESPACE + "ItemRecord");
@@ -499,6 +504,18 @@ namespace SeamlessInteriors
                 ReportOnce("container search", exception);
                 return true;
             }
+        }
+
+        // The object is asked of the co-op mod itself, so it is the one the mod just moved.
+        private static void RehomeMovedFurniture(object __0)
+        {
+            if (__0 == null || s_FindFurniture == null || s_ObjectRecordGuid == null) return;
+            try
+            {
+                var furniture = s_FindFurniture.Invoke(null, new[] { s_ObjectRecordGuid.GetValue(__0) }) as GameObject;
+                SeamlessInteriorsMod.RehomeSharedFurniture(furniture);
+            }
+            catch (Exception exception) { ReportOnce("moved furniture", exception); }
         }
 
         private static void RehomeSpawnedGear(GearItem __result)

@@ -37,8 +37,8 @@ namespace SeamlessInteriors
 
         private sealed class SharedGuidEntry
         {
+            internal GameObject Owner;
             internal string OwnGuid;
-            internal string BuildingId;
             internal string SharedGuid;
         }
 
@@ -76,21 +76,32 @@ namespace SeamlessInteriors
             string ownGuid = ObjectGuid.MaybeGetGuidFromGameObject(gameObject);
             if (string.IsNullOrEmpty(ownGuid) || ownGuid.StartsWith(SHARED_GUID_MARKER, System.StringComparison.Ordinal)) return ownGuid;
 
+            // An id once given stays with the object: a piece put down outside its room is the same piece to other players.
+            int instanceId = gameObject.GetInstanceID();
+            SharedGuidEntry entry;
+            if (s_SharedGuidEntries.TryGetValue(instanceId, out entry) && entry.OwnGuid == ownGuid)
+            {
+                s_SharedGuidObjects[entry.SharedGuid] = gameObject;
+                return entry.SharedGuid;
+            }
+
+            string sharedGuid;
+            if (!TryTakeRememberedSharedGuid(gameObject, ownGuid, out sharedGuid))
+                sharedGuid = WorkOutSharedGuid(gameObject, ownGuid);
+            if (sharedGuid != ownGuid) KeepSharedGuid(gameObject, ownGuid, sharedGuid);
+            return sharedGuid;
+        }
+
+        // A guid the building came with is shown under an id of that building; any other is shown as it is.
+        private static string WorkOutSharedGuid(GameObject gameObject, string ownGuid)
+        {
+            if (ownGuid.StartsWith(SHARED_GUID_MARKER, System.StringComparison.Ordinal)) return ownGuid;
+
             string buildingId = BuildingOf(gameObject.transform);
             SeamlessInteriorInstance building;
             if (buildingId == null || !ActiveInteriors.TryGetValue(buildingId, out building) || !building.AuthoredGuids.Contains(ownGuid))
                 return ownGuid;
-
-            int instanceId = gameObject.GetInstanceID();
-            SharedGuidEntry entry;
-            if (!s_SharedGuidEntries.TryGetValue(instanceId, out entry) || entry.OwnGuid != ownGuid || entry.BuildingId != buildingId)
-            {
-                string derived = SHARED_GUID_MARKER + GuidFromKey(buildingId + "|" + ownGuid).Substring(SHARED_GUID_MARKER.Length);
-                entry = new SharedGuidEntry { OwnGuid = ownGuid, BuildingId = buildingId, SharedGuid = derived };
-                s_SharedGuidEntries[instanceId] = entry;
-            }
-            s_SharedGuidObjects[entry.SharedGuid] = gameObject;
-            return entry.SharedGuid;
+            return SHARED_GUID_MARKER + GuidFromKey(buildingId + "|" + ownGuid).Substring(SHARED_GUID_MARKER.Length);
         }
 
         internal static GameObject FindBySharedGuid(string guid)
@@ -160,6 +171,7 @@ namespace SeamlessInteriors
         {
             s_SharedGuidEntries.Clear();
             s_SharedGuidObjects.Clear();
+            ForgetSharedGuidMemory();
             s_MissingGuids.Clear();
             s_NextSharedGuidIndexTime = 0f;
         }
@@ -244,10 +256,39 @@ namespace SeamlessInteriors
             }
             else if (owner == null && currentBuilding != null && HasLeftParkedRoom(currentBuilding, transform.position))
             {
-                transform.SetParent(null, true);
-                var region = RealSceneByName(RealActiveSceneName());
-                if (region.isLoaded) UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(transform.gameObject, region);
+                DetachToRegion(transform);
             }
+        }
+
+        // Furniture another player moved joins the room it now stands in, so it is not hidden with the room it left.
+        internal static void RehomeSharedFurniture(GameObject gameObject)
+        {
+            if (gameObject == null || !gameObject.activeSelf || PlayerRefs.IsPlayerRoot(gameObject.transform.root)) return;
+
+            Transform transform = gameObject.transform;
+            string currentBuilding = BuildingOf(transform);
+            SeamlessInteriorInstance owner = BuildingStandingAt(transform.position);
+
+            if (owner != null && currentBuilding != owner.Config.ResolvedInstanceId && (currentBuilding != null || owner.Config.IsParked))
+            {
+                // Read before the move: the id the other players used must not be worked out again from the new room.
+                SharedGuidOf(gameObject);
+                transform.SetParent(owner.MasterInterior.transform, true);
+                var placeable = gameObject.GetComponent<Il2CppTLD.Placement.Placeable>();
+                if (placeable != null && !IsRoomsOwnObject(owner, placeable)) MarkAdoptedPlaceableAsSpawned(owner, transform);
+            }
+            else if (owner == null && currentBuilding != null && HasLeftParkedRoom(currentBuilding, transform.position))
+            {
+                SharedGuidOf(gameObject);
+                DetachToRegion(transform);
+            }
+        }
+
+        private static void DetachToRegion(Transform transform)
+        {
+            transform.SetParent(null, true);
+            var region = RealSceneByName(RealActiveSceneName());
+            if (region.isLoaded) UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(transform.gameObject, region);
         }
 
         // Only a parked room is left for certain; at ground level an item by a wall can read as outside.

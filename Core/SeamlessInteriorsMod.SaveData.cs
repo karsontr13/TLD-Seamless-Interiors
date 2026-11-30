@@ -226,6 +226,8 @@ namespace SeamlessInteriors
             {
                 SavePlaceablePositions(instance);
             }
+            // Last, so the guids the buildings just gave to arrived pieces are the ones written.
+            SaveSharedGuidMemory();
         }
 
         // Writes the positions of the placed objects (furniture, decorations) of one
@@ -443,6 +445,7 @@ namespace SeamlessInteriors
 
                 string oldGuid = placeable.m_Guid;
                 string newGuid = System.Guid.NewGuid().ToString();
+                string sharedGuid = MultiplayerCompat.IsInstalled ? SharedGuidOf(placeable.gameObject) : null;
                 try
                 {
                     Il2CppTLD.Placement.PlaceableManager.Remove(placeable);
@@ -454,6 +457,7 @@ namespace SeamlessInteriors
                     return;
                 }
                 placeable.m_Guid = newGuid;
+                KeepSharedGuid(placeable.gameObject, newGuid, sharedGuid);
                 if (!hasSuffix) placeable.gameObject.name += SpawnedNameSuffix();
                 ModLogger.Info($"[BIND] {instance.Config.ResolvedInstanceId}: '{placeable.gameObject.name}' now belongs to this building ({oldGuid} -> {newGuid}).");
             }
