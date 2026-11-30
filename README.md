@@ -197,3 +197,6 @@ Turn both settings off again afterwards.
 ## For mod authors
 
 The [integration guide](Docs/SeamlessInteriors-API.md) describes what the mod answers for other mods and the public `SeamlessInteriorsApi`.
+
+## If you'd like to support me and my mods:
+### https://buymeacoffee.com/karsontr13
