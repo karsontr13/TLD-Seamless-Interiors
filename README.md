@@ -1,4 +1,4 @@
-![Seamless Interiors cover image](CoverImage.png?v=2)
+![Seamless Interiors cover image](https://raw.githubusercontent.com/karsontr13/TLD-Seamless-Interiors/main/CoverImage.png?v=2)
 
 # Seamless Interiors for The Long Dark
 
