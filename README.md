@@ -1,4 +1,4 @@
-![Seamless Interiors cover image](CoverImage.png)
+![Seamless Interiors cover image](CoverImage.png?v=2)
 
 # Seamless Interiors for The Long Dark
 
