@@ -15,6 +15,8 @@ namespace SeamlessInteriors
         private const float GARAGE_BAR_SPAN = 0.4f;
         // The transom lies within this of the glass's row seam, on the room side.
         private const float GARAGE_TRANSOM_REACH = 0.07f, GARAGE_TRANSOM_DEPTH = 0.05f;
+        // How far a transom half may run past its column's outer glass edge into the jamb.
+        private const float GARAGE_TRANSOM_OUTER_REACH = 0.03f;
 
         // Windows on one pane are told apart by their glass centre, to the centimetre.
         private const float GARAGE_KEY_STEPS_PER_METER = 100f;
@@ -115,7 +117,7 @@ namespace SeamlessInteriors
                 var sash = BuildHingedSash(opening, index, index, new List<Vector4> { column }, true, onRight, glassMeshFilter, frameMeshFilter,
                                            left.y, right.x, left.z, GARAGE_SASH_BAR);
                 if (sash == null) continue;
-                CarryTransomHalf(sash, opening, frameMeshFilter, column, seam);
+                CarryTransomHalf(sash, opening, frameMeshFilter, column, (left.y + right.x) * 0.5f, seam);
                 sashes.Add(sash);
             }
             if (sashes.Count == 0) why = "no sash could be built";
@@ -124,8 +126,12 @@ namespace SeamlessInteriors
 
         // The frame's transom over this column moves onto the sash: a piece of its own on the sash, its triangles
         // left out of the frame while the sash stands.
-        private static void CarryTransomHalf(WindowSash sash, InteriorWindowOpening opening, MeshFilter frameMeshFilter, Vector4 column, float seam)
+        private static void CarryTransomHalf(WindowSash sash, InteriorWindowOpening opening, MeshFilter frameMeshFilter, Vector4 column, float windowMiddle, float seam)
         {
+            // The half runs from the window's middle to just past the column's outer glass edge.
+            bool leftColumn = column.y < windowMiddle;
+            float halfStart = leftColumn ? column.x - GARAGE_TRANSOM_OUTER_REACH : windowMiddle;
+            float halfEnd = leftColumn ? windowMiddle : column.y + GARAGE_TRANSOM_OUTER_REACH;
             var mesh = frameMeshFilter.sharedMesh;
             var world = WorldVerts(frameMeshFilter);
             Vector3 glassCenter = opening.GlassCenter, rightDirection = opening.Right, upDirection = opening.Up, outwardDirection = opening.Outward;
@@ -148,7 +154,7 @@ namespace SeamlessInteriors
                     {
                         Vector3 cornerOffset = world[triangles[triangleStart + deepIndex]] - glassCenter;
                         float rightCoordinate = Vector3.Dot(cornerOffset, rightDirection), upCoordinate = Vector3.Dot(cornerOffset, upDirection), outwardCoordinate = Vector3.Dot(cornerOffset, outwardDirection);
-                        inside = rightCoordinate > column.x - 0.01f && rightCoordinate < column.y + 0.01f && Mathf.Abs(upCoordinate - seam) < GARAGE_TRANSOM_REACH
+                        inside = rightCoordinate > halfStart && rightCoordinate < halfEnd && Mathf.Abs(upCoordinate - seam) < GARAGE_TRANSOM_REACH
                               && outwardCoordinate < 0.005f && outwardCoordinate > -GARAGE_TRANSOM_DEPTH;
                     }
                     if (!inside) continue;
