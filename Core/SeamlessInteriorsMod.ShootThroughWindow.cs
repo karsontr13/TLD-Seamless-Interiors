@@ -423,10 +423,19 @@ namespace SeamlessInteriors
         private static void KeepSashBlock(WindowSash sash)
         {
             if (IsAliveDirect(sash.GameObject.transform.Find("SI_SashBlock"))) return;
-            var opening = s_WindowPortalOpenings[sash.Opening];
-            float top = sash.RailTop > sash.Seam ? sash.RailTop : sash.Seam + 0.03f;
             var gameObject = new GameObject("SI_SashBlock");
             gameObject.layer = 0;
+            var box = gameObject.AddComponent<BoxCollider>();
+            PlaceOnSash(sash, gameObject, box, 0f, SASH_BLOCK_DEPTH);
+        }
+
+        private const float SASH_BLOCK_DEPTH = 0.03f;
+
+        // A box over the sash's pane as a child of the sash, so it rides with it; grown by margin round its edges.
+        private static void PlaceOnSash(WindowSash sash, GameObject gameObject, BoxCollider box, float margin, float depth)
+        {
+            var opening = s_WindowPortalOpenings[sash.Opening];
+            float top = sash.RailTop > sash.Seam ? sash.RailTop : sash.Seam + 0.03f;
             gameObject.transform.SetParent(sash.GameObject.transform, false);
             Vector3 shut = opening.GlassCenter + sash.Right * ((sash.EdgeLeft + sash.EdgeRight) * 0.5f)
                          + sash.Up * ((sash.EdgeBottom + top) * 0.5f) + sash.Outward * sash.SashMid;
@@ -445,8 +454,7 @@ namespace SeamlessInteriors
                 gameObject.transform.rotation = Quaternion.LookRotation(sash.Outward, sash.Up);
             }
             Vector3 lossyScale = gameObject.transform.lossyScale;
-            var box = gameObject.AddComponent<BoxCollider>();
-            box.size = new Vector3((sash.EdgeRight - sash.EdgeLeft) / Mathf.Max(lossyScale.x, 0.001f), (top - sash.EdgeBottom) / Mathf.Max(lossyScale.y, 0.001f), 0.03f / Mathf.Max(lossyScale.z, 0.001f));
+            box.size = new Vector3((sash.EdgeRight - sash.EdgeLeft + margin * 2f) / Mathf.Max(lossyScale.x, 0.001f), (top - sash.EdgeBottom + margin * 2f) / Mathf.Max(lossyScale.y, 0.001f), depth / Mathf.Max(lossyScale.z, 0.001f));
         }
 
         // Something in the room between the eye and the window takes the shot itself.

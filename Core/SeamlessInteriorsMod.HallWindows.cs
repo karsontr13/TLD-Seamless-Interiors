@@ -1380,6 +1380,27 @@ namespace SeamlessInteriors
             s_OutsideOpenCuts[layer] = cut;
         }
 
+        // A sash's own target stands this far in front of the window's, so the crosshair finds it first.
+        private const float HALL_SASH_TARGET_GAP = 0.01f;
+
+        // The low row's hold target over its panes, in front of the window's own; on the narrow window it only cleans.
+        private static void AddHallLowRowTarget(int index)
+        {
+            var opening = s_WindowPortalOpenings[index];
+            MeshFilter glassMeshFilter;
+            List<Vector4> lower, upper;
+            if (!HallPanes(opening, out glassMeshFilter, out lower, out upper) || lower.Count == 0) return;
+            float left = float.MaxValue, right = float.MinValue, bottom = float.MaxValue, top = float.MinValue;
+            foreach (var pane in lower)
+            {
+                left = Mathf.Min(left, pane.x); right = Mathf.Max(right, pane.y);
+                bottom = Mathf.Min(bottom, pane.z); top = Mathf.Max(top, pane.w);
+            }
+            Vector3 centre = opening.GlassCenter + opening.Right * ((left + right) * 0.5f) + opening.Up * ((bottom + top) * 0.5f)
+                           - opening.Outward * (CLEAN_TARGET_PROUD + CLEAN_TARGET_DEPTH + HALL_SASH_TARGET_GAP);
+            AddCleanTarget(true, index, centre, opening.Outward, opening.Up, right - left, top - bottom);
+        }
+
         // The casement's hold target, in front of the window's own over its pane.
         private static void AddHallCasementTarget(int index)
         {
@@ -1390,7 +1411,7 @@ namespace SeamlessInteriors
             // The narrow window's pair is held as one, over both its upper panes.
             var pane = upper.Count == 2 ? new Vector4(upper[0].x, upper[1].y, Mathf.Min(upper[0].z, upper[1].z), Mathf.Max(upper[0].w, upper[1].w)) : upper[1];
             Vector3 centre = opening.GlassCenter + opening.Right * ((pane.x + pane.y) * 0.5f) + opening.Up * ((pane.z + pane.w) * 0.5f)
-                           - opening.Outward * (CLEAN_TARGET_PROUD + CLEAN_TARGET_DEPTH + 0.01f);
+                           - opening.Outward * (CLEAN_TARGET_PROUD + CLEAN_TARGET_DEPTH + HALL_SASH_TARGET_GAP);
             var target = AddCleanTarget(true, index, centre, opening.Outward, opening.Up, pane.y - pane.x, pane.w - pane.z);
             if (target != null) target.StateId = index + CASEMENT_STATE;
         }
