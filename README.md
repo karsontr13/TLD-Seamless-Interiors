@@ -1,4 +1,4 @@
-![Seamless Interiors cover image](CoverImage.png)
+![Seamless Interiors cover image](https://raw.githubusercontent.com/karsontr13/TLD-Seamless-Interiors/main/CoverImage.png?v=2)
 
 # Seamless Interiors for The Long Dark
 
@@ -198,3 +198,6 @@ Turn both settings off again afterwards.
 ## For mod authors
 
 The [integration guide](Docs/SeamlessInteriors-API.md) describes what the mod answers for other mods and the public `SeamlessInteriorsApi`.
+
+## If you'd like to support me and my mods:
+### https://buymeacoffee.com/karsontr13
