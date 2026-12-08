@@ -225,6 +225,7 @@ namespace SeamlessInteriors
             // it looked like a cut-out from the side.
             layer.Center = center; layer.Right = opening.Right; layer.Up = opening.Up; layer.Outward = opening.Outward;
             layer.Panes = CoverPanes(opening, center, width, height);
+            if (IsHallWindow(opening)) JoinNarrowHallUpperPanes(layer.Panes);
             if (CleansLowerThirdOnly(s_WindowPortalInstanceId, window))
             {
                 // The frost's own rectangle need not be the glass's: the cut is placed on the glass.

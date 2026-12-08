@@ -306,6 +306,34 @@ namespace SeamlessInteriors
         private const float NARROW_LOWER_GLASS_IN = 0.045f, NARROW_UPPER_GLASS_IN = 0.033f;
         // How far each pane reaches past the middle: after the inset the meeting stiles stand 1.6 mm apart.
         private const float NARROW_MEETING_REACH = 0.0012f;
+        // Two cover panes count as one row when their edges agree this closely; the narrow pair's glass stands this far apart at most.
+        private const float NARROW_PAIR_ROW_TOLERANCE = 0.02f, NARROW_PAIR_MAXIMUM_GAP = 0.1f;
+
+        // The narrow window's upper casements meet on the middle with no mullion, so their snow bank is one piece across the gap.
+        private static void JoinNarrowHallUpperPanes(List<float[]> panes)
+        {
+            if (panes == null || panes.Count < 2) return;
+            float highestTop = float.MinValue;
+            foreach (var pane in panes) highestTop = Mathf.Max(highestTop, pane[3]);
+            int firstIndex = -1, secondIndex = -1, topRowCount = 0;
+            for (int index = 0; index < panes.Count; index++)
+            {
+                if (highestTop - panes[index][3] > NARROW_PAIR_ROW_TOLERANCE) continue;
+                topRowCount++;
+                if (firstIndex < 0) firstIndex = index; else secondIndex = index;
+            }
+            // The wide windows have three panes on top, each under its own mullions.
+            if (topRowCount != 2) return;
+            float[] leftPane = panes[firstIndex], rightPane = panes[secondIndex];
+            if (leftPane[0] > rightPane[0]) { leftPane = panes[secondIndex]; rightPane = panes[firstIndex]; }
+            float gapBetween = rightPane[0] - leftPane[1];
+            if (gapBetween < 0f || gapBetween > NARROW_PAIR_MAXIMUM_GAP || Mathf.Abs(leftPane[2] - rightPane[2]) > NARROW_PAIR_ROW_TOLERANCE) return;
+            leftPane[1] = rightPane[1];
+            leftPane[2] = Mathf.Min(leftPane[2], rightPane[2]);
+            leftPane[3] = Mathf.Max(leftPane[3], rightPane[3]);
+            leftPane[4] = Mathf.Max(leftPane[4], rightPane[4]);
+            panes.Remove(rightPane);
+        }
 
         private sealed class MullionCap { public readonly List<Vector3> World = new List<Vector3>(); public int Vertex = -1; }
         // The mullion's upper part outside, a triangle list.
