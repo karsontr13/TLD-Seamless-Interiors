@@ -114,7 +114,6 @@ Some buildings are missing from a save when the game has burned them down. Inter
 | **Z** (changeable) | Switch doors that have a window to cleaning mode; press again to use the doors |
 | **F8** | Switch the interior lighting mode |
 | **F7** | Turn verbose logging on or off |
-| **Shift + F6** | Turn the performance report on or off |
 
 ---
 
@@ -187,7 +186,7 @@ If you install the mod again later, it reads your buildings back from the game's
 
 ## Reporting a problem
 
-1. Turn on **Verbose logging** (F7). For frame drops, also turn on the **Performance report** (Shift + F6).
+1. Turn on **Verbose logging** (F7). For frame drops, also turn on **Performance report** in the mod's settings, or set `EnablePerformanceReport = true` in `UserData/MelonPreferences.cfg`.
 2. Make the problem happen again.
 3. Close the game and take `MelonLoader/Latest.log` from the game folder.
 4. Open an issue on this repository with the log, your game version, your list of mods, the region and building, and the steps that cause the problem.

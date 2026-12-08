@@ -70,6 +70,13 @@
     <LangVersion>7.3</LangVersion>
     <ErrorReport>prompt</ErrorReport>
   </PropertyGroup>
+  <!-- Developer builds: -p:SIDev=true adds the developer keys, -p:SIMultiplayer=true the 13bit Multiplayer compatibility. -->
+  <PropertyGroup Condition="'$(SIDev)' == 'true'">
+    <DefineConstants>$(DefineConstants);SI_DEV</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(SIMultiplayer)' == 'true'">
+    <DefineConstants>$(DefineConstants);SI_MULTIPLAYER</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
     <Reference Include="0Harmony">
       <HintPath>$(TheLongDarkPath)\MelonLoader\net6\0Harmony.dll</HintPath>

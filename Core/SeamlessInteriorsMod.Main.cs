@@ -108,7 +108,7 @@ namespace SeamlessInteriors
         private static MelonPreferences_Entry<bool> s_PrefDoorFade;
         public static bool IsDoorFadeEnabled => s_PrefDoorFade?.Value ?? true;
 
-        // Performance report: writes a summary to the log every 5 seconds (frame time, what the mod spends it on, object-search costs); off by default, toggled with Shift+F6.
+        // Performance report: writes a summary to the log every 5 seconds (frame time, what the mod spends it on, object-search costs); off by default; Shift+F6 toggles it in developer builds.
         private static MelonPreferences_Entry<bool> s_PrefEnablePerfProbe;
 
         public static int InteriorLightingMode => s_PrefInteriorLightingMode?.Value ?? 0;
@@ -419,7 +419,7 @@ namespace SeamlessInteriors
                 "EnablePerformanceReport",
                 false,
                 "Performance Report",
-                "Writes a performance summary to the log every 5 seconds: frame time, what the mod spends it on, and how much each object search costs against how full every building is. Turn this on if you are reporting frame drops. Shift+F6 toggles it in game."
+                "Writes a performance summary to the log every 5 seconds: frame time, what the mod spends it on, and how much each object search costs against how full every building is. Turn this on if you are reporting frame drops."
             );
 
             // The scene stats the probe writes on start need a loaded region, so the state is
@@ -451,7 +451,7 @@ namespace SeamlessInteriors
             ModLogger.Info($"[SETTINGS] Verbose Logging: {(s_DebugBounds ? "ON" : "OFF")} (F7)");
             ModLogger.Info($"[SETTINGS] Fast Door Transitions: {(IsFastInteriorToggleEnabled ? "ON" : "OFF")}");
             ModLogger.Info($"[SETTINGS] Fade Doors Through Black: {(IsDoorFadeEnabled ? "ON" : "OFF")}");
-            ModLogger.Info($"[SETTINGS] Performance Report: {(PerfProbe.On ? "ON" : "OFF")} (Shift+F6)");
+            ModLogger.Info($"[SETTINGS] Performance Report: {(PerfProbe.On ? "ON" : "OFF")}");
         }
 
         // Runs once every mod has been initialised, before any gameplay code of those mods has
@@ -589,6 +589,8 @@ namespace SeamlessInteriors
                 RefreshSettingsPage();
             }
 
+#if SI_DEV
+            // Developer keys, left out of player builds.
             // F6: pre-mod save diagnostics (lists the scene keys and what the mod resolved per building); Shift+F6 toggles the performance probe.
             if (UnityEngine.Input.GetKeyDown(UnityEngine.KeyCode.F6))
             {
@@ -654,6 +656,7 @@ namespace SeamlessInteriors
                 }
                 catch (System.Exception exception) { ModLogger.Warning($"[F10] Error: {exception}"); }
             }
+#endif
 
             // Tick down the on-screen notification timer.
             if (s_LightingModeMessageTimer > 0f)

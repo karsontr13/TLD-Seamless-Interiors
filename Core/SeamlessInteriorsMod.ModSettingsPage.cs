@@ -182,7 +182,7 @@ namespace SeamlessInteriors
             public bool VerboseLogging = false;
 
             [ModSettings.Name("Performance report")]
-            [ModSettings.Description("Writes a performance summary to the log every 5 seconds. Turn on when reporting frame drops (Shift+F6).")]
+            [ModSettings.Description("Writes a performance summary to the log every 5 seconds. Turn on when reporting frame drops.")]
             public bool PerformanceReport = false;
 
             // Slider ranges are checked when the page is added, so an out-of-range value in the file is shown clamped and written back clamped only on confirm.
