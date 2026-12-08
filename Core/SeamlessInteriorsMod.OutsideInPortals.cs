@@ -1374,6 +1374,7 @@ namespace SeamlessInteriors
                 SwitchOffForViewIn(OutsideInBackdrops(s_OutsideIn), s_OutsideInWallSwitchedOff);
                 ApplyOutsideInAmbient(s_OutsideIn);
                 camera.cullingMask = 1 << s_OutsideIn.Layer;
+                DrawDecalsForViewIn(camera, slot);   // see OutsideInDecals.cs
                 camera.Render();
             }
             finally { RenderSettings.ambientMode = savedMode; RenderSettings.ambientLight = savedLight; RestoreOutsideInLightingStrength(); SwitchBackOn(s_OutsideInWallSwitchedOff); }
