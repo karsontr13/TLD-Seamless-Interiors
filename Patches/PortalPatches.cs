@@ -342,6 +342,7 @@ namespace SeamlessInteriors
 
             Vector3 spawnPosition = SnapToGround(spawnAfterInside());
             GameManager.GetPlayerManagerComponent().TeleportPlayer(spawnPosition, facingAt(spawnPosition));
+            SeamlessInteriorsMod.LeaveRegionIndoorSpacesNotAt(spawnPosition);
             SeamlessInteriorsMod.PerfProbe.End(SeamlessInteriorsMod.PerfProbe.Section.PortalMarkInside, perf);
 
             // After the teleport the player is already in the building: apply the particle killers on the spot, since the watchdog stands back after NotifyPortalUsed.
@@ -367,6 +368,7 @@ namespace SeamlessInteriors
             // world's ground is the reference.
             spawnPosition = SnapToGround(spawnPosition);
             GameManager.GetPlayerManagerComponent().TeleportPlayer(spawnPosition, facing);
+            SeamlessInteriorsMod.LeaveRegionIndoorSpacesNotAt(spawnPosition);
 
             SeamlessInteriorsMod.ApplyParticleKillers(instance, false);
 
