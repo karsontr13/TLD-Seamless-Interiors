@@ -226,6 +226,9 @@ namespace SeamlessInteriors
         // is the window's identity in the shared cleaned state (see WindowFrostState.cs).
         private static readonly List<int> s_WindowPortalSpot = new List<int>();
 
+        // For each interior opening, the world direction out of its paired building window, or zero when unpaired.
+        private static readonly List<Vector3> s_WindowPortalWorldOutward = new List<Vector3>();
+
         // Frost on the glass seen from inside: an uncleared pane shows its glass (with a mod-owned material) and optionally its snow slab, at a strength kept in a preference.
         private static MelonPreferences_Entry<float> s_PrefInsideOutFrostStrength;
         public static float InsideOutFrostStrength
@@ -631,6 +634,9 @@ namespace SeamlessInteriors
             s_WindowPortalSpot.Clear();
             for (int index = 0; index < s_WindowPortalOpenings.Count; index++) s_WindowPortalSpot.Add(-1);
 
+            s_WindowPortalWorldOutward.Clear();
+            for (int index = 0; index < s_WindowPortalOpenings.Count; index++) s_WindowPortalWorldOutward.Add(Vector3.zero);
+
             s_WindowPortalViewStart.Clear();
             for (int index = 0; index < s_WindowPortalOpenings.Count; index++) s_WindowPortalViewStart.Add(WINDOW_PORTAL_VIEW_STARTS_OUTSIDE_SHELL_GLASS);
 
@@ -740,6 +746,7 @@ namespace SeamlessInteriors
                 // A hand move applies to a paired window as well; no row moved one before.
                 s_WindowPortalDelta[index] = viewWorld - opening.UnpushedPortalCenter + ViewOutOffset(shellName, index, opening.Outward);
                 s_WindowPortalSpot[index] = best;
+                s_WindowPortalWorldOutward[index] = fitShellOutward[best];
                 s_WindowPortalPairedCount++;
 
                 if (shellReadable)
@@ -1747,6 +1754,7 @@ namespace SeamlessInteriors
             s_WindowPortalSnowSlabApplied = true;
             s_WindowPaneCleared.Clear();
             s_WindowPortalSpot.Clear();
+            s_WindowPortalWorldOutward.Clear();
             s_WindowPortalViewStart.Clear();
             s_WindowPortalDelta.Clear();
             s_WindowPortalPairedCount = 0;

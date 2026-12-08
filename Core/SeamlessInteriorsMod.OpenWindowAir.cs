@@ -39,7 +39,7 @@ namespace SeamlessInteriors
                 Vector3 eye = mainAlive ? main.transform.position : new Vector3(0f, 0f, 0f);
                 foreach (var sash in s_WindowSashes)
                 {
-                    if (!IsRoomWindowOpen(s_WindowPortalInstanceId, StateOf(sash))) continue;
+                    if (!IsSashOpenToAir(sash)) continue;
                     open++;
                     var opening = s_WindowPortalOpenings[sash.Opening];
                     float distance = NoGarbageMath.Distance(eye, opening.GlassCenter);
