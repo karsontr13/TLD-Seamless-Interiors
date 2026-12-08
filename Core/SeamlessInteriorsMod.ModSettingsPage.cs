@@ -166,6 +166,11 @@ namespace SeamlessInteriors
             [ModSettings.Description("Smoke rises from a building's chimney while a stove or fireplace burns inside it.")]
             public bool ChimneySmoke = true;
 
+            [ModSettings.Name("Moonlight indoors")]
+            [ModSettings.Description("How bright the moonlight falling in through the windows is inside a building, as a share of its strength outside. The view out of the window keeps the full moonlight.")]
+            [ModSettings.Slider(0f, 1f, 21, NumberFormat = "{0:F2}")]
+            public float MoonlightIndoors = DEFAULT_INDOOR_MOONLIGHT_SHARE;
+
             [ModSettings.Section("Uninstall")]
             [ModSettings.Name("Prepare the save for uninstall")]
             [ModSettings.Description("Set to Yes and confirm while playing: every building of this mod, in every region, is saved the way the base game keeps its interiors, so your things are still there if you remove the mod. Then quit. Keep a copy of your save first.")]
@@ -206,6 +211,7 @@ namespace SeamlessInteriors
                 GroundGlow = s_PrefEnableWindowGroundGlow?.Value ?? true;
                 GroundGlowStrength = Mathf.Clamp(s_PrefWindowGroundGlowStrength?.Value ?? 1f, 0f, 2f);
                 ChimneySmoke = s_PrefEnableChimneySmoke?.Value ?? true;
+                MoonlightIndoors = IndoorMoonlightShare;
                 VerboseLogging = s_DebugBounds;
                 PerformanceReport = PerfProbe.On;
                 RefreshGUI();
@@ -240,6 +246,7 @@ namespace SeamlessInteriors
                 Set(s_PrefEnableWindowGroundGlow, GroundGlow);
                 Set(s_PrefWindowGroundGlowStrength, GroundGlowStrength);
                 Set(s_PrefEnableChimneySmoke, ChimneySmoke);
+                Set(s_PrefIndoorMoonlightShare, MoonlightIndoors);
 
                 // These two are held outside their entries while the game runs (F7, Shift+F6).
                 s_DebugBounds = VerboseLogging;

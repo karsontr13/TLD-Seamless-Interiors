@@ -85,6 +85,9 @@ namespace SeamlessInteriors
         internal static bool OpenableWindows => s_PrefOpenableWindows?.Value ?? true;
         private static MelonPreferences_Entry<bool> s_PrefBreakableGlass;
         internal static bool BreakableGlass => s_PrefBreakableGlass?.Value ?? true;
+        private const float DEFAULT_INDOOR_MOONLIGHT_SHARE = 0.35f;
+        private static MelonPreferences_Entry<float> s_PrefIndoorMoonlightShare;
+        internal static float IndoorMoonlightShare => Mathf.Clamp01(s_PrefIndoorMoonlightShare?.Value ?? DEFAULT_INDOOR_MOONLIGHT_SHARE);
         private static MelonPreferences_Entry<KeyCode> s_PrefDoorWindowCleanKey;
         private static MelonPreferences_Entry<KeyCode> s_PrefWindowGlassKey;
 
@@ -320,6 +323,14 @@ namespace SeamlessInteriors
                 true,
                 "Breakable Glass",
                 "Stones, torches, flares, arrows and bullets break the glass of closed windows; broken glass lets the cold in until it is replaced. Off: glass stops whatever hits it, and windows already broken stay as they are."
+            );
+
+            // The moonlight's share inside a room, for the player's own view only (IndoorMoonlight.cs).
+            s_PrefIndoorMoonlightShare = s_PrefCategory.CreateEntry<float>(
+                "IndoorMoonlightShare",
+                DEFAULT_INDOOR_MOONLIGHT_SHARE,
+                "Moonlight Indoors",
+                "How bright the moonlight falling in through the windows is inside a building, as a share of its strength outside. The view out of the window keeps the full moonlight."
             );
 
             // Taking glass out of a window and putting it back (WindowGlassItem.cs). New key.

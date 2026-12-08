@@ -331,6 +331,7 @@ namespace SeamlessInteriors
             RestoreParkedRoomShadow();      // the backstop; see ParkedRoomShadow.cs
             RestoreParkedViewDistance();
             RestoreWindowViewAmbient();
+            RestoreIndoorMoonlight();
             Vector3 eye = main.transform.position;
 
             // Only when the late capture is not running: the tick sees the camera BEFORE the zoom
@@ -1193,6 +1194,7 @@ namespace SeamlessInteriors
             BeginLimitingParkedViewDistance(instance);   // see ParkedViewDistance.cs
             BeginSkippingHiddenWindows(instance, s_WindowPortalOpenings.Count);
             BeginWindowViewAmbient();       // see WindowViewAmbient.cs
+            BeginIndoorMoonlight();         // see IndoorMoonlight.cs
             QueueGlassSnow(instance, id);   // see WindowSnow.BuildingToRoom.cs
 
             if (s_DebugBounds)
@@ -1704,6 +1706,7 @@ namespace SeamlessInteriors
             try { EndLimitingParkedViewDistance(); } catch { }
             try { EndSkippingHiddenWindows(); } catch { }
             try { EndWindowViewAmbient(); } catch { }
+            try { EndIndoorMoonlight(); } catch { }
             try { TeardownWallCameras(); } catch { }
             try { TeardownViewMotion(); } catch { }
             try { TeardownGlassSnow(); } catch { }

@@ -262,6 +262,7 @@
     <Compile Include="Core\SeamlessInteriorsMod.HiddenWindows.cs" />
     <Compile Include="Core\NoGarbageMath.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.WindowViewAmbient.cs" />
+    <Compile Include="Core\SeamlessInteriorsMod.IndoorMoonlight.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.WindowFit.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.BoxSectors.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.BuildingWindowOverrides.cs" />
