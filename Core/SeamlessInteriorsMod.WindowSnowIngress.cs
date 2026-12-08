@@ -34,14 +34,11 @@ namespace SeamlessInteriors
         private const float DRIFT_FLOOR_SEARCH_METRES = 4f;
         private const float DRIFT_FLOOR_PROBE_SHARE = 0.4f;
 
-        // The game's own snow patch; when no loaded scene holds it a mound of the same size is made.
-        private const string DRIFT_MESH_NAME = "TRN_SnowPatchMedD_LOD0";
+        // The drift's mesh is the game's snow patch kept in SeamlessInteriorsMod.WindowDriftMesh.cs; its material is the game's snow.
         private const string DRIFT_PREFERRED_MATERIAL = "TRN_Snow_A11";
         private const string DRIFT_SNOW_SHADER = "TLD_StandardSnow";
-        private static readonly Vector3 DRIFT_MOUND_SIZE = new Vector3(1.67f, 0.35f, 1f);
-        private const int DRIFT_MOUND_STEPS = 12;
-        // Higher keeps the mound fuller towards its edge.
-        private const float DRIFT_MOUND_ROUNDNESS = 1.5f;
+        // Its rim sits this far under the floor, so floor and snow never draw at one depth.
+        private const float DRIFT_SINK_METRES = 0.015f;
         private const int DRIFT_FLOOR_PROBES = 5;
 
         private const float DRIFT_CLEAR_HOLD_SECONDS = 3f;
@@ -245,7 +242,7 @@ namespace SeamlessInteriors
         {
             var windowDrift = s_WindowDrifts[index];
             // Gone with its scene: made again below.
-            if (windowDrift != null && !windowDrift.Unplaceable && !IsAliveDirect(windowDrift.GameObject)) { windowDrift = null; s_WindowDrifts[index] = null; }
+            if (windowDrift != null && !windowDrift.Unplaceable && !IsAliveDirect(windowDrift.GameObject)) { s_ExtraCrosshairTargets.Remove(windowDrift.GameObject); windowDrift = null; s_WindowDrifts[index] = null; }
 
             if (drift < DRIFT_SHOWN_FROM)
             {
@@ -270,7 +267,7 @@ namespace SeamlessInteriors
             Vector3 parentScale = parent != null ? parent.lossyScale : Vector3.one;
             driftTransform.localScale = new Vector3(scale.x / parentScale.x, scale.y / parentScale.y, scale.z / parentScale.z);
             Bounds bounds = s_DriftMesh.bounds;
-            driftTransform.position = windowDrift.FloorPoint - windowDrift.Rotation * Vector3.Scale(scale, new Vector3(bounds.center.x, bounds.min.y, bounds.center.z));
+            driftTransform.position = windowDrift.FloorPoint - Vector3.up * DRIFT_SINK_METRES - windowDrift.Rotation * Vector3.Scale(scale, new Vector3(bounds.center.x, bounds.min.y, bounds.center.z));
         }
 
         private static WindowDrift BuildDrift(string instanceId, int index)
@@ -324,6 +321,7 @@ namespace SeamlessInteriors
             hold.AddEventCallback(InteractionEventType.HoldEnd, done);
 
             windowDrift.GameObject = gameObject;
+            s_ExtraCrosshairTargets.Add(gameObject);
             windowDrift.Hold = hold;
             windowDrift.FloorPoint = new Vector3(middle.x, floorHeight, middle.z);
             windowDrift.FullScale = new Vector3(fullWidth / bounds.size.x, DRIFT_FULL_HEIGHT_METRES / bounds.size.y, DRIFT_FULL_DEPTH_METRES / bounds.size.z);
@@ -377,43 +375,26 @@ namespace SeamlessInteriors
             }
             if (!IsAliveDirect(s_DriftMesh))
             {
-                s_DriftMesh = null;
-                foreach (var mesh in Resources.FindObjectsOfTypeAll<Mesh>())
-                    if (mesh != null && mesh.name == DRIFT_MESH_NAME) { s_DriftMesh = Object.Instantiate(mesh); break; }
-                if (s_DriftMesh == null) s_DriftMesh = BuildDriftMound();
-                s_DriftMesh.name = "SI_WindowDrift";
+                s_DriftMesh = BuildDriftPatch();
                 Object.DontDestroyOnLoad(s_DriftMesh);
             }
             return s_DriftMaterial != null && s_DriftMesh != null;
         }
 
-        // A smooth low mound the size of the game's patch, for when that patch is not loaded.
-        private static Mesh BuildDriftMound()
+        // The game's snow patch from the numbers kept in this mod.
+        private static Mesh BuildDriftPatch()
         {
-            int side = DRIFT_MOUND_STEPS + 1;
-            var vertices = new Vector3[side * side];
-            var textureCoordinates = new Vector2[side * side];
-            for (int row = 0; row < side; row++)
-                for (int column = 0; column < side; column++)
-                {
-                    float acrossShare = column / (float)DRIFT_MOUND_STEPS * 2f - 1f, depthShare = row / (float)DRIFT_MOUND_STEPS * 2f - 1f;
-                    float fromMiddle = Mathf.Clamp01(acrossShare * acrossShare + depthShare * depthShare);
-                    float rise = Mathf.Pow(1f - fromMiddle, DRIFT_MOUND_ROUNDNESS);
-                    int vertex = row * side + column;
-                    vertices[vertex] = new Vector3(acrossShare * DRIFT_MOUND_SIZE.x * 0.5f, rise * DRIFT_MOUND_SIZE.y, depthShare * DRIFT_MOUND_SIZE.z * 0.5f);
-                    textureCoordinates[vertex] = new Vector2(column / (float)DRIFT_MOUND_STEPS, row / (float)DRIFT_MOUND_STEPS);
-                }
-            var triangles = new int[DRIFT_MOUND_STEPS * DRIFT_MOUND_STEPS * 6];
-            int triangle = 0;
-            for (int row = 0; row < DRIFT_MOUND_STEPS; row++)
-                for (int column = 0; column < DRIFT_MOUND_STEPS; column++)
-                {
-                    int corner = row * side + column;
-                    triangles[triangle++] = corner; triangles[triangle++] = corner + side; triangles[triangle++] = corner + 1;
-                    triangles[triangle++] = corner + 1; triangles[triangle++] = corner + side; triangles[triangle++] = corner + side + 1;
-                }
-            var mesh = new Mesh { vertices = vertices, uv = textureCoordinates, triangles = triangles };
-            mesh.RecalculateNormals();
+            int vertexCount = DRIFT_PATCH_VERTICES.Length / 3;
+            var vertices = new Vector3[vertexCount];
+            var normals = new Vector3[vertexCount];
+            var textureCoordinates = new Vector2[vertexCount];
+            for (int index = 0; index < vertexCount; index++)
+            {
+                vertices[index] = new Vector3(DRIFT_PATCH_VERTICES[index * 3], DRIFT_PATCH_VERTICES[index * 3 + 1], DRIFT_PATCH_VERTICES[index * 3 + 2]);
+                normals[index] = new Vector3(DRIFT_PATCH_NORMALS[index * 3], DRIFT_PATCH_NORMALS[index * 3 + 1], DRIFT_PATCH_NORMALS[index * 3 + 2]);
+                textureCoordinates[index] = new Vector2(DRIFT_PATCH_TEXTURE_COORDINATES[index * 2], DRIFT_PATCH_TEXTURE_COORDINATES[index * 2 + 1]);
+            }
+            var mesh = new Mesh { name = "SI_WindowDrift", vertices = vertices, normals = normals, uv = textureCoordinates, triangles = DRIFT_PATCH_TRIANGLES };
             mesh.RecalculateBounds();
             return mesh;
         }
@@ -421,7 +402,11 @@ namespace SeamlessInteriors
         private static void TeardownWindowDrifts()
         {
             foreach (var windowDrift in s_WindowDrifts)
-                if (windowDrift != null && IsAliveDirect(windowDrift.GameObject)) Object.Destroy(windowDrift.GameObject);
+            {
+                if (windowDrift == null || windowDrift.GameObject == null) continue;
+                s_ExtraCrosshairTargets.Remove(windowDrift.GameObject);
+                if (IsAliveDirect(windowDrift.GameObject)) Object.Destroy(windowDrift.GameObject);
+            }
             s_WindowDrifts.Clear();
             s_WindowDriftInstance = null;
             s_DriftLastHours = -1f;
