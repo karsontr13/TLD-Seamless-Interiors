@@ -2205,6 +2205,7 @@ namespace SeamlessInteriors
             int restoredCount = 0;
             int failedCount = 0;
             int statefulCount = 0;
+            string firstFailure = null;
             var unspawned = new List<string>();
 
             foreach (var entry in savedEntries)
@@ -2224,6 +2225,7 @@ namespace SeamlessInteriors
                 catch (System.Exception exception)
                 {
                     ModLogger.Warning($"[GEAR-RESTORE] '{entry.name}' could not be created: {exception.Message}");
+                    if (firstFailure == null) firstFailure = $"'{entry.name}': {exception.GetType().Name}: {exception.Message}";
                 }
 
                 if (spawnedGameObject == null)
@@ -2241,7 +2243,55 @@ namespace SeamlessInteriors
             instance.OrphanGearEntries.Clear();
             instance.OrphanGearEntries.AddRange(unspawned);
 
-            ModLogger.Info($"[GEAR-RESTORE] {instance.Config.InteriorSceneBaseName}: {restoredCount} gear items restored ({statefulCount} with state data), {failedCount} could not be created and were kept in the save (total records: {savedEntries.Count})");
+            ModLogger.Info($"[GEAR-RESTORE] {instance.Config.InteriorSceneBaseName}: {restoredCount} gear items restored ({statefulCount} with state data), {failedCount} could not be created and were kept in the save (total records: {savedEntries.Count}){(firstFailure != null ? $"; first failure {firstFailure}" : "")}");
+        }
+
+        private const string INSTANTIATE_AND_DESERIALIZE_METHOD_NAME = "InstantiateAndDeserializeGearItem";
+        private const int INSTANTIATE_AND_DESERIALIZE_PARAMETER_COUNT = 5;
+        private const int INSTANTIATE_AND_DESERIALIZE_LAST_PARAMETER = 4;
+        private static readonly object s_BoxedFalse = false;
+        private static readonly object[] s_InstantiateAndDeserializeArguments = new object[INSTANTIATE_AND_DESERIALIZE_PARAMETER_COUNT];
+        private static System.Reflection.MethodInfo s_InstantiateAndDeserializeMethod;
+        private static bool s_InstantiateAndDeserializeSearched;
+        private static object s_InstantiateAndDeserializeLastArgument;
+
+        // The game's spawn-and-deserialize call, found at run time: its last parameter is a bool before 2.61 and a callback from 2.61.
+        private static GearItem InstantiateAndDeserializeGear(string prefabName, string serialized, Transform parent)
+        {
+            if (!s_InstantiateAndDeserializeSearched)
+            {
+                s_InstantiateAndDeserializeSearched = true;
+                s_InstantiateAndDeserializeMethod = FindInstantiateAndDeserializeMethod();
+                // Before 2.61 "not inside a container"; from 2.61 no callback.
+                if (s_InstantiateAndDeserializeMethod != null && s_InstantiateAndDeserializeMethod.GetParameters()[INSTANTIATE_AND_DESERIALIZE_LAST_PARAMETER].ParameterType == typeof(bool))
+                    s_InstantiateAndDeserializeLastArgument = s_BoxedFalse;
+                if (s_InstantiateAndDeserializeMethod == null)
+                    ModLogger.Error($"[GEAR-RESTORE] GearItem.{INSTANTIATE_AND_DESERIALIZE_METHOD_NAME} was not found in this game version; saved items are created without their state.");
+            }
+            if (s_InstantiateAndDeserializeMethod == null) return null;
+
+            object[] arguments = s_InstantiateAndDeserializeArguments;
+            arguments[0] = prefabName;
+            arguments[1] = serialized;
+            arguments[2] = parent;
+            arguments[3] = s_BoxedFalse;   // applyPositioningFix: the position is set by the caller
+            arguments[INSTANTIATE_AND_DESERIALIZE_LAST_PARAMETER] = s_InstantiateAndDeserializeLastArgument;
+            try { return (GearItem)s_InstantiateAndDeserializeMethod.Invoke(null, arguments); }
+            catch (System.Reflection.TargetInvocationException exception) when (exception.InnerException != null) { throw exception.InnerException; }
+            finally { System.Array.Clear(arguments, 0, arguments.Length); }
+        }
+
+        private static System.Reflection.MethodInfo FindInstantiateAndDeserializeMethod()
+        {
+            foreach (var method in typeof(GearItem).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static))
+            {
+                if (method.Name != INSTANTIATE_AND_DESERIALIZE_METHOD_NAME) continue;
+                var parameters = method.GetParameters();
+                if (parameters.Length == INSTANTIATE_AND_DESERIALIZE_PARAMETER_COUNT && parameters[0].ParameterType == typeof(string)
+                    && parameters[1].ParameterType == typeof(string) && parameters[2].ParameterType == typeof(Transform) && parameters[3].ParameterType == typeof(bool))
+                    return method;
+            }
+            return null;
         }
 
         // One saved loose item back into the clone; null when it could not be created.
@@ -2257,12 +2307,7 @@ namespace SeamlessInteriors
             {
                 try
                 {
-                    var gearItem = Il2Cpp.GearItem.InstantiateAndDeserializeGearItem(
-                        cleanName,
-                        entry.serialized,
-                        instance.MasterInterior.transform,
-                        false,   // applyPositioningFix: the position is set by us below
-                        false);  // instantiatedInContainer: not inside a container
+                    var gearItem = InstantiateAndDeserializeGear(cleanName, entry.serialized, instance.MasterInterior.transform);
 
                     if (gearItem != null) spawned = gearItem.gameObject;
                 }
