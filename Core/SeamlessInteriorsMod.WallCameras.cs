@@ -443,6 +443,7 @@ namespace SeamlessInteriors
             RestoreParkedRoomShadow();      // the backstops; a camera switched off between its callbacks
             RestoreParkedViewDistance();
             RestoreWindowViewAmbient();     // must not leave its switch in the player's own view
+            RestoreIndoorMoonlight();
             RestoreWallShell();
 
             SeamlessInteriorInstance instance = null;

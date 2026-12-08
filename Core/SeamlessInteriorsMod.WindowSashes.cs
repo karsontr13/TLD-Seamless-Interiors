@@ -1335,9 +1335,22 @@ namespace SeamlessInteriors
                     for (int apertureIndex = 0; apertureIndex < count; apertureIndex++)
                     {
                         int room = apertureIndex < outsideInBuilding.ApertureRoomWindow.Count ? outsideInBuilding.ApertureRoomWindow[apertureIndex] : -1;
-                        bool open = OpenableWindows && room >= 0 && IsRoomWindowOpen(outsideInBuilding.InstanceId, room);
-
                         var layer = apertureIndex < outsideInBuilding.Covers.Count ? outsideInBuilding.Covers[apertureIndex] : null;
+
+                        // A double window's second half opens with its first half's room window: its cover is cut the same way.
+                        int glassAperture = GlassApertureOf(outsideInBuilding, apertureIndex);
+                        if (room < 0 && glassAperture >= 0 && glassAperture != apertureIndex)
+                        {
+                            int leaderRoom = outsideInBuilding.ApertureRoomWindow[glassAperture];
+                            bool leaderOpen = OpenableWindows && IsRoomWindowOpen(outsideInBuilding.InstanceId, leaderRoom);
+                            if (!IsAliveDirect(layer?.FrostGameObject) || glassAperture >= outsideInBuilding.ApertureOpenings.Count
+                                || IsHingedWindow(outsideInBuilding.ApertureOpenings[glassAperture])) continue;
+                            bool followerCut = s_OutsideOpenCuts.ContainsKey(layer);
+                            if (leaderOpen && !followerCut) CutOutsideFrost(layer, OutsideSeamShare(outsideInBuilding.InstanceId, leaderRoom));
+                            else if (!leaderOpen && followerCut) UncutOutsideFrost(layer);
+                            continue;
+                        }
+                        bool open = OpenableWindows && room >= 0 && IsRoomWindowOpen(outsideInBuilding.InstanceId, room);
 
                         // Open or shut: the sash is part of the window.
                         bool waitingForBuildTurn = false;

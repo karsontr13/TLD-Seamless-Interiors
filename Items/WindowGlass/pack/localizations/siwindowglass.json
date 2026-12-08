@@ -1,0 +1,10 @@
+{
+  "GAMEPLAY_SI_WindowGlass": {
+    "English": "Window Glass",
+    "Turkish": "Pencere Camı"
+  },
+  "GAMEPLAY_SI_WindowGlassDescription": {
+    "English": "A pane of glass taken out of a window. Fit it into a broken window to close it again.",
+    "Turkish": "Bir pencereden sökülmüş cam. Kırık bir pencereye takarak yeniden kapatabilirsin."
+  }
+}

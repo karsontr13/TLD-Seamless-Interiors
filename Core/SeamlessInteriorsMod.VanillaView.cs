@@ -252,6 +252,28 @@ namespace SeamlessInteriors
                 playerManager.m_IndoorSpaceTrigger = list != null && list.Count > 0 ? list[list.Count - 1] : null;
         }
 
+        // A point this close to a trigger's collider counts as inside it.
+        private const float REGION_SPACE_INSIDE_METRES = 0.01f;
+
+        // After a teleport the game sends no exit for the region's indoor spaces the player was standing in: those the
+        // new place is not in are left by hand. SI's own spaces and the clones' are left to their own code.
+        internal static void LeaveRegionIndoorSpacesNotAt(Vector3 position)
+        {
+            PlayerManager playerManager = GameManager.GetPlayerManagerComponent();
+            var list = playerManager != null ? playerManager.m_IndoorSpaceTriggers : null;
+            if (list == null) return;
+            for (int index = list.Count - 1; index >= 0; index--)
+            {
+                IndoorSpaceTrigger entry = list[index];
+                if (entry == null || IsSameObject(entry, s_EnteredSpace) || IsSameObject(entry, s_RegisteredIndoorTrigger)) continue;
+                if (BuildingOf(entry.transform) != null) continue;
+                Collider collider = entry.GetComponent<Collider>();
+                if (collider != null && collider.enabled && (collider.ClosestPoint(position) - position).sqrMagnitude <= REGION_SPACE_INSIDE_METRES * REGION_SPACE_INSIDE_METRES) continue;
+                playerManager.ExitIndoorSpaceTrigger(entry);
+                ModLogger.Info($"[VANILLA-SPACE] The region's indoor space '{entry.gameObject.name}' was left by hand after a teleport.");
+            }
+        }
+
         private static void ForgetSpaceOnPlayer(IndoorSpaceTrigger space)
         {
             PlayerManager playerManager = GameManager.GetPlayerManagerComponent();

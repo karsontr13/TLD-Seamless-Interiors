@@ -1,0 +1,120 @@
+using Il2Cpp;
+using MelonLoader;
+using UnityEngine;
+
+namespace SeamlessInteriors
+{
+    public partial class SeamlessInteriorsMod
+    {
+        // The moonlight through a room's windows is dimmed for the player's own cameras only: lowered in onPreCull, put back in onPostRender.
+        // The window cameras draw the outdoors and keep the moon's full strength.
+
+        private static Camera.CameraCallback s_IndoorMoonlightPreCull, s_IndoorMoonlightPostRender;
+        private static bool s_IndoorMoonlightHooked, s_IndoorMoonlightDimmed, s_IndoorMoonlightFaulted;
+        private static Light s_IndoorMoonlight;
+        private static float s_IndoorMoonlightOutdoorIntensity;
+
+        private static void BeginIndoorMoonlight()
+        {
+            EndIndoorMoonlight();
+            if (s_IndoorMoonlightFaulted) return;
+            try
+            {
+                var weatherSystem = GameManager.GetUniStorm();
+                s_IndoorMoonlight = weatherSystem != null ? weatherSystem.m_MoonLight : null;
+            }
+            catch { s_IndoorMoonlight = null; }
+            if (!IsAliveDirect(s_IndoorMoonlight)) { s_IndoorMoonlight = null; return; }
+
+            if (s_IndoorMoonlightPreCull == null)
+            {
+                s_IndoorMoonlightPreCull = Il2CppInterop.Runtime.DelegateSupport.ConvertDelegate<Camera.CameraCallback>(new System.Action<Camera>(OnIndoorMoonlightPreCull));
+                s_IndoorMoonlightPostRender = Il2CppInterop.Runtime.DelegateSupport.ConvertDelegate<Camera.CameraCallback>(new System.Action<Camera>(OnIndoorMoonlightPostRender));
+            }
+            Camera.onPreCull += s_IndoorMoonlightPreCull;
+            Camera.onPostRender += s_IndoorMoonlightPostRender;
+            s_IndoorMoonlightHooked = true;
+        }
+
+        private static void EndIndoorMoonlight()
+        {
+            if (s_IndoorMoonlightHooked)
+            {
+                Camera.onPreCull -= s_IndoorMoonlightPreCull;
+                Camera.onPostRender -= s_IndoorMoonlightPostRender;
+                s_IndoorMoonlightHooked = false;
+            }
+            RestoreIndoorMoonlight();
+            s_IndoorMoonlight = null;
+        }
+
+        private static void OnIndoorMoonlightPreCull(Camera camera)
+        {
+            try
+            {
+                // A window camera draws the outdoors: it gets the moon at full strength.
+                if (IsWindowPortalCamera(camera)) { RestoreIndoorMoonlight(); return; }
+                if (s_IndoorMoonlightDimmed || !IsAliveDirect(s_IndoorMoonlight)) return;
+                float share = IndoorMoonlightShare;
+                if (share >= 1f) return;
+                s_IndoorMoonlightOutdoorIntensity = GetLightIntensityDirect(s_IndoorMoonlight);
+                SetLightIntensityDirect(s_IndoorMoonlight, s_IndoorMoonlightOutdoorIntensity * share);
+                s_IndoorMoonlightDimmed = true;
+            }
+            catch (System.Exception exception) { FaultIndoorMoonlight(exception); }
+        }
+
+        private static void OnIndoorMoonlightPostRender(Camera camera)
+        {
+            try { RestoreIndoorMoonlight(); }
+            catch (System.Exception exception) { FaultIndoorMoonlight(exception); }
+        }
+
+        // Also called at the top of every portal tick, so the game's own lighting code never reads the dimmed value.
+        private static void RestoreIndoorMoonlight()
+        {
+            if (!s_IndoorMoonlightDimmed) return;
+            s_IndoorMoonlightDimmed = false;
+            if (IsAliveDirect(s_IndoorMoonlight)) SetLightIntensityDirect(s_IndoorMoonlight, s_IndoorMoonlightOutdoorIntensity);
+        }
+
+        // The intensity is read and written straight in the engine, resolved once, because the property calls leave garbage every frame.
+        [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.Cdecl)]
+        private delegate float LightFloatGetter(System.IntPtr light);
+        [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.Cdecl)]
+        private delegate void LightFloatSetter(System.IntPtr light, float value);
+        private static LightFloatGetter s_GetLightIntensityNative;
+        private static LightFloatSetter s_SetLightIntensityNative;
+        private static bool s_LightIntensityCallsResolved;
+
+        private static void ResolveLightIntensityCalls()
+        {
+            if (s_LightIntensityCallsResolved) return;
+            s_LightIntensityCallsResolved = true;
+            try { s_GetLightIntensityNative = Il2CppInterop.Runtime.IL2CPP.ResolveICall<LightFloatGetter>("UnityEngine.Light::get_intensity"); } catch { s_GetLightIntensityNative = null; }
+            try { s_SetLightIntensityNative = Il2CppInterop.Runtime.IL2CPP.ResolveICall<LightFloatSetter>("UnityEngine.Light::set_intensity"); } catch { s_SetLightIntensityNative = null; }
+        }
+
+        private static float GetLightIntensityDirect(Light light)
+        {
+            ResolveLightIntensityCalls();
+            return s_GetLightIntensityNative != null ? s_GetLightIntensityNative(light.Pointer) : light.intensity;
+        }
+
+        private static void SetLightIntensityDirect(Light light, float intensity)
+        {
+            ResolveLightIntensityCalls();
+            if (s_SetLightIntensityNative != null) s_SetLightIntensityNative(light.Pointer, intensity);
+            else light.intensity = intensity;
+        }
+
+        // Off first, said once, and never tried again this session: a callback that throws does so for every camera of every frame.
+        private static void FaultIndoorMoonlight(System.Exception exception)
+        {
+            if (s_IndoorMoonlightFaulted) return;
+            s_IndoorMoonlightFaulted = true;
+            try { EndIndoorMoonlight(); } catch { }
+            ModLogger.Warning($"[INDOOR-MOONLIGHT] Dimming the moonlight inside rooms failed and is switched off until the game is restarted: {exception.Message}");
+        }
+    }
+}

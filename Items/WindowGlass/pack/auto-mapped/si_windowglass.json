@@ -1,0 +1,36 @@
+{
+  "ModGenericComponent": {
+    "DisplayNameLocalizationId": "GAMEPLAY_SI_WindowGlass",
+    "DescriptionLocalizatonId": "GAMEPLAY_SI_WindowGlassDescription",
+    "InventoryActionLocalizationId": "",
+    "WeightKG": 2.0,
+    "DaysToDecay": 0,
+    "MaxHP": 100,
+    "InitialCondition": "Perfect",
+    "InventoryCategory": "Material",
+    "PickUpAudio": "Play_SndInvMetalSheet",
+    "PutBackAudio": "Play_SndInvMetalSheet",
+    "StowAudio": "Play_InventoryStow",
+    "WornOutAudio": "",
+    "InspectOnPickup": true,
+    "InspectDistance": 1,
+    "InspectAngles": [
+      -70,
+      0,
+      0
+    ],
+    "InspectOffset": [
+      0,
+      0,
+      0
+    ],
+    "InspectScale": [
+      0.6,
+      0.6,
+      0.6
+    ],
+    "NormalModel": "",
+    "InspectModel": "",
+    "ImplementationType": ""
+  }
+}

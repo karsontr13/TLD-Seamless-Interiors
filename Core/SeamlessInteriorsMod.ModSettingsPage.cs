@@ -90,9 +90,17 @@ namespace SeamlessInteriors
             [ModSettings.Description("Hold the interact button on a window that opens to open or shut it: cold air and wind come in, and you can shoot or throw through it. Off: every window stays shut, as in the base game.")]
             public bool OpenableWindows = true;
 
+            [ModSettings.Name("Breakable glass")]
+            [ModSettings.Description("Stones, torches, flares, arrows and bullets break the glass of closed windows; broken glass lets the cold in until it is replaced. Off: glass stops whatever hits it, and windows already broken stay as they are.")]
+            public bool BreakableGlass = true;
+
             [ModSettings.Name("Door window cleaning key")]
             [ModSettings.Description("A door's window cannot be cleaned while the door takes the interact button. This key switches the doors with a window to cleaning; press it again to use the doors.")]
             public KeyCode DoorWindowCleanKey = KeyCode.Z;
+
+            [ModSettings.Name("Window glass key")]
+            [ModSettings.Description("Hold this key at a room window: with a prybar or a knife it takes out whole glass, with Window Glass in your pack it mends a broken window. None turns it off.")]
+            public KeyCode WindowGlassKey = KeyCode.X;
 
             [ModSettings.Name("Frost and snow build up")]
             [ModSettings.Description("On: frost slowly grows back over a cleaned window and snow piles up against the glass while it snows. Off: windows look as in the base game until cleaned, and a cleaned window frosts over again all at once.")]
@@ -158,6 +166,11 @@ namespace SeamlessInteriors
             [ModSettings.Description("Smoke rises from a building's chimney while a stove or fireplace burns inside it.")]
             public bool ChimneySmoke = true;
 
+            [ModSettings.Name("Moonlight indoors")]
+            [ModSettings.Description("How bright the moonlight falling in through the windows is inside a building, as a share of its strength outside. The view out of the window keeps the full moonlight.")]
+            [ModSettings.Slider(0f, 1f, 21, NumberFormat = "{0:F2}")]
+            public float MoonlightIndoors = DEFAULT_INDOOR_MOONLIGHT_SHARE;
+
             [ModSettings.Section("Uninstall")]
             [ModSettings.Name("Prepare the save for uninstall")]
             [ModSettings.Description("Set to Yes and confirm while playing: every building of this mod, in every region, is saved the way the base game keeps its interiors, so your things are still there if you remove the mod. Then quit. Keep a copy of your save first.")]
@@ -181,7 +194,9 @@ namespace SeamlessInteriors
                 SeeThroughWindows = s_PrefEnableWindowPortals?.Value ?? true;
                 CleanWindowsByHand = s_PrefCleanWindowsByHand?.Value ?? true;
                 OpenableWindows = s_PrefOpenableWindows?.Value ?? true;
+                BreakableGlass = s_PrefBreakableGlass?.Value ?? true;
                 DoorWindowCleanKey = s_PrefDoorWindowCleanKey?.Value ?? KeyCode.Z;
+                WindowGlassKey = s_PrefWindowGlassKey?.Value ?? KeyCode.X;
                 FrostAndSnowBuildUp = s_PrefWindowFrostSnowBuildUp?.Value ?? true;
                 WindowFrostReturnsAfter = Mathf.Clamp(s_PrefWindowFrostReturnHours?.Value ?? 48f, 0f, 240f);
                 WindowsStartClean = s_PrefClearWindowPanes?.Value ?? false;
@@ -196,6 +211,7 @@ namespace SeamlessInteriors
                 GroundGlow = s_PrefEnableWindowGroundGlow?.Value ?? true;
                 GroundGlowStrength = Mathf.Clamp(s_PrefWindowGroundGlowStrength?.Value ?? 1f, 0f, 2f);
                 ChimneySmoke = s_PrefEnableChimneySmoke?.Value ?? true;
+                MoonlightIndoors = IndoorMoonlightShare;
                 VerboseLogging = s_DebugBounds;
                 PerformanceReport = PerfProbe.On;
                 RefreshGUI();
@@ -209,7 +225,9 @@ namespace SeamlessInteriors
                 Set(s_PrefEnableWindowPortals, SeeThroughWindows);
                 Set(s_PrefCleanWindowsByHand, CleanWindowsByHand);
                 Set(s_PrefOpenableWindows, OpenableWindows);
+                Set(s_PrefBreakableGlass, BreakableGlass);
                 Set(s_PrefDoorWindowCleanKey, DoorWindowCleanKey);
+                Set(s_PrefWindowGlassKey, WindowGlassKey);
                 if (s_PrefWindowFrostSnowBuildUp != null && s_PrefWindowFrostSnowBuildUp.Value != FrostAndSnowBuildUp) MarkWindowCoverDirty();
                 Set(s_PrefWindowFrostSnowBuildUp, FrostAndSnowBuildUp);
                 Set(s_PrefWindowFrostReturnHours, WindowFrostReturnsAfter);
@@ -228,6 +246,7 @@ namespace SeamlessInteriors
                 Set(s_PrefEnableWindowGroundGlow, GroundGlow);
                 Set(s_PrefWindowGroundGlowStrength, GroundGlowStrength);
                 Set(s_PrefEnableChimneySmoke, ChimneySmoke);
+                Set(s_PrefIndoorMoonlightShare, MoonlightIndoors);
 
                 // These two are held outside their entries while the game runs (F7, Shift+F6).
                 s_DebugBounds = VerboseLogging;

@@ -16,3 +16,7 @@ _arsiv/
 # Personal working files, kept off GitHub by choice (owner, 2026-10-10)
 Docs/Vitrin/
 Tools/
+
+# Blender autosaves and render previews of the item sources
+*.blend1
+Items/**/preview_*.png

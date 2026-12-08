@@ -26,6 +26,8 @@ namespace SeamlessInteriors
         // The outdoor ambient light, for what outdoor light falls on inside a room (the window frost).
         public static bool TryGetExteriorLight(out Color light)
         {
+            // Until a room writes its own ambient (never in Outdoor Lighting) the outdoor writer's live value is in force; the copy taken on the way in goes stale.
+            if (!OwnerAmbientEstablished) { light = RenderSettings.ambientLight; return true; }
             light = s_HasExteriorAmbient ? s_ExteriorAmbient.Light : Color.black;
             return s_HasExteriorAmbient;
         }

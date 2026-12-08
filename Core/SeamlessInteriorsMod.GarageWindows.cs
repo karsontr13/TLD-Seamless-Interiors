@@ -15,6 +15,8 @@ namespace SeamlessInteriors
         private const float GARAGE_BAR_SPAN = 0.4f;
         // The transom lies within this of the glass's row seam, on the room side.
         private const float GARAGE_TRANSOM_REACH = 0.07f, GARAGE_TRANSOM_DEPTH = 0.05f;
+        // Its top and bottom faces run this far out past the glass; left in the frame, they showed as a thin line across an open window.
+        private const float GARAGE_TRANSOM_FRONT_REACH = 0.03f;
         // How far a transom half may run past its column's outer glass edge into the jamb.
         private const float GARAGE_TRANSOM_OUTER_REACH = 0.03f;
 
@@ -155,7 +157,7 @@ namespace SeamlessInteriors
                         Vector3 cornerOffset = world[triangles[triangleStart + deepIndex]] - glassCenter;
                         float rightCoordinate = Vector3.Dot(cornerOffset, rightDirection), upCoordinate = Vector3.Dot(cornerOffset, upDirection), outwardCoordinate = Vector3.Dot(cornerOffset, outwardDirection);
                         inside = rightCoordinate > halfStart && rightCoordinate < halfEnd && Mathf.Abs(upCoordinate - seam) < GARAGE_TRANSOM_REACH
-                              && outwardCoordinate < 0.005f && outwardCoordinate > -GARAGE_TRANSOM_DEPTH;
+                              && outwardCoordinate < GARAGE_TRANSOM_FRONT_REACH && outwardCoordinate > -GARAGE_TRANSOM_DEPTH;
                     }
                     if (!inside) continue;
                     own.Add(triangleStart);

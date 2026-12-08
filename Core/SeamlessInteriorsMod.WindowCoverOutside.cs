@@ -226,6 +226,7 @@ namespace SeamlessInteriors
         private static bool OutsideOldDressingShows(int aperture, bool frost)
         {
             // Asked every time: asking is what lets a cleaned window frost over again (WindowFrostState.cs).
+            if (IsApertureBroken(aperture)) return false;
             bool cleaned = IsWindowCleaned(s_OutsideInInstanceId, aperture);
             var layer = WindowCoverLayers && aperture < s_OutsideIn.Covers.Count ? s_OutsideIn.Covers[aperture] : null;
             if (frost && layer != null && layer.CleanTop < 1f && layer.Shown) return false;
@@ -246,7 +247,7 @@ namespace SeamlessInteriors
             if (layer.BankGameObject == null) return;
             float frost, snow;
             GetWindowCover(s_OutsideInInstanceId, aperture, false, out frost, out snow);
-            float bankSnow = InsideOutShowSnowSlab ? snow : 0f;
+            float bankSnow = InsideOutShowSnowSlab && !IsApertureBroken(aperture) ? snow : 0f;
             if (layer.SnowShown < 0f || Mathf.Abs(bankSnow - layer.SnowShown) >= COVER_SNOW_STEP || (bankSnow == 0f) != (layer.SnowShown == 0f))
                 BuildCoverBank(layer, bankSnow);
             bool show = layer.SnowShown > 0f;
@@ -310,6 +311,12 @@ namespace SeamlessInteriors
                 if (!layer.Shown) continue;
                 float frost, snow;
                 GetWindowCover(s_OutsideInInstanceId, apertureIndex, false, out frost, out snow);
+                int roomWindow = BrokenKeyOfAperture(s_OutsideIn, apertureIndex);
+                bool broken = IsRoomWindowBroken(s_OutsideInInstanceId, roomWindow);
+                int glassAperture = GlassApertureOf(s_OutsideIn, apertureIndex);
+                if (broken && !IsPretendPaneKey(roomWindow) && glassAperture >= 0 && glassAperture < s_OutsideIn.ApertureOpenings.Count)
+                    FollowCoverBroken(layer, s_OutsideInInstanceId, roomWindow, s_OutsideIn.ApertureOpenings[glassAperture], frost);
+                else FollowCoverBroken(layer, s_OutsideInInstanceId, roomWindow, default(InteriorWindowOpening), frost);
                 // One first fill a frame (eight at once stalled the frame); a change at most two a tick.
                 bool fresh = layer.FrostShown < 0f;
                 if (fresh && firstFills >= 1) { s_OutsideIn.CoversNextTick = 0f; continue; }
@@ -320,8 +327,9 @@ namespace SeamlessInteriors
                 }
                 if (layer.FrostMaterial.color != light) layer.FrostMaterial.color = light;
                 // With build-up off the old overlay carries the frost only where the building's glass has a pane for it; others show the cover's frost.
-                bool showFrost = live && OutsideInFrostedPane && layer.FrostShown >= 0f
-                                 && (WindowCoverBuildUp || layer.FrostShown == 0f || !HasOldOutsideFrost(apertureIndex));
+                // A broken pane is drawn by its layer alone, holed, whatever the old overlay would do.
+                bool showFrost = (broken && layer.FrostShown >= 0f) || (live && OutsideInFrostedPane && layer.FrostShown >= 0f
+                                 && (WindowCoverBuildUp || layer.FrostShown == 0f || !HasOldOutsideFrost(apertureIndex)));
                 if (layer.FrostGameObject.activeSelf != showFrost) layer.FrostGameObject.SetActive(showFrost);
             }
         }
