@@ -40,6 +40,7 @@ namespace SeamlessInteriors
                 ViewCaller, ViewFilter, RootView, Count
             }
 
+#if SI_MULTIPLAYER
             // The co-op mod's whole update and what SI answers for it, reported apart: the first holds the others.
             internal enum CoopCall
             {
@@ -54,6 +55,7 @@ namespace SeamlessInteriors
             private static readonly long[] s_CoopCalls = new long[(int)CoopCall.Count];
             private static readonly long[] s_CoopTicks = new long[(int)CoopCall.Count];
             private static readonly long[] s_CoopMaximumTicks = new long[(int)CoopCall.Count];
+#endif
 
             private static readonly string[] s_SectionNames =
             {
@@ -264,6 +266,7 @@ namespace SeamlessInteriors
                 if (elapsed > s_ScanMaximumTicks[index]) s_ScanMaximumTicks[index] = elapsed;
             }
 
+#if SI_MULTIPLAYER
             // Times one call; a long one is also listed among the steps of its frame.
             internal static void Timed(CoopCall kind, long start)
             {
@@ -293,6 +296,7 @@ namespace SeamlessInteriors
 
                 if (line.Length > 0) ModLogger.Info($"[PERF-MULTIPLAYER] per frame:{line}");
             }
+#endif
 
             internal static void Toggle()
             {
@@ -414,7 +418,9 @@ namespace SeamlessInteriors
                     $"[PERF-MEMORY] {selfKb + otherKb:F0} KB allocated per frame: SI {selfKb:F0} KB, others {otherKb:F0} KB | heap {heapMb} MB"));
 
                 LogScans(millisecondsPerTick);
+#if SI_MULTIPLAYER
                 LogCoopCalls(millisecondsPerTick);
+#endif
 
                 s_LightingModeMessage = FormattableString.Invariant($"FPS {fps:F0} | SI {totalMilliseconds:F2} ms/kare | {place}");
                 s_LightingModeMessageTimer = 3f;
@@ -462,9 +468,11 @@ namespace SeamlessInteriors
                 Array.Clear(s_ScanTicks, 0, s_ScanTicks.Length);
                 Array.Clear(s_ScanMaximumTicks, 0, s_ScanMaximumTicks.Length);
                 Array.Clear(s_ScanObjects, 0, s_ScanObjects.Length);
+#if SI_MULTIPLAYER
                 Array.Clear(s_CoopCalls, 0, s_CoopCalls.Length);
                 Array.Clear(s_CoopTicks, 0, s_CoopTicks.Length);
                 Array.Clear(s_CoopMaximumTicks, 0, s_CoopMaximumTicks.Length);
+#endif
                 s_BytesSelf = 0;
                 s_BytesOther = 0;
                 s_Frames = 0;

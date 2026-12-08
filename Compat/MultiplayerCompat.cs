@@ -1,3 +1,4 @@
+#if SI_MULTIPLAYER
 using Il2Cpp;
 using MelonLoader;
 using System;
@@ -623,3 +624,15 @@ namespace SeamlessInteriors
         }
     }
 }
+#else
+namespace SeamlessInteriors
+{
+    // Player builds leave the 13bit Multiplayer compatibility out (developer builds: -p:SIMultiplayer=true).
+    internal static class MultiplayerCompat
+    {
+        internal const bool IsInstalled = false;
+        internal static System.Reflection.Assembly ModAssembly => null;
+        internal static void Install(HarmonyLib.Harmony harmony) { }
+    }
+}
+#endif

@@ -1,3 +1,4 @@
+#if SI_MULTIPLAYER
 using Il2Cpp;
 using System.Collections;
 using System.Collections.Generic;
@@ -211,3 +212,4 @@ namespace SeamlessInteriors
         }
     }
 }
+#endif

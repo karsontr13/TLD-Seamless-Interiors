@@ -1837,7 +1837,9 @@ namespace SeamlessInteriors
 
             // The template's own ids, while it still has them (VanillaIndex.cs).
             CaptureVanillaFacts(instance);
+#if SI_MULTIPLAYER
             if (MultiplayerCompat.IsInstalled) GuardedCall(() => RememberRoomLoot(instance), instance.Config.ResolvedInstanceId, "random sets");
+#endif
             stepStart = PerfProbe.Step("legacy-check+facts", stepStart);
             s_LoadTrace = trace;
             trace?.Begin();
@@ -1916,7 +1918,9 @@ namespace SeamlessInteriors
             else
                 yield return new WaitForSeconds(0.5f);
 
+#if SI_MULTIPLAYER
             if (MultiplayerCompat.IsInstalled) GuardedCall(() => RememberAuthoredGuids(instance), instance.Config.ResolvedInstanceId, "authored ids");
+#endif
 
             // Do not enable the renderers yet: lightmap stripping and the environment fix come first.
 

@@ -94,7 +94,9 @@ namespace SeamlessInteriors
             HashSet<int> set;
             if (!s_RoomWindowOpen.TryGetValue(instanceId, out set)) { set = new HashSet<int>(); s_RoomWindowOpen[instanceId] = set; }
             if (open) set.Add(roomWindow); else set.Remove(roomWindow);
+#if SI_MULTIPLAYER
             ShareWindowChange(SHARED_ROOM_WINDOW_OPEN, instanceId, roomWindow, open);
+#endif
         }
 
         // A sash for this room window of the room the player is in, or null.

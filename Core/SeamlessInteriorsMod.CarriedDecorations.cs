@@ -241,7 +241,9 @@ namespace SeamlessInteriors
             {
                 if (gameObject == null) continue;
 
+#if SI_MULTIPLAYER
                 s_FurnitureTakenFromRooms.Add(gameObject.GetInstanceID());
+#endif
                 try { gameObject.SetActive(false); }
                 catch (System.Exception exception)
                 {

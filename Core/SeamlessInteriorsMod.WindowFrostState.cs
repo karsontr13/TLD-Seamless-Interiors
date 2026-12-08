@@ -432,7 +432,9 @@ namespace SeamlessInteriors
             }
             building[window] = cleaned;
             StampWindowCleanedHour(s_WindowCleanedHour, instanceId, window, cleaned);
+#if SI_MULTIPLAYER
             ShareWindowChange(SHARED_BUILDING_WINDOW_FROST, instanceId, window, cleaned);
+#endif
 
             if (s_WindowPortalInstanceId == instanceId)
                 for (int index = 0; index < s_WindowPortalSpot.Count; index++)
@@ -468,7 +470,9 @@ namespace SeamlessInteriors
             }
             building[roomWindow] = cleaned;
             StampWindowCleanedHour(s_RoomWindowCleanedHour, instanceId, roomWindow, cleaned);
+#if SI_MULTIPLAYER
             ShareWindowChange(SHARED_ROOM_WINDOW_FROST, instanceId, roomWindow, cleaned);
+#endif
 
             if (s_WindowPortalInstanceId == instanceId) ApplyWindowPane(roomWindow, cleaned);
         }

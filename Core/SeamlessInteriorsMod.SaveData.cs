@@ -226,8 +226,10 @@ namespace SeamlessInteriors
             {
                 SavePlaceablePositions(instance);
             }
+#if SI_MULTIPLAYER
             // Last, so the guids the buildings just gave to arrived pieces are the ones written.
             SaveSharedGuidMemory();
+#endif
         }
 
         // Writes the positions of the placed objects (furniture, decorations) of one
@@ -445,7 +447,9 @@ namespace SeamlessInteriors
 
                 string oldGuid = placeable.m_Guid;
                 string newGuid = System.Guid.NewGuid().ToString();
+#if SI_MULTIPLAYER
                 string sharedGuid = MultiplayerCompat.IsInstalled ? SharedGuidOf(placeable.gameObject) : null;
+#endif
                 try
                 {
                     Il2CppTLD.Placement.PlaceableManager.Remove(placeable);
@@ -457,7 +461,9 @@ namespace SeamlessInteriors
                     return;
                 }
                 placeable.m_Guid = newGuid;
+#if SI_MULTIPLAYER
                 KeepSharedGuid(placeable.gameObject, newGuid, sharedGuid);
+#endif
                 if (!hasSuffix) placeable.gameObject.name += SpawnedNameSuffix();
                 ModLogger.Info($"[BIND] {instance.Config.ResolvedInstanceId}: '{placeable.gameObject.name}' now belongs to this building ({oldGuid} -> {newGuid}).");
             }
@@ -916,7 +922,9 @@ namespace SeamlessInteriors
 
                     // An object missing from the save file was taken into the inventory or destroyed, so it is switched off to avoid duplicating the inventory copy.
                     placeable.gameObject.SetActive(false);
+#if SI_MULTIPLAYER
                     s_FurnitureTakenFromRooms.Add(placeable.gameObject.GetInstanceID());
+#endif
                     continue;
                 }
 
@@ -924,7 +932,9 @@ namespace SeamlessInteriors
                 if (IsCarriedOutOfRoom(instance, placeable))
                 {
                     placeable.gameObject.SetActive(false);
+#if SI_MULTIPLAYER
                     s_FurnitureTakenFromRooms.Add(placeable.gameObject.GetInstanceID());
+#endif
                     carriedHidden++;
 
                     // Dealt with: the "moved objects" pass must be told, otherwise it would ask the placement registry about a clone placeable, which the registry has been told to forget.
