@@ -511,6 +511,8 @@ namespace SeamlessInteriors
             tickStart = PerfProbe.Step("TickThrownIn", tickStart);
             TickOpenWindowAir();       // and the cold and wind they let in (SeamlessInteriorsMod.OpenWindowAir.cs)
             tickStart = PerfProbe.Step("TickOpenWindowAir", tickStart);
+            TickWindowDrifts();        // and the snow the wind blows in through them (SeamlessInteriorsMod.WindowSnowIngress.cs)
+            tickStart = PerfProbe.Step("TickWindowDrifts", tickStart);
 
             // Room objects a building's row hides stay hidden. (see HideRoomObjectsByRow)
             KeepRowHiddenRoomObjectsOff();

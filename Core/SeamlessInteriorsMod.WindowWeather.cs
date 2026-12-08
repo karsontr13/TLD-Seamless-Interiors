@@ -16,6 +16,14 @@ namespace SeamlessInteriors
             return IsRoomWindowOpen(s_WindowPortalInstanceId, StateOf(sash));
         }
 
+        // Whether any sash of a room window lets the outdoor air in.
+        private static bool IsOpeningOpenToAir(int openingIndex)
+        {
+            foreach (var sash in s_WindowSashes)
+                if (sash.Opening == openingIndex && IsSashOpenToAir(sash)) return true;
+            return false;
+        }
+
         // The wind speed in miles per hour when the wind blows in through a room window, as the game measures it outdoors; zero when it blows along or away from it.
         private static float WindMilesPerHourIntoWindow(int openingIndex)
         {

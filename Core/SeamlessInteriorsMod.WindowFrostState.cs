@@ -93,6 +93,7 @@ namespace SeamlessInteriors
             s_WindowFrostWeatherRate = 1f;
             s_WindowSnowHours = 0f;
             s_WindowSnowWeight = 0f;
+            ResetWindowDriftWeather();
 
             try
             {
@@ -109,6 +110,7 @@ namespace SeamlessInteriors
                                                   System.Globalization.CultureInfo.InvariantCulture, out hours) && hours > 0f)
                     s_WindowFrostBonusHours = hours;
                 s_WindowSnowHours = Mathf.Max(0f, ReadJsonFloat(json, "\"snowHours\"", 0f));
+                ReadWindowDriftWeather(json);
             }
             catch (System.Exception exception)
             {
@@ -121,12 +123,13 @@ namespace SeamlessInteriors
         {
             if (SaveGameSystem.m_CurrentSaveName != s_WindowFrostBonusSaveName) return;
             // No heavy weather yet and nothing on disk: leave it that way.
-            if (s_WindowFrostBonusHours <= 0f && s_WindowSnowHours <= 0f && !s_WindowFrostBonusOnDisk) return;
+            if (s_WindowFrostBonusHours <= 0f && s_WindowSnowHours <= 0f && !HasWindowDriftWeather() && !s_WindowFrostBonusOnDisk) return;
             string path = GetWindowFrostBonusEntryName();
             if (path == null) return;
             var invariant = System.Globalization.CultureInfo.InvariantCulture;
             SaveStore.Write(path, "{\"v\":1,\"bonusHours\":" + s_WindowFrostBonusHours.ToString("0.###", invariant)
-                                     + ",\"snowHours\":" + s_WindowSnowHours.ToString("0.###", invariant) + "}");
+                                     + ",\"snowHours\":" + s_WindowSnowHours.ToString("0.###", invariant)
+                                     + ",\"driftHours\":[" + WriteWindowDriftWeather() + "]}");
             s_WindowFrostBonusOnDisk = true;
         }
 
@@ -163,6 +166,9 @@ namespace SeamlessInteriors
                 if (last >= 0f && passed > 0f && passed <= WINDOW_FROST_WEATHER_MAXIMUM_STEP_HOURS && s_WindowSnowWeight > 0f)
                     s_WindowSnowHours += passed * s_WindowSnowWeight;
                 s_WindowSnowWeight = WindowSnowWeightOf(stage);
+                // Snow blown in through open windows, counted per wind direction the same way.
+                bool counted = last >= 0f && passed > 0f && passed <= WINDOW_FROST_WEATHER_MAXIMUM_STEP_HOURS;
+                TickWindowDriftWeather(counted ? passed : 0f, s_WindowSnowWeight);
 
                 if (rate != s_WindowFrostWeatherRate)
                 {
@@ -560,6 +566,8 @@ namespace SeamlessInteriors
                 s_WindowSnowFrom.Clear();
                 s_RoomWindowSnowFrom.Clear();
                 s_RoomWindowOpen.Clear();
+                s_RoomWindowDrift.Clear();
+                s_RoomWindowDriftFrom.Clear();
                 s_WindowFrostFires.Clear();
                 s_WindowStateLoaded.Clear();
             }
@@ -604,6 +612,14 @@ namespace SeamlessInteriors
                 var open = new Dictionary<int, bool>();
                 ReadWindowList(json, "\"roomOpen\"", true, open);
                 if (open.Count > 0) s_RoomWindowOpen[instanceId] = new HashSet<int>(open.Keys);
+
+                // Absent from files written by older versions: no snow blown in.
+                var drift = new Dictionary<int, float>();
+                ReadWindowValues(json, "\"roomDrift\"", drift);
+                if (drift.Count > 0) s_RoomWindowDrift[instanceId] = drift;
+                var driftFrom = new Dictionary<int, float>();
+                ReadWindowValues(json, "\"roomDriftFrom\"", driftFrom);
+                if (driftFrom.Count > 0) s_RoomWindowDriftFrom[instanceId] = driftFrom;
 
                 if (s_DebugBounds)
                     ModLogger.Info($"[WINDOW-LOAD] {instanceId}: state of {building.Count} windows and {room.Count} room-only windows read from the save.");
@@ -704,13 +720,16 @@ namespace SeamlessInteriors
             var openList = new List<int>();
             if (s_RoomWindowOpen.TryGetValue(instanceId, out openSet)) openList.AddRange(openSet);
             openList.Sort();
+            Dictionary<int, float> drift, driftFrom;
+            bool anyDrift = s_RoomWindowDrift.TryGetValue(instanceId, out drift) && drift.Count > 0;
+            s_RoomWindowDriftFrom.TryGetValue(instanceId, out driftFrom);
 
             string path = GetWindowStateEntryName(instanceId);
             if (path == null) return;
 
             // Nothing recorded and nothing on disk: leave it that way. An untouched building gets
             // no file.
-            if (!any && !anyRoom && !anySnow && !anyRoomSnow && openList.Count == 0 && !SaveStore.Exists(path)) return;
+            if (!any && !anyRoom && !anySnow && !anyRoomSnow && openList.Count == 0 && !anyDrift && !SaveStore.Exists(path)) return;
 
             var cleanedList = new List<int>();
             var frostedList = new List<int>();
@@ -738,7 +757,8 @@ namespace SeamlessInteriors
                         + ",\"roomCleaned\":[" + string.Join(",", roomCleanedList) + "],\"roomFrosted\":[" + string.Join(",", roomFrostedList) + "]"
                         + ",\"cleanedAt\":[" + WriteWindowHours(cleanedList, hours) + "],\"roomCleanedAt\":[" + WriteWindowHours(roomCleanedList, roomHours) + "]"
                         + ",\"snowFrom\":[" + WriteWindowValues(snowFrom) + "],\"roomSnowFrom\":[" + WriteWindowValues(roomSnowFrom) + "]"
-                        + ",\"roomOpen\":[" + string.Join(",", openList) + "]}";
+                        + ",\"roomOpen\":[" + string.Join(",", openList) + "]"
+                        + ",\"roomDrift\":[" + WriteWindowValues(drift) + "],\"roomDriftFrom\":[" + WriteWindowValues(driftFrom) + "]}";
             SaveStore.Write(path, json);
 
             if (s_DebugBounds)
