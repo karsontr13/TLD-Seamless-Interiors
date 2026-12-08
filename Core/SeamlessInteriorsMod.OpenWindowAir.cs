@@ -37,9 +37,17 @@ namespace SeamlessInteriors
                 Camera main = GameManager.GetMainCamera();
                 bool mainAlive = IsAliveDirect(main);
                 Vector3 eye = mainAlive ? main.transform.position : new Vector3(0f, 0f, 0f);
+                for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
+                {
+                    if (!IsPaneBroken(index)) continue;
+                    open++;
+                    float brokenDistance = NoGarbageMath.Distance(eye, s_WindowPortalOpenings[index].GlassCenter);
+                    if (brokenDistance < nearestDistance) { nearestDistance = brokenDistance; nearest = s_WindowPortalOpenings[index].GlassCenter; }
+                }
                 foreach (var sash in s_WindowSashes)
                 {
-                    if (!IsSashOpenToAir(sash)) continue;
+                    // A broken pane is counted once above, whatever its sashes do.
+                    if (!IsSashOpenToAir(sash) || IsPaneBroken(sash.Opening)) continue;
                     open++;
                     var opening = s_WindowPortalOpenings[sash.Opening];
                     float distance = NoGarbageMath.Distance(eye, opening.GlassCenter);

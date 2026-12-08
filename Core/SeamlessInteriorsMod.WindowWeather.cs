@@ -19,6 +19,7 @@ namespace SeamlessInteriors
         // Whether any sash of a room window lets the outdoor air in.
         private static bool IsOpeningOpenToAir(int openingIndex)
         {
+            if (IsPaneBroken(openingIndex)) return true;
             foreach (var sash in s_WindowSashes)
                 if (sash.Opening == openingIndex && IsSashOpenToAir(sash)) return true;
             return false;
@@ -49,10 +50,18 @@ namespace SeamlessInteriors
         // The game blows a burning torch out outdoors when the wind passes its limit; indoors this does the same beside an open window the wind blows into.
         internal static void MaybeBlowOutTorchAtWindow(TorchItem torch)
         {
-            if (!s_IsPlayerInsideClone || s_WindowSashes.Count == 0) return;
+            if (!s_IsPlayerInsideClone || s_WindowPortalOpenings.Count == 0) return;
             if (torch.m_State != TorchState.Burning) return;
 
             Vector3 torchPosition = torch.transform.position;
+            for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
+            {
+                if (!IsPaneBroken(index)) continue;
+                if (NoGarbageMath.Distance(torchPosition, s_WindowPortalOpenings[index].GlassCenter) > TORCH_WINDOW_REACH_METRES) continue;
+                if (WindMilesPerHourIntoWindow(index) <= torch.m_WindSpeedExtinguish) continue;
+                torch.Extinguish(TorchState.BlownOut);
+                return;
+            }
             foreach (var sash in s_WindowSashes)
             {
                 if (sash.Opening < 0 || sash.Opening >= s_WindowPortalOpenings.Count || !IsSashOpenToAir(sash)) continue;

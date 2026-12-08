@@ -13,8 +13,8 @@ namespace SeamlessInteriors
         private const float CLEAN_WINDOW_HOLD_SECONDS = 2f;
         private const float CLEAN_TARGET_PROUD = 0.03f;   // in front of the glass, toward the player
         private const float CLEAN_TARGET_DEPTH = 0.04f;
-        // No hover text; the hold's own "Cleaning" prompt says what is happening once the player presses.
-        private const string CLEAN_WINDOW_HOVER = "Clean window";
+        // Only the right button cleans; a window that does not open says just that.
+        private const string CLEAN_WINDOW_HOVER = "Hold right mouse to clean";
         private const string CLEAN_WINDOW_HOLD = "Cleaning";
         private const string OPEN_WINDOW_HOVER = "Open window", CLOSE_WINDOW_HOVER = "Close window";
         // The second line under a window's open and close text.
@@ -93,7 +93,7 @@ namespace SeamlessInteriors
                         // A window frosting over again can be wiped before it is full.
                         if (cleanTarget.Inside && WindowCoverLayers && !frosted) { float frostCover, snowCover; GetRoomPaneCover(cleanTarget.Index, out frostCover, out snowCover); frosted = frostCover >= 0.2f; }
                         // Outside, a window wiped from inside still has its snow to wipe.
-                        if (!cleanTarget.Inside && WindowCoverLayers && !frosted) { float frostCover, snowCover; GetWindowCover(s_OutsideInInstanceId, cleanTarget.Index, false, out frostCover, out snowCover); frosted = frostCover >= 0.2f || snowCover > 0.02f; }
+                        if (!cleanTarget.Inside && WindowCoverLayers && !frosted) { float frostCover, snowCover; GetWindowCover(s_OutsideInInstanceId, cleanTarget.Index, false, out frostCover, out snowCover); frosted = frostCover >= 0.2f || (snowCover > 0.02f && !IsApertureBroken(cleanTarget.Index)); }
                         // An open window's snow outside can be wiped from inside.
                         bool sash = IsSashTarget(cleanTarget);
                         if (sash && !frosted && IsAnySashOpen(cleanTarget.Index)) { float frostCover, snowCover; GetRoomPaneCover(cleanTarget.Index, out frostCover, out snowCover); frosted = snowCover > 0.02f; }
@@ -112,6 +112,13 @@ namespace SeamlessInteriors
                 {
                     var cleanTarget = held;
                     bool frosted = cleanTarget.Frosted;
+
+                    // The interact button does not clean: on a window that does not open its hold stops at once.
+                    if (!cleanTarget.RightHeld && !IsSashTarget(cleanTarget) && cleanTarget.Hold != null && cleanTarget.Hold.IsActive)
+                    {
+                        cleanTarget.Cancelled = true;
+                        cleanTarget.Hold.CancelHold();
+                    }
 
                     // Letting go cancels the hold, using the game's own interact release, since its hold does not cancel on release by itself.
                     bool released = cleanTarget.RightHeld ? !Input.GetMouseButton(RIGHT_MOUSE_BUTTON) : InputManager.GetInteractReleased(cleanTarget.Hold);
@@ -360,7 +367,7 @@ namespace SeamlessInteriors
             hold.m_DefaultHoldTime = CLEAN_WINDOW_HOLD_SECONDS;
 
             var target = new CleanTarget { GameObject = gameObject, Inside = inside, Index = index, Hold = hold, Position = center };
-            System.Action<BaseInteraction> begin = (baseInteraction) => { target.Cancelled = false; s_CleanHeldTarget = target; if (!IsSashTarget(target) || target.RightHeld) StartCleanSound(target); };
+            System.Action<BaseInteraction> begin = (baseInteraction) => { target.Cancelled = false; s_CleanHeldTarget = target; if (target.RightHeld) StartCleanSound(target); };
             System.Action<BaseInteraction> cancelled = (baseInteraction) => { target.Cancelled = true; StopCleanSound(target); if (s_CleanHeldTarget == target) s_CleanHeldTarget = null; EndRightClean(target); };
             System.Action<BaseInteraction> done = (baseInteraction) => { StopCleanSound(target); OnWindowCleanedByHand(target); if (s_CleanHeldTarget == target) s_CleanHeldTarget = null; EndRightClean(target); s_CleanStateNextAt = 0f; };
             hold.AddEventCallback(InteractionEventType.HoldBegin, begin);

@@ -541,6 +541,9 @@ namespace SeamlessInteriors
             s_WindowSnowFrom.Clear();
             s_RoomWindowSnowFrom.Clear();
             s_RoomWindowOpen.Clear();
+            s_RoomWindowBrokenParts.Clear();
+            s_RoomWindowDrift.Clear();
+            s_RoomWindowDriftFrom.Clear();
             s_WindowFrostFires.Clear();
             s_WindowStateLoaded.Clear();
             s_WindowStateSaveName = null;
@@ -566,6 +569,7 @@ namespace SeamlessInteriors
                 s_WindowSnowFrom.Clear();
                 s_RoomWindowSnowFrom.Clear();
                 s_RoomWindowOpen.Clear();
+                s_RoomWindowBrokenParts.Clear();
                 s_RoomWindowDrift.Clear();
                 s_RoomWindowDriftFrom.Clear();
                 s_WindowFrostFires.Clear();
@@ -612,6 +616,16 @@ namespace SeamlessInteriors
                 var open = new Dictionary<int, bool>();
                 ReadWindowList(json, "\"roomOpen\"", true, open);
                 if (open.Count > 0) s_RoomWindowOpen[instanceId] = new HashSet<int>(open.Keys);
+
+                // Absent from files written by older versions: every pane whole. Read as window, broken parts.
+                var broken = new Dictionary<int, float>();
+                ReadWindowValues(json, "\"roomBroken\"", broken);
+                if (broken.Count > 0)
+                {
+                    var parts = new Dictionary<int, int>();
+                    foreach (var pair in broken) if (pair.Value > 0f) parts[pair.Key] = (int)pair.Value;
+                    s_RoomWindowBrokenParts[instanceId] = parts;
+                }
 
                 // Absent from files written by older versions: no snow blown in.
                 var drift = new Dictionary<int, float>();
@@ -720,6 +734,9 @@ namespace SeamlessInteriors
             var openList = new List<int>();
             if (s_RoomWindowOpen.TryGetValue(instanceId, out openSet)) openList.AddRange(openSet);
             openList.Sort();
+            Dictionary<int, int> brokenParts;
+            var broken = new Dictionary<int, float>();
+            if (s_RoomWindowBrokenParts.TryGetValue(instanceId, out brokenParts)) foreach (var pair in brokenParts) broken[pair.Key] = pair.Value;
             Dictionary<int, float> drift, driftFrom;
             bool anyDrift = s_RoomWindowDrift.TryGetValue(instanceId, out drift) && drift.Count > 0;
             s_RoomWindowDriftFrom.TryGetValue(instanceId, out driftFrom);
@@ -729,7 +746,7 @@ namespace SeamlessInteriors
 
             // Nothing recorded and nothing on disk: leave it that way. An untouched building gets
             // no file.
-            if (!any && !anyRoom && !anySnow && !anyRoomSnow && openList.Count == 0 && !anyDrift && !SaveStore.Exists(path)) return;
+            if (!any && !anyRoom && !anySnow && !anyRoomSnow && openList.Count == 0 && broken.Count == 0 && !anyDrift && !SaveStore.Exists(path)) return;
 
             var cleanedList = new List<int>();
             var frostedList = new List<int>();
@@ -757,7 +774,7 @@ namespace SeamlessInteriors
                         + ",\"roomCleaned\":[" + string.Join(",", roomCleanedList) + "],\"roomFrosted\":[" + string.Join(",", roomFrostedList) + "]"
                         + ",\"cleanedAt\":[" + WriteWindowHours(cleanedList, hours) + "],\"roomCleanedAt\":[" + WriteWindowHours(roomCleanedList, roomHours) + "]"
                         + ",\"snowFrom\":[" + WriteWindowValues(snowFrom) + "],\"roomSnowFrom\":[" + WriteWindowValues(roomSnowFrom) + "]"
-                        + ",\"roomOpen\":[" + string.Join(",", openList) + "]"
+                        + ",\"roomOpen\":[" + string.Join(",", openList) + "],\"roomBroken\":[" + WriteWindowValues(broken) + "]"
                         + ",\"roomDrift\":[" + WriteWindowValues(drift) + "],\"roomDriftFrom\":[" + WriteWindowValues(driftFrom) + "]}";
             SaveStore.Write(path, json);
 

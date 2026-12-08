@@ -92,6 +92,8 @@ namespace SeamlessInteriors
             int window = openingIndex >= 0 && openingIndex < s_WindowPortalSpot.Count ? s_WindowPortalSpot[openingIndex] : -1;
             if (window >= 0) GetWindowCover(s_WindowPortalInstanceId, window, false, out frost, out snow);
             else GetWindowCover(s_WindowPortalInstanceId, openingIndex, true, out frost, out snow);
+            // The snow fell away with the glass; the frost stays on the shards.
+            if (IsPaneBroken(openingIndex)) snow = 0f;
         }
 
         // "name":[window,value,...] for every window with a value.

@@ -40,7 +40,8 @@ namespace SeamlessInteriors
                 if (!InBays(rightCoordinate, sash.Bays, sash.EdgeLeft, sash.EdgeRight, 0f) || upCoordinate < sash.EdgeBottom || upCoordinate > sash.EdgeBottom + sash.Slide * sash.Shown) continue;
                 best = sash.Opening; hitDistance = distanceAlongRay; hit = crossingPoint;
             }
-            return best;
+            int broken = FindBrokenPaneCrossing(from, direction, maximumDistance, ref hitDistance, ref hit);
+            return broken >= 0 ? broken : best;
         }
 
         // How far a thing crossing window `opening` is carried: to just outside the building's own glass.
@@ -166,7 +167,7 @@ namespace SeamlessInteriors
         {
             foreach (var held in s_OutsideSashes) foreach (var sash in SashesOf(held)) if (sash.Shown > 0.5f) return true;
             foreach (var sash in s_WindowSashes) if (sash.Shown > 0.5f) return true;
-            return false;
+            return AnyPaneBroken();
         }
 
         // The hall's casement opens on its own, apart from the first sash.
@@ -392,13 +393,17 @@ namespace SeamlessInteriors
                 {
                     if (!IsAliveDirect(sash.GameObject)) continue;   // Unity's null tests leave garbage (NoGarbageMath.cs)
                     KeepSashBlock(sash);
+                    // A broken pane stops nothing: its sash's block goes with the glass.
+                    bool broken = !sash.SharedGlass && IsPaneBroken(sash.Opening);
+                    var block = sash.GameObject.transform.Find("SI_SashBlock");
+                    if (IsAliveDirect(block) && block.gameObject.activeSelf == broken) block.gameObject.SetActive(!broken);
                     // The hall's glass is one for the whole building: its collider stays, the open pane is crossed by the redirect.
-                    if (sash.Shown <= 0.01f || sash.SharedGlass || sash.Opening >= s_WindowPortalOpenings.Count) continue;
-                    var glass = s_WindowPortalOpenings[sash.Opening].Glass;
-                    if (glass == null) continue;
-                    foreach (var renderer in glass)
-                        if (IsAliveDirect(renderer)) foreach (var collider in renderer.GetComponents<Collider>()) if (IsAliveDirect(collider) && !collider.isTrigger) wantOff.Add(collider);
+                    if ((sash.Shown <= 0.01f && !broken) || sash.SharedGlass || sash.Opening >= s_WindowPortalOpenings.Count) continue;
+                    AddGlassColliders(s_WindowPortalOpenings[sash.Opening].Glass, wantOff);
                 }
+                // A broken window with no sash at all.
+                for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
+                    if (IsPaneBroken(index) && !HasSharedGlass(index)) AddGlassColliders(s_WindowPortalOpenings[index].Glass, wantOff);
                 for (int index = s_ShotGlassOff.Count - 1; index >= 0; index--)
                 {
                     var collider = s_ShotGlassOff[index];
@@ -417,6 +422,15 @@ namespace SeamlessInteriors
                 s_ShotGlassOff.Clear();
                 ModLogger.Warning($"[SHOT] Turned off after an error: {exception.Message}");
             }
+        }
+
+        private static void AddGlassColliders(System.Collections.Generic.List<Renderer> glass, System.Collections.Generic.List<Collider> wantOff)
+        {
+            if (glass == null) return;
+            foreach (var renderer in glass)
+                if (IsAliveDirect(renderer))
+                    foreach (var collider in renderer.GetComponents<Collider>())
+                        if (IsAliveDirect(collider) && !collider.isTrigger && !wantOff.Contains(collider)) wantOff.Add(collider);
         }
 
         // A thin box over the sash's pane, riding with it.

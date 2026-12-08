@@ -113,16 +113,22 @@ namespace SeamlessInteriors
             }
             float acrossMiddle = Vector3.Dot(middle, across), upMiddle = Vector3.Dot(middle, opening.Up);
             int stateKey = sash.StateId >= 0 ? sash.StateId : sash.Opening;
+            JoinClimbGap(stateKey, acrossMiddle - width * 0.5f, acrossMiddle + width * 0.5f, upMiddle - height * 0.5f, upMiddle + height * 0.5f);
+        }
+
+        // Gaps under one state key make one gap, their joined rectangle.
+        private static void JoinClimbGap(int stateKey, float left, float right, float bottom, float top)
+        {
             for (int index = 0; index < s_ClimbGaps.Count; index++)
             {
                 if (s_ClimbGaps[index].StateKey != stateKey) continue;
                 var joined = s_ClimbGaps[index];
-                joined.Left = Mathf.Min(joined.Left, acrossMiddle - width * 0.5f); joined.Right = Mathf.Max(joined.Right, acrossMiddle + width * 0.5f);
-                joined.Bottom = Mathf.Min(joined.Bottom, upMiddle - height * 0.5f); joined.Top = Mathf.Max(joined.Top, upMiddle + height * 0.5f);
+                joined.Left = Mathf.Min(joined.Left, left); joined.Right = Mathf.Max(joined.Right, right);
+                joined.Bottom = Mathf.Min(joined.Bottom, bottom); joined.Top = Mathf.Max(joined.Top, top);
                 s_ClimbGaps[index] = joined;
                 return;
             }
-            s_ClimbGaps.Add(new ClimbGap { StateKey = stateKey, Left = acrossMiddle - width * 0.5f, Right = acrossMiddle + width * 0.5f, Bottom = upMiddle - height * 0.5f, Top = upMiddle + height * 0.5f });
+            s_ClimbGaps.Add(new ClimbGap { StateKey = stateKey, Left = left, Right = right, Bottom = bottom, Top = top });
         }
 
         private static bool IsClimbable(ClimbGap gap)
@@ -142,6 +148,7 @@ namespace SeamlessInteriors
                 s_ClimbGaps.Clear();
                 foreach (var sash in s_WindowSashes)
                     if (sash.Opening == index && IsSashOpenToAir(sash)) AddSashGap(sash, opening);
+                AddBrokenPartGaps(instanceId, index, opening, index);
                 foreach (var gap in s_ClimbGaps)
                 {
                     if (!IsClimbable(gap) || MarkClimbTarget(false, instanceId, index, -1, gap.StateKey)) continue;
@@ -154,31 +161,35 @@ namespace SeamlessInteriors
 
         private static void KeepOutsideClimbs()
         {
-            foreach (var held in s_OutsideSashes)
+            foreach (var outsideInBuilding in s_OutsideInBuildings)
             {
-                foreach (var outsideInBuilding in s_OutsideInBuildings)
+                if (outsideInBuilding == null || !outsideInBuilding.Borrowed) continue;
+                if (outsideInBuilding.Instance == null || outsideInBuilding.Instance.Config == null || !outsideInBuilding.Instance.Config.IsParked) continue;
+                string instanceId = outsideInBuilding.InstanceId;
+                int count = System.Math.Min(outsideInBuilding.ApertureRoomWindow.Count, System.Math.Min(outsideInBuilding.Apertures.Count, outsideInBuilding.ApertureOpenings.Count));
+                for (int apertureIndex = 0; apertureIndex < count; apertureIndex++)
                 {
-                    if (outsideInBuilding == null || !outsideInBuilding.Borrowed || outsideInBuilding.InstanceId != held.InstanceId) continue;
-                    if (outsideInBuilding.Instance == null || outsideInBuilding.Instance.Config == null || !outsideInBuilding.Instance.Config.IsParked) continue;
-                    int count = System.Math.Min(outsideInBuilding.ApertureRoomWindow.Count, System.Math.Min(outsideInBuilding.Apertures.Count, outsideInBuilding.ApertureOpenings.Count));
-                    for (int apertureIndex = 0; apertureIndex < count; apertureIndex++)
+                    int roomWindow = outsideInBuilding.ApertureRoomWindow[apertureIndex];
+                    if (roomWindow < 0) continue;
+                    var aperture = outsideInBuilding.Apertures[apertureIndex];
+                    if (!aperture.Paired || aperture.Pretend) continue;
+                    var opening = outsideInBuilding.ApertureOpenings[apertureIndex];
+                    s_ClimbGaps.Clear();
+                    // The open sash held for the view from outside, and the broken glass.
+                    foreach (var held in s_OutsideSashes)
+                        if (held.InstanceId == instanceId && held.RoomWindow == roomWindow)
+                            foreach (var sash in SashesOf(held)) AddSashGap(sash, opening);
+                    AddBrokenPartGaps(instanceId, roomWindow, opening, roomWindow);
+                    if (s_ClimbGaps.Count == 0) continue;
+                    // The room's gap laid on the building's window, scaled to its size.
+                    float widthScale = opening.Width > 0f ? aperture.Width / opening.Width : 1f;
+                    float heightScale = opening.Height > 0f ? aperture.Height / opening.Height : 1f;
+                    Vector3 across = ClimbAcross(aperture.Up, aperture.Outward);
+                    foreach (var gap in s_ClimbGaps)
                     {
-                        if (outsideInBuilding.ApertureRoomWindow[apertureIndex] != held.RoomWindow) continue;
-                        var aperture = outsideInBuilding.Apertures[apertureIndex];
-                        if (!aperture.Paired || aperture.Pretend) continue;
-                        var opening = outsideInBuilding.ApertureOpenings[apertureIndex];
-                        s_ClimbGaps.Clear();
-                        foreach (var sash in SashesOf(held)) AddSashGap(sash, opening);
-                        // The room's gap laid on the building's window, scaled to its size.
-                        float widthScale = opening.Width > 0f ? aperture.Width / opening.Width : 1f;
-                        float heightScale = opening.Height > 0f ? aperture.Height / opening.Height : 1f;
-                        Vector3 across = ClimbAcross(aperture.Up, aperture.Outward);
-                        foreach (var gap in s_ClimbGaps)
-                        {
-                            if (!IsClimbable(gap) || MarkClimbTarget(true, held.InstanceId, held.RoomWindow, apertureIndex, gap.StateKey)) continue;
-                            Vector3 center = aperture.Center + across * ((gap.Left + gap.Right) * 0.5f * widthScale) + aperture.Up * ((gap.Bottom + gap.Top) * 0.5f * heightScale);
-                            AddClimbTarget(true, held.InstanceId, held.RoomWindow, apertureIndex, gap.StateKey, center, aperture.Outward, aperture.Up, (gap.Right - gap.Left) * widthScale, (gap.Top - gap.Bottom) * heightScale);
-                        }
+                        if (!IsClimbable(gap) || MarkClimbTarget(true, instanceId, roomWindow, apertureIndex, gap.StateKey)) continue;
+                        Vector3 center = aperture.Center + across * ((gap.Left + gap.Right) * 0.5f * widthScale) + aperture.Up * ((gap.Bottom + gap.Top) * 0.5f * heightScale);
+                        AddClimbTarget(true, instanceId, roomWindow, apertureIndex, gap.StateKey, center, aperture.Outward, aperture.Up, (gap.Right - gap.Left) * widthScale, (gap.Top - gap.Bottom) * heightScale);
                     }
                 }
             }

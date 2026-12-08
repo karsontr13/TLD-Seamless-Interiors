@@ -52,6 +52,12 @@ namespace SeamlessInteriors
             public CoverTables Tables;
             // Zero where a bar barely proud of the glass would be drawn over; null for none.
             public float[] FrostMask;
+            // The broken parts its texture was last filled for, and their holes (BrokenGlass.cs).
+            public int BrokenParts;
+            public BrokenGlassMask BrokenMask;
+            // Width over height of the frost, and the world directions its texture's across and up run.
+            public float Aspect = 1f;
+            public Vector3 TextureRight, TextureUp;
             public List<Vector2> Outline;   // a shaped pane's glass, triangles in across and up about Center
             // Panes in metres from Center along Right and Up: left, right, bottom, top, 1 when a bar sits above.
             public List<float[]> Panes;
@@ -294,6 +300,8 @@ namespace SeamlessInteriors
             }
             layer.FrostMaterial.mainTexture = layer.FrostTex;
             layer.FrostMaterial.renderQueue = queue;
+            layer.TextureRight = right;
+            layer.TextureUp = up;
             layer.FrostGameObject = CoverQuad(name, layer.FrostMaterial, center, right, up, facing, width, height);
             layer.FrostGameObject.SetActive(false);
             layer.FrostBytes = TakePooled(s_FrostBytesPool, frostSize) ?? new byte[CoverMipBytes(frostSize)];
@@ -365,6 +373,7 @@ namespace SeamlessInteriors
         // The tables take a tenth of a second or more a window; worked out on the main thread they stalled the entry.
         private static void StartCoverTables(WindowCoverLayer layer, float aspect)
         {
+            layer.Aspect = aspect;
             string key = CoverTablesKey(layer.FrostSize, layer.Seed, aspect);
             lock (s_CoverTablesLock)
             {
@@ -654,6 +663,8 @@ namespace SeamlessInteriors
             var veinTime = coverTables.VeinTime; var vein = coverTables.Vein; var hazeTime = coverTables.HazeTime; var grain = coverTables.Grain; var hazeGain = coverTables.HazeGain;
             var glassAlpha = coverTables.GlassAlpha; var glassRedValues = coverTables.GlassR; var glassGreenValues = coverTables.GlassG; var glassBlueValues = coverTables.GlassB; var mask = layer.FrostMask;
             var bytes = layer.FrostBytes;
+            var brokenOpacity = layer.BrokenParts != 0 && layer.BrokenMask != null ? layer.BrokenMask.Opacity : null;
+            var brokenWhite = brokenOpacity != null ? layer.BrokenMask.White : null;
             // Rows from the bottom up; above the clean's reach the frost is full whatever the record says.
             int size = layer.FrostSize;
             int reachEnds = layer.CleanTop < 1f ? Mathf.Clamp(Mathf.RoundToInt(layer.CleanTop * size), 0, size) * size : int.MaxValue;
@@ -670,10 +681,25 @@ namespace SeamlessInteriors
                 float glassShare = glassAlpha[index] * CoverTables.UnitScale * (1f - frostAlpha), all = frostAlpha + glassShare, glassWeight = glassShare * CoverTables.UnitScale;
                 float inverseTotal = all > 0.0001f ? 1f / all : 0f;
                 int byteOffset = index * 4;
-                bytes[byteOffset] = (byte)(C01((whiteness * 0.90f * frostAlpha + glassRedValues[index] * glassWeight) * inverseTotal) * 255f);
-                bytes[byteOffset + 1] = (byte)(C01((whiteness * 0.95f * frostAlpha + glassGreenValues[index] * glassWeight) * inverseTotal) * 255f);
-                bytes[byteOffset + 2] = (byte)(C01((whiteness * frostAlpha + glassBlueValues[index] * glassWeight) * inverseTotal) * 255f);
-                bytes[byteOffset + 3] = (byte)(C01(mask != null ? all * mask[index] : all) * 255f);
+                float red = C01((whiteness * 0.90f * frostAlpha + glassRedValues[index] * glassWeight) * inverseTotal);
+                float green = C01((whiteness * 0.95f * frostAlpha + glassGreenValues[index] * glassWeight) * inverseTotal);
+                float blue = C01((whiteness * frostAlpha + glassBlueValues[index] * glassWeight) * inverseTotal);
+                float alpha = mask != null ? all * mask[index] : all;
+                // A broken pane: its holes clear, its broken edge and cracks white.
+                if (brokenOpacity != null)
+                {
+                    float white = brokenWhite[index];
+                    if (white > 0f)
+                    {
+                        red += (BROKEN_GLASS_WHITE_RED - red) * white; green += (BROKEN_GLASS_WHITE_GREEN - green) * white; blue += (BROKEN_GLASS_WHITE_BLUE - blue) * white;
+                        if (alpha < white * BROKEN_GLASS_WHITE_ALPHA) alpha = white * BROKEN_GLASS_WHITE_ALPHA;
+                    }
+                    alpha *= brokenOpacity[index];
+                }
+                bytes[byteOffset] = (byte)(red * 255f);
+                bytes[byteOffset + 1] = (byte)(green * 255f);
+                bytes[byteOffset + 2] = (byte)(blue * 255f);
+                bytes[byteOffset + 3] = (byte)(C01(alpha) * 255f);
             }
         }
 
@@ -1390,7 +1416,8 @@ namespace SeamlessInteriors
             var layer = s_CoverLayers[index];
             // With build-up off an uncleaned pane shows the game's frost; a partly cleaned window always falls through.
             bool partClean = layer != null && layer.CleanTop < 1f && layer.Shown;
-            if (!WindowCoverBuildUp && !partClean && (frost > 0f || layer == null || !layer.Shown))
+            // A broken pane always takes the layer, which carries its holes.
+            if (!WindowCoverBuildUp && !partClean && !(IsPaneBroken(index) && layer != null && layer.Shown) && (frost > 0f || layer == null || !layer.Shown))
             {
                 bool cleared = frost <= 0f;
                 SetGlassShown(opening.Glass, !cleared);
@@ -1402,6 +1429,7 @@ namespace SeamlessInteriors
             }
             // Until its tables are ready the window keeps the game's own frost.
             if (layer != null && !layer.Shown) { SetGlassShown(opening.Glass, true); return false; }
+            FollowCoverBroken(layer, s_WindowPortalInstanceId, index, opening, frost);
 
             // The game's painted frost and the frame's snow slab stay off; the bank stands in for the slab.
             // The game's glass stays until our frost has been filled once, so the pane never shows bare.
