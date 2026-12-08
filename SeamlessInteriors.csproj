@@ -195,6 +195,8 @@
     <Compile Include="Core\SaveStore.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.SaveStoreMigration.cs" />
     <EmbeddedResource Include="Core\VanillaIndex.txt" />
+    <EmbeddedResource Include="Items\WindowGlass\SeamlessInteriorsWindowGlass.modcomponent" />
+    <Compile Include="Core\SeamlessInteriorsMod.EmbeddedItems.cs" />
     <Compile Include="Compat\ModExceptions.cs" />
     <Compile Include="Compat\MultiplayerCompat.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.SharedWorld.cs" />
@@ -249,6 +251,7 @@
     <Compile Include="Core\SeamlessInteriorsMod.WindowWeather.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.WindowSnowIngress.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.WindowClimb.cs" />
+    <Compile Include="Core\SeamlessInteriorsMod.WindowGlassItem.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.WindowDriftMesh.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.SashCloseTargets.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.BrokenGlass.cs" />

@@ -41,11 +41,13 @@ namespace SeamlessInteriors
                 bool open = sash.Shown >= CLIMB_OPEN_SHOWN && IsRoomWindowOpen(s_WindowPortalInstanceId, StateOf(sash));
                 SashCloseTarget closeTarget = null;
                 foreach (var existing in s_SashCloseTargets) if (existing.Sash == sash) { closeTarget = existing; break; }
+                bool cleaning = RightCleanHoldsOwnTarget(sash.Opening);
                 if (closeTarget == null)
                 {
-                    if (!open) continue;
+                    if (!open || cleaning) continue;
                     closeTarget = AddSashCloseTarget(sash);
                 }
+                if (open && cleaning && !closeTarget.GameObject.activeSelf) continue;
                 if (closeTarget.GameObject.activeSelf != open) closeTarget.GameObject.SetActive(open);
             }
         }

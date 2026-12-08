@@ -83,7 +83,10 @@ namespace SeamlessInteriors
         private static MelonPreferences_Entry<bool> s_PrefCleanWindowsByHand;
         private static MelonPreferences_Entry<bool> s_PrefOpenableWindows;
         internal static bool OpenableWindows => s_PrefOpenableWindows?.Value ?? true;
+        private static MelonPreferences_Entry<bool> s_PrefBreakableGlass;
+        internal static bool BreakableGlass => s_PrefBreakableGlass?.Value ?? true;
         private static MelonPreferences_Entry<KeyCode> s_PrefDoorWindowCleanKey;
+        private static MelonPreferences_Entry<KeyCode> s_PrefWindowGlassKey;
 
         public static bool IsChimneySmokeEnabled => s_PrefEnableChimneySmoke?.Value ?? true;
         public static bool IsWindowGlowEnabled => s_PrefEnableWindowGlow?.Value ?? true;
@@ -311,6 +314,22 @@ namespace SeamlessInteriors
                 "A door's window cannot be cleaned while the door takes the interact button. This key switches the doors with a window to cleaning; press it again to use the doors."
             );
 
+            // Glass that shots and throws break (BrokenGlass.cs); a new key so it is the player's choice.
+            s_PrefBreakableGlass = s_PrefCategory.CreateEntry<bool>(
+                "BreakableGlass",
+                true,
+                "Breakable Glass",
+                "Stones, torches, flares, arrows and bullets break the glass of closed windows; broken glass lets the cold in until it is replaced. Off: glass stops whatever hits it, and windows already broken stay as they are."
+            );
+
+            // Taking glass out of a window and putting it back (WindowGlassItem.cs). New key.
+            s_PrefWindowGlassKey = s_PrefCategory.CreateEntry<KeyCode>(
+                "WindowGlassKey",
+                KeyCode.X,
+                "Window Glass Key",
+                "Hold this key at a room window: with a prybar or a knife it takes out whole glass, with Window Glass in your pack it mends a broken window. None turns it off."
+            );
+
             // How long a cleaned window stays clean (WindowFrostState.cs). New key.
             s_PrefWindowFrostReturnHours = s_PrefCategory.CreateEntry<float>(
                 "WindowFrostReturnHours",
@@ -513,8 +532,10 @@ namespace SeamlessInteriors
             tickStart = PerfProbe.Step("TickOpenWindowAir", tickStart);
             TickWindowDrifts();        // and the snow the wind blows in through them (SeamlessInteriorsMod.WindowSnowIngress.cs)
             tickStart = PerfProbe.Step("TickWindowDrifts", tickStart);
+            TickWindowGlassWork();     // taking glass out and putting it back (SeamlessInteriorsMod.WindowGlassItem.cs)
             TickWindowClimbs();        // and climbing through them (SeamlessInteriorsMod.WindowClimb.cs)
             tickStart = PerfProbe.Step("TickWindowClimbs", tickStart);
+            TickGlassBreakSound();     // and the sound of glass breaking (SeamlessInteriorsMod.BrokenGlass.cs)
 
             // Room objects a building's row hides stay hidden. (see HideRoomObjectsByRow)
             KeepRowHiddenRoomObjectsOff();

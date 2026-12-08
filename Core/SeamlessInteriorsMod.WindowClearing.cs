@@ -569,6 +569,14 @@ namespace SeamlessInteriors
             ModLogger.Info($"[WINDOW-CLEAN] Right-button hold on room window {aimed.Index}{(borrowedFrom != null ? " through the target in front of it" : "")}.");
         }
 
+        // A right-button clean running on a window's own target: the game runs only the hold under the crosshair,
+        // so no target may come up in front of it until the clean ends.
+        private static bool RightCleanHoldsOwnTarget(int roomWindow)
+        {
+            var target = s_RightCleanTarget;
+            return target != null && target.Inside && target.Index == roomWindow && s_RightCleanBorrowedFrom == null;
+        }
+
         private static CleanTarget SashCleanTargetOf(int roomWindow)
         {
             foreach (var cleanTarget in s_CleanTargets)
@@ -691,7 +699,8 @@ namespace SeamlessInteriors
                 GameObject target = null;
                 GameObject hitObject = hit.collider.gameObject;
                 foreach (var cleanTarget in s_CleanTargets) if (cleanTarget.GameObject == hitObject) { target = hitObject; break; }
-                if (target == null && s_ExtraCrosshairTargets.Contains(hitObject)) target = hitObject;
+                // Unity's equality: the same object can come back in another wrapper, which List.Contains does not match.
+                if (target == null) foreach (var extraTarget in s_ExtraCrosshairTargets) if (extraTarget == hitObject) { target = hitObject; break; }
                 if (target == null || target == found) return found;
                 RaycastHit gameHit;
                 if (Physics.Raycast(ray, out gameHit, range, CROSSHAIR_RAY_MASK) && gameHit.distance < hit.distance) return found;

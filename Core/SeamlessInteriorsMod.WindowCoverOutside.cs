@@ -311,10 +311,11 @@ namespace SeamlessInteriors
                 if (!layer.Shown) continue;
                 float frost, snow;
                 GetWindowCover(s_OutsideInInstanceId, apertureIndex, false, out frost, out snow);
-                int roomWindow = RoomWindowOfAperture(apertureIndex);
+                int roomWindow = BrokenKeyOfAperture(s_OutsideIn, apertureIndex);
                 bool broken = IsRoomWindowBroken(s_OutsideInInstanceId, roomWindow);
-                if (broken && apertureIndex < s_OutsideIn.ApertureOpenings.Count)
-                    FollowCoverBroken(layer, s_OutsideInInstanceId, roomWindow, s_OutsideIn.ApertureOpenings[apertureIndex], frost);
+                int glassAperture = GlassApertureOf(s_OutsideIn, apertureIndex);
+                if (broken && !IsPretendPaneKey(roomWindow) && glassAperture >= 0 && glassAperture < s_OutsideIn.ApertureOpenings.Count)
+                    FollowCoverBroken(layer, s_OutsideInInstanceId, roomWindow, s_OutsideIn.ApertureOpenings[glassAperture], frost);
                 else FollowCoverBroken(layer, s_OutsideInInstanceId, roomWindow, default(InteriorWindowOpening), frost);
                 // One first fill a frame (eight at once stalled the frame); a change at most two a tick.
                 bool fresh = layer.FrostShown < 0f;

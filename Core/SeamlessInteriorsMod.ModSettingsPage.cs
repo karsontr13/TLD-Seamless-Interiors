@@ -90,9 +90,17 @@ namespace SeamlessInteriors
             [ModSettings.Description("Hold the interact button on a window that opens to open or shut it: cold air and wind come in, and you can shoot or throw through it. Off: every window stays shut, as in the base game.")]
             public bool OpenableWindows = true;
 
+            [ModSettings.Name("Breakable glass")]
+            [ModSettings.Description("Stones, torches, flares, arrows and bullets break the glass of closed windows; broken glass lets the cold in until it is replaced. Off: glass stops whatever hits it, and windows already broken stay as they are.")]
+            public bool BreakableGlass = true;
+
             [ModSettings.Name("Door window cleaning key")]
             [ModSettings.Description("A door's window cannot be cleaned while the door takes the interact button. This key switches the doors with a window to cleaning; press it again to use the doors.")]
             public KeyCode DoorWindowCleanKey = KeyCode.Z;
+
+            [ModSettings.Name("Window glass key")]
+            [ModSettings.Description("Hold this key at a room window: with a prybar or a knife it takes out whole glass, with Window Glass in your pack it mends a broken window. None turns it off.")]
+            public KeyCode WindowGlassKey = KeyCode.X;
 
             [ModSettings.Name("Frost and snow build up")]
             [ModSettings.Description("On: frost slowly grows back over a cleaned window and snow piles up against the glass while it snows. Off: windows look as in the base game until cleaned, and a cleaned window frosts over again all at once.")]
@@ -181,7 +189,9 @@ namespace SeamlessInteriors
                 SeeThroughWindows = s_PrefEnableWindowPortals?.Value ?? true;
                 CleanWindowsByHand = s_PrefCleanWindowsByHand?.Value ?? true;
                 OpenableWindows = s_PrefOpenableWindows?.Value ?? true;
+                BreakableGlass = s_PrefBreakableGlass?.Value ?? true;
                 DoorWindowCleanKey = s_PrefDoorWindowCleanKey?.Value ?? KeyCode.Z;
+                WindowGlassKey = s_PrefWindowGlassKey?.Value ?? KeyCode.X;
                 FrostAndSnowBuildUp = s_PrefWindowFrostSnowBuildUp?.Value ?? true;
                 WindowFrostReturnsAfter = Mathf.Clamp(s_PrefWindowFrostReturnHours?.Value ?? 48f, 0f, 240f);
                 WindowsStartClean = s_PrefClearWindowPanes?.Value ?? false;
@@ -209,7 +219,9 @@ namespace SeamlessInteriors
                 Set(s_PrefEnableWindowPortals, SeeThroughWindows);
                 Set(s_PrefCleanWindowsByHand, CleanWindowsByHand);
                 Set(s_PrefOpenableWindows, OpenableWindows);
+                Set(s_PrefBreakableGlass, BreakableGlass);
                 Set(s_PrefDoorWindowCleanKey, DoorWindowCleanKey);
+                Set(s_PrefWindowGlassKey, WindowGlassKey);
                 if (s_PrefWindowFrostSnowBuildUp != null && s_PrefWindowFrostSnowBuildUp.Value != FrostAndSnowBuildUp) MarkWindowCoverDirty();
                 Set(s_PrefWindowFrostSnowBuildUp, FrostAndSnowBuildUp);
                 Set(s_PrefWindowFrostReturnHours, WindowFrostReturnsAfter);

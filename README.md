@@ -33,14 +33,15 @@ Seamless Interiors removes the loading screen from building doors. Each building
 | MelonLoader | Tested on 0.7.2 |
 | [ModData](https://github.com/dommrogers/ModData/releases) | **Required.** Stores the mod's data for each save |
 | ComplexLogger | **Required.** Writes the mod's log |
-| ModSettings | Optional. Adds the settings page in the game |
+| ModComponent | **Required.** Adds the mod's window glass item. ModComponent needs ModSettings |
+| ModSettings | **Required** by ModComponent. Also adds this mod's settings page in the game |
 
 ## Installation
 
 1. Install **MelonLoader** for The Long Dark.
-2. Put **ModData** and **ComplexLogger** in the game's `Mods` folder.
+2. Put **ModData**, **ComplexLogger** and **ModComponent** in the game's `Mods` folder.
 3. Download `SeamlessInteriors.dll` from the **Releases** page of this repository and put it in the `Mods` folder.
-4. Optional: install **ModSettings** to change the options in the game.
+4. Install **ModSettings**: ModComponent needs it, and it adds this mod's settings page.
 5. Start the game.
 
 **Adding the mod to a save you already play:** the first time a building is filled, the mod brings in what you left there in the base game.
@@ -177,7 +178,7 @@ Removing the DLL alone leaves your buildings' contents in the mod's data. To kee
 1. Make a copy of your save.
 2. With **ModSettings** installed, load the save and open **Options → Mod Settings → Seamless Interiors → Uninstall**.
 3. Set **Prepare the save for uninstall** to **Yes** and confirm. Every building of the mod, in every region, is saved the way the base game keeps its interiors.
-4. Quit the game, then remove `SeamlessInteriors.dll`.
+4. Quit the game, then remove `SeamlessInteriors.dll` and `SeamlessInteriorsWindowGlass.modcomponent`. The mod writes that second file into the `Mods` folder itself; it holds the window glass item.
 
 If you install the mod again later, it reads your buildings back from the game's records.
 

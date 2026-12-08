@@ -1,3 +1,4 @@
+using Il2Cpp;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -13,11 +14,16 @@ namespace SeamlessInteriors
         public const int BROKEN_PART_FIXED = 1;
         public const int BROKEN_PART_SASH = 2;
         public const int BROKEN_PART_BOTH = BROKEN_PART_FIXED | BROKEN_PART_SASH;
+        // Kept with the parts of a window whose glass was taken out whole: its frame stands empty, with no shards.
+        public const int GLASS_REMOVED_FLAG = 4;
 
         // A line this close to running along the glass is not taken as crossing it.
         private const float BROKEN_PANE_MINIMUM_FACING = 0.05f;
 
-        public static int BrokenPartsOf(string instanceId, int roomWindow)
+        public static int BrokenPartsOf(string instanceId, int roomWindow) { return StoredBrokenParts(instanceId, roomWindow) & BROKEN_PART_BOTH; }
+
+        // The broken parts with the removed-glass flag.
+        private static int StoredBrokenParts(string instanceId, int roomWindow)
         {
             if (instanceId == null || roomWindow < 0) return 0;
             EnsureWindowStateLoaded(instanceId);
@@ -47,7 +53,33 @@ namespace SeamlessInteriors
             return aperture >= 0 && aperture < s_OutsideIn.ApertureRoomWindow.Count ? s_OutsideIn.ApertureRoomWindow[aperture] : -1;
         }
 
-        private static bool IsApertureBroken(int aperture) { return IsRoomWindowBroken(s_OutsideInInstanceId, RoomWindowOfAperture(aperture)); }
+        // A building window with no room window behind it is kept under its own key, past any room window's number.
+        private const int PRETEND_PANE_BROKEN_KEY_BASE = 10000;
+
+        // The key a building window's broken glass is kept under: its room window's, a pretend pane's own, or -1.
+        private static int BrokenKeyOfAperture(OutsideInBuilding building, int aperture)
+        {
+            int glassAperture = GlassApertureOf(building, aperture);
+            if (glassAperture < 0) return -1;
+            int roomWindow = glassAperture < building.ApertureRoomWindow.Count ? building.ApertureRoomWindow[glassAperture] : -1;
+            if (roomWindow >= 0) return roomWindow;
+            var pane = building.Apertures[aperture];
+            return pane.Paired && pane.Pretend ? PRETEND_PANE_BROKEN_KEY_BASE + aperture : -1;
+        }
+
+        // The building window whose room window holds this one's glass: a double window's second half follows the first's.
+        private static int GlassApertureOf(OutsideInBuilding building, int aperture)
+        {
+            if (building == null || aperture < 0 || aperture >= building.Apertures.Count) return -1;
+            var pane = building.Apertures[aperture];
+            int leader = pane.Pretend ? pane.ViewFollows : -1;
+            if (leader >= 0 && leader < building.Apertures.Count && leader < building.ApertureRoomWindow.Count && building.ApertureRoomWindow[leader] >= 0) return leader;
+            return aperture;
+        }
+
+        private static bool IsPretendPaneKey(int brokenKey) { return brokenKey >= PRETEND_PANE_BROKEN_KEY_BASE; }
+
+        private static bool IsApertureBroken(int aperture) { return IsRoomWindowBroken(s_OutsideInInstanceId, BrokenKeyOfAperture(s_OutsideIn, aperture)); }
 
         // Breaks parts of a window of the room the player is in; a window without a sliding sash breaks whole.
         public static void BreakRoomWindow(int openingIndex, int parts)
@@ -92,12 +124,7 @@ namespace SeamlessInteriors
         {
             split = default(GlassSplit);
             if (instanceId == null || roomWindow < 0) return false;
-            WindowSash found = null;
-            if (instanceId == s_WindowPortalInstanceId)
-                foreach (var sash in s_WindowSashes) if (sash.Opening == roomWindow && IsSlidingSash(sash)) { found = sash; break; }
-            if (found == null)
-                foreach (var held in s_OutsideSashes)
-                    if (held.InstanceId == instanceId && held.RoomWindow == roomWindow && held.Sash != null && IsSlidingSash(held.Sash)) { found = held.Sash; break; }
+            WindowSash found = LiveSlidingSash(instanceId, roomWindow);
 
             Dictionary<int, GlassSplit> windows;
             if (found != null)
@@ -111,18 +138,33 @@ namespace SeamlessInteriors
             return s_GlassSplits.TryGetValue(instanceId, out windows) && windows.TryGetValue(roomWindow, out split);
         }
 
+        // The window's sliding sash as built now: the room's while the player is in it, the one held for the view from outside otherwise.
+        private static WindowSash LiveSlidingSash(string instanceId, int roomWindow)
+        {
+            if (instanceId == null || roomWindow < 0) return null;
+            if (instanceId == s_WindowPortalInstanceId)
+                foreach (var sash in s_WindowSashes) if (sash.Opening == roomWindow && IsSlidingSash(sash)) return sash;
+            foreach (var held in s_OutsideSashes)
+                if (held.InstanceId == instanceId && held.RoomWindow == roomWindow && held.Sash != null && IsSlidingSash(held.Sash)) return held.Sash;
+            return null;
+        }
+
         private static bool IsSlidingSash(WindowSash sash)
         {
             return (sash.HingedPanes == null || sash.HingedPanes.Count == 0) && !sash.SharedGlass && sash.StateId < 0;
         }
 
-        // A broken part's extent along the sash's slide, from the glass centre.
-        private static void BrokenPartRange(int part, GlassSplit split, float halfExtent, out float from, out float to)
+        // The way through a broken part along the sash's slide, from the glass centre: a raised sash's whole pane covers the
+        // fixed pane's hole it stands over, and the fixed pane's whole glass stands behind the sash's hole where the two overlap.
+        private static void BrokenPartRange(int part, GlassSplit split, float halfExtent, float raised, out float from, out float to)
         {
             float seam = Mathf.Clamp(split.Seam, -halfExtent, halfExtent);
-            if (part == BROKEN_PART_SASH) { from = -halfExtent; to = seam; }
-            else { from = seam; to = halfExtent; }
+            if (part == BROKEN_PART_SASH) { from = -halfExtent + raised; to = Mathf.Min(seam + raised, seam); }
+            else { from = seam + raised; to = halfExtent; }
         }
+
+        // A broken part's gap gets its own key apart from the sash's open gap, which it does not touch.
+        private const int BROKEN_FIXED_PANE_CLIMB_STATE_KEY = -2;
 
         // The broken glass of a room window as climb gaps in the window's across and up, joined under stateKey with its open sash's gap.
         private static void AddBrokenPartGaps(string instanceId, int roomWindow, InteriorWindowOpening opening, int stateKey)
@@ -139,32 +181,50 @@ namespace SeamlessInteriors
             Vector3 across = ClimbAcross(opening.Up, opening.Outward);
             float alongUp = Vector3.Dot(split.SashUp, opening.Up), alongAcross = Vector3.Dot(split.SashUp, across);
             bool vertical = Mathf.Abs(alongUp) >= Mathf.Abs(alongAcross);
+            WindowSash sash = LiveSlidingSash(instanceId, roomWindow);
+            float raised = sash != null && sash.Shown > 0f ? sash.Slide * sash.Shown : 0f;
             float from, to;
-            BrokenPartRange(parts, split, vertical ? halfHeight : halfWidth, out from, out to);
+            BrokenPartRange(parts, split, vertical ? halfHeight : halfWidth, raised, out from, out to);
+            if (to <= from) return;
             if ((vertical ? alongUp : alongAcross) < 0f) { float swapped = from; from = -to; to = -swapped; }
-            if (vertical) JoinClimbGap(stateKey, -halfWidth, halfWidth, from, to);
-            else JoinClimbGap(stateKey, from, to, -halfHeight, halfHeight);
+            // The sash's hole meets the gap under the raised sash and joins it; the fixed pane's hole stands apart.
+            int key = parts == BROKEN_PART_SASH ? stateKey : BROKEN_FIXED_PANE_CLIMB_STATE_KEY;
+            if (vertical) JoinClimbGap(key, -halfWidth, halfWidth, from, to);
+            else JoinClimbGap(key, from, to, -halfHeight, halfHeight);
         }
 
-        // Whether a point on a room window's glass plane lies on its broken glass; the sash's part moves as far as the sash is raised.
+        // The glass part a point on a room window's plane lies on, the sash's part where the sash now stands; 0 off the glass or in a raised sash's gap.
+        private static int GlassPartAt(string instanceId, int roomWindow, InteriorWindowOpening opening, Vector3 fromGlass)
+        {
+            float halfWidth = GlassWidthOf(opening) * 0.5f, halfHeight = GlassHeightOf(opening) * 0.5f;
+            if (System.Math.Abs(NoGarbageMath.Dot(fromGlass, opening.Right)) > halfWidth || System.Math.Abs(NoGarbageMath.Dot(fromGlass, opening.Up)) > halfHeight) return 0;
+            GlassSplit split;
+            if (!TryGlassSplit(instanceId, roomWindow, out split)) return BROKEN_PART_BOTH;
+            bool vertical = System.Math.Abs(NoGarbageMath.Dot(split.SashUp, opening.Up)) >= System.Math.Abs(NoGarbageMath.Dot(split.SashUp, opening.Right));
+            float half = vertical ? halfHeight : halfWidth;
+            float seam = Mathf.Clamp(split.Seam, -half, half);
+            WindowSash sash = LiveSlidingSash(instanceId, roomWindow);
+            float raised = sash != null && sash.Shown > 0f ? sash.Slide * sash.Shown : 0f;
+            float along = NoGarbageMath.Dot(fromGlass, split.SashUp);
+            bool onSash = along >= -half + raised && along <= seam + raised;
+            bool onFixed = along >= seam && along <= half;
+            // Where a raised sash stands over the fixed pane, a hit goes through both panes.
+            if (onSash && onFixed) return BROKEN_PART_BOTH;
+            if (onSash) return BROKEN_PART_SASH;
+            if (onFixed) return BROKEN_PART_FIXED;
+            return 0;
+        }
+
+        private static bool IsBrokenPart(string instanceId, int roomWindow, int part)
+        {
+            return part != 0 && (BrokenPartsOf(instanceId, roomWindow) & part) == part;
+        }
+
+        // Whether a point on a room window's glass plane lies on its broken glass.
         private static bool IsOnBrokenGlass(int openingIndex, InteriorWindowOpening opening, Vector3 fromGlass)
         {
-            int parts = BrokenPartsOf(s_WindowPortalInstanceId, openingIndex);
-            if (parts == 0) return false;
-            float halfWidth = GlassWidthOf(opening) * 0.5f, halfHeight = GlassHeightOf(opening) * 0.5f;
-            if (System.Math.Abs(NoGarbageMath.Dot(fromGlass, opening.Right)) > halfWidth || System.Math.Abs(NoGarbageMath.Dot(fromGlass, opening.Up)) > halfHeight) return false;
-            GlassSplit split;
-            if (parts == BROKEN_PART_BOTH || !TryGlassSplit(s_WindowPortalInstanceId, openingIndex, out split)) return true;
-            bool vertical = System.Math.Abs(NoGarbageMath.Dot(split.SashUp, opening.Up)) >= System.Math.Abs(NoGarbageMath.Dot(split.SashUp, opening.Right));
-            float from, to;
-            BrokenPartRange(parts, split, vertical ? halfHeight : halfWidth, out from, out to);
-            if (parts == BROKEN_PART_SASH)
-            {
-                WindowSash sash = SashOf(openingIndex);
-                if (sash != null && sash.Shown > 0f) { from += sash.Slide * sash.Shown; to += sash.Slide * sash.Shown; }
-            }
-            float along = NoGarbageMath.Dot(fromGlass, split.SashUp);
-            return along >= from && along <= to;
+            if (!IsPaneBroken(openingIndex)) return false;
+            return IsBrokenPart(s_WindowPortalInstanceId, openingIndex, GlassPartAt(s_WindowPortalInstanceId, openingIndex, opening, fromGlass));
         }
 
         // The nearest broken glass this line crosses going out, within maximumDistance and nearer than hitDistance; -1 for none.
@@ -195,11 +255,235 @@ namespace SeamlessInteriors
             return s_RoomWindowBrokenParts.TryGetValue(s_WindowPortalInstanceId, out broken) && broken.Count > 0;
         }
 
-        // Whether the opening's glass is the whole building's (the hall), which stays solid.
+        // Whether the opening's glass is the whole building's (the hall), whose collider stays on.
         private static bool HasSharedGlass(int openingIndex)
         {
             foreach (var sash in s_WindowSashes) if (sash.Opening == openingIndex && sash.SharedGlass) return true;
             return false;
+        }
+
+        // ---- Breaking: a stone, torch, flare, arrow or bullet striking closed glass breaks the part it strikes. ----
+
+        // Slower than this a thrown or loosed thing bounces off the glass.
+        private const float GLASS_BREAK_MINIMUM_SPEED = 4f;
+        private const string GLASS_BREAK_SOUND = "Play_Decoration_FrameGlass_Destroy";
+        // A bullet from outside breaks a window only when nothing stands nearer than this short of the glass.
+        private const float GLASS_BREAK_SHOT_CLEARANCE = 0.2f;
+        private static GameObject s_GlassBreakSoundSource;
+        // The game's sound for it is the smashing loop of breaking a frame down, which runs until stopped: cut after the smash.
+        private const float GLASS_BREAK_SOUND_SECONDS = 0.9f;
+        private const int GLASS_BREAK_SOUND_FADE_MILLISECONDS = 300;
+        private static uint s_GlassBreakSoundId;
+        private static float s_GlassBreakSoundStopAt;
+        // The game may post it on an emitter of its own: after the fade the event is stopped wherever it plays.
+        private static float s_GlassBreakSoundHardStopAt = -1f;
+
+        private static bool IsFastEnoughToBreakGlass(Vector3 velocity)
+        {
+            return BreakableGlass && NoGarbageMath.SquaredLength(velocity) >= GLASS_BREAK_MINIMUM_SPEED * GLASS_BREAK_MINIMUM_SPEED;
+        }
+
+        // Whether there is glass near the player that a throw or a shot could break.
+        private static bool AnyGlassToBreak()
+        {
+            if (s_IsPlayerInsideClone) return s_WindowPortalOpenings.Count > 0;
+            foreach (var outsideInBuilding in s_OutsideInBuildings) if (outsideInBuilding != null && outsideInBuilding.Borrowed) return true;
+            return false;
+        }
+
+        // The nearest closed, whole glass of the player's room this line crosses going out; -1 for none.
+        private static int FindClosedGlassCrossing(Vector3 from, Vector3 direction, float maximumDistance, out float hitDistance, out Vector3 hit, out int part)
+        {
+            int best = -1; hitDistance = float.MaxValue; hit = new Vector3(0f, 0f, 0f); part = 0;
+            string instanceId = s_WindowPortalInstanceId;
+            for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
+            {
+                var opening = s_WindowPortalOpenings[index];
+                float facing = NoGarbageMath.Dot(direction, opening.Outward);
+                if (facing < BROKEN_PANE_MINIMUM_FACING) continue;
+                float distanceAlongRay = NoGarbageMath.Dot(NoGarbageMath.Sub(opening.GlassCenter, from), opening.Outward) / facing;
+                if (distanceAlongRay <= 0f || distanceAlongRay >= hitDistance || distanceAlongRay > maximumDistance) continue;
+                Vector3 crossingPoint = NoGarbageMath.AddScaled(from, direction, distanceAlongRay);
+                int struck = GlassPartAt(instanceId, index, opening, NoGarbageMath.Sub(crossingPoint, opening.GlassCenter));
+                if (struck == 0 || IsBrokenPart(instanceId, index, struck)) continue;
+                best = index; hitDistance = distanceAlongRay; hit = crossingPoint; part = struck;
+            }
+            return best;
+        }
+
+        // A thing going in through a building's window from outside: through a broken part (breakPart 0) or striking closed glass (the part it breaks).
+        private static bool FindOutsideGlassCrossing(Vector3 from, Vector3 direction, float maximumDistance, out Vector3 inRoom, out int roomWindow, out OutsideInBuilding room, out int aperture, out int breakPart, out float hitDistance)
+        {
+            inRoom = Vector3.zero; roomWindow = -1; room = null; aperture = -1; breakPart = 0; hitDistance = float.MaxValue;
+            foreach (var outsideInBuilding in s_OutsideInBuildings)
+            {
+                if (outsideInBuilding == null || !outsideInBuilding.Borrowed) continue;
+                if (outsideInBuilding.Instance == null || outsideInBuilding.Instance.Config == null || !outsideInBuilding.Instance.Config.IsParked) continue;
+                int count = System.Math.Min(outsideInBuilding.ApertureRoomWindow.Count, System.Math.Min(outsideInBuilding.Apertures.Count, outsideInBuilding.ApertureOpenings.Count));
+                for (int apertureIndex = 0; apertureIndex < count; apertureIndex++)
+                {
+                    int window = BrokenKeyOfAperture(outsideInBuilding, apertureIndex);
+                    if (window < 0) continue;
+                    var pane = outsideInBuilding.Apertures[apertureIndex];
+                    if (!pane.Paired) continue;
+                    float facing = Vector3.Dot(direction, pane.Outward);
+                    if (facing > -BROKEN_PANE_MINIMUM_FACING) continue;   // only going in
+                    float distanceAlongRay = Vector3.Dot(pane.Center - from, pane.Outward) / facing;
+                    if (distanceAlongRay <= 0f || distanceAlongRay >= hitDistance || distanceAlongRay > maximumDistance) continue;
+                    if (IsPretendPaneKey(window))
+                    {
+                        // No room window behind it: the building's pane breaks whole, and nothing goes through.
+                        Vector3 fromPane = from + direction * distanceAlongRay - pane.Center;
+                        if (Mathf.Abs(Vector3.Dot(fromPane, pane.Right)) > pane.Width * 0.5f || Mathf.Abs(Vector3.Dot(fromPane, pane.Up)) > pane.Height * 0.5f) continue;
+                        hitDistance = distanceAlongRay;
+                        roomWindow = window;
+                        room = outsideInBuilding;
+                        aperture = apertureIndex;
+                        breakPart = IsRoomWindowBroken(outsideInBuilding.InstanceId, window) ? 0 : BROKEN_PART_BOTH;
+                        inRoom = Vector3.zero;
+                        continue;
+                    }
+                    // A double window's second half is struck on the room window behind its first half.
+                    int glassAperture = GlassApertureOf(outsideInBuilding, apertureIndex);
+                    if (glassAperture >= outsideInBuilding.ApertureOpenings.Count) continue;
+                    var opening = outsideInBuilding.ApertureOpenings[glassAperture];
+                    Vector3 roomPoint = from + direction * distanceAlongRay + outsideInBuilding.Apertures[glassAperture].Delta;
+                    Vector3 fromGlass = roomPoint - opening.GlassCenter;
+                    int struck = GlassPartAt(outsideInBuilding.InstanceId, window, opening, fromGlass);
+                    if (struck == 0) continue;
+                    hitDistance = distanceAlongRay;
+                    roomWindow = window;
+                    room = outsideInBuilding;
+                    aperture = apertureIndex;
+                    breakPart = IsBrokenPart(outsideInBuilding.InstanceId, window, struck) ? 0 : struck;
+                    inRoom = roomPoint - opening.Outward * (Vector3.Dot(fromGlass, opening.Outward) + THROWN_IN_PAST_ROOM_GLASS);
+                }
+            }
+            return roomWindow >= 0;
+        }
+
+        // Breaks a part of a room window's glass where it was struck: its snow falls, it sounds, and in the player's room its collider goes at once.
+        private static void BreakGlassPart(string instanceId, int roomWindow, int buildingWindow, int part, Vector3 at)
+        {
+            int parts = BrokenPartsOf(instanceId, roomWindow) | part;
+            SetRoomWindowBrokenParts(instanceId, roomWindow, parts);
+            if (buildingWindow >= 0) ClearWindowSnow(instanceId, buildingWindow, false);
+            else ClearWindowSnow(instanceId, roomWindow, true);
+            if (instanceId == s_WindowPortalInstanceId && s_IsPlayerInsideClone) DropGlassCollidersNow(roomWindow);
+            PlayGlassBreakSound(at);
+            ModLogger.Info($"[BROKEN-GLASS] {instanceId}: window {roomWindow} struck and broken, parts now {parts}.");
+        }
+
+        private static void BreakRoomGlass(int openingIndex, int part, Vector3 at)
+        {
+            int buildingWindow = openingIndex < s_WindowPortalSpot.Count ? s_WindowPortalSpot[openingIndex] : -1;
+            BreakGlassPart(s_WindowPortalInstanceId, openingIndex, buildingWindow, part, at);
+        }
+
+        // The glass's colliders off now, not at the next tick, so the thing that broke it flies on.
+        private static void DropGlassCollidersNow(int openingIndex)
+        {
+            if (openingIndex < 0 || openingIndex >= s_WindowPortalOpenings.Count) return;
+            // The hall's glass is one collider for every window: it stays, and what broke the pane is carried through.
+            if (HasSharedGlass(openingIndex)) return;
+            var colliders = new List<Collider>();
+            AddGlassColliders(s_WindowPortalOpenings[openingIndex].Glass, colliders);
+            foreach (var collider in colliders)
+            {
+                collider.enabled = false;
+                if (!s_ShotGlassOff.Contains(collider)) s_ShotGlassOff.Add(collider);
+            }
+            foreach (var sash in s_WindowSashes)
+            {
+                if (sash.Opening != openingIndex || !IsSashPaneBroken(sash) || !IsAliveDirect(sash.GameObject)) continue;
+                var block = sash.GameObject.transform.Find("SI_SashBlock");
+                if (IsAliveDirect(block)) block.gameObject.SetActive(false);
+            }
+        }
+
+        // Whether a sash's own pane is broken: a sliding sash's part, or any part of a window whose sash is hinged.
+        private static bool IsSashPaneBroken(WindowSash sash)
+        {
+            if (sash.SharedGlass) return false;
+            int parts = BrokenPartsOf(s_WindowPortalInstanceId, sash.Opening);
+            return (parts & (IsSlidingSash(sash) ? BROKEN_PART_SASH : BROKEN_PART_BOTH)) != 0;
+        }
+
+        private static void PlayGlassBreakSound(Vector3 at)
+        {
+            try
+            {
+                if (!IsAliveDirect(s_GlassBreakSoundSource))
+                {
+                    s_GlassBreakSoundSource = new GameObject("SI_GlassBreakSound");
+                    Object.DontDestroyOnLoad(s_GlassBreakSoundSource);
+                    AkSoundEngine.RegisterGameObj(s_GlassBreakSoundSource, s_GlassBreakSoundSource.name);
+                }
+                s_GlassBreakSoundSource.transform.position = at;
+                StopGlassBreakSound(0);
+                s_GlassBreakSoundId = GameAudioManager.PlaySound(GLASS_BREAK_SOUND, s_GlassBreakSoundSource);
+                s_GlassBreakSoundStopAt = Time.realtimeSinceStartup + GLASS_BREAK_SOUND_SECONDS;
+                s_GlassBreakSoundHardStopAt = -1f;
+            }
+            catch (System.Exception exception)
+            {
+                ModLogger.Warning($"[BROKEN-GLASS] The breaking sound could not play: {exception.Message}");
+            }
+        }
+
+        // Every frame from OnUpdate: ends the breaking sound once its smash is over.
+        private static void TickGlassBreakSound()
+        {
+            float now = Time.realtimeSinceStartup;
+            if (s_GlassBreakSoundId != 0 && now >= s_GlassBreakSoundStopAt)
+            {
+                StopGlassBreakSound(GLASS_BREAK_SOUND_FADE_MILLISECONDS);
+                s_GlassBreakSoundHardStopAt = now + GLASS_BREAK_SOUND_FADE_MILLISECONDS / 1000f;
+            }
+            if (s_GlassBreakSoundHardStopAt >= 0f && now >= s_GlassBreakSoundHardStopAt)
+            {
+                s_GlassBreakSoundHardStopAt = -1f;
+                try { AkSoundEngine.ExecuteActionOnEvent(GLASS_BREAK_SOUND, AkActionOnEventType.AkActionOnEventType_Stop); } catch { }
+            }
+        }
+
+        private static void StopGlassBreakSound(int fadeMilliseconds)
+        {
+            if (s_GlassBreakSoundId == 0) return;
+            try { AkSoundEngine.StopPlayingID(s_GlassBreakSoundId, fadeMilliseconds, AkCurveInterpolation.AkCurveInterpolation_Linear); } catch { }
+            s_GlassBreakSoundId = 0;
+        }
+
+        // A bullet breaks the first closed glass on its line: in the room the player is in, or a building's window seen from outside.
+        private static void BreakGlassOnShot(Vector3 eye, Vector3 direction, float range)
+        {
+            if (!BreakableGlass) return;
+            if (s_IsPlayerInsideClone)
+            {
+                int struck = FindClosedGlassCrossing(eye, direction, range, out float glassDistance, out Vector3 glassHit, out int part);
+                if (struck < 0) return;
+                int open = FindOpenWindowCrossing(eye, direction, range, out float openDistance, out Vector3 openHit);
+                if (open >= 0 && openDistance < glassDistance) return;
+                if (ShotBlockedInRoom(eye, direction, glassDistance, s_WindowPortalOpenings[struck].PaneRoot)) return;
+                BreakRoomGlass(struck, part, glassHit);
+                return;
+            }
+            if (!FindOutsideGlassCrossing(eye, direction, range, out Vector3 inRoom, out int roomWindow, out OutsideInBuilding room, out int aperture, out int breakPart, out float distance)) return;
+            if (breakPart == 0 || !ShotReachesGlassFromOutside(eye, direction, distance)) return;
+            BreakGlassPart(room.InstanceId, roomWindow, aperture, breakPart, eye + direction * distance);
+        }
+
+        // A bullet's line from outside: nothing solid may stand between the eye and the glass.
+        private static bool ShotReachesGlassFromOutside(Vector3 eye, Vector3 direction, float distance)
+        {
+            Transform player = GameManager.GetPlayerTransform();
+            foreach (var hit in Physics.RaycastAll(eye, direction, Mathf.Max(distance - GLASS_BREAK_SHOT_CLEARANCE, 0f), ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.collider == null) continue;
+                if (player != null && hit.collider.transform.IsChildOf(player)) continue;
+                return false;
+            }
+            return true;
         }
 
         // ---- The look: the window's own glass layer with jagged holes punched in its texture, a bright rim and cracks. ----
@@ -249,7 +533,7 @@ namespace SeamlessInteriors
         private static void FollowCoverBroken(WindowCoverLayer layer, string instanceId, int roomWindow, InteriorWindowOpening opening, float frost)
         {
             if (layer == null || layer.Tables == null) return;
-            int parts = BrokenPartsOf(instanceId, roomWindow);
+            int parts = StoredBrokenParts(instanceId, roomWindow);
             if (layer.BrokenParts == parts) return;
             layer.BrokenParts = parts;
             layer.BrokenMask = parts != 0 ? BrokenMaskFor(layer, instanceId, roomWindow, opening, parts) : null;
@@ -259,6 +543,8 @@ namespace SeamlessInteriors
 
         private static BrokenGlassMask BrokenMaskFor(WindowCoverLayer layer, string instanceId, int roomWindow, InteriorWindowOpening opening, int parts)
         {
+            if ((parts & GLASS_REMOVED_FLAG) != 0) return EmptyFrameMask(layer.FrostSize);
+            parts &= BROKEN_PART_BOTH;
             // The parts' rectangles in the texture, each holding its own hole; -1 for one hole over the whole pane.
             float splitShare = -1f;
             bool splitAcross = false, sashLow = true;
@@ -282,19 +568,32 @@ namespace SeamlessInteriors
             int size = layer.FrostSize;
             mask = new BrokenGlassMask { Opacity = new float[size * size], White = new float[size * size] };
             for (int index = 0; index < mask.Opacity.Length; index++) mask.Opacity[index] = 1f;
-            var random = new System.Random(layer.Seed * BROKEN_GLASS_SEED_PRIME + parts);
-            if (splitShare < 0f) PunchBrokenHole(mask, size, layer.Aspect, 0f, 1f, 0f, 1f, random);
+            if (splitShare < 0f) PunchBrokenHole(mask, size, layer.Aspect, 0f, 1f, 0f, 1f, new System.Random(layer.Seed * BROKEN_GLASS_SEED_PRIME + parts));
             else
             {
                 for (int part = BROKEN_PART_FIXED; part <= BROKEN_PART_SASH; part <<= 1)
                 {
                     if ((parts & part) == 0) continue;
+                    // Each part's hole from its own numbers, so breaking the other part leaves this one's shape as it was.
+                    var random = new System.Random(layer.Seed * BROKEN_GLASS_SEED_PRIME + part);
                     bool low = (part == BROKEN_PART_SASH) == sashLow;
                     float start = low ? 0f : splitShare, end = low ? splitShare : 1f;
                     if (splitAcross) PunchBrokenHole(mask, size, layer.Aspect, start, end, 0f, 1f, random);
                     else PunchBrokenHole(mask, size, layer.Aspect, 0f, 1f, start, end, random);
                 }
             }
+            s_BrokenGlassMasks[key] = mask;
+            return mask;
+        }
+
+        // A mask with no glass left anywhere in the frame.
+        private static BrokenGlassMask EmptyFrameMask(int size)
+        {
+            string key = size + ":empty";
+            BrokenGlassMask mask;
+            if (s_BrokenGlassMasks.TryGetValue(key, out mask)) return mask;
+            if (s_BrokenGlassMasks.Count >= BROKEN_GLASS_MASKS_KEPT) s_BrokenGlassMasks.Clear();
+            mask = new BrokenGlassMask { Opacity = new float[size * size], White = new float[size * size] };
             s_BrokenGlassMasks[key] = mask;
             return mask;
         }

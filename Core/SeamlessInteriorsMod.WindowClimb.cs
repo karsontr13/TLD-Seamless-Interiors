@@ -37,11 +37,15 @@ namespace SeamlessInteriors
             public int RoomWindow;
             public int Aperture;
             public int StateKey;
+            public ClimbGap Gap;   // the gap it was made for; a changed gap gets a new target
             public GameObject GameObject;
             public TimedHoldInteraction Hold;
             public bool Cancelled;
             public bool Seen;
         }
+
+        // A gap that moved or grew by more than this gets its target made again.
+        private const float CLIMB_GAP_CHANGE_METRES = 0.01f;
 
         private static readonly List<ClimbTarget> s_ClimbTargets = new List<ClimbTarget>();
 
@@ -151,13 +155,16 @@ namespace SeamlessInteriors
                 AddBrokenPartGaps(instanceId, index, opening, index);
                 foreach (var gap in s_ClimbGaps)
                 {
-                    if (!IsClimbable(gap) || MarkClimbTarget(false, instanceId, index, -1, gap.StateKey)) continue;
+                    if (!IsClimbable(gap) || MarkClimbTarget(false, instanceId, index, -1, gap) || RightCleanHoldsOwnTarget(index)) continue;
                     Vector3 across = ClimbAcross(opening.Up, opening.Outward);
                     Vector3 center = opening.GlassCenter + across * ((gap.Left + gap.Right) * 0.5f) + opening.Up * ((gap.Bottom + gap.Top) * 0.5f);
-                    AddClimbTarget(false, instanceId, index, -1, gap.StateKey, center, -opening.Outward, opening.Up, gap.Right - gap.Left, gap.Top - gap.Bottom);
+                    AddClimbTarget(false, instanceId, index, -1, gap, center, -opening.Outward, opening.Up, gap.Right - gap.Left, gap.Top - gap.Bottom);
                 }
             }
         }
+
+        // A building window's view this much wider than its own glass is the leader of a double window.
+        private const float DOUBLE_WINDOW_VIEW_WIDER_METRES = 0.1f;
 
         private static void KeepOutsideClimbs()
         {
@@ -181,33 +188,44 @@ namespace SeamlessInteriors
                             foreach (var sash in SashesOf(held)) AddSashGap(sash, opening);
                     AddBrokenPartGaps(instanceId, roomWindow, opening, roomWindow);
                     if (s_ClimbGaps.Count == 0) continue;
-                    // The room's gap laid on the building's window, scaled to its size.
-                    float widthScale = opening.Width > 0f ? aperture.Width / opening.Width : 1f;
+                    // The room's gap laid on the building's window, scaled to its size; a double window's room window spans both halves, as its view does.
+                    bool spansHalves = aperture.ViewWidth > aperture.Width + DOUBLE_WINDOW_VIEW_WIDER_METRES;
+                    Vector3 buildingCenter = spansHalves ? aperture.ViewCenter : aperture.Center;
+                    float buildingWidth = spansHalves ? aperture.ViewWidth : aperture.Width;
+                    float widthScale = opening.Width > 0f ? buildingWidth / opening.Width : 1f;
                     float heightScale = opening.Height > 0f ? aperture.Height / opening.Height : 1f;
                     Vector3 across = ClimbAcross(aperture.Up, aperture.Outward);
                     foreach (var gap in s_ClimbGaps)
                     {
-                        if (!IsClimbable(gap) || MarkClimbTarget(true, instanceId, roomWindow, apertureIndex, gap.StateKey)) continue;
-                        Vector3 center = aperture.Center + across * ((gap.Left + gap.Right) * 0.5f * widthScale) + aperture.Up * ((gap.Bottom + gap.Top) * 0.5f * heightScale);
-                        AddClimbTarget(true, instanceId, roomWindow, apertureIndex, gap.StateKey, center, aperture.Outward, aperture.Up, (gap.Right - gap.Left) * widthScale, (gap.Top - gap.Bottom) * heightScale);
+                        if (!IsClimbable(gap) || MarkClimbTarget(true, instanceId, roomWindow, apertureIndex, gap)) continue;
+                        Vector3 center = buildingCenter + across * ((gap.Left + gap.Right) * 0.5f * widthScale) + aperture.Up * ((gap.Bottom + gap.Top) * 0.5f * heightScale);
+                        AddClimbTarget(true, instanceId, roomWindow, apertureIndex, gap, center, aperture.Outward, aperture.Up, (gap.Right - gap.Left) * widthScale, (gap.Top - gap.Bottom) * heightScale);
                     }
                 }
             }
         }
 
-        private static bool MarkClimbTarget(bool fromOutside, string instanceId, int roomWindow, int aperture, int stateKey)
+        private static bool MarkClimbTarget(bool fromOutside, string instanceId, int roomWindow, int aperture, ClimbGap gap)
         {
             foreach (var target in s_ClimbTargets)
             {
-                if (target.FromOutside != fromOutside || target.RoomWindow != roomWindow || target.Aperture != aperture || target.StateKey != stateKey || target.InstanceId != instanceId) continue;
+                if (target.FromOutside != fromOutside || target.RoomWindow != roomWindow || target.Aperture != aperture || target.StateKey != gap.StateKey || target.InstanceId != instanceId) continue;
+                // Left unseen, the old target is dropped at the end of the tick.
+                if (!SameClimbGap(target.Gap, gap)) return false;
                 target.Seen = true;
                 return true;
             }
             return false;
         }
 
+        private static bool SameClimbGap(ClimbGap first, ClimbGap second)
+        {
+            return Mathf.Abs(first.Left - second.Left) <= CLIMB_GAP_CHANGE_METRES && Mathf.Abs(first.Right - second.Right) <= CLIMB_GAP_CHANGE_METRES
+                && Mathf.Abs(first.Bottom - second.Bottom) <= CLIMB_GAP_CHANGE_METRES && Mathf.Abs(first.Top - second.Top) <= CLIMB_GAP_CHANGE_METRES;
+        }
+
         // A walk-through box over the gap, on the side the player stands (toward points at that side).
-        private static void AddClimbTarget(bool fromOutside, string instanceId, int roomWindow, int aperture, int stateKey, Vector3 center, Vector3 toward, Vector3 up, float width, float height)
+        private static void AddClimbTarget(bool fromOutside, string instanceId, int roomWindow, int aperture, ClimbGap gap, Vector3 center, Vector3 toward, Vector3 up, float width, float height)
         {
             var gameObject = new GameObject((fromOutside ? "SI_ClimbIn_" : "SI_ClimbOut_") + roomWindow);
             gameObject.layer = vp_Layer.InteractivePropNoCollidePlayer;
@@ -221,7 +239,7 @@ namespace SeamlessInteriors
             hold.m_DefaultHoldText = new LocalizedString { m_LocalizationID = fromOutside ? CLIMB_IN_HOLD_TEXT : CLIMB_OUT_HOLD_TEXT };
             hold.m_DefaultHoldTime = CLIMB_HOLD_SECONDS;
 
-            var target = new ClimbTarget { FromOutside = fromOutside, InstanceId = instanceId, RoomWindow = roomWindow, Aperture = aperture, StateKey = stateKey, GameObject = gameObject, Hold = hold, Seen = true };
+            var target = new ClimbTarget { FromOutside = fromOutside, InstanceId = instanceId, RoomWindow = roomWindow, Aperture = aperture, StateKey = gap.StateKey, Gap = gap, GameObject = gameObject, Hold = hold, Seen = true };
             System.Action<BaseInteraction> begin = (baseInteraction) => { target.Cancelled = false; };
             System.Action<BaseInteraction> cancelled = (baseInteraction) => { target.Cancelled = true; };
             System.Action<BaseInteraction> done = (baseInteraction) => OnClimbHeld(target);
