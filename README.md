@@ -12,7 +12,7 @@ Seamless Interiors removes the loading screen from building doors. Each building
 
 - [Requirements](#requirements)
 - [Installation](#installation)
-- [Updating from 2.5.0 or older](#updating-from-250-or-older)
+- [Updating from an older version](#updating-from-an-older-version)
 - [Features](#features)
 - [Supported buildings](#supported-buildings)
 - [Controls](#controls)
@@ -29,7 +29,7 @@ Seamless Interiors removes the loading screen from building doors. Each building
 
 | What | Needed |
 |---|---|
-| The Long Dark | Tested on version 2.60 |
+| The Long Dark | Tested on version 2.61 |
 | MelonLoader | Tested on 0.7.2 |
 | [ModData](https://github.com/dommrogers/ModData/releases) | **Required.** Stores the mod's data for each save |
 | ComplexLogger | **Required.** Writes the mod's log |
@@ -46,8 +46,9 @@ Seamless Interiors removes the loading screen from building doors. Each building
 
 **Adding the mod to a save you already play:** the first time a building is filled, the mod brings in what you left there in the base game.
 
-## Updating from 2.5.0 or older
+## Updating from an older version
 
+- **ModComponent** and **ModSettings** are required from version 2.6.0.
 - **ModData** and **ComplexLogger** are required from version 2.5.5.
 - Back up your saves first. The mod's building data moves into ModData the first time you load a save.
 - Going back to an older version after saving with 2.5.5 is **not supported**.
