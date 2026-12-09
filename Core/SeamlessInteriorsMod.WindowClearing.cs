@@ -52,7 +52,14 @@ namespace SeamlessInteriors
         // The target whose hold is running, if any.
         private static CleanTarget s_CleanHeldTarget;
         private static string s_CleanTargetsKey;
-        private static bool s_CleanTargetsFailed;
+        // After an error the clean targets are rebuilt a few times before the feature stays off for the session.
+        private const int CLEAN_TARGETS_MAXIMUM_FAILURES = 5;
+        private const float CLEAN_TARGETS_RETRY_SECONDS = 3f;
+        // Errors this far apart (seconds without one) count as separate; the count starts over.
+        private const float CLEAN_TARGETS_HEALTHY_SECONDS = 60f;
+        private static int s_CleanTargetsFailureCount;
+        private static float s_CleanTargetsHealthyAt;
+        private static float s_CleanTargetsRetryAt;
 
         // Every frame from OnUpdate. Rebuilds only when what is dressed changes; otherwise it is one
         // bool per window.
@@ -64,7 +71,7 @@ namespace SeamlessInteriors
 
         private static void TickWindowClearingTimed()
         {
-            if (s_CleanTargetsFailed) return;
+            if (s_CleanTargetsFailureCount >= CLEAN_TARGETS_MAXIMUM_FAILURES || Time.realtimeSinceStartup < s_CleanTargetsRetryAt) return;
             try
             {
                 string key = CleanTargetsKey();
@@ -136,13 +143,17 @@ namespace SeamlessInteriors
                         try { AkSoundEngine.StopPlayingID(cleanTarget.SoundId, (int)(CLEAN_WINDOW_SOUND_FADE_SECONDS * 1000f), AkCurveInterpolation.AkCurveInterpolation_Linear); } catch { }
                     }
                 }
+                if (s_CleanTargetsFailureCount > 0 && Time.realtimeSinceStartup >= s_CleanTargetsHealthyAt) s_CleanTargetsFailureCount = 0;
             }
             catch (System.Exception exception)
             {
-                // Retire on the first failure rather than throw every frame; the windows keep working.
-                s_CleanTargetsFailed = true;
+                // Wait before the next try rather than throw every frame; the windows keep working.
+                s_CleanTargetsFailureCount++;
+                s_CleanTargetsRetryAt = Time.realtimeSinceStartup + CLEAN_TARGETS_RETRY_SECONDS;
+                s_CleanTargetsHealthyAt = Time.realtimeSinceStartup + CLEAN_TARGETS_HEALTHY_SECONDS;
                 try { DestroyCleanTargets(); } catch { }
-                ModLogger.Warning($"[WINDOW-CLEAN] Turned off after an error: {exception.Message}");
+                s_CleanTargetsKey = null;
+                ModLogger.Error($"[WINDOW-CLEAN] Error {s_CleanTargetsFailureCount} of {CLEAN_TARGETS_MAXIMUM_FAILURES}{(s_CleanTargetsFailureCount >= CLEAN_TARGETS_MAXIMUM_FAILURES ? ", window cleaning is off until the game restarts" : ", trying again")}: {exception}");
             }
         }
 
