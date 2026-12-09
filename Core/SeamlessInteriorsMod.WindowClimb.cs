@@ -26,6 +26,9 @@ namespace SeamlessInteriors
         // The landing ray starts a little above the sill and reaches down past any upper floor to the ground.
         private const float CLIMB_LANDING_RAY_LIFT = 0.3f;
         private const float CLIMB_LANDING_RAY_METRES = 15f;
+        // Landing this far below the sill (real world, not the parked room) sprains an ankle; the game's own fall damage starts at 5 m.
+        private const float CLIMB_FALL_SPRAIN_MINIMUM_DROP_METRES = 2.5f;
+        private const string CLIMB_FALL_SPRAIN_CAUSE = "GAMEPLAY_Fall";
         // A sash at least this far open leaves room to climb through.
         private const float CLIMB_OPEN_SHOWN = 0.95f;
         private const float CLIMB_TICK_SECONDS = 0.25f;
@@ -312,10 +315,29 @@ namespace SeamlessInteriors
             var spot = spots[spotIndex];
             Vector3 windowCenter = instance.ExteriorShell.transform.TransformPoint(new Vector3(spot.X, spot.Y, spot.Z));
             Vector3 outward = s_WindowPortalWorldOutward[roomWindow];
-            Vector3 landing = FirstSurfaceBelow(windowCenter - Vector3.up * (spot.Height * 0.5f) + outward * CLIMB_LANDING_METRES);
+            Vector3 sillPoint = windowCenter - Vector3.up * (spot.Height * 0.5f) + outward * CLIMB_LANDING_METRES;
+            Vector3 landing = FirstSurfaceBelow(sillPoint);
+            float dropInMeters = sillPoint.y - landing.y;
 
             NotifyPortalUsed();
             PortalMagicPatch.LeaveRoomTo(instance, landing, Quaternion.LookRotation(outward, Vector3.up), "climbed out of a window");
+            if (dropInMeters >= CLIMB_FALL_SPRAIN_MINIMUM_DROP_METRES) SprainAnkleAfterWindowFall(dropInMeters);
+        }
+
+        // The player landed outside from a high window: an ankle sprain with the game's own effects.
+        private static void SprainAnkleAfterWindowFall(float dropInMeters)
+        {
+            try
+            {
+                var sprainedAnkle = GameManager.GetSprainedAnkleComponent();
+                if (sprainedAnkle == null) return;
+                sprainedAnkle.SprainedAnkleStart(CLIMB_FALL_SPRAIN_CAUSE, AfflictionOptions.PlayFX | AfflictionOptions.DisplayIcon | AfflictionOptions.Stumble);
+                ModLogger.Info($"[WINDOW-CLIMB] Climbed out {dropInMeters:0.0} m above the ground: sprained ankle.");
+            }
+            catch (System.Exception exception)
+            {
+                ModLogger.Error($"[WINDOW-CLIMB] The ankle sprain could not be applied: {exception}");
+            }
         }
 
         // The first solid surface straight below a point at sill height: a porch roof under an upper window, else the ground.
