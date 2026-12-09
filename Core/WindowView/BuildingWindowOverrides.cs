@@ -352,6 +352,15 @@ namespace SeamlessInteriors
                     RoomGlassSlotObjects = new[] { "STR_IronRoad_LighthouseKeeperCabin_Int/STR_LighthouseB_IntWindow_" },
                 }
             },
+            // Iron Road train repair depot: the building's glass is one unreadable mesh holding every pane, read back from the GPU and cut into windows by gaps.
+            {
+                "STR_IronRoad_TrainRepairDepot_EXT", new BuildingWindowOverride
+                {
+                    ShellGlassObjects = new[] { "STR_IronRoad_TrainRepairDepot_WindowsGlass_EXT" },
+                    ShellGlassFromGpu = true,
+                    GlassSlotJoinWithinCentimeters = 40f,
+                }
+            },
             // Whaling warehouse. Room glass wears STR_DamControlRoomGlass, so the rule found no window. Panes
             // 13 and 14 sit in the office's inner walls and are left out.
             {
