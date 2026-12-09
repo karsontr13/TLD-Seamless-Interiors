@@ -357,6 +357,7 @@ namespace SeamlessInteriors
                 "STR_IronRoad_TrainRepairDepot_EXT", new BuildingWindowOverride
                 {
                     ShellGlassObjects = new[] { "STR_IronRoad_TrainRepairDepot_WindowsGlass_EXT" },
+                    RoomGlassSlotObjects = new[] { "STR_TrainMaintenance_Int_Glass/STR_TrainMaintenance_Int_Glass_" },
                     ShellGlassFromGpu = true,
                     GlassSlotJoinWithinCentimeters = 40f,
                 }
