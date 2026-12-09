@@ -17,6 +17,14 @@ namespace SeamlessInteriors
         public List<string> ExternalObjectsToHide = new List<string>();
         public string ExteriorSceneName;
         public string InteriorSceneBaseName;
+
+        // Scene name the doors of the real building ask for when it differs from the loaded interior scene.
+        public string DoorTargetSceneName;
+
+        // True when a door that loads the given scene leads into this interior.
+        public bool IsEnteredByScene(string sceneName) =>
+            sceneName == InteriorSceneBaseName || (!string.IsNullOrEmpty(DoorTargetSceneName) && sceneName == DoorTargetSceneName);
+
         public string ExteriorShellPrefabName;
         public float YOffset;
         public Vector3 ScaleAdjustment;

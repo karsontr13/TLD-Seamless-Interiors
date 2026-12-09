@@ -111,7 +111,7 @@ namespace SeamlessInteriors
                 if (isShellDoor || isInteriorDoor)
                 {
                     // Entering: the door's target scene is this interior's scene.
-                    if (door.m_SceneToLoad == instance.Config.InteriorSceneBaseName)
+                    if (instance.Config.IsEnteredByScene(door.m_SceneToLoad))
                     {
                         matchedInstance = instance;
                         isEntering = true;
@@ -141,7 +141,7 @@ namespace SeamlessInteriors
                         foreach (var otherInstance in ModServices.InteriorRegistry.ActiveInteriors.Values)
                         {
                             if (otherInstance == instance) continue;
-                            if (door.m_SceneToLoad != otherInstance.Config.InteriorSceneBaseName) continue;
+                            if (!otherInstance.Config.IsEnteredByScene(door.m_SceneToLoad)) continue;
 
                             float redirectDistance = Vector3.Distance(door.transform.position, otherInstance.Config.FallbackPosition);
                             if (redirectDistance < bestRedirectDistance)
@@ -174,7 +174,7 @@ namespace SeamlessInteriors
                     float distanceToFallback = instance.DistanceFrom(door.transform.position);
                     if (distanceToFallback < 30f && distanceToFallback < bestDistance)
                     {
-                        bool canEnter = door.m_SceneToLoad == instance.Config.InteriorSceneBaseName;
+                        bool canEnter = instance.Config.IsEnteredByScene(door.m_SceneToLoad);
                         bool canExit = instance.MasterInterior != null && door.transform.IsChildOf(instance.MasterInterior.transform);
 
                         // At least one must hold, otherwise this door is not this instance's.
@@ -202,7 +202,7 @@ namespace SeamlessInteriors
                 foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
                 {
                     if (instance.MasterInterior == null || !IsRegionScene(doorRegion, instance.Config.ExteriorSceneName)) continue;
-                    if (door.m_SceneToLoad != instance.Config.InteriorSceneBaseName) continue;
+                    if (!instance.Config.IsEnteredByScene(door.m_SceneToLoad)) continue;
                     only = instance;
                     count++;
                 }
@@ -577,7 +577,7 @@ namespace SeamlessInteriors
             // Marked only where the game should load the scene: marked always, the Riken's hull zones sent its
             // doors in and out to the game, loading the original ship or the region again.
             if (instance == null) { if (TryRedirectIntoClone(door)) MarkDecided(door); return; }
-            if (!LeadsToARegion(door.m_SceneToLoad) && door.m_SceneToLoad != instance.Config.InteriorSceneBaseName
+            if (!LeadsToARegion(door.m_SceneToLoad) && !instance.Config.IsEnteredByScene(door.m_SceneToLoad)
                 && (instance.Config.DoorSpawnPoints == null || instance.Config.DoorSpawnPoints.Count == 0)
                 && instance.Config.ExitSpawnPosition == Vector3.zero)
             {

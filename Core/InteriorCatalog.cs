@@ -2787,7 +2787,8 @@ namespace SeamlessInteriors
             {
                 InstanceId = "TrainRepairDepot_1",
                 ExteriorSceneName = "IslandATrackSection4",
-                InteriorSceneBaseName = "TrainRepairDepotA",
+                InteriorSceneBaseName = "TrainRepairDepot",
+                DoorTargetSceneName = "TrainRepairDepotA",
                 ExteriorShellPrefabName = "STR_IronRoad_TrainRepairDepot_EXT",
                 YOffset = 0f,
                 ScaleAdjustment = new Vector3(1f, 1f, 1f),
