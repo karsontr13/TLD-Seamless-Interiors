@@ -357,7 +357,14 @@ namespace SeamlessInteriors
                 "STR_IronRoad_TrainRepairDepot_EXT", new BuildingWindowOverride
                 {
                     ShellGlassObjects = new[] { "STR_IronRoad_TrainRepairDepot_WindowsGlass_EXT" },
-                    RoomGlassSlotObjects = new[] { "STR_TrainMaintenance_Int_Glass/STR_TrainMaintenance_Int_Glass_" },
+                    // The A panes (other material) look into the depot's inner rooms, so only the outside-facing B to H sheets are windows.
+                    RoomGlassSlotObjects = new[]
+                    {
+                        "STR_TrainMaintenance_Int_Glass/STR_TrainMaintenance_Int_Glass_B", "STR_TrainMaintenance_Int_Glass/STR_TrainMaintenance_Int_Glass_C",
+                        "STR_TrainMaintenance_Int_Glass/STR_TrainMaintenance_Int_Glass_D", "STR_TrainMaintenance_Int_Glass/STR_TrainMaintenance_Int_Glass_E",
+                        "STR_TrainMaintenance_Int_Glass/STR_TrainMaintenance_Int_Glass_F", "STR_TrainMaintenance_Int_Glass/STR_TrainMaintenance_Int_Glass_G",
+                        "STR_TrainMaintenance_Int_Glass/STR_TrainMaintenance_Int_Glass_H",
+                    },
                     ShellGlassFromGpu = true,
                     GlassSlotJoinWithinCentimeters = 40f,
                 }
