@@ -542,6 +542,8 @@ namespace SeamlessInteriors
                 // Letting go of the right button stops a borrowed hold; the window's own hold stops in the clean tick.
                 if (s_RightCleanBorrowedFrom != null && s_RightCleanHold != null && s_RightCleanHold.IsActive && !Input.GetMouseButton(RIGHT_MOUSE_BUTTON))
                     s_RightCleanHold.CancelHold();
+                // The cancel's own events may have ended the clean already.
+                if (s_RightCleanTarget == null) return;
                 // A hold that never ran, or ended without its events, frees the right button again.
                 if (Time.frameCount > s_RightCleanStartFrame && (s_RightCleanHold == null || !s_RightCleanHold.IsActive))
                 {
@@ -633,7 +635,7 @@ namespace SeamlessInteriors
         // After a right-button hold the held target's own texts and time come back.
         private static void EndRightClean(CleanTarget target)
         {
-            if (!target.RightHeld) return;
+            if (target == null || !target.RightHeld) return;
             target.RightHeld = false;
             if (s_RightCleanTarget == target) s_RightCleanTarget = null;
             var restore = s_RightCleanRestore;
@@ -641,16 +643,24 @@ namespace SeamlessInteriors
             s_RightCleanBorrowedFrom = null;
             s_RightCleanRestore = null;
             s_RightCleanHold = null;
-            if (borrowed)
+            // The state is already free, so a hold that was destroyed meanwhile only costs its own text.
+            try
             {
-                StopCleanSound(target);
-                if (restore != null) restore();
-                return;
+                if (borrowed)
+                {
+                    StopCleanSound(target);
+                    if (restore != null) restore();
+                    return;
+                }
+                if (target.Hold == null || !IsAliveDirect(target.GameObject)) return;
+                target.Hold.HoldTime = CLEAN_WINDOW_HOLD_SECONDS;
+                target.Hold.HoldText = CLEAN_WINDOW_HOLD;
+                if (IsSashTarget(target)) SetSashHoldText(target);
             }
-            if (target.Hold == null) return;
-            target.Hold.HoldTime = CLEAN_WINDOW_HOLD_SECONDS;
-            target.Hold.HoldText = CLEAN_WINDOW_HOLD;
-            if (IsSashTarget(target)) SetSashHoldText(target);
+            catch (System.Exception exception)
+            {
+                ModLogger.Error($"[WINDOW-CLEAN] The hold's own text could not be put back ({(borrowed ? "borrowed" : "own")} hold): {exception}");
+            }
         }
 
         // A window that only cleans says so.
