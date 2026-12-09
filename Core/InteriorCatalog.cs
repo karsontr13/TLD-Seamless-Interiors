@@ -2780,6 +2780,25 @@ namespace SeamlessInteriors
                 RotationOffset = new Vector3(0f, 255f, 0f),
             },
 
+            //ISLANDATRACKSECTION4:
+
+            // 1. TrainRepairDepot (4 doors; the interior origin sits on the shell root, so no lift)
+            new InteriorConfig
+            {
+                InstanceId = "TrainRepairDepot_1",
+                ExteriorSceneName = "IslandATrackSection4",
+                InteriorSceneBaseName = "TrainRepairDepotA",
+                ExteriorShellPrefabName = "STR_IronRoad_TrainRepairDepot_EXT",
+                YOffset = 0f,
+                ScaleAdjustment = new Vector3(1f, 1f, 1f),
+                FallbackPosition = new Vector3(-168.47f, 110.56f, 521.63f),
+                ForceExactPosition = true,
+
+                ObjectsToDestroy = new List<string> { "CONTAINER_InaccessibleGear" },
+                ObjectsToDisable = new List<string> { },
+                RotationOffset = new Vector3(0f, 100.4f, 0f),
+            },
+
         };
     }
 }
