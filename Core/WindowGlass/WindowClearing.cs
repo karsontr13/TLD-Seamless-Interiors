@@ -78,7 +78,7 @@ namespace SeamlessInteriors
                     {
                         var cleanTarget = s_CleanTargets[index];
                         if (!ModServices.LiveObjectCheck.IsAlive(cleanTarget.GameObject)) { s_CleanTargetsKey = null; return; }   // gone with its scene: rebuild next frame
-                        bool frosted = cleanTarget.Inside ? !WindowPortals.IsWindowPaneCleared(cleanTarget.Index) : !WindowFrostState.IsWindowCleaned(OutsideInPortals.s_OutsideInInstanceId, cleanTarget.Index);
+                        bool frosted = cleanTarget.Inside ? !RoomWindowPanes.IsWindowPaneCleared(cleanTarget.Index) : !WindowFrostState.IsWindowCleaned(OutsideInPortals.s_OutsideInInstanceId, cleanTarget.Index);
                         // A window frosting over again can be wiped before it is full.
                         if (cleanTarget.Inside && CoverLayers.WindowCoverLayers && !frosted) { float frostCover, snowCover; WindowCover.GetRoomPaneCover(cleanTarget.Index, out frostCover, out snowCover); frosted = frostCover >= 0.2f; }
                         // Outside, a window wiped from inside still has its snow to wipe.
@@ -457,7 +457,7 @@ namespace SeamlessInteriors
                 if (target.Inside)
                 {
                     instanceId = WindowPortals.s_WindowPortalInstanceId;
-                    WindowPortals.SetWindowPaneCleared(target.Index, true);
+                    RoomWindowPanes.SetWindowPaneCleared(target.Index, true);
                     // Through an open window the snow outside is in reach too.
                     if (WindowSashes.IsAnySashOpen(target.Index))
                     {

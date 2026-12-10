@@ -12,7 +12,7 @@ namespace SeamlessInteriors
         // Not diagnostic: keeps one unprepared clone fire from failing the whole save (see PrepareFiresForSave).
         public static void Prefix()
         {
-            try { SaveData.PrepareFiresForSave(); }
+            try { RoomFireSave.PrepareFiresForSave(); }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[FIRE-SAVE] Error", exception); }
         }
 

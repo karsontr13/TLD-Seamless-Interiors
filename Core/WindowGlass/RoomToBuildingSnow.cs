@@ -57,8 +57,8 @@ namespace SeamlessInteriors
             float scaleUp = interiorSize.y > 0.01f ? (pane.BaseHeight > 0f ? pane.BaseHeight : pane.Height) / interiorSize.y : 1f;
 
             float lip, sillRise = 0f;
-            if (OutsideInPortals.TryMeasureSillLip(pane, glass, shellWorld, shellTriangles, out lip))
-                sillRise = Mathf.Clamp(lip * OutsideInPortals.OUTSIDE_IN_DRIFT_RISES_BY_SHARE_OF_SILL_LIP, 0f, 0.015f);
+            if (OutsideInRecess.TryMeasureSillLip(pane, glass, shellWorld, shellTriangles, out lip))
+                sillRise = Mathf.Clamp(lip * OutsideInRecess.OUTSIDE_IN_DRIFT_RISES_BY_SHARE_OF_SILL_LIP, 0f, 0.015f);
 
             float sillSlide = FindSillSlide(pane, glass, shellWorld, shellTriangles, ledgeFront, sillFront);
 
@@ -217,7 +217,7 @@ namespace SeamlessInteriors
             // The building's bar: its top, and how far its front face stands out from the pane's plane.
             float shellBarLow;
             shellBarFront = float.MinValue;
-            bool shellHasBar = OutsideInPortals.TryMeasureShellBar(pane, shellTriangles, shellWorld, out shellBarLow, out shellBarTop);
+            bool shellHasBar = OutsideInRecess.TryMeasureShellBar(pane, shellTriangles, shellWorld, out shellBarLow, out shellBarTop);
             if (shellHasBar)
             {
                 for (int triangleStart = 0; triangleStart + 2 < shellTriangles.Length; triangleStart += 3)
@@ -270,7 +270,7 @@ namespace SeamlessInteriors
                 coverLeft = OutsideInBuildings.s_OutsideIn.FrostRectangles[apertureIndex].x - slideRight;
                 coverRight = OutsideInBuildings.s_OutsideIn.FrostRectangles[apertureIndex].y - slideRight;
             }
-            float widthWanted = (coverRight - coverLeft) + 2f * (OutsideInPortals.OUTSIDE_IN_DRIFT_PAST_GLASS + Mathf.Max(OutsideInPortals.OutsideInDriftOverlap, 0f));
+            float widthWanted = (coverRight - coverLeft) + 2f * (OutsideInRecess.OUTSIDE_IN_DRIFT_PAST_GLASS + Mathf.Max(OutsideInPortals.OutsideInDriftOverlap, 0f));
             scaleAcross = widthWanted / (acrossHighest - acrossLowest);
             acrossMiddleRoom = (acrossLowest + acrossHighest) * 0.5f;
             acrossMiddleShell = (coverLeft + coverRight) * 0.5f;
@@ -286,8 +286,8 @@ namespace SeamlessInteriors
             else
             {
                 float relief;
-                sillSlide = OutsideInPortals.TryMeasureWindowRelief(pane, glass, shellWorld, shellTriangles, out relief)
-                          ? (relief - OutsideInPortals.OUTSIDE_IN_DRIFT_BEHIND_RELIEF) - sillFront
+                sillSlide = OutsideInRecess.TryMeasureWindowRelief(pane, glass, shellWorld, shellTriangles, out relief)
+                          ? (relief - OutsideInRecess.OUTSIDE_IN_DRIFT_BEHIND_RELIEF) - sillFront
                           : OutsideInPortals.OUTSIDE_IN_DRIFT_LEGACY_OFFSET;
             }
             return sillSlide;

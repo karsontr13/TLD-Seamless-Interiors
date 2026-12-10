@@ -64,7 +64,7 @@ namespace SeamlessInteriors
             Vector3 glassCenter = opening.GlassCenter, rightDirection = opening.Right, upDirection = opening.Up, outwardDirection = opening.Outward;
             float halfWidth = opening.GlassWidth * 0.5f, halfHeight = opening.GlassHeight * 0.5f;
             var glassWorld = WindowSashes.WorldVerts(glassMeshFilter);
-            int[] glassTris = HallWindows.SharedGlassBaseTriangles(WindowSashes.OriginalGlassMesh(glassMeshFilter.sharedMesh));
+            int[] glassTris = HallWindows.SharedGlassBaseTriangles(SlideUpSashes.OriginalGlassMesh(glassMeshFilter.sharedMesh));
             float seam = float.MaxValue, minimumRight = float.MaxValue, maximumRight = float.MinValue, maximumUp = float.MinValue;
             for (int triangleStart = 0; triangleStart + 2 < glassTris.Length; triangleStart += 3)
             {

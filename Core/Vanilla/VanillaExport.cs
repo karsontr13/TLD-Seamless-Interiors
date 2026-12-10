@@ -398,7 +398,7 @@ namespace SeamlessInteriors
             if (!ModServices.Saves.Exists(entryName)) return records;
             foreach (var element in SaveText.SplitJsonArray(ModServices.Saves.Read(entryName)))
             {
-                var placeableEntry = SaveData.ParseEntry(element);
+                var placeableEntry = RoomPlaceableSave.ParseEntry(element);
                 if (placeableEntry == null || string.IsNullOrEmpty(placeableEntry.guid) || placeableEntry.guid == StableGuids.StableGuidMarker) continue;
                 records[placeableEntry.guid] = placeableEntry;
             }
@@ -411,7 +411,7 @@ namespace SeamlessInteriors
             if (!ModServices.Saves.Exists(entryName)) return result;
             foreach (var element in SaveText.SplitJsonArray(ModServices.Saves.Read(entryName)))
             {
-                var spawnRecord = new SpawnRecord { Guid = SaveText.ExtractString(element, "\"g\":\"", "\""), Data = SaveData.ExtractEscapedField(element, "d"), Element = element };
+                var spawnRecord = new SpawnRecord { Guid = SaveText.ExtractString(element, "\"g\":\"", "\""), Data = RoomContainerSave.ExtractEscapedField(element, "d"), Element = element };
                 if (string.IsNullOrEmpty(spawnRecord.Guid) || string.IsNullOrEmpty(spawnRecord.Data)) continue;
                 spawnRecord.HasPosition = TryReadTopVector(spawnRecord.Data, "m_Position", out spawnRecord.Position);
                 result.Add(spawnRecord);
@@ -431,7 +431,7 @@ namespace SeamlessInteriors
             var items = new List<string>();
             if (ModServices.Saves.Exists(entryName))
             {
-                foreach (var gearSaveEntry in SaveData.ParseGearFile(ModServices.Saves.Read(entryName)))
+                foreach (var gearSaveEntry in RoomGearSave.ParseGearFile(ModServices.Saves.Read(entryName)))
                 {
                     if (gearSaveEntry == null || string.IsNullOrEmpty(gearSaveEntry.name) || string.IsNullOrEmpty(gearSaveEntry.serialized)) continue;
                     string serializedGear = SetTopVector(gearSaveEntry.serialized, "m_Position", FormatVector(gearSaveEntry.position));
@@ -460,12 +460,12 @@ namespace SeamlessInteriors
                 else where.Add(containerFact.Position);
             }
             var claimed = new bool[facts.Containers.Count];
-            float squaredRadius = SaveData.CONTAINER_RESTORE_RADIUS * SaveData.CONTAINER_RESTORE_RADIUS;
+            float squaredRadius = RoomContainerSave.CONTAINER_RESTORE_RADIUS * RoomContainerSave.CONTAINER_RESTORE_RADIUS;
 
             var items = new List<string>();
             if (ModServices.Saves.Exists(entryName))
             {
-                foreach (var rec in SaveData.ParseContainerFile(ModServices.Saves.Read(entryName)))
+                foreach (var rec in RoomContainerSave.ParseContainerFile(ModServices.Saves.Read(entryName)))
                 {
                     if (!rec.hasPosition || string.IsNullOrEmpty(rec.data)) continue;
 
@@ -520,7 +520,7 @@ namespace SeamlessInteriors
             var curingStates = new List<string>();
             var photoStates = new List<string>();
 
-            // 1. Player-placed furniture: the record is already a clone-local PlaceableSaveData.
+            // 1. Player-placed furniture: the record is already a clone-local RoomPlaceableSave.
             foreach (var spawnRecord in spawnRecords)
             {
                 if (!done.Add(spawnRecord.Guid)) continue;
@@ -618,11 +618,11 @@ namespace SeamlessInteriors
             {
                 string raw;
                 if (!LegacyImport.TryLoadSlotString(saveName, region, false, out raw)) return result;
-                result.Choices = VanillaIndex.ReadVariantChoices(LegacyImport.ExtractNestedJsonField(raw, "m_RandomSpawnObjectManagerSerialized"));
+                result.Choices = VanillaIndex.ReadVariantChoices(LegacyTranscoder.ExtractNestedJsonField(raw, "m_RandomSpawnObjectManagerSerialized"));
 
                 // {"strings":["{\"m_Position\":[..],\"m_GUID\":\"..\",..}", ..]}
                 result.Doors = new List<KeyValuePair<Vector3, string>>();
-                string triggers = LegacyImport.ExtractNestedJsonField(raw, "m_LoadSceneTriggersSerialized");
+                string triggers = LegacyTranscoder.ExtractNestedJsonField(raw, "m_LoadSceneTriggersSerialized");
                 if (!string.IsNullOrEmpty(triggers))
                     foreach (var element in SaveText.SplitJsonArray(ExtractJsonArrayOf(triggers, "strings")))
                     {
@@ -670,7 +670,7 @@ namespace SeamlessInteriors
             {
                 string raw;
                 if (!LegacyImport.TryLoadSlotString(saveName, region, false, out raw)) return result;
-                string blob = LegacyImport.ExtractNestedJsonField(raw, "m_FireManagerSerialized");
+                string blob = LegacyTranscoder.ExtractNestedJsonField(raw, "m_FireManagerSerialized");
                 if (string.IsNullOrEmpty(blob)) return result;
                 var list = Utils.DeserializeObject<FireSaveList>(blob);
                 if (list == null || list.m_SerializedFires == null) return result;

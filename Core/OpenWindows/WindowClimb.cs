@@ -166,7 +166,7 @@ namespace SeamlessInteriors
                     var opening = outsideInBuilding.ApertureOpenings[apertureIndex];
                     s_ClimbGaps.Clear();
                     // The open sash held for the view from outside, and the broken glass.
-                    foreach (var held in WindowSashes.s_OutsideSashes)
+                    foreach (var held in OutsideSashes.s_OutsideSashes)
                         if (held.InstanceId == instanceId && held.RoomWindow == roomWindow)
                             foreach (var sash in ShootThroughWindow.SashesOf(held)) AddSashGap(sash, opening);
                     BrokenGlass.AddBrokenPartGaps(instanceId, roomWindow, opening, roomWindow);

@@ -39,7 +39,7 @@ namespace SeamlessInteriors
                 Vector3 fromGlass = NoGarbageMath.Sub(crossingPoint, opening.GlassCenter);
                 float rightCoordinate = NoGarbageMath.Dot(fromGlass, sash.Right);
                 float upCoordinate = NoGarbageMath.Dot(fromGlass, sash.Up);
-                if (!WindowSashes.InBays(rightCoordinate, sash.Bays, sash.EdgeLeft, sash.EdgeRight, 0f) || upCoordinate < sash.EdgeBottom || upCoordinate > sash.EdgeBottom + sash.Slide * sash.Shown) continue;
+                if (!SlideUpSashes.InBays(rightCoordinate, sash.Bays, sash.EdgeLeft, sash.EdgeRight, 0f) || upCoordinate < sash.EdgeBottom || upCoordinate > sash.EdgeBottom + sash.Slide * sash.Shown) continue;
                 best = sash.Opening; hitDistance = distanceAlongRay; hit = crossingPoint;
             }
             int broken = BrokenGlass.FindBrokenPaneCrossing(from, direction, maximumDistance, ref hitDistance, ref hit);
@@ -133,7 +133,7 @@ namespace SeamlessInteriors
         {
             inRoom = Vector3.zero; roomWindow = -1; room = null;
             float bestDistance = float.MaxValue;
-            foreach (var held in WindowSashes.s_OutsideSashes)
+            foreach (var held in OutsideSashes.s_OutsideSashes)
             foreach (var sash in SashesOf(held))
             {
                 if (sash.Shown <= 0.5f) continue;
@@ -154,7 +154,7 @@ namespace SeamlessInteriors
                         Vector3 crossingPoint = from + direction * distanceAlongRay + aperture.Delta;
                         float rightCoordinate = Vector3.Dot(crossingPoint - opening.GlassCenter, sash.Right);
                         float upCoordinate = Vector3.Dot(crossingPoint - opening.GlassCenter, sash.Up);
-                        if (!WindowSashes.InBays(rightCoordinate, sash.Bays, sash.EdgeLeft, sash.EdgeRight, 0f) || upCoordinate < sash.EdgeBottom || upCoordinate > sash.EdgeBottom + sash.Slide * sash.Shown) continue;
+                        if (!SlideUpSashes.InBays(rightCoordinate, sash.Bays, sash.EdgeLeft, sash.EdgeRight, 0f) || upCoordinate < sash.EdgeBottom || upCoordinate > sash.EdgeBottom + sash.Slide * sash.Shown) continue;
                         bestDistance = distanceAlongRay;
                         roomWindow = held.RoomWindow;
                         room = outsideInBuilding;
@@ -167,7 +167,7 @@ namespace SeamlessInteriors
 
         private static bool AnyWindowOpenForShots()
         {
-            foreach (var held in WindowSashes.s_OutsideSashes) foreach (var sash in SashesOf(held)) if (sash.Shown > 0.5f) return true;
+            foreach (var held in OutsideSashes.s_OutsideSashes) foreach (var sash in SashesOf(held)) if (sash.Shown > 0.5f) return true;
             foreach (var sash in WindowSashes.s_WindowSashes) if (sash.Shown > 0.5f) return true;
             return BrokenGlass.AnyPaneBroken();
         }

@@ -303,7 +303,7 @@ namespace SeamlessInteriors
                     long stepStart = PerfProbe.Begin();
                     // The last point at which the game's restore can have switched the
                     // player's decorations off.
-                    SaveData.RepairSpawnedPlaceables(interiorInstance);
+                    RoomPlaceableSave.RepairSpawnedPlaceables(interiorInstance);
                     stepStart = PerfProbe.Step("first-check-repair", stepStart);
 
                     // The game's own copies of this building's loot are purged now, not by the stray sweep (GearLeak.cs);
@@ -418,7 +418,7 @@ namespace SeamlessInteriors
 
                                     // The game's own scene restore finishes after the mod has rebuilt the interior and can switch the player's decorations off; this pass catches it whenever it happens.
                                     perf = PerfProbe.Begin();
-                                    SaveData.RepairSpawnedPlaceables(instance);
+                                    RoomPlaceableSave.RepairSpawnedPlaceables(instance);
                                     PerfProbe.End(PerfSection.WatchdogRepair, perf);
 
                                     // Reads the collider debt directly; nothing left to slice.
@@ -727,7 +727,7 @@ namespace SeamlessInteriors
 
             // By now the game's own scene restore has run, which is the moment it can
             // have switched the player's decorations off (see SaveData.RepairSpawnedPlaceables).
-            SaveData.RepairSpawnedPlaceables(instance);
+            RoomPlaceableSave.RepairSpawnedPlaceables(instance);
 
             if (ModLogger.IsVerbose)
                 ModLogger.Info($"[SAVE-LOAD-FIX] {instance.Config.InteriorSceneBaseName} isInside={isInside} | pos={playerTransform.position}");

@@ -319,7 +319,7 @@ namespace SeamlessInteriors
 
                 // Only pieces of a believable size count, since one oversize piece drags the middle to one side.
                 Bounds rendererBounds = renderer.bounds;
-                if (rendererBounds.size.x > WindowOpenings.BAND_ROOM_PIECE_LARGEST || rendererBounds.size.y > WindowOpenings.BAND_ROOM_PIECE_LARGEST || rendererBounds.size.z > WindowOpenings.BAND_ROOM_PIECE_LARGEST) { }
+                if (rendererBounds.size.x > TableWindowOpenings.BAND_ROOM_PIECE_LARGEST || rendererBounds.size.y > TableWindowOpenings.BAND_ROOM_PIECE_LARGEST || rendererBounds.size.z > TableWindowOpenings.BAND_ROOM_PIECE_LARGEST) { }
                 else if (!any) { whole = rendererBounds; any = true; } else whole.Encapsulate(rendererBounds);
 
                 // The listed object this renderer belongs to: itself or an ancestor, inside the shell.
@@ -356,19 +356,19 @@ namespace SeamlessInteriors
 
             BuildingWindowOverride byHand;
             float splitWithin = BuildingWindowOverrides.TryGetBuildingWindowOverride(shellName, out byHand) && !float.IsNaN(byHand.GlassSlotJoinWithinCentimeters)
-                ? WindowOpenings.GlassSlotJoinWithin(byHand) : -1f;
+                ? TableWindowOpenings.GlassSlotJoinWithin(byHand) : -1f;
 
             var spots = new List<WindowSpot>();
             int glassTriangles = 0;
             for (int ownerIndex = 0; ownerIndex < owners.Count; ownerIndex++)
             {
                 Vector3[] vertices; int[] triangles;
-                if (!WindowOpenings.TryReadSlot(ownerMesh[ownerIndex], ownerSubmesh[ownerIndex], out vertices, out triangles)) continue;
+                if (!TableWindowOpenings.TryReadSlot(ownerMesh[ownerIndex], ownerSubmesh[ownerIndex], out vertices, out triangles)) continue;
                 Transform meshTransform = ownerMeshTransforms[ownerIndex];
 
                 // The row asks for the object's panes one by one: cut as the room's slot glass is.
                 var pieces = new List<List<Vector3>>();
-                if (splitWithin > 0f) pieces.AddRange(WindowOpenings.SplitSlotGlassIntoWindows(vertices, triangles, meshTransform, splitWithin, true));
+                if (splitWithin > 0f) pieces.AddRange(TableWindowOpenings.SplitSlotGlassIntoWindows(vertices, triangles, meshTransform, splitWithin, true));
                 else
                 {
                     var allGlass = new List<Vector3>();

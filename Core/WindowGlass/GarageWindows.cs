@@ -53,7 +53,7 @@ namespace SeamlessInteriors
             left = right = Vector4.zero; seam = 0f;
             glassMeshFilter = opening.PaneRoot != null ? opening.PaneRoot.GetComponent<MeshFilter>() : null;
             if (glassMeshFilter == null || glassMeshFilter.sharedMesh == null || !glassMeshFilter.sharedMesh.isReadable) return false;
-            var mesh = WindowSashes.OriginalGlassMesh(glassMeshFilter.sharedMesh);
+            var mesh = SlideUpSashes.OriginalGlassMesh(glassMeshFilter.sharedMesh);
             var world = WindowSashes.WorldVerts(glassMeshFilter);
             var triangles = HallWindows.SharedGlassBaseTriangles(mesh);
             Vector3 glassCenter = opening.GlassCenter, rightDirection = opening.Right, upDirection = opening.Up, outwardDirection = opening.Outward;
@@ -218,9 +218,9 @@ namespace SeamlessInteriors
                         var renderer = meshFilter.GetComponent<MeshRenderer>();
                         if (meshFilter.sharedMesh == null || !meshFilter.sharedMesh.isReadable || renderer == null) continue;
                         if (!renderer.bounds.Contains(aperture.Center)) continue;
-                        var made = meshFilter.transform.Find(HallWindows.MULLION_TOP + apertureIndex);
-                        if (made != null) { HallWindows.s_HallMullionTops[HallWindows.MullionTopKey(instance, apertureIndex)] = made.gameObject; split++; break; }
-                        if (SplitShellTransom(meshFilter, renderer, aperture, apertureIndex, HallWindows.MullionTopKey(instance, apertureIndex))) { split++; break; }
+                        var made = meshFilter.transform.Find(HallWindowSquaring.MULLION_TOP + apertureIndex);
+                        if (made != null) { HallWindowSquaring.s_HallMullionTops[HallWindowSquaring.MullionTopKey(instance, apertureIndex)] = made.gameObject; split++; break; }
+                        if (SplitShellTransom(meshFilter, renderer, aperture, apertureIndex, HallWindowSquaring.MullionTopKey(instance, apertureIndex))) { split++; break; }
                     }
                 }
                 if (split > 0 && ModLogger.IsVerbose)
@@ -274,7 +274,7 @@ namespace SeamlessInteriors
             Vector3[] local = mesh.vertices;
             Vector2[] sourceTextureCoordinates = mesh.uv;
             Vector2[] sourceSecondTextureCoordinates = mesh.uv2;
-            var holder = new GameObject(HallWindows.MULLION_TOP + aperture);
+            var holder = new GameObject(HallWindowSquaring.MULLION_TOP + aperture);
             holder.layer = meshFilter.gameObject.layer;
             holder.transform.SetParent(meshFilter.transform, false);
             var materials = renderer.sharedMaterials;
@@ -309,7 +309,7 @@ namespace SeamlessInteriors
                 pieceRenderer.lightmapIndex = renderer.lightmapIndex;
                 pieceRenderer.lightmapScaleOffset = renderer.lightmapScaleOffset;
             }
-            HallWindows.s_HallMullionTops[key] = holder;
+            HallWindowSquaring.s_HallMullionTops[key] = holder;
             return true;
         }
 

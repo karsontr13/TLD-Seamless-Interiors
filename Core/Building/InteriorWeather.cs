@@ -41,7 +41,7 @@ namespace SeamlessInteriors
 
             Bounds localBounds;
             int meshesUsed, meshesSkipped;
-            if (Environment.TryComputePrefabLocalBounds(instance.MasterInterior, out localBounds,
+            if (ShellMatching.TryComputePrefabLocalBounds(instance.MasterInterior, out localBounds,
                                             out meshesUsed, out meshesSkipped))
             {
                 if (ModLogger.IsVerbose)

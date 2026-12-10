@@ -109,7 +109,7 @@ namespace SeamlessInteriors
 
             int width, height;
             WindowPortals.ComputeWindowPortalPixelSize(firstPoint, secondPoint, thirdPoint, main, out width, out height);
-            if (!OutsideInPortals.EnsureOutsideInSlot(slot, main, width, height)) return false;
+            if (!OutsideInRendering.EnsureOutsideInSlot(slot, main, width, height)) return false;
             var slotQuad = OutsideInPortals.s_OutsideInQuads[slot];
             if (slotQuad != null) { var meshRenderer = slotQuad.GetComponent<MeshRenderer>(); if (meshRenderer != null) meshRenderer.enabled = false; }
 
@@ -152,13 +152,13 @@ namespace SeamlessInteriors
             try
             {
                 SwitchOffForViewIn(OutsideInBackdrops(outsideInBuilding), s_OutsideInWallSwitchedOff);
-                OutsideInPortals.ApplyOutsideInAmbient(outsideInBuilding);
+                OutsideInRendering.ApplyOutsideInAmbient(outsideInBuilding);
                 camera.cullingMask = 1 << outsideInBuilding.Layer;
                 camera.Render();
             }
             finally
             {
-                RenderSettings.ambientMode = savedMode; RenderSettings.ambientLight = savedLight; OutsideInPortals.RestoreOutsideInLightingStrength();
+                RenderSettings.ambientMode = savedMode; RenderSettings.ambientLight = savedLight; OutsideInRendering.RestoreOutsideInLightingStrength();
                 SwitchBackOn(s_OutsideInWallSwitchedOff);
             }
             return true;
@@ -214,7 +214,7 @@ namespace SeamlessInteriors
 
         internal static void EnsureOutsideInWallGroups(OutsideInBuilding outsideInBuilding)
         {
-            if (outsideInBuilding.WallGroups != null && outsideInBuilding.WallBuiltFit == OutsideInPortals.OutsideInViewFit && outsideInBuilding.WallBuiltToward == OutsideInPortals.OutsideInViewTowardViewer
+            if (outsideInBuilding.WallGroups != null && outsideInBuilding.WallBuiltFit == OutsideInPortals.OutsideInViewFit && outsideInBuilding.WallBuiltToward == OutsideInViewFitting.OutsideInViewTowardViewer
                 && outsideInBuilding.WallBuiltPaired == outsideInBuilding.PairedCount && outsideInBuilding.WallBuiltCount == outsideInBuilding.Apertures.Count
                 && outsideInBuilding.WallBuiltAcross == OutsideInWallSameAcross && outsideInBuilding.WallBuiltAlong == OutsideInWallSameAlong
                 && outsideInBuilding.WallBuiltPlane == WallCameras.WallSamePlane && outsideInBuilding.WallBuiltSorted == WallCameras.WallGroupingSorted && outsideInBuilding.WallBuiltHand == OutsideInHandGroups) return;
@@ -267,7 +267,7 @@ namespace SeamlessInteriors
                 if (group.Members.Count > 1) { grouped++; report.Append(grouped).Append(": ").Append(string.Join(",", group.Members)).Append(group.HideByName != null ? " (by hand, screen camera); " : "; "); }
                 else alone++;
             }
-            outsideInBuilding.WallBuiltFit = OutsideInPortals.OutsideInViewFit; outsideInBuilding.WallBuiltToward = OutsideInPortals.OutsideInViewTowardViewer;
+            outsideInBuilding.WallBuiltFit = OutsideInPortals.OutsideInViewFit; outsideInBuilding.WallBuiltToward = OutsideInViewFitting.OutsideInViewTowardViewer;
             outsideInBuilding.WallBuiltPaired = outsideInBuilding.PairedCount; outsideInBuilding.WallBuiltCount = apertureCount;
             outsideInBuilding.WallBuiltAcross = OutsideInWallSameAcross; outsideInBuilding.WallBuiltAlong = OutsideInWallSameAlong; outsideInBuilding.WallBuiltPlane = WallCameras.WallSamePlane; outsideInBuilding.WallBuiltSorted = WallCameras.WallGroupingSorted;
             outsideInBuilding.WallBuiltHand = OutsideInHandGroups;
@@ -607,7 +607,7 @@ namespace SeamlessInteriors
             if (!OutsideInPaneOnScreen(OutsideInViewOf(outsideInBuilding.Apertures[index]))) return 0;
 
             group.ClaimedFrame = Time.frameCount;
-            OutsideInPortals.HideOutsideInSlot(slot);
+            OutsideInRendering.HideOutsideInSlot(slot);
             s_OutsideInSlotWallBuilding[slot] = outsideInBuilding;
             s_OutsideInSlotWallGroup[slot] = groupIndex;
             // The group fades as one: every member takes the claiming pane's level and wish.
@@ -721,7 +721,7 @@ namespace SeamlessInteriors
             var current = OutsideInPortals.s_OutsideInTargets[slot];
             int textureWidth = WallCameras.WallTargetSize(pixelRight - pixelLeft, current != null ? current.width : 0);
             int textureHeight = WallCameras.WallTargetSize(pixelTop - pixelBottom, current != null ? current.height : 0);
-            if (!OutsideInPortals.EnsureOutsideInSlot(slot, main, textureWidth, textureHeight)) return;
+            if (!OutsideInRendering.EnsureOutsideInSlot(slot, main, textureWidth, textureHeight)) return;
             Camera camera = OutsideInPortals.s_OutsideInCams[slot];
             var slotQuad = OutsideInPortals.s_OutsideInQuads[slot];
             if (slotQuad != null) { var meshRenderer = slotQuad.GetComponent<MeshRenderer>(); if (meshRenderer != null) meshRenderer.enabled = false; }
@@ -766,13 +766,13 @@ namespace SeamlessInteriors
                 SwitchOffForViewIn(group.Hidden, s_OutsideInWallSwitchedOff);
                 SwitchOffForViewIn(OutsideInBackdrops(outsideInBuilding), s_OutsideInWallSwitchedOff);
                 clearedFrom = ClearNearestCopy(outsideInBuilding, group);
-                OutsideInPortals.ApplyOutsideInAmbient(outsideInBuilding);
+                OutsideInRendering.ApplyOutsideInAmbient(outsideInBuilding);
                 camera.cullingMask = 1 << outsideInBuilding.Layer;
                 camera.Render();
             }
             finally
             {
-                RenderSettings.ambientMode = savedMode; RenderSettings.ambientLight = savedLight; OutsideInPortals.RestoreOutsideInLightingStrength();
+                RenderSettings.ambientMode = savedMode; RenderSettings.ambientLight = savedLight; OutsideInRendering.RestoreOutsideInLightingStrength();
                 if (clearedFrom != null && group.ClearOn != null) group.ClearOn.sharedMaterials = clearedFrom;
                 SwitchBackOn(s_OutsideInWallSwitchedOff);
             }

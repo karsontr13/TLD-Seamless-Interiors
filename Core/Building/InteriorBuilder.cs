@@ -30,7 +30,7 @@ namespace SeamlessInteriors
             float sceneWait = Time.realtimeSinceStartup;
             SeamlessInteriorsMod.TakeSceneLoadLock();
             OnDemandBuild.NotePriorityBuildTookLock(instance);
-            yield return Environment.LoadInteriorScenes(instance);
+            yield return InteriorTemplates.LoadInteriorScenes(instance);
             SeamlessInteriorsMod.ReleaseSceneLoadLock();
             if (trace != null) trace.Add("scene-load(wall-clock)", (Time.realtimeSinceStartup - sceneWait) * 1000.0);
             trace?.Begin();
@@ -175,8 +175,8 @@ namespace SeamlessInteriors
             stepStart = PerfProbe.Step("spawns+dedup", stepStart);
 
             trace?.Begin();
-            SaveData.DisableInteriorContainerSerialization(instance.MasterInterior);
-            SaveData.RestoreSceneSaveData(instance);
+            RoomGearSave.DisableInteriorContainerSerialization(instance.MasterInterior);
+            RoomFireSave.RestoreSceneSaveData(instance);
             PerfProbe.Step("scene-save-restore", stepStart);
             trace?.End("save-restore");
         }
@@ -205,7 +205,7 @@ namespace SeamlessInteriors
                 bool hasExistingSave = Spawning.HasPersistedLootRecord(instance);
 
                 // Last moment the random spawn filters still exist: replay what the player's own save chose before they are destroyed.
-                LegacyImport.ApplyLegacyRandomSpawns(instance);
+                LegacyTranscoder.ApplyLegacyRandomSpawns(instance);
 
                 if (hasExistingSave)
                 {
@@ -249,7 +249,7 @@ namespace SeamlessInteriors
 
             trace?.Begin();
             long stepStart = PerfProbe.Begin();
-            Bounds interiorBounds = Environment.ComputeLocalInteriorBounds(instance.MasterInterior, instance.Config.BoundsRadius);
+            Bounds interiorBounds = ShellMatching.ComputeLocalInteriorBounds(instance.MasterInterior, instance.Config.BoundsRadius);
 
             InteriorWeather.SetupWeatherAndParticles(instance, interiorBounds);
 
@@ -258,7 +258,7 @@ namespace SeamlessInteriors
             Environment.SetupSolidPerimeter(instance, interiorBounds);
 
             // The environment fix itself runs in one batch once all buildings are built.
-            Environment.StripBakedLightmaps(instance);
+            InteriorCloneLighting.StripBakedLightmaps(instance);
             stepStart = PerfProbe.Step("bounds-weather-perimeter-lightmaps", stepStart);
 
             // Player is in this scene: bring the renderers and the environment up
@@ -286,7 +286,7 @@ namespace SeamlessInteriors
             instance.BuiltAtFrame = Time.frameCount;
             instance.BuildQueued = false;
             OnDemandBuild.FinishPriorityBuild(instance);
-            Hydration.GuardedCall(() => SaveData.ClaimWaitingMoves(instance), instance.Config.ResolvedInstanceId, "moved object handover");
+            Hydration.GuardedCall(() => RoomPlaceableSave.ClaimWaitingMoves(instance), instance.Config.ResolvedInstanceId, "moved object handover");
             VanillaIndex.UpdateVanillaFacts(instance);
             stepStart = PerfProbe.Step("handover+facts", stepStart);
 

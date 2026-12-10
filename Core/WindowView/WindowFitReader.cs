@@ -38,7 +38,7 @@ namespace SeamlessInteriors
             {
                 var pane = OutsideInPortals.s_OutsideInApertures[apertureIndex];
                 pane.Center = pane.BaseCenter; pane.Width = pane.BaseWidth; pane.Height = pane.BaseHeight;
-                pane.Toward = OutsideInPortals.PicturePlaneFor(shellName, apertureIndex);
+                pane.Toward = OutsideInViewFitting.PicturePlaneFor(shellName, apertureIndex);
 
                 WindowFit fit;
                 if (TryGetWindowFit(shellName, apertureIndex, out fit))
@@ -50,7 +50,7 @@ namespace SeamlessInteriors
 
                 // The view start is taken again here every time the windows are fitted, so values set afterwards take effect.
                 if (pane.Paired && !pane.Pretend && apertureIndex < OutsideInPortals.s_OutsideInApertureOpenings.Count && OutsideInPortals.s_OutsideInApertureOpenings[apertureIndex].PaneRoot != null)
-                    pane.Delta = OutsideInPortals.RoomPointBehindPane(OutsideInPortals.s_OutsideInApertureOpenings[apertureIndex], shellName, apertureIndex) - pane.BaseCenter;
+                    pane.Delta = OutsideInViewFitting.RoomPointBehindPane(OutsideInPortals.s_OutsideInApertureOpenings[apertureIndex], shellName, apertureIndex) - pane.BaseCenter;
                 OutsideInPortals.s_OutsideInApertures[apertureIndex] = pane;
             }
         }

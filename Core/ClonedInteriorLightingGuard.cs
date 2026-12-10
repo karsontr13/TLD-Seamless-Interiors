@@ -112,7 +112,7 @@ namespace SeamlessInteriors
             s_OwnerAmbientOrphan = false;
             if (next != null)
             {
-                s_OwnerAmbientOrphan = !Environment.BindLightingManagersToOwnAmbient(next);
+                s_OwnerAmbientOrphan = !InteriorCloneLighting.BindLightingManagersToOwnAmbient(next);
             }
 
             // If this interior established an ambient before, re-apply it right away instead of waiting for an unreliable manager write.

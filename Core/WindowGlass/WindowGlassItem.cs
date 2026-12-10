@@ -173,7 +173,7 @@ namespace SeamlessInteriors
             GameManager.GetInventoryComponent().RemoveGearFromInventory(WINDOW_GLASS_GEAR_NAME, 1);
             BrokenGlass.MendRoomWindow(roomWindow);
             // New glass starts clear; the frost comes back on it with time.
-            WindowPortals.SetWindowPaneCleared(roomWindow, true);
+            RoomWindowPanes.SetWindowPaneCleared(roomWindow, true);
             ModLogger.Info($"[WINDOW-GLASS] {WindowPortals.s_WindowPortalInstanceId}: glass put into window {roomWindow}.");
         }
 

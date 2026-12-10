@@ -34,7 +34,7 @@ namespace SeamlessInteriors
             foreach (var fire in instance.MasterInterior.GetComponentsInChildren<Il2Cpp.Fire>(true))
             {
                 if (fire == null || fire.gameObject == null) continue;
-                string key = SaveData.GetFireKey(fire);
+                string key = RoomFireSave.GetFireKey(fire);
                 if (string.IsNullOrEmpty(key)) continue;
 
                 // Fire.Serialize reads m_HeatSource unchecked, and only Awake sets it (PrepareFiresForSave).
@@ -50,7 +50,7 @@ namespace SeamlessInteriors
                 }
                 if (string.IsNullOrEmpty(payload)) continue;
 
-                records.Add("{" + SaveData.FIRE_REC_PAYLOAD + SaveText.EscapeJson(payload) + SaveData.FIRE_REC_GUID + key + "\"}");
+                records.Add("{" + RoomFireSave.FIRE_REC_PAYLOAD + SaveText.EscapeJson(payload) + RoomFireSave.FIRE_REC_GUID + key + "\"}");
             }
 
             return ModServices.Saves.Write(entryName, "[\n" + string.Join(",\n", records) + "\n]");
@@ -76,7 +76,7 @@ namespace SeamlessInteriors
             string text = ModServices.Saves.Read(entryName);
             if (text == null) return null;
 
-            try { return SaveData.ParseBurningFireRecords(text); }
+            try { return RoomFireSave.ParseBurningFireRecords(text); }
             catch (System.Exception exception)
             {
                 ModLogger.ErrorOnce($"[FIRE-FILE] {region}: the kept fire records could not be read, the game's save is used instead", exception);
@@ -91,7 +91,7 @@ namespace SeamlessInteriors
             string text = ModServices.Saves.Read(GetFireEntryName(instance));
             if (text == null) return null;
 
-            try { return SaveData.ParseBurningFireRecords(text); }
+            try { return RoomFireSave.ParseBurningFireRecords(text); }
             catch (System.Exception exception)
             {
                 ModLogger.ErrorOnce($"[FIRE-FILE] {instance.Config.ResolvedInstanceId}: the fire file could not be read, the game's save is used instead", exception);

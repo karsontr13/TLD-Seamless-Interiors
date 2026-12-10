@@ -85,10 +85,10 @@ namespace SeamlessInteriors
 
                 SeamlessInteriorsMod.TakeSceneLoadLock();
                 s_PrewarmingBaseName = baseName;
-                yield return Environment.LoadPristineTemplate(baseName, regionSceneName);
+                yield return InteriorTemplates.LoadPristineTemplate(baseName, regionSceneName);
                 s_PrewarmingBaseName = null;
                 SeamlessInteriorsMod.ReleaseSceneLoadLock();
-                HallWindows.PrepareTemplateHallWindows(config, baseName);
+                HallWindowSquaring.PrepareTemplateHallWindows(config, baseName);
                 loaded++;
             }
             s_TemplatePrewarmPending = false;
@@ -184,7 +184,7 @@ namespace SeamlessInteriors
             {
                 if (instance == null || instance.InteriorPersisted || instance.WaitingMoves.Count == 0 || !PlayerLocation.IsExteriorSceneLoaded(instance)) continue;
                 foreach (var entry in instance.WaitingMoves.Values)
-                    if (entry.active && !SaveData.IsOfOwnHouseType(instance, entry.guid) && HouseTypeHoldsPlaceable(baseName, entry.guid)) return true;
+                    if (entry.active && !RoomPlaceableSave.IsOfOwnHouseType(instance, entry.guid) && HouseTypeHoldsPlaceable(baseName, entry.guid)) return true;
             }
             return false;
         }
@@ -219,7 +219,7 @@ namespace SeamlessInteriors
         // A building built after the region's load batch: its share of that batch, without the region-wide environment reset the batch does.
         internal static void FinishBuildAfterLoad(SeamlessInteriorInstance instance)
         {
-            Hydration.GuardedCall(() => Environment.RevalidateExteriorShell(instance, "built on demand"), instance.Config.ResolvedInstanceId, "shell check after an on-demand build");
+            Hydration.GuardedCall(() => ShellMatching.RevalidateExteriorShell(instance, "built on demand"), instance.Config.ResolvedInstanceId, "shell check after an on-demand build");
             FixPlaceableManagerSerializeInventoryPatch.PruneCloneEntries("built on demand");
             ModLogger.Info($"[ON-DEMAND] {instance.Config.ResolvedInstanceId} built; the longest frame while it was built took {s_LongestFrameWhileBuilding * MILLISECONDS_PER_SECOND:F0} ms.");
             s_LongestFrameWhileBuilding = 0f;

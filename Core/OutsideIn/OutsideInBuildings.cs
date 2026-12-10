@@ -104,7 +104,7 @@ namespace SeamlessInteriors
                              && building.InstanceId != null
                              && ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(building.InstanceId, out current) && current == instance;
 
-                if (alive) building.ShellDistance = Environment.ShellDistanceFrom(instance, eye);
+                if (alive) building.ShellDistance = ShellMatching.ShellDistanceFrom(instance, eye);
 
                 if (!alive || building.ShellDistance > keepRange)
                 {
@@ -144,7 +144,7 @@ namespace SeamlessInteriors
                 string instanceId = instance.Config.ResolvedInstanceId;
                 if (s_OutsideInUnsupported.Contains(instanceId) || IsOutsideInBuilding(instanceId)) continue;
 
-                float distance = Environment.ShellDistanceFrom(instance, eye); distance *= distance;
+                float distance = ShellMatching.ShellDistanceFrom(instance, eye); distance *= distance;
                 if (distance >= nextDistance) continue;
 
                 // Measured from the shell's own mesh where the author's table has no entry, and only for the configured shell (a burnt cabin binds the ruin).
@@ -203,7 +203,7 @@ namespace SeamlessInteriors
             bool alive = instance != null && instance.ExteriorShell != null && instance.MasterInterior != null
                          && building.InstanceId != null
                          && ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(building.InstanceId, out current) && current == instance;
-            if (alive) building.ShellDistance = Environment.ShellDistanceFrom(instance, eye);
+            if (alive) building.ShellDistance = ShellMatching.ShellDistanceFrom(instance, eye);
             if (!alive || building.ShellDistance > keepRange)
             {
                 AbandonOutsideInDressing();

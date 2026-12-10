@@ -14,7 +14,7 @@ namespace SeamlessInteriors
 
         public static bool Prefix()
         {
-            if (!SeamlessInteriorsMod.IsLoadingInteriorScene && !Environment.IsCopyingCloneTemplate
+            if (!SeamlessInteriorsMod.IsLoadingInteriorScene && !InteriorTemplates.IsCopyingCloneTemplate
                 && !Safehouse.IsCloningInActiveRegion()) return true;
             s_SkippedCount++;
             if (ModLogger.IsVerbose) ModLogger.Info($"[INDOOR-GUARD] An interior scene loaded for cloning asked the weather to go indoors; skipped ({s_SkippedCount} so far).");

@@ -184,7 +184,7 @@ namespace SeamlessInteriors
             // The cameras for the views into rooms are made once at this size, so a changed limit makes them again on the next frame that needs them.
             bool limitChanged = SeamlessInteriorsMod.s_PrefWindowPortalLimit != null && SeamlessInteriorsMod.s_PrefWindowPortalLimit.Value != WindowsDrawnAtOnce;
             Set(SeamlessInteriorsMod.s_PrefWindowPortalLimit, WindowsDrawnAtOnce);
-            if (limitChanged) { OutsideInPortals.DestroyOutsideInSlots(); ViewFade.DestroyOutsideInFadeMaterials(); }
+            if (limitChanged) { OutsideInRendering.DestroyOutsideInSlots(); ViewFade.DestroyOutsideInFadeMaterials(); }
             Set(OutsideInPortals.OutsideInPortalRangeEntry, RoomsSeenWithin);
             Set(OutsideInBuildings.MaxHeldRoomsEntry, RoomsKeptReady);
             Set(SeamlessInteriorsMod.s_PrefEnableWindowGlow, WindowGlow);

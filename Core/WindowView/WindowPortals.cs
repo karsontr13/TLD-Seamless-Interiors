@@ -231,7 +231,7 @@ namespace SeamlessInteriors
         private static readonly List<GameObject> s_WindowPortalActivatedBackdrops = new List<GameObject>();
 
         // Which panes have been cleared of glass and frost, by opening index.
-        private static List<bool> s_WindowPaneCleared = new List<bool>();
+        internal static List<bool> s_WindowPaneCleared = new List<bool>();
 
         // For each interior opening, the index of the shell window it paired with, or -1. That index
         // is the window's identity in the shared cleaned state (see WindowFrostState.cs).
@@ -242,7 +242,7 @@ namespace SeamlessInteriors
 
         // Frost on the glass seen from inside: an uncleared pane shows its glass (with a mod-owned material) and optionally its snow slab, at a strength kept in a preference.
         private static MelonPreferences_Entry<float> s_PrefInsideOutFrostStrength;
-        private static float InsideOutFrostStrength
+        internal static float InsideOutFrostStrength
         {
             get { return s_PrefInsideOutFrostStrength != null ? s_PrefInsideOutFrostStrength.Value : 1f; }
             set { if (s_PrefInsideOutFrostStrength != null) s_PrefInsideOutFrostStrength.Value = value; }
@@ -256,10 +256,10 @@ namespace SeamlessInteriors
             set { if (ShowSnowSlabEntry != null) ShowSnowSlabEntry.Value = value; }
         }
 
-        private static Material s_WindowPortalFrostMaterial;
-        private static bool s_WindowPortalSnowSlabApplied = true;
-        private static readonly List<Renderer> s_WindowPortalFrostedGlass = new List<Renderer>();
-        private static readonly List<Material[]> s_WindowPortalFrostedGlassSaved = new List<Material[]>();
+        internal static Material s_WindowPortalFrostMaterial;
+        internal static bool s_WindowPortalSnowSlabApplied = true;
+        internal static readonly List<Renderer> s_WindowPortalFrostedGlass = new List<Renderer>();
+        internal static readonly List<Material[]> s_WindowPortalFrostedGlassSaved = new List<Material[]>();
 
         // The interior's windows are not where the shell's windows are, so each opening has its own delta to its paired exterior pane (from the s_ShellWindows table in ExteriorFireEffects.cs).
         internal static List<Vector3> s_WindowPortalDelta = new List<Vector3>();
@@ -320,7 +320,7 @@ namespace SeamlessInteriors
 
             // Everything positional here (openings, quad vertices, paired deltas) is captured at setup and assumes the clone does not move afterwards.
             KeepParkedShellOn(instance);
-            FollowWindowFrostLevers();
+            RoomWindowPanes.FollowWindowFrostLevers();
             BuildingToRoomSnow.TickGlassSnow();   // one window a frame, see WindowSnow.BuildingToRoom.cs
             // Wall cameras are placed from the postfix on vp_FPSCamera.LateUpdate, after the zoom.
             if (WallCameras.s_WallCamerasActive) return;
@@ -662,7 +662,7 @@ namespace SeamlessInteriors
 
             // The shell's mesh, once, for measuring each paired window's frame below.
             Vector3[] shellWorld; int[] shellTriangles;
-            bool shellReadable = OutsideInPortals.TryGetShellWorldMesh(instance, out shellWorld, out shellTriangles);
+            bool shellReadable = OutsideInRecess.TryGetShellWorldMesh(instance, out shellWorld, out shellTriangles);
             var viewStartReport = new System.Text.StringBuilder();
 
             PairRoomOpeningsWithShellSpots(spots, shell, buildingDelta, shellName, instance, out List<Vector3> fitShellCenters, out List<Vector3> fitShellOutward, out Vector3 fitSlide, out bool fitted, out int[] roomToShell);
@@ -701,7 +701,7 @@ namespace SeamlessInteriors
             AlignViewStartsInWallGroups(spots);
 
             // (see WindowOpenings.cs)
-            WindowOpenings.LogWallGroupOffsets(shellName, s_WindowPortalOpenings, s_WindowPortalDelta);
+            TableWindowOpenings.LogWallGroupOffsets(shellName, s_WindowPortalOpenings, s_WindowPortalDelta);
         }
 
         // Pairs the room's windows with the building's windows, hand-set pairs included.
@@ -759,11 +759,11 @@ namespace SeamlessInteriors
         {
             // A double window: one wide room window and two panes outside; the room window is carried onto the middle of the two panes.
             Vector3 viewWorld = pairedWorld;
-            if (opening.Width > spots[best].Width * OutsideInPortals.DOUBLE_WINDOW_ROOM_WIDER_BY)
+            if (opening.Width > spots[best].Width * OutsideInViewFitting.DOUBLE_WINDOW_ROOM_WIDER_BY)
             {
                 Vector3 outwardHere = fitShellOutward[best];
                 Vector3 rightHere = Vector3.Cross(Vector3.up, -outwardHere).normalized;
-                int partner = -1; float bestMiss = OutsideInPortals.DOUBLE_WINDOW_WIDTH_AGREES_WITHIN;
+                int partner = -1; float bestMiss = OutsideInViewFitting.DOUBLE_WINDOW_WIDTH_AGREES_WITHIN;
                 for (int spotIndex = 0; spotIndex < spots.Length; spotIndex++)
                 {
                     if (spotIndex == best) continue;
@@ -772,7 +772,7 @@ namespace SeamlessInteriors
                     if (pairedElsewhere) continue;
                     if (Vector3.Dot(fitShellOutward[spotIndex], outwardHere) < 0.999f) continue;
                     Vector3 between = fitShellCenters[spotIndex] - pairedWorld;
-                    if (Mathf.Abs(Vector3.Dot(between, outwardHere)) > OutsideInPortals.DOUBLE_WINDOW_SAME_PLANE || Mathf.Abs(between.y) > OutsideInPortals.DOUBLE_WINDOW_SAME_PLANE) continue;
+                    if (Mathf.Abs(Vector3.Dot(between, outwardHere)) > OutsideInViewFitting.DOUBLE_WINDOW_SAME_PLANE || Mathf.Abs(between.y) > OutsideInViewFitting.DOUBLE_WINDOW_SAME_PLANE) continue;
                     float miss = Mathf.Abs(Mathf.Abs(Vector3.Dot(between, rightHere)) + (spots[best].Width + spots[spotIndex].Width) * 0.5f - opening.Width);
                     if (miss >= bestMiss) continue;
                     bestMiss = miss; partner = spotIndex;
@@ -843,309 +843,6 @@ namespace SeamlessInteriors
             get { return s_WindowPortalOpenings.Count; }
         }
 
-        public static bool IsWindowPaneCleared(int openingIndex)
-        {
-            if (openingIndex < 0 || openingIndex >= s_WindowPaneCleared.Count) return false;
-            return s_WindowPaneCleared[openingIndex];
-        }
-
-        public static void SetWindowPaneCleared(int openingIndex, bool cleared)
-        {
-            if (openingIndex < 0 || openingIndex >= s_WindowPortalOpenings.Count) return;
-            if (openingIndex >= s_WindowPaneCleared.Count) return;
-            // With the cover layers a cleaned pane frosts over again, and wiping it again restarts its clock.
-            if (s_WindowPaneCleared[openingIndex] == cleared && !(cleared && CoverLayers.WindowCoverLayers)) return;
-
-            // Through the shared state when this opening has a shell window, so the outside of the
-            // same window follows. WindowFrostState.SetWindowCleaned comes back here through ApplyWindowPane.
-            int window = openingIndex < s_WindowPortalSpot.Count ? s_WindowPortalSpot[openingIndex] : -1;
-            // Without one, through the room window's own record, so it is still there next entry.
-            if (window >= 0 && s_WindowPortalInstanceId != null) WindowFrostState.SetWindowCleaned(s_WindowPortalInstanceId, window, cleared);
-            else if (s_WindowPortalInstanceId != null) WindowFrostState.SetRoomWindowCleaned(s_WindowPortalInstanceId, openingIndex, cleared);
-            else ApplyWindowPane(openingIndex, cleared);
-
-            if (ModLogger.IsVerbose)
-                ModLogger.Info($"[WINPORTAL] window {openingIndex}: glass and snow {((cleared ? "removed." : "put back."))}");
-        }
-
-        // Does the work, unconditionally and without touching the shared state. Setup uses this to
-        // bring a pane to the state it already has on record.
-        internal static void ApplyWindowPane(int openingIndex, bool cleared)
-        {
-            if (openingIndex < 0 || openingIndex >= s_WindowPortalOpenings.Count) return;
-            if (openingIndex >= s_WindowPaneCleared.Count) return;
-
-            var opening = s_WindowPortalOpenings[openingIndex];
-            // The cover layers draw the window instead of the painted frost (CoverLayers.cs).
-            if (CoverLayers.WindowCoverLayers)
-            {
-                SetGlassShown(opening.Glass, false);
-                s_WindowPaneCleared[openingIndex] = cleared;
-                CoverLayers.MarkWindowCoverDirty();
-                return;
-            }
-            SetGlassShown(opening.Glass, !cleared);
-            SetRenderersEnabled(opening.Frost, !cleared && InsideOutShowSnowSlab);
-            if (!cleared && !s_WindowPortalKeepsOwnGlass) GiveGlassTheFrostMaterial(opening.Glass);
-            s_WindowPaneCleared[openingIndex] = cleared;
-        }
-
-        // A renderer holding frame and glass (the post office door) stays on when cleared: only its
-        // glass slots go clear, so the frame stays. Glass-only renderers are switched off as before.
-        private static Material s_WindowPortalClearGlassMaterial;
-
-        internal static void SetGlassShown(List<Renderer> glass, bool shown)
-        {
-            if (glass == null) return;
-            for (int index = 0; index < glass.Count; index++)
-            {
-                var renderer = glass[index];
-                if (renderer == null) continue;
-                Material[] current = renderer.sharedMaterials;
-                if (!IsGlassSharingItsObject(current)) { renderer.enabled = shown; continue; }
-                renderer.enabled = true;
-                if (shown) continue;            // GiveGlassTheFrostMaterial frosts the glass slots again
-                if (s_WindowPortalClearGlassMaterial == null)
-                {
-                    Shader shader = Shader.Find("Legacy Shaders/Transparent/Diffuse");
-                    if (shader == null) { renderer.enabled = false; continue; }
-                    s_WindowPortalClearGlassMaterial = new Material(shader);
-                    s_WindowPortalClearGlassMaterial.name = "SeamlessInteriors_ClearGlass";
-                    s_WindowPortalClearGlassMaterial.color = new Color(1f, 1f, 1f, 0f);
-                }
-                for (int deepIndex = 0; deepIndex < current.Length; deepIndex++) if (IsGlassSlot(current[deepIndex])) current[deepIndex] = s_WindowPortalClearGlassMaterial;
-                renderer.sharedMaterials = current;
-            }
-        }
-
-        private static bool IsGlassSlot(Material material)
-        {
-            if (material == null) return false;
-            if (material == s_WindowPortalFrostMaterial || material == s_WindowPortalClearGlassMaterial) return true;
-            return material.name.StartsWith(WindowOpenings.GLASS_MATERIAL_PREFIX) || material.name.StartsWith(WindowOpenings.MANY_PANE_GLASS_MATERIAL_PREFIX) || IsWindowGlassMaterial(material);
-        }
-
-        private static bool HasFrameSlot(Material[] slots)
-        {
-            for (int deepIndex = 0; deepIndex < slots.Length; deepIndex++) if (slots[deepIndex] != null && !IsGlassSlot(slots[deepIndex])) return true;
-            return false;
-        }
-
-        internal static void SetRenderersEnabled(List<Renderer> renderers, bool enabled)
-        {
-            if (renderers == null) return;
-            for (int index = 0; index < renderers.Count; index++)
-            {
-                // Unity's overloaded == is what detects a destroyed native object here, which a
-                // renderer belonging to a clone being torn down may well be.
-                if (renderers[index] == null) continue;
-                // Glass that shares its object with something else is never switched off: that would take
-                // the door with it. Such a pane stays as it is when its window is cleaned.
-                if (!enabled)
-                {
-                    Material[] asMade = renderers[index].sharedMaterials;
-                    int frostedAt = s_WindowPortalFrostedGlass.IndexOf(renderers[index]);
-                    if (frostedAt >= 0 && frostedAt < s_WindowPortalFrostedGlassSaved.Count) asMade = s_WindowPortalFrostedGlassSaved[frostedAt];
-                    if (IsGlassSharingItsObject(asMade)) continue;
-                }
-                renderers[index].enabled = enabled;
-            }
-        }
-
-        // Every pane, which is what a panel row or a preference wants. The per-pane call above is
-        // what an interaction wants.
-        private static void SetAllWindowPanesCleared(bool cleared)
-        {
-            WindowFrostState.SetAllWindowsCleaned(cleared);
-        }
-
-        private static bool AreAllWindowPanesCleared()
-        {
-            if (s_WindowPaneCleared.Count == 0) return false;
-            for (int index = 0; index < s_WindowPaneCleared.Count; index++) if (!s_WindowPaneCleared[index]) return false;
-            return true;
-        }
-
-        // A pane of glass for an opening that has none: one flat pane wearing the material of a real pane of the same house, with that pane's frost laid over it whole, turned and squashed to fit.
-        private static readonly List<GameObject> s_WindowPortalMadeGlass = new List<GameObject>();
-        private const float MADE_GLASS_PAST_THE_RIM = 0.025f;
-        private const float MADE_GLASS_DOWN = 0.001f;
-        private const float MADE_GLASS_INTO_THE_ROOM = 0.006f;      // in front of the picture of the outdoors, which stands on the glass plane
-
-        private static Renderer MakeGlassForAnOpeningWithNone(InteriorWindowOpening opening, List<InteriorWindowOpening> all)
-        {
-            // The largest plain four-corner pane of this room is used as the model for the made pane.
-            MeshRenderer pane = null; Vector3 paneOutward = Vector3.zero; float largest = 0f;
-            Vector3[] paneWorld = null; Vector2[] paneTextureCoordinate = null; Vector3 paneNormal = Vector3.zero;
-            for (int openingIndex = 0; openingIndex < all.Count; openingIndex++)
-            {
-                if (all[openingIndex].Glass == null) continue;
-                for (int glassIndex = 0; glassIndex < all[openingIndex].Glass.Count; glassIndex++)
-                {
-                    var candidate = all[openingIndex].Glass[glassIndex] as MeshRenderer;
-                    var filter = candidate == null ? null : candidate.GetComponent<MeshFilter>();
-                    if (filter == null || filter.sharedMesh == null || !filter.sharedMesh.isReadable || filter.sharedMesh.vertexCount != 4) continue;
-                    Vector3[] local = filter.sharedMesh.vertices; Vector2[] localTextureCoordinates = filter.sharedMesh.uv;
-                    if (localTextureCoordinates == null || localTextureCoordinates.Length != 4) continue;
-                    var world = new Vector3[4]; float low = float.MaxValue, high = float.MinValue;
-                    for (int cornerIndex = 0; cornerIndex < 4; cornerIndex++) { world[cornerIndex] = candidate.transform.TransformPoint(local[cornerIndex]); low = Mathf.Min(low, world[cornerIndex].y); high = Mathf.Max(high, world[cornerIndex].y); }
-                    float wide = 0f;
-                    for (int cornerIndex = 1; cornerIndex < 4; cornerIndex++) { Vector3 flatOffset = world[cornerIndex] - world[0]; flatOffset.y = 0f; wide = Mathf.Max(wide, flatOffset.magnitude); }
-                    if (wide < 0.05f || high - low < 0.05f) continue;
-                    float area = (high - low) * wide;
-                    if (area <= largest + 0.0001f) continue;                                           // the first of equals, so the choice does not wander
-                    largest = area; pane = candidate; paneOutward = all[openingIndex].Outward; paneWorld = world; paneTextureCoordinate = localTextureCoordinates;
-                    Vector3[] normals = filter.sharedMesh.normals;
-                    paneNormal = normals != null && normals.Length > 0 ? candidate.transform.TransformDirection(normals[0]).normalized : -all[openingIndex].Outward;
-                }
-            }
-            if (pane == null) return null;
-
-            // The pane's place on the frost sheet, by its corners as they stand in the world.
-            Vector3 paneMiddle = (paneWorld[0] + paneWorld[1] + paneWorld[2] + paneWorld[3]) * 0.25f;
-            Vector3 paneAlong = Vector3.Cross(Vector3.up, new Vector3(paneOutward.x, 0f, paneOutward.z).normalized).normalized;
-            Vector2 bottomLeft = paneTextureCoordinate[0], bottomRight = paneTextureCoordinate[0], topLeft = paneTextureCoordinate[0];
-            float paneWidth = 0f, paneLow = float.MaxValue, paneHigh = float.MinValue;
-            for (int cornerIndex = 0; cornerIndex < 4; cornerIndex++)
-            {
-                bool low = paneWorld[cornerIndex].y < paneMiddle.y;
-                bool left = Vector3.Dot(paneWorld[cornerIndex] - paneMiddle, paneAlong) < 0f;
-                if (low && left) bottomLeft = paneTextureCoordinate[cornerIndex];
-                if (low && !left) bottomRight = paneTextureCoordinate[cornerIndex];
-                if (!low && left) topLeft = paneTextureCoordinate[cornerIndex];
-                paneWidth = Mathf.Max(paneWidth, Mathf.Abs(Vector3.Dot(paneWorld[cornerIndex] - paneMiddle, paneAlong)) * 2f);
-                paneLow = Mathf.Min(paneLow, paneWorld[cornerIndex].y); paneHigh = Mathf.Max(paneHigh, paneWorld[cornerIndex].y);
-            }
-            float paneHeight = paneHigh - paneLow;
-
-            float holeWidth = opening.GlassWidth > 0.01f ? opening.GlassWidth : opening.Width;
-            float holeHeight = opening.GlassHeight > 0.01f ? opening.GlassHeight : opening.Height;
-            float width = holeWidth + 2f * MADE_GLASS_PAST_THE_RIM, height = holeHeight + 2f * MADE_GLASS_PAST_THE_RIM;
-            Vector3 middle = opening.GlassCenter - opening.Outward * MADE_GLASS_INTO_THE_ROOM - opening.Up * MADE_GLASS_DOWN;
-
-            // On its side when the opening lies the other way from the pane: the pane's UP then runs
-            // along the opening's width, its bottom at the opening's left.
-            bool onItsSide = (holeWidth > holeHeight) != (paneWidth > paneHeight);
-            Vector2 acrossStep = bottomRight - bottomLeft, upStep = topLeft - bottomLeft;
-            Vector2 textureCoordinateBottomLeft = bottomLeft;
-            Vector2 textureCoordinateBottomRight = onItsSide ? bottomLeft + upStep : bottomLeft + acrossStep;
-            Vector2 textureCoordinateTopLeft = onItsSide ? bottomLeft + acrossStep : bottomLeft + upStep;
-            Vector2 textureCoordinateTopRight = bottomLeft + acrossStep + upStep;
-
-            Vector3 lit = opening.Outward * (Vector3.Dot(paneNormal, paneOutward) >= 0f ? 1f : -1f);
-            var mesh = new Mesh();
-            mesh.name = "SeamlessInteriors_MadeGlassMesh";
-            mesh.vertices = new Vector3[]
-            {
-                middle - opening.Right * (width * 0.5f) - opening.Up * (height * 0.5f),
-                middle + opening.Right * (width * 0.5f) - opening.Up * (height * 0.5f),
-                middle - opening.Right * (width * 0.5f) + opening.Up * (height * 0.5f),
-                middle + opening.Right * (width * 0.5f) + opening.Up * (height * 0.5f),
-            };
-            mesh.uv = new Vector2[] { textureCoordinateBottomLeft, textureCoordinateBottomRight, textureCoordinateTopLeft, textureCoordinateTopRight };
-            mesh.normals = new Vector3[] { lit, lit, lit, lit };
-            mesh.triangles = new int[] { 0, 2, 1, 1, 2, 3, 0, 1, 2, 1, 3, 2 };      // seen from both sides, lit by the normals above
-            mesh.RecalculateBounds();
-
-            // World-space corners on an identity transform, under the pane's own parent so it goes
-            // where the room goes. The name keeps it off the author's list of scenery to hide.
-            var made = new GameObject("SeamlessInteriors_MadeGlass");
-            made.layer = pane.gameObject.layer;
-            made.transform.SetParent(pane.transform.parent, true);
-            made.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var renderer = made.AddComponent<MeshRenderer>();
-            renderer.sharedMaterials = pane.sharedMaterials;
-            renderer.shadowCastingMode = pane.shadowCastingMode;
-            renderer.receiveShadows = pane.receiveShadows;
-            renderer.lightProbeUsage = pane.lightProbeUsage;
-            renderer.reflectionProbeUsage = pane.reflectionProbeUsage;
-
-            if (ModLogger.IsVerbose)
-                ModLogger.Info($"[WINPORTAL] A pane of glass made for an opening with none: {holeWidth * 100f:F0} x {holeHeight * 100f:F0} cm, wearing the frost of '{pane.gameObject.name}' ({paneWidth * 100f:F0} x {paneHeight * 100f:F0} cm) {(onItsSide ? "turned on its side" : "upright")}.");
-            return renderer;
-        }
-
-        private static bool IsWindowGlassMaterial(Material material)
-        {
-            return material != null && material.name.IndexOf("WindowGlass", System.StringComparison.Ordinal) >= 0;
-        }
-
-        // Window glass in some slots and something else in others: the glass is part of a larger object.
-        private static bool IsGlassSharingItsObject(Material[] materials)
-        {
-            if (materials == null) return false;
-            bool glass = false, other = false;
-            for (int deepIndex = 0; deepIndex < materials.Length; deepIndex++) { if (IsGlassSlot(materials[deepIndex])) glass = true; else if (materials[deepIndex] != null) other = true; }
-            return glass && other;
-        }
-
-        internal static void GiveGlassTheFrostMaterial(List<Renderer> glass)
-        {
-            if (glass == null) return;
-
-            for (int index = 0; index < glass.Count; index++)
-            {
-                var renderer = glass[index];
-                if (renderer == null) continue;
-                // Glass that shares its object with something else: only the glass slots are given the frost.
-                bool mixed = IsGlassSharingItsObject(renderer.sharedMaterials);
-                if (s_WindowPortalFrostedGlass.Contains(renderer))
-                {
-                    // Back from cleared: its glass slots wear the frost again.
-                    if (!mixed || s_WindowPortalFrostMaterial == null) continue;
-                    Material[] again = renderer.sharedMaterials;
-                    for (int deepIndex = 0; deepIndex < again.Length; deepIndex++) if (IsGlassSlot(again[deepIndex])) again[deepIndex] = s_WindowPortalFrostMaterial;
-                    renderer.sharedMaterials = again;
-                    continue;
-                }
-
-                Material[] current = renderer.sharedMaterials;
-                if (current == null || current.Length == 0 || current[0] == null) continue;
-                int source = 0;
-                if (mixed) for (int deepIndex = 0; deepIndex < current.Length; deepIndex++) if (IsGlassSlot(current[deepIndex])) { source = deepIndex; break; }
-
-                if (s_WindowPortalFrostMaterial == null)
-                {
-                    Shader shader = Shader.Find("Legacy Shaders/Transparent/Diffuse");
-                    if (shader == null || current[source].mainTexture == null) return;
-
-                    s_WindowPortalFrostMaterial = new Material(shader);
-                    s_WindowPortalFrostMaterial.name = "SeamlessInteriors_FrostedGlassInside";
-                    s_WindowPortalFrostMaterial.mainTexture = current[source].mainTexture;
-                    s_WindowPortalFrostMaterial.mainTextureScale = current[source].mainTextureScale;
-                    s_WindowPortalFrostMaterial.mainTextureOffset = current[source].mainTextureOffset;
-                    s_WindowPortalFrostMaterial.renderQueue = WINDOW_VIEW_OUT_FROST_QUEUE;   // after the view
-                    s_WindowPortalFrostMaterial.color = new Color(1f, 1f, 1f, Mathf.Clamp01(InsideOutFrostStrength));
-                }
-
-                // Frame and glass in one renderer: only the glass slots wear the frost.
-                var frosted = new Material[current.Length];
-                for (int deepIndex = 0; deepIndex < frosted.Length; deepIndex++) frosted[deepIndex] = !mixed || IsGlassSlot(current[deepIndex]) ? s_WindowPortalFrostMaterial : current[deepIndex];
-
-                s_WindowPortalFrostedGlass.Add(renderer);
-                s_WindowPortalFrostedGlassSaved.Add(current);
-                renderer.sharedMaterials = frosted;
-            }
-        }
-
-        // The levers are public fields a panel can write at any moment, so they are followed
-        // rather than read once.
-        private static void FollowWindowFrostLevers()
-        {
-            if (s_WindowPortalFrostMaterial != null)
-            {
-                float strength = Mathf.Clamp01(InsideOutFrostStrength);
-                if (s_WindowPortalFrostMaterial.color.a != strength)
-                    s_WindowPortalFrostMaterial.color = new Color(1f, 1f, 1f, strength);
-            }
-
-            if (s_WindowPortalSnowSlabApplied == InsideOutShowSnowSlab) return;
-            s_WindowPortalSnowSlabApplied = InsideOutShowSnowSlab;
-            if (CoverLayers.WindowCoverLayers) { CoverLayers.MarkWindowCoverDirty(); return; }
-            for (int index = 0; index < s_WindowPaneCleared.Count && index < s_WindowPortalOpenings.Count; index++)
-                if (!s_WindowPaneCleared[index]) SetRenderersEnabled(s_WindowPortalOpenings[index].Frost, InsideOutShowSnowSlab);
-        }
-
         // ─── SETUP AND TEARDOWN ───
 
         private static bool SetupWindowPortals(SeamlessInteriorInstance instance, string instanceId)
@@ -1184,7 +881,7 @@ namespace SeamlessInteriors
             s_WindowPaneCleared.Clear();
             s_WindowPortalWasDrawn.Clear();
             // Before anything measures its glass.
-            HallWindows.SquareHallWindows(openings);
+            HallWindowSquaring.SquareHallWindows(openings);
 
             for (int index = 0; index < openings.Count; index++)
             {
@@ -1192,8 +889,8 @@ namespace SeamlessInteriors
                 // An opening with no glass of its own gets a made pane, so it wears frost and can be wiped like its neighbours.
                 if (opening.Glass != null && opening.Glass.Count == 0)
                 {
-                    Renderer made = MakeGlassForAnOpeningWithNone(opening, openings);
-                    if (made != null) { opening.Glass.Add(made); s_WindowPortalMadeGlass.Add(made.gameObject); }
+                    Renderer made = RoomWindowPanes.MakeGlassForAnOpeningWithNone(opening, openings);
+                    if (made != null) { opening.Glass.Add(made); RoomWindowPanes.s_WindowPortalMadeGlass.Add(made.gameObject); }
                 }
                 s_WindowPortalOpenings.Add(opening);
                 s_WindowPortalQuads.Add(WallCameras.s_WallCamerasActive ? WallCameras.CreateWallQuad(opening) : CreateWindowPortalQuad(opening));
@@ -1215,7 +912,7 @@ namespace SeamlessInteriors
 
             // Pair each opening with the exterior pane it stands for, so every window renders from where that window actually is; needs the openings list, so it runs after the loop above.
             PairWindowOpeningsToShell(instance,
-                Environment.ShellPosition(instance) - instance.MasterInterior.transform.position);
+                ShellMatching.ShellPosition(instance) - instance.MasterInterior.transform.position);
             if (WallCameras.s_WallCamerasActive) WallCameras.BuildWallGroups(instanceId);
 
             // Each pane starts in the state its window has on record (matching the outside); an untouched window falls back to the preference, and one with no window outside uses its own record.
@@ -1223,7 +920,7 @@ namespace SeamlessInteriors
             BuildingWindowOverride glassRow;
             s_WindowPortalKeepsOwnGlass = BuildingWindowOverrides.TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out glassRow) && glassRow.RoomGlassKeepsOwnMaterial;
             for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
-                ApplyWindowPane(index, WindowFrostState.IsRoomPaneCleaned(instanceId, index));
+                RoomWindowPanes.ApplyWindowPane(index, WindowFrostState.IsRoomPaneCleaned(instanceId, index));
 
             s_WindowPortalInstanceId = instanceId;
             ParkedRoomShadow.BeginHidingParkedRoomShadow(instance);
@@ -1549,7 +1246,7 @@ namespace SeamlessInteriors
             };
             mesh.triangles = new int[] { 0, 1, 2, 0, 2, 3 };
             // A shaped pane (Coastal House E's gable window) is drawn in its own outline: the square showed past the frame.
-            var outline = ShapedGlassOutline(opening);
+            var outline = ShapedGlass.ShapedGlassOutline(opening);
             if (outline != null)
             {
                 var vertices = new Vector3[outline.Count];
@@ -1585,137 +1282,6 @@ namespace SeamlessInteriors
             renderer.enabled = false;
 
             return quad;
-        }
-
-        // The window's glass as triangles (across, up from its centre) when it is not a rectangle: less than this
-        // share of its bounding box. Null for an ordinary pane.
-        private const float SHAPED_GLASS_SHARE = 0.92f;
-
-        internal static List<Vector2> ShapedGlassOutline(InteriorWindowOpening opening)
-        {
-            var meshFilter = opening.PaneRoot != null ? opening.PaneRoot.GetComponent<MeshFilter>() : null;
-            if (meshFilter == null || meshFilter.sharedMesh == null || !meshFilter.sharedMesh.isReadable || opening.GlassWidth < 0.05f || opening.GlassHeight < 0.05f) return null;
-            var world = WindowSashes.WorldVerts(meshFilter);
-            int[] triangles = meshFilter.sharedMesh.triangles;
-            Vector3 glassCenter = opening.GlassCenter, rightDirection = opening.Right, upDirection = opening.Up, outwardDirection = opening.Outward;
-            float halfWidth = opening.GlassWidth * 0.5f + 0.02f, halfHeight = opening.GlassHeight * 0.5f + 0.02f;
-            var points = new List<Vector2>();
-            for (int triangleStart = 0; triangleStart + 2 < triangles.Length; triangleStart += 3)
-            {
-                var trianglePoints = new Vector2[3];
-                bool own = true;
-                for (int deepIndex = 0; deepIndex < 3 && own; deepIndex++)
-                {
-                    Vector3 cornerOffset = world[triangles[triangleStart + deepIndex]] - glassCenter;
-                    trianglePoints[deepIndex] = new Vector2(Vector3.Dot(cornerOffset, rightDirection), Vector3.Dot(cornerOffset, upDirection));
-                    own = Mathf.Abs(Vector3.Dot(cornerOffset, outwardDirection)) < 0.03f && Mathf.Abs(trianglePoints[deepIndex].x) < halfWidth && Mathf.Abs(trianglePoints[deepIndex].y) < halfHeight;
-                }
-                if (own) points.AddRange(trianglePoints);
-            }
-            if (points.Count == 0) return null;
-            // Judged by the glass's outline, so panes split by bars still count as one rectangle.
-            float minimumX = float.MaxValue, maximumX = float.MinValue, minimumY = float.MaxValue, maximumY = float.MinValue;
-            foreach (var point in points) { minimumX = Mathf.Min(minimumX, point.x); maximumX = Mathf.Max(maximumX, point.x); minimumY = Mathf.Min(minimumY, point.y); maximumY = Mathf.Max(maximumY, point.y); }
-            float box = (maximumX - minimumX) * (maximumY - minimumY);
-            if (box <= 0f) return null;
-            return HullArea(points) / box < SHAPED_GLASS_SHARE ? points : null;
-        }
-
-        // The convex outline's area (monotone chain).
-        private static float HullArea(List<Vector2> points)
-        {
-            var sorted = new List<Vector2>(points);
-            sorted.Sort((first, second) => first.x != second.x ? first.x.CompareTo(second.x) : first.y.CompareTo(second.y));
-            var hull = new List<Vector2>();
-            for (int pass = 0; pass < 2; pass++)
-            {
-                int start = hull.Count;
-                for (int innerIndex = 0; innerIndex < sorted.Count; innerIndex++)
-                {
-                    var point = sorted[pass == 0 ? innerIndex : sorted.Count - 1 - innerIndex];
-                    while (hull.Count >= start + 2)
-                    {
-                        Vector2 hullPrevious = hull[hull.Count - 2], hullLast = hull[hull.Count - 1];
-                        if ((hullLast.x - hullPrevious.x) * (point.y - hullPrevious.y) - (hullLast.y - hullPrevious.y) * (point.x - hullPrevious.x) > 0f) break;
-                        hull.RemoveAt(hull.Count - 1);
-                    }
-                    hull.Add(point);
-                }
-                hull.RemoveAt(hull.Count - 1);
-            }
-            float area = 0f;
-            for (int index = 0; index < hull.Count; index++)
-            {
-                Vector2 currentPoint = hull[index], nextPoint = hull[(index + 1) % hull.Count];
-                area += currentPoint.x * nextPoint.y - nextPoint.x * currentPoint.y;
-            }
-            return Mathf.Abs(area) * 0.5f;
-        }
-
-        // Frost mask for a shaped pane (null for an ordinary one): (x, y) over the cover, centred on `centre` from the glass centre.
-        // Plain floats, each triangle trying only the pixels in its own box, because this runs while a window is built.
-        [System.Runtime.CompilerServices.MethodImpl(CoverLayers.CoverOptimised)]
-        internal static float[] ShapedGlassFrostMask(InteriorWindowOpening opening, int size, float centreAcross, float centreUp, float width, float height, bool mirrored)
-        {
-            var outline = ShapedGlassOutline(opening);
-            if (outline == null) return null;
-            var mask = new float[size * size];
-            // A mirrored mask's columns run the other way across.
-            float acrossStep = mirrored ? -width : width;
-            for (int cornerIndex = 0; cornerIndex + 2 < outline.Count; cornerIndex += 3)
-            {
-                Vector2 firstCorner = outline[cornerIndex], secondCorner = outline[cornerIndex + 1], thirdCorner = outline[cornerIndex + 2];
-                int firstColumn, lastColumn, firstRow, lastRow;
-                MaskPixelRange(System.Math.Min(firstCorner.x, System.Math.Min(secondCorner.x, thirdCorner.x)), System.Math.Max(firstCorner.x, System.Math.Max(secondCorner.x, thirdCorner.x)),
-                               centreAcross, acrossStep, size, out firstColumn, out lastColumn);
-                MaskPixelRange(System.Math.Min(firstCorner.y, System.Math.Min(secondCorner.y, thirdCorner.y)), System.Math.Max(firstCorner.y, System.Math.Max(secondCorner.y, thirdCorner.y)),
-                               centreUp, height, size, out firstRow, out lastRow);
-                for (int rowIndex = firstRow; rowIndex <= lastRow; rowIndex++)
-                {
-                    float upCoordinate = centreUp + ((rowIndex + 0.5f) / size - 0.5f) * height;
-                    for (int columnIndex = firstColumn; columnIndex <= lastColumn; columnIndex++)
-                    {
-                        float acrossCoordinate = centreAcross + ((columnIndex + 0.5f) / size - 0.5f) * acrossStep;
-                        int pixel = rowIndex * size + columnIndex;
-                        if (mask[pixel] == 0f && InTriangle(acrossCoordinate, upCoordinate, firstCorner, secondCorner, thirdCorner)) mask[pixel] = 1f;
-                    }
-                }
-            }
-            return mask;
-        }
-
-        // The pixels whose centres can lie between two coordinates, with one spare on each side against rounding.
-        private static void MaskPixelRange(float lowest, float highest, float centre, float step, int size, out int firstPixel, out int lastPixel)
-        {
-            double atLowest = ((lowest - centre) / (double)step + 0.5) * size - 0.5;
-            double atHighest = ((highest - centre) / (double)step + 0.5) * size - 0.5;
-            firstPixel = (int)System.Math.Max(0.0, System.Math.Floor(System.Math.Min(atLowest, atHighest)) - 1.0);
-            lastPixel = (int)System.Math.Min(size - 1.0, System.Math.Ceiling(System.Math.Max(atLowest, atHighest)) + 1.0);
-        }
-
-        // The outline's top at this across, or `none` where it does not reach.
-        internal static float OutlineTop(List<Vector2> outline, float acrossCoordinate, float none)
-        {
-            float top = float.MinValue;
-            for (int deepIndex = 0; deepIndex + 2 < outline.Count; deepIndex += 3)
-                for (int edgeIndex = 0; edgeIndex < 3; edgeIndex++)
-                {
-                    Vector2 edgeStart = outline[deepIndex + edgeIndex], edgeEnd = outline[deepIndex + (edgeIndex + 1) % 3];
-                    if ((acrossCoordinate < edgeStart.x && acrossCoordinate < edgeEnd.x) || (acrossCoordinate > edgeStart.x && acrossCoordinate > edgeEnd.x)) continue;
-                    float edgeTop = Mathf.Abs(edgeEnd.x - edgeStart.x) < 1e-5f ? Mathf.Max(edgeStart.y, edgeEnd.y) : Mathf.Lerp(edgeStart.y, edgeEnd.y, (acrossCoordinate - edgeStart.x) / (edgeEnd.x - edgeStart.x));
-                    top = Mathf.Max(top, edgeTop);
-                }
-            return top == float.MinValue ? none : top;
-        }
-
-        [System.Runtime.CompilerServices.MethodImpl(CoverLayers.CoverOptimised)]
-        private static bool InTriangle(float pointAcross, float pointUp, Vector2 firstCorner, Vector2 secondCorner, Vector2 thirdCorner)
-        {
-            float firstSide = (pointAcross - secondCorner.x) * (firstCorner.y - secondCorner.y) - (firstCorner.x - secondCorner.x) * (pointUp - secondCorner.y);
-            float secondSide = (pointAcross - thirdCorner.x) * (secondCorner.y - thirdCorner.y) - (secondCorner.x - thirdCorner.x) * (pointUp - thirdCorner.y);
-            float thirdSide = (pointAcross - firstCorner.x) * (thirdCorner.y - firstCorner.y) - (thirdCorner.x - firstCorner.x) * (pointUp - firstCorner.y);
-            bool negative = firstSide < 0f || secondSide < 0f || thirdSide < 0f, positive = firstSide > 0f || secondSide > 0f || thirdSide > 0f;
-            return !(negative && positive);
         }
 
         // A room is copied from another room and the copy takes whatever the first is wearing, so the views are taken down before the copy is made and set up again on the next frame.
@@ -1772,8 +1338,8 @@ namespace SeamlessInteriors
             // Put the glass and frost back on every pane, not only the cleared ones, since the clone outlives the portal system and the snow slab lever can hide slabs on uncleared panes.
             for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
             {
-                SetRenderersEnabled(s_WindowPortalOpenings[index].Glass, true);
-                SetRenderersEnabled(s_WindowPortalOpenings[index].Frost, true);
+                RoomWindowPanes.SetRenderersEnabled(s_WindowPortalOpenings[index].Glass, true);
+                RoomWindowPanes.SetRenderersEnabled(s_WindowPortalOpenings[index].Frost, true);
             }
             s_WindowPortalSnowSlabApplied = true;
             s_WindowPaneCleared.Clear();
@@ -1806,15 +1372,15 @@ namespace SeamlessInteriors
             s_WindowPortalFrostMaterial = null;
 
             // The panes made for openings with no glass are ours, and go with the views.
-            for (int index = 0; index < s_WindowPortalMadeGlass.Count; index++)
+            for (int index = 0; index < RoomWindowPanes.s_WindowPortalMadeGlass.Count; index++)
             {
-                var made = s_WindowPortalMadeGlass[index];
+                var made = RoomWindowPanes.s_WindowPortalMadeGlass[index];
                 if (made == null) continue;
                 var madeFilter = made.GetComponent<MeshFilter>();
                 if (madeFilter != null && madeFilter.sharedMesh != null) Object.Destroy(madeFilter.sharedMesh);
                 Object.Destroy(made);
             }
-            s_WindowPortalMadeGlass.Clear();
+            RoomWindowPanes.s_WindowPortalMadeGlass.Clear();
         }
 
         // Destroys the view quads, cameras and materials, keeping the targets for the next visit.

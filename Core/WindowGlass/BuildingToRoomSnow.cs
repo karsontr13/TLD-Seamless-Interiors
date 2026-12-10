@@ -36,7 +36,7 @@ namespace SeamlessInteriors
             if (!BuildingWindowOverrides.TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out glassSnowRow) || !glassSnowRow.GlassSnow) return;
 
             s_GlassSnowSources = new List<GlassSnowSource>();
-            Bounds area = new Bounds(Environment.ShellPosition(instance), Vector3.zero);
+            Bounds area = new Bounds(ShellMatching.ShellPosition(instance), Vector3.zero);
             // Mesh renderers only: particle effects have bounds at the world origin while idle, which would stretch this box over half the region.
             foreach (var meshRenderer in instance.ExteriorShell.GetComponentsInChildren<MeshRenderer>(true)) area.Encapsulate(meshRenderer.bounds);
             area.Expand(8f);
@@ -272,6 +272,5 @@ namespace SeamlessInteriors
                     if (IsGlassSnowDriftTriangle(glassSnowSource.FirstPoints[deepIndex], glassSnowSource.SecondPoints[deepIndex], glassSnowSource.ThirdPoints[deepIndex], glassCorner, acrossAxis, upAxis, outward, glassWidth, glassHeight)) return true;
             return false;
         }
-
     }
 }

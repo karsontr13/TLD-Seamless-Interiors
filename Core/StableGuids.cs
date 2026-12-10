@@ -26,7 +26,7 @@ namespace SeamlessInteriors
             {
                 if (placeable == null || placeable.gameObject == null) continue;
                 if (!s_StableGuidChecked.Add(placeable.GetInstanceID())) continue;
-                if (string.IsNullOrEmpty(placeable.m_Guid) || SaveData.IsSpawnedPlaceable(instance, placeable)) continue;
+                if (string.IsNullOrEmpty(placeable.m_Guid) || RoomPlaceableSave.IsSpawnedPlaceable(instance, placeable)) continue;
 
                 var objectGuid = placeable.GetComponent<Il2Cpp.ObjectGuid>();
                 if (objectGuid == null || !objectGuid.RuntimeRegistered || objectGuid.GetPDID() != placeable.m_Guid) continue;

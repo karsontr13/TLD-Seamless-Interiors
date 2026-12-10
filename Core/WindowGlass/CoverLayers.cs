@@ -21,15 +21,15 @@ namespace SeamlessInteriors
         internal const float COVER_SNOW_STEP = 1f / 256f;
 
         // The snow bank outside each pane: metres and shape factors.
-        private const int BANK_COLUMNS = 48, BANK_ROWS = 8, BANK_ROUND_ROWS = 5;
+        internal const int BANK_COLUMNS = 48, BANK_ROWS = 8, BANK_ROUND_ROWS = 5;
         // How far at most the rounded outer face bulges past the top's edge.
         internal const float BANK_ROUND_REACH = 0.016f;
         internal const float BANK_DEPTH = 0.018f, BANK_SLUMP = 0.45f;
         // Seen from the room, a 1.8 cm bank read as a thin cut-out: a 10 cm mound with a gentle top.
         private const float BANK_ROOM_VIEW_DEPTH = 0.075f, BANK_ROOM_VIEW_REACH = 0.025f, BANK_ROOM_VIEW_SLUMP = 0.12f;
         // Texture per metre, as the buildings' own snow is laid (0.09; at 2 the blots of the texture showed).
-        private const float BANK_TEXTURE_COORDINATE_SCALE = 0.09f;
-        private const float BANK_SIDE_WIDTH = 0.15f, BANK_SIDE_RISE = 0.35f, BANK_TOP_GAPS = 0.08f, BANK_DRIFT = 2.5f;
+        internal const float BANK_TEXTURE_COORDINATE_SCALE = 0.09f;
+        internal const float BANK_SIDE_WIDTH = 0.15f, BANK_SIDE_RISE = 0.35f, BANK_TOP_GAPS = 0.08f, BANK_DRIFT = 2.5f;
         // The pane bottom tucks this far under its bar, and a pane under another one hides this much of its top behind the bar.
         internal const float BANK_TUCK = 0.03f, BANK_UNDER_BAR = 0.10f;
         // The view must stand at least this far out for the bank to fit in front of it.
@@ -50,12 +50,12 @@ namespace SeamlessInteriors
         internal const MethodImplOptions CoverOptimised = (MethodImplOptions)512;
 
         internal static float ClampToUnit(float inputValue) { return inputValue < 0f ? 0f : (inputValue > 1f ? 1f : inputValue); }
-        private static float CLerp(float start, float end, float fraction) { return start + (end - start) * fraction; }
+        internal static float CLerp(float start, float end, float fraction) { return start + (end - start) * fraction; }
         internal static int FloorToWholeNumber(float inputValue) { int index = (int)inputValue; return inputValue < index ? index - 1 : index; }
 
         [System.Runtime.CompilerServices.MethodImpl(CoverOptimised)]
 
-        private static float CoverHash(int gridX, int gridY)
+        internal static float CoverHash(int gridX, int gridY)
         {
             unchecked { int hash = gridX * 374761393 + gridY * 668265263; hash = (hash ^ (hash >> 13)) * 1274126177; return ((hash ^ (hash >> 16)) & 0xffff) / 65535f; }
         }
@@ -72,7 +72,7 @@ namespace SeamlessInteriors
 
         [System.Runtime.CompilerServices.MethodImpl(CoverOptimised)]
 
-        private static float CoverFbm(float coordinateX, float coordinateY, int octaves)
+        internal static float CoverFbm(float coordinateX, float coordinateY, int octaves)
         {
             float total = 0, amp = 0.5f, norm = 0;
             for (int index = 0; index < octaves; index++) { total += CoverNoise(coordinateX, coordinateY) * amp; norm += amp; coordinateX = coordinateX * 2.03f + 17.1f; coordinateY = coordinateY * 2.03f + 9.7f; amp *= 0.5f; }
@@ -183,7 +183,7 @@ namespace SeamlessInteriors
             // it looked like a cut-out from the side.
             layer.Center = center; layer.Right = opening.Right; layer.Up = opening.Up; layer.Outward = opening.Outward;
             layer.Panes = CoverPanes(opening, center, width, height);
-            if (HallWindows.IsHallWindow(opening)) HallWindows.JoinNarrowHallUpperPanes(layer.Panes);
+            if (HallWindows.IsHallWindow(opening)) HallWindowSquaring.JoinNarrowHallUpperPanes(layer.Panes);
             if (WindowClearing.CleansLowerThirdOnly(WindowPortals.s_WindowPortalInstanceId, window))
             {
                 // The frost's own rectangle need not be the glass's: the cut is placed on the glass.
@@ -193,7 +193,7 @@ namespace SeamlessInteriors
             }
             // A shaped pane's frost stops at its glass.
             Vector3 offset = center - opening.GlassCenter;
-            layer.FrostMask = WindowPortals.ShapedGlassFrostMask(opening, layer.FrostSize, Vector3.Dot(offset, opening.Right), Vector3.Dot(offset, opening.Up), width, height, false);
+            layer.FrostMask = ShapedGlass.ShapedGlassFrostMask(opening, layer.FrostSize, Vector3.Dot(offset, opening.Right), Vector3.Dot(offset, opening.Up), width, height, false);
             if (roomSide)
             {
                 // Turned half round on its upright: across and out both reverse, so the panes are read mirrored.
@@ -207,7 +207,7 @@ namespace SeamlessInteriors
                 layer.BankDepth = BANK_ROOM_VIEW_DEPTH; layer.BankReach = BANK_ROOM_VIEW_REACH; layer.BankSlump = BANK_ROOM_VIEW_SLUMP;
             }
             // A shaped pane's bank stays under its glass's outline, in the layer's own across and up.
-            var outline = WindowPortals.ShapedGlassOutline(opening);
+            var outline = ShapedGlass.ShapedGlassOutline(opening);
             if (outline != null)
             {
                 layer.Outline = new List<Vector2>(outline.Count);
@@ -217,8 +217,8 @@ namespace SeamlessInteriors
                     layer.Outline.Add(new Vector2(Vector3.Dot(point, layer.Right), Vector3.Dot(point, layer.Up)));
                 }
             }
-            MakeCoverBank(layer, CoverBankMaterial(opening), "SeamlessInteriors_WindowSnow_" + index);
-            StartCoverTables(layer, width / height);
+            MakeCoverBank(layer, CoverBanks.CoverBankMaterial(opening), "SeamlessInteriors_WindowSnow_" + index);
+            CoverFrostPainting.StartCoverTables(layer, width / height);
             return layer;
         }
 
@@ -256,7 +256,7 @@ namespace SeamlessInteriors
             layer.TextureUp = up;
             layer.FrostGameObject = CoverQuad(name, layer.FrostMaterial, center, right, up, facing, width, height);
             layer.FrostGameObject.SetActive(false);
-            layer.FrostBytes = TakePooled(s_FrostBytesPool, frostSize) ?? new byte[CoverMipBytes(frostSize)];
+            layer.FrostBytes = TakePooled(s_FrostBytesPool, frostSize) ?? new byte[CoverFrostPainting.CoverMipBytes(frostSize)];
             return true;
         }
 
@@ -270,314 +270,6 @@ namespace SeamlessInteriors
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             layer.BankGameObject.SetActive(false);
-        }
-
-        // Made once a session per size, seed and shape: the same room's windows came back with every entry and
-        // were worked out again, 0.7 to 1 s each in the background and 8 MB of arrays a window.
-        private const int COVER_TABLES_KEEP = 48;
-        private static readonly Dictionary<string, CoverTables> s_CoverTablesMade = new Dictionary<string, CoverTables>();
-        private static readonly Queue<string> s_CoverTablesOrder = new Queue<string>();
-        private static readonly object s_CoverTablesLock = new object();
-
-        private static string CoverTablesKey(int size, int seed, float aspect)
-        {
-            return size + ":" + seed + ":" + Mathf.RoundToInt(aspect * 1000f);
-        }
-
-        // The tables take a tenth of a second or more a window; worked out on the main thread they stalled the entry.
-        internal static void StartCoverTables(WindowCoverLayer layer, float aspect)
-        {
-            layer.Aspect = aspect;
-            string key = CoverTablesKey(layer.FrostSize, layer.Seed, aspect);
-            lock (s_CoverTablesLock)
-            {
-                CoverTables made;
-                if (s_CoverTablesMade.TryGetValue(key, out made)) { layer.Tables = made; layer.Ready = true; return; }
-            }
-            int size = layer.FrostSize, seed = layer.Seed;
-            System.Threading.ThreadPool.QueueUserWorkItem(_ =>
-            {
-                var watch = System.Diagnostics.Stopwatch.StartNew();
-                try
-                {
-                    var tables = PrepareCoverPixels(size, aspect, seed);
-                    lock (s_CoverTablesLock)
-                    {
-                        if (!s_CoverTablesMade.ContainsKey(key))
-                        {
-                            s_CoverTablesMade[key] = tables;
-                            s_CoverTablesOrder.Enqueue(key);
-                            while (s_CoverTablesOrder.Count > COVER_TABLES_KEEP) s_CoverTablesMade.Remove(s_CoverTablesOrder.Dequeue());
-                        }
-                    }
-                    layer.Tables = tables;
-                }
-                catch (System.Exception exception) { layer.Error = exception.Message; }
-                layer.PrepareMilliseconds = watch.ElapsedMilliseconds;
-                layer.Ready = true;
-            });
-        }
-
-        // Separable box blur, for the soft glow around the ferns.
-        private static float[] CoverBlur(float[] source, int size, int radius)
-        {
-            var intermediate = new float[size * size]; var destination = new float[size * size];
-            float norm = 1f / (2 * radius + 1);
-            for (int rowIndex = 0; rowIndex < size; rowIndex++)
-            {
-                float runningSum = 0;
-                for (int columnIndex = -radius; columnIndex < size + radius; columnIndex++)
-                {
-                    int addIndex = columnIndex + radius, removeIndex = columnIndex - radius - 1;
-                    if (addIndex >= 0 && addIndex < size) runningSum += source[rowIndex * size + addIndex];
-                    if (removeIndex >= 0 && removeIndex < size) runningSum -= source[rowIndex * size + removeIndex];
-                    if (columnIndex >= 0 && columnIndex < size) intermediate[rowIndex * size + columnIndex] = runningSum * norm;
-                }
-            }
-            for (int columnIndex = 0; columnIndex < size; columnIndex++)
-            {
-                float runningSum = 0;
-                for (int rowIndex = -radius; rowIndex < size + radius; rowIndex++)
-                {
-                    int addIndex = rowIndex + radius, removeIndex = rowIndex - radius - 1;
-                    if (addIndex >= 0 && addIndex < size) runningSum += intermediate[addIndex * size + columnIndex];
-                    if (removeIndex >= 0 && removeIndex < size) runningSum -= intermediate[removeIndex * size + columnIndex];
-                    if (rowIndex >= 0 && rowIndex < size) destination[rowIndex * size + columnIndex] = runningSum * norm;
-                }
-            }
-            return destination;
-        }
-
-        // Everything that does not change with the cover, so a fill is a few sums a pixel.
-        private static CoverTables PrepareCoverPixels(int size, float aspect, int seed)
-        {
-            var sketch = new FrostSketch { Size = size, Aspect = aspect, Rng = new System.Random(seed * 7919 + 13), Time = new float[size * size], Vein = new float[size * size] };
-            for (int index = 0; index < size * size; index++) sketch.Time[index] = 9f;
-            sketch.Grow();
-            float[] veinTime = sketch.Time, vein = sketch.Vein;
-            float[] glow = CoverBlur(sketch.Vein, size, 4);
-            float[] hazeTime = new float[size * size], grain = new float[size * size];
-            float edgeScale = aspect < 1f ? aspect : 1f;
-            for (int rowIndex = 0; rowIndex < size; rowIndex++)
-                for (int columnIndex = 0; columnIndex < size; columnIndex++)
-                {
-                    float normalizedX = (columnIndex + 0.5f) / size, normalizedY = (rowIndex + 0.5f) / size, aspectX = normalizedX * aspect;
-                    float edgeDistanceX = (normalizedX < 1f - normalizedX ? normalizedX : 1f - normalizedX) * aspect, edgeDistanceY = normalizedY < 1f - normalizedY ? normalizedY : 1f - normalizedY;
-                    float edge = ClampToUnit((edgeDistanceX < edgeDistanceY ? edgeDistanceX : edgeDistanceY) * 2f / edgeScale);
-                    int index = rowIndex * size + columnIndex;
-                    // The haze creeps in from the edges and gathers around the ferns first.
-                    hazeTime[index] = edge * 0.85f + (CoverFbm(aspectX * 3f + seed * 3.1f, normalizedY * 3f + seed * 1.7f, 4) - 0.5f) * 0.4f + 0.02f - glow[index] * 0.5f;
-                    grain[index] = 0.5f + (CoverHash(columnIndex + seed * 977, rowIndex) - 0.5f) * 0.45f + (CoverFbm(aspectX * 28f + seed, normalizedY * 28f, 2) - 0.5f) * 0.7f;
-                }
-            float[] glassAlpha = new float[size * size];
-            byte[] glassRedValues = new byte[size * size], glassGreenValues = new byte[size * size], glassBlueValues = new byte[size * size];
-            PrepareCoverGlass(size, aspect, seed, glassAlpha, glassRedValues, glassGreenValues, glassBlueValues);
-            return CoverTables.Encode(size, veinTime, vein, glow, hazeTime, grain, glassAlpha, glassRedValues, glassGreenValues, glassBlueValues);
-        }
-
-        // The see-through glass painted under the frost: blotches, strokes, edge mist, specks and chips; plain floats because it runs off the main thread.
-        private static readonly float[] s_GlassDark = { 0.19f, 0.24f, 0.28f }, s_GlassLight = { 0.34f, 0.43f, 0.50f };
-        private static readonly float[] s_GlassSpeck = { 0.59f, 0.66f, 0.72f }, s_GlassMist = { 0.62f, 0.70f, 0.75f };
-        private static readonly float[] s_GlassChip = { 0.49f, 0.57f, 0.63f };   // speck toward light, 0.4
-        private const float GLASS_DOT_CELL = 0.035f;
-
-        private static void PrepareCoverGlass(int size, float aspect, int seed, float[] glassAlpha, byte[] glassRedValues, byte[] glassGreenValues, byte[] glassBlueValues)
-        {
-            var random = new System.Random(seed * 31 + 7);
-            float seedOffset = (seed % 1000) * 13.7f;
-            int chips = 1 + random.Next(2);
-            var chipCenterXs = new float[chips]; var chipCenterYs = new float[chips]; var chipSizes = new float[chips]; var chipCosines = new float[chips]; var chipSines = new float[chips];
-            for (int deepIndex = 0; deepIndex < chips; deepIndex++)
-            {
-                chipCenterXs[deepIndex] = (0.1f + (float)random.NextDouble() * 0.8f) * aspect; chipCenterYs[deepIndex] = 0.1f + (float)random.NextDouble() * 0.8f;
-                chipSizes[deepIndex] = 0.012f + (float)random.NextDouble() * 0.012f;
-                float turn = (float)random.NextDouble() * 6.28f; chipCosines[deepIndex] = (float)System.Math.Cos(turn); chipSines[deepIndex] = (float)System.Math.Sin(turn);
-            }
-            for (int rowIndex = 0; rowIndex < size; rowIndex++)
-                for (int columnIndex = 0; columnIndex < size; columnIndex++)
-                {
-                    float normalizedX = (columnIndex + 0.5f) / size, normalizedY = (rowIndex + 0.5f) / size, aspectX = normalizedX * aspect;
-                    float blotNoise = CoverFbm(aspectX * 1.8f + seedOffset, normalizedY * 1.8f, 5);
-                    float warp = CoverFbm(aspectX * 1.5f + seedOffset + 40f, normalizedY * 1.5f, 2);
-                    float stroke = CoverFbm(aspectX * 1.2f + warp * 1.2f + seedOffset, normalizedY * 6f, 4);
-                    float shade = ClampToUnit((blotNoise - 0.40f) * 2.6f) * 0.55f + ClampToUnit((stroke - 0.48f) * 3f) * 0.45f;
-                    shade = CLerp(shade, FloorToWholeNumber(shade * 4f) / 4f, 0.5f);   // flat brush steps
-                    float wisp = ClampToUnit((CoverFbm(aspectX * 3.5f + seedOffset + 90f, normalizedY * 3.5f, 5) - 0.58f) * 5f);
-                    float tone = ClampToUnit(shade * 0.8f + wisp * 0.5f);
-                    float red = CLerp(s_GlassDark[0], s_GlassLight[0], tone), green = CLerp(s_GlassDark[1], s_GlassLight[1], tone), blue = CLerp(s_GlassDark[2], s_GlassLight[2], tone);
-                    float alpha = 0.12f + shade * 0.09f + wisp * 0.10f;
-
-                    // Mist at the sides, thicker in the corners, with a ragged painted edge.
-                    float exception = (normalizedX < 1f - normalizedX ? normalizedX : 1f - normalizedX) * aspect, edgeDistanceY = normalizedY < 1f - normalizedY ? normalizedY : 1f - normalizedY;
-                    float rag = (CoverFbm(aspectX * 7f + seedOffset + 200f, normalizedY * 7f, 4) - 0.5f) * 0.05f;
-                    float side = ClampToUnit(1f - ((exception < edgeDistanceY ? exception : edgeDistanceY) + rag) / 0.035f) * 0.75f;
-                    float nook = ClampToUnit(1f - ((float)System.Math.Sqrt(exception * edgeDistanceY) + rag * 1.5f) / 0.075f);
-                    float fog = side > nook ? side : nook;
-                    fog = ClampToUnit(fog * fog * (3f - 2f * fog) * (0.75f + CoverFbm(aspectX * 12f + seedOffset, normalizedY * 12f, 3) * 0.5f));
-                    red = CLerp(red, s_GlassMist[0], fog); green = CLerp(green, s_GlassMist[1], fog); blue = CLerp(blue, s_GlassMist[2], fog);
-                    alpha = CLerp(alpha, 0.78f, fog);
-
-                    int dotCellX = FloorToWholeNumber(aspectX / GLASS_DOT_CELL), dotCellY = FloorToWholeNumber(normalizedY / GLASS_DOT_CELL);
-                    if (CoverHash(dotCellX + seed * 101, dotCellY) > 0.975f)
-                    {
-                        float dotCenterX = (dotCellX + 0.2f + CoverHash(dotCellX, dotCellY + 7) * 0.6f) * GLASS_DOT_CELL, dotCenterY = (dotCellY + 0.2f + CoverHash(dotCellX + 3, dotCellY) * 0.6f) * GLASS_DOT_CELL;
-                        float dotRadius = 0.0025f + CoverHash(dotCellX + 9, dotCellY + 9) * 0.003f;
-                        if ((aspectX - dotCenterX) * (aspectX - dotCenterX) + (normalizedY - dotCenterY) * (normalizedY - dotCenterY) < dotRadius * dotRadius)
-                        { red = s_GlassSpeck[0]; green = s_GlassSpeck[1]; blue = s_GlassSpeck[2]; alpha = alpha > 0.6f ? alpha : 0.6f; }
-                    }
-                    for (int deepIndex = 0; deepIndex < chips; deepIndex++)
-                    {
-                        float chipDeltaX = aspectX - chipCenterXs[deepIndex], chipDeltaY = normalizedY - chipCenterYs[deepIndex], localX = chipDeltaX * chipCosines[deepIndex] - chipDeltaY * chipSines[deepIndex], localY = chipDeltaX * chipSines[deepIndex] + chipDeltaY * chipCosines[deepIndex];
-                        float chipDistance = System.Math.Max(System.Math.Abs(localX) * 1.3f, System.Math.Abs(localY)) + System.Math.Abs(localX + localY) * 0.35f;
-                        if (chipDistance < chipSizes[deepIndex]) { red = s_GlassChip[0]; green = s_GlassChip[1]; blue = s_GlassChip[2]; alpha = alpha > 0.5f ? alpha : 0.5f; }
-                    }
-                    int index = rowIndex * size + columnIndex;
-                    glassAlpha[index] = ClampToUnit(alpha);
-                    glassRedValues[index] = (byte)(ClampToUnit(red) * 255f + 0.5f); glassGreenValues[index] = (byte)(ClampToUnit(green) * 255f + 0.5f); glassBlueValues[index] = (byte)(ClampToUnit(blue) * 255f + 0.5f);
-                }
-        }
-
-        private static Color32 CoverPixel(float red, float green, float blue, float alpha)
-        {
-            // Field by field: a struct constructor is a call into the game here.
-            var pixel = default(Color32);
-            pixel.r = (byte)(ClampToUnit(red) * 255f); pixel.g = (byte)(ClampToUnit(green) * 255f); pixel.b = (byte)(ClampToUnit(blue) * 255f); pixel.a = (byte)(ClampToUnit(alpha) * 255f);
-            return pixel;
-        }
-
-        internal static void FillCoverFrost(WindowCoverLayer layer, float frost)
-        {
-            // Asked for here, made a few rows a frame by PumpCoverFills: a room window's 512 x 512 in one go was
-            // 23 ms. The texture keeps the old frost until the new one is whole.
-            if (layer == null || layer.Tables == null) return;
-            if (layer.FillNext >= 0 ? layer.FillTarget == frost : layer.FrostShown == frost) return;
-            // A fill under way is not restarted for a smaller step than shows: it would never finish.
-            if (layer.FillNext >= 0 && Mathf.Abs(frost - layer.FillTarget) < COVER_FROST_STEP && (frost == 0f) == (layer.FillTarget == 0f)) return;
-            layer.FillTarget = frost;
-            layer.FillNext = 0;
-        }
-
-        // Pixels made a frame, across all the windows waiting.
-        private const int COVER_FILL_PIXELS_PER_FRAME = 32768;
-
-        internal static void PumpCoverFills(List<WindowCoverLayer> layers)
-        {
-            int budget = COVER_FILL_PIXELS_PER_FRAME;
-            for (int layerIndex = 0; layerIndex < layers.Count && budget > 0; layerIndex++)
-            {
-                var layer = layers[layerIndex];
-                if (layer == null || layer.FillNext < 0 || layer.Tables == null || layer.FrostTex == null) continue;
-                long perf = PerfProbe.Begin();
-                try { ContinueCoverFill(layer, ref budget); }
-                finally { PerfProbe.End(PerfSection.CoverFill, perf); }
-            }
-        }
-
-        // Fills the next rows of the layer's frost; the frame after the last rows uploads the texture.
-        private static void ContinueCoverFill(WindowCoverLayer layer, ref int budget)
-        {
-            int count = layer.Tables.Vein.Length;
-            if (layer.FillNext < count)
-            {
-                int end = System.Math.Min(count, layer.FillNext + budget);
-                FillCoverRange(layer, layer.FillTarget, layer.FillNext, end);
-                budget -= end - layer.FillNext;
-                layer.FillNext = end;
-                // The mips and the upload on a frame of their own: with the last rows they made the worst frame.
-                return;
-            }
-            budget -= count / 4;
-
-            CoverMips(layer.FrostBytes, layer.FrostSize);
-            UploadCoverFrost(layer);
-            layer.FrostShown = layer.FillTarget;
-            layer.FillNext = -1;
-            PerfProbe.Count(PerfHit.CoverFills);
-            // Shown on the next frame, not the next once-a-second look.
-            s_CoverDirty = true;
-        }
-
-        private static void UploadCoverFrost(WindowCoverLayer layer)
-        {
-            var pin = GCHandle.Alloc(layer.FrostBytes, GCHandleType.Pinned);
-            try { layer.FrostTex.LoadRawTextureData(pin.AddrOfPinnedObject(), layer.FrostBytes.Length); }
-            finally { pin.Free(); }
-            layer.FrostTex.Apply(false);
-        }
-
-        // Optimised from the first call; pixels are written straight into the texture bytes and the mips are built here.
-        [MethodImpl(CoverOptimised)]
-        private static void FillCoverRange(WindowCoverLayer layer, float frost, int from, int end)
-        {
-            var coverTables = layer.Tables;
-            float reach = frost * 1.15f, haze0 = frost * 0.06f;
-            var veinTime = coverTables.VeinTime; var vein = coverTables.Vein; var hazeTime = coverTables.HazeTime; var grain = coverTables.Grain; var hazeGain = coverTables.HazeGain;
-            var glassAlpha = coverTables.GlassAlpha; var glassRedValues = coverTables.GlassR; var glassGreenValues = coverTables.GlassG; var glassBlueValues = coverTables.GlassB; var mask = layer.FrostMask;
-            var bytes = layer.FrostBytes;
-            var brokenOpacity = layer.BrokenParts != 0 && layer.BrokenMask != null ? layer.BrokenMask.Opacity : null;
-            var brokenWhite = brokenOpacity != null ? layer.BrokenMask.White : null;
-            // Rows from the bottom up; above the clean's reach the frost is full whatever the record says.
-            int size = layer.FrostSize;
-            int reachEnds = layer.CleanTop < 1f ? Mathf.Clamp(Mathf.RoundToInt(layer.CleanTop * size), 0, size) * size : int.MaxValue;
-            for (int index = from; index < end; index++)
-            {
-                bool full = index >= reachEnds;
-                float currentReach = full ? 1.15f : reach, baseHaze = full ? 0.06f : haze0;
-                float grainValue = grain[index] * CoverTables.GrainScale + CoverTables.GrainBase;
-                float veinValue = vein[index] * CoverTables.UnitScale * ClampToUnit((currentReach - veinTime[index] * CoverTables.TimeScale) * 12f);
-                float haze = ClampToUnit((currentReach - (hazeTime[index] * CoverTables.HazeScale + CoverTables.HazeBase)) * 2.5f);
-                float frostAlpha = ClampToUnit(baseHaze + haze * hazeGain[index] * CoverTables.GainScale + veinValue * 0.7f);
-                float whiteness = ClampToUnit(0.80f + 0.20f * veinValue + 0.05f * grainValue);
-                // The frost laid over the glass.
-                float glassShare = glassAlpha[index] * CoverTables.UnitScale * (1f - frostAlpha), all = frostAlpha + glassShare, glassWeight = glassShare * CoverTables.UnitScale;
-                float inverseTotal = all > 0.0001f ? 1f / all : 0f;
-                int byteOffset = index * 4;
-                float red = ClampToUnit((whiteness * 0.90f * frostAlpha + glassRedValues[index] * glassWeight) * inverseTotal);
-                float green = ClampToUnit((whiteness * 0.95f * frostAlpha + glassGreenValues[index] * glassWeight) * inverseTotal);
-                float blue = ClampToUnit((whiteness * frostAlpha + glassBlueValues[index] * glassWeight) * inverseTotal);
-                float alpha = mask != null ? all * mask[index] : all;
-                // A broken pane: its holes clear, its broken edge and cracks white.
-                if (brokenOpacity != null)
-                {
-                    float white = brokenWhite[index];
-                    if (white > 0f)
-                    {
-                        red += (BrokenGlass.BROKEN_GLASS_WHITE_RED - red) * white; green += (BrokenGlass.BROKEN_GLASS_WHITE_GREEN - green) * white; blue += (BrokenGlass.BROKEN_GLASS_WHITE_BLUE - blue) * white;
-                        if (alpha < white * BrokenGlass.BROKEN_GLASS_WHITE_ALPHA) alpha = white * BrokenGlass.BROKEN_GLASS_WHITE_ALPHA;
-                    }
-                    alpha *= brokenOpacity[index];
-                }
-                bytes[byteOffset] = (byte)(red * 255f);
-                bytes[byteOffset + 1] = (byte)(green * 255f);
-                bytes[byteOffset + 2] = (byte)(blue * 255f);
-                bytes[byteOffset + 3] = (byte)(ClampToUnit(alpha) * 255f);
-            }
-        }
-
-        // The RGBA32 mip chain after the first level, each a 2x2 average of the one before.
-        private static int CoverMipBytes(int size)
-        {
-            int total = 0;
-            for (int levelSize = size; ; levelSize >>= 1) { total += levelSize * levelSize * 4; if (levelSize == 1) break; }
-            return total;
-        }
-
-        [MethodImpl(CoverOptimised)]
-        private static void CoverMips(byte[] bytes, int size)
-        {
-            int sourceOffset = 0;
-            for (int levelSize = size; levelSize > 1; levelSize >>= 1)
-            {
-                int half = levelSize >> 1, destinationOffset = sourceOffset + levelSize * levelSize * 4, row = levelSize * 4;
-                for (int rowIndex = 0; rowIndex < half; rowIndex++)
-                    for (int columnIndex = 0; columnIndex < half; columnIndex++)
-                    {
-                        int sourceIndex = sourceOffset + (rowIndex * 2) * row + columnIndex * 8, destinationIndex = destinationOffset + (rowIndex * half + columnIndex) * 4;
-                        for (int channelIndex = 0; channelIndex < 4; channelIndex++)
-                            bytes[destinationIndex + channelIndex] = (byte)((bytes[sourceIndex + channelIndex] + bytes[sourceIndex + 4 + channelIndex] + bytes[sourceIndex + row + channelIndex] + bytes[sourceIndex + row + 4 + channelIndex] + 2) >> 2);
-                    }
-                sourceOffset = destinationOffset;
-            }
         }
 
         // The panes are the glass mesh's own rectangles (a sash window has one per sash).
@@ -629,7 +321,7 @@ namespace SeamlessInteriors
             float barLow, barHigh;
             if (TryMeasureRoomBar(opening, center, width, height, out barLow, out barHigh)) SplitPanesAtBar(panes, barLow, barHigh);
             SplitPanesAtPosts(panes, MeasureRoomPosts(opening, center, width, height));
-            MarkBarsAbove(panes);
+            CoverBanks.MarkBarsAbove(panes);
             return panes;
         }
 
@@ -831,351 +523,6 @@ namespace SeamlessInteriors
             return faces >= 2 && high - low >= 0.01f && high - low <= 0.2f;
         }
 
-        private static Material s_FrameSnowHiddenMaterial;
-
-        // Frame snow materials are hidden only when they are snow assets, never building surfaces that merely have "Snow" in their name.
-        private static bool IsBuildingSurfaceSnow(Material material)
-        {
-            return material.name.StartsWith("GLB_", System.StringComparison.OrdinalIgnoreCase);
-        }
-
-        internal static void HideFrameSnowSlots(Transform paneRoot)
-        {
-            if (!WindowCoverLayers || paneRoot == null) return;
-            foreach (var renderer in paneRoot.GetComponentsInChildren<MeshRenderer>(true))
-            {
-                if (renderer == null) continue;
-                var materials = renderer.sharedMaterials;
-                if (materials.Length < 2) continue;
-                bool changed = false;
-                for (int deepIndex = 0; deepIndex < materials.Length; deepIndex++)
-                {
-                    var material = materials[deepIndex];
-                    if (material == null || material.name.IndexOf("Snow", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
-                    if (IsBuildingSurfaceSnow(material))
-                    {
-                        ModLogger.Info($"[WINDOW] {renderer.gameObject.name}: '{material.name}' is a building surface, not frame snow; left drawn.");
-                        continue;
-                    }
-                    ModLogger.Info($"[WINDOW] {renderer.gameObject.name}: '{material.name}' hidden as snow modelled into the frame.");
-                    if (s_FrameSnowHiddenMaterial == null)
-                    {
-                        Shader shader = Shader.Find(OutsideInPortals.OUTSIDE_IN_FROST_SHADER);
-                        if (shader == null) return;
-                        s_FrameSnowHiddenMaterial = new Material(shader) { name = "SeamlessInteriors_HiddenFrameSnow", color = new Color(0f, 0f, 0f, 0f) };
-                        s_FrameSnowHiddenMaterial.hideFlags = HideFlags.DontUnloadUnusedAsset;
-                    }
-                    materials[deepIndex] = s_FrameSnowHiddenMaterial;
-                    changed = true;
-                }
-                if (changed) renderer.sharedMaterials = materials;
-            }
-        }
-
-        // A pane with another pane just above it has a bar over its top.
-        internal static void MarkBarsAbove(List<float[]> panes)
-        {
-            foreach (var pane in panes)
-            {
-                pane[4] = 0f;
-                foreach (var other in panes)
-                    if (other != pane && other[2] >= pane[3] - 0.01f && other[2] - pane[3] < 0.2f && other[0] < pane[1] && other[1] > pane[0]) pane[4] = 1f;
-            }
-        }
-
-        // The game's own window snow (TRN_GroundSnowPaintyA on the frame's slab), lit like the rest of the scene.
-        private static Material s_CoverBankMaterial;
-
-        // The preferred bank snow look; kept as a copy once seen so a region without it still has it.
-        private const string COVER_BANK_PREFERRED = "TRN_Snow_A07";
-        private static Material s_CoverBankPreferred;
-        private static float s_CoverBankSearchAt;
-
-        internal static Material CoverBankMaterial(InteriorWindowOpening opening)
-        {
-            // Looked for at most every half minute: the search walks every material loaded.
-            if (s_CoverBankPreferred == null && Time.realtimeSinceStartup >= s_CoverBankSearchAt)
-            {
-                s_CoverBankSearchAt = Time.realtimeSinceStartup + 30f;
-                foreach (var material in Resources.FindObjectsOfTypeAll<Material>())
-                    if (material != null && material.name == COVER_BANK_PREFERRED)
-                    {
-                        s_CoverBankPreferred = new Material(material) { name = COVER_BANK_PREFERRED + "_SeamlessInteriors" };
-                        s_CoverBankPreferred.hideFlags = HideFlags.DontUnloadUnusedAsset;
-                        break;
-                    }
-            }
-            if (s_CoverBankPreferred != null) return s_CoverBankPreferred;
-
-            if (opening.Frost != null)
-                for (int index = 0; index < opening.Frost.Count; index++)
-                    if (opening.Frost[index] != null && opening.Frost[index].sharedMaterial != null) return s_CoverBankMaterial = opening.Frost[index].sharedMaterial;
-            if (s_CoverBankMaterial != null) return s_CoverBankMaterial;
-            foreach (var material in Resources.FindObjectsOfTypeAll<Material>())
-                if (material != null && material.name.StartsWith("TRN_GroundSnowPaintyA")) return s_CoverBankMaterial = material;
-            return null;
-        }
-
-        private static float CoverSmooth(float inputValue) { inputValue = ClampToUnit(inputValue); return inputValue * inputValue * (3f - 2f * inputValue); }
-
-        [System.Runtime.CompilerServices.MethodImpl(CoverOptimised)]
-
-        private static Vector3 CoverPoint(WindowCoverLayer layer, float right, float up, float outward)
-        {
-            // Field by field, as for Color32: Vector3 sums are calls into the game here.
-            Vector3 layerCenter = layer.Center, layerRight = layer.Right, layerUp = layer.Up, layerOutward = layer.Outward;
-            var worldPoint = default(Vector3);
-            worldPoint.x = layerCenter.x + layerRight.x * right + layerUp.x * up + layerOutward.x * outward;
-            worldPoint.y = layerCenter.y + layerRight.y * right + layerUp.y * up + layerOutward.y * outward;
-            worldPoint.z = layerCenter.z + layerRight.z * right + layerUp.z * up + layerOutward.z * outward;
-            return worldPoint;
-        }
-
-        // Each pane's bank: a face against the glass, a top that slumps away outside, and closed ends.
-        internal static void BuildCoverBank(WindowCoverLayer layer, float snow)
-        {
-            long perf = PerfProbe.Begin();
-            PerfProbe.Count(PerfHit.CoverBanks);
-            try { BuildCoverBankTimed(layer, snow); } finally { PerfProbe.End(PerfSection.CoverBank, perf); }
-        }
-
-        [System.Runtime.CompilerServices.MethodImpl(CoverOptimised)]
-
-        private static void BuildCoverBankTimed(WindowCoverLayer layer, float snow)
-        {
-            const int columnCount = BANK_COLUMNS, rows = BANK_ROWS + BANK_ROUND_ROWS, columns = columnCount + 1;
-            // Per pane: the face on the glass, the top and rounded face as a grid, two end caps.
-            const int paneVerts = 2 * columns + (rows + 1) * columns + 2 * (rows + 2);
-            const int paneTris = (columnCount + rows * columnCount + 2 * rows) * 6;
-            if (layer.BankNoise == null) PrepareBankNoise(layer);
-            int panes = layer.Panes.Count;
-            if (snow <= 0f || panes == 0) { layer.SnowShown = snow; return; }
-
-            int vertexCount = panes * paneVerts;
-            if (layer.BankVerts == null || layer.BankVerts.Length != vertexCount)
-            {
-                layer.BankVerts = new Vector3[vertexCount];
-                layer.BankTextureCoordinates = new Vector2[vertexCount];
-                layer.BankTrisSet = false;
-            }
-            var vertices = layer.BankVerts; var uvs = layer.BankTextureCoordinates;
-            int[] triangles = layer.BankTrisSet ? null : new int[panes * paneTris];
-            int vertexCursor = 0, triangleCursor = 0;
-
-            // The dunes roll while snow builds and settle into a full pane at the end.
-            float roll = snow * (1f - snow * snow);
-            var tops = s_BankTops;
-            for (int paneIndex = 0; paneIndex < panes; paneIndex++)
-            {
-                var pane = layer.Panes[paneIndex];
-                int seed = layer.Seed * 13 + paneIndex * 7;
-                float paneLeft = pane[0], paneWidth = pane[1] - pane[0], paneBottom = pane[2] - layer.BankTuck, paneHeight = pane[3] - paneBottom;
-                // A pane too narrow to hold snow still keeps its place in the mesh, folded flat.
-                bool flat = paneWidth < 0.05f;
-                float fullTop = pane[4] > 0f ? 1f - layer.BankUnderBar / paneHeight : 1f;
-                float sideLeft = CoverHash(seed, 1) > 0.45f ? 1f : -0.6f, sideRight = CoverHash(seed, 2) > 0.45f ? 1f : -0.6f;
-                float textureOffsetX = CoverHash(seed, 11) * 7f, textureOffsetY = CoverHash(seed, 12) * 7f;
-                int noiseBase = paneIndex * (columns * (rows + 2));
-                ComputeBankTops(new SnowBank { Layer = layer, PaneLeft = paneLeft, PaneBottom = paneBottom, PaneWidth = paneWidth, ColumnCount = columnCount, Columns = columns, Rows = rows, NoiseBase = noiseBase, Tops = tops }, paneHeight, sideLeft, sideRight, seed, snow, fullTop, roll, flat);
-
-                int front = vertexCursor;
-                for (int innerIndex = 0; innerIndex <= columnCount; innerIndex++)
-                {
-                    float columnX = paneLeft + paneWidth * innerIndex / columnCount;
-                    vertices[vertexCursor] = CoverPoint(layer, columnX, paneBottom, layer.BankStandOff); uvs[vertexCursor++] = BankTextureCoordinate(textureOffsetX, textureOffsetY, columnX, paneBottom);
-                    vertices[vertexCursor] = CoverPoint(layer, columnX, tops[innerIndex], layer.BankStandOff); uvs[vertexCursor++] = BankTextureCoordinate(textureOffsetX, textureOffsetY, columnX, tops[innerIndex]);
-                }
-                if (triangles != null)
-                    for (int innerIndex = 0; innerIndex < columnCount; innerIndex++)
-                    {
-                        int quadStart = front + innerIndex * 2;
-                        triangles[triangleCursor++] = quadStart; triangles[triangleCursor++] = quadStart + 1; triangles[triangleCursor++] = quadStart + 2; triangles[triangleCursor++] = quadStart + 1; triangles[triangleCursor++] = quadStart + 3; triangles[triangleCursor++] = quadStart + 2;
-                    }
-
-                // The top slumps away from the glass, then rolls over in a rounded face down to the sill:
-                // the face seen from outside.
-                int top = vertexCursor;
-                for (int innerIndex = 0; innerIndex <= rows; innerIndex++)
-                    for (int deepIndex = 0; deepIndex <= columnCount; deepIndex++)
-                    {
-                        float columnX = paneLeft + paneWidth * deepIndex / columnCount, bankHeight, bankOutward;
-                        BankProfile(layer, tops[deepIndex], paneBottom, innerIndex, layer.BankNoise[noiseBase + innerIndex * columns + deepIndex], out bankHeight, out bankOutward);
-                        vertices[vertexCursor] = CoverPoint(layer, columnX, bankHeight, bankOutward); uvs[vertexCursor++] = BankTextureCoordinate(textureOffsetX, textureOffsetY, columnX, bankOutward - bankHeight + 1.5f);
-                    }
-                if (triangles != null)
-                    for (int innerIndex = 0; innerIndex < rows; innerIndex++)
-                        for (int deepIndex = 0; deepIndex < columnCount; deepIndex++)
-                        {
-                            int rowStart = top + innerIndex * columns + deepIndex, nextRowStart = rowStart + columns;
-                            triangles[triangleCursor++] = rowStart; triangles[triangleCursor++] = nextRowStart; triangles[triangleCursor++] = rowStart + 1; triangles[triangleCursor++] = rowStart + 1; triangles[triangleCursor++] = nextRowStart; triangles[triangleCursor++] = nextRowStart + 1;
-                        }
-
-                AddBankEndCaps(new SnowBank { Layer = layer, PaneLeft = paneLeft, PaneBottom = paneBottom, PaneWidth = paneWidth, ColumnCount = columnCount, Columns = columns, Rows = rows, NoiseBase = noiseBase, Tops = tops }, ref vertexCursor, vertices, uvs, textureOffsetX, textureOffsetY, triangles, ref triangleCursor);
-
-                // Folded to one point: nothing to draw.
-                if (flat)
-                    for (int deepIndex = front + 1; deepIndex < vertexCursor; deepIndex++) { vertices[deepIndex] = vertices[front]; uvs[deepIndex] = uvs[front]; }
-            }
-
-            // The mesh keeps its triangles: only the points move as the snow builds.
-            var mesh = layer.BankMesh;
-            mesh.vertices = vertices;
-            mesh.uv = uvs;
-            if (triangles != null) { mesh.triangles = triangles; layer.BankTrisSet = true; }
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-            layer.SnowShown = snow;
-        }
-
-        // The height of the snow bank at each column of a pane.
-        private static void ComputeBankTops(SnowBank bank, float paneHeight, float sideLeft, float sideRight, int seed, float snow, float fullTop, float roll, bool flat)
-        {
-            for (int innerIndex = 0; innerIndex <= bank.ColumnCount; innerIndex++)
-            {
-                float columnFraction = (float)innerIndex / bank.ColumnCount, scaledX = columnFraction * bank.PaneWidth / paneHeight;
-                float leftEdgeFalloff = CoverSmooth(1f - columnFraction * bank.PaneWidth / BANK_SIDE_WIDTH), rightEdgeFalloff = CoverSmooth(1f - (1f - columnFraction) * bank.PaneWidth / BANK_SIDE_WIDTH);
-                // Sampled along the snow amount too, so the bank rises unevenly instead of just scaling up.
-                float shape = (leftEdgeFalloff * sideLeft + rightEdgeFalloff * sideRight) * BANK_SIDE_RISE
-                            + (CoverFbm(scaledX * 1.4f + seed, snow * BANK_DRIFT, 3) - 0.5f) * 1.8f
-                            + (CoverFbm(scaledX * 9f + seed, 3.5f + snow * BANK_DRIFT * 2f, 2) - 0.5f) * 0.15f;
-                // Even a full pane keeps small gaps along its top.
-                float gap = bank.Layer.BankNoise[bank.NoiseBase + (bank.Rows + 1) * bank.Columns + innerIndex];
-                float level = snow * (fullTop + 0.03f - gap) + shape * roll;
-                float cap = fullTop - gap * snow;
-                bank.Tops[innerIndex] = flat ? bank.PaneBottom : bank.PaneBottom + ClampToUnit(level < cap ? level : cap) * paneHeight;
-                if (bank.Layer.Outline != null && !flat) bank.Tops[innerIndex] = Mathf.Max(bank.PaneBottom, Mathf.Min(bank.Tops[innerIndex], WindowPortals.OutlineTop(bank.Layer.Outline, bank.PaneLeft + bank.PaneWidth * innerIndex / bank.ColumnCount, bank.Tops[innerIndex])));
-            }
-        }
-
-        // Closes both ends of a pane's snow bank.
-        private static void AddBankEndCaps(SnowBank bank, ref int vertexCursor, Vector3[] vertices, Vector2[] uvs, float textureOffsetX, float textureOffsetY, int[] triangles, ref int triangleCursor)
-        {
-            // End caps, both windings so they show from either side.
-            for (int capIndex = 0; capIndex < 2; capIndex++)
-            {
-                int index = capIndex == 0 ? 0 : bank.ColumnCount;
-                float columnX = bank.PaneLeft + bank.PaneWidth * index / bank.ColumnCount;
-                int capStart = vertexCursor;
-                vertices[vertexCursor] = CoverPoint(bank.Layer, columnX, bank.PaneBottom, bank.Layer.BankStandOff); uvs[vertexCursor++] = BankTextureCoordinate(textureOffsetX, textureOffsetY, 0f, bank.PaneBottom);
-                for (int innerIndex = 0; innerIndex <= bank.Rows; innerIndex++)
-                {
-                    float bankHeight, bankOutward;
-                    BankProfile(bank.Layer, bank.Tops[index], bank.PaneBottom, innerIndex, bank.Layer.BankNoise[bank.NoiseBase + innerIndex * bank.Columns + index], out bankHeight, out bankOutward);
-                    vertices[vertexCursor] = CoverPoint(bank.Layer, columnX, bankHeight, bankOutward); uvs[vertexCursor++] = BankTextureCoordinate(textureOffsetX, textureOffsetY, bankOutward, bankHeight);
-                }
-                if (triangles != null)
-                    for (int innerIndex = 1; innerIndex <= bank.Rows; innerIndex++)
-                    {
-                        triangles[triangleCursor++] = capStart; triangles[triangleCursor++] = capStart + innerIndex + 1; triangles[triangleCursor++] = capStart + innerIndex;
-                        triangles[triangleCursor++] = capStart; triangles[triangleCursor++] = capStart + innerIndex; triangles[triangleCursor++] = capStart + innerIndex + 1;
-                    }
-            }
-        }
-
-        private static readonly float[] s_BankTops = new float[BANK_COLUMNS + 1];
-
-        // The bank's shape parts that do not change with the snow, computed once per window instead of on every rebuild.
-        [System.Runtime.CompilerServices.MethodImpl(CoverOptimised)]
-        private static void PrepareBankNoise(WindowCoverLayer layer)
-        {
-            const int columnCount = BANK_COLUMNS, rows = BANK_ROWS + BANK_ROUND_ROWS, columns = columnCount + 1;
-            var noise = new float[layer.Panes.Count * columns * (rows + 2)];
-            for (int paneIndex = 0; paneIndex < layer.Panes.Count; paneIndex++)
-            {
-                var pane = layer.Panes[paneIndex];
-                int seed = layer.Seed * 13 + paneIndex * 7, noiseBase = paneIndex * columns * (rows + 2);
-                float paneLeft = pane[0], paneWidth = pane[1] - pane[0], paneHeight = pane[3] - (pane[2] - layer.BankTuck);
-                for (int innerIndex = 0; innerIndex <= columnCount; innerIndex++)
-                {
-                    float columnX = paneLeft + paneWidth * innerIndex / columnCount, scaledX = (float)innerIndex / columnCount * paneWidth / paneHeight;
-                    for (int deepIndex = 0; deepIndex <= rows; deepIndex++)
-                    {
-                        int edgeRow = deepIndex < BANK_ROWS ? deepIndex : BANK_ROWS;
-                        float depthFraction = (float)edgeRow / BANK_ROWS;
-                        noise[noiseBase + deepIndex * columns + innerIndex] = (CoverFbm(columnX * 6f + seed, depthFraction * 3f, 2) - 0.5f) * 0.2f * depthFraction;
-                    }
-                    noise[noiseBase + (rows + 1) * columns + innerIndex] = ClampToUnit((CoverFbm(scaledX * 3f + seed * 1.7f, 7.5f, 3) - 0.45f) * 4f) * BANK_TOP_GAPS;
-                }
-            }
-            layer.BankNoise = noise;
-        }
-
-        // Where the snow texture is read for a bank point; each pane starts at its own offset so long windows do not repeat blots.
-        private static Vector2 BankTextureCoordinate(float textureOffsetX, float textureOffsetY, float across, float up)
-        {
-            var textureCoordinate = default(Vector2);
-            textureCoordinate.x = across * BANK_TEXTURE_COORDINATE_SCALE + textureOffsetX; textureCoordinate.y = up * BANK_TEXTURE_COORDINATE_SCALE + textureOffsetY;
-            return textureCoordinate;
-        }
-
-        // One point of the bank's cross-section: the top, lower the further it lies out from the glass,
-        // then a quarter ellipse from its outer edge down to the sill.
-        private static void BankProfile(WindowCoverLayer layer, float top, float bottom, int row, float wobble, out float height, out float outward)
-        {
-            int edgeRow = row < BANK_ROWS ? row : BANK_ROWS;
-            float depthFraction = (float)edgeRow / BANK_ROWS;
-            height = bottom + (top - bottom) * (1f - layer.BankSlump * depthFraction * depthFraction + wobble);
-            outward = layer.BankStandOff + layer.BankDepth * depthFraction;
-            if (row <= BANK_ROWS) return;
-            float rise = height - bottom;
-            float angle = 1.5708f * (row - BANK_ROWS) / BANK_ROUND_ROWS;
-            float reach = rise * 0.6f + 0.005f;
-            outward += (layer.BankReach < reach ? layer.BankReach : reach) * (float)System.Math.Sin(angle);
-            height = bottom + rise * (float)System.Math.Cos(angle);
-        }
-        // Frost is lit by the day outside, not by the room: lit by the room it read as a white wall.
-        internal static Color CoverSnowLight()
-        {
-            Color fog = RenderSettings.fogColor;
-            Color ambient = RenderSettings.ambientLight;
-            float level = (ambient.r + ambient.g + ambient.b) / 3f;
-            // Under a skybox ambient the flat colour is not the light:
-            // the day's level is taken from the fog then.
-            if (RenderSettings.ambientMode == UnityEngine.Rendering.AmbientMode.Skybox)
-                level = Mathf.Max(level, (fog.r + fog.g + fog.b) / 3f * 0.8f);
-            Color snowColor = Color.Lerp(fog, Color.white, 0.55f) * Mathf.Clamp(level * 1.35f, 0.05f, 1.1f);
-            snowColor.a = 1f;
-            return snowColor;
-        }
-
-        // Indoors the frost and bank use the outdoor ambient the window views are drawn with, scaled per layer.
-        private const float COVER_OUTDOOR_FROST = 0.85f, COVER_OUTDOOR_BANK = 2.2f, COVER_OUTDOOR_BANK_BLUE = 2.4f;
-        private const float COVER_BANK_TINT_MAXIMUM = 1.2f, COVER_BANK_TINT_MAXIMUM_BLUE = 1.3f;
-        // The last light, for layers made between two reads.
-        private static Color s_CoverLight = new Color(0.3f, 0.3f, 0.3f, 1f), s_CoverBankLight = Color.white;
-        private static readonly MaterialPropertyBlock s_CoverBankTint = new MaterialPropertyBlock();
-
-        // The frost's colour and the bank's tint for this second's light.
-        private static void CoverRoomLight(out Color frost, out Color bank)
-        {
-            long perf = PerfProbe.Begin();
-            try { CoverRoomLightTimed(out frost, out bank); } finally { PerfProbe.End(PerfSection.CoverLight, perf); }
-        }
-
-        private static void CoverRoomLightTimed(out Color frost, out Color bank)
-        {
-            Color outdoor;
-            if (!ClonedInteriorLightingGuard.TryGetExteriorLight(out outdoor)) { frost = CoverSnowLight(); bank = Color.white; return; }
-            float level = (outdoor.r + outdoor.g + outdoor.b) / 3f;
-            float brightnessScale = Mathf.Clamp(level * COVER_OUTDOOR_FROST, 0.02f, 1.1f) / Mathf.Max(level, 0.0001f);
-            frost = new Color(outdoor.r * brightnessScale, outdoor.g * brightnessScale, outdoor.b * brightnessScale, 1f);
-            bank = new Color(Mathf.Min(frost.r * COVER_OUTDOOR_BANK, COVER_BANK_TINT_MAXIMUM), Mathf.Min(frost.g * COVER_OUTDOOR_BANK, COVER_BANK_TINT_MAXIMUM),
-                             Mathf.Min(frost.b * COVER_OUTDOOR_BANK_BLUE, COVER_BANK_TINT_MAXIMUM_BLUE), 1f);
-        }
-
-        // The rock-snow material has no _Color: its snow colour is what is darkened.
-        private static void TintCoverBank(WindowCoverLayer layer, Color tint)
-        {
-            if (layer == null || layer.BankGameObject == null) return;
-            var renderer = layer.BankGameObject.GetComponent<MeshRenderer>();
-            var material = renderer != null ? renderer.sharedMaterial : null;
-            if (material == null) return;
-            s_CoverBankTint.Clear();
-            if (material.HasProperty("_SnowColor")) s_CoverBankTint.SetColor("_SnowColor", material.GetColor("_SnowColor") * tint);
-            else s_CoverBankTint.SetColor("_Color", tint);
-            renderer.SetPropertyBlock(s_CoverBankTint);
-        }
-
         // Anything that changed a pane's record asks for a look on the next frame.
         internal static void MarkWindowCoverDirty() { s_CoverDirty = true; }
 
@@ -1196,14 +543,14 @@ namespace SeamlessInteriors
                 string instanceId = WindowCoverLayers ? WindowPortals.s_WindowPortalInstanceId : null;
                 // The raised sash made for the view from outside holds the glass cut in half until it is
                 // taken down; measured then, the lower pane got no frost.
-                if (instanceId != null && instanceId != s_CoverLayersInstance && WindowSashes.HasOutsideSashes(instanceId)) return;
+                if (instanceId != null && instanceId != s_CoverLayersInstance && OutsideSashes.HasOutsideSashes(instanceId)) return;
                 if (instanceId != s_CoverLayersInstance || (instanceId != null && s_CoverLayers.Count != WindowPortals.s_WindowPortalOpenings.Count))
                 {
                     TeardownWindowCoverLayers();
                     if (instanceId == null || WindowPortals.s_WindowPortalOpenings.Count == 0) return;
                     s_CoverLayersInstance = instanceId;
                     // New layers start in this room's light, not the last room's.
-                    CoverRoomLight(out s_CoverLight, out s_CoverBankLight);
+                    CoverBanks.CoverRoomLight(out CoverBanks.s_CoverLight, out CoverBanks.s_CoverBankLight);
                     for (int index = 0; index < WindowPortals.s_WindowPortalOpenings.Count; index++) s_CoverLayers.Add(null);
                     s_CoverLayersBuilt = 0;
                 }
@@ -1212,7 +559,7 @@ namespace SeamlessInteriors
                 foreach (var built in s_CoverLayers)
                     if (built != null && (!ModServices.LiveObjectCheck.IsAlive(built.FrostGameObject) || !ModServices.LiveObjectCheck.IsAlive(built.FrostMaterial))) { TeardownWindowCoverLayers(); return; }
                 long stepStart = PerfProbe.Begin();
-                PumpCoverFills(s_CoverLayers);
+                CoverFrostPainting.PumpCoverFills(s_CoverLayers);
                 stepStart = PerfProbe.Step("room-cover-pump", stepStart);
 
                 if (s_CoverLayersBuilt < s_CoverLayers.Count)
@@ -1245,8 +592,8 @@ namespace SeamlessInteriors
 
                 // Taken as read, not eased in: the slow follow made the frost brighten over half a minute.
                 Color light, bankTint;
-                CoverRoomLight(out light, out bankTint);
-                s_CoverLight = light; s_CoverBankLight = bankTint;
+                CoverBanks.CoverRoomLight(out light, out bankTint);
+                CoverBanks.s_CoverLight = light; CoverBanks.s_CoverBankLight = bankTint;
                 stepStart = PerfProbe.Step("room-cover-light", stepStart);
                 LightShafts.TickSnowedUpWindowShafts();
                 stepStart = PerfProbe.Step("room-cover-light-shafts", stepStart);
@@ -1255,7 +602,7 @@ namespace SeamlessInteriors
                 {
                     var layer = s_CoverLayers[index];
                     if (layer != null && layer.FrostMaterial.color != light) layer.FrostMaterial.color = light;
-                    TintCoverBank(layer, bankTint);
+                    CoverBanks.TintCoverBank(layer, bankTint);
                     // At most two fills a tick; the rest catch up on the next.
                     if (fills < 2 && UpdateCoverLayer(index, false)) fills++;
                 }
@@ -1283,41 +630,41 @@ namespace SeamlessInteriors
             if (!WindowCoverBuildUp && !partClean && !(BrokenGlass.IsPaneBroken(index) && layer != null && layer.Shown) && (frost > 0f || layer == null || !layer.Shown))
             {
                 bool cleared = frost <= 0f;
-                WindowPortals.SetGlassShown(opening.Glass, !cleared);
-                WindowPortals.SetRenderersEnabled(opening.Frost, !cleared && WindowPortals.InsideOutShowSnowSlab);
-                if (!cleared && !WindowPortals.s_WindowPortalKeepsOwnGlass) WindowPortals.GiveGlassTheFrostMaterial(opening.Glass);
+                RoomWindowPanes.SetGlassShown(opening.Glass, !cleared);
+                RoomWindowPanes.SetRenderersEnabled(opening.Frost, !cleared && WindowPortals.InsideOutShowSnowSlab);
+                if (!cleared && !WindowPortals.s_WindowPortalKeepsOwnGlass) RoomWindowPanes.GiveGlassTheFrostMaterial(opening.Glass);
                 if (layer != null && layer.FrostGameObject != null) layer.FrostGameObject.SetActive(false);
                 if (layer != null && layer.BankGameObject != null) layer.BankGameObject.SetActive(false);
                 return false;
             }
             // Until its tables are ready the window keeps the game's own frost.
-            if (layer != null && !layer.Shown) { WindowPortals.SetGlassShown(opening.Glass, true); return false; }
+            if (layer != null && !layer.Shown) { RoomWindowPanes.SetGlassShown(opening.Glass, true); return false; }
             BrokenGlass.FollowCoverBroken(layer, WindowPortals.s_WindowPortalInstanceId, index, opening, frost);
 
             // The game's painted frost and the frame's snow slab stay off; the bank stands in for the slab.
             // The game's glass stays until our frost has been filled once, so the pane never shows bare.
-            WindowPortals.SetGlassShown(opening.Glass, layer != null && layer.FrostShown < 0f);
+            RoomWindowPanes.SetGlassShown(opening.Glass, layer != null && layer.FrostShown < 0f);
             bool bank = layer != null && layer.BankGameObject != null;
-            WindowPortals.SetRenderersEnabled(opening.Frost, !bank && snow > 0f && WindowPortals.InsideOutShowSnowSlab);
+            RoomWindowPanes.SetRenderersEnabled(opening.Frost, !bank && snow > 0f && WindowPortals.InsideOutShowSnowSlab);
             if (layer == null) return false;
 
             bool filled = false;
             if (force || Mathf.Abs(frost - layer.FrostShown) >= COVER_FROST_STEP || (frost == 0f) != (layer.FrostShown == 0f))
             {
-                FillCoverFrost(layer, frost);
+                CoverFrostPainting.FillCoverFrost(layer, frost);
                 filled = true;
             }
             // The "snow in window frames" setting still turns the snow off.
             float bankSnow = WindowPortals.InsideOutShowSnowSlab ? snow : 0f;
             if (bank && (force || Mathf.Abs(bankSnow - layer.SnowShown) >= COVER_SNOW_STEP || (bankSnow == 0f) != (layer.SnowShown == 0f)))
             {
-                BuildCoverBank(layer, bankSnow);
+                CoverBanks.BuildCoverBank(layer, bankSnow);
                 filled = true;
             }
             // Always once filled: the clean glass is drawn by it too. Before, it would show what the pooled texture held.
             layer.FrostGameObject.SetActive(layer.FrostShown >= 0f);
             if (bank) layer.BankGameObject.SetActive(bankSnow > 0f);
-            if (force) { layer.FrostMaterial.color = s_CoverLight; TintCoverBank(layer, s_CoverBankLight); }
+            if (force) { layer.FrostMaterial.color = CoverBanks.s_CoverLight; CoverBanks.TintCoverBank(layer, CoverBanks.s_CoverBankLight); }
             return filled;
         }
 
@@ -1388,7 +735,7 @@ namespace SeamlessInteriors
                     if (MakeCoverFrost(layer, "SeamlessInteriors_CoverPrewarm", Vector3.zero, Vector3.right, Vector3.up, Vector3.forward, 0.1f, 0.1f, 3000))
                         DestroyCoverLayer(layer);
                 }
-                CoverBankMaterial(default(InteriorWindowOpening));
+                CoverBanks.CoverBankMaterial(default(InteriorWindowOpening));
             }
             catch (System.Exception exception)
             {

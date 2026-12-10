@@ -28,17 +28,17 @@ namespace SeamlessInteriors
 
                 long perf = PerfProbe.Begin();
                 // Placed-object positions for every building.
-                SaveData.SaveAllPlaceablePositions();
+                RoomPlaceableSave.SaveAllPlaceablePositions();
                 PerfProbe.End(PerfSection.SavePlaceables, perf);
 
                 perf = PerfProbe.Begin();
                 // Loose GearItems sitting in deactivated clone scenes.
-                SaveData.SaveAllInactiveSceneGearItems();
+                RoomGearSave.SaveAllInactiveSceneGearItems();
                 PerfProbe.End(PerfSection.SaveGear, perf);
 
                 perf = PerfProbe.Begin();
                 // Container contents inside clone scenes.
-                SaveData.SaveAllContainerData();
+                RoomContainerSave.SaveAllContainerData();
                 PerfProbe.End(PerfSection.SaveContainers, perf);
 
                 perf = PerfProbe.Begin();

@@ -27,7 +27,7 @@ namespace SeamlessInteriors
                 // Clear the "player is inside" record left by a previous save, or the player spawns inside a room.
                 SaveData.ClearSavedPlayerInsideState();
 
-                string jsonPath = SaveData.GetPlaceableEntryName(instance);
+                string jsonPath = RoomPlaceableSave.GetPlaceableEntryName(instance);
                 if (jsonPath != null && ModServices.Saves.Exists(jsonPath))
                 {
                     ModServices.Saves.Delete(jsonPath);
@@ -35,7 +35,7 @@ namespace SeamlessInteriors
                         ModLogger.Info($"[NEW GAME] Old Placeable JSON deleted: {jsonPath}");
                 }
 
-                string gearJsonPath = SaveData.GetInactiveSceneGearEntryName(instance);
+                string gearJsonPath = RoomGearSave.GetInactiveSceneGearEntryName(instance);
                 if (gearJsonPath != null && ModServices.Saves.Exists(gearJsonPath))
                 {
                     ModServices.Saves.Delete(gearJsonPath);
@@ -43,7 +43,7 @@ namespace SeamlessInteriors
                         ModLogger.Info($"[NEW GAME] Old Gear JSON deleted: {gearJsonPath}");
                 }
 
-                string containerJsonPath = SaveData.GetContainerEntryName(instance);
+                string containerJsonPath = RoomContainerSave.GetContainerEntryName(instance);
                 if (containerJsonPath != null && ModServices.Saves.Exists(containerJsonPath))
                 {
                     ModServices.Saves.Delete(containerJsonPath);
@@ -99,8 +99,8 @@ namespace SeamlessInteriors
             InvalidateInteriorPlaceables(instance.MasterInterior);
             StableGuids.StabilizeRuntimeGuids(instance);
             CollectInteriorPlaceableGuids(instance.MasterInterior);
-            SaveData.RememberRoomPlaceableGuids(instance, ModServices.InteriorScan.Placeables(instance.MasterInterior));
-            SaveData.RememberOwnPlaceableObjects(instance);
+            RoomPlaceableSave.RememberRoomPlaceableGuids(instance, ModServices.InteriorScan.Placeables(instance.MasterInterior));
+            RoomPlaceableSave.RememberOwnPlaceableObjects(instance);
         }
 
         // Is there a record on disk of what is lying around inside this building? The gear JSON is that record, an empty file counts, and so does a pending pre-mod import.
@@ -108,7 +108,7 @@ namespace SeamlessInteriors
         {
             if (instance == null) return false;
 
-            string gearJsonPath = SaveData.GetInactiveSceneGearEntryName(instance);
+            string gearJsonPath = RoomGearSave.GetInactiveSceneGearEntryName(instance);
             if (gearJsonPath != null && ModServices.Saves.Exists(gearJsonPath)) return true;
 
             return LegacyImport.IsLegacyImportPending(instance);
@@ -275,8 +275,8 @@ namespace SeamlessInteriors
                 if (gear.m_RolledSpawnChance) continue;
 
                 // Only what will actually be standing in the building rolls in the game.
-                if (!SaveData.IsHierarchyActiveUpTo(gear.transform, rootTransform)) continue;
-                if (SaveData.IsInsideContainer(gear.transform, rootTransform)) continue;
+                if (!RoomGearSave.IsHierarchyActiveUpTo(gear.transform, rootTransform)) continue;
+                if (RoomGearSave.IsInsideContainer(gear.transform, rootTransform)) continue;
 
                 try
                 {
@@ -334,7 +334,7 @@ namespace SeamlessInteriors
             foreach (var gear in ModServices.InteriorScan.Gear(interiorRoot))
             {
                 if (gear == null || gear.gameObject == null) continue;
-                if (SaveData.IsHierarchyActiveUpTo(gear.transform, rootTransform)) count++;
+                if (RoomGearSave.IsHierarchyActiveUpTo(gear.transform, rootTransform)) count++;
             }
             return count;
         }
@@ -784,7 +784,7 @@ namespace SeamlessInteriors
         {
             var placeable = transform.GetComponent<Il2CppTLD.Placement.Placeable>();
             if (placeable == null || string.IsNullOrEmpty(placeable.m_Guid)) return;
-            SaveData.BindForeignPlaceable(instance, placeable);
+            RoomPlaceableSave.BindForeignPlaceable(instance, placeable);
             if (!instance.SpawnedPlaceableGuids.Add(placeable.m_Guid)) return;
             if (placeable.gameObject.activeSelf) instance.SpawnedShouldBeActive.Add(placeable.m_Guid);
             ModLogger.Info($"[ADOPT] {instance.Config.ResolvedInstanceId}: '{placeable.gameObject.name}' will be saved as the player's own object.");
@@ -848,7 +848,7 @@ namespace SeamlessInteriors
             if (instance == null || instance.MasterInterior == null) return;
 
             // Hot path on door transitions: the whole block runs inside one scan scope shared by the adoption and the non-child safety net; the destroying step invalidates the snapshot itself.
-            if (visible) SaveData.SettlePendingGear(instance);
+            if (visible) RoomGearSave.SettlePendingGear(instance);
 
             ModServices.SceneScan.Begin();
             try

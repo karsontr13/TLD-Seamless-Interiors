@@ -13,7 +13,7 @@ namespace SeamlessInteriors
             // The wall cameras need this frame's lens, after the zoom, and the planes just captured.
             WallCameras.TickWallCameras();
             // The single windows seen from outside, for the same reason and for the eye's place.
-            OutsideInPortals.DrawOutsideInViewsLate();
+            OutsideInRendering.DrawOutsideInViewsLate();
             // The same for the views into rooms from outside; the mod's tick handed out the slots.
             OutsideInWallCameras.TickOutsideInWallCameras();
         }

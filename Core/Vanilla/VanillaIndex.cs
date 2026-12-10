@@ -53,7 +53,7 @@ namespace SeamlessInteriors
                 foreach (var placeable in ModServices.InteriorScan.Placeables(instance.MasterInterior))
                 {
                     if (placeable == null || string.IsNullOrEmpty(placeable.m_Guid) || vanillaRoomFacts.Placeables.ContainsKey(placeable.m_Guid)) continue;
-                    if (StableGuids.HasStableGuid(placeable) || SaveData.IsSpawnedPlaceable(instance, placeable)) continue;
+                    if (StableGuids.HasStableGuid(placeable) || RoomPlaceableSave.IsSpawnedPlaceable(instance, placeable)) continue;
                     var data = placeable.Serialize();
                     string serialized = data != null ? Utils.SerializeObject(data) : null;
                     if (string.IsNullOrEmpty(serialized)) continue;
@@ -69,7 +69,7 @@ namespace SeamlessInteriors
                 {
                     if (fire == null) continue;
                     var stove = StoveAbove(fire.transform);
-                    string guid = SaveData.GetFireKey(fire);
+                    string guid = RoomFireSave.GetFireKey(fire);
                     if (stove == null || string.IsNullOrEmpty(guid)) continue;
                     vanillaRoomFacts.Fires.Add(new FireFact
                     {

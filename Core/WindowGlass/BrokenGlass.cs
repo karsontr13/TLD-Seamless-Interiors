@@ -137,7 +137,7 @@ namespace SeamlessInteriors
             if (instanceId == null || roomWindow < 0) return null;
             if (instanceId == WindowPortals.s_WindowPortalInstanceId)
                 foreach (var sash in WindowSashes.s_WindowSashes) if (sash.Opening == roomWindow && IsSlidingSash(sash)) return sash;
-            foreach (var held in WindowSashes.s_OutsideSashes)
+            foreach (var held in OutsideSashes.s_OutsideSashes)
                 if (held.InstanceId == instanceId && held.RoomWindow == roomWindow && held.Sash != null && IsSlidingSash(held.Sash)) return held.Sash;
             return null;
         }

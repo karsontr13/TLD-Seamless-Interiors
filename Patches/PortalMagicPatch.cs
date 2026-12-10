@@ -221,8 +221,8 @@ namespace SeamlessInteriors
             ModServices.SceneScan.Begin();
             try
             {
-                SaveData.SaveAllPlaceablePositions();
-                SaveData.SaveAllContainerData();
+                RoomPlaceableSave.SaveAllPlaceablePositions();
+                RoomContainerSave.SaveAllContainerData();
                 if (ModLogger.IsVerbose)
                     ModLogger.Info("[PORTAL-SAVE] Placeable positions and container data were saved before the transition into the original interior.");
             }
@@ -240,7 +240,7 @@ namespace SeamlessInteriors
         internal static void EnterRoomAt(SeamlessInteriorInstance instance, System.Func<Vector3> spawnAfterInside, System.Func<Vector3, Quaternion> facingAt, string reason)
         {
             // A shell left in a switched-off variant group would stay up around the player.
-            Environment.RevalidateExteriorShellAtDoor(instance);
+            ShellMatching.RevalidateExteriorShellAtDoor(instance);
 
             // Last chance to fill the building: content is normally restored by the prefetch, but a teleport or a save loaded on the doorstep skips it, so this call blocks until the room is real.
             long perf = PerfProbe.Begin();
@@ -317,7 +317,6 @@ namespace SeamlessInteriors
             // Its small objects were culled from 80 m away; they appear now, not faded in.
             ParkedRoomFadeIn.ArriveWithoutCrossFade(instance);
             ModServices.ParkedRoomDoorLighting.LightDoorFrameForArrival(instance, true);
-
         }
 
         // Everything the door does on the way out, ending with the player at the given point outside.

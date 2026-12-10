@@ -177,7 +177,7 @@ namespace SeamlessInteriors
             HydrateStep(instance, "2/7 furniture placed by the player");
             if (!importedNow)
             {
-                IEnumerator spawned = Guarded(SaveData.RestoreSpawnedPlaceablesRoutine(instance, spread, null), instanceId, "furniture", () => instance.PlaceableSaveBlocked = true);
+                IEnumerator spawned = Guarded(RoomPlaceableSave.RestoreSpawnedPlaceablesRoutine(instance, spread, null), instanceId, "furniture", () => instance.PlaceableSaveBlocked = true);
                 while (spawned.MoveNext())
                 {
                     if (spread) yield return spawned.Current;
@@ -188,7 +188,7 @@ namespace SeamlessInteriors
 
             // ─── 3. Scene furniture the player moved ───
             HydrateStep(instance, "3/7 moved scene furniture");
-            GuardedCall(() => SaveData.RestorePlaceablePositions(instance), instanceId, "moved furniture", () => instance.PlaceableSaveBlocked = true);
+            GuardedCall(() => RoomPlaceableSave.RestorePlaceablePositions(instance), instanceId, "moved furniture", () => instance.PlaceableSaveBlocked = true);
             instance.BoxSectorsSynced = false;
             if (spread) yield return null;
             placeMilliseconds = Time.realtimeSinceStartup - stepStart; stepStart = Time.realtimeSinceStartup;
@@ -197,7 +197,7 @@ namespace SeamlessInteriors
 
             // ─── 4. Loose items (the expensive one) ───
             HydrateStep(instance, "4/7 items on the floor");
-            IEnumerator gear = Guarded(SaveData.RestoreInactiveSceneGearItemsRoutine(instance, spread), instanceId, "items", () => instance.GearSaveBlocked = true);
+            IEnumerator gear = Guarded(RoomGearSave.RestoreInactiveSceneGearItemsRoutine(instance, spread), instanceId, "items", () => instance.GearSaveBlocked = true);
             while (gear.MoveNext())
             {
                 if (spread) yield return gear.Current;
@@ -208,7 +208,7 @@ namespace SeamlessInteriors
 
             // ─── 5. Container contents ───
             HydrateStep(instance, "5/7 container contents");
-            IEnumerator containers = Guarded(SaveData.RestoreContainerDataRoutine(instance, spread), instanceId, "containers", () => instance.ContainerSaveBlocked = true);
+            IEnumerator containers = Guarded(RoomContainerSave.RestoreContainerDataRoutine(instance, spread), instanceId, "containers", () => instance.ContainerSaveBlocked = true);
             while (containers.MoveNext())
             {
                 if (spread) yield return containers.Current;

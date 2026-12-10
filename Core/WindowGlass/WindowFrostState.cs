@@ -379,7 +379,7 @@ namespace SeamlessInteriors
             try
             {
                 for (int index = 0; index < WindowPortals.s_WindowPortalOpenings.Count; index++)
-                    if (WindowPortals.IsWindowPaneCleared(index) && !IsRoomPaneCleaned(WindowPortals.s_WindowPortalInstanceId, index)) WindowPortals.ApplyWindowPane(index, false);
+                    if (RoomWindowPanes.IsWindowPaneCleared(index) && !IsRoomPaneCleaned(WindowPortals.s_WindowPortalInstanceId, index)) RoomWindowPanes.ApplyWindowPane(index, false);
             }
             catch (System.Exception exception)
             {
@@ -452,7 +452,7 @@ namespace SeamlessInteriors
 
             if (WindowPortals.s_WindowPortalInstanceId == instanceId)
                 for (int index = 0; index < WindowPortals.s_WindowPortalSpot.Count; index++)
-                    if (WindowPortals.s_WindowPortalSpot[index] == window) WindowPortals.ApplyWindowPane(index, cleaned);
+                    if (WindowPortals.s_WindowPortalSpot[index] == window) RoomWindowPanes.ApplyWindowPane(index, cleaned);
         }
 
         // The same two calls for a room window that pairs with no window outside. Only the inside
@@ -488,7 +488,7 @@ namespace SeamlessInteriors
             SharedWindows.ShareWindowChange(SharedWindows.SHARED_ROOM_WINDOW_FROST, instanceId, roomWindow, cleaned);
 #endif
 
-            if (WindowPortals.s_WindowPortalInstanceId == instanceId) WindowPortals.ApplyWindowPane(roomWindow, cleaned);
+            if (WindowPortals.s_WindowPortalInstanceId == instanceId) RoomWindowPanes.ApplyWindowPane(roomWindow, cleaned);
         }
 
         // Which record a room window follows: its window outside when it has one, its own otherwise.

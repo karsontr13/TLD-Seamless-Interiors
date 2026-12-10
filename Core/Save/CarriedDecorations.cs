@@ -138,7 +138,7 @@ namespace SeamlessInteriors
         private static string FindOwningBuildingId(Il2CppTLD.Placement.Placeable placeable)
         {
             foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
-                if (instance != null && instance.MasterInterior != null && SaveData.IsRoomsOwnObject(instance, placeable))
+                if (instance != null && instance.MasterInterior != null && RoomPlaceableSave.IsRoomsOwnObject(instance, placeable))
                     return instance.Config.ResolvedInstanceId;
             return null;
         }

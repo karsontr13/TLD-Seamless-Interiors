@@ -512,7 +512,7 @@ namespace SeamlessInteriors
             tickStart = PerfProbe.Step("TickSafehouseCustomizationPlus", tickStart);
 
             // A shell left in a RandomBurnedHouses group the game switched off after the load.
-            Environment.TickShellVariantGuard();
+            ShellMatching.TickShellVariantGuard();
             tickStart = PerfProbe.Step("TickShellVariantGuard", tickStart);
 
             // While customizing inside a building, the "junk cleared" flag answers for it (Junk.cs).
@@ -535,7 +535,7 @@ namespace SeamlessInteriors
             tickStart = PerfProbe.Step("TickWindowFrostFires", tickStart);
             WindowFrostState.TickWindowFrostReturn();
             tickStart = PerfProbe.Step("TickWindowFrostReturn", tickStart);
-            WindowSashes.TickOutsideOpenWindows();  // open windows seen from outside, taken down first on the way in
+            OutsideSashes.TickOutsideOpenWindows();  // open windows seen from outside, taken down first on the way in
             tickStart = PerfProbe.Step("TickOutsideOpenWindows", tickStart);
             CoverLayers.TickWindowCoverLayers();   // the frost and snow drawn on the room's glass
             tickStart = PerfProbe.Step("TickWindowCoverLayers", tickStart);
@@ -608,7 +608,7 @@ namespace SeamlessInteriors
                 }
                 else
                 {
-                    try { LegacyImport.DumpLegacySaveDiagnostics(); }
+                    try { LegacyImportDiagnostics.DumpLegacySaveDiagnostics(); }
                     catch (System.Exception exception) { ModLogger.ErrorOnce("[LEGACY-DIAG] Error", exception); }
 
                     LoadingScreen.ShowScreenNotice("Legacy save diagnosis written to the log", 3f);
@@ -1046,7 +1046,7 @@ namespace SeamlessInteriors
             }
 
             // Clear the template snapshots: a load cut short by this unload never reached its own cleanup.
-            Environment.DestroyPristineTemplates();
+            InteriorTemplates.DestroyPristineTemplates();
         }
 
         public override void OnGUI()

@@ -60,7 +60,7 @@ namespace SeamlessInteriors
             {
                 // The shell is read only when a window has not been measured yet this session.
                 Vector3[] shellWorld; int[] shellTriangles;
-                OutsideInPortals.TryGetShellWorldMesh(instance, out shellWorld, out shellTriangles);
+                OutsideInRecess.TryGetShellWorldMesh(instance, out shellWorld, out shellTriangles);
                 shape = MeasureOutsideCoverShape(apertureIndex, pane, glass, shellWorld, shellTriangles);
                 s_OutsideCoverShapes[shapeKey] = shape;
             }
@@ -74,9 +74,9 @@ namespace SeamlessInteriors
             if (WindowClearing.CleansLowerThirdOnly(OutsideInPortals.s_OutsideInInstanceId, apertureIndex)) layer.CleanTop = WindowClearing.CLEAN_REACH_FRACTION;
             var opening = apertureIndex < OutsideInBuildings.s_OutsideIn.ApertureOpenings.Count ? OutsideInBuildings.s_OutsideIn.ApertureOpenings[apertureIndex] : default(InteriorWindowOpening);
             stepStart = PerfProbe.Step("cover-window-measure", stepStart);
-            CoverLayers.MakeCoverBank(layer, CoverLayers.CoverBankMaterial(opening), "SeamlessInteriors_OutsideSnow_" + apertureIndex);
+            CoverLayers.MakeCoverBank(layer, CoverBanks.CoverBankMaterial(opening), "SeamlessInteriors_OutsideSnow_" + apertureIndex);
             // Built one a frame from TickOutsideCovers: all at once they stalled the dressing.
-            CoverLayers.StartCoverTables(layer, width / height);
+            CoverFrostPainting.StartCoverTables(layer, width / height);
             OutsideInBuildings.s_OutsideIn.Covers[apertureIndex] = layer;
             PerfProbe.Step("cover-window-finish", stepStart);
         }
@@ -90,14 +90,14 @@ namespace SeamlessInteriors
             // Keeps the bank in front of the room picture and behind the frame's outer face so the frame covers its ends.
             int[] near = shellWorld != null ? TrianglesNearWindow(shellWorld, shellTriangles, pane, glass) : null;
             float relief;
-            if (shellWorld == null || !OutsideInPortals.TryMeasureWindowRelief(pane, glass, shellWorld, near, out relief)) relief = 0.03f;
+            if (shellWorld == null || !OutsideInRecess.TryMeasureWindowRelief(pane, glass, shellWorld, near, out relief)) relief = 0.03f;
             float room = Mathf.Max(relief - pane.Toward - 0.004f - OUTSIDE_BANK_BEHIND_FRAME, 0.006f);
             shape.BankDepth = room * 0.55f; shape.BankReach = room * 0.45f;
 
             // Trapper's bar is a single sheet of glass behind a bar 1 cm proud: the frost
             // and the bank stood in front of it. They are cut at the bar instead of going behind it.
             float barLow = 0f, barHigh = 0f;
-            bool bar = shellWorld != null && OutsideInPortals.TryMeasureShellBar(pane, near, shellWorld, out barLow, out barHigh);
+            bool bar = shellWorld != null && OutsideInRecess.TryMeasureShellBar(pane, near, shellWorld, out barLow, out barHigh);
             bool shallowBar = bar && relief < pane.Toward + OutsideInPortals.OUTSIDE_IN_FROST_PROUD_OF_QUAD + OUTSIDE_SHALLOW_BAR;
             if (shallowBar)
             {
@@ -180,7 +180,7 @@ namespace SeamlessInteriors
             if (panes.Count == 0) panes.Add(new[] { -glass.y, -glass.x, glass.z, glass.w, 0f });
             CoverLayers.MergeTouchingPanes(panes);
             if (bar) CoverLayers.SplitPanesAtBar(panes, barLow, barHigh);
-            CoverLayers.MarkBarsAbove(panes);
+            CoverBanks.MarkBarsAbove(panes);
             return panes;
         }
 
@@ -240,7 +240,7 @@ namespace SeamlessInteriors
             WindowCover.GetWindowCover(OutsideInPortals.s_OutsideInInstanceId, aperture, false, out frost, out snow);
             float bankSnow = WindowPortals.InsideOutShowSnowSlab && !BrokenGlass.IsApertureBroken(aperture) ? snow : 0f;
             if (layer.SnowShown < 0f || Mathf.Abs(bankSnow - layer.SnowShown) >= CoverLayers.COVER_SNOW_STEP || (bankSnow == 0f) != (layer.SnowShown == 0f))
-                CoverLayers.BuildCoverBank(layer, bankSnow);
+                CoverBanks.BuildCoverBank(layer, bankSnow);
             bool show = layer.SnowShown > 0f;
             if (layer.BankGameObject.activeSelf != show) layer.BankGameObject.SetActive(show);
         }
@@ -257,7 +257,7 @@ namespace SeamlessInteriors
         {
             var covers = OutsideInBuildings.s_OutsideIn.Covers;
             if (covers.Count == 0) return;
-            CoverLayers.PumpCoverFills(covers);
+            CoverFrostPainting.PumpCoverFills(covers);
 
             // Banks not built yet: one a frame, every frame, so the snow is up a few frames after dressing.
             int banks = 0;
@@ -292,7 +292,7 @@ namespace SeamlessInteriors
             OutsideInBuildings.s_OutsideIn.CoversNextTick = real + 1f;
             OutsideInBuildings.s_OutsideIn.CoversLive = live;
 
-            Color light = CoverLayers.CoverSnowLight();
+            Color light = CoverBanks.CoverSnowLight();
             int fills = 0, firstFills = 0;
             for (int apertureIndex = 0; apertureIndex < covers.Count; apertureIndex++)
             {
@@ -313,7 +313,7 @@ namespace SeamlessInteriors
                 if (fresh && firstFills >= 1) { OutsideInBuildings.s_OutsideIn.CoversNextTick = 0f; continue; }
                 if (fresh || (fills < 2 && (Mathf.Abs(frost - layer.FrostShown) >= CoverLayers.COVER_FROST_STEP || (frost == 0f) != (layer.FrostShown == 0f))))
                 {
-                    CoverLayers.FillCoverFrost(layer, frost);
+                    CoverFrostPainting.FillCoverFrost(layer, frost);
                     if (fresh) firstFills++; else fills++;
                 }
                 if (layer.FrostMaterial.color != light) layer.FrostMaterial.color = light;

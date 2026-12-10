@@ -223,11 +223,11 @@ namespace SeamlessInteriors
                 if (gear == null || gear.gameObject == null) continue;
 
                 // Only items actually standing in the building count: items the player picked up are switched off but still in the hierarchy, and their guids must not enter this set.
-                if (!gear.gameObject.activeSelf || !SaveData.IsHierarchyActiveUpTo(gear.transform, masterTransform))
+                if (!gear.gameObject.activeSelf || !RoomGearSave.IsHierarchyActiveUpTo(gear.transform, masterTransform))
                 {
                     // Remembered apart, by name and place only, for ONE use below: a copy left
                     // where a parked room used to stand. See ownedOffCells.
-                    if (instance.Config.IsParked && !SaveData.IsInsideContainer(gear.transform, masterTransform))
+                    if (instance.Config.IsParked && !RoomGearSave.IsInsideContainer(gear.transform, masterTransform))
                     {
                         DedupEntry off;
                         off.name = SaveText.CleanGearName(gear.gameObject.name);
@@ -239,7 +239,7 @@ namespace SeamlessInteriors
                     }
                     continue;
                 }
-                if (SaveData.IsInsideContainer(gear.transform, masterTransform)) continue;
+                if (RoomGearSave.IsInsideContainer(gear.transform, masterTransform)) continue;
 
                 var ownedGuid = gear.GetComponent<Il2Cpp.ObjectGuid>();
                 if (!string.IsNullOrEmpty(ModServices.ModGuidRegistry.ModGuid(ownedGuid)))
@@ -284,13 +284,13 @@ namespace SeamlessInteriors
                     if (instance == null || instance.MasterInterior == null || !instance.RunCompleted || instance.ContentHydrated) continue;
                     Bounds filter;
                     if (!InteriorQueries.TryGetWorldFilterBounds(instance, out filter, 1.6f)) continue;
-                    string path = SaveData.GetInactiveSceneGearEntryName(instance);
+                    string path = RoomGearSave.GetInactiveSceneGearEntryName(instance);
                     if (path == null || !ModServices.Saves.Exists(path)) continue;
 
                     Transform interiorTransform = instance.MasterInterior.transform;
                     var guids = new HashSet<string>();
                     var cells = new Dictionary<long, List<DedupEntry>>();
-                    foreach (var gearSaveEntry in SaveData.ParseGearFile(ModServices.Saves.Read(path)))
+                    foreach (var gearSaveEntry in RoomGearSave.ParseGearFile(ModServices.Saves.Read(path)))
                     {
                         if (gearSaveEntry == null || string.IsNullOrEmpty(gearSaveEntry.name)) continue;
                         if (!string.IsNullOrEmpty(gearSaveEntry.guid)) guids.Add(gearSaveEntry.guid);
@@ -408,7 +408,7 @@ namespace SeamlessInteriors
                 {
                     var gear = list[index];
                     if (gear == null || gear.m_InPlayerInventory) continue;
-                    if (!ModServices.InteriorRegistry.IsUnderAnyMasterInterior(gear.transform) && !SaveData.s_GearAdoptedByRoomFile.Contains(gear)) continue;
+                    if (!ModServices.InteriorRegistry.IsUnderAnyMasterInterior(gear.transform) && !RoomGearSave.s_GearAdoptedByRoomFile.Contains(gear)) continue;
                     s_GearKeptFromGameSave.Add(gear);
                     list.RemoveAt(index);
                 }
@@ -438,7 +438,7 @@ namespace SeamlessInteriors
                 ModLogger.ErrorOnce("[GEAR-SAVE]", exception);
             }
             s_GearKeptFromGameSave.Clear();
-            SaveData.s_GearAdoptedByRoomFile.Clear();
+            RoomGearSave.s_GearAdoptedByRoomFile.Clear();
         }
 
         public static int PruneDeadGearManagerEntries()

@@ -296,7 +296,7 @@ namespace SeamlessInteriors
                 Environment.ShowCloneRenderers(instance);
                 Interactivity.RestoreInteriorItemColliders(instance);
             }
-            OutsideInPortals.PrewarmBuildingFrostSheet();
+            OutsideInFrost.PrewarmBuildingFrostSheet();
 
             LoadingScreen.ReleaseHeldScreen();
             CameraFade.FadeIn(0.5f, 0f, null);
@@ -374,7 +374,7 @@ namespace SeamlessInteriors
 
             if (SeamlessInteriorsMod.s_ScreenHeldBlack)
             {
-                OutsideInPortals.PrewarmBuildingFrostSheet();
+                OutsideInFrost.PrewarmBuildingFrostSheet();
                 LoadingScreen.ReleaseHeldScreen();
                 CameraFade.FadeIn(0.5f, 0f, null);
                 MelonCoroutines.Start(PlayerLocation.FinishPendingArrival());
@@ -420,7 +420,7 @@ namespace SeamlessInteriors
             {
                 ModServices.SceneScan.InvalidateAll();
                 ModServices.PlayerRefs.Reset();
-                Environment.PruneStrippedMaterialCache();
+                InteriorCloneLighting.PruneStrippedMaterialCache();
             }
             else
             {
@@ -455,7 +455,7 @@ namespace SeamlessInteriors
 
             // The shells measured for window dressing go with the region.
             if (unloadedSupportedExterior)
-                OutsideInPortals.ForgetShellWorldMeshes();
+                OutsideInRecess.ForgetShellWorldMeshes();
 
             // The region records read for pre-mod save lookups go with the region.
             if (unloadedSupportedExterior)
@@ -488,7 +488,6 @@ namespace SeamlessInteriors
 
             if (instance.CustomKillers != null) instance.CustomKillers.Clear();
             instance.BuildQueued = false;
-
         }
 
         // Resets a building whose unfinished clone is destroyed with the scene.
@@ -649,7 +648,7 @@ namespace SeamlessInteriors
             instance.InteriorPersisted = false;
 
             // Put this clone's fires back in front of FireManager: the persist path does not go through Run(), and a fire not in its lists is left out of the next save.
-            SaveData.RegisterCloneFiresWithManager();
+            RoomFireSave.RegisterCloneFiresWithManager();
 
             // In the persist flow the clone survives, so the junk state is re-synchronised from the save file.
             Junk.RestoreJunkState(instance);
@@ -680,7 +679,7 @@ namespace SeamlessInteriors
                     instance.InteriorTrigger = killer.GetComponent<BoxCollider>();
             }
 
-            Bounds interiorBounds = Environment.ComputeLocalInteriorBounds(instance.MasterInterior, instance.Config.BoundsRadius);
+            Bounds interiorBounds = ShellMatching.ComputeLocalInteriorBounds(instance.MasterInterior, instance.Config.BoundsRadius);
 
             // Refresh the InteriorTrigger bounds with the padded version too
             // (used by the IsPositionInside fallback).
