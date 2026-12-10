@@ -36,13 +36,6 @@ namespace SeamlessInteriors
         private const string SHARED_GUID_MARKER = "5ea111d5";
         private const float SHARED_GUID_INDEX_INTERVAL_SECONDS = 2f;
 
-        internal sealed class SharedGuidEntry
-        {
-            internal GameObject Owner;
-            internal string OwnGuid;
-            internal string SharedGuid;
-        }
-
         internal static readonly Dictionary<int, SharedGuidEntry> s_SharedGuidEntries = new Dictionary<int, SharedGuidEntry>();
         internal static readonly Dictionary<string, GameObject> s_SharedGuidObjects = new Dictionary<string, GameObject>();
         private static float s_NextSharedGuidIndexTime;
@@ -309,17 +302,6 @@ namespace SeamlessInteriors
         // ─── Partner figures ───
 
         private const float PARTNER_RENDERER_REFRESH_SECONDS = 0.5f;
-
-        private sealed class PartnerFigure
-        {
-            internal int RootInstanceId;
-            internal readonly List<Renderer> Renderers = new List<Renderer>();
-            internal readonly List<int> SavedLayers = new List<int>();
-            internal bool Altered;
-            internal int Layer = -1;
-            internal bool Hidden;
-            internal float NextRefresh;
-        }
 
         private static readonly Dictionary<int, PartnerFigure> s_PartnerFigures = new Dictionary<int, PartnerFigure>();
 

@@ -199,6 +199,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Core\LiveObjectCheck.cs" />
+    <Compile Include="Core\Multiplayer\RoomRandomSet.cs" />
     <Compile Include="Core\ModLogger.cs" />
     <Compile Include="Core\SaveStore.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.SaveStoreMigration.cs" />
@@ -406,6 +407,9 @@
     <Compile Include="Core\ClonedInteriorLightingGuard\AmbientState.cs" />
     <Compile Include="Core\DeferredCall.cs" />
     <Compile Include="Core\PerfProbe.cs" />
+    <Compile Include="Core\Multiplayer\SharedGuidEntry.cs" />
+    <Compile Include="Core\Multiplayer\PartnerFigure.cs" />
+    <Compile Include="Core\Multiplayer\RememberedSharedGuid.cs" />
     <Compile Include="Patches\Action_NomadRequirementsPatches.cs" />
     <Compile Include="Patches\Action_WhiteoutGearRequirementsPatches.cs" />
     <Compile Include="Patches\GameAudioManagerPatches.cs" />

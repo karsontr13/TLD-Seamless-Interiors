@@ -18,12 +18,6 @@ namespace SeamlessInteriors
         // Houses of one type share guids, so a remembered id is given only to the object standing where it was saved.
         private const float REMEMBERED_SPOT_DISTANCE_METERS = 0.5f;
 
-        private struct RememberedSharedGuid
-        {
-            internal Vector3 Position;
-            internal string SharedGuid;
-        }
-
         // Ids read from the save that no object has taken yet, by the object's own guid.
         private static readonly Dictionary<string, List<RememberedSharedGuid>> s_RememberedSharedGuids =
             new Dictionary<string, List<RememberedSharedGuid>>();
@@ -81,7 +75,7 @@ namespace SeamlessInteriors
         internal static void KeepSharedGuid(GameObject gameObject, string newOwnGuid, string sharedGuid)
         {
             if (string.IsNullOrEmpty(sharedGuid)) return;
-            SharedWorld.s_SharedGuidEntries[gameObject.GetInstanceID()] = new SharedWorld.SharedGuidEntry { Owner = gameObject, OwnGuid = newOwnGuid, SharedGuid = sharedGuid };
+            SharedWorld.s_SharedGuidEntries[gameObject.GetInstanceID()] = new SharedGuidEntry { Owner = gameObject, OwnGuid = newOwnGuid, SharedGuid = sharedGuid };
             SharedWorld.s_SharedGuidObjects[sharedGuid] = gameObject;
         }
 
@@ -93,7 +87,7 @@ namespace SeamlessInteriors
 
             var lines = new List<string>();
             var heldByObjects = new HashSet<string>();
-            foreach (SharedWorld.SharedGuidEntry entry in SharedWorld.s_SharedGuidEntries.Values)
+            foreach (SharedGuidEntry entry in SharedWorld.s_SharedGuidEntries.Values)
             {
                 if (entry.Owner == null || ObjectGuid.MaybeGetGuidFromGameObject(entry.Owner) != entry.OwnGuid) continue;
                 heldByObjects.Add(entry.SharedGuid);
