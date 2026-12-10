@@ -1698,19 +1698,26 @@ namespace SeamlessInteriors
             TeardownWindowPortals();
         }
 
+        // One teardown step: a failure is logged and the next step still runs.
+        private static void RunTeardownStep(string stepName, System.Action step)
+        {
+            try { step(); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce($"[WINPORTAL] Teardown step {stepName} failed", exception); }
+        }
+
         public static void TeardownWindowPortals()
         {
             // Each cleanup step stands alone, so one failure does not abandon the rest and leave a half-removed portal system.
 
-            try { EndHidingParkedRoomShadow(); } catch { }
-            try { EndLimitingParkedViewDistance(); } catch { }
-            try { EndSkippingHiddenWindows(); } catch { }
-            try { EndWindowViewAmbient(); } catch { }
-            try { EndIndoorMoonlight(); } catch { }
-            try { TeardownWallCameras(); } catch { }
-            try { TeardownViewMotion(); } catch { }
-            try { TeardownGlassSnow(); } catch { }
-            try { TeardownWindowCoverLayers(); } catch { }
+            RunTeardownStep(nameof(EndHidingParkedRoomShadow), EndHidingParkedRoomShadow);
+            RunTeardownStep(nameof(EndLimitingParkedViewDistance), EndLimitingParkedViewDistance);
+            RunTeardownStep(nameof(EndSkippingHiddenWindows), EndSkippingHiddenWindows);
+            RunTeardownStep(nameof(EndWindowViewAmbient), EndWindowViewAmbient);
+            RunTeardownStep(nameof(EndIndoorMoonlight), EndIndoorMoonlight);
+            RunTeardownStep(nameof(TeardownWallCameras), TeardownWallCameras);
+            RunTeardownStep(nameof(TeardownViewMotion), TeardownViewMotion);
+            RunTeardownStep(nameof(TeardownGlassSnow), TeardownGlassSnow);
+            RunTeardownStep(nameof(TeardownWindowCoverLayers), TeardownWindowCoverLayers);
 
             s_RowHiddenRoomObjects.Clear();   // before the list below switches them back on
             for (int index = 0; index < s_WindowPortalHiddenBackdrops.Count; index++)
