@@ -1813,6 +1813,49 @@ namespace SeamlessInteriors
 
         private static void BuildOutsideInFrostOverlays(SeamlessInteriorInstance instance)
         {
+            ResetOutsideInFrostEntries();
+
+            if (instance == null || instance.ExteriorShell == null || instance.MasterInterior == null) return;
+
+            long stepStart = PerfProbe.Begin();
+            Texture frostTexture = FindOutsideInFrostTexture(instance, out Vector2 frostScale, out Vector2 frostOffset);
+
+            stepStart = PerfProbe.Step("frost-sheet-search", stepStart);
+            Shader frostShader = OutsideInFrostTakesShadows ? FindOutsideInShadowedFrostShader() : null;
+            bool shadowed = frostShader != null;
+            if (!shadowed) frostShader = Shader.Find(OUTSIDE_IN_FROST_SHADER);
+            if (frostTexture == null || frostShader == null) return;
+            OutsideInBuildings.s_OutsideIn.FrostShadowed = shadowed;
+
+            if (!ReadShellGlass(instance, out Vector3[] world, out Vector2[] shellTextureCoordinates, out int[] triangles)) return;
+
+            stepStart = PerfProbe.Step("frost-shell-mesh", stepStart);
+            CreateOutsideInFrostMaterials(frostShader, shadowed, frostTexture, frostScale, frostOffset);
+
+            stepStart = PerfProbe.Step("frost-material", stepStart);
+            var paneVertices = new List<Vector3>(64);
+            var paneTextureCoordinates = new List<Vector2>(64);
+
+            // Collected for every window first and built afterwards, because a window may end up
+            // wearing another window's layout. See BorrowOutsideInFrostLayouts.
+            var layoutVertices = new Vector3[s_OutsideInApertures.Count][];
+            var layoutTextureCoordinates = new Vector2[s_OutsideInApertures.Count][];
+
+            CollectOutsideInFrostLayouts(instance, world, shellTextureCoordinates, triangles, layoutVertices, layoutTextureCoordinates, paneVertices, paneTextureCoordinates);
+
+            stepStart = PerfProbe.Step("frost-layouts", stepStart);
+            BorrowOutsideInFrostLayouts(instance, layoutVertices, layoutTextureCoordinates);
+
+            int built = CreateOutsideInFrostObjects(instance, layoutVertices, layoutTextureCoordinates, paneVertices, paneTextureCoordinates, shadowed);
+
+            stepStart = PerfProbe.Step("frost-overlays", stepStart);
+            if (SeamlessInteriorsMod.s_PrefVerboseLogging != null && SeamlessInteriorsMod.s_PrefVerboseLogging.Value)
+                ModLogger.Info($"[OUTSIDE-IN] Frost overlay built on {built} windows (from {triangles.Length / 3} glass triangles).");
+        }
+
+        // Removes the old overlays and gives every window an empty entry.
+        private static void ResetOutsideInFrostEntries()
+        {
             DestroyOutsideInFrostOverlays();
             s_OutsideInGlassRectangles.Clear();
             OutsideInBuildings.s_OutsideIn.FrostRectangles.Clear();
@@ -1824,13 +1867,15 @@ namespace SeamlessInteriors
                 var tablePane = s_OutsideInApertures[index];
                 s_OutsideInGlassRectangles.Add(new Vector4(-tablePane.Width * 0.5f, tablePane.Width * 0.5f, -tablePane.Height * 0.5f, tablePane.Height * 0.5f));
             }
+        }
 
-            if (instance == null || instance.ExteriorShell == null || instance.MasterInterior == null) return;
-
-            long stepStart = PerfProbe.Begin();
+        // Finds the see-through frost sheet the overlays are painted from, or null.
+        private static Texture FindOutsideInFrostTexture(SeamlessInteriorInstance instance, out Vector2 frostScale, out Vector2 frostOffset)
+        {
             // The frost outside is painted from the building's own see-through sheet in every building; off, the room's sheet is looked for first.
             Texture frostTexture = null;
-            Vector2 frostScale = Vector2.one, frostOffset = Vector2.zero;
+            frostScale = Vector2.one;
+            frostOffset = Vector2.zero;
             bool fromBuildingSheet = OutsideInFrostFromBuildingSheet;
             var interiorRenderers = instance.MasterInterior.GetComponentsInChildren<MeshRenderer>(true);
             for (int index = 0; index < interiorRenderers.Length && frostTexture == null && !fromBuildingSheet; index++)
@@ -1863,16 +1908,15 @@ namespace SeamlessInteriors
                         ModLogger.Info($"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: the room has no frosted glass of its own; the frost is taken from the see-through variant of the building's own pane sheet ('{best.name}', texture '{frostTexture.name}').");
                 }
             }
+            return frostTexture;
+        }
 
-            stepStart = PerfProbe.Step("frost-sheet-search", stepStart);
-            Shader frostShader = OutsideInFrostTakesShadows ? FindOutsideInShadowedFrostShader() : null;
-            bool shadowed = frostShader != null;
-            if (!shadowed) frostShader = Shader.Find(OUTSIDE_IN_FROST_SHADER);
-            if (frostTexture == null || frostShader == null) return;
-            OutsideInBuildings.s_OutsideIn.FrostShadowed = shadowed;
-
-            // The shell's most detailed mesh that carries a glass submesh. The overlays are their
-            // own objects, so they do not care which LOD the shell happens to be showing.
+        // Reads the glass triangles of the shell's most detailed mesh that has them, in world space.
+        private static bool ReadShellGlass(SeamlessInteriorInstance instance, out Vector3[] world, out Vector2[] shellTextureCoordinates, out int[] triangles)
+        {
+            world = null;
+            shellTextureCoordinates = null;
+            triangles = null;
             Mesh shellMesh = null; Transform shellTransform = null; int glassSubmesh = -1;
             var shellRenderers = instance.ExteriorShell.GetComponentsInChildren<MeshRenderer>(true);
             for (int index = 0; index < shellRenderers.Length; index++)
@@ -1883,26 +1927,30 @@ namespace SeamlessInteriors
                 if (filter == null || filter.sharedMesh == null || !filter.sharedMesh.isReadable) continue;
 
                 Material[] materials = renderer.sharedMaterials;
-                for (int deepIndex = 0; deepIndex < materials.Length && deepIndex < filter.sharedMesh.subMeshCount; deepIndex++)
+                for (int materialIndex = 0; materialIndex < materials.Length && materialIndex < filter.sharedMesh.subMeshCount; materialIndex++)
                 {
-                    if (materials[deepIndex] == null) continue;
-                    if (!ShellWindows.IsShellGlassMaterial(materials[deepIndex])) continue;
+                    if (materials[materialIndex] == null) continue;
+                    if (!ShellWindows.IsShellGlassMaterial(materials[materialIndex])) continue;
                     if (shellMesh != null && filter.sharedMesh.vertexCount <= shellMesh.vertexCount) continue;
-                    shellMesh = filter.sharedMesh; shellTransform = renderer.transform; glassSubmesh = deepIndex;
+                    shellMesh = filter.sharedMesh; shellTransform = renderer.transform; glassSubmesh = materialIndex;
                 }
             }
-            if (shellMesh == null) return;
+            if (shellMesh == null) return false;
 
             Vector3[] vertices = shellMesh.vertices;
-            Vector2[] uvs = shellMesh.uv;
-            int[] triangles = shellMesh.GetTriangles(glassSubmesh);
-            if (vertices == null || uvs == null || triangles == null || uvs.Length != vertices.Length) return;
+            shellTextureCoordinates = shellMesh.uv;
+            triangles = shellMesh.GetTriangles(glassSubmesh);
+            if (vertices == null || shellTextureCoordinates == null || triangles == null || shellTextureCoordinates.Length != vertices.Length) return false;
 
             // To world space once, not once per window.
-            var world = new Vector3[vertices.Length];
+            world = new Vector3[vertices.Length];
             for (int index = 0; index < vertices.Length; index++) world[index] = shellTransform.TransformPoint(vertices[index]);
+            return true;
+        }
 
-            stepStart = PerfProbe.Step("frost-shell-mesh", stepStart);
+        // Makes the frost material, and the glass tint behind it when the frost takes shadows.
+        private static void CreateOutsideInFrostMaterials(Shader frostShader, bool shadowed, Texture frostTexture, Vector2 frostScale, Vector2 frostOffset)
+        {
             s_OutsideInFrostMaterial = new Material(frostShader);
             s_OutsideInFrostMaterial.name = "SeamlessInteriors_FrostedPane";
             OutsideInBuildings.s_OutsideIn.FrostSheetSource = frostTexture;
@@ -1915,8 +1963,8 @@ namespace SeamlessInteriors
             // The frost draws after the portal quad (2600) and after a view part way through a fade; the cut-out frost keeps its shader's own place because it writes depth.
             if (shadowed)
             {
-                float bright = Mathf.Clamp01(OutsideInFrostBrightness);
-                s_OutsideInFrostMaterial.color = new Color(bright, bright, bright, 1f);
+                float brightness = Mathf.Clamp01(OutsideInFrostBrightness);
+                s_OutsideInFrostMaterial.color = new Color(brightness, brightness, brightness, 1f);
                 s_OutsideInFrostMaterial.SetFloat("_Cutoff", Mathf.Clamp01(OutsideInFrostCutoff));
                 if (s_OutsideInGlassTintMaterial == null)
                 {
@@ -1933,21 +1981,15 @@ namespace SeamlessInteriors
             }
             else
             {
-                float bright = Mathf.Clamp01(OutsideInFrostBrightness);
+                float brightness = Mathf.Clamp01(OutsideInFrostBrightness);
                 s_OutsideInFrostMaterial.renderQueue = ViewFade.WINDOW_VIEW_FADE_RENDER_QUEUE + 10;
-                s_OutsideInFrostMaterial.color = new Color(bright, bright, bright, Mathf.Clamp01(OutsideInFrostStrength));
+                s_OutsideInFrostMaterial.color = new Color(brightness, brightness, brightness, Mathf.Clamp01(OutsideInFrostStrength));
             }
+        }
 
-            stepStart = PerfProbe.Step("frost-material", stepStart);
-            var paneVertices = new List<Vector3>(64);
-            var paneTextureCoordinates = new List<Vector2>(64);
-            int built = 0;
-
-            // Collected for every window first and built afterwards, because a window may end up
-            // wearing another window's layout. See BorrowOutsideInFrostLayouts.
-            var layoutVertices = new Vector3[s_OutsideInApertures.Count][];
-            var layoutTextureCoordinates = new Vector2[s_OutsideInApertures.Count][];
-
+        // Copies each paired window's glass triangles onto its pane and measures the glass.
+        private static void CollectOutsideInFrostLayouts(SeamlessInteriorInstance instance, Vector3[] world, Vector2[] shellTextureCoordinates, int[] triangles, Vector3[][] layoutVertices, Vector2[][] layoutTextureCoordinates, List<Vector3> paneVertices, List<Vector2> paneTextureCoordinates)
+        {
             for (int apertureIndex = 0; apertureIndex < s_OutsideInApertures.Count; apertureIndex++)
             {
                 var pane = s_OutsideInApertures[apertureIndex];
@@ -1990,7 +2032,7 @@ namespace SeamlessInteriors
                         glassRectangle.x = Mathf.Min(glassRectangle.x, across); glassRectangle.y = Mathf.Max(glassRectangle.y, across);
                         glassRectangle.z = Mathf.Min(glassRectangle.z, upward); glassRectangle.w = Mathf.Max(glassRectangle.w, upward);
                     }
-                    paneTextureCoordinates.Add(uvs[triangles[triangleStart]]); paneTextureCoordinates.Add(uvs[triangles[triangleStart + 1]]); paneTextureCoordinates.Add(uvs[triangles[triangleStart + 2]]);
+                    paneTextureCoordinates.Add(shellTextureCoordinates[triangles[triangleStart]]); paneTextureCoordinates.Add(shellTextureCoordinates[triangles[triangleStart + 1]]); paneTextureCoordinates.Add(shellTextureCoordinates[triangles[triangleStart + 2]]);
                 }
 
                 if (paneVertices.Count == 0) continue;
@@ -1998,10 +2040,12 @@ namespace SeamlessInteriors
                 layoutVertices[apertureIndex] = paneVertices.ToArray();
                 layoutTextureCoordinates[apertureIndex] = paneTextureCoordinates.ToArray();
             }
+        }
 
-            stepStart = PerfProbe.Step("frost-layouts", stepStart);
-            BorrowOutsideInFrostLayouts(instance, layoutVertices, layoutTextureCoordinates);
-
+        // Creates the hidden overlay object of every window with a layout and returns how many.
+        private static int CreateOutsideInFrostObjects(SeamlessInteriorInstance instance, Vector3[][] layoutVertices, Vector2[][] layoutTextureCoordinates, List<Vector3> paneVertices, List<Vector2> paneTextureCoordinates, bool shadowed)
+        {
+            int built = 0;
             for (int apertureIndex = 0; apertureIndex < s_OutsideInApertures.Count; apertureIndex++)
             {
                 if (layoutVertices[apertureIndex] == null) continue;
@@ -2049,10 +2093,7 @@ namespace SeamlessInteriors
                 s_OutsideInFrostOverlays[apertureIndex] = overlay;
                 built++;
             }
-
-            stepStart = PerfProbe.Step("frost-overlays", stepStart);
-            if (SeamlessInteriorsMod.s_PrefVerboseLogging != null && SeamlessInteriorsMod.s_PrefVerboseLogging.Value)
-                ModLogger.Info($"[OUTSIDE-IN] Frost overlay built on {built} windows (from {triangles.Length / 3} glass triangles).");
+            return built;
         }
 
         // The outside of a window wears the frost its own room window wears inside: the building pane of like size whose UVs cover what the room glass covers; a window with no such pane keeps its own layout.
