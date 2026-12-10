@@ -8,6 +8,17 @@ namespace SeamlessInteriors
 {
     internal static class OutsideInWallCameras
     {
+        // One camera per wall for the views into a room; off uses one camera per pane.
+        internal static void RegisterPreferences(MelonPreferences_Category category)
+        {
+            s_PrefOutsideInWallCameras = category.CreateEntry<bool>(
+                "OutsideInWallCameras",
+                true,
+                "One Camera Per Wall From Outside",
+                "Looking into a building from outside, draw all the windows on one wall with one camera instead of one camera per window, so more of them show the room at once. Off uses one camera per window."
+            );
+        }
+
         // One camera per wall for the views into a room too: panes whose carry maps agree within tight allowances share a camera that draws from the eye, hiding the room's pieces on the viewer's side.
 
         private const float OUTSIDE_IN_WALL_SAME_FIT = 0.01f;
@@ -154,7 +165,7 @@ namespace SeamlessInteriors
         }
         private const float OUTSIDE_IN_WALL_HIDE_REACH = 40f;
 
-        internal static MelonPreferences_Entry<bool> s_PrefOutsideInWallCameras;
+        private static MelonPreferences_Entry<bool> s_PrefOutsideInWallCameras;
 
         private static bool s_OutsideInWallFaulted;
         private static int s_OutsideInWallFrame = -1;

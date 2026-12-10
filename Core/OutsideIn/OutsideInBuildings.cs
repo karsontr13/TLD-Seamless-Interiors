@@ -6,6 +6,14 @@ namespace SeamlessInteriors
 {
     internal static class OutsideInBuildings
     {
+        // How many rooms stay switched on for their windows.
+        internal static void RegisterPreferences(MelonPreferences_Category category)
+        {
+            MaxHeldRoomsEntry = category.CreateEntry<int>(
+                "WindowInteriorRoomsHeld", 3, "Rooms Kept Ready For Windows",
+                "From outside, how many nearby buildings keep their rooms switched on at once so their windows can show them, 1 to 6. Buildings standing close together stop trading places as you walk between them. Lower it on a slow machine; 1 is one building at a time.");
+        }
+
         // Several buildings at once: every supported shell in range stays dressed, the nearest few rooms are held open, and the statics forward to s_OutsideIn, the building currently bound.
 
         // A blank building is bound when there is none, so nothing here is ever null.
@@ -27,11 +35,11 @@ namespace SeamlessInteriors
         // A held room defends its place against a nearer newcomer by this factor of distance, so the last place does not change hands on every step.
         private const float OUTSIDE_IN_HELD_ROOM_ADVANTAGE = 0.85f;
 
-        internal static MelonPreferences_Entry<int> s_PrefOutsideInMaxHeldRooms;
+        internal static MelonPreferences_Entry<int> MaxHeldRoomsEntry { get; private set; }
         public static int OutsideInMaxHeldRooms
         {
-            get { return s_PrefOutsideInMaxHeldRooms != null ? Mathf.Clamp(s_PrefOutsideInMaxHeldRooms.Value, 1, 6) : 3; }
-            set { if (s_PrefOutsideInMaxHeldRooms != null) s_PrefOutsideInMaxHeldRooms.Value = value; }
+            get { return MaxHeldRoomsEntry != null ? Mathf.Clamp(MaxHeldRoomsEntry.Value, 1, 6) : 3; }
+            set { if (MaxHeldRoomsEntry != null) MaxHeldRoomsEntry.Value = value; }
         }
 
         // The private layer a room is drawn on while held for the views in from outside, or -1.

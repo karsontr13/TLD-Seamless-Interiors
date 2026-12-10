@@ -7,12 +7,23 @@ namespace SeamlessInteriors
 {
     internal static class KillerDisplay
     {
+        // Developer display of the snow killers.
+        internal static void RegisterPreferences(MelonPreferences_Category category)
+        {
+            s_PrefShowSnowKillers = category.CreateEntry<bool>(
+                "ShowSnowKillers",
+                false,
+                "Show Snow Killers",
+                "Developer display: draws every snow killer the game holds in the region as a see-through box, live: green in force, yellow listed but off, red held out by the mod. Off for play."
+            );
+        }
+
         // Developer display: every snow killer drawn as a see-through box coloured green (in force), yellow (in the game's list but inactive) or red (held out by the mod); off by default.
         private static readonly Color KILLER_COLOR_ACTIVE = new Color(0f, 1f, 0f, 0.25f);
         private static readonly Color KILLER_COLOR_IDLE = new Color(1f, 1f, 0f, 0.25f);
         private static readonly Color KILLER_COLOR_HELD_OUT = new Color(1f, 0f, 0f, 0.25f);
 
-        internal static MelonPreferences_Entry<bool> s_PrefShowSnowKillers;
+        private static MelonPreferences_Entry<bool> s_PrefShowSnowKillers;
         private static readonly List<GameObject> s_KillerDisplayBoxes = new List<GameObject>();
         private static Material s_KillerMaterialActive, s_KillerMaterialIdle, s_KillerMaterialHeldOut;
 

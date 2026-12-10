@@ -8,6 +8,29 @@ namespace SeamlessInteriors
 {
     internal static class WindowFrostState
     {
+        // How long a cleaned window stays clean, and how much faster frost returns in heavy weather.
+        internal static void RegisterPreferences(MelonPreferences_Category category)
+        {
+            WindowFrostReturnHoursEntry = category.CreateEntry<float>(
+                "WindowFrostReturnHours",
+                48f,
+                "Windows Frost Over Again After",
+                "Game hours until a cleaned window frosts over again. A fire burning in the building holds the count at zero. Heavy snow and blizzards shorten it. 0: a cleaned window stays clean for ever."
+            );
+            s_PrefWindowFrostHeavySnowRate = category.CreateEntry<float>(
+                "WindowFrostHeavySnowRate",
+                2f,
+                "Window Frost Rate In Heavy Snow",
+                "How many times faster a cleaned window frosts over again while it is snowing heavily. 1: no faster."
+            );
+            s_PrefWindowFrostBlizzardRate = category.CreateEntry<float>(
+                "WindowFrostBlizzardRate",
+                4f,
+                "Window Frost Rate In A Blizzard",
+                "How many times faster a cleaned window frosts over again during a blizzard. 1: no faster."
+            );
+        }
+
         // One cleaned-or-frosted state per window shared by both directions, keyed by shell window index, saved with the game's save and forgotten at the main menu.
         internal static readonly Dictionary<string, Dictionary<int, bool>> s_WindowCleaned
             = new Dictionary<string, Dictionary<int, bool>>();
@@ -22,11 +45,11 @@ namespace SeamlessInteriors
         internal static readonly Dictionary<string, Dictionary<int, float>> s_RoomWindowCleanedHour
             = new Dictionary<string, Dictionary<int, float>>();
 
-        internal static MelonPreferences_Entry<float> s_PrefWindowFrostReturnHours;
+        internal static MelonPreferences_Entry<float> WindowFrostReturnHoursEntry { get; private set; }
         public static float WindowFrostReturnHours
         {
-            get { return s_PrefWindowFrostReturnHours != null ? s_PrefWindowFrostReturnHours.Value : 48f; }
-            set { if (s_PrefWindowFrostReturnHours != null) s_PrefWindowFrostReturnHours.Value = value; }
+            get { return WindowFrostReturnHoursEntry != null ? WindowFrostReturnHoursEntry.Value : 48f; }
+            set { if (WindowFrostReturnHoursEntry != null) WindowFrostReturnHoursEntry.Value = value; }
         }
 
         // Asked for every window every frame from outside, so read from the game once a frame.
@@ -52,8 +75,8 @@ namespace SeamlessInteriors
         }
 
         // Heavy weather brings the frost back sooner: one saved "bonus hours" number grows by (rate - 1) per game hour of heavy weather, and each window is timed against game hours plus the bonus.
-        internal static MelonPreferences_Entry<float> s_PrefWindowFrostHeavySnowRate;
-        internal static MelonPreferences_Entry<float> s_PrefWindowFrostBlizzardRate;
+        private static MelonPreferences_Entry<float> s_PrefWindowFrostHeavySnowRate;
+        private static MelonPreferences_Entry<float> s_PrefWindowFrostBlizzardRate;
         public static float WindowFrostHeavySnowRate
         {
             get { return s_PrefWindowFrostHeavySnowRate != null ? s_PrefWindowFrostHeavySnowRate.Value : 2f; }

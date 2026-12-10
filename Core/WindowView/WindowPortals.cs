@@ -7,6 +7,17 @@ namespace SeamlessInteriors
 {
     internal static class WindowPortals
     {
+        // Frost and snow drift seen from inside a room.
+        internal static void RegisterPreferences(MelonPreferences_Category category)
+        {
+            s_PrefInsideOutFrostStrength = category.CreateEntry<float>(
+                "WindowFrostStrengthInside", 1f, "Frost Strength Inside",
+                "0 to 1. Looking out at a bright snowfield, the same frost needs full strength to read.");
+            ShowSnowSlabEntry = category.CreateEntry<bool>(
+                "WindowSnowDrift", true, "Snow Drift In Window Frames",
+                "Show the drift of snow sitting in a frosted window's frame, from both sides.");
+        }
+
         // Window portals: draws the world from the shell's position onto a quad in each window opening, one Unity-driven camera and one full-resolution render target per slot, created on demand and capped.
 
         // Quads live on a layer the portal camera does not draw, so a window never renders another window; only objects this mod creates are moved onto it.
@@ -230,7 +241,7 @@ namespace SeamlessInteriors
         internal static readonly List<Vector3> s_WindowPortalWorldOutward = new List<Vector3>();
 
         // Frost on the glass seen from inside: an uncleared pane shows its glass (with a mod-owned material) and optionally its snow slab, at a strength kept in a preference.
-        internal static MelonPreferences_Entry<float> s_PrefInsideOutFrostStrength;
+        private static MelonPreferences_Entry<float> s_PrefInsideOutFrostStrength;
         public static float InsideOutFrostStrength
         {
             get { return s_PrefInsideOutFrostStrength != null ? s_PrefInsideOutFrostStrength.Value : 1f; }
@@ -238,11 +249,11 @@ namespace SeamlessInteriors
         }
 
         // The 3D snow slab sitting in the outer frame; opaque, so it hides the view where it has geometry; kept in a preference so a tuned value survives the session.
-        internal static MelonPreferences_Entry<bool> s_PrefInsideOutShowSnowSlab;
+        internal static MelonPreferences_Entry<bool> ShowSnowSlabEntry { get; private set; }
         public static bool InsideOutShowSnowSlab
         {
-            get { return s_PrefInsideOutShowSnowSlab != null ? s_PrefInsideOutShowSnowSlab.Value : true; }
-            set { if (s_PrefInsideOutShowSnowSlab != null) s_PrefInsideOutShowSnowSlab.Value = value; }
+            get { return ShowSnowSlabEntry != null ? ShowSnowSlabEntry.Value : true; }
+            set { if (ShowSnowSlabEntry != null) ShowSnowSlabEntry.Value = value; }
         }
 
         private static Material s_WindowPortalFrostMaterial;

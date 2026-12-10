@@ -8,6 +8,17 @@ namespace SeamlessInteriors
 {
     internal static class WallCameras
     {
+        // One camera per wall for the views out; off uses one camera per window.
+        internal static void RegisterPreferences(MelonPreferences_Category category)
+        {
+            s_PrefWindowWallCameras = category.CreateEntry<bool>(
+                "WindowWallCameras",
+                true,
+                "One Camera Per Wall",
+                "In buildings whose room is kept away from its shell, draw all the windows on one wall with one camera instead of one camera per window. Off uses one camera per window."
+            );
+        }
+
         // One camera per wall for the views out of a parked room: the player's own lens moved by the group's offset and narrowed to the windows' screen rectangle; a lone window keeps its own camera.
 
         private const int WALL_GRID = 96;                      // what passed in the console
@@ -54,7 +65,7 @@ namespace SeamlessInteriors
         private const int WALL_TARGET_SLACK = 256;             // a target is kept until it is this much too big
         internal const int WALL_SCREEN_MARGIN = 2;
 
-        internal static MelonPreferences_Entry<bool> s_PrefWindowWallCameras;
+        private static MelonPreferences_Entry<bool> s_PrefWindowWallCameras;
 
         // Hand-made groups from the building's row come first, then the rules group the rest; false uses the rules alone.
         internal static bool WindowHandGroups = true;

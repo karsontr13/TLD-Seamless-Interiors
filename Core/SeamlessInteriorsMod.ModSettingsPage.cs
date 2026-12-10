@@ -194,13 +194,13 @@ namespace SeamlessInteriors
                 DoorWindowCleanKey = s_PrefDoorWindowCleanKey?.Value ?? KeyCode.Z;
                 WindowGlassKey = s_PrefWindowGlassKey?.Value ?? KeyCode.X;
                 FrostAndSnowBuildUp = s_PrefWindowFrostSnowBuildUp?.Value ?? true;
-                WindowFrostReturnsAfter = Mathf.Clamp(WindowFrostState.s_PrefWindowFrostReturnHours?.Value ?? 48f, 0f, 240f);
+                WindowFrostReturnsAfter = Mathf.Clamp(WindowFrostState.WindowFrostReturnHoursEntry?.Value ?? 48f, 0f, 240f);
                 WindowsStartClean = s_PrefClearWindowPanes?.Value ?? false;
-                SnowInWindowFrames = WindowPortals.s_PrefInsideOutShowSnowSlab?.Value ?? true;
+                SnowInWindowFrames = WindowPortals.ShowSnowSlabEntry?.Value ?? true;
                 WindowViewSharpness = Mathf.Clamp(s_PrefWindowPortalResolutionScale?.Value ?? 1f, 0.25f, 1f);
                 WindowsDrawnAtOnce = Mathf.Clamp(s_PrefWindowPortalLimit?.Value ?? 10, 1, 16);
-                RoomsSeenWithin = Mathf.Clamp(OutsideInPortals.s_PrefOutsideInPortalRange?.Value ?? 100f, 20f, 200f);
-                RoomsKeptReady = Mathf.Clamp(OutsideInBuildings.s_PrefOutsideInMaxHeldRooms?.Value ?? 3, 1, 6);
+                RoomsSeenWithin = Mathf.Clamp(OutsideInPortals.OutsideInPortalRangeEntry?.Value ?? 100f, 20f, 200f);
+                RoomsKeptReady = Mathf.Clamp(OutsideInBuildings.MaxHeldRoomsEntry?.Value ?? 3, 1, 6);
                 WindowGlow = s_PrefEnableWindowGlow?.Value ?? true;
                 GlowFlicker = s_PrefWindowGlowFlicker?.Value ?? true;
                 GlowStrength = Mathf.Clamp(s_PrefWindowGlowStrength?.Value ?? 1f, 0f, 2f);
@@ -226,16 +226,16 @@ namespace SeamlessInteriors
                 Set(s_PrefWindowGlassKey, WindowGlassKey);
                 if (s_PrefWindowFrostSnowBuildUp != null && s_PrefWindowFrostSnowBuildUp.Value != FrostAndSnowBuildUp) CoverLayers.MarkWindowCoverDirty();
                 Set(s_PrefWindowFrostSnowBuildUp, FrostAndSnowBuildUp);
-                Set(WindowFrostState.s_PrefWindowFrostReturnHours, WindowFrostReturnsAfter);
+                Set(WindowFrostState.WindowFrostReturnHoursEntry, WindowFrostReturnsAfter);
                 Set(s_PrefClearWindowPanes, WindowsStartClean);
-                Set(WindowPortals.s_PrefInsideOutShowSnowSlab, SnowInWindowFrames);
+                Set(WindowPortals.ShowSnowSlabEntry, SnowInWindowFrames);
                 Set(s_PrefWindowPortalResolutionScale, WindowViewSharpness);
                 // The cameras for the views into rooms are made once at this size, so a changed limit makes them again on the next frame that needs them.
                 bool limitChanged = s_PrefWindowPortalLimit != null && s_PrefWindowPortalLimit.Value != WindowsDrawnAtOnce;
                 Set(s_PrefWindowPortalLimit, WindowsDrawnAtOnce);
                 if (limitChanged) { OutsideInPortals.DestroyOutsideInSlots(); ViewFade.DestroyOutsideInFadeMaterials(); }
-                Set(OutsideInPortals.s_PrefOutsideInPortalRange, RoomsSeenWithin);
-                Set(OutsideInBuildings.s_PrefOutsideInMaxHeldRooms, RoomsKeptReady);
+                Set(OutsideInPortals.OutsideInPortalRangeEntry, RoomsSeenWithin);
+                Set(OutsideInBuildings.MaxHeldRoomsEntry, RoomsKeptReady);
                 Set(s_PrefEnableWindowGlow, WindowGlow);
                 Set(s_PrefWindowGlowFlicker, GlowFlicker);
                 Set(s_PrefWindowGlowStrength, GlowStrength);

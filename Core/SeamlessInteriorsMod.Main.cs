@@ -260,22 +260,9 @@ namespace SeamlessInteriors
                 "Upper limit on how many windows may show the real view in the same frame. Only the windows you can actually see are ever drawn, so this is a safety cap rather than a cost you pay. Lower it to reclaim frame rate in a building with many windows."
             );
 
-            // On by default: the wall cameras replace the per-window cameras in parked rooms; off brings the per-window cameras back at once (see WallCameras.cs).
-            WallCameras.s_PrefWindowWallCameras = s_PrefCategory.CreateEntry<bool>(
-                "WindowWallCameras",
-                true,
-                "One Camera Per Wall",
-                "In buildings whose room is kept away from its shell, draw all the windows on one wall with one camera instead of one camera per window. Off uses one camera per window."
-            );
+            WallCameras.RegisterPreferences(s_PrefCategory);
 
-            // The same for the views INTO a room from outside; see
-            // OutsideInWallCameras.cs. Off brings the per-pane cameras back at once.
-            OutsideInWallCameras.s_PrefOutsideInWallCameras = s_PrefCategory.CreateEntry<bool>(
-                "OutsideInWallCameras",
-                true,
-                "One Camera Per Wall From Outside",
-                "Looking into a building from outside, draw all the windows on one wall with one camera instead of one camera per window, so more of them show the room at once. Off uses one camera per window."
-            );
+            OutsideInWallCameras.RegisterPreferences(s_PrefCategory);
 
             // New key, replacing the WindowPortalTileSize pixel count, for the same reason as above.
             s_PrefWindowPortalResolutionScale = s_PrefCategory.CreateEntry<float>(
@@ -341,50 +328,12 @@ namespace SeamlessInteriors
                 "Hold this key at a room window: with a prybar or a knife it takes out whole glass, with Window Glass in your pack it mends a broken window. None turns it off."
             );
 
-            // How long a cleaned window stays clean (WindowFrostState.cs). New key.
-            WindowFrostState.s_PrefWindowFrostReturnHours = s_PrefCategory.CreateEntry<float>(
-                "WindowFrostReturnHours",
-                48f,
-                "Windows Frost Over Again After",
-                "Game hours until a cleaned window frosts over again. A fire burning in the building holds the count at zero. Heavy snow and blizzards shorten it. 0: a cleaned window stays clean for ever."
-            );
+            WindowFrostState.RegisterPreferences(s_PrefCategory);
 
-            // How much faster the frost returns in heavy weather. New keys. Not on the
-            // settings page: tuned by eye, like the frost strengths.
-            WindowFrostState.s_PrefWindowFrostHeavySnowRate = s_PrefCategory.CreateEntry<float>(
-                "WindowFrostHeavySnowRate",
-                2f,
-                "Window Frost Rate In Heavy Snow",
-                "How many times faster a cleaned window frosts over again while it is snowing heavily. 1: no faster."
-            );
-            WindowFrostState.s_PrefWindowFrostBlizzardRate = s_PrefCategory.CreateEntry<float>(
-                "WindowFrostBlizzardRate",
-                4f,
-                "Window Frost Rate In A Blizzard",
-                "How many times faster a cleaned window frosts over again during a blizzard. 1: no faster."
-            );
 
-            // Window tuning preferences, kept so values chosen by eye survive the session; the window set-back, drift overlap and two view dials ended at zero and are no longer preferences.
-            OutsideInPortals.s_PrefOutsideInFrostedPane = s_PrefCategory.CreateEntry<bool>(
-                "WindowFrostOutside", true, "Painted Frost Outside",
-                "Draw the game's painted window frost over the view into the room.");
-            OutsideInPortals.s_PrefOutsideInFrostStrength = s_PrefCategory.CreateEntry<float>(
-                // New key replacing "WindowFrostStrengthOutside", since the frost is now the building's own sheet tuned at full strength.
-                "WindowFrostStrengthFromOutside", 1f, "Frost Strength Outside",
-                "0 to 1. How solid the frosted pane is drawn over the view into a room. 1 is the building's own pane as tuned.");
-            // New key (range raised from 50 to 100 m); the old "WindowInteriorRange" would have kept 50 in existing files.
-            OutsideInPortals.s_PrefOutsideInPortalRange = s_PrefCategory.CreateEntry<float>(
-                "WindowInteriorRangeMeters", 100f, "Interior Visible Through Windows Within",
-                "From outside, how near a building must be, in meters, before its windows show the real room. Past this, and 5 m more once showing, a window keeps its shape, frost and drift and shows dark glass.");
-            OutsideInBuildings.s_PrefOutsideInMaxHeldRooms = s_PrefCategory.CreateEntry<int>(
-                "WindowInteriorRoomsHeld", 3, "Rooms Kept Ready For Windows",
-                "From outside, how many nearby buildings keep their rooms switched on at once so their windows can show them, 1 to 6. Buildings standing close together stop trading places as you walk between them. Lower it on a slow machine; 1 is one building at a time.");
-            WindowPortals.s_PrefInsideOutFrostStrength = s_PrefCategory.CreateEntry<float>(
-                "WindowFrostStrengthInside", 1f, "Frost Strength Inside",
-                "0 to 1. Looking out at a bright snowfield, the same frost needs full strength to read.");
-            WindowPortals.s_PrefInsideOutShowSnowSlab = s_PrefCategory.CreateEntry<bool>(
-                "WindowSnowDrift", true, "Snow Drift In Window Frames",
-                "Show the drift of snow sitting in a frosted window's frame, from both sides.");
+            OutsideInPortals.RegisterPreferences(s_PrefCategory);
+            OutsideInBuildings.RegisterPreferences(s_PrefCategory);
+            WindowPortals.RegisterPreferences(s_PrefCategory);
 
             s_PrefVerboseLogging = s_PrefCategory.CreateEntry<bool>(
                 "VerboseLogging",
@@ -394,12 +343,7 @@ namespace SeamlessInteriors
             );
             ModLogger.IsVerbose = s_PrefVerboseLogging.Value;
 
-            KillerDisplay.s_PrefShowSnowKillers = s_PrefCategory.CreateEntry<bool>(
-                "ShowSnowKillers",
-                false,
-                "Show Snow Killers",
-                "Developer display: draws every snow killer the game holds in the region as a see-through box, live: green in force, yellow listed but off, red held out by the mod. Off for play."
-            );
+            KillerDisplay.RegisterPreferences(s_PrefCategory);
 
             s_PrefFastInteriorToggle = s_PrefCategory.CreateEntry<bool>(
                 "FastInteriorToggle",

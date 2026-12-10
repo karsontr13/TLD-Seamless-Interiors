@@ -7,6 +7,20 @@ namespace SeamlessInteriors
 {
     internal static class OutsideInPortals
     {
+        // Frost over the views into rooms and how far away they are drawn.
+        internal static void RegisterPreferences(MelonPreferences_Category category)
+        {
+            s_PrefOutsideInFrostedPane = category.CreateEntry<bool>(
+                "WindowFrostOutside", true, "Painted Frost Outside",
+                "Draw the game's painted window frost over the view into the room.");
+            s_PrefOutsideInFrostStrength = category.CreateEntry<float>(
+                "WindowFrostStrengthFromOutside", 1f, "Frost Strength Outside",
+                "0 to 1. How solid the frosted pane is drawn over the view into a room. 1 is the building's own pane as tuned.");
+            OutsideInPortalRangeEntry = category.CreateEntry<float>(
+                "WindowInteriorRangeMeters", 100f, "Interior Visible Through Windows Within",
+                "From outside, how near a building must be, in meters, before its windows show the real room. Past this, and 5 m more once showing, a window keeps its shape, frost and drift and shows dark glass.");
+        }
+
         // Seeing the real interior through a shell window from outside: the quad is opaque in the window opening; the clone is kept active, moved to its own layer (with the main camera's mask edited), kept open against the watchdog and its collision suppressed, all restored on teardown.
 
         // The interior's private layer while a portal is showing it. Unused by the game.
@@ -35,11 +49,11 @@ namespace SeamlessInteriors
         // Two lifetimes: the portals are expensive and run only while a window is big enough on screen; the dressing (hidden painted panes, dark backing, frost, drifts) is nearly free and stays.
 
         // How near the player must be to a shell before its windows are worth rendering, in meters; a preference so it can be adjusted live.
-        internal static MelonPreferences_Entry<float> s_PrefOutsideInPortalRange;
+        internal static MelonPreferences_Entry<float> OutsideInPortalRangeEntry { get; private set; }
         public static float OutsideInPortalRange
         {
-            get { return s_PrefOutsideInPortalRange != null ? Mathf.Clamp(s_PrefOutsideInPortalRange.Value, 5f, OUTSIDE_IN_DRESSING_RANGE) : 100f; }
-            set { if (s_PrefOutsideInPortalRange != null) s_PrefOutsideInPortalRange.Value = value; }
+            get { return OutsideInPortalRangeEntry != null ? Mathf.Clamp(OutsideInPortalRangeEntry.Value, 5f, OUTSIDE_IN_DRESSING_RANGE) : 100f; }
+            set { if (OutsideInPortalRangeEntry != null) OutsideInPortalRangeEntry.Value = value; }
         }
 
         // Portals already drawing are kept this much further out, so a player pacing along the range line does not flick them on and off.
@@ -58,7 +72,7 @@ namespace SeamlessInteriors
         private const float OUTSIDE_IN_QUAD_OUTSET = 0.02f;
 
         // Keeps the shell's painted frost over the view per window: each paired window gets an overlay of its own glass triangles drawn in front of the quad with the see-through twin texture; needs a readable shell mesh.
-        internal static MelonPreferences_Entry<bool> s_PrefOutsideInFrostedPane;
+        private static MelonPreferences_Entry<bool> s_PrefOutsideInFrostedPane;
         public static bool OutsideInFrostedPane
         {
             get { return s_PrefOutsideInFrostedPane != null ? s_PrefOutsideInFrostedPane.Value : true; }
@@ -66,7 +80,7 @@ namespace SeamlessInteriors
         }
 
         // Overall strength of the painted frost, multiplied into the texture's own alpha; kept in a preference so a tuned value survives the session.
-        internal static MelonPreferences_Entry<float> s_PrefOutsideInFrostStrength;
+        private static MelonPreferences_Entry<float> s_PrefOutsideInFrostStrength;
         public static float OutsideInFrostStrength
         {
             get { return s_PrefOutsideInFrostStrength != null ? s_PrefOutsideInFrostStrength.Value : 0.5f; }
