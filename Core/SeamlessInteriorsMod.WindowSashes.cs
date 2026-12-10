@@ -104,7 +104,7 @@ namespace SeamlessInteriors
                 for (int index = 0; index < s_WindowSashes.Count; index++)
                 {
                     var sash = s_WindowSashes[index];
-                    if (!IsAliveDirect(sash.GameObject) || !IsAliveDirect(sash.PaneRoot)) { s_WindowSashesKey = null; return; }   // gone with its scene
+                    if (!LiveObjectCheck.IsAlive(sash.GameObject) || !LiveObjectCheck.IsAlive(sash.PaneRoot)) { s_WindowSashesKey = null; return; }   // gone with its scene
                     // A hinged pair's frost is cut by its first sash for both.
                     if (sash.HingedPanes == null) FollowFrostLayer(sash);
                     else if (IsFirstHingedSash(sash)) FollowHallFrost(sash);
@@ -1065,7 +1065,7 @@ namespace SeamlessInteriors
         private static void FollowGlass(WindowSash sash)
         {
             // Every frame per sash: Unity's null tests and != leave garbage (NoGarbageMath.cs).
-            if (!IsAliveDirect(sash.LowGlass) || !IsAliveDirect(sash.GlassRenderer)) return;
+            if (!LiveObjectCheck.IsAlive(sash.LowGlass) || !LiveObjectCheck.IsAlive(sash.GlassRenderer)) return;
             bool shown = sash.GlassRenderer.enabled && !sash.NoGameGlass;
             if (sash.LowGlass.enabled != shown) sash.LowGlass.enabled = shown;
             var gameMaterial = sash.GlassRenderer.sharedMaterial;
@@ -1081,14 +1081,14 @@ namespace SeamlessInteriors
             if (layer != null) frost = layer.FrostGameObject;
 
             // Every frame per sash: Unity's null tests and != leave garbage (NoGarbageMath.cs).
-            bool frostAlive = IsAliveDirect(frost);
+            bool frostAlive = LiveObjectCheck.IsAlive(frost);
             if (!NoGarbageMath.SameObject(frost, sash.TrackedFrost))
             {
                 DropSashFrost(sash);
                 sash.TrackedFrost = frost;
                 if (frostAlive) SplitSashFrost(sash, layer);
             }
-            if (IsAliveDirect(sash.LowFrost) && frostAlive)
+            if (LiveObjectCheck.IsAlive(sash.LowFrost) && frostAlive)
             {
                 bool frostActive = frost.activeSelf;
                 if (sash.LowFrost.activeSelf != frostActive) sash.LowFrost.SetActive(frostActive);
@@ -1265,7 +1265,7 @@ namespace SeamlessInteriors
                 // Layers made again or gone take their own uncut quad with them.
                 s_OutsideOpenStale.Clear();
                 foreach (var pair in s_OutsideOpenCuts)
-                    if (!IsAliveDirect(pair.Key.FrostGameObject) || !NoGarbageMath.SameObject(pair.Key.FrostGameObject, pair.Value.Frost)) s_OutsideOpenStale.Add(pair.Key);
+                    if (!LiveObjectCheck.IsAlive(pair.Key.FrostGameObject) || !NoGarbageMath.SameObject(pair.Key.FrostGameObject, pair.Value.Frost)) s_OutsideOpenStale.Add(pair.Key);
                 foreach (var layer in s_OutsideOpenStale) UncutOutsideFrost(layer);
 
                 foreach (var held in s_OutsideSashes) held.Wanted = false;
@@ -1287,7 +1287,7 @@ namespace SeamlessInteriors
                         {
                             int leaderRoom = outsideInBuilding.ApertureRoomWindow[glassAperture];
                             bool leaderOpen = OpenableWindows && IsRoomWindowOpen(outsideInBuilding.InstanceId, leaderRoom);
-                            if (!IsAliveDirect(layer?.FrostGameObject) || glassAperture >= outsideInBuilding.ApertureOpenings.Count
+                            if (!LiveObjectCheck.IsAlive(layer?.FrostGameObject) || glassAperture >= outsideInBuilding.ApertureOpenings.Count
                                 || IsHingedWindow(outsideInBuilding.ApertureOpenings[glassAperture])) continue;
                             bool followerCut = s_OutsideOpenCuts.ContainsKey(layer);
                             if (leaderOpen && !followerCut) CutOutsideFrost(layer, OutsideSeamShare(outsideInBuilding.InstanceId, leaderRoom));
@@ -1305,7 +1305,7 @@ namespace SeamlessInteriors
 
                         // Open, the building's cover is cut at the rail and the sash carries its lower part up; shut, the whole cover is the glass on the snow bank's plane.
                         bool hall = room >= 0 && apertureIndex < outsideInBuilding.ApertureOpenings.Count && IsHingedWindow(outsideInBuilding.ApertureOpenings[apertureIndex]);
-                        bool layerFrostAlive = layer != null && IsAliveDirect(layer.FrostGameObject);   // Unity's != leaves garbage (NoGarbageMath.cs)
+                        bool layerFrostAlive = layer != null && LiveObjectCheck.IsAlive(layer.FrostGameObject);   // Unity's != leaves garbage (NoGarbageMath.cs)
                         if (layerFrostAlive && hall)
                         {
                             // The hall's cover loses the cells of whichever of its panes stand open.
@@ -1330,7 +1330,7 @@ namespace SeamlessInteriors
                 for (int index = s_OutsideSashes.Count - 1; index >= 0; index--)
                 {
                     var held = s_OutsideSashes[index];
-                    if (held.Wanted && (held.Sash == null || (IsAliveDirect(held.Sash.GameObject) && IsAliveDirect(held.Sash.PaneRoot))))
+                    if (held.Wanted && (held.Sash == null || (LiveObjectCheck.IsAlive(held.Sash.GameObject) && LiveObjectCheck.IsAlive(held.Sash.PaneRoot))))
                     {
                         if (held.Extra != null) foreach (var windowSash in held.Extra) FollowGlass(windowSash);
                         else if (held.Sash != null) FollowGlass(held.Sash);
@@ -1375,7 +1375,7 @@ namespace SeamlessInteriors
         private static bool IsWindowModel(InteriorWindowOpening opening, string[] models)
         {
             var paneRoot = opening.PaneRoot;
-            if (!IsAliveDirect(paneRoot)) return false;
+            if (!LiveObjectCheck.IsAlive(paneRoot)) return false;
 
             int paneId = paneRoot.GetInstanceID();
             string[] names;

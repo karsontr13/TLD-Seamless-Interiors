@@ -486,12 +486,12 @@ namespace SeamlessInteriors
             // Every window not drawn this frame shows the painted pane: its quad off.
             for (int index = 0; index < s_WindowPortalQuads.Count; index++)
             {
-                if (!IsAliveDirect(s_WindowPortalQuads[index])) continue;
+                if (!LiveObjectCheck.IsAlive(s_WindowPortalQuads[index])) continue;
                 var meshRenderer = s_WindowPortalQuads[index].GetComponent<MeshRenderer>();
-                if (IsAliveDirect(meshRenderer)) meshRenderer.enabled = false;
+                if (LiveObjectCheck.IsAlive(meshRenderer)) meshRenderer.enabled = false;
             }
             for (int deepIndex = drawCount; deepIndex < s_WindowPortalCams.Length; deepIndex++)
-                if (IsAliveDirect(s_WindowPortalCams[deepIndex])) s_WindowPortalCams[deepIndex].enabled = false;
+                if (LiveObjectCheck.IsAlive(s_WindowPortalCams[deepIndex])) s_WindowPortalCams[deepIndex].enabled = false;
 
             for (int deepIndex = 0; deepIndex < drawCount; deepIndex++)
             {
@@ -502,7 +502,7 @@ namespace SeamlessInteriors
                 {
                     // The slot's camera may last have drawn a wall with a view matrix of its own.
                     var camera = s_WindowPortalCams[deepIndex];
-                    if (IsAliveDirect(camera)) camera.ResetWorldToCameraMatrix();
+                    if (LiveObjectCheck.IsAlive(camera)) camera.ResetWorldToCameraMatrix();
                     DrawOneWindowPortal(group.Members[0], deepIndex, main, eye);
                     continue;
                 }
@@ -609,7 +609,7 @@ namespace SeamlessInteriors
             if (pixelRight <= pixelLeft || pixelTop <= pixelBottom) return;
 
             var current = s_WindowPortalSlotTargets[slot];
-            bool hasCurrent = IsAliveDirect(current);
+            bool hasCurrent = LiveObjectCheck.IsAlive(current);
             int textureWidth, textureHeight;
             WallTargetSizes(slot, pixelRight - pixelLeft, pixelTop - pixelBottom, hasCurrent ? current.width : 0, hasCurrent ? current.height : 0, screenWidth, screenHeight, out textureWidth, out textureHeight);
             if (!EnsureWindowPortalSlot(slot, main, textureWidth, textureHeight)) return;
@@ -647,7 +647,7 @@ namespace SeamlessInteriors
             Material material = s_WindowPortalSlotMaterials[slot];
             foreach (int index in group.Members)
             {
-                if (!s_WallMemberOnScreen[index] || !IsAliveDirect(s_WindowPortalQuads[index])) continue;
+                if (!s_WallMemberOnScreen[index] || !LiveObjectCheck.IsAlive(s_WindowPortalQuads[index])) continue;
                 var uvs = s_WallTextureCoordinate[index];
                 WriteScreenGridUVs(s_WallVX[index], s_WallVY[index], s_WallVZ[index], s_WallUVF[index], uvs, viewProjection, screenWidth, screenHeight, pixelLeft, pixelBottom, textureWidth, textureHeight);
                 var quad = s_WindowPortalQuads[index];
@@ -666,7 +666,7 @@ namespace SeamlessInteriors
         private static int WallSlotOf(Camera camera)
         {
             // By native object, as IsWindowPortalCamera does: "== null" and GetInstanceID leave garbage.
-            if (!IsAliveDirect(camera) || s_WindowPortalCams == null) return -1;
+            if (!LiveObjectCheck.IsAlive(camera) || s_WindowPortalCams == null) return -1;
             System.IntPtr native = camera.Pointer;
             for (int deepIndex = 0; deepIndex < s_WindowPortalCams.Length; deepIndex++)
                 if ((object)s_WindowPortalCams[deepIndex] != null && s_WindowPortalCams[deepIndex].Pointer == native) return deepIndex;
@@ -687,7 +687,7 @@ namespace SeamlessInteriors
                 for (int index = 0; index < group.Hidden.Count; index++)
                 {
                     var renderer = group.Hidden[index];
-                    if (!IsAliveDirect(renderer)) continue;
+                    if (!LiveObjectCheck.IsAlive(renderer)) continue;
                     if (group.HiddenOff[index]) renderer.enabled = false;
                     else renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
                 }
@@ -715,7 +715,7 @@ namespace SeamlessInteriors
             for (int index = 0; index < group.Hidden.Count; index++)
             {
                 var renderer = group.Hidden[index];
-                if (!IsAliveDirect(renderer)) continue;
+                if (!LiveObjectCheck.IsAlive(renderer)) continue;
                 if (group.HiddenOff[index]) renderer.enabled = true;
                 else renderer.shadowCastingMode = group.HiddenModes[index];
             }

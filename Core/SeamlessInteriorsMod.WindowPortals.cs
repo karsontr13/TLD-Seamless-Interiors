@@ -279,8 +279,8 @@ namespace SeamlessInteriors
 
             SeamlessInteriorInstance instance = s_IsPlayerInsideClone ? ResolveOccupiedInstance() : null;
 
-            // Every frame: existence by IsAliveDirect, since Unity's "==" leaves garbage (NoGarbageMath.cs).
-            if (instance == null || !IsAliveDirect(instance.MasterInterior) || !IsAliveDirect(instance.ExteriorShell))
+            // Every frame: existence by LiveObjectCheck.IsAlive, since Unity's "==" leaves garbage (NoGarbageMath.cs).
+            if (instance == null || !LiveObjectCheck.IsAlive(instance.MasterInterior) || !LiveObjectCheck.IsAlive(instance.ExteriorShell))
             {
                 if (s_WindowPortalInstanceId != null) TeardownWindowPortals();
                 return;
@@ -305,7 +305,7 @@ namespace SeamlessInteriors
 
             Camera main = GameManager.GetMainCamera();
             // Not Camera.main: FPSCamera's Camera component is disabled and Camera.main returns only enabled cameras, but its transform and matrices are valid.
-            if (!IsAliveDirect(main)) return;
+            if (!LiveObjectCheck.IsAlive(main)) return;
 
             // Everything positional here (openings, quad vertices, paired deltas) is captured at setup and assumes the clone does not move afterwards.
             KeepParkedShellOn(instance);
@@ -319,7 +319,7 @@ namespace SeamlessInteriors
         // The shell stays on while the player is inside a parked building so the window cameras see the porch, posts, roof snow and shadow; re-asserted every frame.
         private static void KeepParkedShellOn(SeamlessInteriorInstance instance)
         {
-            if (instance == null || !IsAliveDirect(instance.ExteriorShell) || instance.Config == null) return;
+            if (instance == null || !LiveObjectCheck.IsAlive(instance.ExteriorShell) || instance.Config == null) return;
             if (NoGarbageMath.SquaredLength(instance.Config.ParkOffset) < 9.99999944E-11f) return;   // Unity's "== Vector3.zero", on the fields
             if (!instance.ExteriorShell.activeSelf) instance.ExteriorShell.SetActive(true);
         }
@@ -1299,10 +1299,10 @@ namespace SeamlessInteriors
         {
             if (slot < 0 || slot >= s_WindowPortalSlotCount) return false;
 
-            // Every frame per drawn slot: existence by IsAliveDirect and identity by native pointer, since
+            // Every frame per drawn slot: existence by LiveObjectCheck.IsAlive and identity by native pointer, since
             // Unity's "==" and "!=" each leave garbage (NoGarbageMath.cs).
             var target = s_WindowPortalSlotTargets[slot];
-            if (IsAliveDirect(target) && (target.width != width || target.height != height))
+            if (LiveObjectCheck.IsAlive(target) && (target.width != width || target.height != height))
             {
                 // The player changed resolution or windowed mode. Drop the stale target rather
                 // than keeping a portal at the old pixel count for the rest of the session.
@@ -1313,7 +1313,7 @@ namespace SeamlessInteriors
                 target = null;
             }
 
-            if (!IsAliveDirect(target))
+            if (!LiveObjectCheck.IsAlive(target))
             {
                 // HDR is required (an LDR target double-tonemaps); alpha is not, so the packed float format is preferred.
                 RenderTextureFormat format =
@@ -1336,7 +1336,7 @@ namespace SeamlessInteriors
 
             // Outside the block above: a target taken back from the last visit needs its material
             // too, and the material is made per visit.
-            if (!IsAliveDirect(s_WindowPortalSlotMaterials[slot]))
+            if (!LiveObjectCheck.IsAlive(s_WindowPortalSlotMaterials[slot]))
             {
                 var material = new Material(Shader.Find("Unlit/Texture"));
                 material.renderQueue = WINDOW_VIEW_OUT_RENDER_QUEUE;
@@ -1346,7 +1346,7 @@ namespace SeamlessInteriors
             if ((object)shownTexture == null || shownTexture.Pointer != target.Pointer) s_WindowPortalSlotMaterials[slot].mainTexture = target;
 
             var camera = s_WindowPortalCams[slot];
-            if (!IsAliveDirect(camera))
+            if (!LiveObjectCheck.IsAlive(camera))
             {
                 var cameraObject = new GameObject("SI_WindowPortalCamera" + slot);
                 camera = cameraObject.AddComponent<Camera>();
@@ -1389,7 +1389,7 @@ namespace SeamlessInteriors
             for (int index = s_RowHiddenRoomObjects.Count - 1; index >= 0; index--)
             {
                 var renderer = s_RowHiddenRoomObjects[index];
-                if (!IsAliveDirect(renderer)) { s_RowHiddenRoomObjects.RemoveAt(index); continue; }
+                if (!LiveObjectCheck.IsAlive(renderer)) { s_RowHiddenRoomObjects.RemoveAt(index); continue; }
                 renderer.enabled = false;   // the setter leaves no garbage; reading "enabled" first did
             }
         }

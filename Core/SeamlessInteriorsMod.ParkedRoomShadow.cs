@@ -69,7 +69,7 @@ namespace SeamlessInteriors
         {
             // By native object rather than instance id: the callback's Camera is another wrapper round the
             // same native object, and both "!= null" and GetInstanceID are calls that leave garbage.
-            if (!IsAliveDirect(camera) || s_WindowPortalCams == null) return false;
+            if (!LiveObjectCheck.IsAlive(camera) || s_WindowPortalCams == null) return false;
             System.IntPtr native = camera.Pointer;
             for (int index = 0; index < s_WindowPortalCams.Length; index++)
                 if ((object)s_WindowPortalCams[index] != null && s_WindowPortalCams[index].Pointer == native) return true;
@@ -83,9 +83,9 @@ namespace SeamlessInteriors
                 if (s_RoomShadowSilenced || !IsWindowPortalCamera(camera)) return;
                 s_RoomShadowSilenced = true;
                 for (int index = 0; index < s_RoomShadowCasters.Count; index++)
-                    if (IsAliveDirect(s_RoomShadowCasters[index])) SetShadowCastingDirect(s_RoomShadowCasters[index], UnityEngine.Rendering.ShadowCastingMode.Off);
+                    if (LiveObjectCheck.IsAlive(s_RoomShadowCasters[index])) SetShadowCastingDirect(s_RoomShadowCasters[index], UnityEngine.Rendering.ShadowCastingMode.Off);
                 for (int index = 0; index < s_RoomShadowStandIns.Count; index++)
-                    if (IsAliveDirect(s_RoomShadowStandIns[index])) SetRendererEnabledDirect(s_RoomShadowStandIns[index], false);
+                    if (LiveObjectCheck.IsAlive(s_RoomShadowStandIns[index])) SetRendererEnabledDirect(s_RoomShadowStandIns[index], false);
             }
             catch (System.Exception exception) { FaultParkedRoomShadow(exception); }
         }
@@ -107,9 +107,9 @@ namespace SeamlessInteriors
             if (!s_RoomShadowSilenced) return;
             s_RoomShadowSilenced = false;
             for (int index = 0; index < s_RoomShadowCasters.Count; index++)
-                if (IsAliveDirect(s_RoomShadowCasters[index])) SetShadowCastingDirect(s_RoomShadowCasters[index], s_RoomShadowCasterModes[index]);
+                if (LiveObjectCheck.IsAlive(s_RoomShadowCasters[index])) SetShadowCastingDirect(s_RoomShadowCasters[index], s_RoomShadowCasterModes[index]);
             for (int index = 0; index < s_RoomShadowStandIns.Count; index++)
-                if (IsAliveDirect(s_RoomShadowStandIns[index])) SetRendererEnabledDirect(s_RoomShadowStandIns[index], true);
+                if (LiveObjectCheck.IsAlive(s_RoomShadowStandIns[index])) SetRendererEnabledDirect(s_RoomShadowStandIns[index], true);
         }
 
         private static RendererIntSetter s_SetShadowCastingNative;
@@ -124,26 +124,6 @@ namespace SeamlessInteriors
             try { s_SetRendererEnabledNative = Il2CppInterop.Runtime.IL2CPP.ResolveICall<RendererBoolSetter>("UnityEngine.Renderer::set_enabled"); } catch (System.Exception exception) { ModLogger.ErrorOnce("[ROOM-SHADOW] ResolveRendererSetters failed", exception); s_SetRendererEnabledNative = null; }
             if (ModLogger.IsVerbose)
                 ModLogger.Info($"[ROOM-SHADOW] Direct engine switches: shadow casting {(s_SetShadowCastingNative != null ? "found" : "not found, setter used")}, renderer on/off {(s_SetRendererEnabledNative != null ? "found" : "not found, setter used")}.");
-        }
-
-        // A Unity object's "!= null" is a call into the game too, so liveness is read straight from the cached native pointer (m_CachedPtr).
-        private static int s_CachedPointerOffset = -2;
-
-        private static bool IsAliveDirect(Object targetObject)
-        {
-            if ((object)targetObject == null) return false;
-            if (s_CachedPointerOffset == -2)
-            {
-                s_CachedPointerOffset = -1;
-                try
-                {
-                    var field = Il2CppInterop.Runtime.IL2CPP.il2cpp_class_get_field_from_name(Il2CppInterop.Runtime.Il2CppClassPointerStore<Object>.NativeClassPtr, "m_CachedPtr");
-                    if (field != System.IntPtr.Zero) s_CachedPointerOffset = (int)Il2CppInterop.Runtime.IL2CPP.il2cpp_field_get_offset(field);
-                }
-                catch (System.Exception exception) { ModLogger.ErrorOnce("[ROOM-SHADOW] IsAliveDirect failed", exception); s_CachedPointerOffset = -1; }
-            }
-            if (s_CachedPointerOffset <= 0) return targetObject != null;
-            return System.Runtime.InteropServices.Marshal.ReadIntPtr(targetObject.Pointer, s_CachedPointerOffset) != System.IntPtr.Zero;
         }
 
         private static void SetShadowCastingDirect(Renderer renderer, UnityEngine.Rendering.ShadowCastingMode mode)

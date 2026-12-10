@@ -77,7 +77,7 @@ namespace SeamlessInteriors
         private static bool IsParkedViewCamera(Camera camera)
         {
             // By native object, as IsWindowPortalCamera does: "== null" and GetInstanceID leave garbage.
-            return IsAliveDirect(camera) && IsAliveDirect(s_ParkedViewCamera) && camera.Pointer == s_ParkedViewCamera.Pointer;
+            return LiveObjectCheck.IsAlive(camera) && LiveObjectCheck.IsAlive(s_ParkedViewCamera) && camera.Pointer == s_ParkedViewCamera.Pointer;
         }
 
         private static void OnParkedViewPreCull(Camera camera)
@@ -113,7 +113,7 @@ namespace SeamlessInteriors
         {
             if (!s_ParkedViewLimited) return;
             s_ParkedViewLimited = false;
-            if (!IsAliveDirect(s_ParkedViewCamera)) return;
+            if (!LiveObjectCheck.IsAlive(s_ParkedViewCamera)) return;
             s_ParkedViewCamera.layerCullDistances = s_ParkedViewOwnLimits;
             s_ParkedViewCamera.layerCullSpherical = s_ParkedViewOwnSpherical;
         }

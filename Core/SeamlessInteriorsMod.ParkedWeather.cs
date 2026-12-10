@@ -63,10 +63,10 @@ namespace SeamlessInteriors
         {
             try
             {
-                if (!ParkedCullEyeInForce || s_SheetFogOff || !IsAliveDirect(camera)) return;
+                if (!ParkedCullEyeInForce || s_SheetFogOff || !LiveObjectCheck.IsAlive(camera)) return;
                 // By pointer: Unity's == and != leave garbage, and this runs for every camera (NoGarbageMath.cs).
                 var main = GameManager.GetMainCamera();
-                if (!IsAliveDirect(main) || camera.Pointer != main.Pointer) return;
+                if (!LiveObjectCheck.IsAlive(main) || camera.Pointer != main.Pointer) return;
                 s_SheetFogWas = RenderSettings.fog;
                 RenderSettings.fog = false;
                 s_SheetFogOff = true;
@@ -81,7 +81,7 @@ namespace SeamlessInteriors
             {
                 // By pointer: Unity's != leaves garbage, and this runs for every camera (NoGarbageMath.cs).
                 var main = GameManager.GetMainCamera();
-                bool isMain = IsAliveDirect(camera) ? IsAliveDirect(main) && camera.Pointer == main.Pointer : !IsAliveDirect(main);
+                bool isMain = LiveObjectCheck.IsAlive(camera) ? LiveObjectCheck.IsAlive(main) && camera.Pointer == main.Pointer : !LiveObjectCheck.IsAlive(main);
                 if (!isMain) return;
                 RenderSettings.fog = s_SheetFogWas;
                 s_SheetFogOff = false;
@@ -95,15 +95,15 @@ namespace SeamlessInteriors
         internal static void TickParkedSnowEmitters()
         {
             var weather = GameManager.GetWeatherComponent();
-            if (!IsAliveDirect(weather)) return;
+            if (!LiveObjectCheck.IsAlive(weather)) return;
             GameObject falling = weather.m_FallingSnow;
             GameObject blowing = weather.m_BlowingSnow;
             Transform player = GameManager.GetPlayerTransform();
             Camera main = GameManager.GetMainCamera();
 
-            // Unity's null tests and Vector3 operators leave garbage every frame: IsAliveDirect and NoGarbageMath.cs.
-            bool fallingAlive = IsAliveDirect(falling), blowingAlive = IsAliveDirect(blowing), playerAlive = IsAliveDirect(player);
-            if (!ParkedCullEyeInForce || !IsAliveDirect(main) || !playerAlive)
+            // Unity's null tests and Vector3 operators leave garbage every frame: LiveObjectCheck.IsAlive and NoGarbageMath.cs.
+            bool fallingAlive = LiveObjectCheck.IsAlive(falling), blowingAlive = LiveObjectCheck.IsAlive(blowing), playerAlive = LiveObjectCheck.IsAlive(player);
+            if (!ParkedCullEyeInForce || !LiveObjectCheck.IsAlive(main) || !playerAlive)
             {
                 ReleaseParkedFlakeSize();
                 if (!s_ParkedSnowEmittersMoved) return;
@@ -127,7 +127,7 @@ namespace SeamlessInteriors
         private static void TickParkedFlakeSize()
         {
             var particleSystem = FallingSnowSystem();
-            if (!IsAliveDirect(particleSystem)) return;
+            if (!LiveObjectCheck.IsAlive(particleSystem)) return;
             var main = particleSystem.main;
             float now = main.startSize.constant;
             // Anything but our own value is the game's (a weather change may set it): take it as the size to halve.
@@ -152,7 +152,7 @@ namespace SeamlessInteriors
         private static ParticleSystem FallingSnowSystem()
         {
             var uniStorm = GetCachedUniStorm();
-            return IsAliveDirect(uniStorm) && uniStorm.m_WeatherParticleManager != null ? uniStorm.m_WeatherParticleManager.m_FallingSnowSystem : null;
+            return LiveObjectCheck.IsAlive(uniStorm) && uniStorm.m_WeatherParticleManager != null ? uniStorm.m_WeatherParticleManager.m_FallingSnowSystem : null;
         }
 
         // The snow planes are switched off in a parked room and return to the game's IsEnabled state when the room is left.
@@ -170,14 +170,14 @@ namespace SeamlessInteriors
                 return;
             }
 
-            if (!IsAliveDirect(s_SnowPlanes))
+            if (!LiveObjectCheck.IsAlive(s_SnowPlanes))
             {
                 s_SnowPlanes = Object.FindObjectOfType<SnowPlaneManager>();
-                if (!IsAliveDirect(s_SnowPlanes)) return;
+                if (!LiveObjectCheck.IsAlive(s_SnowPlanes)) return;
             }
 
             var renderer = s_SnowPlanes.m_MeshRenderer;
-            if (!IsAliveDirect(renderer)) return;
+            if (!LiveObjectCheck.IsAlive(renderer)) return;
             if (renderer.enabled) renderer.enabled = false;
             s_SnowPlanesHidden = true;
         }
@@ -185,7 +185,7 @@ namespace SeamlessInteriors
         // How far forward the snow box starts: the depth along the gaze of the nearest on-screen room window glass less 0.3 m, or 0 when none.
         internal static float NearestWindowGlassAlongGaze(Camera main)
         {
-            if (!IsAliveDirect(main) || s_WindowPortalOpenings.Count == 0) return 0f;
+            if (!LiveObjectCheck.IsAlive(main) || s_WindowPortalOpenings.Count == 0) return 0f;
             Vector3 eye = main.transform.position, gaze = main.transform.forward;
             bool flags = s_WallCamerasActive && s_WallMemberOnScreen.Count == s_WindowPortalOpenings.Count;
             float nearest = float.MaxValue;

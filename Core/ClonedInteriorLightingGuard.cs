@@ -189,7 +189,7 @@ namespace SeamlessInteriors
             Vector3 position = new Vector3(0f, 0f, 0f);
             bool hasPosition = false;
             Transform playerTransform = Il2Cpp.GameManager.GetPlayerTransform();
-            if (NoGarbageMath.IsAlive(playerTransform))
+            if (LiveObjectCheck.IsAlive(playerTransform))
             {
                 position = playerTransform.position;
                 hasPosition = true;
@@ -200,7 +200,7 @@ namespace SeamlessInteriors
 
             foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
-                if (instance == null || !NoGarbageMath.IsAlive(instance.MasterInterior)) continue;
+                if (instance == null || !LiveObjectCheck.IsAlive(instance.MasterInterior)) continue;
                 if (!instance.MasterInterior.activeSelf) continue;
 
                 if (hasPosition && instance.IsPositionInVolume(position, 1.0f)) return instance;

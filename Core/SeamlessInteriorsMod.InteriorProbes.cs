@@ -109,7 +109,7 @@ namespace SeamlessInteriors
         internal static void TickInteriorProbes()
         {
             SeamlessInteriorInstance instance = IsDarkAtmosphereMode ? ClonedInteriorLightingGuard.Owner : null;
-            if (instance == null || !IsAliveDirect(instance.MasterInterior) || instance.Config == null) { s_ProbeTarget = null; return; }
+            if (instance == null || !LiveObjectCheck.IsAlive(instance.MasterInterior) || instance.Config == null) { s_ProbeTarget = null; return; }
 
             ProbeSet set;
             if (!s_InteriorProbes.TryGetValue(instance.Config.InteriorSceneBaseName ?? "", out set)) return;
@@ -143,7 +143,7 @@ namespace SeamlessInteriors
         {
             // Runs on 40 renderers a frame, every frame, so no Unity "== null" and no Unity vector math: each
             // leaves garbage in the game (NoGarbageMath.cs). TryCast answers a C# null when the cast fails.
-            if (!IsAliveDirect(renderer)) return;
+            if (!LiveObjectCheck.IsAlive(renderer)) return;
             if ((object)renderer.TryCast<MeshRenderer>() == null && (object)renderer.TryCast<SkinnedMeshRenderer>() == null) return;
 
             int id = renderer.GetInstanceID();

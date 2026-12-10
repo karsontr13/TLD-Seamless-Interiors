@@ -22,14 +22,14 @@ namespace SeamlessInteriors
             for (int index = s_SashCloseTargets.Count - 1; index >= 0; index--)
             {
                 var closeTarget = s_SashCloseTargets[index];
-                bool sashAlive = s_WindowSashes.Contains(closeTarget.Sash) && IsAliveDirect(closeTarget.Sash.GameObject);
-                if (sashAlive && IsAliveDirect(closeTarget.GameObject)) continue;
+                bool sashAlive = s_WindowSashes.Contains(closeTarget.Sash) && LiveObjectCheck.IsAlive(closeTarget.Sash.GameObject);
+                if (sashAlive && LiveObjectCheck.IsAlive(closeTarget.GameObject)) continue;
                 DropSashCloseTarget(index);
             }
             if (!s_IsPlayerInsideClone || s_WindowPortalInstanceId == null) return;
             foreach (var sash in s_WindowSashes)
             {
-                if (!IsAliveDirect(sash.GameObject) || sash.Opening >= s_WindowPortalOpenings.Count) continue;
+                if (!LiveObjectCheck.IsAlive(sash.GameObject) || sash.Opening >= s_WindowPortalOpenings.Count) continue;
                 bool open = sash.Shown >= CLIMB_OPEN_SHOWN && IsRoomWindowOpen(s_WindowPortalInstanceId, StateOf(sash));
                 SashCloseTarget closeTarget = null;
                 foreach (var existing in s_SashCloseTargets) if (existing.Sash == sash) { closeTarget = existing; break; }
@@ -79,7 +79,7 @@ namespace SeamlessInteriors
             if (!full || s_WindowPortalInstanceId == null) return;
             int state = StateOf(closeTarget.Sash);
             if (IsRoomWindowOpen(s_WindowPortalInstanceId, state)) ToggleWindowOpen(state, closeTarget.GameObject);
-            if (IsAliveDirect(closeTarget.GameObject)) closeTarget.GameObject.SetActive(false);
+            if (LiveObjectCheck.IsAlive(closeTarget.GameObject)) closeTarget.GameObject.SetActive(false);
         }
 
         // The sash-close target's own hold text and time, after the right button borrowed it for cleaning.
@@ -97,7 +97,7 @@ namespace SeamlessInteriors
             s_SashCloseTargets.RemoveAt(index);
             if (closeTarget.GameObject == null) return;
             s_ExtraCrosshairTargets.Remove(closeTarget.GameObject);
-            if (IsAliveDirect(closeTarget.GameObject)) Object.Destroy(closeTarget.GameObject);
+            if (LiveObjectCheck.IsAlive(closeTarget.GameObject)) Object.Destroy(closeTarget.GameObject);
         }
     }
 }

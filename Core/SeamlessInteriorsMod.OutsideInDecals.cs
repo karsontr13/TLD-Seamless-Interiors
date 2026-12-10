@@ -20,11 +20,11 @@ namespace SeamlessInteriors
 
         private static void DrawDecalsForViewIn(Camera camera, int slot)
         {
-            if (s_OutsideInDecalsFaulted || !IsAliveDirect(camera)) return;
+            if (s_OutsideInDecalsFaulted || !LiveObjectCheck.IsAlive(camera)) return;
             try
             {
                 var decalsManager = GameManager.GetDynamicDecalsManager();
-                if (!IsAliveDirect(decalsManager)) return;
+                if (!LiveObjectCheck.IsAlive(decalsManager)) return;
                 CommandBuffer buffer = OutsideInDecalBufferFor(camera, slot);
 
                 var staticDecals = decalsManager.m_StaticDecals;

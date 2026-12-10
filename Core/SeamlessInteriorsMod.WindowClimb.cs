@@ -57,7 +57,7 @@ namespace SeamlessInteriors
                 if (s_IsPlayerInsideClone) KeepInsideClimbs();
                 else KeepOutsideClimbs();
                 for (int index = s_ClimbTargets.Count - 1; index >= 0; index--)
-                    if (!s_ClimbTargets[index].Seen || !IsAliveDirect(s_ClimbTargets[index].GameObject)) DropClimbTarget(index);
+                    if (!s_ClimbTargets[index].Seen || !LiveObjectCheck.IsAlive(s_ClimbTargets[index].GameObject)) DropClimbTarget(index);
             }
             catch (System.Exception exception)
             {
@@ -258,7 +258,7 @@ namespace SeamlessInteriors
             s_ClimbTargets.RemoveAt(index);
             if (target.GameObject == null) return;
             s_ExtraCrosshairTargets.Remove(target.GameObject);
-            if (IsAliveDirect(target.GameObject)) Object.Destroy(target.GameObject);
+            if (LiveObjectCheck.IsAlive(target.GameObject)) Object.Destroy(target.GameObject);
         }
 
         private static void OnClimbHeld(ClimbTarget target)

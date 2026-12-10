@@ -125,31 +125,10 @@ namespace SeamlessInteriors
             return System.Math.Abs(secondValue - firstValue) < System.Math.Max(1E-06f * System.Math.Max(System.Math.Abs(firstValue), System.Math.Abs(secondValue)), 1.17549435E-38f * 8f);
         }
 
-        // Unity's `obj != null` (false for C# null and for a destroyed object) without the call into the game,
-        // for classes outside SeamlessInteriorsMod; the same reading of m_CachedPtr as its IsAliveDirect.
-        private static int s_CachedPointerOffset = -2;
-
-        internal static bool IsAlive(Object targetObject)
-        {
-            if ((object)targetObject == null) return false;
-            if (s_CachedPointerOffset == -2)
-            {
-                s_CachedPointerOffset = -1;
-                try
-                {
-                    var field = Il2CppInterop.Runtime.IL2CPP.il2cpp_class_get_field_from_name(Il2CppInterop.Runtime.Il2CppClassPointerStore<Object>.NativeClassPtr, "m_CachedPtr");
-                    if (field != System.IntPtr.Zero) s_CachedPointerOffset = (int)Il2CppInterop.Runtime.IL2CPP.il2cpp_field_get_offset(field);
-                }
-                catch (System.Exception exception) { ModLogger.ErrorOnce("[NO-GARBAGE-MATH] IsAlive failed", exception); s_CachedPointerOffset = -1; }
-            }
-            if (s_CachedPointerOffset <= 0) return targetObject != null;
-            return System.Runtime.InteropServices.Marshal.ReadIntPtr(targetObject.Pointer, s_CachedPointerOffset) != System.IntPtr.Zero;
-        }
-
         // Unity's `a == b` on two objects: both gone (C# null or destroyed) counts as equal, as there.
         internal static bool SameObject(Object firstObject, Object secondObject)
         {
-            bool firstAlive = IsAlive(firstObject), secondAlive = IsAlive(secondObject);
+            bool firstAlive = LiveObjectCheck.IsAlive(firstObject), secondAlive = LiveObjectCheck.IsAlive(secondObject);
             if (!firstAlive || !secondAlive) return firstAlive == secondAlive;
             return firstObject.Pointer == secondObject.Pointer;
         }

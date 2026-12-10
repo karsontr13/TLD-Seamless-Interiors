@@ -35,7 +35,7 @@ namespace SeamlessInteriors
                 Vector3 nearest = new Vector3(0f, 0f, 0f);
                 float nearestDistance = float.MaxValue;
                 Camera main = GameManager.GetMainCamera();
-                bool mainAlive = IsAliveDirect(main);
+                bool mainAlive = LiveObjectCheck.IsAlive(main);
                 Vector3 eye = mainAlive ? main.transform.position : new Vector3(0f, 0f, 0f);
                 for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
                 {
@@ -72,15 +72,15 @@ namespace SeamlessInteriors
             IndoorSpaceTrigger space = s_EnteredSpaceId != null && s_EnteredSpaceId == s_WindowPortalInstanceId ? s_EnteredSpace : null;
             if (!NoGarbageMath.SameObject(space, s_OpenAirSpace))   // Unity's != and == leave garbage (NoGarbageMath.cs)
             {
-                if (IsAliveDirect(s_OpenAirSpace)) s_OpenAirSpace.m_TemperatureDeltaCelsius = 0f;
+                if (LiveObjectCheck.IsAlive(s_OpenAirSpace)) s_OpenAirSpace.m_TemperatureDeltaCelsius = 0f;
                 s_OpenAirSpace = space;
                 s_OpenAirDelta = 0f;
             }
-            if (!IsAliveDirect(space)) return;
+            if (!LiveObjectCheck.IsAlive(space)) return;
 
             var weather = GameManager.GetWeatherComponent();
             var timeOfDay = GameManager.GetTimeOfDayComponent();
-            if (!IsAliveDirect(weather) || !IsAliveDirect(timeOfDay)) return;
+            if (!LiveObjectCheck.IsAlive(weather) || !LiveObjectCheck.IsAlive(timeOfDay)) return;
 
             // The room as it would be with every window shut, and the air outside it.
             float room = weather.m_CurrentTemperatureWithoutHeatSources - s_OpenAirDelta;
@@ -100,7 +100,7 @@ namespace SeamlessInteriors
         {
             if (!wanted) { StopOpenWindowSound(); return; }
 
-            if (!IsAliveDirect(s_OpenAirEmitter))
+            if (!LiveObjectCheck.IsAlive(s_OpenAirEmitter))
             {
                 s_OpenAirEmitter = new GameObject("SI_OpenWindowWind");
                 Object.DontDestroyOnLoad(s_OpenAirEmitter);
@@ -117,8 +117,8 @@ namespace SeamlessInteriors
             if (starting) s_OpenAirGain = 0f;   // a new loop rises from silence
             float gain = s_OpenAirGain < 0f ? target : NoGarbageMath.Lerp(s_OpenAirGain, target, 1f - (float)System.Math.Exp(-Time.unscaledDeltaTime / OPEN_AIR_SOUND_GLIDE_SECONDS));
             Camera main = GameManager.GetMainCamera();
-            var listener = IsAliveDirect(main) ? main.GetComponent<AkAudioListener>() : null;
-            if (IsAliveDirect(listener) && (starting || System.Math.Abs(gain - s_OpenAirGain) > 0.002f))
+            var listener = LiveObjectCheck.IsAlive(main) ? main.GetComponent<AkAudioListener>() : null;
+            if (LiveObjectCheck.IsAlive(listener) && (starting || System.Math.Abs(gain - s_OpenAirGain) > 0.002f))
                 AkSoundEngine.SetGameObjectOutputBusVolume(s_OpenAirEmitter, listener.gameObject, gain);
             s_OpenAirGain = gain;
 
@@ -144,7 +144,7 @@ namespace SeamlessInteriors
 
         private static void TickWindowEar(Camera main)
         {
-            if (!s_IsPlayerInsideClone || !IsAliveDirect(main) || s_WindowPortalOpenings.Count == 0) { DropWindowEar(); return; }
+            if (!s_IsPlayerInsideClone || !LiveObjectCheck.IsAlive(main) || s_WindowPortalOpenings.Count == 0) { DropWindowEar(); return; }
 
             Vector3 eye = main.transform.position;
             int nearest = -1; float nearestDistance = float.MaxValue;
@@ -155,7 +155,7 @@ namespace SeamlessInteriors
             }
             if (nearest < 0) { DropWindowEar(); return; }
 
-            if (!IsAliveDirect(s_WindowEar))
+            if (!LiveObjectCheck.IsAlive(s_WindowEar))
             {
                 s_WindowEar = new GameObject("SI_WindowEar");
                 Object.DontDestroyOnLoad(s_WindowEar);
@@ -178,12 +178,12 @@ namespace SeamlessInteriors
             if (unscaledNow >= s_WindowEarNextScan)
             {
                 s_WindowEarNextScan = unscaledNow + WINDOW_EAR_SCAN_SECONDS;
-                s_WindowEarEmitters.RemoveAll(gameObject => !IsAliveDirect(gameObject));
+                s_WindowEarEmitters.RemoveAll(gameObject => !LiveObjectCheck.IsAlive(gameObject));
                 added = ListenToAnimalsAtWindow();
             }
             if (added || s_WindowEarGain < 0f || System.Math.Abs(gain - s_WindowEarGain) > 0.002f)
                 foreach (var gameObject in s_WindowEarEmitters)
-                    if (IsAliveDirect(gameObject)) AkSoundEngine.SetGameObjectOutputBusVolume(gameObject, s_WindowEar, gain);
+                    if (LiveObjectCheck.IsAlive(gameObject)) AkSoundEngine.SetGameObjectOutputBusVolume(gameObject, s_WindowEar, gain);
             s_WindowEarGain = gain;
         }
 
@@ -195,7 +195,7 @@ namespace SeamlessInteriors
             for (int animalIndex = 0; animals != null && animalIndex < animals.Count; animalIndex++)
             {
                 var baseAi = animals[animalIndex];
-                if (!IsAliveDirect(baseAi)) continue;
+                if (!LiveObjectCheck.IsAlive(baseAi)) continue;
                 // An animal's calls play on its sound child (Audio_WildlifeWolf), not on itself.
                 foreach (var wwiseGameObject in baseAi.GetComponentsInChildren<AkGameObj>(true))
                 {

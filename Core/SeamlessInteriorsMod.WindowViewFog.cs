@@ -27,7 +27,7 @@ namespace SeamlessInteriors
         // Deferred, as the player's camera, with the game's fog pass on top; fogStartsAt is the view depth the pass counts from (0 = the camera's near plane).
         private static void UseWindowViewFogPass(Camera camera, int slot, Camera main, float fogStartsAt = 0f, bool wallCamera = false)
         {
-            if (!IsAliveDirect(camera)) return;   // every frame: no Unity "==" and no Matrix4x4.identity, both leave garbage (NoGarbageMath.cs)
+            if (!LiveObjectCheck.IsAlive(camera)) return;   // every frame: no Unity "==" and no Matrix4x4.identity, both leave garbage (NoGarbageMath.cs)
             if (camera.renderingPath != RenderingPath.DeferredShading)
             {
                 camera.renderingPath = RenderingPath.DeferredShading;
@@ -107,7 +107,7 @@ namespace SeamlessInteriors
 
         private static void SharePlayerBuffersWith(Camera camera, int slot, Camera main)
         {
-            if (!IsAliveDirect(camera) || !IsAliveDirect(main)) return;
+            if (!LiveObjectCheck.IsAlive(camera) || !LiveObjectCheck.IsAlive(main)) return;
             // Looked at again only when the player's camera may have changed (buffer count change or every SHARED_BUFFER_RESCAN_FRAMES), comparing buffers by native pointer (m_Ptr).
             int frame = Time.frameCount;
             int count = main.commandBufferCount;
@@ -160,7 +160,7 @@ namespace SeamlessInteriors
 
         private static bool EnsureWindowFogMaterial(Camera main)
         {
-            if (IsAliveDirect(s_WindowFogMaterial)) return true;   // asked every frame per camera
+            if (LiveObjectCheck.IsAlive(s_WindowFogMaterial)) return true;   // asked every frame per camera
             if (s_WindowFogFailed || main == null) return false;
 
             var layer = main.GetComponent<PostProcessLayer>();

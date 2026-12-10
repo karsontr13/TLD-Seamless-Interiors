@@ -106,7 +106,7 @@ namespace SeamlessInteriors
             for (int index = s_ThrownIn.Count - 1; index >= 0; index--)
             {
                 var rigidbody = s_ThrownIn[index];
-                bool alive = IsAliveDirect(rigidbody);
+                bool alive = LiveObjectCheck.IsAlive(rigidbody);
                 bool done = !alive || rigidbody.isKinematic || now - s_ThrownInSince[index] > THROWN_IN_MAXIMUM_SECONDS;
                 if (!done && NoGarbageMath.Length(rigidbody.velocity) < THROWN_IN_STILL_SPEED)
                 {
@@ -281,18 +281,18 @@ namespace SeamlessInteriors
         internal static bool MaybeCarryProjectileThroughWindow(Component projectile, Vector3 launch = default)
         {
             // Called for every arrow, stone and flare each physics step: Unity's null tests and math leave
-            // garbage, so IsAliveDirect and NoGarbageMath.cs until something actually crosses.
-            if (s_ShotThroughFailed || !IsAliveDirect(projectile)) return false;
+            // garbage, so LiveObjectCheck.IsAlive and NoGarbageMath.cs until something actually crosses.
+            if (s_ShotThroughFailed || !LiveObjectCheck.IsAlive(projectile)) return false;
             if (!AnyWindowOpenForShots() && !AnyGlassToBreak()) return false;
             try
             {
                 var rigidbody = projectile.GetComponent<Rigidbody>();
-                if (!IsAliveDirect(rigidbody)) return false;
+                if (!LiveObjectCheck.IsAlive(rigidbody)) return false;
                 // A nocked arrow or a stone in the hand moves with the player, not through the window.
                 Transform playerTransform = GameManager.GetPlayerTransform();
                 Camera camera = GameManager.GetMainCamera();
                 Transform projTransform = projectile.transform;
-                if ((IsAliveDirect(playerTransform) && projTransform.IsChildOf(playerTransform)) || (IsAliveDirect(camera) && projTransform.IsChildOf(camera.transform))) return false;
+                if ((LiveObjectCheck.IsAlive(playerTransform) && projTransform.IsChildOf(playerTransform)) || (LiveObjectCheck.IsAlive(camera) && projTransform.IsChildOf(camera.transform))) return false;
                 // An arrow flies kinematic, on its own velocity, sweeping from its last place.
                 var arrow = projectile.TryCast<ArrowItem>();
                 bool isArrow = (object)arrow != null;   // TryCast's answer on a live projectile
@@ -394,7 +394,7 @@ namespace SeamlessInteriors
             for (int index = s_Thrown.Count - 1; index >= 0; index--)
             {
                 var item = s_Thrown[index];
-                if (!IsAliveDirect(item) || Time.time > s_ThrownUntil[index] || MaybeCarryProjectileThroughWindow(item))
+                if (!LiveObjectCheck.IsAlive(item) || Time.time > s_ThrownUntil[index] || MaybeCarryProjectileThroughWindow(item))
                 {
                     s_Thrown.RemoveAt(index);
                     s_ThrownUntil.RemoveAt(index);
@@ -411,12 +411,12 @@ namespace SeamlessInteriors
                 var wantOff = new System.Collections.Generic.List<Collider>();
                 foreach (var sash in s_WindowSashes)
                 {
-                    if (!IsAliveDirect(sash.GameObject)) continue;   // Unity's null tests leave garbage (NoGarbageMath.cs)
+                    if (!LiveObjectCheck.IsAlive(sash.GameObject)) continue;   // Unity's null tests leave garbage (NoGarbageMath.cs)
                     KeepSashBlock(sash);
                     // A broken pane stops nothing: its sash's block goes with the glass.
                     bool broken = IsSashPaneBroken(sash);
                     var block = sash.GameObject.transform.Find("SI_SashBlock");
-                    if (IsAliveDirect(block) && block.gameObject.activeSelf == broken) block.gameObject.SetActive(!broken);
+                    if (LiveObjectCheck.IsAlive(block) && block.gameObject.activeSelf == broken) block.gameObject.SetActive(!broken);
                     // The hall's glass is one for the whole building: its collider stays, the open pane is crossed by the redirect.
                     if ((sash.Shown <= 0.01f && !IsPaneBroken(sash.Opening)) || sash.SharedGlass || sash.Opening >= s_WindowPortalOpenings.Count) continue;
                     AddGlassColliders(s_WindowPortalOpenings[sash.Opening].Glass, wantOff);
@@ -427,7 +427,7 @@ namespace SeamlessInteriors
                 for (int index = s_ShotGlassOff.Count - 1; index >= 0; index--)
                 {
                     var collider = s_ShotGlassOff[index];
-                    bool alive = IsAliveDirect(collider);
+                    bool alive = LiveObjectCheck.IsAlive(collider);
                     if (alive && wantOff.Contains(collider)) continue;
                     if (alive) collider.enabled = true;
                     s_ShotGlassOff.RemoveAt(index);
@@ -448,15 +448,15 @@ namespace SeamlessInteriors
         {
             if (glass == null) return;
             foreach (var renderer in glass)
-                if (IsAliveDirect(renderer))
+                if (LiveObjectCheck.IsAlive(renderer))
                     foreach (var collider in renderer.GetComponents<Collider>())
-                        if (IsAliveDirect(collider) && !collider.isTrigger && !wantOff.Contains(collider)) wantOff.Add(collider);
+                        if (LiveObjectCheck.IsAlive(collider) && !collider.isTrigger && !wantOff.Contains(collider)) wantOff.Add(collider);
         }
 
         // A thin box over the sash's pane, riding with it.
         private static void KeepSashBlock(WindowSash sash)
         {
-            if (IsAliveDirect(sash.GameObject.transform.Find("SI_SashBlock"))) return;
+            if (LiveObjectCheck.IsAlive(sash.GameObject.transform.Find("SI_SashBlock"))) return;
             var gameObject = new GameObject("SI_SashBlock");
             gameObject.layer = 0;
             var box = gameObject.AddComponent<BoxCollider>();

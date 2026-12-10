@@ -1347,7 +1347,7 @@ namespace SeamlessInteriors
                 if (s_CoverLayersInstance == null) return;
                 // Gone with their scene (a save loaded while they stood): built again next frame.
                 foreach (var built in s_CoverLayers)
-                    if (built != null && (!IsAliveDirect(built.FrostGameObject) || !IsAliveDirect(built.FrostMaterial))) { TeardownWindowCoverLayers(); return; }
+                    if (built != null && (!LiveObjectCheck.IsAlive(built.FrostGameObject) || !LiveObjectCheck.IsAlive(built.FrostMaterial))) { TeardownWindowCoverLayers(); return; }
                 long stepStart = PerfProbe.Begin();
                 PumpCoverFills(s_CoverLayers);
                 stepStart = PerfProbe.Step("room-cover-pump", stepStart);

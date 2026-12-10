@@ -198,6 +198,7 @@
     </Reference>
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Core\LiveObjectCheck.cs" />
     <Compile Include="Core\ModLogger.cs" />
     <Compile Include="Core\SaveStore.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.SaveStoreMigration.cs" />

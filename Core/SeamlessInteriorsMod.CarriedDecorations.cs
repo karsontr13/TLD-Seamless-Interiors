@@ -107,7 +107,7 @@ namespace SeamlessInteriors
                 for (int index = 0; index < decorations.Count; index++)
                 {
                     var decoration = decorations[index];
-                    if (!IsAliveDirect(decoration)) continue;
+                    if (!LiveObjectCheck.IsAlive(decoration)) continue;
 
                     var placeable = decoration.GetComponent<Il2CppTLD.Placement.Placeable>();
                     if (placeable == null || string.IsNullOrEmpty(placeable.m_Guid)) continue;
@@ -192,14 +192,14 @@ namespace SeamlessInteriors
             try
             {
                 var playerManager = GameManager.GetPlayerManagerComponent();
-                if (IsAliveDirect(playerManager)) beingPlaced = playerManager.m_ObjectToPlace;
+                if (LiveObjectCheck.IsAlive(playerManager)) beingPlaced = playerManager.m_ObjectToPlace;
             }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[CARRIED-DECOR] Reading the object being placed failed", exception); }
 
             // Collect first, switch off after: deactivating changes the registry while it is walked.
             s_CarriedToHide.Clear();
             s_CarriedSeenWrong.Clear();
-            bool beingPlacedAlive = IsAliveDirect(beingPlaced);
+            bool beingPlacedAlive = LiveObjectCheck.IsAlive(beingPlaced);
 
             try
             {
@@ -213,10 +213,10 @@ namespace SeamlessInteriors
                     if (info.m_State != Il2CppTLD.Placement.PlacementState.OnPlayer) continue;
 
                     var handle = info.m_Handle;
-                    // Unity's null tests and == leave garbage per object (NoGarbageMath.cs): IsAliveDirect and pointers.
-                    if (!IsAliveDirect(handle)) continue;
+                    // Unity's null tests and == leave garbage per object (NoGarbageMath.cs): LiveObjectCheck.IsAlive and pointers.
+                    if (!LiveObjectCheck.IsAlive(handle)) continue;
                     GameObject gameObject = handle.gameObject;
-                    if (!IsAliveDirect(gameObject)) continue;
+                    if (!LiveObjectCheck.IsAlive(gameObject)) continue;
                     if (!gameObject.activeInHierarchy) continue;
                     if (beingPlacedAlive && gameObject.Pointer == beingPlaced.Pointer) continue;
 

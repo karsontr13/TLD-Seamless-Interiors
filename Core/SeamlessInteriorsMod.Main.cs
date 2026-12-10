@@ -663,7 +663,7 @@ namespace SeamlessInteriors
                 s_LightingModeMessageTimer -= UnityEngine.Time.deltaTime;
 
             Transform playerTransform = Il2Cpp.GameManager.GetPlayerTransform();
-            if (!IsAliveDirect(playerTransform)) { PerfProbe.FrameEnd(); return; }
+            if (!LiveObjectCheck.IsAlive(playerTransform)) { PerfProbe.FrameEnd(); return; }
             Vector3 position = playerTransform.position;
 
             // Keep the cooking pots and fires in closed clones running, since Unity stops their Update once MasterInterior is inactive (see FrozenTime.cs).
@@ -729,7 +729,7 @@ namespace SeamlessInteriors
             perf = PerfProbe.Begin();
             foreach (var instance in ActiveInteriors.Values)
             {
-                if (!instance.RunCompleted || !IsAliveDirect(instance.MasterInterior)) continue;
+                if (!instance.RunCompleted || !LiveObjectCheck.IsAlive(instance.MasterInterior)) continue;
 
                 // Pre-filter: with the clone closed the player is not inside it and the terrain hole is not open, so nothing is entered.
                 if (!instance.MasterInterior.activeSelf)

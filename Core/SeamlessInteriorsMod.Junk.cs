@@ -96,7 +96,7 @@ namespace SeamlessInteriors
             try
             {
                 var safehouseManager = GameManager.GetSafehouseManager();
-                return IsAliveDirect(safehouseManager) && safehouseManager.IsCustomizing();
+                return LiveObjectCheck.IsAlive(safehouseManager) && safehouseManager.IsCustomizing();
             }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[JUNK] IsCustomizingSafehouse failed", exception); return false; }
         }

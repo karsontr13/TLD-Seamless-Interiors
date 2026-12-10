@@ -388,9 +388,9 @@ namespace SeamlessInteriors
             }
             foreach (var sash in s_WindowSashes)
             {
-                if (sash.Opening != openingIndex || !IsSashPaneBroken(sash) || !IsAliveDirect(sash.GameObject)) continue;
+                if (sash.Opening != openingIndex || !IsSashPaneBroken(sash) || !LiveObjectCheck.IsAlive(sash.GameObject)) continue;
                 var block = sash.GameObject.transform.Find("SI_SashBlock");
-                if (IsAliveDirect(block)) block.gameObject.SetActive(false);
+                if (LiveObjectCheck.IsAlive(block)) block.gameObject.SetActive(false);
             }
         }
 
@@ -406,7 +406,7 @@ namespace SeamlessInteriors
         {
             try
             {
-                if (!IsAliveDirect(s_GlassBreakSoundSource))
+                if (!LiveObjectCheck.IsAlive(s_GlassBreakSoundSource))
                 {
                     s_GlassBreakSoundSource = new GameObject("SI_GlassBreakSound");
                     Object.DontDestroyOnLoad(s_GlassBreakSoundSource);
