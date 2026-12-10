@@ -11,7 +11,7 @@ namespace SeamlessInteriors
         // Lazy hydration: a clone's content is restored only when the player approaches (prefetch, immediate for the saved-inside building, forced at the door), one building at a time through a queue.
 
         // Prefetch radius, sized from the measured cost of filling a large base so the queue finishes before the player reaches the door.
-        public const float HYDRATE_DISTANCE = 140f;
+        private const float HYDRATE_DISTANCE = 140f;
 
         // Buildings waiting to be filled, oldest request first.
         private static readonly List<SeamlessInteriorInstance> s_HydrationQueue = new List<SeamlessInteriorInstance>();

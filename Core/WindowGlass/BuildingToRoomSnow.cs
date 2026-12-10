@@ -7,7 +7,7 @@ namespace SeamlessInteriors
     internal static class BuildingToRoomSnow
     {
         // Outdoor snow that touches a window, seen from inside: a fill piece in the building (seen by window cameras) and the drift's flattened back side in the room, built once per room, one window per frame.
-        public static bool GlassSnow = true;
+        private static bool GlassSnow = true;
 
         private const float GLASS_SNOW_GAP = 0.0005f;
         private const float GLASS_SNOW_PAD_UP = 0.02f;

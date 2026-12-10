@@ -32,7 +32,7 @@ namespace SeamlessInteriors
             return true;
         }
 
-        public static int ClearJunkInInstance(SeamlessInteriorInstance instance)
+        private static int ClearJunkInInstance(SeamlessInteriorInstance instance)
         {
             if (instance == null || instance.MasterInterior == null) return 0;
 
@@ -262,7 +262,7 @@ namespace SeamlessInteriors
                 SaveJunkState(instance);
         }
 
-        public static void SaveJunkState(SeamlessInteriorInstance instance)
+        private static void SaveJunkState(SeamlessInteriorInstance instance)
         {
             if (instance.MasterInterior == null || !instance.RunCompleted) return;
             if (!Hydration.CanPersistContent(instance)) return;

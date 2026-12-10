@@ -11,8 +11,8 @@ namespace SeamlessInteriors
         internal static readonly Dictionary<string, Dictionary<int, int>> s_RoomWindowBrokenParts = new Dictionary<string, Dictionary<int, int>>();
 
         // The fixed glass (the whole pane of a window without a sliding sash) and the sliding sash's pane.
-        public const int BROKEN_PART_FIXED = 1;
-        public const int BROKEN_PART_SASH = 2;
+        private const int BROKEN_PART_FIXED = 1;
+        private const int BROKEN_PART_SASH = 2;
         public const int BROKEN_PART_BOTH = BROKEN_PART_FIXED | BROKEN_PART_SASH;
         // Kept with the parts of a window whose glass was taken out whole: its frame stands empty, with no shards.
         public const int GLASS_REMOVED_FLAG = 4;
@@ -20,7 +20,7 @@ namespace SeamlessInteriors
         // A line this close to running along the glass is not taken as crossing it.
         private const float BROKEN_PANE_MINIMUM_FACING = 0.05f;
 
-        public static int BrokenPartsOf(string instanceId, int roomWindow) { return StoredBrokenParts(instanceId, roomWindow) & BROKEN_PART_BOTH; }
+        private static int BrokenPartsOf(string instanceId, int roomWindow) { return StoredBrokenParts(instanceId, roomWindow) & BROKEN_PART_BOTH; }
 
         // The broken parts with the removed-glass flag.
         private static int StoredBrokenParts(string instanceId, int roomWindow)

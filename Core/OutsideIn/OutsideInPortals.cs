@@ -81,7 +81,7 @@ namespace SeamlessInteriors
 
         // Overall strength of the painted frost, multiplied into the texture's own alpha; kept in a preference so a tuned value survives the session.
         private static MelonPreferences_Entry<float> s_PrefOutsideInFrostStrength;
-        public static float OutsideInFrostStrength
+        private static float OutsideInFrostStrength
         {
             get { return s_PrefOutsideInFrostStrength != null ? s_PrefOutsideInFrostStrength.Value : 0.5f; }
             set { if (s_PrefOutsideInFrostStrength != null) s_PrefOutsideInFrostStrength.Value = value; }
@@ -103,18 +103,18 @@ namespace SeamlessInteriors
         private const string OUTSIDE_IN_FROST_SHADOWED_SHADER = "_LongDark/Transparent/Cutout/Diffuse";
         private const float OUTSIDE_IN_GLASS_TINT_BEHIND_FROST = 0.0025f;
         // Off: the cut-out frost loses the building sheet's glassy middle; the blended frost is darkened with OutsideInFrostBrightness instead.
-        internal static bool OutsideInFrostTakesShadows = false;
-        internal static float OutsideInFrostCutoff = 0.75f;
+        private static bool OutsideInFrostTakesShadows = false;
+        private static float OutsideInFrostCutoff = 0.75f;
         // Brightness 76% and contrast 125% of the frost sheet, tuned by eye.
-        internal static float OutsideInFrostBrightness = 0.76f;
-        internal static float OutsideInGlassTint = 0.5f;
-        internal static Color OutsideInGlassTintColor = new Color(0.03f, 0.04f, 0.07f);
+        private static float OutsideInFrostBrightness = 0.76f;
+        private static float OutsideInGlassTint = 0.5f;
+        private static Color OutsideInGlassTintColor = new Color(0.03f, 0.04f, 0.07f);
         private static Shader s_OutsideInFrostShadowedShader;
         private static bool s_OutsideInFrostShadowedShaderLooked;
         private static Material s_OutsideInGlassTintMaterial;
 
         // The frost sheet's contrast: a copy of the sheet with colours spread about the middle is made once per sheet, once the full-resolution sheet has streamed in (or after three seconds), and again when the number changes and settles.
-        internal static float OutsideInFrostContrast = 1.25f;
+        private static float OutsideInFrostContrast = 1.25f;
         private const float OUTSIDE_IN_FROST_SHEET_WAIT_SECONDS = 3f;
         private static float s_OutsideInFrostSheetWaitingSince = -1f;
         private static readonly Dictionary<int, Texture2D> s_OutsideInFrostContrastSheets = new Dictionary<int, Texture2D>();
@@ -236,7 +236,7 @@ namespace SeamlessInteriors
         internal static float OutsideInViewFit = 1f;
 
         // Where the drift stands relative to the window along the window normal; now measured per window (OUTSIDE_IN_DRIFT_BEHIND_RELIEF), this value is only the fallback.
-        internal static float OutsideInDriftOffset { get { return 0f; } }
+        private static float OutsideInDriftOffset { get { return 0f; } }
         internal const float OUTSIDE_IN_DRIFT_LEGACY_OFFSET = -0.0625f;
         private static float s_OutsideInAppliedDriftOffset { get => OutsideInBuildings.s_OutsideIn.AppliedDriftOffset; set => OutsideInBuildings.s_OutsideIn.AppliedDriftOffset = value; }
 
@@ -1568,13 +1568,13 @@ namespace SeamlessInteriors
         }
 
         // Where in the room a view from outside starts (OutsideInCutMode): 0 at the room window's PortalCenter, 1 at the outer face of the room's own frame measured per window (default), 2 behind the frame.
-        internal static int OutsideInCutMode = 1;
+        private static int OutsideInCutMode = 1;
 
         // How far the picture reaches past the hole on every side, in meters, and what the fit is multiplied by (under 1 draws the room larger); levers are WindowFitDev.ViewPastHoleCm and ViewZoomPercent.
-        internal static float OutsideInViewPastHole = 0.015f;
+        private static float OutsideInViewPastHole = 0.015f;
         // THE 97% IS THE FARMHOUSE'S ALONE: its row in BuildingWindowOverrides.cs carries it, and this
         // lever multiplies whatever the building's row says (1 = as the row says).
-        internal static float OutsideInViewZoom = 1f;
+        private static float OutsideInViewZoom = 1f;
 
         // The picture stands this far in front of the building's glass and the room comes that far toward the viewer with it; the frost and dark backing go with the picture.
         internal static float OutsideInViewTowardViewer = 0.01f;
@@ -1592,7 +1592,7 @@ namespace SeamlessInteriors
             }
             return OutsideInViewTowardViewer;
         }
-        internal static bool OutsideInCutBehindRoomFrame { get { return OutsideInCutMode == 2; } }
+        private static bool OutsideInCutBehindRoomFrame { get { return OutsideInCutMode == 2; } }
         private const float ROOM_FRAME_FACE_CLEARED_BY = 0.001f;
         private static bool s_OutsideInRebuildAsked;
         private const float ROOM_FRAME_RIM = 0.12f;
@@ -2056,7 +2056,7 @@ namespace SeamlessInteriors
         }
 
         // The outside of a window wears the frost its own room window wears inside: the building pane of like size whose UVs cover what the room glass covers; a window with no such pane keeps its own layout.
-        internal static bool OutsideInFrostFromBuildingSheet = true;
+        private static bool OutsideInFrostFromBuildingSheet = true;
         // Unity's own null test tells when a region change has unloaded it; it is then looked for again.
         private static Texture s_OutsideInBuildingFrostSheet;
         private static Vector2 s_OutsideInBuildingFrostScale = Vector2.one, s_OutsideInBuildingFrostOffset = Vector2.zero;

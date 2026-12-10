@@ -77,12 +77,12 @@ namespace SeamlessInteriors
         // Heavy weather brings the frost back sooner: one saved "bonus hours" number grows by (rate - 1) per game hour of heavy weather, and each window is timed against game hours plus the bonus.
         private static MelonPreferences_Entry<float> s_PrefWindowFrostHeavySnowRate;
         private static MelonPreferences_Entry<float> s_PrefWindowFrostBlizzardRate;
-        public static float WindowFrostHeavySnowRate
+        private static float WindowFrostHeavySnowRate
         {
             get { return s_PrefWindowFrostHeavySnowRate != null ? s_PrefWindowFrostHeavySnowRate.Value : 2f; }
             set { if (s_PrefWindowFrostHeavySnowRate != null) s_PrefWindowFrostHeavySnowRate.Value = value; }
         }
-        public static float WindowFrostBlizzardRate
+        private static float WindowFrostBlizzardRate
         {
             get { return s_PrefWindowFrostBlizzardRate != null ? s_PrefWindowFrostBlizzardRate.Value : 4f; }
             set { if (s_PrefWindowFrostBlizzardRate != null) s_PrefWindowFrostBlizzardRate.Value = value; }
@@ -524,7 +524,7 @@ namespace SeamlessInteriors
                     }
         }
 
-        public static bool AreAllWindowsCleaned()
+        private static bool AreAllWindowsCleaned()
         {
             string instanceId = WindowPortals.s_WindowPortalInstanceId ?? OutsideInPortals.s_OutsideInInstanceId;
             if (instanceId == null) return WindowCleanedDefault();

@@ -36,7 +36,7 @@ namespace SeamlessInteriors
         private const float OUTSIDE_IN_HELD_ROOM_ADVANTAGE = 0.85f;
 
         internal static MelonPreferences_Entry<int> MaxHeldRoomsEntry { get; private set; }
-        public static int OutsideInMaxHeldRooms
+        private static int OutsideInMaxHeldRooms
         {
             get { return MaxHeldRoomsEntry != null ? Mathf.Clamp(MaxHeldRoomsEntry.Value, 1, 6) : 3; }
             set { if (MaxHeldRoomsEntry != null) MaxHeldRoomsEntry.Value = value; }

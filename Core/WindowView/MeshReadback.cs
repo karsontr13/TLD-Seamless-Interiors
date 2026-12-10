@@ -50,7 +50,7 @@ namespace SeamlessInteriors
         }
 
         // Dropped when a scene unloads: the ids belong to meshes that may be gone.
-        internal static void ClearReadMeshCache()
+        private static void ClearReadMeshCache()
         {
             s_ReadMeshCache.Clear();
         }

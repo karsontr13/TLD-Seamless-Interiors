@@ -6,7 +6,7 @@ namespace SeamlessInteriors
     internal static class HiddenWindows
     {
         // A window on screen whose every sample point is behind the room's own walls gets no camera; any doubt counts as seen.
-        internal static bool SkipWindowsBehindWalls = true;
+        private static bool SkipWindowsBehindWalls = true;
 
         private const string ROOM_STRUCTURE_NAME_PREFIX = "STR_";
         private const string ROOM_GLASS_NAME_PART = "Glass";

@@ -26,7 +26,7 @@ namespace SeamlessInteriors
         private const float CLEAN_WINDOW_SOUND_GAIN = 0.25f;
         private const float CLEAN_WINDOW_SOUND_FADE_SECONDS = 0.25f;
 
-        public static bool IsCleanWindowsByHandEnabled => SeamlessInteriorsMod.s_PrefCleanWindowsByHand?.Value ?? true;
+        private static bool IsCleanWindowsByHandEnabled => SeamlessInteriorsMod.s_PrefCleanWindowsByHand?.Value ?? true;
 
         internal static readonly List<CleanTarget> s_CleanTargets = new List<CleanTarget>();
         private const float CLEAN_STATE_SECONDS = 0.25f;

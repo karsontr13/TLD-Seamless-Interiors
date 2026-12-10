@@ -11,10 +11,10 @@ namespace SeamlessInteriors
         // Weighted snow hours for the whole save; a window keeps the value it was cleaned at.
         internal static float s_WindowSnowHours;
         internal static float s_WindowSnowWeight;
-        public static float WindowSnowFullHours = 12f;
+        private static float WindowSnowFullHours = 12f;
         public static float WindowSnowLightWeight = 0.5f;
-        public static float WindowSnowHeavyWeight = 1f;
-        public static float WindowSnowBlizzardWeight = 2f;
+        private static float WindowSnowHeavyWeight = 1f;
+        private static float WindowSnowBlizzardWeight = 2f;
 
         internal static readonly Dictionary<string, Dictionary<int, float>> s_WindowSnowFrom = new Dictionary<string, Dictionary<int, float>>();
         internal static readonly Dictionary<string, Dictionary<int, float>> s_RoomWindowSnowFrom = new Dictionary<string, Dictionary<int, float>>();

@@ -1348,7 +1348,7 @@ namespace SeamlessInteriors
             electrolizer.m_HasStopped = false;
         }
 
-        public static List<Bounds> ComputeInteriorSubBounds(GameObject root, float cellSize = 2.0f, float radius = 30f)
+        private static List<Bounds> ComputeInteriorSubBounds(GameObject root, float cellSize = 2.0f, float radius = 30f)
         {
             Renderer[] renderers = InteriorScan.Renderers(root);
             Transform rootTransform = root.transform;
@@ -1788,7 +1788,7 @@ namespace SeamlessInteriors
             { "STR_BarnSmallA_Exterior_Prefab", 15f },
         };
 
-        internal static bool IsShellGroup(string shellPrefabName)
+        private static bool IsShellGroup(string shellPrefabName)
         {
             return shellPrefabName != null && s_ShellGroups.Contains(shellPrefabName);
         }

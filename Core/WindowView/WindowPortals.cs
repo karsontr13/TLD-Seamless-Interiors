@@ -242,7 +242,7 @@ namespace SeamlessInteriors
 
         // Frost on the glass seen from inside: an uncleared pane shows its glass (with a mod-owned material) and optionally its snow slab, at a strength kept in a preference.
         private static MelonPreferences_Entry<float> s_PrefInsideOutFrostStrength;
-        public static float InsideOutFrostStrength
+        private static float InsideOutFrostStrength
         {
             get { return s_PrefInsideOutFrostStrength != null ? s_PrefInsideOutFrostStrength.Value : 1f; }
             set { if (s_PrefInsideOutFrostStrength != null) s_PrefInsideOutFrostStrength.Value = value; }
@@ -813,7 +813,7 @@ namespace SeamlessInteriors
 
         // Clearing a pane: SetWindowPaneCleared switches off the renderers of one window's glass and frost (not the objects, which carry colliders).
 
-        public static int WindowPaneCount
+        private static int WindowPaneCount
         {
             get { return s_WindowPortalOpenings.Count; }
         }
@@ -929,12 +929,12 @@ namespace SeamlessInteriors
 
         // Every pane, which is what a panel row or a preference wants. The per-pane call above is
         // what an interaction wants.
-        public static void SetAllWindowPanesCleared(bool cleared)
+        private static void SetAllWindowPanesCleared(bool cleared)
         {
             WindowFrostState.SetAllWindowsCleaned(cleared);
         }
 
-        public static bool AreAllWindowPanesCleared()
+        private static bool AreAllWindowPanesCleared()
         {
             if (s_WindowPaneCleared.Count == 0) return false;
             for (int index = 0; index < s_WindowPaneCleared.Count; index++) if (!s_WindowPaneCleared[index]) return false;
@@ -1695,7 +1695,7 @@ namespace SeamlessInteriors
         }
 
         // A room is copied from another room and the copy takes whatever the first is wearing, so the views are taken down before the copy is made and set up again on the next frame.
-        public static void ReleaseRoomBeforeItIsCopied(GameObject room)
+        private static void ReleaseRoomBeforeItIsCopied(GameObject room)
         {
             string wearerId = s_WindowPortalInstanceId ?? s_PaintedPanesOnlyId;
             if (room == null || wearerId == null) return;
@@ -1716,7 +1716,7 @@ namespace SeamlessInteriors
             catch (System.Exception exception) { ModLogger.ErrorOnce($"[WINPORTAL] Teardown step {stepName} failed", exception); }
         }
 
-        public static void TeardownWindowPortals()
+        private static void TeardownWindowPortals()
         {
             // Each cleanup step stands alone, so one failure does not abandon the rest and leave a half-removed portal system.
 

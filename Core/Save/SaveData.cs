@@ -234,7 +234,7 @@ namespace SeamlessInteriors
 
         // Writes the positions of the placed objects (furniture, decorations) of one
         // building: the game's own save system cannot match them inside a clone.
-        public static void SavePlaceablePositions(SeamlessInteriorInstance instance)
+        private static void SavePlaceablePositions(SeamlessInteriorInstance instance)
         {
             instance.MovedContainers.Clear();
             if (instance.MasterInterior == null || !instance.RunCompleted) return;
@@ -1238,7 +1238,7 @@ namespace SeamlessInteriors
         // Cap on the wait below, a little longer than TryBatchUpdateEnvironment's own 30 seconds, so a stalled load still restores the fires of what was built.
         private const float FIRE_RESTORE_MAXIMUM_WAIT = 35f;
 
-        public static void RequestFireRestore()
+        private static void RequestFireRestore()
         {
             if (s_FireRestorePending) return;
 
@@ -1249,7 +1249,7 @@ namespace SeamlessInteriors
         private const float FIRE_RESTORE_POLL_SECONDS = 0.25f;
 
         // Re-applies the saved fires: buildings near the player as soon as they are built, the far ones once the region is done.
-        public static IEnumerator DelayedFireRestore()
+        private static IEnumerator DelayedFireRestore()
         {
             // The game's records stay after the last pass: a building built later in the session falls back on them too.
             float waited = 0f;
@@ -1809,7 +1809,7 @@ namespace SeamlessInteriors
             return entry + "}";
         }
 
-        public static void SaveInactiveSceneGearItems(SeamlessInteriorInstance instance)
+        private static void SaveInactiveSceneGearItems(SeamlessInteriorInstance instance)
         {
             if (instance.MasterInterior == null || !instance.RunCompleted) return;
             if (!Hydration.CanPersistContent(instance)) return;
@@ -2108,7 +2108,7 @@ namespace SeamlessInteriors
         private const float GEAR_WARMUP_TIMEOUT = 20f;
 
         // Synchronous wrapper: draining the enumerator ignores its yields, so the restore finishes inside one frame.
-        public static void RestoreInactiveSceneGearItems(SeamlessInteriorInstance instance)
+        private static void RestoreInactiveSceneGearItems(SeamlessInteriorInstance instance)
         {
             var routine = RestoreInactiveSceneGearItemsRoutine(instance, false);
             while (routine.MoveNext()) { }
@@ -2387,7 +2387,7 @@ namespace SeamlessInteriors
         }
 
         // Onto the highest surface of the room under the item; false while the room has no live collider there.
-        internal static bool TrySettleOnRoomFloor(SeamlessInteriorInstance instance, GameObject gameObject)
+        private static bool TrySettleOnRoomFloor(SeamlessInteriorInstance instance, GameObject gameObject)
         {
             if (gameObject == null || instance.MasterInterior == null || !instance.MasterInterior.activeInHierarchy) return false;
 
@@ -2458,7 +2458,7 @@ namespace SeamlessInteriors
             }
         }
 
-        public static void SaveContainerData(SeamlessInteriorInstance instance)
+        private static void SaveContainerData(SeamlessInteriorInstance instance)
         {
             if (instance.MasterInterior == null || !instance.RunCompleted) return;
             if (instance.ContainerSaveBlocked) return;
@@ -2525,7 +2525,7 @@ namespace SeamlessInteriors
         }
 
         // Synchronous wrapper - see RestoreInactiveSceneGearItems for the rationale.
-        public static void RestoreContainerData(SeamlessInteriorInstance instance)
+        private static void RestoreContainerData(SeamlessInteriorInstance instance)
         {
             var routine = RestoreContainerDataRoutine(instance, false);
             while (routine.MoveNext()) { }

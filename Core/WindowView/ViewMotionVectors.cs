@@ -11,7 +11,7 @@ namespace SeamlessInteriors
     {
         // The views tell the game's temporal antialiasing how they move: the game's motion pass is run twice on the view camera's depth, once for the previous frame's player camera and once for this frame's, and the difference is drawn into the motion texture.
 
-        internal static bool ViewMotionForTaa = true;
+        private static bool ViewMotionForTaa = true;
 
         private static readonly Dictionary<int, ViewMotion> s_ViewMotions = new Dictionary<int, ViewMotion>();
         private static readonly List<int> s_ViewMotionGone = new List<int>();

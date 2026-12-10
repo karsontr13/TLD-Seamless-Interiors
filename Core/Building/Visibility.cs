@@ -130,7 +130,7 @@ namespace SeamlessInteriors
         }
 
         // Full visibility setup used right after loading: decides inside or outside and puts the interior, shell, particle killers and audio flags into a consistent state.
-        public static void ApplyInitialSyncState(SeamlessInteriorInstance instance, Vector3? overridePosition = null)
+        private static void ApplyInitialSyncState(SeamlessInteriorInstance instance, Vector3? overridePosition = null)
         {
             Vector3 position;
             if (overridePosition.HasValue) position = overridePosition.Value;
@@ -191,7 +191,7 @@ namespace SeamlessInteriors
 
         // Lightweight periodic update: only keeps the particle killers in sync with
         // whether the player is inside.
-        public static void ApplyVisibilityState(SeamlessInteriorInstance instance, Vector3? overridePosition = null)
+        private static void ApplyVisibilityState(SeamlessInteriorInstance instance, Vector3? overridePosition = null)
         {
             Vector3 position;
             if (overridePosition.HasValue) position = overridePosition.Value;
@@ -697,7 +697,7 @@ namespace SeamlessInteriors
 
         // ─── Post save/load visibility correction ───
 
-        public static IEnumerator DelayedSaveLoadVisibilityFix(SeamlessInteriorInstance instance)
+        private static IEnumerator DelayedSaveLoadVisibilityFix(SeamlessInteriorInstance instance)
         {
             yield return new WaitForSeconds(0.1f);
             if (!instance.RunCompleted) yield break;

@@ -273,7 +273,7 @@ namespace SeamlessInteriors
         // Looked up once: a search by name each window, and the first one in a session took 387 ms.
         private static Shader s_CoverFrostShader;
 
-        internal static Shader CoverFrostShader()
+        private static Shader CoverFrostShader()
         {
             if (s_CoverFrostShader == null) s_CoverFrostShader = Shader.Find("Sprites/Default");
             return s_CoverFrostShader;

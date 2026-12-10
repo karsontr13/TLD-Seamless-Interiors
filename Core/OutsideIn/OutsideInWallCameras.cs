@@ -23,17 +23,17 @@ namespace SeamlessInteriors
 
         private const float OUTSIDE_IN_WALL_SAME_FIT = 0.01f;
         // Tighter allowances than the views out (2 cm sideways and up, 5 cm along the view), since a view in shows the room's frame right behind the building's; live levers in meters.
-        internal static float OutsideInWallSameAcross = 0.02f;
-        internal static float OutsideInWallSameAlong = 0.05f;
+        private static float OutsideInWallSameAcross = 0.02f;
+        private static float OutsideInWallSameAlong = 0.05f;
 
         // The picture starts at the nearest glass, a cut square to the gaze, so room pieces reaching past its windows are not drawn; false draws from the eye.
-        internal static bool OutsideInWallCutAtGlass = true;
+        private static bool OutsideInWallCutAtGlass = true;
 
         // The plane camera: one camera looking square at a plane with an off-axis frustum whose near plane is the plane; mode 1 is the screen-aligned rollback.
-        internal static int OutsideInWallMode = 0;     // 0 plane camera, 1 screen-aligned (a1ffc65 to 6712d91)
+        private static int OutsideInWallMode = 0;     // 0 plane camera, 1 screen-aligned (a1ffc65 to 6712d91)
 
         // Groups made by hand per building (ViewInGroups) are drawn by the screen-aligned camera in the late postfix; false uses the rules alone.
-        internal static bool OutsideInHandGroups = true;
+        private static bool OutsideInHandGroups = true;
         private static readonly List<MeshRenderer> s_OutsideInPlaneShown = new List<MeshRenderer>();
         private static readonly List<int> s_OutsideInPlaneOnScreen = new List<int>();
 

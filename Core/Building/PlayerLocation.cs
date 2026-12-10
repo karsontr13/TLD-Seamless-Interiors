@@ -23,7 +23,7 @@ namespace SeamlessInteriors
         }
 
         internal static void ForgetPendingArrival() => SetPendingArrival(null, null);
-        internal static float s_ArrivalGraceUntil;
+        private static float s_ArrivalGraceUntil;
         internal static bool ArrivalProtected => !string.IsNullOrEmpty(PendingArrivalInstance) || Time.realtimeSinceStartup < s_ArrivalGraceUntil;
 
         // The pending arrival point inside this clone; false when none is waiting for it.

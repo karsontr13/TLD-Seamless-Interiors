@@ -177,7 +177,7 @@ namespace SeamlessInteriors
         }
 
         // Unregisters an instance's particle killer from the weather manager.
-        public static void ResetWeatherParticles(SeamlessInteriorInstance instance)
+        private static void ResetWeatherParticles(SeamlessInteriorInstance instance)
         {
             if (instance.ParticleKiller != null)
             {

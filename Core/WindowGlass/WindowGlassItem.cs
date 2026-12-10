@@ -28,7 +28,7 @@ namespace SeamlessInteriors
         private const string GLASS_WINDOW_OPEN_MESSAGE = "Close the window first";
         private const string GLASS_CRACKED_MESSAGE = "The glass cracked";
 
-        public static bool IsWindowGlassWorkEnabled => SeamlessInteriorsMod.s_PrefWindowGlassKey != null && SeamlessInteriorsMod.s_PrefWindowGlassKey.Value != KeyCode.None;
+        private static bool IsWindowGlassWorkEnabled => SeamlessInteriorsMod.s_PrefWindowGlassKey != null && SeamlessInteriorsMod.s_PrefWindowGlassKey.Value != KeyCode.None;
 
         private static GlassWorkTarget s_GlassWorkTarget;
         private static bool s_GlassWorkFailed;

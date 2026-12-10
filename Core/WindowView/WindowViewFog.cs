@@ -81,7 +81,7 @@ namespace SeamlessInteriors
         }
 
         // The player's world-drawing command buffers (blowing snow, decals, ambient occlusion, distance-field shadows) are shared with window cameras; SharePlayerBuffers turns it off live.
-        public static bool SharePlayerBuffers = true;
+        private static bool SharePlayerBuffers = true;
 
         private static readonly CameraEvent[] s_SharedBufferEvents =
             { CameraEvent.BeforeLighting, CameraEvent.BeforeReflections, CameraEvent.BeforeImageEffectsOpaque, CameraEvent.BeforeForwardAlpha, CameraEvent.AfterForwardAlpha };

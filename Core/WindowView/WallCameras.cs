@@ -68,7 +68,7 @@ namespace SeamlessInteriors
         private static MelonPreferences_Entry<bool> s_PrefWindowWallCameras;
 
         // Hand-made groups from the building's row come first, then the rules group the rest; false uses the rules alone.
-        internal static bool WindowHandGroups = true;
+        private static bool WindowHandGroups = true;
 
         internal static bool s_WallCamerasActive, s_WallCamerasFaulted;
         private static readonly List<WallGroup> s_WallGroups = new List<WallGroup>();
@@ -585,7 +585,7 @@ namespace SeamlessInteriors
         }
 
         // The wall camera draws nothing nearer than its windows: the view starts at the nearest on-screen pane of the group; only the near distance changes.
-        internal static bool WallCameraStartsAtItsWindows = true;
+        private static bool WallCameraStartsAtItsWindows = true;
         private const float WALL_VIEW_STARTS_BEFORE_THE_PANE = 0.05f;
 
         private static Matrix4x4 StartingAtTheWindows(WallGroup group, Camera main, Vector3 eye, Matrix4x4 projection, out float startsAt)

@@ -262,7 +262,7 @@ namespace SeamlessInteriors
                 SaveInteractiveState(instance);
         }
 
-        public static void SaveInteractiveState(SeamlessInteriorInstance instance)
+        private static void SaveInteractiveState(SeamlessInteriorInstance instance)
         {
             if (instance.MasterInterior == null || !instance.RunCompleted) return;
             if (!Hydration.CanPersistContent(instance)) return;
