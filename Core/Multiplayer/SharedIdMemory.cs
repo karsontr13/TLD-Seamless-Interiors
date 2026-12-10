@@ -27,11 +27,11 @@ namespace SeamlessInteriors
         // Read once per scene load: asking the save store costs too much to do for every id the co-op mod wants.
         private static void LoadSharedGuidMemory()
         {
-            if (s_SharedGuidMemoryGeneration == Spawning.s_SceneGeneration || !SaveStore.Prepare()) return;
+            if (s_SharedGuidMemoryGeneration == Spawning.s_SceneGeneration || !ModServices.Saves.Prepare()) return;
             s_SharedGuidMemoryGeneration = Spawning.s_SceneGeneration;
             s_RememberedSharedGuids.Clear();
 
-            string text = SaveStore.Read(SharedGuidMemoryEntry);
+            string text = ModServices.Saves.Read(SharedGuidMemoryEntry);
             if (text == null) return;
             foreach (string line in text.Split('\n'))
             {
@@ -82,7 +82,7 @@ namespace SeamlessInteriors
         // Written with every furniture save: the ids that could not be worked out again, then those still waiting for their object.
         internal static void SaveSharedGuidMemory()
         {
-            if (!MultiplayerCompat.IsInstalled || !SaveStore.Prepare()) return;
+            if (!MultiplayerCompat.IsInstalled || !ModServices.Saves.Prepare()) return;
             LoadSharedGuidMemory();
 
             var lines = new List<string>();
@@ -100,7 +100,7 @@ namespace SeamlessInteriors
                     if (!heldByObjects.Contains(spot.SharedGuid))
                         lines.Add(WriteSharedGuidMemoryLine(pair.Key, spot.Position, spot.SharedGuid));
 
-            SaveStore.Write(SharedGuidMemoryEntry, string.Join("\n", lines));
+            ModServices.Saves.Write(SharedGuidMemoryEntry, string.Join("\n", lines));
             if (ModLogger.IsVerbose)
                 ModLogger.Info($"[SHARED-ID] {lines.Count} co-op ids remembered with the save.");
         }

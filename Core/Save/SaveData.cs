@@ -49,8 +49,8 @@ namespace SeamlessInteriors
                         Quaternion localRotation = Quaternion.Inverse(instance.MasterInterior.transform.rotation) * playerTransform.rotation;
 
                         // ":R" keeps full float precision through the round trip.
-                        SaveStore.Write(PlayerLocalPositionEntry, System.FormattableString.Invariant($"{localPosition.x:R},{localPosition.y:R},{localPosition.z:R}"));
-                        SaveStore.Write(PlayerLocalRotationEntry, System.FormattableString.Invariant($"{localRotation.x:R},{localRotation.y:R},{localRotation.z:R},{localRotation.w:R}"));
+                        ModServices.Saves.Write(PlayerLocalPositionEntry, System.FormattableString.Invariant($"{localPosition.x:R},{localPosition.y:R},{localPosition.z:R}"));
+                        ModServices.Saves.Write(PlayerLocalRotationEntry, System.FormattableString.Invariant($"{localRotation.x:R},{localRotation.y:R},{localRotation.z:R},{localRotation.w:R}"));
                         localTransformWritten = true;
 
                         if (ModLogger.IsVerbose)
@@ -63,11 +63,11 @@ namespace SeamlessInteriors
             // Saved outside: an old local position would teleport the player into a room on the next load.
             if (!localTransformWritten)
             {
-                SaveStore.Delete(PlayerLocalPositionEntry);
-                SaveStore.Delete(PlayerLocalRotationEntry);
+                ModServices.Saves.Delete(PlayerLocalPositionEntry);
+                ModServices.Saves.Delete(PlayerLocalRotationEntry);
             }
 
-            SaveStore.Write(PlayerInsideEntry, string.IsNullOrEmpty(insideInstanceId) ? PlayerOutsideValue : insideInstanceId);
+            ModServices.Saves.Write(PlayerInsideEntry, string.IsNullOrEmpty(insideInstanceId) ? PlayerOutsideValue : insideInstanceId);
 
             if (ModLogger.IsVerbose)
                 ModLogger.Info($"[SAVE-STATE] Player save position: {(string.IsNullOrEmpty(insideInstanceId) ? "outside" : insideInstanceId)}");
@@ -75,15 +75,15 @@ namespace SeamlessInteriors
 
         public static void ClearSavedPlayerInsideState()
         {
-            SaveStore.Write(PlayerInsideEntry, PlayerOutsideValue);
-            SaveStore.Delete(PlayerLocalPositionEntry);
-            SaveStore.Delete(PlayerLocalRotationEntry);
+            ModServices.Saves.Write(PlayerInsideEntry, PlayerOutsideValue);
+            ModServices.Saves.Delete(PlayerLocalPositionEntry);
+            ModServices.Saves.Delete(PlayerLocalRotationEntry);
         }
 
         // The building the player saved in, or "" when they saved outside.
         public static string GetSavedPlayerInsideInstanceId()
         {
-            string insideId = SaveStore.Read(PlayerInsideEntry);
+            string insideId = ModServices.Saves.Read(PlayerInsideEntry);
             return insideId == null || insideId == PlayerOutsideValue ? "" : insideId;
         }
 
@@ -132,9 +132,9 @@ namespace SeamlessInteriors
                 s_SavePositionInParkedRoomId = id;
                 if (savedInsideId == id) return savedInsideId;
 
-                SaveStore.Write(PlayerInsideEntry, id);
-                SaveStore.Delete(PlayerLocalPositionEntry);
-                SaveStore.Delete(PlayerLocalRotationEntry);
+                ModServices.Saves.Write(PlayerInsideEntry, id);
+                ModServices.Saves.Delete(PlayerLocalPositionEntry);
+                ModServices.Saves.Delete(PlayerLocalRotationEntry);
 
                 string was = string.IsNullOrEmpty(savedInsideId) ? "-" : savedInsideId;
                 ModLogger.Warning($"[SAVE-POSITION] '{saveName}': the save file puts the player in {id}'s parked room (X {savePosition.x:F1}, Z {savePosition.z:F1}, {savePosition.y - best.FallbackPosition.y:F1} m over the building) but the mod's own record said '{(was == "-" ? "outside" : was)}'. The file wins: record repaired, the room will be built first and the player put back where the save had them.");
@@ -149,14 +149,14 @@ namespace SeamlessInteriors
 
         public static bool HasSavedPlayerInsideState()
         {
-            return SaveStore.Exists(PlayerInsideEntry);
+            return ModServices.Saves.Exists(PlayerInsideEntry);
         }
 
         public static Vector3? GetSavedPlayerLocalPosition(string instanceId = null)
         {
             if (instanceId != null && GetSavedPlayerInsideInstanceId() != instanceId) return null;
 
-            string positionText = SaveStore.Read(PlayerLocalPositionEntry);
+            string positionText = ModServices.Saves.Read(PlayerLocalPositionEntry);
             if (string.IsNullOrEmpty(positionText)) return null;
 
             string[] parts = positionText.Split(',');
@@ -177,7 +177,7 @@ namespace SeamlessInteriors
         {
             if (instanceId != null && GetSavedPlayerInsideInstanceId() != instanceId) return null;
 
-            string rotationText = SaveStore.Read(PlayerLocalRotationEntry);
+            string rotationText = ModServices.Saves.Read(PlayerLocalRotationEntry);
             if (string.IsNullOrEmpty(rotationText)) return null;
 
             string[] parts = rotationText.Split(',');
@@ -206,7 +206,7 @@ namespace SeamlessInteriors
             {
                 string fileName = SaveGameSystem.m_CurrentSaveName + "_" + entryName + ".unreadable_" + System.DateTime.Now.ToString("yyyyMMdd_HHmmss");
                 string copyPath = Path.Combine(ModPaths.DataDirectory(), fileName);
-                File.WriteAllText(copyPath, SaveStore.Read(entryName) ?? "");
+                File.WriteAllText(copyPath, ModServices.Saves.Read(entryName) ?? "");
                 ModLogger.Warning($"[SAVE-GUARD] Unreadable entry kept aside: {copyPath}");
             }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-GUARD] Could not back it up", exception); }
@@ -286,7 +286,7 @@ namespace SeamlessInteriors
             entries.Add($"{{\"g\":\"{StableGuids.StableGuidMarker}\"}}");
 
             string json = "[\n" + string.Join(",\n", entries) + "\n]";
-            SaveStore.Write(path, json);
+            ModServices.Saves.Write(path, json);
 
             // Furniture the player put down themselves needs more than a transform - it
             // has to be re-created from scratch on the next load. See SaveSpawnedPlaceables.
@@ -540,7 +540,7 @@ namespace SeamlessInteriors
             }
 
             entries.AddRange(instance.OrphanSpawnEntries);
-            SaveStore.Write(path, "[\n" + string.Join(",\n", entries) + "\n]");
+            ModServices.Saves.Write(path, "[\n" + string.Join(",\n", entries) + "\n]");
 
             if (ModLogger.IsVerbose)
                 ModLogger.Info($"[SPAWN-PLACEABLE-SAVE] {instance.Config.ResolvedInstanceId}: {entries.Count} placed objects saved.");
@@ -615,10 +615,10 @@ namespace SeamlessInteriors
             if (instance == null || instance.MasterInterior == null) yield break;
 
             string path = GetSpawnedPlaceableEntryName(instance);
-            if (path == null || !SaveStore.Exists(path)) yield break;
+            if (path == null || !ModServices.Saves.Exists(path)) yield break;
 
             string json;
-            try { json = SaveStore.Read(path); }
+            try { json = ModServices.Saves.Read(path); }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] RestoreSpawnedPlaceablesRoutine failed", exception); yield break; }
 
             var elements = SaveText.SplitJsonArray(json);
@@ -878,7 +878,7 @@ namespace SeamlessInteriors
             RememberOwnPlaceableGuids(instance);
 
             string path = GetPlaceableEntryName(instance);
-            if (path == null || !SaveStore.Exists(path))
+            if (path == null || !ModServices.Saves.Exists(path))
             {
                 if (ModLogger.IsVerbose)
                     ModLogger.Info($"[PLACEABLE-LOAD] {instance.Config.InteriorSceneBaseName} save file not found, skipping.");
@@ -922,7 +922,7 @@ namespace SeamlessInteriors
         // The saved placeable records of the entry, by guid.
         private static Dictionary<string, PlaceableEntry> ReadPlaceableRecords(string path)
         {
-            string json = SaveStore.Read(path);
+            string json = ModServices.Saves.Read(path);
             var guidToPlacement = new Dictionary<string, PlaceableEntry>();
             int index = 0;
             while (index < json.Length)
@@ -1106,9 +1106,9 @@ namespace SeamlessInteriors
         private static bool StillStandsIn(SeamlessInteriorInstance building, string guid)
         {
             string path = GetPlaceableEntryName(building);
-            if (path == null || !SaveStore.Exists(path)) return true;
+            if (path == null || !ModServices.Saves.Exists(path)) return true;
 
-            string json = SaveStore.Read(path);
+            string json = ModServices.Saves.Read(path);
             int start = json.IndexOf("\"g\":\"" + guid + "\"", System.StringComparison.Ordinal);
             if (start < 0) return false;
             int end = json.IndexOf('}', start);
@@ -1869,7 +1869,7 @@ namespace SeamlessInteriors
 
             entries.AddRange(instance.OrphanGearEntries);
             string json = "[\n" + string.Join(",\n", entries) + "\n]";
-            SaveStore.Write(path, json);
+            ModServices.Saves.Write(path, json);
 
             // Reported at normal level: these items were lying outside the clone and were just written into this building's file.
             if (extraCount > 0)
@@ -2137,14 +2137,14 @@ namespace SeamlessInteriors
             if (instance.MasterInterior == null) yield break;
 
             string path = GetInactiveSceneGearEntryName(instance);
-            if (path == null || !SaveStore.Exists(path))
+            if (path == null || !ModServices.Saves.Exists(path))
             {
                 if (ModLogger.IsVerbose)
                     ModLogger.Info($"[GEAR-RESTORE] {instance.Config.InteriorSceneBaseName} gear save file not found, skipping.");
                 yield break;
             }
 
-            string fileText = SaveStore.Read(path);
+            string fileText = ModServices.Saves.Read(path);
             var savedEntries = ParseGearFile(fileText);
 
             if (savedEntries.Count == 0)
@@ -2548,7 +2548,7 @@ namespace SeamlessInteriors
 
             entries.AddRange(instance.OrphanContainerEntries);
             string json = "[\n" + string.Join(",\n", entries) + "\n]";
-            SaveStore.Write(path, json);
+            ModServices.Saves.Write(path, json);
 
             if (ModLogger.IsVerbose)
                 ModLogger.Info($"[CONTAINER-SAVE] {instance.Config.InteriorSceneBaseName}: {entries.Count} containers saved: {path}");
@@ -2617,14 +2617,14 @@ namespace SeamlessInteriors
             if (instance.MasterInterior == null) yield break;
 
             string path = GetContainerEntryName(instance);
-            if (path == null || !SaveStore.Exists(path))
+            if (path == null || !ModServices.Saves.Exists(path))
             {
                 if (ModLogger.IsVerbose)
                     ModLogger.Info($"[CONTAINER-LOAD] {instance.Config.InteriorSceneBaseName} container save file not found, skipping.");
                 yield break;
             }
 
-            string containerText = SaveStore.Read(path);
+            string containerText = ModServices.Saves.Read(path);
             var records = ParseContainerFile(containerText);
             instance.OrphanContainerEntries.Clear();
             if (records.Count == 0 && containerText.IndexOf("\"data\":\"", System.StringComparison.Ordinal) >= 0)

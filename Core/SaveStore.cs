@@ -1,122 +1,123 @@
 using System;
 using System.Collections.Generic;
-using Il2Cpp;
-using ModData;
 
 namespace SeamlessInteriors
 {
-    // Per-save mod data, kept by the ModData mod inside the save's own .moddata file.
-    // ModData writes it to disk together with the game's save and deletes it with the save.
-    internal static class SaveStore
+    // Per-save mod data: one-time preparation per loaded save, and a list of the entries written.
+    internal sealed class SaveStore : ISaveStore
     {
-        private const string ModDataName = "SeamlessInteriors";
-
         // Internal entries; never mod content.
         private const string SessionTokenEntry = "session_token";
         private const string EntryListEntry = "entry_list";
 
-        private static readonly ModDataManager Storage = new ModDataManager(ModDataName, false);
-        private static readonly HashSet<string> EntryNames = new HashSet<string>();
+        private readonly ISaveEntryStorage storage;
+        private readonly Func<string> readCurrentSaveName;
+        private readonly Action<string> onSavePrepared;
+        private readonly Action<string> reportWarning;
+        private readonly HashSet<string> entryNames = new HashSet<string>();
 
-        private static string preparedSaveName;
-        private static string sessionToken;
-        private static bool notReadyReported;
+        private string preparedSaveName;
+        private bool notReadyReported;
 
-        internal static bool IsInternalEntry(string entryName)
+        internal SaveStore(ISaveEntryStorage storage, Func<string> readCurrentSaveName, Action<string> onSavePrepared, Action<string> reportWarning)
+        {
+            this.storage = storage;
+            this.readCurrentSaveName = readCurrentSaveName;
+            this.onSavePrepared = onSavePrepared;
+            this.reportWarning = reportWarning;
+        }
+
+        private static bool IsInternalEntry(string entryName)
         {
             return entryName == SessionTokenEntry || entryName == EntryListEntry;
         }
 
-        // The token this session wrote. An entry holding it was written in this session.
-        internal static string SessionToken => sessionToken;
+        public string SessionToken { get; private set; }
 
-        // True when ModData holds the current save's data. Runs the one-time preparation per loaded save.
-        internal static bool Prepare()
+        public bool Prepare()
         {
-            string saveName = SaveGameSystem.m_CurrentSaveName;
+            string saveName = readCurrentSaveName();
             if (string.IsNullOrEmpty(saveName)) return false;
 
-            if (saveName == preparedSaveName && sessionToken != null && Storage.Load(SessionTokenEntry) == sessionToken)
+            if (saveName == preparedSaveName && SessionToken != null && storage.Load(SessionTokenEntry) == SessionToken)
                 return true;
 
-            // A fresh token tells a reloaded ModData cache apart from the one prepared before.
+            // A fresh token tells a reloaded storage cache apart from the one prepared before.
             string newToken = Guid.NewGuid().ToString("N");
-            if (!Storage.Save(newToken, SessionTokenEntry))
+            if (!storage.Save(newToken, SessionTokenEntry))
             {
                 if (!notReadyReported)
                 {
                     notReadyReported = true;
-                    ModLogger.Warning($"[SAVE-STORE] ModData has not loaded '{saveName}' yet; mod data cannot be read or written now.");
+                    reportWarning($"[SAVE-STORE] ModData has not loaded '{saveName}' yet; mod data cannot be read or written now.");
                 }
                 return false;
             }
 
             notReadyReported = false;
-            sessionToken = newToken;
+            SessionToken = newToken;
             preparedSaveName = saveName;
             LoadEntryList();
-            SaveStoreMigration.OnSaveStorePrepared(saveName);
+            onSavePrepared(saveName);
             return true;
         }
 
-        internal static bool Exists(string entryName)
+        public bool Exists(string entryName)
         {
             if (string.IsNullOrEmpty(entryName) || !Prepare()) return false;
-            return !string.IsNullOrEmpty(Storage.Load(entryName));
+            return !string.IsNullOrEmpty(storage.Load(entryName));
         }
 
-        // The entry's text, or null when it does not exist.
-        internal static string Read(string entryName)
+        public string Read(string entryName)
         {
             if (string.IsNullOrEmpty(entryName) || !Prepare()) return null;
-            string text = Storage.Load(entryName);
+            string text = storage.Load(entryName);
             return string.IsNullOrEmpty(text) ? null : text;
         }
 
-        internal static bool Write(string entryName, string text)
+        public bool Write(string entryName, string text)
         {
             if (string.IsNullOrEmpty(entryName) || !Prepare()) return false;
 
-            if (!Storage.Save(text ?? string.Empty, entryName))
+            if (!storage.Save(text ?? string.Empty, entryName))
             {
-                ModLogger.Warning($"[SAVE-STORE] '{entryName}' could not be written to ModData.");
+                reportWarning($"[SAVE-STORE] '{entryName}' could not be written to ModData.");
                 return false;
             }
 
-            if (!string.IsNullOrEmpty(text) && EntryNames.Add(entryName)) SaveEntryList();
+            if (!string.IsNullOrEmpty(text) && entryNames.Add(entryName)) SaveEntryList();
             return true;
         }
 
-        // ModData has no delete; an empty entry counts as missing.
-        internal static void Delete(string entryName)
+        // The storage has no delete; an empty entry counts as missing.
+        public void Delete(string entryName)
         {
-            if (Exists(entryName)) Storage.Save(string.Empty, entryName);
+            if (Exists(entryName)) storage.Save(string.Empty, entryName);
         }
 
-        // Every content entry this save holds.
-        internal static List<string> ListEntries()
+        public List<string> ListEntries()
         {
             var result = new List<string>();
             if (!Prepare()) return result;
 
-            foreach (string entryName in EntryNames)
-                if (!IsInternalEntry(entryName) && !string.IsNullOrEmpty(Storage.Load(entryName))) result.Add(entryName);
+            foreach (string entryName in entryNames)
+                if (!IsInternalEntry(entryName) && !string.IsNullOrEmpty(storage.Load(entryName))) result.Add(entryName);
             return result;
         }
 
-        private static void LoadEntryList()
+        private void LoadEntryList()
         {
-            EntryNames.Clear();
-            string list = Storage.Load(EntryListEntry);
+            entryNames.Clear();
+            string list = storage.Load(EntryListEntry);
             if (string.IsNullOrEmpty(list)) return;
 
             foreach (string entryName in list.Split('\n'))
-                if (entryName.Length > 0) EntryNames.Add(entryName);
+                if (entryName.Length > 0) entryNames.Add(entryName);
         }
 
-        private static void SaveEntryList()
+        private void SaveEntryList()
         {
-            Storage.Save(string.Join("\n", EntryNames), EntryListEntry);
+            storage.Save(string.Join("\n", entryNames), EntryListEntry);
         }
     }
 }

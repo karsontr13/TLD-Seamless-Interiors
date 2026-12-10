@@ -53,7 +53,7 @@ namespace SeamlessInteriors
                 records.Add("{" + SaveData.FIRE_REC_PAYLOAD + SaveText.EscapeJson(payload) + SaveData.FIRE_REC_GUID + key + "\"}");
             }
 
-            return SaveStore.Write(entryName, "[\n" + string.Join(",\n", records) + "\n]");
+            return ModServices.Saves.Write(entryName, "[\n" + string.Join(",\n", records) + "\n]");
         }
 
         private const string REGION_FIRE_FALLBACK_SUFFIX = "_fires_fallback.json";
@@ -64,8 +64,8 @@ namespace SeamlessInteriors
         {
             if (string.IsNullOrEmpty(region) || string.IsNullOrEmpty(blob)) return;
             string entryName = region + REGION_FIRE_FALLBACK_SUFFIX;
-            if (SaveStore.Exists(entryName)) return;
-            if (SaveStore.Write(entryName, blob))
+            if (ModServices.Saves.Exists(entryName)) return;
+            if (ModServices.Saves.Write(entryName, blob))
                 ModLogger.Info($"[FIRE-FILE] {region}: the game's fire records were kept for the buildings that have no fire file yet.");
         }
 
@@ -73,7 +73,7 @@ namespace SeamlessInteriors
         {
             if (string.IsNullOrEmpty(region)) return null;
             string entryName = region + REGION_FIRE_FALLBACK_SUFFIX;
-            string text = SaveStore.Read(entryName);
+            string text = ModServices.Saves.Read(entryName);
             if (text == null) return null;
 
             try { return SaveData.ParseBurningFireRecords(text); }
@@ -88,7 +88,7 @@ namespace SeamlessInteriors
         // The building's own fire records, or null when it has no file yet (a save made before this file existed).
         internal static Dictionary<string, string> ReadBurningFireRecords(SeamlessInteriorInstance instance)
         {
-            string text = SaveStore.Read(GetFireEntryName(instance));
+            string text = ModServices.Saves.Read(GetFireEntryName(instance));
             if (text == null) return null;
 
             try { return SaveData.ParseBurningFireRecords(text); }

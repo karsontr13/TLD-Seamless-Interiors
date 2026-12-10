@@ -248,7 +248,7 @@ namespace SeamlessInteriors
             CollectStates<Il2Cpp.WaterSource>(instance, TAG_WATERSOURCE, entries, usedKeys);
 
             string json = "[\n" + string.Join(",\n", entries) + "\n]";
-            SaveStore.Write(path, json);
+            ModServices.Saves.Write(path, json);
 
             if (ModLogger.IsVerbose)
                 ModLogger.Info($"[STATE-SAVE] {instance.Config.ResolvedInstanceId}: BreakDown={breakDownCount} Harvestable={harvestableCount} Smashable={smashableCount} OpenClose={openCloserCount} Lock={lockCount} ({entries.Count} total)");
@@ -259,14 +259,14 @@ namespace SeamlessInteriors
             if (instance.MasterInterior == null) return;
 
             string path = GetInteractiveStateEntryName(instance);
-            if (path == null || !SaveStore.Exists(path))
+            if (path == null || !ModServices.Saves.Exists(path))
             {
                 if (ModLogger.IsVerbose)
                     ModLogger.Info($"[STATE-LOAD] {instance.Config.ResolvedInstanceId} has no state file, skipping.");
                 return;
             }
 
-            var keyToData = ParseStateFile(SaveStore.Read(path));
+            var keyToData = ParseStateFile(ModServices.Saves.Read(path));
             if (keyToData.Count == 0)
             {
                 if (ModLogger.IsVerbose)

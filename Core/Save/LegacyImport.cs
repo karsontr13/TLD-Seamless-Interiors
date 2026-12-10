@@ -46,7 +46,7 @@ namespace SeamlessInteriors
             // 1) Already decided for this building in this save, with one exception (see ShouldHonourMarker).
             string markerPath = GetLegacyMarkerEntryName(instance);
             if (markerPath == null) return;
-            if (SaveStore.Exists(markerPath))
+            if (ModServices.Saves.Exists(markerPath))
             {
                 if (ShouldHonourMarker(instance, markerPath)) return;
                 TryDelete(markerPath);
@@ -68,7 +68,7 @@ namespace SeamlessInteriors
             // 2) The mod already owns this save's data for this building - it has been
             //    played with the mod at least once, so there is nothing legacy about it.
             string gearPath = SaveData.GetInactiveSceneGearEntryName(instance);
-            if (gearPath != null && SaveStore.Exists(gearPath))
+            if (gearPath != null && ModServices.Saves.Exists(gearPath))
             {
                 WriteLegacyMarker(instance, "mod-data-exists", null, 0, 0, 0, 0);
                 return;
@@ -139,7 +139,7 @@ namespace SeamlessInteriors
             }
 
             // Older builds gave up on shared scenes too early; asked again while the mod owns no data here.
-            if (result == "ambiguous" && !SaveStore.Exists(SaveData.GetInactiveSceneGearEntryName(instance)))
+            if (result == "ambiguous" && !ModServices.Saves.Exists(SaveData.GetInactiveSceneGearEntryName(instance)))
             {
                 ModLogger.Info($"[LEGACY] {instance.Config.ResolvedInstanceId}: an old 'ambiguous' verdict is checked again.");
                 return false;
@@ -154,7 +154,7 @@ namespace SeamlessInteriors
         // rather than deserialized - a malformed file must not throw inside Run().
         private static string ReadLegacyMarkerResult(string markerPath)
         {
-            try { return SaveText.ExtractString(SaveStore.Read(markerPath), "\"result\":\"", "\""); }
+            try { return SaveText.ExtractString(ModServices.Saves.Read(markerPath), "\"result\":\"", "\""); }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[LEGACY] ReadLegacyMarkerResult failed", exception); return null; }
         }
 
@@ -162,7 +162,7 @@ namespace SeamlessInteriors
         private static string DescribeLegacyMarker(SeamlessInteriorInstance instance)
         {
             string entryName = GetLegacyMarkerEntryName(instance);
-            if (!SaveStore.Exists(entryName)) return "(none)";
+            if (!ModServices.Saves.Exists(entryName)) return "(none)";
             return $"'{ReadLegacyMarkerResult(entryName) ?? "?"}'";
         }
 
@@ -529,7 +529,7 @@ namespace SeamlessInteriors
             }
 
             // Keep the untouched original beside the mod's own data, in case the transcode goes wrong.
-            SaveStore.Write(GetLegacyBackupEntryName(instance), raw);
+            ModServices.Saves.Write(GetLegacyBackupEntryName(instance), raw);
 
             yield return null;
 
@@ -785,7 +785,7 @@ namespace SeamlessInteriors
             if (path == null) return 0;
 
             // The file is written even when empty, since an empty gear file tells the restore to clear the template loot out of a building the player stripped bare.
-            SaveStore.Write(path, "[\n" + string.Join(",\n", entries) + "\n]");
+            ModServices.Saves.Write(path, "[\n" + string.Join(",\n", entries) + "\n]");
             return entries.Count;
         }
 
@@ -850,7 +850,7 @@ namespace SeamlessInteriors
             string path = SaveData.GetContainerEntryName(instance);
             if (path == null) return 0;
 
-            SaveStore.Write(path, "[\n" + string.Join(",\n", entries) + "\n]");
+            ModServices.Saves.Write(path, "[\n" + string.Join(",\n", entries) + "\n]");
             return matched;
         }
 
@@ -990,7 +990,7 @@ namespace SeamlessInteriors
             string path = InteractiveState.GetInteractiveStateEntryName(instance);
             if (path == null) return 0;
 
-            SaveStore.Write(path, "[\n" + string.Join(",\n", entries) + "\n]");
+            ModServices.Saves.Write(path, "[\n" + string.Join(",\n", entries) + "\n]");
             return stateCount;
         }
 
@@ -1071,7 +1071,7 @@ namespace SeamlessInteriors
             string path = Junk.GetJunkStateEntryName(instance);
             if (path == null) return;
 
-            SaveStore.Write(path, $"{{\"cleared\":{(cleared ? "true" : "false")}}}");
+            ModServices.Saves.Write(path, $"{{\"cleared\":{(cleared ? "true" : "false")}}}");
         }
 
         // 5. Placed furniture and decorations: (a) scene furniture the player moved is corrected in place, (b) furniture the player put down is re-created through the mod's own spawn file.
@@ -1155,7 +1155,7 @@ namespace SeamlessInteriors
             // here", and SaveData.RestoreSpawnedPlaceables must not resurrect a stale list.
             string spawnPath = SaveData.GetSpawnedPlaceableEntryName(instance);
             if (spawnPath != null)
-                SaveStore.Write(spawnPath, "[\n" + string.Join(",\n", spawnEntries) + "\n]");
+                ModServices.Saves.Write(spawnPath, "[\n" + string.Join(",\n", spawnEntries) + "\n]");
 
             ModLogger.Info($"[LEGACY-PLACEABLE] {instance.Config.ResolvedInstanceId}: {movedCount} moved, {spawnCount} placed by the player, {removedCount} removed (disabled in the clone), {missingRemovals} removed but not present in the clone (total records {list.Count}).");
 
@@ -1239,7 +1239,7 @@ namespace SeamlessInteriors
                 $"{{\"v\":1,\"result\":\"{SaveText.EscapeJson(result)}\",\"source\":\"{SaveText.EscapeJson(sourceId ?? "")}\"," +
                 $"\"gear\":{gear},\"containers\":{containers},\"states\":{states},\"placeables\":{placeables}}}";
 
-            SaveStore.Write(GetLegacyMarkerEntryName(instance), json);
+            ModServices.Saves.Write(GetLegacyMarkerEntryName(instance), json);
         }
 
         // Called by CheckNewGameLootLock: a brand new game must not inherit the previous
@@ -1256,7 +1256,7 @@ namespace SeamlessInteriors
 
         private static void TryDelete(string entryName)
         {
-            SaveStore.Delete(entryName);
+            ModServices.Saves.Delete(entryName);
         }
 
         // Aggregate lists are either arrays of objects or arrays of serialized strings; a string element is unwrapped so the caller sees the object text.

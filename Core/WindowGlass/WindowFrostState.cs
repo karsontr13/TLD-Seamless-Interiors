@@ -121,10 +121,10 @@ namespace SeamlessInteriors
             try
             {
                 string path = GetWindowFrostBonusEntryName();
-                if (path == null || !SaveStore.Exists(path)) return;
+                if (path == null || !ModServices.Saves.Exists(path)) return;
                 s_WindowFrostBonusOnDisk = true;
 
-                string json = SaveStore.Read(path);
+                string json = ModServices.Saves.Read(path);
                 int at = json.IndexOf("\"bonusHours\"", System.StringComparison.Ordinal);
                 int colon = at < 0 ? -1 : json.IndexOf(':', at);
                 int end = colon < 0 ? -1 : json.IndexOfAny(new[] { ',', '}' }, colon);
@@ -150,7 +150,7 @@ namespace SeamlessInteriors
             string path = GetWindowFrostBonusEntryName();
             if (path == null) return;
             var invariant = System.Globalization.CultureInfo.InvariantCulture;
-            SaveStore.Write(path, "{\"v\":1,\"bonusHours\":" + s_WindowFrostBonusHours.ToString("0.###", invariant)
+            ModServices.Saves.Write(path, "{\"v\":1,\"bonusHours\":" + s_WindowFrostBonusHours.ToString("0.###", invariant)
                                      + ",\"snowHours\":" + WindowCover.s_WindowSnowHours.ToString("0.###", invariant)
                                      + ",\"driftHours\":[" + WindowSnowIngress.WriteWindowDriftWeather() + "]}");
             s_WindowFrostBonusOnDisk = true;
@@ -597,11 +597,11 @@ namespace SeamlessInteriors
             if (!s_WindowStateLoaded.Add(instanceId)) return;
 
             string path = GetWindowStateEntryName(instanceId);
-            if (path == null || !SaveStore.Exists(path)) return;
+            if (path == null || !ModServices.Saves.Exists(path)) return;
 
             try
             {
-                string json = SaveStore.Read(path);
+                string json = ModServices.Saves.Read(path);
                 var building = new Dictionary<int, bool>();
                 ReadWindowList(json, "\"cleaned\"", true, building);
                 ReadWindowList(json, "\"frosted\"", false, building);
@@ -764,7 +764,7 @@ namespace SeamlessInteriors
 
             // Nothing recorded and nothing on disk: leave it that way. An untouched building gets
             // no file.
-            if (!any && !anyRoom && !anySnow && !anyRoomSnow && openList.Count == 0 && broken.Count == 0 && !anyDrift && !SaveStore.Exists(path)) return;
+            if (!any && !anyRoom && !anySnow && !anyRoomSnow && openList.Count == 0 && broken.Count == 0 && !anyDrift && !ModServices.Saves.Exists(path)) return;
 
             var cleanedList = new List<int>();
             var frostedList = new List<int>();
@@ -794,7 +794,7 @@ namespace SeamlessInteriors
                         + ",\"snowFrom\":[" + WindowCover.WriteWindowValues(snowFrom) + "],\"roomSnowFrom\":[" + WindowCover.WriteWindowValues(roomSnowFrom) + "]"
                         + ",\"roomOpen\":[" + string.Join(",", openList) + "],\"roomBroken\":[" + WindowCover.WriteWindowValues(broken) + "]"
                         + ",\"roomDrift\":[" + WindowCover.WriteWindowValues(drift) + "],\"roomDriftFrom\":[" + WindowCover.WriteWindowValues(driftFrom) + "]}";
-            SaveStore.Write(path, json);
+            ModServices.Saves.Write(path, json);
 
             if (ModLogger.IsVerbose)
                 ModLogger.Info($"[WINDOW-SAVE] {instanceId}: cleaned={cleanedList.Count} frosted={frostedList.Count} room-only cleaned={roomCleanedList.Count} frosted={roomFrostedList.Count}");

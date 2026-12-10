@@ -79,11 +79,11 @@ namespace SeamlessInteriors
         // Read once per loaded save.
         private static void LoadCarriedOrigins()
         {
-            if (!SaveStore.Prepare() || s_CarriedOriginsSession == SaveStore.SessionToken) return;
-            s_CarriedOriginsSession = SaveStore.SessionToken;
+            if (!ModServices.Saves.Prepare() || s_CarriedOriginsSession == ModServices.Saves.SessionToken) return;
+            s_CarriedOriginsSession = ModServices.Saves.SessionToken;
             s_CarriedOrigins.Clear();
 
-            string text = SaveStore.Read(CarriedOriginsEntry);
+            string text = ModServices.Saves.Read(CarriedOriginsEntry);
             if (text == null) return;
             foreach (string line in text.Split('\n'))
             {
@@ -130,7 +130,7 @@ namespace SeamlessInteriors
                 s_CarriedOrigins[pair.Key] = pair.Value;
                 lines.Add(pair.Key + CARRIED_ORIGIN_SEPARATOR + pair.Value);
             }
-            SaveStore.Write(CarriedOriginsEntry, string.Join("\n", lines));
+            ModServices.Saves.Write(CarriedOriginsEntry, string.Join("\n", lines));
             if (ModLogger.IsVerbose)
                 ModLogger.Info($"[CARRIED-DECOR] {lines.Count} carried pieces recorded with the building they came from.");
         }

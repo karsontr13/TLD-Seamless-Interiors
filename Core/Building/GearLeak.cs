@@ -285,12 +285,12 @@ namespace SeamlessInteriors
                     Bounds filter;
                     if (!InteriorQueries.TryGetWorldFilterBounds(instance, out filter, 1.6f)) continue;
                     string path = SaveData.GetInactiveSceneGearEntryName(instance);
-                    if (path == null || !SaveStore.Exists(path)) continue;
+                    if (path == null || !ModServices.Saves.Exists(path)) continue;
 
                     Transform interiorTransform = instance.MasterInterior.transform;
                     var guids = new HashSet<string>();
                     var cells = new Dictionary<long, List<DedupEntry>>();
-                    foreach (var gearSaveEntry in SaveData.ParseGearFile(SaveStore.Read(path)))
+                    foreach (var gearSaveEntry in SaveData.ParseGearFile(ModServices.Saves.Read(path)))
                     {
                         if (gearSaveEntry == null || string.IsNullOrEmpty(gearSaveEntry.name)) continue;
                         if (!string.IsNullOrEmpty(gearSaveEntry.guid)) guids.Add(gearSaveEntry.guid);

@@ -16,7 +16,7 @@ namespace SeamlessInteriors
             try
             {
                 if (string.IsNullOrEmpty(name)) return;
-                ModLogger.Info($"[SAVE-COMMIT] RestoreGame '{name}' (ModData ready: {SaveStore.Prepare()}).");
+                ModLogger.Info($"[SAVE-COMMIT] RestoreGame '{name}' (ModData ready: {ModServices.Saves.Prepare()}).");
                 VanillaReturn.CheckPlayedWithoutSi(name);
             }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-COMMIT] The played-without-mod check failed", exception); }

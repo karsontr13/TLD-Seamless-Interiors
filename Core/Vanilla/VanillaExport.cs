@@ -64,7 +64,7 @@ namespace SeamlessInteriors
                 string id = config.ResolvedInstanceId;
 
                 // A building the mod owns has its gear file, so ProbeLegacySave never imports it again.
-                if (!SaveStore.Exists(id + "_inactive_scene_gear.json")) continue;
+                if (!ModServices.Saves.Exists(id + "_inactive_scene_gear.json")) continue;
 
                 try
                 {
@@ -395,8 +395,8 @@ namespace SeamlessInteriors
         private static Dictionary<string, PlaceableEntry> ReadPlaceableRecords(string entryName)
         {
             var records = new Dictionary<string, PlaceableEntry>();
-            if (!SaveStore.Exists(entryName)) return records;
-            foreach (var element in SaveText.SplitJsonArray(SaveStore.Read(entryName)))
+            if (!ModServices.Saves.Exists(entryName)) return records;
+            foreach (var element in SaveText.SplitJsonArray(ModServices.Saves.Read(entryName)))
             {
                 var placeableEntry = SaveData.ParseEntry(element);
                 if (placeableEntry == null || string.IsNullOrEmpty(placeableEntry.guid) || placeableEntry.guid == StableGuids.StableGuidMarker) continue;
@@ -408,8 +408,8 @@ namespace SeamlessInteriors
         private static List<SpawnRecord> ReadSpawnRecords(string entryName)
         {
             var result = new List<SpawnRecord>();
-            if (!SaveStore.Exists(entryName)) return result;
-            foreach (var element in SaveText.SplitJsonArray(SaveStore.Read(entryName)))
+            if (!ModServices.Saves.Exists(entryName)) return result;
+            foreach (var element in SaveText.SplitJsonArray(ModServices.Saves.Read(entryName)))
             {
                 var spawnRecord = new SpawnRecord { Guid = SaveText.ExtractString(element, "\"g\":\"", "\""), Data = SaveData.ExtractEscapedField(element, "d"), Element = element };
                 if (string.IsNullOrEmpty(spawnRecord.Guid) || string.IsNullOrEmpty(spawnRecord.Data)) continue;
@@ -421,7 +421,7 @@ namespace SeamlessInteriors
 
         private static bool ReadJunkCleared(string entryName)
         {
-            try { return SaveStore.Exists(entryName) && SaveStore.Read(entryName).Replace(" ", "").Contains("\"cleared\":true"); }
+            try { return ModServices.Saves.Exists(entryName) && ModServices.Saves.Read(entryName).Replace(" ", "").Contains("\"cleared\":true"); }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[UNINSTALL] ReadJunkCleared failed", exception); return false; }
         }
 
@@ -429,9 +429,9 @@ namespace SeamlessInteriors
         private static string BuildExportGear(string entryName, out int count)
         {
             var items = new List<string>();
-            if (SaveStore.Exists(entryName))
+            if (ModServices.Saves.Exists(entryName))
             {
-                foreach (var gearSaveEntry in SaveData.ParseGearFile(SaveStore.Read(entryName)))
+                foreach (var gearSaveEntry in SaveData.ParseGearFile(ModServices.Saves.Read(entryName)))
                 {
                     if (gearSaveEntry == null || string.IsNullOrEmpty(gearSaveEntry.name) || string.IsNullOrEmpty(gearSaveEntry.serialized)) continue;
                     string serializedGear = SetTopVector(gearSaveEntry.serialized, "m_Position", FormatVector(gearSaveEntry.position));
@@ -463,9 +463,9 @@ namespace SeamlessInteriors
             float squaredRadius = SaveData.CONTAINER_RESTORE_RADIUS * SaveData.CONTAINER_RESTORE_RADIUS;
 
             var items = new List<string>();
-            if (SaveStore.Exists(entryName))
+            if (ModServices.Saves.Exists(entryName))
             {
-                foreach (var rec in SaveData.ParseContainerFile(SaveStore.Read(entryName)))
+                foreach (var rec in SaveData.ParseContainerFile(ModServices.Saves.Read(entryName)))
                 {
                     if (!rec.hasPosition || string.IsNullOrEmpty(rec.data)) continue;
 
@@ -570,9 +570,9 @@ namespace SeamlessInteriors
             var openCloserEntries = new List<string>();
             var brokenDecorations = new List<string>();
 
-            if (SaveStore.Exists(entryName))
+            if (ModServices.Saves.Exists(entryName))
             {
-                foreach (var pair in InteractiveState.ParseStateFile(SaveStore.Read(entryName)))
+                foreach (var pair in InteractiveState.ParseStateFile(ModServices.Saves.Read(entryName)))
                 {
                     int bar = pair.Key.IndexOf('|');
                     string tag = bar > 0 ? pair.Key.Substring(0, bar) : pair.Key;

@@ -233,6 +233,10 @@
     <Compile Include="Core\OutsideIn\OutsideInBuilding.cs" />
     <Compile Include="Core\OpenWindows\FrameFaces.cs" />
     <Compile Include="Core\SaveStore.cs" />
+    <Compile Include="Core\ModServices.cs" />
+    <Compile Include="Core\Save\ISaveStore.cs" />
+    <Compile Include="Core\Save\ISaveEntryStorage.cs" />
+    <Compile Include="Core\Save\ModDataEntryStorage.cs" />
     <Compile Include="Core\Save\SaveStoreMigration.cs" />
     <EmbeddedResource Include="Core\VanillaIndex.txt" />
     <EmbeddedResource Include="Items\WindowGlass\SeamlessInteriorsWindowGlass.modcomponent" />

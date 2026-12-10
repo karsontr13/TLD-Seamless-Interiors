@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using SeamlessInteriors;
 
@@ -43,6 +44,53 @@ Expect("extract missing number", 0f, SaveText.ExtractFloat("{}", "\"px\":"));
 Expect("clone suffix", "GEAR_Stick", SaveText.CleanGearName("GEAR_Stick(Clone)"));
 Expect("clone and number suffix", "GEAR_Stick", SaveText.CleanGearPrefabName("GEAR_Stick (2)(Clone)"));
 Expect("name without suffix", "GEAR_Stick", SaveText.CleanGearPrefabName("GEAR_Stick"));
+
+// Save store: preparation, entry list and failure cases against an in-memory storage.
+var storage = new MemorySaveEntryStorage();
+string saveName = null;
+var preparedSaves = new List<string>();
+var warnings = new List<string>();
+ISaveStore NewStore() => new SaveStore(storage, () => saveName, preparedSaves.Add, warnings.Add);
+ISaveStore store = NewStore();
+
+Expect("no save loaded", false, store.Prepare());
+Expect("nothing written without a save", false, store.Write("gear", "x"));
+
+saveName = "sandbox1";
+storage.IsReady = false;
+Expect("storage not ready", false, store.Prepare());
+Expect("storage still not ready", false, store.Write("gear", "x"));
+Expect("not ready is warned once", 1, warnings.Count);
+
+storage.IsReady = true;
+Expect("prepare", true, store.Prepare());
+Expect("prepare again", true, store.Prepare());
+Expect("prepared callback runs once", "sandbox1", string.Join(",", preparedSaves));
+
+Expect("missing entry", false, store.Exists("gear"));
+Expect("missing entry text", null, store.Read("gear"));
+Expect("write", true, store.Write("gear", "[1]"));
+Expect("read back", "[1]", store.Read("gear"));
+store.Write("fires", "[2]");
+store.Write("empty", "");
+Expect("only written content is listed", "fires,gear", string.Join(",", store.ListEntries().OrderBy(name => name)));
+
+store.Delete("fires");
+Expect("deleted entry is missing", false, store.Exists("fires"));
+Expect("deleted entry is not listed", "gear", string.Join(",", store.ListEntries()));
+
+Expect("a new session lists the saved entries", "gear", string.Join(",", NewStore().ListEntries()));
+
+string firstToken = store.SessionToken;
+storage.Clear();
+Expect("reloaded storage is prepared again", true, store.Prepare());
+Expect("with a new token", false, firstToken == store.SessionToken);
+Expect("and forgets the old entry list", 0, store.ListEntries().Count);
+
+preparedSaves.Clear();
+saveName = "sandbox2";
+store.Prepare();
+Expect("another save is prepared", "sandbox2", string.Join(",", preparedSaves));
 
 Console.WriteLine($"{checks - failures} of {checks} checks passed");
 return failures == 0 ? 0 : 1;

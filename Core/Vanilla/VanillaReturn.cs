@@ -128,7 +128,7 @@ namespace SeamlessInteriors
                 }
             }
 
-            if (SaveStore.Prepare()) SetAsideEntries(saveName, id, stamp);
+            if (ModServices.Saves.Prepare()) SetAsideEntries(saveName, id, stamp);
             else
             {
                 s_PendingSetAsideSave = saveName;
@@ -153,12 +153,12 @@ namespace SeamlessInteriors
             foreach (string suffix in s_ReturnSuffixes)
             {
                 string entryName = id + suffix;
-                string text = SaveStore.Read(entryName);
+                string text = ModServices.Saves.Read(entryName);
                 if (text == null) continue;
                 try
                 {
                     File.WriteAllText(VanillaExport.GetExportFilePath(saveName, id, suffix) + ".before_reinstall_" + stamp, text);
-                    SaveStore.Delete(entryName);
+                    ModServices.Saves.Delete(entryName);
                 }
                 catch (System.Exception exception)
                 {

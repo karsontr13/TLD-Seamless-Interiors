@@ -271,7 +271,7 @@ namespace SeamlessInteriors
             if (path == null) return;
 
             // A single flag is all this needs, so the JSON is written by hand.
-            SaveStore.Write(path, $"{{\"cleared\":{(instance.JunkCleared ? "true" : "false")}}}");
+            ModServices.Saves.Write(path, $"{{\"cleared\":{(instance.JunkCleared ? "true" : "false")}}}");
 
             if (ModLogger.IsVerbose)
                 ModLogger.Info($"[JUNK-SAVE] {instance.Config.ResolvedInstanceId}: cleared={instance.JunkCleared}");
@@ -284,11 +284,11 @@ namespace SeamlessInteriors
             string path = GetJunkStateEntryName(instance);
             bool cleared = false;
 
-            if (path != null && SaveStore.Exists(path))
+            if (path != null && ModServices.Saves.Exists(path))
             {
                 try
                 {
-                    cleared = SaveStore.Read(path).Contains("true");
+                    cleared = ModServices.Saves.Read(path).Contains("true");
                 }
                 catch (System.Exception exception)
                 {

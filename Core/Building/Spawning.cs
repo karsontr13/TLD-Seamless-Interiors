@@ -28,41 +28,41 @@ namespace SeamlessInteriors
                 SaveData.ClearSavedPlayerInsideState();
 
                 string jsonPath = SaveData.GetPlaceableEntryName(instance);
-                if (jsonPath != null && SaveStore.Exists(jsonPath))
+                if (jsonPath != null && ModServices.Saves.Exists(jsonPath))
                 {
-                    SaveStore.Delete(jsonPath);
+                    ModServices.Saves.Delete(jsonPath);
                     if (ModLogger.IsVerbose)
                         ModLogger.Info($"[NEW GAME] Old Placeable JSON deleted: {jsonPath}");
                 }
 
                 string gearJsonPath = SaveData.GetInactiveSceneGearEntryName(instance);
-                if (gearJsonPath != null && SaveStore.Exists(gearJsonPath))
+                if (gearJsonPath != null && ModServices.Saves.Exists(gearJsonPath))
                 {
-                    SaveStore.Delete(gearJsonPath);
+                    ModServices.Saves.Delete(gearJsonPath);
                     if (ModLogger.IsVerbose)
                         ModLogger.Info($"[NEW GAME] Old Gear JSON deleted: {gearJsonPath}");
                 }
 
                 string containerJsonPath = SaveData.GetContainerEntryName(instance);
-                if (containerJsonPath != null && SaveStore.Exists(containerJsonPath))
+                if (containerJsonPath != null && ModServices.Saves.Exists(containerJsonPath))
                 {
-                    SaveStore.Delete(containerJsonPath);
+                    ModServices.Saves.Delete(containerJsonPath);
                     if (ModLogger.IsVerbose)
                         ModLogger.Info($"[NEW GAME] Old Container JSON deleted: {containerJsonPath}");
                 }
 
                 string statePath = InteractiveState.GetInteractiveStateEntryName(instance);
-                if (statePath != null && SaveStore.Exists(statePath))
+                if (statePath != null && ModServices.Saves.Exists(statePath))
                 {
-                    SaveStore.Delete(statePath);
+                    ModServices.Saves.Delete(statePath);
                     if (ModLogger.IsVerbose)
                         ModLogger.Info($"[NEW GAME] Old interaction state JSON deleted: {statePath}");
                 }
 
                 string junkPath = Junk.GetJunkStateEntryName(instance);
-                if (junkPath != null && SaveStore.Exists(junkPath))
+                if (junkPath != null && ModServices.Saves.Exists(junkPath))
                 {
-                    SaveStore.Delete(junkPath);
+                    ModServices.Saves.Delete(junkPath);
                     if (ModLogger.IsVerbose)
                         ModLogger.Info($"[NEW GAME] Old junk state JSON deleted: {junkPath}");
                 }
@@ -84,12 +84,12 @@ namespace SeamlessInteriors
 
         internal static bool IsLootGenerated(InteriorConfig config)
         {
-            return SaveStore.Read(GetLootGeneratedEntryName(config)) == "1";
+            return ModServices.Saves.Read(GetLootGeneratedEntryName(config)) == "1";
         }
 
         internal static void SetLootGenerated(InteriorConfig config, bool generated)
         {
-            SaveStore.Write(GetLootGeneratedEntryName(config), generated ? "1" : "0");
+            ModServices.Saves.Write(GetLootGeneratedEntryName(config), generated ? "1" : "0");
         }
 
         // Placeables in a fresh clone must not be registered with the game yet; their
@@ -109,7 +109,7 @@ namespace SeamlessInteriors
             if (instance == null) return false;
 
             string gearJsonPath = SaveData.GetInactiveSceneGearEntryName(instance);
-            if (gearJsonPath != null && SaveStore.Exists(gearJsonPath)) return true;
+            if (gearJsonPath != null && ModServices.Saves.Exists(gearJsonPath)) return true;
 
             return LegacyImport.IsLegacyImportPending(instance);
         }

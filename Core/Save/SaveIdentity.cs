@@ -188,13 +188,13 @@ namespace SeamlessInteriors
             {
                 Directory.CreateDirectory(targetDirectory);
 
-                foreach (string entryName in SaveStore.ListEntries())
+                foreach (string entryName in ModServices.Saves.ListEntries())
                 {
                     if (entryName == SaveStoreMigration.LegacyDataImportedEntry) continue;
                     try
                     {
-                        File.WriteAllText(Path.Combine(targetDirectory, entryName), SaveStore.Read(entryName));
-                        SaveStore.Delete(entryName);
+                        File.WriteAllText(Path.Combine(targetDirectory, entryName), ModServices.Saves.Read(entryName));
+                        ModServices.Saves.Delete(entryName);
                         moved++;
                     }
                     catch (System.Exception exception)
@@ -380,7 +380,7 @@ namespace SeamlessInteriors
             tag = null;
             hours = 0f;
 
-            string text = SaveStore.Read(SaveIdentityEntry);
+            string text = ModServices.Saves.Read(SaveIdentityEntry);
             if (text == null) return false;
 
             try
@@ -402,7 +402,7 @@ namespace SeamlessInteriors
                           "\"hours\":" + hours.ToString("F4", System.Globalization.CultureInfo.InvariantCulture) + "," +
                           "\"saved\":\"" + System.DateTime.Now.ToString("s") + "\"}";
 
-            SaveStore.Write(SaveIdentityEntry, json);
+            ModServices.Saves.Write(SaveIdentityEntry, json);
         }
 
         // Both sides store {"v":1,"tag":"..."}, but the game may wrap the value, so it is pulled out by name and a bare tag is still accepted.
@@ -468,7 +468,7 @@ namespace SeamlessInteriors
         private static bool HasAnyModDataFor(string saveName)
         {
             // The identity entry and the import marker do not count as history.
-            foreach (string entryName in SaveStore.ListEntries())
+            foreach (string entryName in ModServices.Saves.ListEntries())
                 if (entryName != SaveIdentityEntry && entryName != SaveStoreMigration.LegacyDataImportedEntry) return true;
             return false;
         }
@@ -476,7 +476,7 @@ namespace SeamlessInteriors
         // Runs after EnsureSaveIdentity, which quarantines an identity entry of another game.
         internal static bool HasOwnSaveIdentityFile()
         {
-            return SaveStore.Exists(SaveIdentityEntry);
+            return ModServices.Saves.Exists(SaveIdentityEntry);
         }
 
         internal static float GetHoursPlayedSafe()
