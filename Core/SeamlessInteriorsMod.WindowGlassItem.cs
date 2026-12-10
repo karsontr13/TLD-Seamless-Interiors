@@ -80,7 +80,7 @@ namespace SeamlessInteriors
 
         private static void BeginGlassWork()
         {
-            if (!s_IsPlayerInsideClone || s_WindowPortalInstanceId == null || PlayerInteriorId != s_WindowPortalInstanceId) return;
+            if (!s_IsPlayerInsideClone || s_WindowPortalInstanceId == null || PlayerLocation.PlayerInteriorId != s_WindowPortalInstanceId) return;
             var playerManager = GameManager.GetPlayerManagerComponent();
             if (playerManager == null || playerManager.m_ItemInHands != null) return;
             int roomWindow = RoomWindowUnderCrosshair(playerManager.GetInteractiveObjectUnderCrosshairs(GLASS_WORK_REACH_METRES));

@@ -31,7 +31,7 @@ namespace SeamlessInteriors
                 if (objectGuid == null || !objectGuid.RuntimeRegistered || objectGuid.GetPDID() != placeable.m_Guid) continue;
 
                 Vector3 localPosition = interiorTransform.InverseTransformPoint(placeable.transform.position);
-                string key = $"{instance.Config.ResolvedInstanceId}|{CleanGearName(placeable.gameObject.name)}|{localPosition.x:F2}|{localPosition.y:F2}|{localPosition.z:F2}";
+                string key = $"{instance.Config.ResolvedInstanceId}|{Spawning.CleanGearName(placeable.gameObject.name)}|{localPosition.x:F2}|{localPosition.y:F2}|{localPosition.z:F2}";
                 string guid = GuidFromKey(key);
                 for (int suffix = 1; !used.Add(guid); suffix++) guid = GuidFromKey(key + "#" + suffix);
 

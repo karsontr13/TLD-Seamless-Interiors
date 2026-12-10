@@ -150,7 +150,7 @@ namespace SeamlessInteriors
             if (s_FrameStartTimestamp != 0L && !SeamlessInteriorsMod.s_ScreenHeldBlack)
             {
                 double frameMilliseconds = (now - s_FrameStartTimestamp) * 1000.0 / Stopwatch.Frequency;
-                bool watched = SeamlessInteriorsMod.IsAnyCloningActive()
+                bool watched = Safehouse.IsAnyCloningActive()
                     || (s_LastStepTimestamp != 0L && (now - s_LastStepTimestamp) / (double)Stopwatch.Frequency <= HITCH_WATCH_SECONDS_AFTER_STEP);
                 if (watched && frameMilliseconds >= HITCH_REPORT_MILLISECONDS)
                     ModLogger.Info(FormattableString.Invariant(
@@ -343,7 +343,7 @@ namespace SeamlessInteriors
 
             // The scene stats are written once per session on the first frame with buildings, after the load has finished, since counts during the load are meaningless.
             if (!s_LoggedSceneStats && SeamlessInteriorsMod.ActiveInteriors.Count > 0
-                && !SeamlessInteriorsMod.s_ScreenHeldBlack && !SeamlessInteriorsMod.IsAnyCloningActive())
+                && !SeamlessInteriorsMod.s_ScreenHeldBlack && !Safehouse.IsAnyCloningActive())
             {
                 s_LoggedSceneStats = true;
                 LogSceneStats();
@@ -397,13 +397,13 @@ namespace SeamlessInteriors
             }
 
             float fps = s_Frames / s_FrameSeconds;
-            string place = SeamlessInteriorsMod.PlayerInteriorId ?? "outside";
+            string place = PlayerLocation.PlayerInteriorId ?? "outside";
             int generationZeroCollections = GC.CollectionCount(0) - s_Gc0;
             int generationOneCollections = GC.CollectionCount(1) - s_Gc1;
             int generationTwoCollections = GC.CollectionCount(2) - s_Gc2;
 
             // The collider debt: what the repair pass actually has to walk.
-            int debt = SeamlessInteriorsMod.s_CollidersWeDisabled.Count;
+            int debt = Spawning.s_CollidersWeDisabled.Count;
 
             double selfKb = s_BytesSelf / 1024.0 / s_Frames;
             double otherKb = s_BytesOther / 1024.0 / s_Frames;

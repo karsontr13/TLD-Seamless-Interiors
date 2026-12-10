@@ -5,14 +5,14 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class KillerDisplay
     {
         // Developer display: every snow killer drawn as a see-through box coloured green (in force), yellow (in the game's list but inactive) or red (held out by the mod); off by default.
         private static readonly Color KILLER_COLOR_ACTIVE = new Color(0f, 1f, 0f, 0.25f);
         private static readonly Color KILLER_COLOR_IDLE = new Color(1f, 1f, 0f, 0.25f);
         private static readonly Color KILLER_COLOR_HELD_OUT = new Color(1f, 0f, 0f, 0.25f);
 
-        private static MelonPreferences_Entry<bool> s_PrefShowSnowKillers;
+        internal static MelonPreferences_Entry<bool> s_PrefShowSnowKillers;
         private static readonly List<GameObject> s_KillerDisplayBoxes = new List<GameObject>();
         private static Material s_KillerMaterialActive, s_KillerMaterialIdle, s_KillerMaterialHeldOut;
 
@@ -27,7 +27,7 @@ namespace SeamlessInteriors
 
             try
             {
-                var uniStorm = GetCachedUniStorm();
+                var uniStorm = SeamlessInteriorsMod.GetCachedUniStorm();
                 Camera main = GameManager.GetMainCamera();
                 if (uniStorm == null || uniStorm.m_WeatherParticleManager == null || main == null) { HideKillerBoxesFrom(0); return; }
 
@@ -49,7 +49,7 @@ namespace SeamlessInteriors
                 }
 
                 // The mod takes a room's killers out of the game's list while the player is outside; draw those too.
-                foreach (var instance in ActiveInteriors.Values)
+                foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
                 {
                     if (instance == null || instance.CustomKillers == null || instance.CustomKillers.Count == 0) continue;
                     if (killers.Contains(instance.CustomKillers[0])) continue;

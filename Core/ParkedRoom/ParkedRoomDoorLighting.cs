@@ -20,7 +20,7 @@ namespace SeamlessInteriors
         internal static void RememberLightingBeforeDoor()
         {
             var here = new DoorLighting { Ambient = RenderSettings.ambientLight, Probe = RenderSettings.ambientProbe, HasProbe = true };
-            string room = SeamlessInteriorsMod.PlayerInteriorId;
+            string room = PlayerLocation.PlayerInteriorId;
             if (room == null) { s_OutdoorLighting = here; s_HaveOutdoorLighting = true; }
             else s_RoomLighting[room] = here;
         }

@@ -30,7 +30,7 @@ namespace SeamlessInteriors
 
             if (dark)
             {
-                SeamlessInteriorsMod.ActivateDarkModeLightingManagers(instance);
+                Environment.ActivateDarkModeLightingManagers(instance);
             }
             else
             {
@@ -42,7 +42,7 @@ namespace SeamlessInteriors
                 InteriorProbes.RestoreInteriorProbes(instance);
             }
 
-            SeamlessInteriorsMod.ApplyLightmapMode(instance, dark);
+            Environment.ApplyLightmapMode(instance, dark);
             instance.AppliedDarkMode = dark;
         }
 

@@ -58,7 +58,7 @@ namespace SeamlessInteriors
             PerfProbe.Count(PerfProbe.Hit.PlacementChecks);
 
             Transform playerTransform = GameManager.GetPlayerTransform();
-            if (playerTransform != null && SeamlessInteriorsMod.IsPositionInsideAnyInstance(playerTransform.position))
+            if (playerTransform != null && Safehouse.IsPositionInsideAnyInstance(playerTransform.position))
             {
                 __result = null;
                 return false;
@@ -76,7 +76,7 @@ namespace SeamlessInteriors
             PerfProbe.Count(PerfProbe.Hit.PlacementChecks);
 
             Transform playerTransform = GameManager.GetPlayerTransform();
-            if (playerTransform != null && SeamlessInteriorsMod.IsPositionInsideAnyInstance(playerTransform.position))
+            if (playerTransform != null && Safehouse.IsPositionInsideAnyInstance(playerTransform.position))
             {
                 __result = false;
                 return false;
@@ -94,7 +94,7 @@ namespace SeamlessInteriors
             PerfProbe.Count(PerfProbe.Hit.PlacementChecks);
 
             Transform playerTransform = GameManager.GetPlayerTransform();
-            if (playerTransform != null && SeamlessInteriorsMod.IsPositionInsideAnyInstance(playerTransform.position))
+            if (playerTransform != null && Safehouse.IsPositionInsideAnyInstance(playerTransform.position))
             {
                 __result = false;
                 return false;

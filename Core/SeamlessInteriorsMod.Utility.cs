@@ -130,7 +130,7 @@ namespace SeamlessInteriors
 
             // A parked room hangs alone above its building: what stands in its box belongs to the room.
             if (instance.IsPositionInParkedRoom(position, 0f))
-                return BelongsToAnotherInstance(instance, candidate) ? StrayVerdict.Outside : StrayVerdict.Inside;
+                return Spawning.BelongsToAnotherInstance(instance, candidate) ? StrayVerdict.Outside : StrayVerdict.Inside;
 
             // Purely geometric volume test: needs no colliders and works while the clone is off, shrunk slightly so doorway items are not swept in.
             if (!instance.IsPositionInVolume(position, -0.7f)) return StrayVerdict.Outside;
@@ -313,7 +313,7 @@ namespace SeamlessInteriors
         {
             string key = instance.Config.ResolvedInstanceId;
 
-            if (PlayerInteriorId == key) return true;
+            if (PlayerLocation.PlayerInteriorId == key) return true;
 
             float now = Time.time;
             float next;

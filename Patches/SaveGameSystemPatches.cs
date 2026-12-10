@@ -14,13 +14,13 @@ namespace SeamlessInteriors
     {
         public static void Prefix()
         {
-            try { SeamlessInteriorsMod.BeforeSceneSave(); }
+            try { Junk.BeforeSceneSave(); }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[JUNK] SaveSceneData prefix error", exception); }
         }
 
         public static void Postfix()
         {
-            try { SeamlessInteriorsMod.AfterSceneSave(); }
+            try { Junk.AfterSceneSave(); }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[JUNK] SaveSceneData postfix error", exception); }
         }
     }
@@ -110,7 +110,7 @@ namespace SeamlessInteriors
 
                 perf = PerfProbe.Begin();
                 // Safehouse "clear junk" (R) state.
-                SeamlessInteriorsMod.SaveAllJunkStates();
+                Junk.SaveAllJunkStates();
                 PerfProbe.End(PerfProbe.Section.SaveJunk, perf);
 
                 // Which windows are frosted and which have been cleaned.

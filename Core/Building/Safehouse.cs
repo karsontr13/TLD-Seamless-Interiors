@@ -5,7 +5,7 @@ using Il2CppTLD.Placement;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class Safehouse
     {
         // Registers a cloned interior with the safehouse system so that decorating
         // and item placement work inside it just like in a vanilla interior.
@@ -59,7 +59,7 @@ namespace SeamlessInteriors
                 return s_InsideAnyResult;
 
             bool result = false;
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (!instance.RunCompleted) continue;
 
@@ -81,22 +81,22 @@ namespace SeamlessInteriors
 
         public static bool IsAnyCloningActive()
         {
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
                 if (instance != null && instance.IsCloningRoutineActive) return true;
             return false;
         }
 
         // The buildings the player can see into or walk to within the next seconds.
-        internal const float NEARBY_BUILDING_RANGE = OUTSIDE_IN_DRESSING_RANGE;
+        internal const float NEARBY_BUILDING_RANGE = SeamlessInteriorsMod.OUTSIDE_IN_DRESSING_RANGE;
 
         // A building built far away changes nothing the player can see or stand in, so only the
         // player's own building or one within reach pauses the player-facing checks.
         public static bool IsCloningNearPlayer()
         {
             Vector3 playerPosition;
-            bool playerPlaced = TryGetPlacedPlayerPosition(out playerPosition);
-            string playerInteriorId = PlayerInteriorId;
-            foreach (var instance in ActiveInteriors.Values)
+            bool playerPlaced = SeamlessInteriorsMod.TryGetPlacedPlayerPosition(out playerPosition);
+            string playerInteriorId = PlayerLocation.PlayerInteriorId;
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (instance == null || !instance.IsCloningRoutineActive) continue;
                 if (!playerPlaced || instance.Config == null) return true;
@@ -110,7 +110,7 @@ namespace SeamlessInteriors
         public static bool IsCloningInActiveRegion()
         {
             string region = VanillaView.ReadReal(() => GameManager.m_ActiveScene);
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (instance == null || !instance.IsCloningRoutineActive || instance.Config == null) continue;
                 if (string.IsNullOrEmpty(region) || instance.Config.ExteriorSceneName == region) return true;
@@ -118,13 +118,13 @@ namespace SeamlessInteriors
             return false;
         }
 
-        // Only the loaded region's rooms: ActiveInteriors keeps rooms of regions loaded earlier in the
+        // Only the loaded region's rooms: SeamlessInteriorsMod.ActiveInteriors keeps rooms of regions loaded earlier in the
         // session, which never finish again. A room nobody asked to build yet does not count.
         public static bool AreAllInstancesReady()
         {
-            if (IsTemplatePrewarmPending) return false;
+            if (OnDemandBuild.IsTemplatePrewarmPending) return false;
             string region = VanillaView.ReadReal(() => GameManager.m_ActiveScene);
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (instance == null) continue;
                 if (!string.IsNullOrEmpty(region) && instance.Config != null && instance.Config.ExteriorSceneName != region) continue;

@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class Hydration
     {
         // Lazy hydration: a clone's content is restored only when the player approaches (prefetch, immediate for the saved-inside building, forced at the door), one building at a time through a queue.
 
@@ -15,14 +15,14 @@ namespace SeamlessInteriors
 
         // Buildings waiting to be filled, oldest request first.
         private static readonly List<SeamlessInteriorInstance> s_HydrationQueue = new List<SeamlessInteriorInstance>();
-        private static bool s_HydrationPumpRunning = false;
+        internal static bool s_HydrationPumpRunning = false;
 
         // True while the mod is allowed to write this instance's content save files.
         // See the invariant above.
         public static bool CanPersistContent(SeamlessInteriorInstance instance)
         {
             if (instance == null) return false;
-            if (!IsLazyContentEnabled) return true;
+            if (!SeamlessInteriorsMod.IsLazyContentEnabled) return true;
             return instance.ContentHydrated;
         }
 
@@ -154,7 +154,7 @@ namespace SeamlessInteriors
                 GuardedCall(() => LegacyImport.ProbeLegacySave(instance, true), id, "yoklama");
 
             // Objects other mods made placeable after the clone was built: before anything moves.
-            GuardedCall(() => StabilizeRuntimeGuids(instance), id, "stable ids");
+            GuardedCall(() => SeamlessInteriorsMod.StabilizeRuntimeGuids(instance), id, "stable ids");
             GuardedCall(() => ModExceptions.ApplySafehouseCustomizationPlusMoves(instance), id, "SC+ tasima");
 
             // Step 1: one-time import of the player's pre-mod history; only writes the mod's own files, which the restore calls then read.
@@ -227,7 +227,7 @@ namespace SeamlessInteriors
             // ─── 6. Broken / harvested / opened objects, and cleared junk ───
             HydrateStep(instance, "6/7 broken or harvested objects and junk state");
             GuardedCall(() => InteractiveState.RestoreInteractiveState(instance), id, "state");
-            GuardedCall(() => RestoreJunkState(instance), id, "cop");
+            GuardedCall(() => Junk.RestoreJunkState(instance), id, "cop");
             stateMilliseconds = Time.realtimeSinceStartup - stepStart; stepStart = Time.realtimeSinceStartup;
             offAfterState = CountInactivePlaceables(instance);
 
@@ -237,14 +237,14 @@ namespace SeamlessInteriors
             // The room the player loaded inside: the game's copies of its loot are cleared now, not at
             // the door, or they show through the window views until the player steps out.
             if (instance.MasterInterior.activeSelf)
-                GuardedCall(() => PurgeLeakedCloneGearDuplicates(instance), id, "sizinti");
+                GuardedCall(() => GearLeak.PurgeLeakedCloneGearDuplicates(instance), id, "sizinti");
 
             // Step 7: puts freshly spawned objects into the right visual state, only while the building is open; a closed clone's subtree is already invisible.
             if (instance.MasterInterior.activeSelf)
             {
                 HydrateStep(instance, "7/7 visibility and colliders");
-                GuardedCall(() => SetInteriorItemsVisible(instance, true), id, "gorunurluk");
-                GuardedCall(() => RestoreInteriorItemColliders(instance), id, "collider");
+                GuardedCall(() => Spawning.SetInteriorItemsVisible(instance, true), id, "gorunurluk");
+                GuardedCall(() => Interactivity.RestoreInteriorItemColliders(instance), id, "collider");
             }
             visualMilliseconds = Time.realtimeSinceStartup - stepStart;
 
@@ -288,7 +288,7 @@ namespace SeamlessInteriors
             }
         }
 
-        private static void GuardedCall(System.Action action, string id, string step, System.Action onError = null)
+        internal static void GuardedCall(System.Action action, string id, string step, System.Action onError = null)
         {
             try { action(); }
             catch (System.Exception exception)
@@ -314,7 +314,7 @@ namespace SeamlessInteriors
         // Prefetch driver, called from the visibility watchdog: one comparison per tick per building.
         public static void MaybeRequestHydrationByDistance(SeamlessInteriorInstance instance, float distance)
         {
-            if (!IsLazyContentEnabled) return;
+            if (!SeamlessInteriorsMod.IsLazyContentEnabled) return;
             if (distance > HYDRATE_DISTANCE) return;
             RequestHydration(instance);
         }

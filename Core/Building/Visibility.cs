@@ -6,13 +6,13 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class Visibility
     {
         // ─── Initial visibility sync and watchdog ───
 
-        private static void InitializeVisibilityAndWatchdog(SeamlessInteriorInstance instance)
+        internal static void InitializeVisibilityAndWatchdog(SeamlessInteriorInstance instance)
         {
-            try { ReviveHiddenPlacedDecorations(instance); }
+            try { Environment.ReviveHiddenPlacedDecorations(instance); }
             catch (System.Exception exception) { ModLogger.ErrorOnce($"[PLACED-FIX] {instance.Config.ResolvedInstanceId}", exception); }
 
             // Prefer the real player position; fall back to the transform-less path
@@ -44,7 +44,7 @@ namespace SeamlessInteriors
         public static void SyncExternalHiddenObjects()
         {
             // Drop anything that has since become part of a clone: such decorations were added to the hide list before adoption and would be switched off again on every sync.
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (instance == null || instance.ResolvedExternalHiddenObjects == null) continue;
 
@@ -53,9 +53,9 @@ namespace SeamlessInteriors
                 {
                     GameObject targetObject = list[innerIndex];
                     if (targetObject == null) { list.RemoveAt(innerIndex); continue; }
-                    if (IsUnderAnyMasterInterior(targetObject.transform)) { list.RemoveAt(innerIndex); continue; }
-                    // Nor anything of the mod's own. See IsOwnPortalObject.
-                    if (IsOwnPortalObject(targetObject)) { list.RemoveAt(innerIndex); continue; }
+                    if (Spawning.IsUnderAnyMasterInterior(targetObject.transform)) { list.RemoveAt(innerIndex); continue; }
+                    // Nor anything of the mod's own. See Environment.IsOwnPortalObject.
+                    if (Environment.IsOwnPortalObject(targetObject)) { list.RemoveAt(innerIndex); continue; }
                     // Picked up since: it belongs to the backpack now and must stay off.
                     if (PlayerRefs.IsPlayerRoot(targetObject.transform.root)) list.RemoveAt(innerIndex);
                 }
@@ -63,7 +63,7 @@ namespace SeamlessInteriors
 
             // 1) Union of the hide lists of the clones that are currently active.
             s_ExternalHideSet.Clear();
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (instance == null || instance.MasterInterior == null) continue;
                 if (!instance.MasterInterior.activeSelf) continue;
@@ -74,7 +74,7 @@ namespace SeamlessInteriors
             }
 
             // 2) Apply that union to every list.
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (instance == null || instance.ResolvedExternalHiddenObjects == null) continue;
 
@@ -142,11 +142,11 @@ namespace SeamlessInteriors
             }
 
             if (instance.MasterInterior == null) return;
-            // ExteriorShell may be null (sub-interiors can share a shell or have none); ResolvePlayerInside lets the saved state outrank geometry after a load.
-            bool isInside = ResolvePlayerInside(instance, position);
+            // ExteriorShell may be null (sub-interiors can share a shell or have none); SeamlessInteriorsMod.ResolvePlayerInside lets the saved state outrank geometry after a load.
+            bool isInside = SeamlessInteriorsMod.ResolvePlayerInside(instance, position);
 
             // Particle killers are only registered while the player is inside.
-            var uniStorm = GetCachedUniStorm();
+            var uniStorm = SeamlessInteriorsMod.GetCachedUniStorm();
             if (uniStorm != null && uniStorm.m_WeatherParticleManager != null && instance.CustomKillers != null)
             {
                 foreach (var particleKiller in instance.CustomKillers)
@@ -159,28 +159,28 @@ namespace SeamlessInteriors
             if (isInside)
             {
                 // The player is about to see the inside, so contents cannot wait for the prefetch queue; normally a no-op because entering through a door already forced it.
-                EnsureHydratedNow(instance, "visibility sync: player inside");
+                Hydration.EnsureHydratedNow(instance, "visibility sync: player inside");
 
                 long stepStart = PerfProbe.Begin();
                 instance.MasterInterior.SetActive(true);
                 if (instance.ExteriorShell != null) instance.ExteriorShell.SetActive(false);
-                SetInteriorItemsVisible(instance, true);
+                Spawning.SetInteriorItemsVisible(instance, true);
                 stepStart = PerfProbe.Step("sync-show-items", stepStart);
 
                 SyncExternalHiddenObjects();
                 stepStart = PerfProbe.Step("sync-outside-objects", stepStart);
 
                 // Player is inside after the load: set the global flags.
-                MarkPlayerInside(instance, "gorunurluk senkronu");
+                PlayerLocation.MarkPlayerInside(instance, "gorunurluk senkronu");
                 stepStart = PerfProbe.Step("sync-mark-inside", stepStart);
-                SetAudioOcclusion(true);
+                SeamlessInteriorsMod.SetAudioOcclusion(true);
                 PerfProbe.Step("sync-audio", stepStart);
             }
             else
             {
                 // Hiding items and adopting stray objects must happen BEFORE
-                // MasterInterior goes inactive; HideInteriorCompletely guarantees that order.
-                HideInteriorCompletely(instance);
+                // MasterInterior goes inactive; Spawning.HideInteriorCompletely guarantees that order.
+                Spawning.HideInteriorCompletely(instance);
                 if (instance.ExteriorShell != null) instance.ExteriorShell.SetActive(true);
 
                 SyncExternalHiddenObjects();
@@ -213,7 +213,7 @@ namespace SeamlessInteriors
         {
             if (instance == null || instance.CustomKillers == null || instance.CustomKillers.Count == 0) return;
 
-            var uniStorm = GetCachedUniStorm();
+            var uniStorm = SeamlessInteriorsMod.GetCachedUniStorm();
             if (uniStorm == null || uniStorm.m_WeatherParticleManager == null) return;
 
             // Only touch the manager's list when the state actually changed; the first killer stands in for the whole set, which is added and removed together.
@@ -250,7 +250,7 @@ namespace SeamlessInteriors
             int myGeneration = s_InitialCheckGeneration;
 
             float guard = Time.realtimeSinceStartup + INITIAL_CHECK_SETTLE_TIMEOUT;
-            while (Time.realtimeSinceStartup < guard && (s_ScreenHeldBlack || IsCloningNearPlayer()))
+            while (Time.realtimeSinceStartup < guard && (SeamlessInteriorsMod.s_ScreenHeldBlack || Safehouse.IsCloningNearPlayer()))
                 yield return new WaitForSeconds(0.5f);
 
             yield return new WaitForSeconds(10f);
@@ -263,7 +263,7 @@ namespace SeamlessInteriors
 
             // Share the searches, spread the work: the scan scope stays open across frames while the per-building work yields on a frame budget; it has its own list because the stray sweep ticks in between.
             s_InitialCheckTargets.Clear();
-            foreach (var interiorInstance in ActiveInteriors.Values)
+            foreach (var interiorInstance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 // Buildings finished after this check schedule their own, so each building is checked once per region load.
                 if (interiorInstance == null || !interiorInstance.RunCompleted || interiorInstance.IsCloningRoutineActive) continue;
@@ -308,8 +308,8 @@ namespace SeamlessInteriors
 
                     // The game's own copies of this building's loot are purged now, not by the stray sweep (GearLeak.cs);
                     // during play only the building's own box is searched, a whole-world search cost about 50 ms in one frame.
-                    if (s_RegionBatchDone) PurgeLeakedCopiesOncePerRoom(interiorInstance);
-                    else PurgeLeakedCloneGearDuplicates(interiorInstance);
+                    if (Environment.s_RegionBatchDone) SeamlessInteriorsMod.PurgeLeakedCopiesOncePerRoom(interiorInstance);
+                    else GearLeak.PurgeLeakedCloneGearDuplicates(interiorInstance);
                     stepStart = PerfProbe.Step("first-check-leaked-copies", stepStart);
 
                     Transform playerTransform = GameManager.GetPlayerTransform();
@@ -332,7 +332,7 @@ namespace SeamlessInteriors
         private static bool IsPlayerRoomAwaitingFirstShow(List<SeamlessInteriorInstance> targets)
         {
             for (int index = 0; index < targets.Count; index++)
-                if (targets[index].Config.ResolvedInstanceId == PlayerInteriorId && !targets[index].OutsidersRecorded) return true;
+                if (targets[index].Config.ResolvedInstanceId == PlayerLocation.PlayerInteriorId && !targets[index].OutsidersRecorded) return true;
             return false;
         }
 
@@ -364,7 +364,7 @@ namespace SeamlessInteriors
         private static IEnumerator VisibilityWatchdog(SeamlessInteriorInstance instance)
         {
             float lastInteractivityRepair = 0f;
-            float interactivityRepairInterval = INTERACTIVITY_REPAIR_INTERVAL;
+            float interactivityRepairInterval = Interactivity.INTERACTIVITY_REPAIR_INTERVAL;
             int outsideConfirmations = 0;
 
             int quietRepairs = 0;
@@ -376,7 +376,7 @@ namespace SeamlessInteriors
             while (instance.RunCompleted && instance.WatchdogGeneration == myGeneration)
             {
                 // Right after a door transition the portal code owns the state; stay out of its way.
-                bool suppressed = Time.time - s_LastPortalUseTime <= PORTAL_SUPPRESS_WINDOW;
+                bool suppressed = Time.time - SeamlessInteriorsMod.s_LastPortalUseTime <= SeamlessInteriorsMod.PORTAL_SUPPRESS_WINDOW;
                 if (!suppressed)
                 {
                     Transform playerTransform = GameManager.GetPlayerTransform();
@@ -387,18 +387,18 @@ namespace SeamlessInteriors
                         float distance = instance.DistanceFrom(playerTransform.position);
 
                         // Content prefetch: the lazy content restore rides on this loop, which already knows the distance to every building.
-                        MaybeRequestHydrationByDistance(instance, distance);
+                        Hydration.MaybeRequestHydrationByDistance(instance, distance);
 
                         if (distance > WATCHDOG_FAR_DISTANCE)
                         {
                             // Very far: do not even raycast, just make sure it is closed.
                             interval = WATCHDOG_SKIP_INTERVAL;
                             if (instance.MasterInterior != null && instance.MasterInterior.activeSelf
-                                && !OutsideInHoldsCloneOpen(instance))
+                                && !SeamlessInteriorsMod.OutsideInHoldsCloneOpen(instance))
                             {
                                 // Takes the player's inside state along only when the player is
-                                // recorded in THIS building (see ExitInteriorState).
-                                ExitInteriorState(instance, "watchdog: building too far away", false);
+                                // recorded in THIS building (see PlayerLocation.ExitInteriorState).
+                                PlayerLocation.ExitInteriorState(instance, "watchdog: building too far away", false);
                             }
                         }
                         else if (distance > WATCHDOG_NEAR_DISTANCE)
@@ -435,7 +435,7 @@ namespace SeamlessInteriors
                                     if (fixedColliders > 0)
                                     {
                                         // Something did break: go back to the shortest interval.
-                                        interactivityRepairInterval = INTERACTIVITY_REPAIR_INTERVAL;
+                                        interactivityRepairInterval = Interactivity.INTERACTIVITY_REPAIR_INTERVAL;
                                         quietRepairs = 0;
                                         ModLogger.Info($"[INTERACTION-REPAIR] {instance.Config.ResolvedInstanceId}: {fixedColliders} disabled item colliders were re-enabled.");
                                     }
@@ -455,19 +455,19 @@ namespace SeamlessInteriors
                                 // Clone scene open but the player looks outside by both the raycast and the volume test: a door transition was left half-finished; several consecutive confirmations are awaited.
                                 if (playerTransform != null && instance.MasterInterior != null && instance.MasterInterior.activeSelf)
                                 {
-                                    bool looksOutside = PlayerIsInAnotherParkedBuilding(instance)
+                                    bool looksOutside = PlayerLocation.PlayerIsInAnotherParkedBuilding(instance)
                                                         || (!instance.IsPositionInside(playerTransform.position)
                                                             && !instance.IsPositionInVolume(playerTransform.position, 2.0f));
 
                                     outsideConfirmations = looksOutside ? outsideConfirmations + 1 : 0;
 
                                     if (outsideConfirmations >= FORCE_HIDE_CONFIRMATIONS
-                                        && !OutsideInHoldsCloneOpen(instance))
+                                        && !SeamlessInteriorsMod.OutsideInHoldsCloneOpen(instance))
                                     {
                                         outsideConfirmations = 0;
                                         ModLogger.Info($"[WATCHDOG] {instance.Config.ResolvedInstanceId}: the player is outside but the clone scene was left open, closing it.");
 
-                                        ExitInteriorState(instance, "watchdog: player outside", false);
+                                        PlayerLocation.ExitInteriorState(instance, "watchdog: player outside", false);
                                     }
                                 }
                             }
@@ -484,7 +484,7 @@ namespace SeamlessInteriors
                 else
                 {
                     // A door transition just happened and visibility was changed in bulk, so reset the repair interval to its shortest value.
-                    interactivityRepairInterval = INTERACTIVITY_REPAIR_INTERVAL;
+                    interactivityRepairInterval = Interactivity.INTERACTIVITY_REPAIR_INTERVAL;
                     lastInteractivityRepair = 0f;
                     quietRepairs = 0;
 
@@ -497,7 +497,7 @@ namespace SeamlessInteriors
         private static IEnumerator RestoreInteriorItemCollidersSliced(SeamlessInteriorInstance instance, int[] result)
         {
             long perf = PerfProbe.Begin();
-            result[0] = RestoreInteriorItemColliders(instance, true);
+            result[0] = Interactivity.RestoreInteriorItemColliders(instance, true);
             PerfProbe.End(PerfProbe.Section.WatchdogRepair, perf);
             yield break;
         }
@@ -532,7 +532,7 @@ namespace SeamlessInteriors
             // Closed buildings near the player. An OPEN building is the one the player is
             // standing in and owns its own contents; a parked one belongs to another region.
             s_SweepTargets.Clear();
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (instance == null || !instance.RunCompleted || instance.IsCloningRoutineActive || instance.InteriorPersisted) continue;
                 if (instance.MasterInterior == null || instance.MasterInterior.activeSelf) continue;
@@ -553,8 +553,8 @@ namespace SeamlessInteriors
         // A door transition owns the visibility state for a moment after it runs, and a load is switching clones on and off behind a black screen.
         private static bool CanSweepStraysNow()
         {
-            if (Time.time - s_LastPortalUseTime <= PORTAL_SUPPRESS_WINDOW) return false;
-            return !s_ScreenHeldBlack && !IsLoadingInteriorScene && !IsCloningNearPlayer();
+            if (Time.time - SeamlessInteriorsMod.s_LastPortalUseTime <= SeamlessInteriorsMod.PORTAL_SUPPRESS_WINDOW) return false;
+            return !SeamlessInteriorsMod.s_ScreenHeldBlack && !SeamlessInteriorsMod.IsLoadingInteriorScene && !Safehouse.IsCloningNearPlayer();
         }
 
         // One search or building a frame: in one frame the sweep stalled the game for over 100 ms.
@@ -592,7 +592,7 @@ namespace SeamlessInteriors
                 try
                 {
                     if (searchWholeScene) SceneScan.SetLocal(sceneGear, scenePlaceables);
-                    else if (!QuickExitSearch(instance))
+                    else if (!Spawning.QuickExitSearch(instance))
                     {
                         // Without the physics query the whole scene is searched, once for all the buildings left.
                         if (sceneGear == null) sceneGear = SceneScan.GearAll();
@@ -621,10 +621,10 @@ namespace SeamlessInteriors
 
         private static void SweepStraysOfBuilding(SeamlessInteriorInstance instance, ref int adopted, ref int purged)
         {
-            adopted += AdoptStrayInteriorObjects(instance);
+            adopted += Spawning.AdoptStrayInteriorObjects(instance);
 
             // Copies of this building's own loot that the game's save restored into the region are purged too, since adoption only catches part of them (see GearLeak.cs).
-            purged += PurgeLeakedCloneGearDuplicates(instance);
+            purged += GearLeak.PurgeLeakedCloneGearDuplicates(instance);
             SceneScan.SetLocal(null, null);
         }
 
@@ -654,7 +654,7 @@ namespace SeamlessInteriors
         {
             s_InitialCheckGeneration++;
             s_InitialCheckScheduled = false;
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
                 if (instance != null) instance.InitialCheckDone = false;
             s_NextStraySweep = 0f;
             s_LastFullStraySweep = 0f;
@@ -705,7 +705,7 @@ namespace SeamlessInteriors
             Transform playerTransform = GameManager.GetPlayerTransform();
             if (playerTransform == null) yield break;
 
-            bool isInside = ResolvePlayerInside(instance, playerTransform.position);
+            bool isInside = SeamlessInteriorsMod.ResolvePlayerInside(instance, playerTransform.position);
 
             // By now the game's own scene restore has run, which is the moment it can
             // have switched the player's decorations off (see SaveData.RepairSpawnedPlaceables).
@@ -751,7 +751,7 @@ namespace SeamlessInteriors
                 else
                 {
                     // Fallback: find the floor with a raycast.
-                    Vector3 correctedPosition = EnsureAboveGround(playerTransform.position, instance);
+                    Vector3 correctedPosition = SeamlessInteriorsMod.EnsureAboveGround(playerTransform.position, instance);
                     float heightDiff = correctedPosition.y - playerTransform.position.y;
 
                     if (heightDiff > 0.1f)

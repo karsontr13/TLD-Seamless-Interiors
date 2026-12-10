@@ -5,10 +5,10 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class InteriorWeather
     {
         // Margin added to the real interior bounds when building the ParticleKiller trigger (3 m extra on Y, 1 m on XZ); SeamlessInteriorInstance.TRIGGER_EXPANSION is its inverse and the two change together.
-        private static readonly Vector3 TRIGGER_PADDING = new Vector3(1.0f, 3.0f, 1.0f);
+        internal static readonly Vector3 TRIGGER_PADDING = new Vector3(1.0f, 3.0f, 1.0f);
 
         // Padding for the weather kill volumes only, separate from TRIGGER_PADDING: blowing snow gets a much bigger catch volume than falling snow, as in the base game's own indoor spaces; Bounds.Expand adds to the total size, so these are twice the per-side figure.
         private static readonly Vector3 FALLING_KILLER_PADDING = new Vector3(2.5f, 3.0f, 2.5f);
@@ -22,7 +22,7 @@ namespace SeamlessInteriors
                                                       GameObject particleKillerGameObject,
                                                       Bounds fallbackLocalBounds)
         {
-            var uniStorm = GetCachedUniStorm();
+            var uniStorm = SeamlessInteriorsMod.GetCachedUniStorm();
 
             // Remove the old set from the game's list before the set is rebuilt, otherwise a set in force is orphaned there for good.
             if (uniStorm != null && uniStorm.m_WeatherParticleManager != null)
@@ -41,7 +41,7 @@ namespace SeamlessInteriors
 
             Bounds localBounds;
             int meshesUsed, meshesSkipped;
-            if (TryComputePrefabLocalBounds(instance.MasterInterior, out localBounds,
+            if (Environment.TryComputePrefabLocalBounds(instance.MasterInterior, out localBounds,
                                             out meshesUsed, out meshesSkipped))
             {
                 if (ModLogger.IsVerbose)
@@ -136,7 +136,7 @@ namespace SeamlessInteriors
 
         // Rebuilds only the particle killers for an instance whose trigger object
         // already exists (used after a reload).
-        private static void SetupWeatherParticleKillersOnly(SeamlessInteriorInstance instance, Bounds localBounds)
+        internal static void SetupWeatherParticleKillersOnly(SeamlessInteriorInstance instance, Bounds localBounds)
         {
             if (instance.MasterInterior == null) return;
 
@@ -149,7 +149,7 @@ namespace SeamlessInteriors
 
         // First-time setup: creates the ParticleKiller object, its trigger volume,
         // the particle killer slices and the building's vanilla indoor space.
-        private static void SetupWeatherAndParticles(SeamlessInteriorInstance instance, Bounds localBounds)
+        internal static void SetupWeatherAndParticles(SeamlessInteriorInstance instance, Bounds localBounds)
         {
             Bounds expandedBounds = localBounds;
             expandedBounds.Expand(TRIGGER_PADDING);
@@ -181,7 +181,7 @@ namespace SeamlessInteriors
         {
             if (instance.ParticleKiller != null)
             {
-                var uniStorm = GetCachedUniStorm();
+                var uniStorm = SeamlessInteriorsMod.GetCachedUniStorm();
                 if (uniStorm != null && uniStorm.m_WeatherParticleManager != null)
                 {
                     uniStorm.m_WeatherParticleManager.m_AllParticleKillers.Remove(instance.ParticleKiller);
@@ -208,7 +208,7 @@ namespace SeamlessInteriors
             // Restart and STORE THE RETURNED ID (the step the old code skipped).
             wind.m_WindLoopAudioInstance = wind.PlayProceduralWindAudio();
 
-            ModLogger.Info($"[WIND-RESTART:{tag}] loop id {before} -> {wind.m_WindLoopAudioInstance}, forceStopped={wind.m_WindAudioForceStopped}, occl=({DescribeAudioOcclusion()})");
+            ModLogger.Info($"[WIND-RESTART:{tag}] loop id {before} -> {wind.m_WindLoopAudioInstance}, forceStopped={wind.m_WindAudioForceStopped}, occl=({SeamlessInteriorsMod.DescribeAudioOcclusion()})");
         }
 
         public static IEnumerator RestoreWindAudioAfterLoad()
@@ -223,7 +223,7 @@ namespace SeamlessInteriors
                 yield break;
             }
 
-            ModLogger.Info($"[WIND-RESTORE] {winds.Length} Wind components found, insideClone={s_IsPlayerInsideClone}, occl=({DescribeAudioOcclusion()})");
+            ModLogger.Info($"[WIND-RESTORE] {winds.Length} Wind components found, insideClone={SeamlessInteriorsMod.s_IsPlayerInsideClone}, occl=({SeamlessInteriorsMod.DescribeAudioOcclusion()})");
 
             // Only restart a wind loop that is actually dead; restarting a healthy loop gave a silence followed by an abrupt gust.
             foreach (var wind in winds)
@@ -240,7 +240,7 @@ namespace SeamlessInteriors
             }
 
             // Then put the loop where the player's current inside/outside state says it belongs.
-            ApplyOutdoorWindForInsideState(s_IsPlayerInsideClone, "after-load");
+            SeamlessInteriorsMod.ApplyOutdoorWindForInsideState(SeamlessInteriorsMod.s_IsPlayerInsideClone, "after-load");
 
             // Diagnostics: watch for the state degrading over the next 10 seconds; verbose logging only.
             if (!ModLogger.IsVerbose) yield break;
@@ -250,13 +250,13 @@ namespace SeamlessInteriors
                 yield return new WaitForSeconds(2f);
                 var firstWind = UnityEngine.Object.FindObjectOfType<Il2Cpp.Wind>();
                 if (firstWind == null) continue;
-                ModLogger.Info($"[WIND-WATCH t+{(index + 1) * 2}s] id={firstWind.m_WindLoopAudioInstance} forceStopped={firstWind.m_WindAudioForceStopped} occluded={firstWind.m_PlayerOccluded} mph={firstWind.GetSpeedMPH():F1} occl=({DescribeAudioOcclusion()})");
+                ModLogger.Info($"[WIND-WATCH t+{(index + 1) * 2}s] id={firstWind.m_WindLoopAudioInstance} forceStopped={firstWind.m_WindAudioForceStopped} occluded={firstWind.m_PlayerOccluded} mph={firstWind.GetSpeedMPH():F1} occl=({SeamlessInteriorsMod.DescribeAudioOcclusion()})");
             }
         }
 
         // ─── Wind fix-up (after Run) ───
 
-        private static IEnumerator FixWindAfterRun(SeamlessInteriorInstance instance)
+        internal static IEnumerator FixWindAfterRun(SeamlessInteriorInstance instance)
         {
             // Give the wind system a few frames to stabilise.
             yield return new WaitForSeconds(2f);
@@ -267,7 +267,7 @@ namespace SeamlessInteriors
             Transform playerTransform = GameManager.GetPlayerTransform();
             if (playerTransform == null) yield break;
 
-            bool playerInside = s_IsPlayerInsideClone;
+            bool playerInside = SeamlessInteriorsMod.s_IsPlayerInsideClone;
 
             // Fallback: if the flag was wrongly left false, trust the saved state only once it is corroborated by where the player actually is.
             if (!playerInside)
@@ -275,7 +275,7 @@ namespace SeamlessInteriors
                 string savedId = SaveData.GetSavedPlayerInsideInstanceId();
                 SeamlessInteriorInstance savedInstance = null;
                 if (!string.IsNullOrEmpty(savedId))
-                    ActiveInteriors.TryGetValue(savedId, out savedInstance);
+                    SeamlessInteriorsMod.ActiveInteriors.TryGetValue(savedId, out savedInstance);
 
                 bool reallyInside = savedInstance != null
                                     && savedInstance.MasterInterior != null
@@ -285,8 +285,8 @@ namespace SeamlessInteriors
                 if (reallyInside)
                 {
                     playerInside = true;
-                    MarkPlayerInside(savedInstance, "wind check after load");
-                    SetAudioOcclusion(true);
+                    PlayerLocation.MarkPlayerInside(savedInstance, "wind check after load");
+                    SeamlessInteriorsMod.SetAudioOcclusion(true);
                     if (ModLogger.IsVerbose) ModLogger.Info($"[WIND-POST-RUN] The flag was false but the player really is inside {savedId}, corrected.");
                 }
                 else if (!string.IsNullOrEmpty(savedId) && ModLogger.IsVerbose)
@@ -303,7 +303,7 @@ namespace SeamlessInteriors
             }
 
             // Indoors: make sure a wind loop exists; which loop plays is decided in RoomSound.MakeWindLoopFollowThePlayer.
-            ApplyOutdoorWindForInsideState(true, "post-run");
+            SeamlessInteriorsMod.ApplyOutdoorWindForInsideState(true, "post-run");
 
             if (ModLogger.IsVerbose) ModLogger.Info($"[WIND-POST-RUN] The player is inside; the outdoor wind loop was set by the indoor rule, id={wind.m_WindLoopAudioInstance}");
         }

@@ -5,15 +5,15 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class Interactivity
     {
         // Clone item collider repair: colliders are re-enabled as unconditionally as renderers, plus a periodic safety net for the clone the player is in.
 
-        // The repair reads the debt (s_CollidersWeDisabled) instead of scanning the building; destroyed colliders are dropped from it, live ones are kept for the session.
+        // The repair reads the debt (Spawning.s_CollidersWeDisabled) instead of scanning the building; destroyed colliders are dropped from it, live ones are kept for the session.
         public static int RestoreInteriorItemColliders(SeamlessInteriorInstance instance, bool onlyActive = false)
         {
             if (instance == null || instance.MasterInterior == null) return 0;
-            if (s_CollidersWeDisabled.Count == 0) return 0;
+            if (Spawning.s_CollidersWeDisabled.Count == 0) return 0;
 
             Transform masterTransform = instance.MasterInterior.transform;
             int repaired = 0;
@@ -21,7 +21,7 @@ namespace SeamlessInteriors
             // Collected first: the loop settles the debt, and settling it writes to the
             // very dictionary being walked.
             s_ColliderDebtScratch.Clear();
-            foreach (var pair in s_CollidersWeDisabled)
+            foreach (var pair in Spawning.s_CollidersWeDisabled)
             {
                 Collider collider = pair.Value;
 
@@ -47,7 +47,7 @@ namespace SeamlessInteriors
             }
 
             for (int index = 0; index < s_ColliderDebtSettled.Count; index++)
-                s_CollidersWeDisabled.Remove(s_ColliderDebtSettled[index]);
+                Spawning.s_CollidersWeDisabled.Remove(s_ColliderDebtSettled[index]);
 
             s_ColliderDebtScratch.Clear();
             s_ColliderDebtSettled.Clear();
@@ -64,7 +64,7 @@ namespace SeamlessInteriors
             if (playerTransform == null) return null;
 
             Vector3 position = playerTransform.position;
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (!instance.RunCompleted || instance.MasterInterior == null) continue;
                 if (!instance.MasterInterior.activeSelf) continue;
@@ -193,7 +193,7 @@ namespace SeamlessInteriors
                     string owner = "(not in a clone)";
                     try
                     {
-                        var instance = FindInstanceOwning(gameObject.transform);
+                        var instance = SeamlessInteriorsMod.FindInstanceOwning(gameObject.transform);
                         if (instance != null) owner = instance.Config.ResolvedInstanceId;
                     }
                     catch (System.Exception exception) { ModLogger.ErrorOnce("[DIAG] Finding the building that owns the object failed", exception); }
@@ -268,7 +268,7 @@ namespace SeamlessInteriors
             {
                 var objectGuid = gameObject.GetComponentInParent<Il2Cpp.ObjectGuid>();
                 if (objectGuid != null)
-                    ModLogger.Info($"[DIAG]      identity: guid={TextOrNone(ModGuid(objectGuid))} pdid={TextOrNone(objectGuid.PDID)}");
+                    ModLogger.Info($"[DIAG]      identity: guid={TextOrNone(SeamlessInteriorsMod.ModGuid(objectGuid))} pdid={TextOrNone(objectGuid.PDID)}");
             }
             catch (System.Exception exception) { ModLogger.Info($"[DIAG]      identity could not be read: {exception.Message}"); }
 

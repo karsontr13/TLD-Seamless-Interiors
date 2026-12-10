@@ -4,9 +4,9 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class PlayerLocation
     {
-        // Where is the player: every write of s_IsPlayerInsideClone goes through two functions that also record which building and announce the change through SeamlessInteriorsApi events; handlers that throw are logged and skipped.
+        // Where is the player: every write of SeamlessInteriorsMod.s_IsPlayerInsideClone goes through two functions that also record which building and announce the change through SeamlessInteriorsApi events; handlers that throw are logged and skipped.
 
         private static string s_PlayerInteriorId = null;
 
@@ -44,7 +44,7 @@ namespace SeamlessInteriors
             if (string.IsNullOrEmpty(s_PendingArrivalInstance)) yield break;
             s_ArrivalGraceUntil = Time.realtimeSinceStartup + 4f;   // covers the landing after the last placement
             SeamlessInteriorInstance instance = null;
-            foreach (var interiorInstance in ActiveInteriors.Values)
+            foreach (var interiorInstance in SeamlessInteriorsMod.ActiveInteriors.Values)
                 if (interiorInstance != null && interiorInstance.Config.ResolvedInstanceId == s_PendingArrivalInstance) instance = interiorInstance;
             if (instance == null || !TryTakePendingArrival(instance, out Vector3 arrival)) { s_PendingArrivalInstance = null; s_PendingArrivalPoint = null; yield break; }
 
@@ -56,9 +56,9 @@ namespace SeamlessInteriors
                 if (playerTransform == null) yield break;
                 if (pass == 0 || playerTransform.position.y < arrival.y - 2f || Vector3.Distance(playerTransform.position, arrival) > 40f)
                 {
-                    GameManager.GetPlayerManagerComponent().TeleportPlayer(EnsureAboveGround(arrival, instance), playerTransform.rotation);
+                    GameManager.GetPlayerManagerComponent().TeleportPlayer(SeamlessInteriorsMod.EnsureAboveGround(arrival, instance), playerTransform.rotation);
                     MarkPlayerInside(instance, "maden donusu");
-                    SyncExternalHiddenObjects();
+                    Visibility.SyncExternalHiddenObjects();
                     if (pass > 0) ModLogger.Info($"[RETURN] {instance.Config.ResolvedInstanceId}: the player was falling and was placed again.");
                 }
                 yield return new WaitForSeconds(0.5f);
@@ -68,7 +68,7 @@ namespace SeamlessInteriors
         // The building the player is in (its ResolvedInstanceId), or null while outside.
         public static string PlayerInteriorId
         {
-            get { return s_IsPlayerInsideClone ? s_PlayerInteriorId : null; }
+            get { return SeamlessInteriorsMod.s_IsPlayerInsideClone ? s_PlayerInteriorId : null; }
         }
 
         // The door put the player in ANOTHER parked building, not linked to this one. Neighbors' rooms
@@ -80,7 +80,7 @@ namespace SeamlessInteriors
             string own = instance.Config.ResolvedInstanceId;
             if (inRoom == own || IsSubInteriorLinked(instance, inRoom)) return false;
             SeamlessInteriorInstance other;
-            return ActiveInteriors.TryGetValue(inRoom, out other) && other != null && !IsSubInteriorLinked(other, own);
+            return SeamlessInteriorsMod.ActiveInteriors.TryGetValue(inRoom, out other) && other != null && !IsSubInteriorLinked(other, own);
         }
 
         internal static bool IsSubInteriorLinked(SeamlessInteriorInstance instance, string targetId)
@@ -104,7 +104,7 @@ namespace SeamlessInteriors
             if (string.IsNullOrEmpty(instanceId)) return;
 
             string previous = PlayerInteriorId;
-            s_IsPlayerInsideClone = true;
+            SeamlessInteriorsMod.s_IsPlayerInsideClone = true;
             s_PlayerInteriorId = instanceId;
 
             long stepStart = PerfProbe.Begin();
@@ -129,7 +129,7 @@ namespace SeamlessInteriors
         public static void MarkPlayerOutside(string reason)
         {
             string previous = PlayerInteriorId;
-            s_IsPlayerInsideClone = false;
+            SeamlessInteriorsMod.s_IsPlayerInsideClone = false;
             s_PlayerInteriorId = null;
 
             if (previous != null)
@@ -152,32 +152,32 @@ namespace SeamlessInteriors
 
             // ORDER MATTERS: hide the items and deactivate MasterInterior FIRST. Anything that
             // moves the player afterwards must not meet the clone's colliders.
-            HideInteriorCompletely(instance);
+            Spawning.HideInteriorCompletely(instance);
             if (instance.ExteriorShell != null) instance.ExteriorShell.SetActive(true);
 
             // SUB-INTERIOR: an instance without a shell of its own (the basement) sits under its
             // parent's shell, so the parent's shell and external objects come back with it.
             if (leaving && instance.ExteriorShell == null)
             {
-                foreach (var parentInstance in ActiveInteriors.Values)
+                foreach (var parentInstance in SeamlessInteriorsMod.ActiveInteriors.Values)
                 {
                     if (parentInstance == null || parentInstance.Config.SubInteriorLinks == null) continue;
                     foreach (var link in parentInstance.Config.SubInteriorLinks)
                     {
                         if (link.TargetInstanceId != instance.Config.ResolvedInstanceId) continue;
 
-                        HideInteriorCompletely(parentInstance);
+                        Spawning.HideInteriorCompletely(parentInstance);
                         if (parentInstance.ExteriorShell != null) parentInstance.ExteriorShell.SetActive(true);
                         break;
                     }
                 }
             }
 
-            SyncExternalHiddenObjects();
+            Visibility.SyncExternalHiddenObjects();
 
             if (!leaving) return;
 
-            SetAudioOcclusion(false);
+            SeamlessInteriorsMod.SetAudioOcclusion(false);
             MarkPlayerOutside(reason);
 
             // Make sure wind is running again (ForceStopped may have been left set).
@@ -205,15 +205,15 @@ namespace SeamlessInteriors
             if (Time.time < s_NextDoorlessExitCheck) return;
             s_NextDoorlessExitCheck = Time.time + DOORLESS_EXIT_CHECK_INTERVAL;
 
-            if (Time.time - s_LastPortalUseTime <= PORTAL_SUPPRESS_WINDOW
-                || IsLoadStateAuthoritative() || IsCloningNearPlayer() || s_ScreenHeldBlack)
+            if (Time.time - SeamlessInteriorsMod.s_LastPortalUseTime <= SeamlessInteriorsMod.PORTAL_SUPPRESS_WINDOW
+                || SeamlessInteriorsMod.IsLoadStateAuthoritative() || Safehouse.IsCloningNearPlayer() || SeamlessInteriorsMod.s_ScreenHeldBlack)
             {
                 s_DoorlessExitConfirmations = 0;
                 return;
             }
 
             SeamlessInteriorInstance instance;
-            if (!ActiveInteriors.TryGetValue(id, out instance) || instance == null)
+            if (!SeamlessInteriorsMod.ActiveInteriors.TryGetValue(id, out instance) || instance == null)
             {
                 s_DoorlessExitConfirmations = 0;
                 return;
@@ -226,7 +226,7 @@ namespace SeamlessInteriors
                 s_DoorlessExitConfirmations = 0;
 
                 MarkPlayerOutside("building is not in the loaded region");
-                SetAudioOcclusion(false);
+                SeamlessInteriorsMod.SetAudioOcclusion(false);
 
                 // At the main menu the saved entry belongs to the save the player just left and must survive.
                 string activeScene = VanillaView.RealSceneName(UnityEngine.SceneManagement.SceneManager.GetActiveScene());
@@ -257,7 +257,7 @@ namespace SeamlessInteriors
             ModLogger.Info($"[DOORLESS-EXIT] {id}: the player has left the building without using a door (pos={playerPosition}), closing the interior.");
 
             // Same as a door: the watchdog stands back for a moment and the post-load authority ends.
-            NotifyPortalUsed();
+            SeamlessInteriorsMod.NotifyPortalUsed();
             ExitInteriorState(instance, "exit without a door", true);
         }
 

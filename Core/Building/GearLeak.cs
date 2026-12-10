@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class GearLeak
     {
         // Leaked clone gear: the game's own save writes the clone's items as loose region gear, so after a load an item exists twice; a loose item with the guid (or name and place) of a clone item is destroyed.
 
@@ -40,7 +40,7 @@ namespace SeamlessInteriors
         // may stand yet, and must wait there for the purge instead of falling.
         internal static void FreezeRestoredGearPhysics()
         {
-            if (!IsSupportedExteriorSceneLoaded()) return;
+            if (!SeamlessInteriorsMod.IsSupportedExteriorSceneLoaded()) return;
 
             var names = new List<string>();
             try
@@ -76,7 +76,7 @@ namespace SeamlessInteriors
 
             // Coarse bounds pre-filter: one float compare rejects almost every item in the region.
             Bounds filter;
-            bool hasFilter = TryGetWorldFilterBounds(instance, out filter, 1.6f);
+            bool hasFilter = SeamlessInteriorsMod.TryGetWorldFilterBounds(instance, out filter, 1.6f);
 
             float squaredRadius = LEAKED_GEAR_MATCH_RADIUS * LEAKED_GEAR_MATCH_RADIUS;
 
@@ -117,11 +117,11 @@ namespace SeamlessInteriors
                 if (!gear.gameObject.activeInHierarchy) continue;
 
                 // Never touch anything on the player, in their inventory, or under the game's placement root.
-                if (IsPlayerOrInventory(gear.transform)) continue;
-                if (IsUnderPlacementRoot(gear.transform)) continue;
+                if (SeamlessInteriorsMod.IsPlayerOrInventory(gear.transform)) continue;
+                if (SeamlessInteriorsMod.IsUnderPlacementRoot(gear.transform)) continue;
 
                 // Another building's clone owns this one.
-                if (BelongsToAnotherInstance(instance, gear.transform)) continue;
+                if (Spawning.BelongsToAnotherInstance(instance, gear.transform)) continue;
 
                 candidates.Add(new LeakCandidate { Gear = gear, Position = position, Lifted = judgedAsLifted, HasOldPosition = hasOld, OldPosition = oldPosition, FellOut = fellOut });
             }
@@ -151,7 +151,7 @@ namespace SeamlessInteriors
                     if (instance.Config.IsParked && !SaveData.IsInsideContainer(gear.transform, masterTransform))
                     {
                         DedupEntry off;
-                        off.name = CleanGearName(gear.gameObject.name);
+                        off.name = Spawning.CleanGearName(gear.gameObject.name);
                         off.Position = gear.transform.position;
                         long offCell = LeakCellKey(off.Position);
                         List<DedupEntry> offBucket;
@@ -163,11 +163,11 @@ namespace SeamlessInteriors
                 if (SaveData.IsInsideContainer(gear.transform, masterTransform)) continue;
 
                 var ownedGuid = gear.GetComponent<Il2Cpp.ObjectGuid>();
-                if (!string.IsNullOrEmpty(ModGuid(ownedGuid)))
-                    ownedGuids.Add(ModGuid(ownedGuid));
+                if (!string.IsNullOrEmpty(SeamlessInteriorsMod.ModGuid(ownedGuid)))
+                    ownedGuids.Add(SeamlessInteriorsMod.ModGuid(ownedGuid));
 
                 DedupEntry entry;
-                entry.name = CleanGearName(gear.gameObject.name);
+                entry.name = Spawning.CleanGearName(gear.gameObject.name);
                 entry.Position = gear.transform.position;
                 if (gear.m_InstanceID != 0) ownedIds[gear.m_InstanceID] = entry.name;
 
@@ -194,27 +194,27 @@ namespace SeamlessInteriors
                 string ownedName;
 
                 var looseGuid = gear.GetComponent<Il2Cpp.ObjectGuid>();
-                if (!string.IsNullOrEmpty(ModGuid(looseGuid))
-                    && ownedGuids.Contains(ModGuid(looseGuid)))
+                if (!string.IsNullOrEmpty(SeamlessInteriorsMod.ModGuid(looseGuid))
+                    && ownedGuids.Contains(SeamlessInteriorsMod.ModGuid(looseGuid)))
                 {
                     isCopy = true;
                 }
                 else if (leakCandidate.FellOut)
                 {
                     isCopy = ownedIds.TryGetValue(gear.m_InstanceID, out ownedName)
-                             && ownedName == CleanGearName(gear.gameObject.name);
+                             && ownedName == Spawning.CleanGearName(gear.gameObject.name);
                 }
-                else if (HasOwnedCopyNear(ownedCells, CleanGearName(gear.gameObject.name), position, squaredRadius))
+                else if (HasOwnedCopyNear(ownedCells, Spawning.CleanGearName(gear.gameObject.name), position, squaredRadius))
                 {
                     isCopy = true;
                 }
-                else if (judgedAsLifted && HasOwnedCopyNear(ownedOffCells, CleanGearName(gear.gameObject.name), position, squaredRadius))
+                else if (judgedAsLifted && HasOwnedCopyNear(ownedOffCells, Spawning.CleanGearName(gear.gameObject.name), position, squaredRadius))
                 {
                     isCopy = true;
                 }
                 else if (leakCandidate.HasOldPosition
-                         && (HasOwnedCopyNear(ownedCells, CleanGearName(gear.gameObject.name), leakCandidate.OldPosition, squaredRadius)
-                             || HasOwnedCopyNear(ownedOffCells, CleanGearName(gear.gameObject.name), leakCandidate.OldPosition, squaredRadius)))
+                         && (HasOwnedCopyNear(ownedCells, Spawning.CleanGearName(gear.gameObject.name), leakCandidate.OldPosition, squaredRadius)
+                             || HasOwnedCopyNear(ownedOffCells, Spawning.CleanGearName(gear.gameObject.name), leakCandidate.OldPosition, squaredRadius)))
                 {
                     isCopy = true;
                 }
@@ -258,19 +258,19 @@ namespace SeamlessInteriors
                 foreach (var gear in SceneScan.GearAll())
                 {
                     if (gear == null || gear.gameObject == null || !gear.gameObject.activeInHierarchy) continue;
-                    if (gear.m_InPlayerInventory || IsUnderAnyMasterInterior(gear.transform)) continue;
-                    if (IsPlayerOrInventory(gear.transform) || IsUnderPlacementRoot(gear.transform)) continue;
+                    if (gear.m_InPlayerInventory || Spawning.IsUnderAnyMasterInterior(gear.transform)) continue;
+                    if (SeamlessInteriorsMod.IsPlayerOrInventory(gear.transform) || SeamlessInteriorsMod.IsUnderPlacementRoot(gear.transform)) continue;
                     if (gear.GetComponentInParent<Il2Cpp.Container>() != null) continue;
                     loose.Add(gear);
                 }
                 if (loose.Count == 0) return 0;
 
                 float squaredRadius = LEAKED_GEAR_MATCH_RADIUS * LEAKED_GEAR_MATCH_RADIUS;
-                foreach (var instance in ActiveInteriors.Values)
+                foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
                 {
                     if (instance == null || instance.MasterInterior == null || !instance.RunCompleted || instance.ContentHydrated) continue;
                     Bounds filter;
-                    if (!TryGetWorldFilterBounds(instance, out filter, 1.6f)) continue;
+                    if (!SeamlessInteriorsMod.TryGetWorldFilterBounds(instance, out filter, 1.6f)) continue;
                     string path = SaveData.GetInactiveSceneGearEntryName(instance);
                     if (path == null || !SaveStore.Exists(path)) continue;
 
@@ -282,7 +282,7 @@ namespace SeamlessInteriors
                         if (gearSaveEntry == null || string.IsNullOrEmpty(gearSaveEntry.name)) continue;
                         if (!string.IsNullOrEmpty(gearSaveEntry.guid)) guids.Add(gearSaveEntry.guid);
                         DedupEntry entry;
-                        entry.name = CleanGearName(gearSaveEntry.name);
+                        entry.name = Spawning.CleanGearName(gearSaveEntry.name);
                         entry.Position = interiorTransform.TransformPoint(gearSaveEntry.position);
                         long cell = LeakCellKey(entry.Position);
                         List<DedupEntry> bucket;
@@ -299,8 +299,8 @@ namespace SeamlessInteriors
                         Vector3 position = gear.transform.position;
                         if (!filter.Contains(position)) continue;
                         var guid = gear.GetComponent<Il2Cpp.ObjectGuid>();
-                        bool copy = (!string.IsNullOrEmpty(ModGuid(guid)) && guids.Contains(ModGuid(guid)))
-                                    || HasOwnedCopyNear(cells, CleanGearName(gear.gameObject.name), position, squaredRadius);
+                        bool copy = (!string.IsNullOrEmpty(SeamlessInteriorsMod.ModGuid(guid)) && guids.Contains(SeamlessInteriorsMod.ModGuid(guid)))
+                                    || HasOwnedCopyNear(cells, Spawning.CleanGearName(gear.gameObject.name), position, squaredRadius);
                         if (!copy) continue;
                         if (purged < 10)
                             ModLogger.Info($"[GEAR-LEAK] {instance.Config.ResolvedInstanceId}: '{gear.gameObject.name}' old save copy removed (room not opened yet).");
@@ -349,7 +349,7 @@ namespace SeamlessInteriors
 
         private static long LeakCellKey(Vector3 position)
         {
-            return PackCell(
+            return Spawning.PackCell(
                 Mathf.FloorToInt(position.x / LEAKED_GEAR_MATCH_RADIUS),
                 Mathf.FloorToInt(position.y / LEAKED_GEAR_MATCH_RADIUS),
                 Mathf.FloorToInt(position.z / LEAKED_GEAR_MATCH_RADIUS));
@@ -368,7 +368,7 @@ namespace SeamlessInteriors
                     for (int offsetZ = -1; offsetZ <= 1; offsetZ++)
                     {
                         List<DedupEntry> bucket;
-                        if (!cells.TryGetValue(PackCell(cellX + offsetX, cellY + offsetY, cellZ + offsetZ), out bucket)) continue;
+                        if (!cells.TryGetValue(Spawning.PackCell(cellX + offsetX, cellY + offsetY, cellZ + offsetZ), out bucket)) continue;
 
                         foreach (var dedupEntry in bucket)
                         {
@@ -386,7 +386,7 @@ namespace SeamlessInteriors
         public static void KeepCloneGearOutOfGameSave()
         {
             s_GearKeptFromGameSave.Clear();
-            if (!IsGearSaveFilterEnabled) return;
+            if (!SeamlessInteriorsMod.IsGearSaveFilterEnabled) return;
             try
             {
                 var list = Il2Cpp.GearManager.m_Gear;
@@ -395,7 +395,7 @@ namespace SeamlessInteriors
                 {
                     var gear = list[index];
                     if (gear == null || gear.m_InPlayerInventory) continue;
-                    if (!IsUnderAnyMasterInterior(gear.transform) && !SaveData.s_GearAdoptedByRoomFile.Contains(gear)) continue;
+                    if (!Spawning.IsUnderAnyMasterInterior(gear.transform) && !SaveData.s_GearAdoptedByRoomFile.Contains(gear)) continue;
                     s_GearKeptFromGameSave.Add(gear);
                     list.RemoveAt(index);
                 }

@@ -191,7 +191,7 @@ namespace SeamlessInteriors
             var weather = GameManager.GetWeatherComponent();
             if (!LiveObjectCheck.IsAlive(weather)) return;
             // The room's warmth is only known while the player stands in it.
-            bool warmthKnown = s_IsPlayerInsideClone && PlayerInteriorId == instanceId;
+            bool warmthKnown = s_IsPlayerInsideClone && PlayerLocation.PlayerInteriorId == instanceId;
             float roomCelsius = warmthKnown ? weather.GetCurrentTemperature() : 0f;
 
             Dictionary<int, float> from;

@@ -10,7 +10,7 @@ namespace SeamlessInteriors
         internal static SeamlessInteriorInstance ParkedRoomHolding(Vector3 position)
         {
             SeamlessInteriorInstance recorded;
-            string id = SeamlessInteriorsMod.PlayerInteriorId;
+            string id = PlayerLocation.PlayerInteriorId;
             if (id != null && SeamlessInteriorsMod.ActiveInteriors.TryGetValue(id, out recorded) && IsLiveParkedRoomAt(recorded, position))
                 return recorded;
 
@@ -34,7 +34,7 @@ namespace SeamlessInteriors
 
             foreach (var parent in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
-                if (parent == null || parent == room || !SeamlessInteriorsMod.IsSubInteriorLinked(parent, room.Config.ResolvedInstanceId)) continue;
+                if (parent == null || parent == room || !PlayerLocation.IsSubInteriorLinked(parent, room.Config.ResolvedInstanceId)) continue;
                 if (TryNearestRegionExit(parent, near, out safe)) return true;
             }
             return false;

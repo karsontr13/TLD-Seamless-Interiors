@@ -265,7 +265,7 @@ namespace SeamlessInteriors
         public static void SaveInteractiveState(SeamlessInteriorInstance instance)
         {
             if (instance.MasterInterior == null || !instance.RunCompleted) return;
-            if (!SeamlessInteriorsMod.CanPersistContent(instance)) return;
+            if (!Hydration.CanPersistContent(instance)) return;
 
             string path = GetInteractiveStateEntryName(instance);
             if (path == null) return;

@@ -371,7 +371,7 @@ namespace SeamlessInteriors
             for (int index = 0; index < effects.Fires.Count; index++)
             {
                 Il2Cpp.Fire fire = effects.Fires[index];
-                if (fire == null || !IsFireStillAlive(fire)) continue;
+                if (fire == null || !FrozenTime.IsFireStillAlive(fire)) continue;
 
                 float minutes = fire.GetRemainingLifeTimeSeconds() / 60f;
                 float strength = ClampEffectFraction(minutes / GLOW_FIRE_FADE_MINUTES);
@@ -811,7 +811,7 @@ namespace SeamlessInteriors
                 if (fire == null) continue;
 
                 int chimneyIndex = effects.FireChimney[index];
-                ModLogger.Info($"[EXT-FX]   fire {index}: '{fire.transform.parent?.name}' guid='{fire.m_ChimneyGuid}' burning={IsFireStillAlive(fire)} remaining={fire.GetRemainingLifeTimeSeconds() / 60f:F1} min -> {(chimneyIndex >= 0 ? "baca " + chimneyIndex : "baca yok")}");
+                ModLogger.Info($"[EXT-FX]   fire {index}: '{fire.transform.parent?.name}' guid='{fire.m_ChimneyGuid}' burning={FrozenTime.IsFireStillAlive(fire)} remaining={fire.GetRemainingLifeTimeSeconds() / 60f:F1} min -> {(chimneyIndex >= 0 ? "baca " + chimneyIndex : "baca yok")}");
             }
             if (effects.Fires.Count == 0) ModLogger.Info("[EXT-FX]   no fire in the clone");
 

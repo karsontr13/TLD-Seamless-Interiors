@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class Junk
     {
         // Safehouse "Clear junk" (R): while the player customizes inside a clone, m_ClearedJunk holds that clone's state and the region's value is restored afterwards and around every scene save; junk outside that clone is switched back on after ClearJunk; each building's state is stored in its own JSON.
 
@@ -114,7 +114,7 @@ namespace SeamlessInteriors
             if (Time.realtimeSinceStartup < s_JunkFlagNextRecheck) return;
             s_JunkFlagNextRecheck = Time.realtimeSinceStartup + JUNK_FLAG_RECHECK_SECONDS;
 
-            SeamlessInteriorInstance inside = GetInstancePlayerIsIn();
+            SeamlessInteriorInstance inside = Interactivity.GetInstancePlayerIsIn();
             if (ReferenceEquals(inside, s_JunkFlagOwner)) return;
 
             EndJunkFlagView();
@@ -124,7 +124,7 @@ namespace SeamlessInteriors
         // StartCustomizing asks CanClearJunk for the "R" prompt in the same call, so the clone's state must be in the flag before it runs.
         public static void OnStartCustomizing()
         {
-            SeamlessInteriorInstance inside = GetInstancePlayerIsIn();
+            SeamlessInteriorInstance inside = Interactivity.GetInstancePlayerIsIn();
             if (inside == null) return;
 
             BeginJunkFlagView(inside);
@@ -184,7 +184,7 @@ namespace SeamlessInteriors
         public static void BeforeGameClearJunk()
         {
             s_JunkBeforeClear.Clear();
-            if (ActiveInteriors.Count == 0) return;
+            if (SeamlessInteriorsMod.ActiveInteriors.Count == 0) return;
 
             // The same search ClearJunk makes, inactive objects included, so whatever it
             // is about to switch off is on this list first.
@@ -197,7 +197,7 @@ namespace SeamlessInteriors
 
                 JunkBeforeClear entry;
                 entry.GameObject = gameObject;
-                entry.Instance = FindInstanceOwning(tag.transform);
+                entry.Instance = SeamlessInteriorsMod.FindInstanceOwning(tag.transform);
                 s_JunkBeforeClear.Add(entry);
             }
         }
@@ -258,14 +258,14 @@ namespace SeamlessInteriors
 
         public static void SaveAllJunkStates()
         {
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
                 SaveJunkState(instance);
         }
 
         public static void SaveJunkState(SeamlessInteriorInstance instance)
         {
             if (instance.MasterInterior == null || !instance.RunCompleted) return;
-            if (!CanPersistContent(instance)) return;
+            if (!Hydration.CanPersistContent(instance)) return;
 
             string path = GetJunkStateEntryName(instance);
             if (path == null) return;

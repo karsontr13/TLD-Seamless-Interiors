@@ -211,7 +211,7 @@ namespace SeamlessInteriors
             }
 
             // Matched but not built yet: the original scene must not load; the building is built behind a black screen and the door used again.
-            if (!SeamlessInteriorsMod.IsBuiltAndReadyForPlay(matchedInstance))
+            if (!OnDemandBuild.IsBuiltAndReadyForPlay(matchedInstance))
             {
                 BuildThenUseDoor(matchedInstance, __instance);
                 return false;
@@ -251,11 +251,11 @@ namespace SeamlessInteriors
         internal static void EnterRoomAt(SeamlessInteriorInstance instance, System.Func<Vector3> spawnAfterInside, System.Func<Vector3, Quaternion> facingAt, string reason)
         {
             // A shell left in a switched-off variant group would stay up around the player.
-            SeamlessInteriorsMod.RevalidateExteriorShellAtDoor(instance);
+            Environment.RevalidateExteriorShellAtDoor(instance);
 
             // Last chance to fill the building: content is normally restored by the prefetch, but a teleport or a save loaded on the doorstep skips it, so this call blocks until the room is real.
             long perf = PerfProbe.Begin();
-            SeamlessInteriorsMod.EnsureHydratedNow(instance, reason);
+            Hydration.EnsureHydratedNow(instance, reason);
             PerfProbe.End(PerfProbe.Section.PortalHydrate, perf);
 
             if (instance.MasterInterior != null)
@@ -269,13 +269,13 @@ namespace SeamlessInteriors
                 // Force every structural renderer on (they can get lost across an
                 // activate/deactivate cycle).
                 perf = PerfProbe.Begin();
-                SeamlessInteriorsMod.ShowCloneRenderers(instance);
+                Environment.ShowCloneRenderers(instance);
                 PerfProbe.End(PerfProbe.Section.PortalForceRenderers, perf);
 
                 // Renderers forced on means colliders must be too, otherwise items are
                 // visible but non-interactive (Interactivity.cs).
                 perf = PerfProbe.Begin();
-                SeamlessInteriorsMod.RestoreInteriorItemColliders(instance);
+                Interactivity.RestoreInteriorItemColliders(instance);
                 PerfProbe.End(PerfProbe.Section.PortalColliders, perf);
             }
             if (instance.ExteriorShell != null) instance.ExteriorShell.SetActive(false);
@@ -292,7 +292,7 @@ namespace SeamlessInteriors
                         if (link.TargetInstanceId == instance.Config.ResolvedInstanceId)
                         {
                             if (parentInstance.ExteriorShell != null) parentInstance.ExteriorShell.SetActive(false);
-                            SeamlessInteriorsMod.HideInteriorCompletely(parentInstance);
+                            Spawning.HideInteriorCompletely(parentInstance);
                             break;
                         }
                     }
@@ -302,16 +302,16 @@ namespace SeamlessInteriors
             // Hiding outside-world objects: applied once, after ALL activity changes
             // are done, and independently of order.
             perf = PerfProbe.Begin();
-            SeamlessInteriorsMod.SyncExternalHiddenObjects();
+            Visibility.SyncExternalHiddenObjects();
             PerfProbe.End(PerfProbe.Section.PortalHideSync, perf);
 
             perf = PerfProbe.Begin();
-            SeamlessInteriorsMod.SetInteriorItemsVisible(instance, true);
+            Spawning.SetInteriorItemsVisible(instance, true);
             PerfProbe.End(PerfProbe.Section.PortalItemsVisible, perf);
 
             perf = PerfProbe.Begin();
             SeamlessInteriorsMod.SetAudioOcclusion(true);
-            SeamlessInteriorsMod.MarkPlayerInside(instance, reason);
+            PlayerLocation.MarkPlayerInside(instance, reason);
 
             Vector3 spawnPosition = SnapToGround(spawnAfterInside());
             GameManager.GetPlayerManagerComponent().TeleportPlayer(spawnPosition, facingAt(spawnPosition));
@@ -319,7 +319,7 @@ namespace SeamlessInteriors
             PerfProbe.End(PerfProbe.Section.PortalMarkInside, perf);
 
             // After the teleport the player is already in the building: apply the particle killers on the spot, since the watchdog stands back after NotifyPortalUsed.
-            SeamlessInteriorsMod.ApplyParticleKillers(instance, true);
+            Visibility.ApplyParticleKillers(instance, true);
 
             // A parked room is switched over in this frame, not the next: the stand-in eye and the fog, snow and snow planes that key on it are otherwise set by the next OnUpdate, one frame late.
             ParkedCullEye.TickParkedCullEye();
@@ -335,7 +335,7 @@ namespace SeamlessInteriors
         internal static void LeaveRoomTo(SeamlessInteriorInstance instance, Vector3 spawnPosition, Quaternion facing, string reason)
         {
             // Order matters: close the building first (hide the items, deactivate MasterInterior, bring the shell back); teleporting before that lets the still-active clone colliders fling the player upwards.
-            SeamlessInteriorsMod.ExitInteriorState(instance, reason, true);
+            PlayerLocation.ExitInteriorState(instance, reason, true);
 
             // Ground is resolved and the teleport performed LAST, so the outside
             // world's ground is the reference.
@@ -343,7 +343,7 @@ namespace SeamlessInteriors
             GameManager.GetPlayerManagerComponent().TeleportPlayer(spawnPosition, facing);
             VanillaView.LeaveRegionIndoorSpacesNotAt(spawnPosition);
 
-            SeamlessInteriorsMod.ApplyParticleKillers(instance, false);
+            Visibility.ApplyParticleKillers(instance, false);
 
             // And switched back in this frame on the way out, so the first frames outside do not keep the room's state (the fog pass off).
             ParkedCullEye.TickParkedCullEye();
@@ -631,15 +631,15 @@ namespace SeamlessInteriors
             }
             if (pick == null || (candidates > 1 && pick.ResolvedInstanceId != s_LeftThroughInstance)) return false;
 
-            SeamlessInteriorsMod.s_PendingArrivalInstance = pick.ResolvedInstanceId;
-            SeamlessInteriorsMod.s_PendingArrivalPoint = door.m_ExitPointName;
+            PlayerLocation.s_PendingArrivalInstance = pick.ResolvedInstanceId;
+            PlayerLocation.s_PendingArrivalPoint = door.m_ExitPointName;
             door.m_SceneToLoad = pick.ExteriorSceneName;
             // the interior's point does not exist in the region: the game would drop the player under the map
             // after a load in the mine the door is unknown: the point remembered from the last time through
             string regionPoint = pick.ResolvedInstanceId == s_LeftThroughInstance ? s_LeftThroughRegionPoint : null;
             if (string.IsNullOrEmpty(regionPoint)) regionPoint = PlayerPrefs.GetString("SI_RegionPoint_" + pick.ResolvedInstanceId, "");
             if (!string.IsNullOrEmpty(regionPoint)) door.m_ExitPointName = regionPoint;
-            ModLogger.Info($"[RETURN] The door '{here}' -> '{target}' was pointed at region {pick.ExteriorSceneName}, arriving at: {pick.ResolvedInstanceId} / {SeamlessInteriorsMod.s_PendingArrivalPoint}, region point {door.m_ExitPointName}");
+            ModLogger.Info($"[RETURN] The door '{here}' -> '{target}' was pointed at region {pick.ExteriorSceneName}, arriving at: {pick.ResolvedInstanceId} / {PlayerLocation.s_PendingArrivalPoint}, region point {door.m_ExitPointName}");
             return true;
         }
 
@@ -766,7 +766,7 @@ namespace SeamlessInteriors
         private static void BuildThenUseDoor(SeamlessInteriorInstance instance, LoadScene door)
         {
             if (s_DoorBuildBusy || SeamlessInteriorsMod.s_ScreenHeldBlack) return;
-            if (!SeamlessInteriorsMod.RequestPriorityBuild(instance))
+            if (!OnDemandBuild.RequestPriorityBuild(instance))
             {
                 ModLogger.Warning($"[DOOR-BUILD] {instance.Config.ResolvedInstanceId} cannot be built now, the door stays shut.");
                 return;
@@ -786,10 +786,10 @@ namespace SeamlessInteriors
             catch (System.Exception exception) { ModLogger.ErrorOnce("[DOOR-BUILD] The fade to black failed", exception); }
             float until = Time.realtimeSinceStartup + DOOR_BUILD_FADE_OUT_SECONDS;
             while (Time.realtimeSinceStartup < until) yield return null;
-            SeamlessInteriorsMod.SetDoorBuildHoldingScreen(true);
+            OnDemandBuild.SetDoorBuildHoldingScreen(true);
 
             float giveUpAt = Time.realtimeSinceStartup + DOOR_BUILD_MAXIMUM_WAIT_SECONDS;
-            while (!SeamlessInteriorsMod.IsBuiltAndReadyForPlay(instance) && Time.realtimeSinceStartup < giveUpAt)
+            while (!OnDemandBuild.IsBuiltAndReadyForPlay(instance) && Time.realtimeSinceStartup < giveUpAt)
             {
                 if (door == null || VanillaView.RealSceneName(door.gameObject.scene) != region) break;
                 yield return null;
@@ -797,17 +797,17 @@ namespace SeamlessInteriors
 
             // The saved fires are put back by the fire restore within a few polls; the room is entered after it so nothing lights up on arrival.
             float fireGiveUpAt = Time.realtimeSinceStartup + DOOR_BUILD_FIRE_WAIT_SECONDS;
-            while (SeamlessInteriorsMod.IsBuiltAndReadyForPlay(instance) && !instance.FiresRestored && Time.realtimeSinceStartup < fireGiveUpAt)
+            while (OnDemandBuild.IsBuiltAndReadyForPlay(instance) && !instance.FiresRestored && Time.realtimeSinceStartup < fireGiveUpAt)
                 yield return null;
             yield return null;
 
-            SeamlessInteriorsMod.SetDoorBuildHoldingScreen(false);
+            OnDemandBuild.SetDoorBuildHoldingScreen(false);
             s_DoorBuildBusy = false;
 
             // The region changed under the wait: the new region's own loading screen owns the fade.
             if (door == null || VanillaView.RealSceneName(door.gameObject.scene) != region) yield break;
 
-            bool built = SeamlessInteriorsMod.IsBuiltAndReadyForPlay(instance);
+            bool built = OnDemandBuild.IsBuiltAndReadyForPlay(instance);
             if (built)
             {
                 ModLogger.Info($"[DOOR-BUILD] {instanceId} built in {(Time.realtimeSinceStartup - startedAt) * 1000f:F0} ms, using the door.");
@@ -858,7 +858,7 @@ namespace SeamlessInteriors
                         new Vector2(link.ParentDoorPosition.x, link.ParentDoorPosition.z));
                     if (distance > 15f) continue;
 
-                    if (!SeamlessInteriorsMod.IsBuiltAndReadyForPlay(targetInstance))
+                    if (!OnDemandBuild.IsBuiltAndReadyForPlay(targetInstance))
                     {
                         BuildThenUseDoor(targetInstance, door);
                         return false;
@@ -875,35 +875,35 @@ namespace SeamlessInteriors
 
                     // Same point of no return as the ordinary entry door: the child scene
                     // (a basement, an upper floor) has to be filled before it is shown.
-                    SeamlessInteriorsMod.EnsureHydratedNow(targetInstance, "sub-space transition");
+                    Hydration.EnsureHydratedNow(targetInstance, "sub-space transition");
 
                     // Activate the child and force all of its renderers on.
                     if (targetInstance.MasterInterior != null)
                     {
                         targetInstance.MasterInterior.SetActive(true);
-                        SeamlessInteriorsMod.ShowCloneRenderers(targetInstance);
+                        Environment.ShowCloneRenderers(targetInstance);
 
-                        SeamlessInteriorsMod.RestoreInteriorItemColliders(targetInstance);
+                        Interactivity.RestoreInteriorItemColliders(targetInstance);
                     }
                     if (targetInstance.ExteriorShell != null) targetInstance.ExteriorShell.SetActive(false);
 
                     // Order matters: close the parent first, then show the child's items, since the parent's closing step also covers the child's items in nested buildings.
-                    SeamlessInteriorsMod.HideInteriorCompletely(instance);
+                    Spawning.HideInteriorCompletely(instance);
                     if (instance.ExteriorShell != null) instance.ExteriorShell.SetActive(false);
 
-                    SeamlessInteriorsMod.SyncExternalHiddenObjects();
+                    Visibility.SyncExternalHiddenObjects();
 
-                    SeamlessInteriorsMod.SetInteriorItemsVisible(targetInstance, true);
+                    Spawning.SetInteriorItemsVisible(targetInstance, true);
 
                     // Teleport the player to the child spawn point.
                     Vector3 spawnPosition = SnapToGround(ParkedRoomYaw.ParkedInteriorPoint(targetInstance, link.ChildSpawnPosition));
                     GameManager.GetPlayerManagerComponent().TeleportPlayer(spawnPosition, GameManager.GetPlayerTransform().rotation);
 
-                    SeamlessInteriorsMod.ApplyParticleKillers(instance, false);
-                    SeamlessInteriorsMod.ApplyParticleKillers(targetInstance, true);
+                    Visibility.ApplyParticleKillers(instance, false);
+                    Visibility.ApplyParticleKillers(targetInstance, true);
 
                     SeamlessInteriorsMod.SetAudioOcclusion(true);
-                    SeamlessInteriorsMod.MarkPlayerInside(targetInstance, "sub-space transition");
+                    PlayerLocation.MarkPlayerInside(targetInstance, "sub-space transition");
 
                     return false;
                 }
@@ -938,37 +938,37 @@ namespace SeamlessInteriors
                     SeamlessInteriorsMod.PlayDoorTransitionSound();
 
                     // Coming back up: the parent may never have been filled or may have been rebuilt, so make sure of it before it is shown again.
-                    SeamlessInteriorsMod.EnsureHydratedNow(parentInstance, "return from sub-space");
+                    Hydration.EnsureHydratedNow(parentInstance, "return from sub-space");
 
                     // Activate the parent and force all of its renderers on.
                     if (parentInstance.MasterInterior != null)
                     {
                         parentInstance.MasterInterior.SetActive(true);
-                        SeamlessInteriorsMod.ShowCloneRenderers(parentInstance);
+                        Environment.ShowCloneRenderers(parentInstance);
 
-                        SeamlessInteriorsMod.RestoreInteriorItemColliders(parentInstance);
+                        Interactivity.RestoreInteriorItemColliders(parentInstance);
                     }
                     if (parentInstance.ExteriorShell != null) parentInstance.ExteriorShell.SetActive(false);
 
                     // ORDER MATTERS: close the child FIRST, then show the parent's items
                     // (same reason as the downward transition above).
-                    SeamlessInteriorsMod.HideInteriorCompletely(childInstance);
+                    Spawning.HideInteriorCompletely(childInstance);
                     if (childInstance.ExteriorShell != null) childInstance.ExteriorShell.SetActive(true);
 
                     // Outside-world objects: the child's hide list overlaps the parent's, so the decision is made in one place based on which clones are currently open.
-                    SeamlessInteriorsMod.SyncExternalHiddenObjects();
+                    Visibility.SyncExternalHiddenObjects();
 
-                    SeamlessInteriorsMod.SetInteriorItemsVisible(parentInstance, true);
+                    Spawning.SetInteriorItemsVisible(parentInstance, true);
 
                     // Teleport the player to the parent spawn point.
                     Vector3 spawnPosition = SnapToGround(ParkedRoomYaw.ParkedInteriorPoint(parentInstance, link.ParentSpawnPosition));
                     GameManager.GetPlayerManagerComponent().TeleportPlayer(spawnPosition, GameManager.GetPlayerTransform().rotation);
 
-                    SeamlessInteriorsMod.ApplyParticleKillers(childInstance, false);
-                    SeamlessInteriorsMod.ApplyParticleKillers(parentInstance, true);
+                    Visibility.ApplyParticleKillers(childInstance, false);
+                    Visibility.ApplyParticleKillers(parentInstance, true);
 
                     SeamlessInteriorsMod.SetAudioOcclusion(true);
-                    SeamlessInteriorsMod.MarkPlayerInside(parentInstance, "return from sub-space");
+                    PlayerLocation.MarkPlayerInside(parentInstance, "return from sub-space");
 
                     return false;
                 }

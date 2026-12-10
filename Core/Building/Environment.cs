@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class Environment
     {
         // The game's layer for geometry the character controller collides with but nobody should see, resolved by name so a layer reshuffle cannot hide the wrong things.
         private const string UNAUTHORED_MATERIAL = "Default-Material";
@@ -36,7 +36,7 @@ namespace SeamlessInteriors
         internal static bool s_RegionBatchDone = false;
         private const float BATCH_ENVIRONMENT_MAXIMUM_WAIT_SECONDS = 30f;
 
-        private static IEnumerator TryBatchUpdateEnvironment()
+        internal static IEnumerator TryBatchUpdateEnvironment()
         {
             if (s_BatchEnvironmentPending)
                 yield break;
@@ -47,13 +47,13 @@ namespace SeamlessInteriors
             float giveUpAt = Time.time + BATCH_ENVIRONMENT_MAXIMUM_WAIT_SECONDS;
             while (Time.time < giveUpAt)
             {
-                if (AreAllInstancesReady() && !IsAnyCloningActive()) break;
+                if (Safehouse.AreAllInstancesReady() && !Safehouse.IsAnyCloningActive()) break;
                 yield return null;
             }
 
             // Fix the environment in one go (one flash, not 15).
             SeamlessInteriorInstance anyInstance = null;
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (instance.RunCompleted && instance.MasterInterior != null)
                 {
@@ -69,20 +69,20 @@ namespace SeamlessInteriors
                 LightingManager.SetLightingStrengthDefault();
 
             // Enable the renderers of every instance.
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (instance.RunCompleted && instance.MasterInterior != null)
                 {
                     ShowCloneRenderers(instance);
 
                     // Wherever renderers are enabled unconditionally the colliders must be enabled too (see Interactivity.cs).
-                    RestoreInteriorItemColliders(instance);
+                    Interactivity.RestoreInteriorItemColliders(instance);
                 }
             }
 
             // Run the scene-wide cleanups once more at the end of loading, since the game's save restore may have produced new lost-and-found boxes or orphaned placed items.
-            CleanupLostAndFoundBoxes(true);
-            CleanupOrphanPlaceables(true);
+            Spawning.CleanupLostAndFoundBoxes(true);
+            Spawning.CleanupOrphanPlaceables(true);
 
             s_BatchEnvironmentPending = false;
             s_RegionBatchDone = true;
@@ -94,29 +94,29 @@ namespace SeamlessInteriors
             // After the load window, so the scans are fresh and the variant groups are settled.
             RevalidateExteriorShells();
             FixPlaceableManagerSerializeInventoryPatch.PruneCloneEntries("end of load");
-            PurgeSavedCopiesOfUnopenedRooms();
-            PrewarmWindowCovers();
-            PrewarmBuildingFrostSheet();
+            GearLeak.PurgeSavedCopiesOfUnopenedRooms();
+            SeamlessInteriorsMod.PrewarmWindowCovers();
+            SeamlessInteriorsMod.PrewarmBuildingFrostSheet();
             // The first building built in play finds its shell in this: making it then cost 150 ms in one frame.
-            if (IsOnDemandBuildEnabled) SceneObjectIndex.BuildAhead();
+            if (SeamlessInteriorsMod.IsOnDemandBuildEnabled) SceneObjectIndex.BuildAhead();
             // Buildings built later in play copy these instead of loading their scene again.
-            if (!IsOnDemandBuildEnabled) DestroyPristineTemplates();
+            if (!SeamlessInteriorsMod.IsOnDemandBuildEnabled) DestroyPristineTemplates();
 
             // RELEASE THE SCREEN: all instances are ready.
-            if (s_ScreenHeldBlack)
+            if (SeamlessInteriorsMod.s_ScreenHeldBlack)
             {
-                s_ScreenHeldBlack = false;
-                HideLoadingOverlay();
+                SeamlessInteriorsMod.s_ScreenHeldBlack = false;
+                SeamlessInteriorsMod.HideLoadingOverlay();
                 if (ModLogger.IsVerbose)
                     ModLogger.Info("[SCREEN-RELEASE] All instances ready, opening the screen.");
 
                 CameraFade.FadeIn(0.5f, 0f, null);
-                MelonCoroutines.Start(FinishPendingArrival());
+                MelonCoroutines.Start(PlayerLocation.FinishPendingArrival());
             }
 
             // Cleanly restart the wind audio loop after a save/load. By this point the
             // Wwise pipeline and the scene are fully up.
-            MelonCoroutines.Start(RestoreWindAudioAfterLoad());
+            MelonCoroutines.Start(InteriorWeather.RestoreWindAudioAfterLoad());
 
             if (ModLogger.IsVerbose)
                 ModLogger.Info("[BATCH-ENV] Batch environment fix completed for all instances.");
@@ -124,7 +124,7 @@ namespace SeamlessInteriors
 
         // Loads the three interior scene variants (base / SANDBOX / DLC01) and merges
         // them under a single MasterInterior object.
-        private static IEnumerator LoadInteriorScenes(SeamlessInteriorInstance instance)
+        internal static IEnumerator LoadInteriorScenes(SeamlessInteriorInstance instance)
         {
             string baseName = instance.Config.InteriorSceneBaseName;
 
@@ -162,7 +162,7 @@ namespace SeamlessInteriors
             // ---------------------------------------------------------------
 
             // During play the load is given a low background priority, so Unity spreads the scene's integration over many short frames.
-            bool duringPlay = !s_ScreenHeldBlack && !IsDoorBuildHoldingScreen;
+            bool duringPlay = !SeamlessInteriorsMod.s_ScreenHeldBlack && !OnDemandBuild.IsDoorBuildHoldingScreen;
             UnityEngine.ThreadPriority priorityBefore = UnityEngine.Application.backgroundLoadingPriority;
             if (duringPlay) UnityEngine.Application.backgroundLoadingPriority = UnityEngine.ThreadPriority.Low;
 
@@ -271,7 +271,7 @@ namespace SeamlessInteriors
         }
 
         // A house type's scenes loaded only to keep their untouched copy, which later buildings of the type copy (OnDemandBuild.cs).
-        private static IEnumerator LoadPristineTemplate(string baseName, string regionSceneName)
+        internal static IEnumerator LoadPristineTemplate(string baseName, string regionSceneName)
         {
             var cachedLightmaps = UnityEngine.LightmapSettings.lightmaps;
             var cachedLightProbes = UnityEngine.LightmapSettings.lightProbes;
@@ -335,7 +335,7 @@ namespace SeamlessInteriors
         private static bool IsSceneSharedInRegion(InteriorConfig config)
         {
             int count = 0;
-            foreach (var other in SupportedInteriors)
+            foreach (var other in SeamlessInteriorsMod.SupportedInteriors)
             {
                 if (other.ExteriorSceneName == config.ExteriorSceneName &&
                     other.InteriorSceneBaseName == config.InteriorSceneBaseName && ++count > 1) return true;
@@ -345,12 +345,12 @@ namespace SeamlessInteriors
 
         // Every building of the region has copied what it needs by the end of the load. A later rebuild
         // without a snapshot loads the scene again.
-        private static void DestroyPristineTemplates()
+        internal static void DestroyPristineTemplates()
         {
             foreach (var snapshot in s_PristineTemplates.Values)
                 if (snapshot != null) UnityEngine.Object.Destroy(snapshot);
             s_PristineTemplates.Clear();
-            s_TemplatePlaceableGuids.Clear();
+            OnDemandBuild.s_TemplatePlaceableGuids.Clear();
         }
 
         private static List<Renderer> CollectDisabledRenderers(GameObject root)
@@ -392,7 +392,7 @@ namespace SeamlessInteriors
 
             // World AABB grown by 1.2x to allow for rotation (same as the old behaviour).
             Bounds preFilter;
-            bool hasPreFilter = TryGetWorldFilterBounds(instance, out preFilter, 1.2f);
+            bool hasPreFilter = SeamlessInteriorsMod.TryGetWorldFilterBounds(instance, out preFilter, 1.2f);
 
             Transform masterTransform = instance.MasterInterior.transform;
             Transform shellTransform = (instance.ExteriorShell != null) ? instance.ExteriorShell.transform : null;
@@ -478,7 +478,7 @@ namespace SeamlessInteriors
 
         // Saves hit by the old hide pass hold the player's furniture as Inactive; switch it back on.
         // Only " (PLACED)" objects standing inside an SI building are touched.
-        private static void ReviveHiddenPlacedDecorations(SeamlessInteriorInstance instance)
+        internal static void ReviveHiddenPlacedDecorations(SeamlessInteriorInstance instance)
         {
             var dictionary = Il2CppTLD.Placement.PlaceableManager.s_Placeables;
             if (dictionary == null) return;
@@ -492,7 +492,7 @@ namespace SeamlessInteriors
                 var placeable = info.m_Handle;
                 if (placeable == null || placeable.gameObject == null || placeable.gameObject.activeSelf) continue;
                 if (PlayerRefs.IsPlayerRoot(placeable.transform.root)) continue;
-                if (IsUnderAnyMasterInterior(placeable.transform)) continue;
+                if (Spawning.IsUnderAnyMasterInterior(placeable.transform)) continue;
                 if (placeable.gameObject.name.IndexOf(SaveData.SpawnedNameSuffix(), System.StringComparison.Ordinal) < 0) continue;
                 if (!instance.IsPositionInVolume(placeable.transform.position)) continue;
 
@@ -531,7 +531,7 @@ namespace SeamlessInteriors
 
         private static bool BelongsToAnyOtherInstanceHierarchy(SeamlessInteriorInstance instance, Transform transform)
         {
-            foreach (var other in ActiveInteriors.Values)
+            foreach (var other in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (other == instance) continue;
                 if (other.MasterInterior != null && transform.IsChildOf(other.MasterInterior.transform)) return true;
@@ -723,7 +723,7 @@ namespace SeamlessInteriors
                 break;
             }
 
-            bool darkMode = IsDarkAtmosphereMode;
+            bool darkMode = SeamlessInteriorsMod.IsDarkAtmosphereMode;
 
             int managers = 0;      // total managers under the clone
             int running = 0;       // actually receiving Update (active + enabled)
@@ -864,12 +864,12 @@ namespace SeamlessInteriors
 
         // Strips the freshly cloned scene: removes or disables the configured objects, cleans up lights and probes, and brings up the lighting managers in dark mode.
         // Spread over frames during play; the clone stays switched off until it is done, so nothing of it runs in between.
-        private static IEnumerator PrepareMasterInterior(SeamlessInteriorInstance instance, bool spreadOverFrames)
+        internal static IEnumerator PrepareMasterInterior(SeamlessInteriorInstance instance, bool spreadOverFrames)
         {
             if (instance.MasterInterior == null) yield break;
             if (spreadOverFrames) FrameBudget.Reset();
 
-            bool darkMode = IsDarkAtmosphereMode;
+            bool darkMode = SeamlessInteriorsMod.IsDarkAtmosphereMode;
 
             // In dark mode InteriorLightingManager and the light effects must be preserved.
             var darkModeProtectedFromDestroy = s_DarkModeProtectedFromDestroy;
@@ -1059,7 +1059,7 @@ namespace SeamlessInteriors
         }
 
         // Places the clone exactly on top of its exterior shell (position, rotation, scale).
-        private static void AlignWithExteriorShell(SeamlessInteriorInstance instance)
+        internal static void AlignWithExteriorShell(SeamlessInteriorInstance instance)
         {
             long stepStart = PerfProbe.Begin();
             // There can be several shells with the same name. Find them all and match the
@@ -1133,7 +1133,7 @@ namespace SeamlessInteriors
 
         // Builds an invisible wall around the interior: keeps the player from walking out
         // through the clone's outer edge, and carves the NavMesh so wildlife stays out.
-        private static void SetupSolidPerimeter(SeamlessInteriorInstance instance, Bounds localBounds)
+        internal static void SetupSolidPerimeter(SeamlessInteriorInstance instance, Bounds localBounds)
         {
             if (instance.MasterInterior == null) return;
 
@@ -1172,7 +1172,7 @@ namespace SeamlessInteriors
         // Lightmap-stripped material copies keyed by source InstanceID, so renderers sharing a material share one copy and batching survives.
         private static readonly Dictionary<int, Material> s_StrippedMaterialCache = new Dictionary<int, Material>();
 
-        private static void PruneStrippedMaterialCache()
+        internal static void PruneStrippedMaterialCache()
         {
             if (s_StrippedMaterialCache.Count == 0) return;
 
@@ -1198,12 +1198,12 @@ namespace SeamlessInteriors
         }
 
         // Removes the interior's baked lighting so it is lit by the outside world instead.
-        private static void StripBakedLightmaps(SeamlessInteriorInstance instance)
+        internal static void StripBakedLightmaps(SeamlessInteriorInstance instance)
         {
             if (instance.MasterInterior == null) return;
 
             // Every lightmapped renderer is recorded with its baked look and its stripped look; ApplyLightmapMode picks one, and recording happens once per clone.
-            if (instance.LightmappedRenderers.Count > 0) { ApplyLightmapMode(instance, IsDarkAtmosphereMode); return; }
+            if (instance.LightmappedRenderers.Count > 0) { ApplyLightmapMode(instance, SeamlessInteriorsMod.IsDarkAtmosphereMode); return; }
 
             Renderer[] allRenderersAfter = InteriorScan.Renderers(instance.MasterInterior);
             foreach (var renderer in allRenderersAfter)
@@ -1231,7 +1231,7 @@ namespace SeamlessInteriors
                 });
             }
 
-            ApplyLightmapMode(instance, IsDarkAtmosphereMode);
+            ApplyLightmapMode(instance, SeamlessInteriorsMod.IsDarkAtmosphereMode);
         }
 
         internal static void ApplyLightmapMode(SeamlessInteriorInstance instance, bool dark)
@@ -1259,7 +1259,7 @@ namespace SeamlessInteriors
 
         // Makes the game recompute its global lighting/environment after the clones have
         // been added, and revives the aurora electrolizers inside them.
-        private static void UpdateGlobalEnvironment(SeamlessInteriorInstance instance)
+        internal static void UpdateGlobalEnvironment(SeamlessInteriorInstance instance)
         {
             // Back up the outdoor lightmaps - ForceOutdoorEnvironment and DynamicGI can
             // corrupt them, which the player sees as a "colour flicker".
@@ -1269,14 +1269,14 @@ namespace SeamlessInteriors
             Weather finalWeather = GameManager.GetWeatherComponent();
             if (finalWeather != null) finalWeather.ForceOutdoorEnvironment();
             // It also set the outdoor player capsule; a player inside a building keeps the indoor one.
-            TickIndoorPlayerCapsule();
+            IndoorMovement.TickIndoorPlayerCapsule();
 
             LightingManager.m_LevelLoadComplete = true;
             LightingManager.OnLevelLoadComplete();
             LightingManager.SetLightingStrengthDefault();
 
             // With the screen open it showed as a blue tint for a frame or two until the game rewrote the ambient probe itself.
-            if (s_ScreenHeldBlack) UnityEngine.DynamicGI.UpdateEnvironment();
+            if (SeamlessInteriorsMod.s_ScreenHeldBlack) UnityEngine.DynamicGI.UpdateEnvironment();
 
             // Restore the lightmaps - the outdoor ones must survive in both modes.
             UnityEngine.LightmapSettings.lightmaps = cachedLightmaps;
@@ -1668,7 +1668,7 @@ namespace SeamlessInteriors
             SceneObjectIndex.Invalidate();
             try
             {
-                foreach (var instance in ActiveInteriors.Values)
+                foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
                     RevalidateExteriorShell(instance, "end of load");
             }
             finally
@@ -1687,10 +1687,10 @@ namespace SeamlessInteriors
             float now = Time.realtimeSinceStartup;
             if (now < s_NextShellVariantCheck) return;
             s_NextShellVariantCheck = now + SHELL_VARIANT_CHECK_INTERVAL;
-            if (s_ScreenHeldBlack || SceneScan.InLoadPhase) return;
+            if (SeamlessInteriorsMod.s_ScreenHeldBlack || SceneScan.InLoadPhase) return;
 
             bool stale = false;
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (instance.RunCompleted && IsShellInDisabledVariant(instance.ExteriorShell)) { stale = true; break; }
             }
@@ -1732,7 +1732,7 @@ namespace SeamlessInteriors
                 return true;
             }
 
-            bool inside = PlayerInteriorId == instance.Config.ResolvedInstanceId;
+            bool inside = PlayerLocation.PlayerInteriorId == instance.Config.ResolvedInstanceId;
 
             // Give the old one back the state the scene had; the mod may have hidden it.
             if (old != null && !old.activeSelf) old.SetActive(true);
@@ -1751,7 +1751,7 @@ namespace SeamlessInteriors
             {
                 if (!wasActive) instance.MasterInterior.SetActive(false);
             }
-            SyncExternalHiddenObjects();
+            Visibility.SyncExternalHiddenObjects();
 
             ModLogger.Info($"[SHELL-MATCH] {instance.Config.ResolvedInstanceId}: the shell was in a switched-off variant group ('{old.transform.parent.name}'), replaced with the one in '{found.transform.parent.name}' ({reason}).");
             return true;
@@ -1768,7 +1768,7 @@ namespace SeamlessInteriors
 
         private static bool IsUnderAnyCloneOrClaimedShell(Transform transform)
         {
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (instance.MasterInterior != null && transform.IsChildOf(instance.MasterInterior.transform)) return true;
                 if (instance.ExteriorShell != null && transform.IsChildOf(instance.ExteriorShell.transform)) return true;
@@ -1832,7 +1832,7 @@ namespace SeamlessInteriors
 
             // Collect the shells already claimed by other instances.
             var usedShells = new HashSet<int>();
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (instance.ExteriorShell != null)
                     usedShells.Add(instance.ExteriorShell.GetInstanceID());

@@ -112,7 +112,7 @@ namespace SeamlessInteriors
             s_OwnerAmbientOrphan = false;
             if (next != null)
             {
-                s_OwnerAmbientOrphan = !SeamlessInteriorsMod.BindLightingManagersToOwnAmbient(next);
+                s_OwnerAmbientOrphan = !Environment.BindLightingManagersToOwnAmbient(next);
             }
 
             // If this interior established an ambient before, re-apply it right away instead of waiting for an unreliable manager write.
@@ -433,7 +433,7 @@ namespace SeamlessInteriors
         // A lighting component in an interior scene loaded only to be cloned: its ambient write darkened the whole world for a frame on every building load.
         public static bool IsInCloneTemplateScene(Component component)
         {
-            if (component == null || !(SeamlessInteriorsMod.IsAnyCloningActive() || SeamlessInteriorsMod.IsLoadingInteriorScene)) return false;
+            if (component == null || !(Safehouse.IsAnyCloningActive() || SeamlessInteriorsMod.IsLoadingInteriorScene)) return false;
             return SeamlessInteriorsMod.IsInteriorLoadedAsCloneTemplate(VanillaView.RealSceneName(component.gameObject.scene));
         }
 

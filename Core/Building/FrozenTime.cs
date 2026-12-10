@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class FrozenTime
     {
         // Time inside a closed clone: Unity stops Update under an inactive clone, so cooking, fire and lamp timers are advanced here by hand.
 
@@ -28,7 +28,7 @@ namespace SeamlessInteriors
             float hoursNow = timeOfDay.GetHoursPlayedNotPaused();
             float hoursBefore = s_ClosedTimeLastHours;
             s_ClosedTimeLastHours = hoursNow;
-            if (s_ScreenHeldBlack || hoursBefore < 0f || hoursNow <= hoursBefore) return;
+            if (SeamlessInteriorsMod.s_ScreenHeldBlack || hoursBefore < 0f || hoursNow <= hoursBefore) return;
 
             float totalSeconds = (hoursNow - hoursBefore) * SECONDS_PER_HOUR;
             while (totalSeconds > 0f)
@@ -47,7 +47,7 @@ namespace SeamlessInteriors
 
         private static void AdvanceAllClosedInteriors(float timeOfDaySeconds, float timeOfDayHours)
         {
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 // A building being built switches its clone on and off; it is skipped until it is done.
                 if (instance == null || !instance.RunCompleted || instance.IsCloningRoutineActive) continue;
@@ -169,7 +169,7 @@ namespace SeamlessInteriors
         // put a new Fire into a clone while that clone is closed.
         public static void InvalidateClosedInteriorTimeCaches()
         {
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
                 if (instance != null) instance.ClosedTimeCacheDirty = true;
         }
 
@@ -298,7 +298,7 @@ namespace SeamlessInteriors
         // Is this point inside any SI building? Used where the game looks for an indoor trigger.
         public static bool IsInsideAnyInteriorVolume(Vector3 position)
         {
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (instance == null || !instance.RunCompleted) continue;
                 if (instance.IsPositionInVolume(position)) return true;

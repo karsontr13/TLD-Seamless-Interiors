@@ -27,7 +27,7 @@ namespace SeamlessInteriors
     {
         public static void Prefix()
         {
-            try { SeamlessInteriorsMod.OnStartCustomizing(); }
+            try { Junk.OnStartCustomizing(); }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[JUNK] StartCustomizing prefix error", exception); }
         }
     }
@@ -72,7 +72,7 @@ namespace SeamlessInteriors
             PerfProbe.Count(PerfProbe.Hit.DecorationInside);
 
             Transform playerTransform = GameManager.GetPlayerTransform();
-            if (playerTransform != null && SeamlessInteriorsMod.IsPositionInsideAnyInstance(playerTransform.position))
+            if (playerTransform != null && Safehouse.IsPositionInsideAnyInstance(playerTransform.position))
             {
                 __result = true;
             }

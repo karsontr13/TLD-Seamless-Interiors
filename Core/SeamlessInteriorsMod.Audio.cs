@@ -12,7 +12,7 @@ namespace SeamlessInteriors
         private static bool s_IsGlobalAudioOccluded = false;
 
         // True while the player is inside a cloned scene; set only through MarkPlayerInside and MarkPlayerOutside.
-        public static bool s_IsPlayerInsideClone { get; private set; }
+        public static bool s_IsPlayerInsideClone { get; internal set; }
 
         // Called on every way in and out of a room. The name is historical: it also makes sure the
         // right wind loop is playing (see the note at the end).

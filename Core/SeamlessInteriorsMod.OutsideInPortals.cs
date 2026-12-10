@@ -47,7 +47,7 @@ namespace SeamlessInteriors
 
         // How near before the nearest supported building is dressed. NOT JUDGED BY EYE YET: chosen
         // so a meter-wide window is about a third of a degree across when its dressing changes.
-        private const float OUTSIDE_IN_DRESSING_RANGE = 150f;
+        internal const float OUTSIDE_IN_DRESSING_RANGE = 150f;
 
         // Minimum eye-to-aperture distance. Below this the off-axis frustum degenerates.
         private const float OUTSIDE_IN_MINIMUM_EYE_DISTANCE = 0.05f;
@@ -394,9 +394,9 @@ namespace SeamlessInteriors
                 if (wantPortals && !s_OutsideInBorrowed)
                 {
                     // A room whose contents are not restored yet is filled by the background fill first; filling it here took one frame of up to 100 ms.
-                    if (IsLazyContentEnabled && !instance.ContentHydrated && (instance.HydrationInProgress || NeedsHydration(instance)))
+                    if (IsLazyContentEnabled && !instance.ContentHydrated && (instance.HydrationInProgress || Hydration.NeedsHydration(instance)))
                     {
-                        RequestHydration(instance);
+                        Hydration.RequestHydration(instance);
                     }
                     else if (!borrowedThisFrame)
                     {
@@ -518,7 +518,7 @@ namespace SeamlessInteriors
             {
                 interior.SetActive(true);
                 s_OutsideInActivatedClone = true;
-                // Re-show the loot too, since a clone reopened without SetInteriorItemsVisible renders a room stripped of what the player put down.
+                // Re-show the loot too, since a clone reopened without Spawning.SetInteriorItemsVisible renders a room stripped of what the player put down.
                 ShowInteriorLootForOutsideIn(instance);
             }
 
@@ -767,7 +767,7 @@ namespace SeamlessInteriors
         // Activates the clone, moves its renderers to the private layer and takes that layer from the main camera, recording everything for restoration; the leaked-loot purge runs once per room object the first time it is held.
         private static readonly HashSet<int> s_OutsideInLeakPurgedRooms = new HashSet<int>();
 
-        private static void PurgeLeakedCopiesOncePerRoom(SeamlessInteriorInstance instance)
+        internal static void PurgeLeakedCopiesOncePerRoom(SeamlessInteriorInstance instance)
         {
             if (instance == null || instance.MasterInterior == null) return;
             if (!s_OutsideInLeakPurgedRooms.Add(instance.MasterInterior.GetInstanceID())) return;
@@ -776,10 +776,10 @@ namespace SeamlessInteriors
             try
             {
                 // The physics search of the building's box, as on the way out: a whole-scene search here cost 140-190 ms in one frame.
-                QuickExitSearch(instance);
+                Spawning.QuickExitSearch(instance);
                 // Copies first, then what is left: an object at the building with no twin in the room is the room's own and is never carried up (TryCarryStrayToParkedRoom).
-                PurgeLeakedCloneGearDuplicates(instance);
-                AdoptStrayInteriorObjects(instance);
+                GearLeak.PurgeLeakedCloneGearDuplicates(instance);
+                Spawning.AdoptStrayInteriorObjects(instance);
             }
             catch (System.Exception exception)
             {
@@ -800,7 +800,7 @@ namespace SeamlessInteriors
             // What is seen through the window must be the room the player will walk into, so the lazy content fill is forced here before anything is drawn.
             long stepStart = PerfProbe.Begin();
             var lap = System.Diagnostics.Stopwatch.StartNew();
-            EnsureHydratedNow(instance, "view in from outside");
+            Hydration.EnsureHydratedNow(instance, "view in from outside");
             PurgeLeakedCopiesOncePerRoom(instance);
             stepStart = PerfProbe.Step("view-in-fill", stepStart);
             double hydrateMilliseconds = lap.Elapsed.TotalMilliseconds;
@@ -934,7 +934,7 @@ namespace SeamlessInteriors
         private static void ShowInteriorLootForOutsideIn(SeamlessInteriorInstance instance)
         {
             if (instance == null) return;
-            SetInteriorItemsVisible(instance, true);
+            Spawning.SetInteriorItemsVisible(instance, true);
         }
 
         // A room seen from outside has left its sectors: BoxSectorManager is told to switch every sector on (m_ActivateAllOnExit), since the mod's door never lets the game see the player leave.
@@ -3667,7 +3667,7 @@ namespace SeamlessInteriors
             double collidersMilliseconds = lap.Elapsed.TotalMilliseconds - layersMilliseconds;
 
             // Only switch the clone off again if this system switched it on; with several rooms held, a room is also switched off here when the player is known to be standing in a different open room.
-            bool playerIsElsewhere = !s_IsPlayerInsideClone || PlayerIsInAnotherParkedBuilding(s_OutsideInInstance);
+            bool playerIsElsewhere = !s_IsPlayerInsideClone || PlayerLocation.PlayerIsInAnotherParkedBuilding(s_OutsideInInstance);
             if (!playerIsElsewhere && s_OutsideInActivatedClone && s_OutsideInInstance != null)
             {
                 var playerTransform = GameManager.GetPlayerTransform();
@@ -3685,12 +3685,12 @@ namespace SeamlessInteriors
             if (s_OutsideInActivatedClone && playerIsElsewhere
                 && s_OutsideInInstance != null && s_OutsideInInstance.MasterInterior != null)
             {
-                HideInteriorCompletely(s_OutsideInInstance);
+                Spawning.HideInteriorCompletely(s_OutsideInInstance);
                 // What the watchdog did after closing a room: the outdoor objects hidden on an
                 // open room's account follow the set of open rooms.
                 if (s_IsPlayerInsideClone)
                 {
-                    SyncExternalHiddenObjects();
+                    Visibility.SyncExternalHiddenObjects();
                     if (ModLogger.IsVerbose)
                         ModLogger.Info($"[OUTSIDE-IN] {s_OutsideInInstance.Config.ResolvedInstanceId}: room switched OFF at the door because the player walked into a different building (took {lap.Elapsed.TotalMilliseconds - layersMilliseconds - collidersMilliseconds:F1} ms).");
                 }

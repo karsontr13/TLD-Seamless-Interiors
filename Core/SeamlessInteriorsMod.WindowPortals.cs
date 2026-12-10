@@ -1179,7 +1179,7 @@ namespace SeamlessInteriors
 
             // Pair each opening with the exterior pane it stands for, so every window renders from where that window actually is; needs the openings list, so it runs after the loop above.
             PairWindowOpeningsToShell(instance,
-                ShellPosition(instance) - instance.MasterInterior.transform.position);
+                Environment.ShellPosition(instance) - instance.MasterInterior.transform.position);
             if (s_WallCamerasActive) BuildWallGroups(id);
 
             // Each pane starts in the state its window has on record (matching the outside); an untouched window falls back to the preference, and one with no window outside uses its own record.

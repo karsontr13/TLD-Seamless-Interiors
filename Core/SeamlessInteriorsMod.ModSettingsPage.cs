@@ -70,7 +70,7 @@ namespace SeamlessInteriors
             [ModSettings.Section("Building interiors")]
             [ModSettings.Name("Interior build distance (m)")]
             [ModSettings.Description("A building's interior is built once you are this close to it, and its windows show the real room from then on. Raise it on a strong PC to have buildings ready earlier, at the cost of a longer loading screen and more memory. 0: only when you use its door.")]
-            [ModSettings.Slider(MINIMUM_BUILD_RANGE, MAXIMUM_BUILD_RANGE, BUILD_RANGE_SLIDER_STEPS, NumberFormat = "{0:F0}")]
+            [ModSettings.Slider(OnDemandBuild.MINIMUM_BUILD_RANGE, OnDemandBuild.MAXIMUM_BUILD_RANGE, OnDemandBuild.BUILD_RANGE_SLIDER_STEPS, NumberFormat = "{0:F0}")]
             public float InteriorBuildDistance = DEFAULT_BUILD_RANGE;
 
             [ModSettings.Section("Windows")]
@@ -186,7 +186,7 @@ namespace SeamlessInteriors
             {
                 DoorFade = s_PrefDoorFade?.Value ?? true;
                 InteriorLighting = (s_PrefInteriorLightingMode?.Value ?? 0) == 1 ? LightingChoice.DarkAtmosphere : LightingChoice.OutdoorLighting;
-                InteriorBuildDistance = OnDemandBuildRange;
+                InteriorBuildDistance = OnDemandBuild.OnDemandBuildRange;
                 SeeThroughWindows = s_PrefEnableWindowPortals?.Value ?? true;
                 CleanWindowsByHand = s_PrefCleanWindowsByHand?.Value ?? true;
                 OpenableWindows = s_PrefOpenableWindows?.Value ?? true;

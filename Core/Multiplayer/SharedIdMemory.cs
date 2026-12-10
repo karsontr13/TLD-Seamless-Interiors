@@ -27,8 +27,8 @@ namespace SeamlessInteriors
         // Read once per scene load: asking the save store costs too much to do for every id the co-op mod wants.
         private static void LoadSharedGuidMemory()
         {
-            if (s_SharedGuidMemoryGeneration == SeamlessInteriorsMod.s_SceneGeneration || !SaveStore.Prepare()) return;
-            s_SharedGuidMemoryGeneration = SeamlessInteriorsMod.s_SceneGeneration;
+            if (s_SharedGuidMemoryGeneration == Spawning.s_SceneGeneration || !SaveStore.Prepare()) return;
+            s_SharedGuidMemoryGeneration = Spawning.s_SceneGeneration;
             s_RememberedSharedGuids.Clear();
 
             string text = SaveStore.Read(SharedGuidMemoryEntry);

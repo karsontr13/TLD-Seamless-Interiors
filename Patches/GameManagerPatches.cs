@@ -25,7 +25,7 @@ namespace SeamlessInteriors
                 UnityEngine.Object.Destroy(__instance);
                 return false;
             }
-            if (SeamlessInteriorsMod.IsPrewarmingTemplate(baseName))
+            if (OnDemandBuild.IsPrewarmingTemplate(baseName))
             {
                 UnityEngine.Object.Destroy(__instance.gameObject);
                 return false;

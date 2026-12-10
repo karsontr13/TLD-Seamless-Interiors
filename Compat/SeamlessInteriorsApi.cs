@@ -16,17 +16,17 @@ namespace SeamlessInteriors
 
         public static bool IsPlayerInsideInterior
         {
-            get { return SeamlessInteriorsMod.PlayerInteriorId != null; }
+            get { return PlayerLocation.PlayerInteriorId != null; }
         }
 
         public static string GetPlayerInteriorId()
         {
-            return SeamlessInteriorsMod.PlayerInteriorId;
+            return PlayerLocation.PlayerInteriorId;
         }
 
         public static string GetPlayerInteriorSceneName()
         {
-            return GetInteriorSceneName(SeamlessInteriorsMod.PlayerInteriorId);
+            return GetInteriorSceneName(PlayerLocation.PlayerInteriorId);
         }
 
         // True for an interior scene this mod loads only to copy it into a clone; mods that react to scene loads should ignore it.
@@ -69,7 +69,7 @@ namespace SeamlessInteriors
         {
             get
             {
-                try { return !SeamlessInteriorsMod.IsAnyCloningActive() && !SeamlessInteriorsMod.s_ScreenHeldBlack; }
+                try { return !Safehouse.IsAnyCloningActive() && !SeamlessInteriorsMod.s_ScreenHeldBlack; }
                 catch (System.Exception exception) { ModLogger.ErrorOnce("[API] GetInteriorIds failed", exception); return true; }
             }
         }
@@ -80,7 +80,7 @@ namespace SeamlessInteriors
             try
             {
                 SeamlessInteriorInstance instance;
-                return TryGetInstance(interiorId, out instance) && SeamlessInteriorsMod.IsBuiltAndReadyForPlay(instance);
+                return TryGetInstance(interiorId, out instance) && OnDemandBuild.IsBuiltAndReadyForPlay(instance);
             }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[API] IsInteriorBuilt failed", exception); return false; }
         }
@@ -91,7 +91,7 @@ namespace SeamlessInteriors
             try
             {
                 SeamlessInteriorInstance instance;
-                return TryGetInstance(interiorId, out instance) && SeamlessInteriorsMod.RequestPriorityBuild(instance);
+                return TryGetInstance(interiorId, out instance) && OnDemandBuild.RequestPriorityBuild(instance);
             }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[API] RequestInteriorBuild failed", exception); return false; }
         }
@@ -132,7 +132,7 @@ namespace SeamlessInteriors
                     // runs for a building whose volume actually holds the position.
                     if (!IsBuiltAndNotParked(instance)) continue;
                     if (!instance.IsPositionInVolume(worldPosition)) continue;
-                    if (!SeamlessInteriorsMod.IsExteriorSceneLoaded(instance)) continue;
+                    if (!PlayerLocation.IsExteriorSceneLoaded(instance)) continue;
 
                     if (instance.MasterInterior.activeSelf) return instance.Config.ResolvedInstanceId;
                     if (closedMatch == null) closedMatch = instance.Config.ResolvedInstanceId;
@@ -190,7 +190,7 @@ namespace SeamlessInteriors
             SeamlessInteriorInstance instance;
             return TryGetInstance(interiorId, out instance)
                    && !instance.InteriorPersisted
-                   && SeamlessInteriorsMod.IsExteriorSceneLoaded(instance);
+                   && PlayerLocation.IsExteriorSceneLoaded(instance);
         }
 
         internal static void RaisePlayerEnteredInterior(string interiorId)

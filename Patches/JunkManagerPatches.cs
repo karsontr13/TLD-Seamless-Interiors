@@ -11,13 +11,13 @@ namespace SeamlessInteriors
     {
         public static void Prefix()
         {
-            try { SeamlessInteriorsMod.BeforeGameClearJunk(); }
+            try { Junk.BeforeGameClearJunk(); }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[JUNK] ClearJunk prefix error", exception); }
         }
 
         public static void Postfix()
         {
-            try { SeamlessInteriorsMod.AfterGameClearJunk(); }
+            try { Junk.AfterGameClearJunk(); }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[JUNK] ClearJunk postfix error", exception); }
         }
     }

@@ -21,7 +21,7 @@ namespace SeamlessInteriors
             if (SaveData.IsCreatingClonePlaceable) return false;
 
             // 0b) A template being copied for another building of the same scene.
-            if (SeamlessInteriorsMod.IsCopyingCloneTemplate) return false;
+            if (Environment.IsCopyingCloneTemplate) return false;
 
             // 1) Already part of a clone: the mod's own save files own these.
             if (SeamlessInteriorsMod.IsUnderAnyMasterInteriorPublic(placeable.transform)) return false;

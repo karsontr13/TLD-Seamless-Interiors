@@ -212,7 +212,7 @@ namespace SeamlessInteriors
             }
 
             // New items get the same kind of fixed id as the template's, so a reload rolls into the same save keys.
-            if (created > 0) SeamlessInteriorsMod.GenerateDeterministicPDIDs(instance.MasterInterior, instance.Config.ResolvedInstanceId);
+            if (created > 0) Spawning.GenerateDeterministicPDIDs(instance.MasterInterior, instance.Config.ResolvedInstanceId);
             PerfProbe.End(PerfProbe.Section.ModFirstBuild, perf);
 
             string line = $"{LOAD_TAG} {instance.Config.ResolvedInstanceId}: loaded for mods at first build - {ran} patches ran, " +

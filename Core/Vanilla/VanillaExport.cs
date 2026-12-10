@@ -218,7 +218,7 @@ namespace SeamlessInteriors
         private static bool IsCloneContainerRecord(ContainerSaveData containerSaveData, string region, List<VanillaRoomFacts> rooms, HashSet<string> interiorIds)
         {
             if (!string.IsNullOrEmpty(containerSaveData.m_Guid) && (containerSaveData.m_Guid.EndsWith("_CLONE") || interiorIds.Contains(containerSaveData.m_Guid))) return true;
-            string name = SeamlessInteriorsMod.CleanGearName(containerSaveData.m_PrefabName ?? "");
+            string name = Spawning.CleanGearName(containerSaveData.m_PrefabName ?? "");
             foreach (var vanillaRoomFacts in rooms)
             {
                 if (vanillaRoomFacts.Region != region || !vanillaRoomFacts.HasTransform || !vanillaRoomFacts.ContainsLocal(vanillaRoomFacts.ToLocal(containerSaveData.m_Position), 0.5f)) continue;
@@ -282,7 +282,7 @@ namespace SeamlessInteriors
                 if (loadScene == null || loadScene.gameObject == null || loadScene.m_SceneToLoad != wanted || string.IsNullOrEmpty(loadScene.m_GUID)) continue;
 
                 // A cellar door sits inside the parent building's clone.
-                if (SeamlessInteriorsMod.IsUnderAnyMasterInterior(loadScene.transform))
+                if (Spawning.IsUnderAnyMasterInterior(loadScene.transform))
                 {
                     if (anyInClone == null) anyInClone = loadScene;
                     continue;

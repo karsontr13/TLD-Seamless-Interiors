@@ -188,7 +188,7 @@ namespace SeamlessInteriors
                              && building.InstanceId != null
                              && ActiveInteriors.TryGetValue(building.InstanceId, out current) && current == instance;
 
-                if (alive) building.ShellDistance = ShellDistanceFrom(instance, eye);
+                if (alive) building.ShellDistance = Environment.ShellDistanceFrom(instance, eye);
 
                 if (!alive || building.ShellDistance > keepRange)
                 {
@@ -228,7 +228,7 @@ namespace SeamlessInteriors
                 string id = instance.Config.ResolvedInstanceId;
                 if (s_OutsideInUnsupported.Contains(id) || IsOutsideInBuilding(id)) continue;
 
-                float distance = ShellDistanceFrom(instance, eye); distance *= distance;
+                float distance = Environment.ShellDistanceFrom(instance, eye); distance *= distance;
                 if (distance >= nextDistance) continue;
 
                 // Measured from the shell's own mesh where the author's table has no entry, and only for the configured shell (a burnt cabin binds the ruin).
@@ -243,7 +243,7 @@ namespace SeamlessInteriors
             if (next == null) return;
 
             // The room's contents are filled in the background from here, so switching the room on at the closer range finds them ready.
-            if (IsLazyContentEnabled) RequestHydration(next);
+            if (IsLazyContentEnabled) Hydration.RequestHydration(next);
 
             long startTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
             var fresh = new OutsideInBuilding();
@@ -287,7 +287,7 @@ namespace SeamlessInteriors
             bool alive = instance != null && instance.ExteriorShell != null && instance.MasterInterior != null
                          && building.InstanceId != null
                          && ActiveInteriors.TryGetValue(building.InstanceId, out current) && current == instance;
-            if (alive) building.ShellDistance = ShellDistanceFrom(instance, eye);
+            if (alive) building.ShellDistance = Environment.ShellDistanceFrom(instance, eye);
             if (!alive || building.ShellDistance > keepRange)
             {
                 AbandonOutsideInDressing();
@@ -420,7 +420,7 @@ namespace SeamlessInteriors
             if (frameMilliseconds > 25f) s_OutsideInCostSlowFrames++;
             if (frameMilliseconds > 50f) s_OutsideInCostVerySlowFrames++;
             if (frameMilliseconds > s_OutsideInCostLongestFrame) s_OutsideInCostLongestFrame = frameMilliseconds;
-            if (s_HydrationPumpRunning) s_OutsideInCostFillFrames++;
+            if (Hydration.s_HydrationPumpRunning) s_OutsideInCostFillFrames++;
 
             if (Time.realtimeSinceStartup < s_OutsideInCostReportAt) return;
             s_OutsideInCostReportAt = Time.realtimeSinceStartup + OUTSIDE_IN_COST_REPORT_SECONDS;

@@ -332,7 +332,7 @@ namespace SeamlessInteriors
             bool burning = false;
             // Only a fire that has caught counts, not one being lit; a lit stove reads FullBurn.
             for (int index = 0; index < fires.Fires.Count && !burning; index++)
-                burning = IsFireStillAlive(fires.Fires[index]) && fires.Fires[index].m_FireState == FireState.FullBurn;
+                burning = FrozenTime.IsFireStillAlive(fires.Fires[index]) && fires.Fires[index].m_FireState == FireState.FullBurn;
 
             if (burning != fires.Burning)
             {

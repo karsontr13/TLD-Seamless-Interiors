@@ -51,7 +51,7 @@ namespace SeamlessInteriors
                 s_InsideFlagOutsideConfirmations = 0;
                 if (Il2Cpp.GameManager.IsMainMenuActive())
                 {
-                    SeamlessInteriorsMod.MarkPlayerOutside("main menu");
+                    PlayerLocation.MarkPlayerOutside("main menu");
                     SeamlessInteriorsMod.SetAudioOcclusion(false);
                 }
                 return;
@@ -65,7 +65,7 @@ namespace SeamlessInteriors
             }
 
             // Right after a load the saved state outranks everything else, since the clone the player saved in may not be built yet.
-            if (SeamlessInteriorsMod.IsLoadStateAuthoritative() || SeamlessInteriorsMod.IsCloningNearPlayer() || SeamlessInteriorsMod.s_ScreenHeldBlack)
+            if (SeamlessInteriorsMod.IsLoadStateAuthoritative() || Safehouse.IsCloningNearPlayer() || SeamlessInteriorsMod.s_ScreenHeldBlack)
             {
                 s_InsideFlagOutsideConfirmations = 0;
                 return;
@@ -107,7 +107,7 @@ namespace SeamlessInteriors
             if (s_InsideFlagOutsideConfirmations < INSIDE_FLAG_CONFIRMATIONS) return;
             s_InsideFlagOutsideConfirmations = 0;
 
-            SeamlessInteriorsMod.MarkPlayerOutside("takili bayrak bekcisi");
+            PlayerLocation.MarkPlayerOutside("takili bayrak bekcisi");
             SeamlessInteriorsMod.SetAudioOcclusion(false);
 
             // The saved entry is what keeps bringing the flag back on every scene load, so

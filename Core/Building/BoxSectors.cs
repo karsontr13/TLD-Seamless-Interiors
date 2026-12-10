@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class BoxSectors
     {
         // BoxSectors draw a decoration only while the sector it is filed under is in view; SI's restore left moved
         // pieces filed under their old room (invisible but solid). Re-file each one where it stands, room open.
@@ -29,12 +29,12 @@ namespace SeamlessInteriors
                     if (RefileDecoration(manager, decoration)) filed++;
 
                 // Moved pieces wait under the game's placement root, outside the clone.
-                GameObject placementRoot = GameObject.Find(PlacementRootName());
+                GameObject placementRoot = GameObject.Find(SeamlessInteriorsMod.PlacementRootName());
                 if (placementRoot != null)
                     foreach (var decoration in placementRoot.GetComponentsInChildren<DecorationItem>(true))
                     {
                         if (decoration == null || !instance.IsPositionInVolume(decoration.transform.position, 0f)) continue;
-                        if (BelongsToAnotherInstance(instance, decoration.transform)) continue;
+                        if (Spawning.BelongsToAnotherInstance(instance, decoration.transform)) continue;
                         if (RefileDecoration(manager, decoration)) filed++;
                     }
             }

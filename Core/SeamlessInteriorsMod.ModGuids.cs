@@ -24,7 +24,7 @@ namespace SeamlessInteriors
         }
 
         // How many objects still in the game hold each of the asked ids. Only an object listed here can hold one.
-        private static Dictionary<string, int> CountModGuidHolders(HashSet<string> guids)
+        internal static Dictionary<string, int> CountModGuidHolders(HashSet<string> guids)
         {
             var counts = new Dictionary<string, int>(guids.Count);
             foreach (ModGuidEntry entry in s_ModGuids.Values)

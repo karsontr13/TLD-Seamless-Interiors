@@ -220,12 +220,12 @@ namespace SeamlessInteriors
 
         private static bool RoomOwnsTwinAt(SeamlessInteriorInstance instance, string cleanName, Vector3 at)
         {
-            float squaredRadius = SeamlessInteriorsMod.LEAKED_GEAR_MATCH_RADIUS * SeamlessInteriorsMod.LEAKED_GEAR_MATCH_RADIUS;
+            float squaredRadius = GearLeak.LEAKED_GEAR_MATCH_RADIUS * GearLeak.LEAKED_GEAR_MATCH_RADIUS;
             foreach (var owned in instance.MasterInterior.GetComponentsInChildren<Il2Cpp.GearItem>(true))
             {
                 if (owned == null || owned.gameObject == null) continue;
                 if ((owned.transform.position - at).sqrMagnitude > squaredRadius) continue;
-                if (SeamlessInteriorsMod.CleanGearName(owned.gameObject.name) == cleanName) return true;
+                if (Spawning.CleanGearName(owned.gameObject.name) == cleanName) return true;
             }
             return false;
         }
@@ -234,10 +234,10 @@ namespace SeamlessInteriors
         // the room already owns its twin there. The caller reparents it afterwards as it always did.
         internal static bool CarryStrayIntoParkedRoom(SeamlessInteriorInstance instance, Transform stray, Vector3 at)
         {
-            string name = SeamlessInteriorsMod.CleanGearName(stray.gameObject.name);
+            string name = Spawning.CleanGearName(stray.gameObject.name);
             if (RoomOwnsTwinAt(instance, name, at)) return false;
             // A copy saved while the room was still stretched has its twin at the unstretched spot.
-            if (SeamlessInteriorsMod.TryUndoPreParkStretch(instance, at, out Vector3 unstretched) && RoomOwnsTwinAt(instance, name, unstretched)) return false;
+            if (GearLeak.TryUndoPreParkStretch(instance, at, out Vector3 unstretched) && RoomOwnsTwinAt(instance, name, unstretched)) return false;
 
             stray.rotation = Quaternion.AngleAxis(instance.ParkedYawCorrection, Vector3.up) * stray.rotation;
             stray.position = at;

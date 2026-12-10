@@ -343,12 +343,12 @@ namespace SeamlessInteriors
         // Before the mod first reads the region, once per load: the rooms get the random sets and boxes every player gets.
         private static void SettleRoomsOnce(string region)
         {
-            if (s_SettledRoomsGeneration == SeamlessInteriorsMod.s_SceneGeneration && s_SettledRoomsRegion == region) return;
+            if (s_SettledRoomsGeneration == Spawning.s_SceneGeneration && s_SettledRoomsRegion == region) return;
             try
             {
                 string worldId = SharedWorldId();
                 if (string.IsNullOrEmpty(worldId)) return;
-                s_SettledRoomsGeneration = SeamlessInteriorsMod.s_SceneGeneration;
+                s_SettledRoomsGeneration = Spawning.s_SceneGeneration;
                 s_SettledRoomsRegion = region;
 
                 int pickedSets, keptSets;

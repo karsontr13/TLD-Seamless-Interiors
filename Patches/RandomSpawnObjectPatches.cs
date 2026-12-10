@@ -17,7 +17,7 @@ namespace SeamlessInteriors
             if (instance == null) return true;
 
             // Loot was already generated for this save: drop the spawner (a safety net, since PerformInitialLootRoll already destroys the RandomSpawnObject components).
-            if (SeamlessInteriorsMod.IsLootGenerated(instance.Config))
+            if (Spawning.IsLootGenerated(instance.Config))
             {
                 UnityEngine.Object.Destroy(__instance.gameObject);
                 return false;

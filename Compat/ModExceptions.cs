@@ -374,7 +374,7 @@ namespace SeamlessInteriors
                         if (instance == null || instance.MasterInterior == null || !instance.Config.IsParked) continue;
                         if (!instance.IsPositionInVolume(gameObject.transform.position)) continue;
                         string id = instance.Config.ResolvedInstanceId;
-                        if (instance.MasterInterior.activeSelf && SeamlessInteriorsMod.PlayerInteriorId == id)
+                        if (instance.MasterInterior.activeSelf && PlayerLocation.PlayerInteriorId == id)
                         {
                             state = SCPLUS_SHOWN;
                             roomLayer = -1;
@@ -392,7 +392,7 @@ namespace SeamlessInteriors
                     if (shown == state && (state != SCPLUS_ROOM_LAYER || OnLayer(gameObject, roomLayer))) continue;
                     if (shown == SCPLUS_ROOM_LAYER) RestoreSCPlusLayers(key);
                     // Collision only where the player is: a held room is seen, not walked in.
-                    SeamlessInteriorsMod.SetObjectVisualState(gameObject, state == SCPLUS_SHOWN);
+                    Spawning.SetObjectVisualState(gameObject, state == SCPLUS_SHOWN);
                     if (state == SCPLUS_ROOM_LAYER) PutSCPlusOnRoomLayer(gameObject, key, roomLayer);
                     s_SCPlusShown[key] = state;
                 }
@@ -591,7 +591,7 @@ namespace SeamlessInteriors
             try
             {
                 SeamlessInteriorInstance instance;
-                string id = SeamlessInteriorsMod.PlayerInteriorId;
+                string id = PlayerLocation.PlayerInteriorId;
                 if (id == null || !SeamlessInteriorsMod.ActiveInteriors.TryGetValue(id, out instance) || instance == null) return true;
                 if (instance.MasterInterior == null || instance.Config.InteriorSceneBaseName != HANGAR_SCENE) return true;
 
@@ -625,7 +625,7 @@ namespace SeamlessInteriors
         {
             PlaceContext.s_WeatherRegionView--;
             PlaceContext.s_WeatherOutdoorView--;
-            if (!s_ReportedWeather && SeamlessInteriorsMod.PlayerInteriorId != null)
+            if (!s_ReportedWeather && PlayerLocation.PlayerInteriorId != null)
             {
                 s_ReportedWeather = true;
                 ModLogger.Info("[MOD-EXCEPTION] Weather Overhaul is seeing the region's open sky from inside the building (logged once).");

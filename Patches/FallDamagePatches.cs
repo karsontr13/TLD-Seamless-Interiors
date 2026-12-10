@@ -12,7 +12,7 @@ namespace SeamlessInteriors
     {
         public static bool Prefix()
         {
-            if (!SeamlessInteriorsMod.ArrivalProtected) return true;
+            if (!PlayerLocation.ArrivalProtected) return true;
             ModLogger.Info("[RETURN] Fall damage on arriving in the room was blocked.");
             return false;
         }

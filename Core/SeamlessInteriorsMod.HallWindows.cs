@@ -32,11 +32,11 @@ namespace SeamlessInteriors
 
         // Squaring a hall's frames the first time is slow, so a template is squared behind the loading screen.
         // Buildings copied from it get the squared meshes.
-        private static void PrepareTemplateHallWindows(InteriorConfig config, string baseName)
+        internal static void PrepareTemplateHallWindows(InteriorConfig config, string baseName)
         {
             if (s_PrefEnableWindowPortals == null || !s_PrefEnableWindowPortals.Value) return;
             GameObject template;
-            if (!s_PristineTemplates.TryGetValue(baseName, out template) || template == null || !HasHallGlass(template)) return;
+            if (!Environment.s_PristineTemplates.TryGetValue(baseName, out template) || template == null || !HasHallGlass(template)) return;
 
             try
             {

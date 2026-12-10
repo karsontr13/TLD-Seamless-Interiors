@@ -58,9 +58,9 @@ namespace SeamlessInteriors
             {
                 if (config == null) continue;
                 string key = config.SaveKeyPrefix + saveName;
-                if (!UnityEngine.PlayerPrefs.HasKey(key) || SaveStore.Exists(SeamlessInteriorsMod.GetLootGeneratedEntryName(config))) continue;
+                if (!UnityEngine.PlayerPrefs.HasKey(key) || SaveStore.Exists(Spawning.GetLootGeneratedEntryName(config))) continue;
 
-                SeamlessInteriorsMod.SetLootGenerated(config, UnityEngine.PlayerPrefs.GetInt(key, 0) == 1);
+                Spawning.SetLootGenerated(config, UnityEngine.PlayerPrefs.GetInt(key, 0) == 1);
                 imported++;
             }
 

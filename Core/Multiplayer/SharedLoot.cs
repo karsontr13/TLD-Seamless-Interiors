@@ -36,7 +36,7 @@ namespace SeamlessInteriors
                 if (spawner == null) continue;
                 List<GameObject> candidates;
                 List<int> weights;
-                if (!SeamlessInteriorsMod.ReadSpawnerCandidates(spawner, out candidates, out weights) || !HoldsContainer(candidates)) continue;
+                if (!Spawning.ReadSpawnerCandidates(spawner, out candidates, out weights) || !HoldsContainer(candidates)) continue;
 
                 string guid = ObjectGuid.MaybeGetGuidFromGameObject(spawner.gameObject);
                 instance.RandomSets.Add(new RoomRandomSet
@@ -44,7 +44,7 @@ namespace SeamlessInteriors
                     Key = string.IsNullOrEmpty(guid) ? setNumber.ToString(CultureInfo.InvariantCulture) : guid,
                     Candidates = candidates,
                     Weights = weights,
-                    EnableCount = SeamlessInteriorsMod.ReadEnableCount(spawner, candidates.Count)
+                    EnableCount = Spawning.ReadEnableCount(spawner, candidates.Count)
                 });
             }
         }
@@ -80,7 +80,7 @@ namespace SeamlessInteriors
                     pickedSets++;
                 }
                 // Gear a new pick switched on must not fall while the room's colliders are off.
-                if (instance.RandomSets.Count > 0) SeamlessInteriorsMod.FreezeGearPhysicsIn(instance.MasterInterior);
+                if (instance.RandomSets.Count > 0) GearLeak.FreezeGearPhysicsIn(instance.MasterInterior);
 
                 foreach (Container container in instance.MasterInterior.GetComponentsInChildren<Container>(true))
                     SettleSharedSpawnChance(worldId, instance, container, pickedCandidates, keptCandidates);
@@ -116,8 +116,8 @@ namespace SeamlessInteriors
             }
 
             var randomStateBefore = UnityEngine.Random.state;
-            UnityEngine.Random.InitState(SeamlessInteriorsMod.StableHash(seedText));
-            try { SeamlessInteriorsMod.EnableWeightedPick(candidates, weights, randomSet.EnableCount); }
+            UnityEngine.Random.InitState(Spawning.StableHash(seedText));
+            try { Spawning.EnableWeightedPick(candidates, weights, randomSet.EnableCount); }
             finally { UnityEngine.Random.state = randomStateBefore; }
 
             foreach (GameObject candidate in randomSet.Candidates)
@@ -147,7 +147,7 @@ namespace SeamlessInteriors
 
         private static bool DoesSharedContainerSpawn(string worldId, string guid, float spawnChance)
         {
-            return (uint)SeamlessInteriorsMod.StableHash(worldId + "/" + guid) % (uint)CERTAIN_SPAWN_CHANCE < spawnChance;
+            return (uint)Spawning.StableHash(worldId + "/" + guid) % (uint)CERTAIN_SPAWN_CHANCE < spawnChance;
         }
 
         private static bool IsUnderAny(Transform transform, HashSet<int> objectIds)
@@ -192,7 +192,7 @@ namespace SeamlessInteriors
                     if (container != null && IsSwitchedOnWithin(container.transform, room)) standing.Add(SharedWorld.SharedGuidOf(container.gameObject) ?? "");
             }
             standing.Sort(System.StringComparer.Ordinal);
-            return $"{standing.Count} room containers stand, fingerprint {SeamlessInteriorsMod.StableHash(string.Join("|", standing)):X8}";
+            return $"{standing.Count} room containers stand, fingerprint {Spawning.StableHash(string.Join("|", standing)):X8}";
         }
 
         private static bool IsSwitchedOnWithin(Transform transform, Transform room)

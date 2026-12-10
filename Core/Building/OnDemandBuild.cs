@@ -5,14 +5,14 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class OnDemandBuild
     {
         // A building is built at load and during play once the player is this close (a setting); 0 builds it only at its door.
-        private const float MINIMUM_BUILD_RANGE = 0f;
-        private const float MAXIMUM_BUILD_RANGE = 500f;
+        internal const float MINIMUM_BUILD_RANGE = 0f;
+        internal const float MAXIMUM_BUILD_RANGE = 500f;
         // The settings page's slider moves in steps of 10 m across the range.
-        private const int BUILD_RANGE_SLIDER_STEPS = 51;
-        private static float OnDemandBuildRange => Mathf.Clamp(s_PrefInteriorBuildRange?.Value ?? DEFAULT_BUILD_RANGE, MINIMUM_BUILD_RANGE, MAXIMUM_BUILD_RANGE);
+        internal const int BUILD_RANGE_SLIDER_STEPS = 51;
+        internal static float OnDemandBuildRange => Mathf.Clamp(SeamlessInteriorsMod.s_PrefInteriorBuildRange?.Value ?? SeamlessInteriorsMod.DEFAULT_BUILD_RANGE, MINIMUM_BUILD_RANGE, MAXIMUM_BUILD_RANGE);
         private const float ON_DEMAND_BUILD_CHECK_INTERVAL = 0.5f;
         private static float s_NextOnDemandBuildCheck;
         private const float MILLISECONDS_PER_SECOND = 1000f;
@@ -23,7 +23,7 @@ namespace SeamlessInteriors
         private static float s_PriorityBuildRequestedAt;
 
         // A building is shown on screen while it is built behind the black screen of a door.
-        private static bool s_DoorBuildHeldBlack;
+        internal static bool s_DoorBuildHeldBlack;
 
         public static bool IsDoorBuildHoldingScreen => s_DoorBuildHeldBlack;
 
@@ -33,7 +33,7 @@ namespace SeamlessInteriors
             if (instance == null || instance.Config == null) return false;
             if (instance.InteriorPersisted) return instance.RunCompleted;
             if (instance.RunCompleted && !instance.IsCloningRoutineActive) return true;
-            if (!IsExteriorSceneLoaded(instance) || VanillaView.s_Instance == null) return false;
+            if (!PlayerLocation.IsExteriorSceneLoaded(instance) || VanillaView.s_Instance == null) return false;
 
             if (!ReferenceEquals(s_PriorityBuildInstance, instance))
             {
@@ -46,14 +46,14 @@ namespace SeamlessInteriors
             if (!instance.IsCloningRoutineActive)
             {
                 instance.BuildQueued = true;
-                MelonCoroutines.Start(Run(instance));
+                MelonCoroutines.Start(SeamlessInteriorsMod.Run(instance));
             }
             return true;
         }
 
         // Every house type of the region with a building not built yet is loaded once behind the loading screen, so a build during play
         // copies a kept template instead of loading scenes, whose arrival took one frame of 100-175 ms.
-        private static bool s_TemplatePrewarmPending;
+        internal static bool s_TemplatePrewarmPending;
         private static string s_PrewarmingBaseName;
 
         public static bool IsTemplatePrewarmPending => s_TemplatePrewarmPending;
@@ -63,32 +63,32 @@ namespace SeamlessInteriors
             return baseName != null && baseName == s_PrewarmingBaseName;
         }
 
-        private static IEnumerator PrewarmRegionTemplates(string regionSceneName)
+        internal static IEnumerator PrewarmRegionTemplates(string regionSceneName)
         {
             s_TemplatePrewarmPending = true;
             LegacyImport.PrimeLegacyRegionSave(regionSceneName);
             float startedAt = Time.realtimeSinceStartup;
             int loaded = 0;
             var seen = new HashSet<string>();
-            foreach (var config in SupportedInteriors)
+            foreach (var config in SeamlessInteriorsMod.SupportedInteriors)
             {
                 if (config == null || config.ExteriorSceneName != regionSceneName) continue;
                 string baseName = config.InteriorSceneBaseName;
                 if (string.IsNullOrEmpty(baseName) || !seen.Add(baseName)) continue;
-                if (s_PristineTemplates.TryGetValue(baseName, out GameObject existing) && existing != null) continue;
+                if (Environment.s_PristineTemplates.TryGetValue(baseName, out GameObject existing) && existing != null) continue;
                 if (!NeedsTemplate(regionSceneName, baseName)) continue;
 
-                while (IsLoadingInteriorScene) yield return null;
+                while (SeamlessInteriorsMod.IsLoadingInteriorScene) yield return null;
                 if (!SceneRootView.RealSceneByName(regionSceneName).isLoaded) break;
                 // A build of this type took the lock first and keeps its own copy.
-                if (s_PristineTemplates.TryGetValue(baseName, out existing) && existing != null) continue;
+                if (Environment.s_PristineTemplates.TryGetValue(baseName, out existing) && existing != null) continue;
 
-                TakeSceneLoadLock();
+                SeamlessInteriorsMod.TakeSceneLoadLock();
                 s_PrewarmingBaseName = baseName;
-                yield return LoadPristineTemplate(baseName, regionSceneName);
+                yield return Environment.LoadPristineTemplate(baseName, regionSceneName);
                 s_PrewarmingBaseName = null;
-                s_SceneLoadLock = false;
-                PrepareTemplateHallWindows(config, baseName);
+                SeamlessInteriorsMod.s_SceneLoadLock = false;
+                SeamlessInteriorsMod.PrepareTemplateHallWindows(config, baseName);
                 loaded++;
             }
             s_TemplatePrewarmPending = false;
@@ -100,7 +100,7 @@ namespace SeamlessInteriors
         private static bool NeedsTemplate(string regionSceneName, string baseName)
         {
             bool waiting = false;
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (instance == null || instance.Config == null || instance.Config.ExteriorSceneName != regionSceneName) continue;
                 if (instance.Config.InteriorSceneBaseName != baseName) continue;
@@ -111,7 +111,7 @@ namespace SeamlessInteriors
         }
 
         // The mask is emptied instead of the light being disabled, because the room's own scripts switch lights back on.
-        private static void HoldLightsOffWhileBuilding(SeamlessInteriorInstance instance)
+        internal static void HoldLightsOffWhileBuilding(SeamlessInteriorInstance instance)
         {
             instance.LightsHeldOffWhileBuilding.Clear();
             instance.HeldLightMasks.Clear();
@@ -126,7 +126,7 @@ namespace SeamlessInteriors
         }
 
         // After the building's first visibility pass, which closes it when the player is outside.
-        private static void ReleaseLightsHeldOffWhileBuilding(SeamlessInteriorInstance instance)
+        internal static void ReleaseLightsHeldOffWhileBuilding(SeamlessInteriorInstance instance)
         {
             var lights = instance.LightsHeldOffWhileBuilding;
             for (int index = 0; index < lights.Count && index < instance.HeldLightMasks.Count; index++)
@@ -141,20 +141,20 @@ namespace SeamlessInteriors
         // The nearest unbuilt building within range is built; one at a time, so a build during play costs one building's frames.
         public static void TickOnDemandBuilds(Vector3 playerPosition)
         {
-            if (s_RegionBatchDone && IsAnyCloningActive() && Time.unscaledDeltaTime > s_LongestFrameWhileBuilding)
+            if (Environment.s_RegionBatchDone && Safehouse.IsAnyCloningActive() && Time.unscaledDeltaTime > s_LongestFrameWhileBuilding)
                 s_LongestFrameWhileBuilding = Time.unscaledDeltaTime;
 
-            if (!IsOnDemandBuildEnabled || s_ScreenHeldBlack || VanillaView.s_Instance == null) return;
+            if (!SeamlessInteriorsMod.IsOnDemandBuildEnabled || SeamlessInteriorsMod.s_ScreenHeldBlack || VanillaView.s_Instance == null) return;
             if (Time.time < s_NextOnDemandBuildCheck) return;
             s_NextOnDemandBuildCheck = Time.time + ON_DEMAND_BUILD_CHECK_INTERVAL;
 
             SeamlessInteriorInstance nearest = null;
             float nearestDistance = float.MaxValue;
             bool nearestIsAwaited = false;
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (instance == null || instance.Config == null || instance.InteriorPersisted) continue;
-                if (!IsExteriorSceneLoaded(instance)) continue;
+                if (!PlayerLocation.IsExteriorSceneLoaded(instance)) continue;
                 if (instance.BuildQueued || instance.IsCloningRoutineActive) return;
                 if (instance.RunCompleted) continue;
 
@@ -173,16 +173,16 @@ namespace SeamlessInteriors
             nearest.BuildQueued = true;
             s_LongestFrameWhileBuilding = 0f;
             ModLogger.Info($"[ON-DEMAND] {nearest.Config.ResolvedInstanceId} is {nearestDistance:F0} m away, building it.");
-            MelonCoroutines.Start(Run(nearest));
+            MelonCoroutines.Start(SeamlessInteriorsMod.Run(nearest));
         }
 
         // The kept template of a house type tells which furniture comes from it. A hidden record shows nothing,
         // so only furniture that should be visible calls for its building.
         private static bool IsBuildingTypeAwaited(string baseName)
         {
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
-                if (instance == null || instance.InteriorPersisted || instance.WaitingMoves.Count == 0 || !IsExteriorSceneLoaded(instance)) continue;
+                if (instance == null || instance.InteriorPersisted || instance.WaitingMoves.Count == 0 || !PlayerLocation.IsExteriorSceneLoaded(instance)) continue;
                 foreach (var entry in instance.WaitingMoves.Values)
                     if (entry.active && !SaveData.IsOfOwnHouseType(instance, entry.guid) && HouseTypeHoldsPlaceable(baseName, entry.guid)) return true;
             }
@@ -192,14 +192,14 @@ namespace SeamlessInteriors
         // A built house of the type knows its guids; a template copied before its room was ever switched on has none.
         internal static bool HouseTypeHoldsPlaceable(string baseName, string guid)
         {
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
                 if (instance != null && instance.Config != null && instance.Config.InteriorSceneBaseName == baseName
                     && instance.OwnPlaceableGuids.Contains(guid)) return true;
             return TemplateHoldsPlaceable(baseName, guid);
         }
 
         // Each template's furniture guids, read once it has them.
-        private static readonly Dictionary<string, HashSet<string>> s_TemplatePlaceableGuids = new Dictionary<string, HashSet<string>>();
+        internal static readonly Dictionary<string, HashSet<string>> s_TemplatePlaceableGuids = new Dictionary<string, HashSet<string>>();
 
         internal static bool TemplateHoldsPlaceable(string baseName, string guid)
         {
@@ -207,7 +207,7 @@ namespace SeamlessInteriors
             if (!s_TemplatePlaceableGuids.TryGetValue(baseName, out guids))
             {
                 GameObject template;
-                if (!s_PristineTemplates.TryGetValue(baseName, out template) || template == null) return false;
+                if (!Environment.s_PristineTemplates.TryGetValue(baseName, out template) || template == null) return false;
                 guids = new HashSet<string>();
                 foreach (var placeable in template.GetComponentsInChildren<Il2CppTLD.Placement.Placeable>(true))
                     if (placeable != null && !string.IsNullOrEmpty(placeable.m_Guid)) guids.Add(placeable.m_Guid);
@@ -217,20 +217,20 @@ namespace SeamlessInteriors
         }
 
         // A building built after the region's load batch: its share of that batch, without the region-wide environment reset the batch does.
-        private static void FinishBuildAfterLoad(SeamlessInteriorInstance instance)
+        internal static void FinishBuildAfterLoad(SeamlessInteriorInstance instance)
         {
-            GuardedCall(() => RevalidateExteriorShell(instance, "built on demand"), instance.Config.ResolvedInstanceId, "shell check after an on-demand build");
+            Hydration.GuardedCall(() => Environment.RevalidateExteriorShell(instance, "built on demand"), instance.Config.ResolvedInstanceId, "shell check after an on-demand build");
             FixPlaceableManagerSerializeInventoryPatch.PruneCloneEntries("built on demand");
             ModLogger.Info($"[ON-DEMAND] {instance.Config.ResolvedInstanceId} built; the longest frame while it was built took {s_LongestFrameWhileBuilding * MILLISECONDS_PER_SECOND:F0} ms.");
             s_LongestFrameWhileBuilding = 0f;
         }
 
         // Another building asked to go first and has not loaded its scene yet; a request older than the lock cap is ignored.
-        private static bool IsWaitingBehindPriorityBuild(SeamlessInteriorInstance instance)
+        internal static bool IsWaitingBehindPriorityBuild(SeamlessInteriorInstance instance)
         {
             SeamlessInteriorInstance priority = s_PriorityBuildInstance;
             if (priority == null || ReferenceEquals(priority, instance) || s_PriorityBuildTookLock) return false;
-            return Time.realtimeSinceStartup - s_PriorityBuildRequestedAt <= SCENE_LOAD_LOCK_MAXIMUM_SECONDS;
+            return Time.realtimeSinceStartup - s_PriorityBuildRequestedAt <= SeamlessInteriorsMod.SCENE_LOAD_LOCK_MAXIMUM_SECONDS;
         }
 
         private static bool IsPriorityBuild(SeamlessInteriorInstance instance)
@@ -239,25 +239,25 @@ namespace SeamlessInteriors
         }
 
         // A building asked for first, or one the player is already close enough to see into, is built with the short waits.
-        private static bool IsUrgentBuild(SeamlessInteriorInstance instance)
+        internal static bool IsUrgentBuild(SeamlessInteriorInstance instance)
         {
             if (IsPriorityBuild(instance)) return true;
             Vector3 playerPosition;
-            if (instance == null || !TryGetPlacedPlayerPosition(out playerPosition)) return false;
-            return instance.DistanceFrom(playerPosition) <= OUTSIDE_IN_DRESSING_RANGE;
+            if (instance == null || !SeamlessInteriorsMod.TryGetPlacedPlayerPosition(out playerPosition)) return false;
+            return instance.DistanceFrom(playerPosition) <= SeamlessInteriorsMod.OUTSIDE_IN_DRESSING_RANGE;
         }
 
-        private static void NotePriorityBuildTookLock(SeamlessInteriorInstance instance)
+        internal static void NotePriorityBuildTookLock(SeamlessInteriorInstance instance)
         {
             if (IsPriorityBuild(instance)) s_PriorityBuildTookLock = true;
         }
 
-        private static void FinishPriorityBuild(SeamlessInteriorInstance instance)
+        internal static void FinishPriorityBuild(SeamlessInteriorInstance instance)
         {
             if (IsPriorityBuild(instance)) s_PriorityBuildInstance = null;
         }
 
-        private static void ResetPriorityBuild()
+        internal static void ResetPriorityBuild()
         {
             s_PriorityBuildInstance = null;
             s_PriorityBuildTookLock = false;
@@ -269,14 +269,14 @@ namespace SeamlessInteriors
         // Holds the loading text over a door's black screen while its building is built.
         public static void SetDoorBuildHoldingScreen(bool holding)
         {
-            if (holding && !s_DoorBuildHeldBlack) ShowLoadingOverlay();
+            if (holding && !s_DoorBuildHeldBlack) SeamlessInteriorsMod.ShowLoadingOverlay();
             s_DoorBuildHeldBlack = holding;
-            if (!holding) HideLoadingOverlay();
+            if (!holding) SeamlessInteriorsMod.HideLoadingOverlay();
         }
 
         public static bool IsBuiltAndReadyForPlay(SeamlessInteriorInstance instance)
         {
-            return instance != null && IsBuiltForPlay(instance);
+            return instance != null && SeamlessInteriorsMod.IsBuiltForPlay(instance);
         }
     }
 }

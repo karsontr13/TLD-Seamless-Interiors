@@ -43,13 +43,13 @@ namespace SeamlessInteriors
             float waited = 0f;
 
             // Wait while any interior is still being cloned (15s safety cap).
-            while (!SeamlessInteriorsMod.AreAllInstancesReady() && waited < 15f)
+            while (!Safehouse.AreAllInstancesReady() && waited < 15f)
             {
                 yield return new WaitForSeconds(0.5f);
                 waited += 0.5f;
             }
 
-            if (!SeamlessInteriorsMod.AreAllInstancesReady())
+            if (!Safehouse.AreAllInstancesReady())
                 yield break;
 
             yield return new WaitForSeconds(1f);

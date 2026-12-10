@@ -59,8 +59,8 @@ namespace SeamlessInteriors
         public static bool IsOnDemandBuildEnabled => !MultiplayerCompat.IsInstalled && (s_PrefBuildNearbyInteriorsOnly?.Value ?? true);
 
         // How close the player comes before a building is built, in metres.
-        private static MelonPreferences_Entry<float> s_PrefInteriorBuildRange;
-        private const float DEFAULT_BUILD_RANGE = 30f;
+        internal static MelonPreferences_Entry<float> s_PrefInteriorBuildRange;
+        internal const float DEFAULT_BUILD_RANGE = 30f;
 
         // Whether the import switches off scene furniture the game's save lists as "Removed"; off is the safer direction if the flag is ever read wrong.
         private static MelonPreferences_Entry<bool> s_PrefApplyLegacyRemovedObjects;
@@ -394,7 +394,7 @@ namespace SeamlessInteriors
             );
             ModLogger.IsVerbose = s_PrefVerboseLogging.Value;
 
-            s_PrefShowSnowKillers = s_PrefCategory.CreateEntry<bool>(
+            KillerDisplay.s_PrefShowSnowKillers = s_PrefCategory.CreateEntry<bool>(
                 "ShowSnowKillers",
                 false,
                 "Show Snow Killers",
@@ -507,12 +507,12 @@ namespace SeamlessInteriors
             tickStart = PerfProbe.Step("TickSafehouseCustomizationPlus", tickStart);
 
             // A shell left in a RandomBurnedHouses group the game switched off after the load.
-            TickShellVariantGuard();
+            Environment.TickShellVariantGuard();
             tickStart = PerfProbe.Step("TickShellVariantGuard", tickStart);
 
             // While the player customizes inside a clone, the game's single "junk cleared"
             // flag has to answer for that clone. (see SeamlessInteriorsMod.Junk.cs)
-            TickJunkFlagView();
+            Junk.TickJunkFlagView();
             tickStart = PerfProbe.Step("TickJunkFlagView", tickStart);
 
             // The player cleaning one window by hand. (see SeamlessInteriorsMod.WindowClearing.cs)
@@ -620,7 +620,7 @@ namespace SeamlessInteriors
                 }
                 else
                 {
-                    try { DiagnoseInteractivity(); }
+                    try { Interactivity.DiagnoseInteractivity(); }
                     catch (System.Exception exception) { ModLogger.ErrorOnce("[DIAG] Error", exception); }
                 }
             }
@@ -649,7 +649,7 @@ namespace SeamlessInteriors
                     }
                     else
                     {
-                        int repaired = RepairInteractivityForPlayerInstance(true);
+                        int repaired = Interactivity.RepairInteractivityForPlayerInstance(true);
                         s_LightingModeMessage = $"Interaction repair: {repaired} colliders switched back on";
                         s_LightingModeMessageTimer = 4f;
                     }
@@ -668,7 +668,7 @@ namespace SeamlessInteriors
 
             // Keep the cooking pots and fires in closed clones running, since Unity stops their Update once MasterInterior is inactive (see FrozenTime.cs).
             perf = PerfProbe.Begin();
-            TickClosedInteriorTime();
+            FrozenTime.TickClosedInteriorTime();
             PerfProbe.End(PerfProbe.Section.ClosedTime, perf);
 
             // Chimney smoke and window glow for buildings with a fire burning inside; runs after the closed-clone time step.
@@ -678,21 +678,21 @@ namespace SeamlessInteriors
 
             // A player something moved out of a building without a door (sleepwalking, a teleport) is taken out of its inside state here (see PlayerLocation.cs).
             perf = PerfProbe.Begin();
-            TickDoorlessExitDetection(position);
+            PlayerLocation.TickDoorlessExitDetection(position);
             PerfProbe.End(PerfProbe.Section.DoorlessExit, perf);
 
             // Objects the game put back where a closed building stands are pulled under its clone, in one pass for the whole region (see Visibility.cs).
-            TickStraySweep(position);
+            Visibility.TickStraySweep(position);
 
             // Buildings the player comes near are built one at a time (OnDemandBuild.cs).
-            TickOnDemandBuilds(position);
+            OnDemandBuild.TickOnDemandBuilds(position);
 
             // The game's own indoor space follows the building the player is recorded in; a load may build it late.
             VanillaView.SyncVanillaIndoorSpace();
             VanillaView.TickIndoorReadout();
 
             // Inside a building the player gets the vanilla indoor capsule (SeamlessInteriorsMod.IndoorMovement.cs).
-            TickIndoorPlayerCapsule();
+            IndoorMovement.TickIndoorPlayerCapsule();
 
             // Other mods' components where the player is not run in their own place's context.
             // (see SeamlessInteriorsMod.PlaceContext.cs)
@@ -765,7 +765,7 @@ namespace SeamlessInteriors
 
             // Developer display of the game's snow killers, off unless ShowSnowKillers is set.
             // (see SeamlessInteriorsMod.KillerDisplay.cs)
-            TickSnowKillerDisplay();
+            KillerDisplay.TickSnowKillerDisplay();
 
             // The window views' targets kept after a visit are released after two minutes away.
             // (see SeamlessInteriorsMod.WindowPortals.cs)
@@ -857,7 +857,7 @@ namespace SeamlessInteriors
         // The door is the toggle and position is the backstop: at a load the saved record answers first, and position overrides it only when the record says outside while the player stands in a parked room.
         public static bool ResolvePlayerInside(SeamlessInteriorInstance instance, Vector3 position)
         {
-            if (PlayerIsInAnotherParkedBuilding(instance)) return false;
+            if (PlayerLocation.PlayerIsInAnotherParkedBuilding(instance)) return false;
             bool recorded = ResolvePlayerInsideAsRecorded(instance, position);
             if (recorded) return true;
 
@@ -875,7 +875,7 @@ namespace SeamlessInteriors
 
             // Already inside this building and within its volume: a missed ray (the conveyor pipe) must not close it,
             // nor a save made elsewhere (the mine) before arriving here.
-            if (PlayerInteriorId == instance.Config.ResolvedInstanceId && (geometric || instance.IsPositionInVolume(position, 2.0f)))
+            if (PlayerLocation.PlayerInteriorId == instance.Config.ResolvedInstanceId && (geometric || instance.IsPositionInVolume(position, 2.0f)))
                 return true;
 
             if (!IsLoadStateAuthoritative()) return geometric;
@@ -904,13 +904,13 @@ namespace SeamlessInteriors
         }
 
         // Lock that stops several scene-loading coroutines from running at once; instances sharing an InteriorSceneBaseName load one after another.
-        private static bool s_SceneLoadLock = false;
+        internal static bool s_SceneLoadLock = false;
         private static float s_SceneLoadLockTakenAt = 0f;
 
         // A single Addressables scene load takes seconds; anything holding the lock longer was interrupted and is treated as over.
-        private const float SCENE_LOAD_LOCK_MAXIMUM_SECONDS = 45f;
+        internal const float SCENE_LOAD_LOCK_MAXIMUM_SECONDS = 45f;
 
-        private static void TakeSceneLoadLock()
+        internal static void TakeSceneLoadLock()
         {
             s_SceneLoadLock = true;
             s_SceneLoadLockTakenAt = Time.realtimeSinceStartup;
@@ -969,7 +969,7 @@ namespace SeamlessInteriors
                 bool cloneTemplateScene = !isSupportedExteriorScene && IsInteriorLoadedAsCloneTemplate(sceneName);
                 if (!cloneTemplateScene) SceneScan.InvalidateAll();
                 PlayerRefs.Reset();
-                if (!cloneTemplateScene) ResetSceneWideCleanupState();
+                if (!cloneTemplateScene) Spawning.ResetSceneWideCleanupState();
             }
 
             // New-game check: clear the "player is inside" data left over from the previous save, only in a real region scene and while no restore is in progress.
@@ -1012,10 +1012,10 @@ namespace SeamlessInteriors
 
             // Coming back from a scene SI does not clone (the concentrator's mine): the player
             // arrives inside the building, as if they had saved there.
-            if (isSupportedExteriorScene && !string.IsNullOrEmpty(s_PendingArrivalInstance))
+            if (isSupportedExteriorScene && !string.IsNullOrEmpty(PlayerLocation.s_PendingArrivalInstance))
             {
-                if (InsideFlag.SceneOwnsInstanceId(sceneName, s_PendingArrivalInstance)) savedInsideId = s_PendingArrivalInstance;
-                else { s_PendingArrivalInstance = null; s_PendingArrivalPoint = null; }
+                if (InsideFlag.SceneOwnsInstanceId(sceneName, PlayerLocation.s_PendingArrivalInstance)) savedInsideId = PlayerLocation.s_PendingArrivalInstance;
+                else { PlayerLocation.s_PendingArrivalInstance = null; PlayerLocation.s_PendingArrivalPoint = null; }
             }
 
             // Stale entry from another save: if no building in this region answers to the saved id, it cannot describe where the player stands now; tested only in a real region scene.
@@ -1039,7 +1039,7 @@ namespace SeamlessInteriors
             // If the player saved inside a clone scene, set the inside flags immediately (Wind.Start and other patches read them), only in the region scene that owns the saved building.
             if (isSupportedExteriorScene && InsideFlag.SceneOwnsInstanceId(sceneName, savedInsideId))
             {
-                MarkPlayerInside(savedInsideId, "erken bayrak: icerde kaydedilmis");
+                PlayerLocation.MarkPlayerInside(savedInsideId, "erken bayrak: icerde kaydedilmis");
                 SetAudioOcclusion(true);
                 if (ModLogger.IsVerbose)
                     ModLogger.Info($"[EARLY-FLAG] The player saved inside ({savedInsideId}), flags were set early.");
@@ -1159,7 +1159,7 @@ namespace SeamlessInteriors
                 if (!instance.RunCompleted && !instance.InteriorPersisted)
                 {
                     // A far building is left for the distance check during play (OnDemandBuild.cs).
-                    if (IsOnDemandBuildEnabled && playerPlaced && instance.DistanceFrom(playerPosition) > OnDemandBuildRange)
+                    if (IsOnDemandBuildEnabled && playerPlaced && instance.DistanceFrom(playerPosition) > OnDemandBuild.OnDemandBuildRange)
                     {
                         instance.BuildQueued = false;
                         leftForLater++;
@@ -1172,14 +1172,14 @@ namespace SeamlessInteriors
 
             // The house types left for later are loaded now, behind the loading screen.
             if (IsOnDemandBuildEnabled && playerPlaced && leftForLater > 0 && configs.Count > 0)
-                MelonCoroutines.Start(PrewarmRegionTemplates(configs[0].ExteriorSceneName));
+                MelonCoroutines.Start(OnDemandBuild.PrewarmRegionTemplates(configs[0].ExteriorSceneName));
 
             // Nothing near the player to build: no Run will finish to close the load, so it is closed here.
             if (started == 0 && priorityInstance == null)
-                MelonCoroutines.Start(TryBatchUpdateEnvironment());
+                MelonCoroutines.Start(Environment.TryBatchUpdateEnvironment());
 
             if (leftForLater > 0)
-                ModLogger.Info($"[ON-DEMAND] {leftForLater} buildings farther than {OnDemandBuildRange:F0} m are built when the player comes near them.");
+                ModLogger.Info($"[ON-DEMAND] {leftForLater} buildings farther than {OnDemandBuild.OnDemandBuildRange:F0} m are built when the player comes near them.");
         }
 
         internal static bool TryGetPlacedPlayerPosition(out Vector3 position)
@@ -1221,20 +1221,20 @@ namespace SeamlessInteriors
             yield return null;
             if (!s_ScreenHeldBlack) yield break;
 
-            UpdateGlobalEnvironment(environmentSource);
+            Environment.UpdateGlobalEnvironment(environmentSource);
             foreach (var instance in ActiveInteriors.Values)
             {
                 if (instance == null || instance.Config == null || instance.Config.ExteriorSceneName != regionSceneName) continue;
                 if (!IsBuiltForPlay(instance) || instance.MasterInterior == null) continue;
-                ShowCloneRenderers(instance);
-                RestoreInteriorItemColliders(instance);
+                Environment.ShowCloneRenderers(instance);
+                Interactivity.RestoreInteriorItemColliders(instance);
             }
             PrewarmBuildingFrostSheet();
 
             s_ScreenHeldBlack = false;
             HideLoadingOverlay();
             CameraFade.FadeIn(0.5f, 0f, null);
-            MelonCoroutines.Start(FinishPendingArrival());
+            MelonCoroutines.Start(PlayerLocation.FinishPendingArrival());
             ModLogger.Info($"[SCREEN-RELEASE] Early: the player's building and those within {EARLY_RELEASE_NEARBY_RANGE:F0} m are built, opening the screen; {stillBuilding} far buildings finish behind it (waited {(Time.realtimeSinceStartup - startedAt) * 1000f:F0} ms).");
         }
 
@@ -1260,7 +1260,7 @@ namespace SeamlessInteriors
                     continue;
                 }
                 // A building left for later (OnDemandBuild.cs) is not waited for; the templates prepared for it are.
-                if (s_TemplatePrewarmPending) return false;
+                if (OnDemandBuild.s_TemplatePrewarmPending) return false;
                 if (!savedInside && !instance.BuildQueued && !instance.IsCloningRoutineActive) continue;
                 if (savedInside || squaredDistance <= nearbySquared) return false;
                 stillBuilding++;
@@ -1300,9 +1300,9 @@ namespace SeamlessInteriors
 
             s_PersistReleasePending = false;
 
-            // A Run() in flight owns the release: it calls TryBatchUpdateEnvironment when
+            // A Run() in flight owns the release: it calls Environment.TryBatchUpdateEnvironment when
             // it finishes, and that does the full job including the environment fix.
-            if (IsAnyCloningActive()) yield break;
+            if (Safehouse.IsAnyCloningActive()) yield break;
 
             SceneScan.SetLoadPhase(false);
 
@@ -1312,7 +1312,7 @@ namespace SeamlessInteriors
                 s_ScreenHeldBlack = false;
                 HideLoadingOverlay();
                 CameraFade.FadeIn(0.5f, 0f, null);
-                MelonCoroutines.Start(FinishPendingArrival());
+                MelonCoroutines.Start(PlayerLocation.FinishPendingArrival());
 
                 if (ModLogger.IsVerbose)
                     ModLogger.Info("[SCREEN-RELEASE] Persist flow: clones reattached, opening the screen.");
@@ -1338,13 +1338,13 @@ namespace SeamlessInteriors
             }
 
             // An early-opened screen leaves far buildings building: their scans keep sharing the load window until they are done.
-            while (IsAnyCloningActive() && waited < maximumWait)
+            while (Safehouse.IsAnyCloningActive() && waited < maximumWait)
             {
                 yield return new WaitForSeconds(1f);
                 waited += 1f;
             }
 
-            // The load window has to be closed here too: if TryBatchUpdateEnvironment never
+            // The load window has to be closed here too: if Environment.TryBatchUpdateEnvironment never
             // completes, stale scan results must not be used for the rest of the session.
             SceneScan.SetLoadPhase(false);
         }
@@ -1366,7 +1366,7 @@ namespace SeamlessInteriors
             {
                 SceneScan.InvalidateAll();
                 PlayerRefs.Reset();
-                PruneStrippedMaterialCache();
+                Environment.PruneStrippedMaterialCache();
             }
             else
             {
@@ -1380,15 +1380,15 @@ namespace SeamlessInteriors
             // Builds asked for in the region being torn down, and its one-time load batch, go with it (OnDemandBuild.cs).
             if (unloadedSupportedExterior)
             {
-                ResetPriorityBuild();
-                s_RegionBatchDone = false;
-                ResetClosedInteriorClock();
+                OnDemandBuild.ResetPriorityBuild();
+                Environment.s_RegionBatchDone = false;
+                FrozenTime.ResetClosedInteriorClock();
             }
 
             // The game's "junk cleared" flag goes back to the region's own value before the
             // next scene's restore reads it. (see SeamlessInteriorsMod.Junk.cs)
             if (unloadedSupportedExterior)
-                EndJunkFlagView();
+                Junk.EndJunkFlagView();
 
             // The chimneys and shell renderers the exterior fire effects were driving go with the
             // region. (see SeamlessInteriorsMod.ExteriorFireEffects.cs)
@@ -1408,11 +1408,11 @@ namespace SeamlessInteriors
             ClonedInteriorLightingGuard.Reset();
 
             // Pending hydration requests point at clones about to be torn down or parked; the new scene's watchdog requests again what is needed.
-            ResetHydrationQueue();
+            Hydration.ResetHydrationQueue();
 
             // The stray sweep's item counts and its backoff describe the region being torn
             // down; the next one has never been swept. (see SeamlessInteriorsMod.Visibility.cs)
-            ResetStraySweep();
+            Visibility.ResetStraySweep();
 
             // On a scene change reset the mod's occlusion bool and GameAudioManager's occlusion counters, since the manager survives scene changes.
             ResetAudioOcclusionCounters("unload");
@@ -1425,7 +1425,7 @@ namespace SeamlessInteriors
             string savedIdOnUnload = VanillaView.IsModSceneLoadPending() ? "" : SaveData.GetSavedPlayerInsideInstanceId();
             if (string.IsNullOrEmpty(savedIdOnUnload))
             {
-                MarkPlayerOutside("scene unloaded: " + sceneName);
+                PlayerLocation.MarkPlayerOutside("scene unloaded: " + sceneName);
             }
             else if (ModLogger.IsVerbose)
             {
@@ -1510,7 +1510,7 @@ namespace SeamlessInteriors
             }
 
             // Clear the template snapshots: a load cut short by this unload never reached its own cleanup.
-            DestroyPristineTemplates();
+            Environment.DestroyPristineTemplates();
         }
 
 
@@ -1576,7 +1576,7 @@ namespace SeamlessInteriors
             yield return null;
 
             // Fade the screen back in - BUT only if s_ScreenHeldBlack is false.
-            // If it is still true, TryBatchUpdateEnvironment will do it.
+            // If it is still true, Environment.TryBatchUpdateEnvironment will do it.
             if (!s_ScreenHeldBlack)
             {
                 Il2Cpp.CameraFade.FadeIn(0.5f, 0f, null);
@@ -1611,7 +1611,7 @@ namespace SeamlessInteriors
                 UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(instance.MasterInterior, exteriorScene);
             }
 
-            AlignWithExteriorShell(instance);
+            Environment.AlignWithExteriorShell(instance);
 
             // Player inside: activate immediately and close the shell.
             if (playerSavedInside && instance.MasterInterior != null)
@@ -1620,7 +1620,7 @@ namespace SeamlessInteriors
                 if (instance.ExteriorShell != null) instance.ExteriorShell.SetActive(false);
 
                 // Back from another scene through one of the building's doors.
-                if (TryTakePendingArrival(instance, out Vector3 arrival, false))
+                if (PlayerLocation.TryTakePendingArrival(instance, out Vector3 arrival, false))
                 {
                     yield return null;   // colliders up first
                     GameManager.GetPlayerManagerComponent().TeleportPlayer(EnsureAboveGround(arrival, instance), GameManager.GetPlayerTransform().rotation);
@@ -1635,21 +1635,21 @@ namespace SeamlessInteriors
                     instance.InteriorTrigger = killer.GetComponent<BoxCollider>();
             }
 
-            Bounds interiorBounds = ComputeLocalInteriorBounds(instance.MasterInterior, instance.Config.BoundsRadius);
+            Bounds interiorBounds = Environment.ComputeLocalInteriorBounds(instance.MasterInterior, instance.Config.BoundsRadius);
 
             // Refresh the InteriorTrigger bounds with the padded version too
             // (used by the IsPositionInside fallback).
             if (instance.InteriorTrigger != null)
             {
                 Bounds expandedBounds = interiorBounds;
-                expandedBounds.Expand(TRIGGER_PADDING);
+                expandedBounds.Expand(InteriorWeather.TRIGGER_PADDING);
                 instance.InteriorTrigger.center = expandedBounds.center;
                 instance.InteriorTrigger.size = expandedBounds.size;
             }
 
-            SetupWeatherParticleKillersOnly(instance, interiorBounds);
+            InteriorWeather.SetupWeatherParticleKillersOnly(instance, interiorBounds);
 
-            ApplySafehouseCustomizationFix(instance);
+            Safehouse.ApplySafehouseCustomizationFix(instance);
 
             instance.InteriorPersisted = false;
 
@@ -1657,15 +1657,15 @@ namespace SeamlessInteriors
             SaveData.RegisterCloneFiresWithManager();
 
             // In the persist flow the clone survives, so the junk state is re-synchronised from the save file.
-            RestoreJunkState(instance);
+            Junk.RestoreJunkState(instance);
 
             // A persisted clone normally still holds its content, so this is a no-op except when the player never went near the building and is put straight back inside.
             if (playerSavedInside)
-                EnsureHydratedNow(instance, "persisted + player saved inside");
+                Hydration.EnsureHydratedNow(instance, "persisted + player saved inside");
 
-            InitializeVisibilityAndWatchdog(instance);
+            Visibility.InitializeVisibilityAndWatchdog(instance);
 
-            // Release the loading screen and the shared scan window on the persist path, which does not go through Run(); TryBatchUpdateEnvironment is avoided because its orphan cleanup would destroy objects the game is still restoring.
+            // Release the loading screen and the shared scan window on the persist path, which does not go through Run(); Environment.TryBatchUpdateEnvironment is avoided because its orphan cleanup would destroy objects the game is still restoring.
             MelonCoroutines.Start(ReleaseLoadingScreenAfterPersist(instance.Config.ExteriorSceneName));
 
             // After a persist the player may be below the floor - correct with the saved position.
@@ -1710,7 +1710,7 @@ namespace SeamlessInteriors
         }
 
         // The full clone pipeline for one building: load the interior scene, clone it, align it with the shell, roll the loot, restore the saved data and hand it to the visibility watchdog.
-        private static IEnumerator Run(SeamlessInteriorInstance instance, bool playerSavedInside = false)
+        internal static IEnumerator Run(SeamlessInteriorInstance instance, bool playerSavedInside = false)
         {
             if (instance.IsCloningRoutineActive) yield break;
             instance.IsCloningRoutineActive = true;
@@ -1720,17 +1720,17 @@ namespace SeamlessInteriors
             // First: does the data on disk belong to this playthrough? The game reuses slot names of deleted saves; runs once per save (see SaveIdentity.cs).
             SaveIdentity.EnsureSaveIdentity();
 
-            CheckNewGameLootLock(instance);
+            Spawning.CheckNewGameLootLock(instance);
             trace?.End("identity");
 
             // Wait for the scene load lock through IsLoadingInteriorScene, so a lock left by an interrupted load cannot stop the remaining buildings from being cloned.
-            while (IsLoadingInteriorScene || IsWaitingBehindPriorityBuild(instance))
+            while (IsLoadingInteriorScene || OnDemandBuild.IsWaitingBehindPriorityBuild(instance))
                 yield return null;
 
             float sceneWait = Time.realtimeSinceStartup;
             TakeSceneLoadLock();
-            NotePriorityBuildTookLock(instance);
-            yield return LoadInteriorScenes(instance);
+            OnDemandBuild.NotePriorityBuildTookLock(instance);
+            yield return Environment.LoadInteriorScenes(instance);
             s_SceneLoadLock = false;
             if (trace != null) trace.Add("scene-load(wall-clock)", (Time.realtimeSinceStartup - sceneWait) * 1000.0);
             trace?.Begin();
@@ -1740,12 +1740,12 @@ namespace SeamlessInteriors
             PreventGearManagerDuplicationPatch.ReplayIfDeferred();
 
             // During play the strip is spread over frames; behind the loading screen or with the player inside it runs at once.
-            bool spreadOverFrames = !playerSavedInside && !s_ScreenHeldBlack && !IsDoorBuildHoldingScreen;
-            yield return PrepareMasterInterior(instance, spreadOverFrames);
-            if (instance.MasterInterior == null) { instance.IsCloningRoutineActive = false; instance.BuildQueued = false; FinishPriorityBuild(instance); yield break; }
+            bool spreadOverFrames = !playerSavedInside && !s_ScreenHeldBlack && !OnDemandBuild.IsDoorBuildHoldingScreen;
+            yield return Environment.PrepareMasterInterior(instance, spreadOverFrames);
+            if (instance.MasterInterior == null) { instance.IsCloningRoutineActive = false; instance.BuildQueued = false; OnDemandBuild.FinishPriorityBuild(instance); yield break; }
             if (spreadOverFrames) yield return null;
             long stepStart = PerfProbe.Begin();
-            AlignWithExteriorShell(instance);
+            Environment.AlignWithExteriorShell(instance);
             PerfProbe.Step("align", stepStart);
             trace?.End("prepare");
 
@@ -1772,7 +1772,7 @@ namespace SeamlessInteriors
                     Quaternion? savedLocalRotation = SaveData.GetSavedPlayerLocalRotation(instanceId);
 
                     // PRIORITY 0: back from another scene through one of the building's doors.
-                    if (TryTakePendingArrival(instance, out Vector3 arrival, false))
+                    if (PlayerLocation.TryTakePendingArrival(instance, out Vector3 arrival, false))
                     {
                         safePosition = EnsureAboveGround(arrival, instance);
                     }
@@ -1816,35 +1816,35 @@ namespace SeamlessInteriors
 
             trace?.Begin();
             stepStart = PerfProbe.Begin();
-            HandleInitialPlaceables(instance);
+            Spawning.HandleInitialPlaceables(instance);
             PerfProbe.Step("first-furniture", stepStart);
             trace?.End("first-furniture");
             // Behind the loading screen every building takes the short waits of the one the player loaded in: nobody sees it, and the long ones kept the screen black for seconds.
-            if (!playerSavedInside && !s_ScreenHeldBlack && !IsUrgentBuild(instance))
+            if (!playerSavedInside && !s_ScreenHeldBlack && !OnDemandBuild.IsUrgentBuild(instance))
                 yield return new WaitForSeconds(0.5f);
             else
                 yield return null;
 
             trace?.Begin();
             stepStart = PerfProbe.Begin();
-            // Pre-mod save check, before ProcessSpawnsAndDeduplication: a building visited in the original interior must not roll fresh loot; the data is imported later during hydration.
+            // Pre-mod save check, before Spawning.ProcessSpawnsAndDeduplication: a building visited in the original interior must not roll fresh loot; the data is imported later during hydration.
             LegacyImport.ProbeLegacySave(instance);
-            if (LegacyImport.IsLegacyImportPending(instance)) SetLootGenerated(instance.Config, true);
+            if (LegacyImport.IsLegacyImportPending(instance)) Spawning.SetLootGenerated(instance.Config, true);
 
             trace?.End("legacy-save");
 
             // The template's own ids, while it still has them (VanillaIndex.cs).
             VanillaIndex.CaptureVanillaFacts(instance);
 #if SI_MULTIPLAYER
-            if (MultiplayerCompat.IsInstalled) GuardedCall(() => SharedLoot.RememberRoomLoot(instance), instance.Config.ResolvedInstanceId, "random sets");
+            if (MultiplayerCompat.IsInstalled) Hydration.GuardedCall(() => SharedLoot.RememberRoomLoot(instance), instance.Config.ResolvedInstanceId, "random sets");
 #endif
             stepStart = PerfProbe.Step("legacy-check+facts", stepStart);
-            s_LoadTrace = trace;
+            Spawning.s_LoadTrace = trace;
             trace?.Begin();
-            ProcessSpawnsAndDeduplication(instance);
+            Spawning.ProcessSpawnsAndDeduplication(instance);
             stepStart = PerfProbe.Step("spawns+dedup", stepStart);
 
-            s_LoadTrace = null;
+            Spawning.s_LoadTrace = null;
             trace?.Begin();
             SaveData.DisableInteriorContainerSerialization(instance.MasterInterior);
             SaveData.RestoreSceneSaveData(instance);
@@ -1856,7 +1856,7 @@ namespace SeamlessInteriors
             // Nothing saved for this building yet: its interior loads for mods as on a first visit, before the
             // spawn chance roll below so what they spawn rolls with the rest (SeamlessInteriorsMod.SceneLoadReplay.cs).
             trace?.Begin();
-            if (!HasPersistedLootRecord(instance))
+            if (!Spawning.HasPersistedLootRecord(instance))
                 SceneLoadReplay.LoadBuildingContentForMods(instance);
             stepStart = PerfProbe.Step("content-for-mods", stepStart);
             trace?.End("content-for-mods");
@@ -1867,10 +1867,10 @@ namespace SeamlessInteriors
             if (instance.MasterInterior != null && !instance.MasterInterior.activeSelf)
             {
                 // Loot roll before SetActive, while the clone scene is inactive; it only toggles candidate GameObjects and writes the "loot generated" flag.
-                PerformInitialLootRoll(instance);
+                Spawning.PerformInitialLootRoll(instance);
 
                 // The existence of the gear JSON (or a pending pre-mod import) decides whether this was saved before; this block must stay conditional, since destroying the component on the first generation crashed the game.
-                bool hasExistingSave = HasPersistedLootRecord(instance);
+                bool hasExistingSave = Spawning.HasPersistedLootRecord(instance);
 
                 // Last moment the random spawn filters still exist: replay what the player's own save chose before they are destroyed.
                 LegacyImport.ApplyLegacyRandomSpawns(instance);
@@ -1895,7 +1895,7 @@ namespace SeamlessInteriors
                     if (renderer != null) renderer.enabled = false;
 
                 // Its lights would shine through the walls onto the snow outside until the room closes again.
-                HoldLightsOffWhileBuilding(instance);
+                OnDemandBuild.HoldLightsOffWhileBuilding(instance);
                 stepStart = PerfProbe.Step("loot-roll+hide", stepStart);
 
                 instance.MasterInterior.SetActive(true);
@@ -1905,75 +1905,75 @@ namespace SeamlessInteriors
                     ModLogger.Info($"[GEAR-INIT] {instance.Config.InteriorSceneBaseName} activated invisibly (to trigger container Awake).");
             }
             // Template loot with live physics would fall once the room's colliders go off.
-            FreezeGearPhysicsIn(instance.MasterInterior);
+            GearLeak.FreezeGearPhysicsIn(instance.MasterInterior);
             PerfProbe.Step("freeze-physics", stepStart);
             trace?.End("loot-activation");
 
             // Give container Awake time to fire.
             // Minimal wait when the player is inside or the loading screen is up; the normal delay otherwise.
-            if (!playerSavedInside && !s_ScreenHeldBlack && !IsUrgentBuild(instance))
+            if (!playerSavedInside && !s_ScreenHeldBlack && !OnDemandBuild.IsUrgentBuild(instance))
                 yield return new WaitForSeconds(3f);
             else
                 yield return new WaitForSeconds(0.5f);
 
 #if SI_MULTIPLAYER
-            if (MultiplayerCompat.IsInstalled) GuardedCall(() => SharedWorld.RememberAuthoredGuids(instance), instance.Config.ResolvedInstanceId, "authored ids");
+            if (MultiplayerCompat.IsInstalled) Hydration.GuardedCall(() => SharedWorld.RememberAuthoredGuids(instance), instance.Config.ResolvedInstanceId, "authored ids");
 #endif
 
             // Do not enable the renderers yet: lightmap stripping and the environment fix come first.
 
             trace?.Begin();
             stepStart = PerfProbe.Begin();
-            Bounds interiorBounds = ComputeLocalInteriorBounds(instance.MasterInterior, instance.Config.BoundsRadius);
+            Bounds interiorBounds = Environment.ComputeLocalInteriorBounds(instance.MasterInterior, instance.Config.BoundsRadius);
 
-            SetupWeatherAndParticles(instance, interiorBounds);
+            InteriorWeather.SetupWeatherAndParticles(instance, interiorBounds);
 
-            AutoResolveOverlappingExternalObjects(instance);
+            Environment.AutoResolveOverlappingExternalObjects(instance);
 
-            SetupSolidPerimeter(instance, interiorBounds);
+            Environment.SetupSolidPerimeter(instance, interiorBounds);
 
             // Lightmap stripping - the environment fix itself is now done in one batch once
             // all instances are finished.
-            StripBakedLightmaps(instance);
+            Environment.StripBakedLightmaps(instance);
             stepStart = PerfProbe.Step("bounds-weather-perimeter-lightmaps", stepStart);
 
             // Player is in this scene: bring the renderers and the environment up
             // immediately, no waiting.
             if (playerSavedInside && instance.MasterInterior != null)
             {
-                UpdateGlobalEnvironment(instance);
-                ShowCloneRenderers(instance);
+                Environment.UpdateGlobalEnvironment(instance);
+                Environment.ShowCloneRenderers(instance);
 
                 // Renderers were enabled unconditionally, so the colliders must be too (see Interactivity.cs).
-                RestoreInteriorItemColliders(instance);
+                Interactivity.RestoreInteriorItemColliders(instance);
             }
             trace?.End("light-weather-environment");
             trace?.Begin();
 
             // Otherwise the renderers stay off - they come up in the batched
-            // UpdateGlobalEnvironment call.
+            // Environment.UpdateGlobalEnvironment call.
             instance.IsCloningRoutineActive = false;
             instance.RunCompleted = true;
             instance.BuiltAtFrame = Time.frameCount;
             instance.BuildQueued = false;
-            FinishPriorityBuild(instance);
-            GuardedCall(() => SaveData.ClaimWaitingMoves(instance), instance.Config.ResolvedInstanceId, "moved object handover");
+            OnDemandBuild.FinishPriorityBuild(instance);
+            Hydration.GuardedCall(() => SaveData.ClaimWaitingMoves(instance), instance.Config.ResolvedInstanceId, "moved object handover");
             VanillaIndex.UpdateVanillaFacts(instance);
             stepStart = PerfProbe.Step("handover+facts", stepStart);
 
             // Check whether all instances are ready; if so, run the batched environment fix.
-            if (s_RegionBatchDone) FinishBuildAfterLoad(instance);
-            else MelonCoroutines.Start(TryBatchUpdateEnvironment());
+            if (Environment.s_RegionBatchDone) OnDemandBuild.FinishBuildAfterLoad(instance);
+            else MelonCoroutines.Start(Environment.TryBatchUpdateEnvironment());
             stepStart = PerfProbe.Step("finish-build", stepStart);
 
             // Scene-wide cleanups: these run once per scene, not once per building
-            // (see ResetSceneWideCleanupState).
-            CleanupOrphanPlaceables();
+            // (see Spawning.ResetSceneWideCleanupState).
+            Spawning.CleanupOrphanPlaceables();
             stepStart = PerfProbe.Step("orphan-furniture-cleanup", stepStart);
-            CleanupLostAndFoundBoxes();
+            Spawning.CleanupLostAndFoundBoxes();
             stepStart = PerfProbe.Step("lost-and-found-cleanup", stepStart);
 
-            ApplySafehouseCustomizationFix(instance);
+            Safehouse.ApplySafehouseCustomizationFix(instance);
             stepStart = PerfProbe.Step("safehouse-fix", stepStart);
             trace?.End("cleanup");
             trace?.Begin();
@@ -1987,32 +1987,32 @@ namespace SeamlessInteriors
                 if (hydratePlayerTransform != null)
                 {
                     float distance = Vector3.Distance(hydratePlayerTransform.position, instance.Config.FallbackPosition);
-                    MaybeRequestHydrationByDistance(instance, distance);
+                    Hydration.MaybeRequestHydrationByDistance(instance, distance);
                 }
             }
             else
             {
-                EnsureHydratedNow(instance, playerSavedInside ? "player saved inside" : "lazy loading off");
+                Hydration.EnsureHydratedNow(instance, playerSavedInside ? "player saved inside" : "lazy loading off");
             }
 
             stepStart = PerfProbe.Step("hydrate-request", stepStart);
             trace?.End("hydrate-request");
             trace?.Begin();
-            InitializeVisibilityAndWatchdog(instance);
-            ReleaseLightsHeldOffWhileBuilding(instance);
+            Visibility.InitializeVisibilityAndWatchdog(instance);
+            OnDemandBuild.ReleaseLightsHeldOffWhileBuilding(instance);
             stepStart = PerfProbe.Step("visibility-init", stepStart);
 
             // The screen is open, so the environment was already fixed for it: a building finished
             // behind it shows itself instead of waiting for the rest of the region.
             if (!s_ScreenHeldBlack && !playerSavedInside && instance.MasterInterior != null)
             {
-                ShowCloneRenderers(instance);
-                RestoreInteriorItemColliders(instance);
+                Environment.ShowCloneRenderers(instance);
+                Interactivity.RestoreInteriorItemColliders(instance);
                 PerfProbe.Step("show-renderers+colliders", stepStart);
             }
 
             // Fix the wind audio once Run() finishes in a new save.
-            MelonCoroutines.Start(FixWindAfterRun(instance));
+            MelonCoroutines.Start(InteriorWeather.FixWindAfterRun(instance));
 
             if (trace != null)
             {
@@ -2052,7 +2052,7 @@ namespace SeamlessInteriors
         {
             // Nothing to draw: bail out in a single line - the common case.
             bool showNotify = s_LightingModeMessageTimer > 0f && !string.IsNullOrEmpty(s_LightingModeMessage);
-            bool showLoading = s_ScreenHeldBlack || s_DoorBuildHeldBlack;
+            bool showLoading = s_ScreenHeldBlack || OnDemandBuild.s_DoorBuildHeldBlack;
             if (!showNotify && !showLoading) return;
 
             EnsureGuiStyles();
@@ -2103,14 +2103,14 @@ namespace SeamlessInteriors
             GUI.Label(new Rect(0, 0, Screen.width, Screen.height), s_LoadingDots, s_LoadingStyle);
         }
 
-        private static void ShowLoadingOverlay()
+        internal static void ShowLoadingOverlay()
         {
             s_LoadingDots = "Loading...";
             s_LoadingDotsTimer = 0f;
             s_LoadingDotsIndex = 0;
         }
 
-        private static void HideLoadingOverlay()
+        internal static void HideLoadingOverlay()
         {
             s_LoadingDotsTimer = 0f;
             s_LoadingDotsIndex = 0;

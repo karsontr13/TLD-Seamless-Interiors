@@ -52,12 +52,12 @@ namespace SeamlessInteriors
             space.m_TriggerID = "SI_" + instance.Config.ResolvedInstanceId;
         }
 
-        // Brings the game's indoor space in line with SeamlessInteriorsMod.PlayerInteriorId; returns at once when nothing changed.
+        // Brings the game's indoor space in line with PlayerLocation.PlayerInteriorId; returns at once when nothing changed.
         internal static void SyncVanillaIndoorSpace()
         {
             SceneLoadReplay.TickPendingBuildingLoad();
 
-            string wanted = SeamlessInteriorsMod.PlayerInteriorId;
+            string wanted = PlayerLocation.PlayerInteriorId;
             bool enteredAlive = s_EnteredSpace != null;
             if (wanted == s_EnteredSpaceId && (wanted == null || enteredAlive)) return;
 
@@ -155,7 +155,7 @@ namespace SeamlessInteriors
             screenText = $"base {baseTemperature.ToString("F1", inv)} C | indoor value {indoor.ToString("F1", inv)} C (base {extra})\n" +
                          $"without fires {withoutFires} C | felt now {felt} C\n" +
                          $"space {space} | indoorEnvironment {indoorEnvironment} | {modScene}";
-            return $"building={SeamlessInteriorsMod.PlayerInteriorId ?? "outside"} space={space}({spaces}) indoorEnvironment={indoorEnvironment} {modScene} | " +
+            return $"building={PlayerLocation.PlayerInteriorId ?? "outside"} space={space}({spaces}) indoorEnvironment={indoorEnvironment} {modScene} | " +
                    $"base={baseTemperature.ToString("F1", inv)} indoorValue={indoor.ToString("F1", inv)} (added to base {extra}) " +
                    $"withoutFires={withoutFires} felt={felt} | " +
                    $"blizzard={weather.m_CurrentBlizzardDegreesDrop.ToString("F1", inv)} windChill={weather.m_CurrentWindChill.ToString("F1", inv)}";

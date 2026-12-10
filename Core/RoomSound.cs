@@ -445,7 +445,7 @@ namespace SeamlessInteriors
                     // No paused outdoor loop to go back to, for example a save loaded inside a room.
                     // Starting one afresh is the only way left; it acts at most three times a side.
                     s_WindLoopFailures++;
-                    SeamlessInteriorsMod.ForceRestartWindAudio(wind, "outdoor-loop-after-leaving");
+                    InteriorWeather.ForceRestartWindAudio(wind, "outdoor-loop-after-leaving");
                 }
                 return;
             }

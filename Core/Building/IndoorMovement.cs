@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class IndoorMovement
     {
         // Indoor player capsule: a vanilla interior gives a 0.3 m capsule and 60 degree slope limit, so clones use it instead of the outdoor 0.5 m / 45 degrees.
 
@@ -15,7 +15,7 @@ namespace SeamlessInteriors
         // Checked every frame inside, because a ForceOutdoorEnvironment (a clone build) puts the outdoor capsule back.
         internal static void TickIndoorPlayerCapsule()
         {
-            bool inside = PlayerInteriorId != null;
+            bool inside = PlayerLocation.PlayerInteriorId != null;
             if (!inside && !s_IndoorCapsuleApplied) return;
 
             GlobalParameters globalParameters = GameManager.GetGlobalParameters();

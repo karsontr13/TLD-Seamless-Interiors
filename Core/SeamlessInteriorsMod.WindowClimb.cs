@@ -126,7 +126,7 @@ namespace SeamlessInteriors
         private static void KeepInsideClimbs()
         {
             string instanceId = s_WindowPortalInstanceId;
-            if (instanceId == null || PlayerInteriorId != instanceId) return;
+            if (instanceId == null || PlayerLocation.PlayerInteriorId != instanceId) return;
             for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
             {
                 // Only a window paired to the building's own has a place outside to land.
@@ -285,7 +285,7 @@ namespace SeamlessInteriors
         // Out on to the ground below the building's own window, facing away from it.
         private static void ClimbOut(string instanceId, int roomWindow)
         {
-            if (!s_IsPlayerInsideClone || PlayerInteriorId != instanceId || s_WindowPortalInstanceId != instanceId) return;
+            if (!s_IsPlayerInsideClone || PlayerLocation.PlayerInteriorId != instanceId || s_WindowPortalInstanceId != instanceId) return;
             var instance = FindActiveInstance(instanceId);
             if (instance == null || instance.ExteriorShell == null || roomWindow >= s_WindowPortalSpot.Count || roomWindow >= s_WindowPortalWorldOutward.Count) return;
             int spotIndex = s_WindowPortalSpot[roomWindow];
@@ -343,7 +343,7 @@ namespace SeamlessInteriors
         {
             if (s_IsPlayerInsideClone) return;
             var instance = FindActiveInstance(instanceId);
-            if (instance == null || !IsBuiltAndReadyForPlay(instance)) return;
+            if (instance == null || !OnDemandBuild.IsBuiltAndReadyForPlay(instance)) return;
             InteriorWindowOpening opening = default(InteriorWindowOpening);
             bool found = false;
             foreach (var outsideInBuilding in s_OutsideInBuildings)

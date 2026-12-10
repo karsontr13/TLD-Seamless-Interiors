@@ -414,7 +414,7 @@ namespace SeamlessInteriors
 
                 // A door that already lives inside a clone is the mod's own copy of the
                 // interior-side door; it never addressed a vanilla scene save.
-                if (SeamlessInteriorsMod.IsUnderAnyMasterInterior(loadScene.transform)) continue;
+                if (Spawning.IsUnderAnyMasterInterior(loadScene.transform)) continue;
 
                 float distance = Vector3.Distance(loadScene.transform.position, instance.Config.FallbackPosition);
                 if (distance < bestDistance)
@@ -608,7 +608,7 @@ namespace SeamlessInteriors
             ModLogger.Warning($"[LEGACY] {id}: {why}. Import canceled.");
             ModLogger.Warning($"[LEGACY] {id}: this building may show too much loot this session; it will return to the normal loot flow on the next region load. It is tried again on a new save of this game.");
 
-            SeamlessInteriorsMod.SetLootGenerated(instance.Config, false);
+            Spawning.SetLootGenerated(instance.Config, false);
 
             WriteLegacyMarker(instance, result, instance.LegacySourceId, 0, 0, 0, 0);
             instance.LegacyImport = LegacyImportState.Failed;
@@ -647,7 +647,7 @@ namespace SeamlessInteriors
             {
                 var saveData = list.m_SaveDataList[index];
                 if (saveData == null || string.IsNullOrEmpty(saveData.m_ObjectName)) continue;
-                chosenNames.Add(SeamlessInteriorsMod.CleanGearName(saveData.m_ObjectName));
+                chosenNames.Add(Spawning.CleanGearName(saveData.m_ObjectName));
                 chosenPositions.Add(saveData.m_Position);
             }
 
@@ -673,7 +673,7 @@ namespace SeamlessInteriors
                     candidates++;
 
                     Vector3 localPosition = interiorTransform.InverseTransformPoint(gameObject.transform.position);
-                    string name = SeamlessInteriorsMod.CleanGearName(gameObject.name);
+                    string name = Spawning.CleanGearName(gameObject.name);
 
                     bool wasChosen = false;
                     for (int chosenIndex = 0; chosenIndex < chosenNames.Count; chosenIndex++)
@@ -841,7 +841,7 @@ namespace SeamlessInteriors
             // Clean object names, for the prefab-name fallback below.
             var names = new string[containers.Length];
             for (int index = 0; index < containers.Length; index++)
-                names[index] = (containers[index] != null) ? SeamlessInteriorsMod.CleanGearName(containers[index].gameObject.name) : null;
+                names[index] = (containers[index] != null) ? Spawning.CleanGearName(containers[index].gameObject.name) : null;
 
             var entries = new List<string>();
             int byGuid = 0, byPosition = 0, byName = 0, missed = 0;
@@ -881,7 +881,7 @@ namespace SeamlessInteriors
                 // 3) Same prefab, nearest one: a last resort so contents are not lost.
                 if (target < 0 && !string.IsNullOrEmpty(csd.m_PrefabName))
                 {
-                    string wanted = SeamlessInteriorsMod.CleanGearName(csd.m_PrefabName);
+                    string wanted = Spawning.CleanGearName(csd.m_PrefabName);
                     float bestSquaredDistance = CONTAINER_NAME_MATCH_RADIUS * CONTAINER_NAME_MATCH_RADIUS;
                     for (int innerIndex = 0; innerIndex < containers.Length; innerIndex++)
                     {
@@ -1054,7 +1054,7 @@ namespace SeamlessInteriors
             try { cleared = saveFormat.m_JunkManagedSerialized.m_ClearedJunk; }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[LEGACY] Reading the cleared junk flag failed", exception); }
 
-            string path = SeamlessInteriorsMod.GetJunkStateEntryName(instance);
+            string path = Junk.GetJunkStateEntryName(instance);
             if (path == null) return;
 
             SaveStore.Write(path, $"{{\"cleared\":{(cleared ? "true" : "false")}}}");
@@ -1418,7 +1418,7 @@ namespace SeamlessInteriors
         // Oversized items: reports anything in the player's building whose world scale is far from its prefab's.
         private static void DumpOversizedItemDiagnostics()
         {
-            var instance = SeamlessInteriorsMod.GetInstancePlayerIsIn();
+            var instance = Interactivity.GetInstancePlayerIsIn();
             if (instance == null || instance.MasterInterior == null)
             {
                 ModLogger.Info("[SCALE-DIAG] The player is not inside a clone scene, scan skipped.");

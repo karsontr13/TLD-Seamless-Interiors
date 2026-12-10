@@ -192,7 +192,7 @@ namespace SeamlessInteriors
                 return false;
             }
 
-            if (!regionHasBuildings || SeamlessInteriorsMod.s_RegionBatchDone) return true;
+            if (!regionHasBuildings || Environment.s_RegionBatchDone) return true;
             waitingFor = "the end of the region load";
             return false;
         }
@@ -220,7 +220,7 @@ namespace SeamlessInteriors
             }
 
             for (Transform node = transform; node != null; node = node.parent)
-                if (!node.gameObject.activeSelf && !SeamlessInteriorsMod.s_ExternalHideSet.Contains(node.gameObject.GetInstanceID())) return false;
+                if (!node.gameObject.activeSelf && !Visibility.s_ExternalHideSet.Contains(node.gameObject.GetInstanceID())) return false;
             return true;
         }
 
@@ -252,7 +252,7 @@ namespace SeamlessInteriors
             if (owner != null && owner.Config.IsParked && currentBuilding != owner.Config.ResolvedInstanceId)
             {
                 transform.SetParent(owner.MasterInterior.transform, true);
-                SeamlessInteriorsMod.FreezeGearPhysics(gear);
+                GearLeak.FreezeGearPhysics(gear);
             }
             else if (owner == null && currentBuilding != null && HasLeftParkedRoom(currentBuilding, transform.position))
             {
@@ -275,7 +275,7 @@ namespace SeamlessInteriors
                 SharedGuidOf(gameObject);
                 transform.SetParent(owner.MasterInterior.transform, true);
                 var placeable = gameObject.GetComponent<Il2CppTLD.Placement.Placeable>();
-                if (placeable != null && !SaveData.IsRoomsOwnObject(owner, placeable)) SeamlessInteriorsMod.MarkAdoptedPlaceableAsSpawned(owner, transform);
+                if (placeable != null && !SaveData.IsRoomsOwnObject(owner, placeable)) Spawning.MarkAdoptedPlaceableAsSpawned(owner, transform);
             }
             else if (owner == null && currentBuilding != null && HasLeftParkedRoom(currentBuilding, transform.position))
             {
@@ -323,7 +323,7 @@ namespace SeamlessInteriors
             int layer = -1;
             bool hidden = false;
             SeamlessInteriorInstance building = BuildingStandingAt(root.transform.position);
-            if (building != null && SeamlessInteriorsMod.PlayerInteriorId != building.Config.ResolvedInstanceId)
+            if (building != null && PlayerLocation.PlayerInteriorId != building.Config.ResolvedInstanceId)
             {
                 layer = SeamlessInteriorsMod.OutsideInHeldRoomLayer(building.Config.ResolvedInstanceId);
                 hidden = layer < 0 && building.Config.IsParked;
