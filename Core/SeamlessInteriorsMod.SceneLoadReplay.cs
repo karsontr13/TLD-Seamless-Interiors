@@ -171,12 +171,12 @@ namespace SeamlessInteriors
             foreach (var pair in record.ActiveBefore)
             {
                 try { if (pair.Key != null && pair.Key.activeSelf != pair.Value) pair.Key.SetActive(pair.Value); }
-                catch { }
+                catch (System.Exception exception) { ModLogger.ErrorOnce("[BUILDING-LOAD] Putting an object's active state back failed", exception); }
             }
             foreach (GameObject gameObject in record.Created)
             {
                 try { if (gameObject != null) UnityEngine.Object.Destroy(gameObject); }
-                catch { }
+                catch (System.Exception exception) { ModLogger.ErrorOnce("[BUILDING-LOAD] Destroying an object a mod created failed", exception); }
             }
 
             SeamlessInteriorInstance instance;
@@ -550,7 +550,7 @@ namespace SeamlessInteriors
                 if (record == null || gameObject == null || gameObject.activeSelf == value) return;
                 if (record.Seen.Add(gameObject.GetInstanceID())) record.ActiveBefore.Add(new KeyValuePair<GameObject, bool>(gameObject, !value));
             }
-            catch { }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[BUILDING-LOAD] Recording an object's active state failed", exception); }
         }
     }
 }

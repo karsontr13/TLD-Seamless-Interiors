@@ -269,7 +269,7 @@ namespace SeamlessInteriors
                     // Every frame from here on would throw the same way: stop this building only.
                     effects.Failed = true;
                     ModLogger.Warning($"[EXT-FX] {instance.Config.ResolvedInstanceId}: exterior effects stopped: {exception.Message}");
-                    try { ClearWindowGlow(effects); } catch { }
+                    try { ClearWindowGlow(effects); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[EXT-FX] ClearWindowGlow failed", cleanupException); }
                 }
             }
         }
@@ -763,7 +763,7 @@ namespace SeamlessInteriors
                 effects.GlowTarget = 0f;
                 if (!effects.GlowApplied) continue;
 
-                try { ClearWindowGlow(effects); } catch { }
+                try { ClearWindowGlow(effects); } catch (System.Exception exception) { ModLogger.ErrorOnce("[EXT-FX] ClearWindowGlow failed", exception); }
             }
 
             s_ExteriorEffectsGlowActive = false;

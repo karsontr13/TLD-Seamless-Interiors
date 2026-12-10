@@ -980,7 +980,7 @@ namespace SeamlessInteriors
             {
                 restoreInProgress = SaveGameSystem.IsRestoreInProgress() || SaveGameSystem.IsSceneRestoreInProgress();
             }
-            catch { }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[NEW-GAME] Reading whether a restore is in progress failed", exception); }
 
             var timeOfDay = GameManager.GetTimeOfDayComponent();
             bool looksLikeNewGame = isSupportedExteriorScene && !restoreInProgress

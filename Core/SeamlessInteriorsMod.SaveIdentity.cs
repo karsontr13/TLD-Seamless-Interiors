@@ -273,9 +273,9 @@ namespace SeamlessInteriors
         private static string[] CanaryKeys()
         {
             var keys = new List<string>(3);
-            try { if (!string.IsNullOrEmpty(SlotData.GLOBAL_KEY)) keys.Add(SlotData.GLOBAL_KEY); } catch { }
-            try { if (!string.IsNullOrEmpty(SlotData.INFO_KEY)) keys.Add(SlotData.INFO_KEY); } catch { }
-            try { if (!string.IsNullOrEmpty(SlotData.BOOT_KEY)) keys.Add(SlotData.BOOT_KEY); } catch { }
+            try { if (!string.IsNullOrEmpty(SlotData.GLOBAL_KEY)) keys.Add(SlotData.GLOBAL_KEY); } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-IDENTITY] Reading SlotData.GLOBAL_KEY failed", exception); }
+            try { if (!string.IsNullOrEmpty(SlotData.INFO_KEY)) keys.Add(SlotData.INFO_KEY); } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-IDENTITY] Reading SlotData.INFO_KEY failed", exception); }
+            try { if (!string.IsNullOrEmpty(SlotData.BOOT_KEY)) keys.Add(SlotData.BOOT_KEY); } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-IDENTITY] Reading SlotData.BOOT_KEY failed", exception); }
             return keys.ToArray();
         }
 
@@ -449,8 +449,8 @@ namespace SeamlessInteriors
             string internalName = null;
             string fileName = null;
 
-            try { internalName = slot.m_InternalName; } catch { }
-            try { fileName = slot.m_Filename; } catch { }
+            try { internalName = slot.m_InternalName; } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-IDENTITY] slot.m_InternalName failed", exception); }
+            try { fileName = slot.m_Filename; } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-IDENTITY] slot.m_Filename failed", exception); }
 
             if (string.IsNullOrEmpty(internalName) && string.IsNullOrEmpty(fileName)) return true;
 

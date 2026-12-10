@@ -443,14 +443,14 @@ namespace SeamlessInteriors
             if (s_GlassBreakSoundHardStopAt >= 0f && now >= s_GlassBreakSoundHardStopAt)
             {
                 s_GlassBreakSoundHardStopAt = -1f;
-                try { AkSoundEngine.ExecuteActionOnEvent(GLASS_BREAK_SOUND, AkActionOnEventType.AkActionOnEventType_Stop); } catch { }
+                try { AkSoundEngine.ExecuteActionOnEvent(GLASS_BREAK_SOUND, AkActionOnEventType.AkActionOnEventType_Stop); } catch (System.Exception exception) { ModLogger.ErrorOnce("[BROKEN-GLASS] AkSoundEngine.ExecuteActionOnEvent failed", exception); }
             }
         }
 
         private static void StopGlassBreakSound(int fadeMilliseconds)
         {
             if (s_GlassBreakSoundId == 0) return;
-            try { AkSoundEngine.StopPlayingID(s_GlassBreakSoundId, fadeMilliseconds, AkCurveInterpolation.AkCurveInterpolation_Linear); } catch { }
+            try { AkSoundEngine.StopPlayingID(s_GlassBreakSoundId, fadeMilliseconds, AkCurveInterpolation.AkCurveInterpolation_Linear); } catch (System.Exception exception) { ModLogger.ErrorOnce("[BROKEN-GLASS] AkSoundEngine.StopPlayingID failed", exception); }
             s_GlassBreakSoundId = 0;
         }
 

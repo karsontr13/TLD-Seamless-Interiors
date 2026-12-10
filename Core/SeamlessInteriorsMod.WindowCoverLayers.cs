@@ -1401,7 +1401,7 @@ namespace SeamlessInteriors
             catch (System.Exception exception)
             {
                 s_CoverFailedIn = s_WindowPortalInstanceId ?? "";
-                try { TeardownWindowCoverLayers(); } catch { }
+                try { TeardownWindowCoverLayers(); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[WINDOW-COVER] TeardownWindowCoverLayers failed", cleanupException); }
                 ModLogger.Warning($"[WINDOW-COVER] Turned off after an error: {exception.Message}");
             }
         }

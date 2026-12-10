@@ -236,7 +236,7 @@ namespace SeamlessInteriors
                 Renderer renderer = done.Renderer;
                 if (renderer == null) continue;
                 try { renderer.SetPropertyBlock(null); renderer.lightProbeUsage = done.Usage; }
-                catch { }
+                catch (System.Exception exception) { ModLogger.ErrorOnce("[INTERIOR-PROBES] Restoring a renderer's light probe use failed", exception); }
             }
             instance.ProbedRenderers.Clear();
             if (ReferenceEquals(instance, s_ProbeTarget)) s_ProbeTarget = null;

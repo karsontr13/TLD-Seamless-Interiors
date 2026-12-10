@@ -3570,13 +3570,13 @@ namespace SeamlessInteriors
 
         public static void TeardownOutsideInPortals()
         {
-            try { TeardownViewMotion(); } catch { }
+            try { TeardownViewMotion(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[OUTSIDE-IN] TeardownViewMotion failed", exception); }
             // First, and on its own: overlays left behind would hang painted frost in mid air over a
             // window the portal system has stopped drawing.
             DestroyOutsideInFrostOverlays();
 
             // The window models go back to the game's own choice of detail first, for the same reason.
-            try { PinOutsideInWindowModels(s_OutsideIn, false); } catch { }
+            try { PinOutsideInWindowModels(s_OutsideIn, false); } catch (System.Exception exception) { ModLogger.ErrorOnce("[OUTSIDE-IN] PinOutsideInWindowModels failed", exception); }
             // The shell gets its painted panes back before anything else can fail: a shell left
             // wearing invisible panes with nothing behind them is a building with holes in it.
             RestoreShellPanes();
@@ -3674,7 +3674,7 @@ namespace SeamlessInteriors
         private static void ReturnInteriorFromOutsideIn()
         {
             // Its wall cameras' grids and the room pieces they switch off belong to this borrowing.
-            try { DestroyOutsideInWall(s_OutsideIn); } catch { }
+            try { DestroyOutsideInWall(s_OutsideIn); } catch (System.Exception exception) { ModLogger.ErrorOnce("[OUTSIDE-IN] DestroyOutsideInWall failed", exception); }
             RestoreOutsideInRoomWindows();
 
             // The drifts go back ON, which is how the clone keeps them when no portal system is

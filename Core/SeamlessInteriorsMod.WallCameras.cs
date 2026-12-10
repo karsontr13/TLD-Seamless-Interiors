@@ -417,7 +417,7 @@ namespace SeamlessInteriors
             catch (System.Exception exception)
             {
                 s_WallCamerasFaulted = true;
-                try { StopWallCameras(); } catch { }
+                try { StopWallCameras(); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[WALL-CAMERA] StopWallCameras failed", cleanupException); }
                 ModLogger.Warning($"[WALL-CAMERA] The wall cameras failed and are off until the game is restarted; the windows show the painted pane: {exception}");
             }
         }
@@ -742,7 +742,7 @@ namespace SeamlessInteriors
         {
             if (s_WallCamerasFaulted) return;
             s_WallCamerasFaulted = true;
-            try { StopWallCameras(); UnhookWallShell(); } catch { }
+            try { StopWallCameras(); UnhookWallShell(); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[WALL-CAMERA] StopWallCameras failed", cleanupException); }
             ModLogger.Warning($"[WALL-CAMERA] Keeping the building out of the wall cameras failed; the wall cameras are off until the game is restarted: {exception.Message}");
         }
 
@@ -756,8 +756,8 @@ namespace SeamlessInteriors
 
         private static void TeardownWallCameras()
         {
-            try { RestoreWallShell(); } catch { }
-            try { UnhookWallShell(); } catch { }
+            try { RestoreWallShell(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[WALL-CAMERA] RestoreWallShell failed", exception); }
+            try { UnhookWallShell(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[WALL-CAMERA] UnhookWallShell failed", exception); }
             s_WallGroups.Clear();
             s_WallSlotGroup = null;
             s_WallVX.Clear(); s_WallVY.Clear(); s_WallVZ.Clear(); s_WallTextureCoordinate.Clear(); s_WallUVF.Clear();

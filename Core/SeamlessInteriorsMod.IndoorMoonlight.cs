@@ -113,7 +113,7 @@ namespace SeamlessInteriors
         {
             if (s_IndoorMoonlightFaulted) return;
             s_IndoorMoonlightFaulted = true;
-            try { EndIndoorMoonlight(); } catch { }
+            try { EndIndoorMoonlight(); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[INDOOR-MOONLIGHT] EndIndoorMoonlight failed", cleanupException); }
             ModLogger.Warning($"[INDOOR-MOONLIGHT] Dimming the moonlight inside rooms failed and is switched off until the game is restarted: {exception.Message}");
         }
     }

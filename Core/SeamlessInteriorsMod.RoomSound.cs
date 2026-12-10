@@ -212,7 +212,7 @@ namespace SeamlessInteriors
                 // Runs every frame: one failure ends it for the session, with the volume put back.
                 s_SoundHoldFailed = true;
                 s_SoundHeldForBlackScreen = false;
-                try { AkSoundEngine.SetRTPCValue("GLOBALVOLUME", s_SoundLevelAfterBlackScreen); } catch { }
+                try { AkSoundEngine.SetRTPCValue("GLOBALVOLUME", s_SoundLevelAfterBlackScreen); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[ROOM-SOUND] AkSoundEngine.SetRTPCValue failed", cleanupException); }
                 ModLogger.Info($"[ROOM-SOUND] the sound fade after the loading screen failed and will not be tried again this session: {exception.Message}");
             }
         }

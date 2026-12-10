@@ -250,7 +250,7 @@ namespace SeamlessInteriors
             ViewMotion viewMotion;
             if (!s_ViewMotions.TryGetValue(id, out viewMotion)) return;
             s_ViewMotions.Remove(id);
-            try { if (viewMotion.Camera != null && viewMotion.Buffer != null) viewMotion.Camera.RemoveCommandBuffer(CameraEvent.BeforeImageEffects, viewMotion.Buffer); } catch { }
+            try { if (viewMotion.Camera != null && viewMotion.Buffer != null) viewMotion.Camera.RemoveCommandBuffer(CameraEvent.BeforeImageEffects, viewMotion.Buffer); } catch (System.Exception exception) { ModLogger.ErrorOnce("[VIEW-MOTION] viewMotion.Camera.RemoveCommandBuffer failed", exception); }
             if (viewMotion.Earlier != null) { viewMotion.Earlier.Release(); Object.Destroy(viewMotion.Earlier); }
             if (viewMotion.Now != null) { viewMotion.Now.Release(); Object.Destroy(viewMotion.Now); }
             if (viewMotion.Show != null) Object.Destroy(viewMotion.Show);
@@ -261,7 +261,7 @@ namespace SeamlessInteriors
         {
             if (s_ViewMotionFaulted) return;
             s_ViewMotionFaulted = true;
-            try { TeardownViewMotion(); } catch { }
+            try { TeardownViewMotion(); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[VIEW-MOTION] TeardownViewMotion failed", cleanupException); }
             ModLogger.Warning($"[VIEW-MOTION] Telling the antialiasing how the views move failed and is off until the game is restarted; with TAA the views smear as they did before: {exception}");
         }
 
@@ -274,7 +274,7 @@ namespace SeamlessInteriors
                 if (s_ViewMotionOnPlayer != null && s_ViewMotionPlayer != null)
                     s_ViewMotionPlayer.RemoveCommandBuffer(CameraEvent.BeforeImageEffects, s_ViewMotionOnPlayer);
             }
-            catch { }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[VIEW-MOTION] Removing the player camera's motion buffer failed", exception); }
             s_ViewMotionPlayer = null;
             if (s_ViewMotionHooked) { Camera.onPreCull -= s_ViewMotionPreCull; s_ViewMotionHooked = false; }
         }

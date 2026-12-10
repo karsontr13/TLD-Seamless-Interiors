@@ -61,7 +61,7 @@ namespace SeamlessInteriors
             string burning = "?", life = "?", elapsed = "?", state = "?", registered = "?";
             string activeSelf = "?", parent = "?";
 
-            try { name = fire.gameObject.name; } catch { }
+            try { name = fire.gameObject.name; } catch (System.Exception exception) { ModLogger.ErrorOnce("[FIRE-DIAG] fire.gameObject.name failed", exception); }
 
             try
             {
@@ -70,18 +70,18 @@ namespace SeamlessInteriors
                 if (!string.IsNullOrEmpty(ModGuid(objectGuid))) guid = ModGuid(objectGuid);
                 else if (objectGuid != null && !string.IsNullOrEmpty(objectGuid.PDID)) guid = "PDID:" + objectGuid.PDID;
             }
-            catch { }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[FIRE-DIAG] Reading the fire's guid failed", exception); }
 
-            try { burning = fire.IsBurning().ToString(); } catch { }
-            try { life = fire.GetRemainingLifeTimeSeconds().ToString("F1"); } catch { }
-            try { elapsed = fire.m_ElapsedOnTODSeconds.ToString("F1"); } catch { }
-            try { state = fire.m_FireState.ToString(); } catch { }
-            try { registered = RealFires().Contains(fire).ToString(); } catch { }
-            try { activeSelf = fire.gameObject.activeSelf.ToString(); } catch { }
-            try { parent = fire.transform.parent != null ? fire.transform.parent.name : "ROOT"; } catch { }
+            try { burning = fire.IsBurning().ToString(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[FIRE-DIAG] fire.IsBurning failed", exception); }
+            try { life = fire.GetRemainingLifeTimeSeconds().ToString("F1"); } catch (System.Exception exception) { ModLogger.ErrorOnce("[FIRE-DIAG] fire.GetRemainingLifeTimeSeconds failed", exception); }
+            try { elapsed = fire.m_ElapsedOnTODSeconds.ToString("F1"); } catch (System.Exception exception) { ModLogger.ErrorOnce("[FIRE-DIAG] fire.m_ElapsedOnTODSeconds.ToString failed", exception); }
+            try { state = fire.m_FireState.ToString(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[FIRE-DIAG] fire.m_FireState.ToString failed", exception); }
+            try { registered = RealFires().Contains(fire).ToString(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[FIRE-DIAG] RealFires failed", exception); }
+            try { activeSelf = fire.gameObject.activeSelf.ToString(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[FIRE-DIAG] fire.gameObject.activeSelf.ToString failed", exception); }
+            try { parent = fire.transform.parent != null ? fire.transform.parent.name : "ROOT"; } catch (System.Exception exception) { ModLogger.ErrorOnce("[FIRE-DIAG] fire.transform.parent failed", exception); }
 
             Vector3 position = Vector3.zero;
-            try { position = fire.transform.position; } catch { }
+            try { position = fire.transform.position; } catch (System.Exception exception) { ModLogger.ErrorOnce("[FIRE-DIAG] fire.transform.position failed", exception); }
 
             return $"{id} '{name}' parent={parent} pos=({position.x:F2},{position.y:F2},{position.z:F2}) " +
                    $"guid={guid} burning={burning} remainingLifeSeconds={life} elapsed={elapsed} " +

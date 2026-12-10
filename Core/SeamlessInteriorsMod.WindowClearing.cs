@@ -140,7 +140,7 @@ namespace SeamlessInteriors
                         && cleanTarget.Hold.m_Timer >= cleanTarget.Hold.HoldTime - CLEAN_WINDOW_SOUND_FADE_SECONDS)
                     {
                         cleanTarget.SoundFading = true;
-                        try { AkSoundEngine.StopPlayingID(cleanTarget.SoundId, (int)(CLEAN_WINDOW_SOUND_FADE_SECONDS * 1000f), AkCurveInterpolation.AkCurveInterpolation_Linear); } catch { }
+                        try { AkSoundEngine.StopPlayingID(cleanTarget.SoundId, (int)(CLEAN_WINDOW_SOUND_FADE_SECONDS * 1000f), AkCurveInterpolation.AkCurveInterpolation_Linear); } catch (System.Exception exception) { ModLogger.ErrorOnce("[WINDOW-CLEAN] AkSoundEngine.StopPlayingID failed", exception); }
                     }
                 }
                 if (s_CleanTargetsFailureCount > 0 && Time.realtimeSinceStartup >= s_CleanTargetsHealthyAt) s_CleanTargetsFailureCount = 0;
@@ -151,7 +151,7 @@ namespace SeamlessInteriors
                 s_CleanTargetsFailureCount++;
                 s_CleanTargetsRetryAt = Time.realtimeSinceStartup + CLEAN_TARGETS_RETRY_SECONDS;
                 s_CleanTargetsHealthyAt = Time.realtimeSinceStartup + CLEAN_TARGETS_HEALTHY_SECONDS;
-                try { DestroyCleanTargets(); } catch { }
+                try { DestroyCleanTargets(); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[WINDOW-CLEAN] DestroyCleanTargets failed", cleanupException); }
                 s_CleanTargetsKey = null;
                 ModLogger.Error($"[WINDOW-CLEAN] Error {s_CleanTargetsFailureCount} of {CLEAN_TARGETS_MAXIMUM_FAILURES}{(s_CleanTargetsFailureCount >= CLEAN_TARGETS_MAXIMUM_FAILURES ? ", window cleaning is off until the game restarts" : ", trying again")}: {exception}");
             }
@@ -366,7 +366,7 @@ namespace SeamlessInteriors
             gameObject.transform.rotation = Quaternion.LookRotation(outward, up);
 
             // Registered here, so the quarter level can be set on it before its first sound.
-            try { AkSoundEngine.RegisterGameObj(gameObject, gameObject.name); } catch { }
+            try { AkSoundEngine.RegisterGameObj(gameObject, gameObject.name); } catch (System.Exception exception) { ModLogger.ErrorOnce("[WINDOW-CLEAN] AkSoundEngine.RegisterGameObj failed", exception); }
 
             var box = gameObject.AddComponent<BoxCollider>();
             box.size = new Vector3(width, height, CLEAN_TARGET_DEPTH);
@@ -443,7 +443,7 @@ namespace SeamlessInteriors
             // Already fading out with the ring: let the fade finish.
             if (!target.SoundFading)
             {
-                try { AkSoundEngine.StopPlayingID(target.SoundId, 50, AkCurveInterpolation.AkCurveInterpolation_Linear); } catch { }
+                try { AkSoundEngine.StopPlayingID(target.SoundId, 50, AkCurveInterpolation.AkCurveInterpolation_Linear); } catch (System.Exception exception) { ModLogger.ErrorOnce("[WINDOW-CLEAN] AkSoundEngine.StopPlayingID failed", exception); }
             }
             target.SoundId = 0;
             target.SoundFading = false;
@@ -695,7 +695,7 @@ namespace SeamlessInteriors
                 StopCleanSound(s_CleanTargets[index]);
                 var gameObject = s_CleanTargets[index].GameObject;
                 if (gameObject == null) continue;
-                try { AkSoundEngine.UnregisterGameObj(gameObject); } catch { }
+                try { AkSoundEngine.UnregisterGameObj(gameObject); } catch (System.Exception exception) { ModLogger.ErrorOnce("[WINDOW-CLEAN] AkSoundEngine.UnregisterGameObj failed", exception); }
                 Object.Destroy(gameObject);
             }
             s_CleanTargets.Clear();

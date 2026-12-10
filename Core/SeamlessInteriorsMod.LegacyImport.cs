@@ -416,7 +416,7 @@ namespace SeamlessInteriors
 
             Il2CppSystem.Collections.Generic.List<LoadScene> doors = null;
             try { doors = LoadScene.m_LoadScenesList; }
-            catch { }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[LEGACY] Reading the game's door list failed", exception); }
             if (doors == null) return null;
 
             string best = null;
@@ -770,7 +770,7 @@ namespace SeamlessInteriors
 
                 GearItemSaveDataProxy proxy = null;
                 try { proxy = Utils.DeserializeObject<GearItemSaveDataProxy>(serialized); }
-                catch { }
+                catch (System.Exception exception) { ModLogger.ErrorOnce("[LEGACY] Reading a gear item's saved data failed", exception); }
                 if (proxy == null) continue;
 
                 Vector3 position = proxy.m_Position;
@@ -1069,7 +1069,7 @@ namespace SeamlessInteriors
         {
             bool cleared = false;
             try { cleared = saveFormat.m_JunkManagedSerialized.m_ClearedJunk; }
-            catch { }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[LEGACY] Reading the cleared junk flag failed", exception); }
 
             string path = GetJunkStateEntryName(instance);
             if (path == null) return;
@@ -1113,7 +1113,7 @@ namespace SeamlessInteriors
             {
                 Il2CppTLD.Placement.PlaceableInfoSaveData info = null;
                 try { info = list[index]; }
-                catch { }
+                catch (System.Exception exception) { ModLogger.ErrorOnce("[LEGACY] Reading a placed object's save record failed", exception); }
 
                 // Only the guid is required: a "removed" record is a tombstone that carries nothing else.
                 if (info == null || string.IsNullOrEmpty(info.m_Guid)) continue;
@@ -1381,7 +1381,7 @@ namespace SeamlessInteriors
                 if (instance == null) continue;
 
                 string doorGuid = null;
-                try { doorGuid = FindLegacyDoorGuid(instance); } catch { }
+                try { doorGuid = FindLegacyDoorGuid(instance); } catch (System.Exception exception) { ModLogger.ErrorOnce("[LEGACY] FindLegacyDoorGuid failed", exception); }
 
                 // The marker file holds the reason for the state, so it is printed with it.
                 ModLogger.Info($"[LEGACY-DIAG] {instance.Config.ResolvedInstanceId}: scene='{instance.Config.InteriorSceneBaseName}' state={instance.LegacyImport} source={instance.LegacySource} id='{instance.LegacySourceId ?? "-"}' doorGUID='{doorGuid ?? "-"}' hydrated={instance.ContentHydrated} marker={DescribeLegacyMarker(instance)}");
@@ -1520,7 +1520,7 @@ namespace SeamlessInteriors
                                      && serialized.IndexOf("\"m_HasBeenBrokenDown\":true", System.StringComparison.Ordinal) >= 0;
                     }
                 }
-                catch { }
+                catch (System.Exception exception) { ModLogger.ErrorOnce("[LEGACY] Reading whether the object was broken down failed", exception); }
 
                 if (isOff)
                 {

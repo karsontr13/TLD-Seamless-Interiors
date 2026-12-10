@@ -16,7 +16,7 @@ namespace SeamlessInteriors
             // before the game restores it, and this wiped every building. Stale data is quarantined instead.
             if (HasOwnSaveIdentityFile()) return;
             try { if (SaveGameSystem.IsRestoreInProgress() || SaveGameSystem.IsSceneRestoreInProgress()) return; }
-            catch { }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[LOOT-ROLL] Reading whether a restore is in progress failed", exception); }
 
             // Less than ~3 minutes of played time means this is a fresh game.
             var timeOfDay = GameManager.GetTimeOfDayComponent();
@@ -377,7 +377,7 @@ namespace SeamlessInteriors
 
             // m_Weights is optional; missing entries default to weight 1.
             Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<int> rawWeights = null;
-            try { rawWeights = randomSpawnObject.m_Weights; } catch { }
+            try { rawWeights = randomSpawnObject.m_Weights; } catch (System.Exception exception) { ModLogger.ErrorOnce("[LOOT-ROLL] randomSpawnObject.m_Weights failed", exception); }
 
             for (int index = 0; index < list.Length; index++)
             {
@@ -398,7 +398,7 @@ namespace SeamlessInteriors
         {
             int enableCount = 1;
             try { enableCount = randomSpawnObject.GetNumObjectsToEnableCurrentXPMode(); }
-            catch { }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[LOOT-ROLL] Reading how many objects to enable failed", exception); }
 
             return Mathf.Clamp(enableCount, 0, candidateCount);
         }

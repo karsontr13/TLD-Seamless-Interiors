@@ -119,7 +119,7 @@ namespace SeamlessInteriors
                         continue;
                     }
 
-                    try { File.WriteAllText(GetExportFilePath(saveName, id, "_vanilla_export.json"), json); } catch { }
+                    try { File.WriteAllText(GetExportFilePath(saveName, id, "_vanilla_export.json"), json); } catch (System.Exception exception) { ModLogger.ErrorOnce("[UNINSTALL] File.WriteAllText failed", exception); }
                     ModLogger.Info($"[UNINSTALL] {id} -> '{key}': {summary}");
                     exported.Add(facts);
                     written++;
@@ -202,7 +202,7 @@ namespace SeamlessInteriors
                     if (removedNames.Count == 0) continue;
 
                     string backup = GetExportFilePath(saveName, region, "_region_before_export.json");
-                    try { if (!File.Exists(backup)) File.WriteAllText(backup, Utils.SerializeObject(saveFormat)); } catch { }
+                    try { if (!File.Exists(backup)) File.WriteAllText(backup, Utils.SerializeObject(saveFormat)); } catch (System.Exception exception) { ModLogger.ErrorOnce("[UNINSTALL] File.WriteAllText failed", exception); }
 
                     saveFormat.m_ContainerManagerSerialized = Utils.SerializeObject(list);
                     if (SaveGameSlots.SaveDataToSlot(slot, region, saveFormat))
@@ -230,7 +230,7 @@ namespace SeamlessInteriors
 
         private static void ShowExportMessage(string text)
         {
-            try { HUDMessage.AddMessage(text, 10f, true, true); } catch { }
+            try { HUDMessage.AddMessage(text, 10f, true, true); } catch (System.Exception exception) { ModLogger.ErrorOnce("[UNINSTALL] HUDMessage.AddMessage failed", exception); }
         }
 
         // Before a key is replaced, its current value is kept once in the mod's data folder.
@@ -241,7 +241,7 @@ namespace SeamlessInteriors
             string raw;
             if (TryLoadSlotString(saveName, key, false, out raw) && !string.IsNullOrEmpty(raw))
             {
-                try { File.WriteAllText(path, raw); } catch { }
+                try { File.WriteAllText(path, raw); } catch (System.Exception exception) { ModLogger.ErrorOnce("[UNINSTALL] File.WriteAllText failed", exception); }
             }
         }
 
@@ -270,7 +270,7 @@ namespace SeamlessInteriors
         {
             string wanted = instance.Config.InteriorSceneBaseName;
             Il2CppSystem.Collections.Generic.List<LoadScene> doors = null;
-            try { doors = LoadScene.m_LoadScenesList; } catch { }
+            try { doors = LoadScene.m_LoadScenesList; } catch (System.Exception exception) { ModLogger.ErrorOnce("[UNINSTALL] LoadScene.m_LoadScenesList failed", exception); }
             if (doors == null) return null;
 
             // A door of a town layout the save did not pick is switched off; the live one wins.
@@ -316,9 +316,9 @@ namespace SeamlessInteriors
             bool junkCleared = ReadJunkCleared(id + "_junk.json");
 
             float hours = 0f;
-            try { hours = GameManager.GetTimeOfDayComponent().GetHoursPlayedNotPaused(); } catch { }
+            try { hours = GameManager.GetTimeOfDayComponent().GetHoursPlayedNotPaused(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[UNINSTALL] GameManager.GetTimeOfDayComponent failed", exception); }
             int version = 4;
-            try { if (SaveGameSystem.m_SceneSaveGameFormatVersion > 0) version = SaveGameSystem.m_SceneSaveGameFormatVersion; } catch { }
+            try { if (SaveGameSystem.m_SceneSaveGameFormatVersion > 0) version = SaveGameSystem.m_SceneSaveGameFormatVersion; } catch (System.Exception exception) { ModLogger.ErrorOnce("[UNINSTALL] SaveGameSystem.m_SceneSaveGameFormatVersion failed", exception); }
 
             var builder = new StringBuilder(4096);
             builder.Append("{\"m_Version\":").Append(version);

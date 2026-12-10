@@ -152,7 +152,7 @@ namespace SeamlessInteriors
                         if (baseInteraction != null)
                             active = baseInteraction.GetIl2CppType().Name + " ('" + baseInteraction.gameObject.name + "')";
                     }
-                    catch { }
+                    catch (System.Exception exception) { ModLogger.ErrorOnce("[DIAG] Reading the active interaction failed", exception); }
                 }
             }
             catch (System.Exception exception) { active = "ERROR(" + exception.GetType().Name + ")"; }
@@ -196,7 +196,7 @@ namespace SeamlessInteriors
                         var instance = FindInstanceOwning(gameObject.transform);
                         if (instance != null) owner = instance.Config.ResolvedInstanceId;
                     }
-                    catch { }
+                    catch (System.Exception exception) { ModLogger.ErrorOnce("[DIAG] Finding the building that owns the object failed", exception); }
 
                     string locked = "?";
                     try
@@ -204,10 +204,10 @@ namespace SeamlessInteriors
                         var container = gameObject.GetComponent<Il2Cpp.Container>();
                         if (container != null) locked = container.IsSafeLocked().ToString();
                     }
-                    catch { }
+                    catch (System.Exception exception) { ModLogger.ErrorOnce("[DIAG] Reading the container's lock failed", exception); }
 
                     Vector3 position = Vector3.zero;
-                    try { position = gameObject.transform.position; } catch { }
+                    try { position = gameObject.transform.position; } catch (System.Exception exception) { ModLogger.ErrorOnce("[DIAG] gameObject.transform.position failed", exception); }
 
                     ModLogger.Info($"[DIAG]   safe '{gameObject.name}' owner={owner} active={ReadOrReportFailure(() => gameObject.activeInHierarchy.ToString())} locked={locked} pos=({position.x:F2},{position.y:F2},{position.z:F2}) parent={ReadOrReportFailure(() => gameObject.transform.parent != null ? gameObject.transform.parent.name : "ROOT")} scene={ReadOrReportFailure(() => gameObject.scene.name)}");
                 }
@@ -290,8 +290,8 @@ namespace SeamlessInteriors
 
             // ── SafeCracking ──────────────────────────────────────────────
             Il2Cpp.SafeCracking safe = null;
-            try { safe = gameObject.GetComponentInParent<Il2Cpp.SafeCracking>(); } catch { }
-            if (safe == null && container != null) { try { safe = container.GetSafe(); } catch { } }
+            try { safe = gameObject.GetComponentInParent<Il2Cpp.SafeCracking>(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[DIAG] gameObject.GetComponentInParent failed", exception); }
+            if (safe == null && container != null) { try { safe = container.GetSafe(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[DIAG] container.GetSafe failed", exception); } }
 
             if (safe != null)
             {
@@ -314,7 +314,7 @@ namespace SeamlessInteriors
                     if (it == null) continue;
 
                     string typeName = "BaseInteraction";
-                    try { typeName = it.GetIl2CppType().Name; } catch { }
+                    try { typeName = it.GetIl2CppType().Name; } catch (System.Exception exception) { ModLogger.ErrorOnce("[DIAG] it.GetIl2CppType failed", exception); }
 
                     // HoverText is cached and filled only while the interaction is being looked at; the container's own GetHoverText() and the typed interaction's IsEnabled/CanInteract are read instead of the base class's.
                     string computed = "-", actionText = "-";
@@ -354,7 +354,7 @@ namespace SeamlessInteriors
                     if (component == null) { names.Add("(olu)"); continue; }
 
                     string typeName = "?";
-                    try { typeName = component.GetIl2CppType().Name; } catch { }
+                    try { typeName = component.GetIl2CppType().Name; } catch (System.Exception exception) { ModLogger.ErrorOnce("[DIAG] component.GetIl2CppType failed", exception); }
 
                     // A disabled Behaviour is worth marking - "the component is there" and
                     // "the component is running" are different statements.
@@ -363,7 +363,7 @@ namespace SeamlessInteriors
                         var behaviour = component.TryCast<Behaviour>();
                         if (behaviour != null && !behaviour.enabled) typeName += "(disabled)";
                     }
-                    catch { }
+                    catch (System.Exception exception) { ModLogger.ErrorOnce("[DIAG] Reading whether the component is enabled failed", exception); }
 
                     names.Add(typeName);
                 }
@@ -392,7 +392,7 @@ namespace SeamlessInteriors
                     if (collider == null) continue;
 
                     string colliderTypeName = "?";
-                    try { colliderTypeName = collider.GetIl2CppType().Name; } catch { }
+                    try { colliderTypeName = collider.GetIl2CppType().Name; } catch (System.Exception exception) { ModLogger.ErrorOnce("[DIAG] collider.GetIl2CppType failed", exception); }
                     parts.Add($"{colliderTypeName}(enabled={ReadOrReportFailure(() => collider.enabled.ToString())},trigger={ReadOrReportFailure(() => collider.isTrigger.ToString())})");
                 }
 
@@ -464,7 +464,7 @@ namespace SeamlessInteriors
                         modes = names.Count == 0 ? "(empty)" : string.Join("/", names.ToArray());
                     }
                 }
-                catch { }
+                catch (System.Exception exception) { ModLogger.ErrorOnce("[DIAG] Reading the interaction modes failed", exception); }
 
                 ModLogger.Info($"[DIAG]      XP mode={mode} | DisableObjectForXPMode componentEnabled={ReadOrReportFailure(() => gate.enabled.ToString())} shouldDisableForThisMode={ReadOrReportFailure(() => gate.ShouldDisableForCurrentMode().ToString())} modesToDisable={modes} storySeparate={ReadOrReportFailure(() => gate.m_HandleStoryModesSeparately.ToString())}");
             }

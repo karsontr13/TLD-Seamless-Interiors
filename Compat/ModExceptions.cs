@@ -306,7 +306,7 @@ namespace SeamlessInteriors
                 string old = s_SCPlusLoad.Invoke(s_SCPlusData, new object[] { key }) as string;
                 if (!string.IsNullOrEmpty(old)) System.IO.File.WriteAllText(path, old);
             }
-            catch { }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[MOD-EXCEPTION] Keeping a copy of the data before export failed", exception); }
         }
 
         private static string Vector3Json(Vector3 vector)

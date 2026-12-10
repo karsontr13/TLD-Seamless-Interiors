@@ -780,7 +780,7 @@ namespace SeamlessInteriors
             catch (System.Exception exception)
             {
                 ModLogger.Warning($"[DOOR-FADE] The fade back failed, the screen is cleared at once: {exception.Message}");
-                try { CameraFade.FadeIn(0f, 0f, null); } catch { }
+                try { CameraFade.FadeIn(0f, 0f, null); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[DOOR-BUILD] CameraFade.FadeIn failed", cleanupException); }
             }
             s_DoorFadeBusy = false;
         }
@@ -852,7 +852,7 @@ namespace SeamlessInteriors
             catch (System.Exception exception)
             {
                 ModLogger.Warning($"[DOOR-BUILD] The fade back failed, the screen is cleared at once: {exception.Message}");
-                try { CameraFade.FadeIn(0f, 0f, null); } catch { }
+                try { CameraFade.FadeIn(0f, 0f, null); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[DOOR-BUILD] CameraFade.FadeIn failed", cleanupException); }
             }
         }
 

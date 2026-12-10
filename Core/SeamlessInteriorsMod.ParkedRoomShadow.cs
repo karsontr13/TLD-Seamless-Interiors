@@ -164,7 +164,7 @@ namespace SeamlessInteriors
         {
             if (s_RoomShadowFaulted) return;
             s_RoomShadowFaulted = true;
-            try { EndHidingParkedRoomShadow(); } catch { }
+            try { EndHidingParkedRoomShadow(); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[ROOM-SHADOW] EndHidingParkedRoomShadow failed", cleanupException); }
             ModLogger.Warning($"[ROOM-SHADOW] Hiding the parked room's shadow failed and is switched off until the game is restarted: {exception.Message}");
         }
     }

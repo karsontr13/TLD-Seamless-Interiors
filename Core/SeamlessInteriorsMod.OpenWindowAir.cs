@@ -61,7 +61,7 @@ namespace SeamlessInteriors
             catch (System.Exception exception)
             {
                 s_OpenAirFailed = true;
-                try { ResetOpenWindowAir(); } catch { }
+                try { ResetOpenWindowAir(); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[OPEN-WINDOW] ResetOpenWindowAir failed", cleanupException); }
                 ModLogger.Warning($"[OPEN-WINDOW] Turned off after an error: {exception.Message}");
             }
         }

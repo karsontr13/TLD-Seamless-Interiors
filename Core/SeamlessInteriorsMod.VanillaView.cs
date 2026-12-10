@@ -854,7 +854,7 @@ namespace SeamlessInteriors
                     return loaded;
                 }
             }
-            catch { }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[VANILLA-SPACE] Choosing the scene name for a save failed", exception); }
 
             return name;
         }
@@ -866,7 +866,7 @@ namespace SeamlessInteriors
         private static void Postfix(IndoorSpaceTrigger __instance, Collider __0)
         {
             try { SeamlessInteriorsMod.NoteForeignTriggerEvent(__instance, __0, true); }
-            catch { }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[VANILLA-SPACE] Noting a trigger enter failed", exception); }
         }
     }
 
@@ -876,7 +876,7 @@ namespace SeamlessInteriors
         private static void Postfix(IndoorSpaceTrigger __instance, Collider __0)
         {
             try { SeamlessInteriorsMod.NoteForeignTriggerEvent(__instance, __0, false); }
-            catch { }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[VANILLA-SPACE] Noting a trigger exit failed", exception); }
         }
     }
 

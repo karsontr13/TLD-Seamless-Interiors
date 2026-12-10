@@ -56,7 +56,7 @@ namespace SeamlessInteriors
                 foreach (object hook in s_RootViewHooks)
                 {
                     try { (hook as IDisposable)?.Dispose(); }
-                    catch { }
+                    catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[SCENE-ROOT-VIEW] Releasing a root view hook failed", cleanupException); }
                 }
                 s_RootViewHooks.Clear();
                 s_RootViewFailed = true;

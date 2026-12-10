@@ -62,7 +62,7 @@ namespace SeamlessInteriors
             catch (System.Exception exception)
             {
                 s_GlassWorkFailed = true;
-                try { DropGlassWorkTarget(); } catch { }
+                try { DropGlassWorkTarget(); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[WINDOW-GLASS] DropGlassWorkTarget failed", cleanupException); }
                 ModLogger.Warning($"[WINDOW-GLASS] Turned off after an error: {exception.Message}");
             }
         }
@@ -199,7 +199,7 @@ namespace SeamlessInteriors
         // The game's own message line, as for its other notices.
         private static void ShowGlassWorkMessage(string message)
         {
-            try { HUDMessage.AddMessage(message, false, false); } catch { }
+            try { HUDMessage.AddMessage(message, false, false); } catch (System.Exception exception) { ModLogger.ErrorOnce("[WINDOW-GLASS] HUDMessage.AddMessage failed", exception); }
         }
 
         // The game draws no Legacy transparent shader in its inspect view; the item takes the windows' own glass shader.

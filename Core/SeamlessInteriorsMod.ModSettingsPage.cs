@@ -46,7 +46,7 @@ namespace SeamlessInteriors
         private static void RefreshSettingsPage()
         {
             if (s_SettingsPage == null) return;
-            try { RefreshSettingsPageNow(); } catch { }
+            try { RefreshSettingsPageNow(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[SETTINGS] RefreshSettingsPageNow failed", exception); }
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

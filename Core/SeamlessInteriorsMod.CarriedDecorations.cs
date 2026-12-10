@@ -60,7 +60,7 @@ namespace SeamlessInteriors
 
             // The object is standing on the player: nothing needs to be asked of anyone.
             try { if (PlayerRefs.IsPlayerRoot(placeable.transform.root)) return true; }
-            catch { }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[CARRIED-DECOR] Reading whether the piece stands on the player failed", exception); }
 
             string guid = null;
             try { guid = placeable.m_Guid; }
@@ -148,7 +148,7 @@ namespace SeamlessInteriors
         {
             if (!IsCarriedDecoration(placeable)) return false;
             try { if (PlayerRefs.IsPlayerRoot(placeable.transform.root)) return true; }
-            catch { }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[CARRIED-DECOR] Reading whether the piece stands on the player failed", exception); }
 
             LoadCarriedOrigins();
             string origin;
@@ -194,7 +194,7 @@ namespace SeamlessInteriors
                 var playerManager = GameManager.GetPlayerManagerComponent();
                 if (IsAliveDirect(playerManager)) beingPlaced = playerManager.m_ObjectToPlace;
             }
-            catch { }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[CARRIED-DECOR] Reading the object being placed failed", exception); }
 
             // Collect first, switch off after: deactivating changes the registry while it is walked.
             s_CarriedToHide.Clear();

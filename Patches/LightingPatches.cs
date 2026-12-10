@@ -295,7 +295,7 @@ namespace SeamlessInteriors
         private static void KeepExteriorProbeInForce()
         {
             if (s_ViewOutSwapped || !KeepsExteriorProbe) return;
-            try { AmbientState.SetProbe(s_ExteriorAmbient.Probe); } catch { }
+            try { AmbientState.SetProbe(s_ExteriorAmbient.Probe); } catch (System.Exception exception) { ModLogger.ErrorOnce("[LIGHT-OWNER] AmbientState.SetProbe failed", exception); }
         }
 
         public static void BeginExteriorAmbientForViewOut()
@@ -345,15 +345,15 @@ namespace SeamlessInteriors
             if (KeepsExteriorProbe)
             {
                 // Set again under the room's intensity, which Apply has just put back.
-                try { AmbientState.SetProbe(s_ExteriorAmbient.Probe); } catch { }
+                try { AmbientState.SetProbe(s_ExteriorAmbient.Probe); } catch (System.Exception exception) { ModLogger.ErrorOnce("[LIGHT-OWNER] AmbientState.SetProbe failed", exception); }
             }
             else if (s_ExteriorAmbient.HasProbe && s_HasOwnerAmbient && s_OwnerAmbient.HasProbe)
             {
-                try { AmbientState.SetProbe(s_OwnerAmbient.Probe); } catch { }
+                try { AmbientState.SetProbe(s_OwnerAmbient.Probe); } catch (System.Exception exception) { ModLogger.ErrorOnce("[LIGHT-OWNER] AmbientState.SetProbe failed", exception); }
             }
             else if (s_ViewOutRoomProbeSaved)
             {
-                try { AmbientState.SetProbe(s_ViewOutRoomProbe); } catch { }
+                try { AmbientState.SetProbe(s_ViewOutRoomProbe); } catch (System.Exception exception) { ModLogger.ErrorOnce("[LIGHT-OWNER] AmbientState.SetProbe failed", exception); }
             }
             s_ViewOutRoomProbeSaved = false;
         }
@@ -524,7 +524,7 @@ namespace SeamlessInteriors
                 if (HasProbe)
                 {
                     try { SetProbe(Probe); }
-                    catch { }
+                    catch (System.Exception exception) { ModLogger.ErrorOnce("[LIGHT-OWNER] Setting the ambient probe failed", exception); }
                 }
             }
 

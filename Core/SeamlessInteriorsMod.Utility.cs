@@ -106,7 +106,7 @@ namespace SeamlessInteriors
                     }
                 }
             }
-            catch { }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[UTILITY] Reading whether the exterior is loaded failed", exception); }
 
             return s_ExteriorLoadedAnswer;
         }
@@ -200,7 +200,7 @@ namespace SeamlessInteriors
 
             string categoryName = null;
             try { categoryName = Il2CppTLD.Placement.PlaceableManager.CATEGORY_NAME; }
-            catch { }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[UTILITY] Reading PlaceableManager.CATEGORY_NAME failed", exception); }
 
             s_PlacementRootName = string.IsNullOrEmpty(categoryName) ? "DesignPlaceables" : categoryName;
             return s_PlacementRootName;
@@ -257,7 +257,7 @@ namespace SeamlessInteriors
                     if (state == Il2CppTLD.Placement.PlacementState.OnPlayer)
                         return true;
                 }
-                catch { }
+                catch (System.Exception exception) { ModLogger.ErrorOnce("[UTILITY] Reading a placeable's placement state failed", exception); }
             }
 
             return false;

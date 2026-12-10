@@ -269,7 +269,7 @@ namespace SeamlessInteriors
                     if (local.Count > 0) return local[0];
                 }
             }
-            catch { }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[UNINSTALL] Reading the local facts file failed", exception); }
             VanillaRoomFacts shipped;
             return ShippedFacts().TryGetValue(id, out shipped) ? shipped : null;
         }
@@ -310,7 +310,7 @@ namespace SeamlessInteriors
         private static void CaptureDoorFacts(SeamlessInteriorInstance instance, VanillaRoomFacts vanillaRoomFacts)
         {
             Il2CppSystem.Collections.Generic.List<LoadScene> doors = null;
-            try { doors = LoadScene.m_LoadScenesList; } catch { }
+            try { doors = LoadScene.m_LoadScenesList; } catch (System.Exception exception) { ModLogger.ErrorOnce("[UNINSTALL] LoadScene.m_LoadScenesList failed", exception); }
             if (doors == null) return;
 
             var mine = new List<LoadScene>();
@@ -398,7 +398,7 @@ namespace SeamlessInteriors
         {
             if (objectGuid == null) return null;
             string sceneGuid = null;
-            try { sceneGuid = !string.IsNullOrEmpty(ModGuid(objectGuid)) ? ModGuid(objectGuid) : objectGuid.PDID; } catch { }
+            try { sceneGuid = !string.IsNullOrEmpty(ModGuid(objectGuid)) ? ModGuid(objectGuid) : objectGuid.PDID; } catch (System.Exception exception) { ModLogger.ErrorOnce("[UNINSTALL] ModGuid failed", exception); }
             if (!string.IsNullOrEmpty(sceneGuid) && sceneGuid.EndsWith("_CLONE")) sceneGuid = sceneGuid.Substring(0, sceneGuid.Length - "_CLONE".Length);
             return string.IsNullOrEmpty(sceneGuid) ? null : sceneGuid;
         }

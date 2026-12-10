@@ -160,7 +160,7 @@ namespace SeamlessInteriors
             catch (System.Exception exception)
             {
                 s_WindowSashesFailed = true;
-                try { TeardownWindowSashes(); } catch { }
+                try { TeardownWindowSashes(); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[WINDOW-SASH] TeardownWindowSashes failed", cleanupException); }
                 ModLogger.Warning($"[WINDOW-SASH] Turned off after an error: {exception.Message}");
             }
         }
@@ -1293,7 +1293,7 @@ namespace SeamlessInteriors
             if (SashOfState(opening) == null || s_WindowPortalInstanceId == null) return;
             bool open = !IsRoomWindowOpen(s_WindowPortalInstanceId, opening);
             SetRoomWindowOpen(s_WindowPortalInstanceId, opening, open);
-            try { if (soundAt != null) GameAudioManager.PlaySound(open ? "Play_SndMechDoorWoodOpen1" : "Play_SndMechDoorWoodClose1", soundAt); } catch { }
+            try { if (soundAt != null) GameAudioManager.PlaySound(open ? "Play_SndMechDoorWoodOpen1" : "Play_SndMechDoorWoodClose1", soundAt); } catch (System.Exception exception) { ModLogger.ErrorOnce("[WINDOW-SASH] GameAudioManager.PlaySound failed", exception); }
             ModLogger.Info($"[WINDOW-SASH] {s_WindowPortalInstanceId}: room window {opening} {((open ? "opened." : "closed."))}");
         }
 
@@ -1402,7 +1402,7 @@ namespace SeamlessInteriors
             catch (System.Exception exception)
             {
                 s_OutsideOpenFailed = true;
-                try { TeardownOutsideSashes(); } catch { }
+                try { TeardownOutsideSashes(); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[WINDOW-SASH] TeardownOutsideSashes failed", cleanupException); }
                 ModLogger.Warning($"[WINDOW-SASH] Open windows seen from outside turned off after an error: {exception.Message}");
             }
         }
@@ -1739,7 +1739,7 @@ namespace SeamlessInteriors
                 ShowFrameTriangles(sash);
                 if (sash.HingeStrip != null) { var stripFilter = sash.HingeStrip.GetComponent<MeshFilter>(); if (stripFilter != null && stripFilter.sharedMesh != null) Object.Destroy(stripFilter.sharedMesh); Object.Destroy(sash.HingeStrip); }
             }
-            catch { }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[WINDOW-SASH] Destroying a sash's parts failed", exception); }
         }
     }
 }

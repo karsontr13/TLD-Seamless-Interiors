@@ -376,7 +376,7 @@ namespace SeamlessInteriors
 
             string suffix = null;
             try { suffix = Il2CppTLD.Placement.Placeable.SPAWNED_NAME_SUFFIX; }
-            catch { }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] Reading Placeable.SPAWNED_NAME_SUFFIX failed", exception); }
 
             s_SpawnedNameSuffix = string.IsNullOrEmpty(suffix) ? " (PLACED)" : suffix;
             return s_SpawnedNameSuffix;
@@ -751,7 +751,7 @@ namespace SeamlessInteriors
 
                 // Whoever switched it off is tracking it; stop them doing it again.
                 placeable.m_Invalidated = true;
-                try { Il2CppTLD.Placement.PlaceableManager.Remove(placeable); } catch { }
+                try { Il2CppTLD.Placement.PlaceableManager.Remove(placeable); } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] Il2CppTLD.Placement.PlaceableManager.Remove failed", exception); }
 
                 repaired++;
             }
@@ -806,7 +806,7 @@ namespace SeamlessInteriors
 
                 // Take it back off the game's books: the object is unregistered and invalidated like the clone's template placeables, so the game's scene restore does not switch it off from its own records.
                 placeable.m_Invalidated = true;
-                try { Il2CppTLD.Placement.PlaceableManager.Remove(placeable); } catch { }
+                try { Il2CppTLD.Placement.PlaceableManager.Remove(placeable); } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] Il2CppTLD.Placement.PlaceableManager.Remove failed", exception); }
 
                 return placeable.gameObject;
             }
@@ -1424,8 +1424,8 @@ namespace SeamlessInteriors
                     if (FindInstanceOwning(dup.transform) != null) continue;   // clone's own
 
                     string name = "?", parent = "ROOT";
-                    try { name = dup.gameObject.name; } catch { }
-                    try { if (dup.transform.parent != null) parent = dup.transform.parent.name; } catch { }
+                    try { name = dup.gameObject.name; } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] dup.gameObject.name failed", exception); }
+                    try { if (dup.transform.parent != null) parent = dup.transform.parent.name; } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] dup.transform.parent.name failed", exception); }
 
                     try
                     {
@@ -1460,8 +1460,8 @@ namespace SeamlessInteriors
                 if (fire == null || fire.gameObject == null) continue;
 
                 int score = 0;
-                try { if (IsFireStillAlive(fire)) score += 8; } catch { }
-                try { if (FindInstanceOwning(fire.transform) != null) score += 4; } catch { }
+                try { if (IsFireStillAlive(fire)) score += 8; } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] IsFireStillAlive failed", exception); }
+                try { if (FindInstanceOwning(fire.transform) != null) score += 4; } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] FindInstanceOwning failed", exception); }
 
                 try
                 {
@@ -1473,7 +1473,7 @@ namespace SeamlessInteriors
                             || transform.GetComponentInParent<Il2Cpp.Campfire>() != null) score += 2;
                     }
                 }
-                catch { }
+                catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] Scoring a fire failed", exception); }
 
                 if (score > bestScore) { bestScore = score; best = index; }
             }
@@ -1517,7 +1517,7 @@ namespace SeamlessInteriors
                 if (!burning.TryGetValue(key, out record)) continue;
 
                 bool alreadyLit = false;
-                try { alreadyLit = fire.IsBurning(); } catch { }
+                try { alreadyLit = fire.IsBurning(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] fire.IsBurning failed", exception); }
                 if (alreadyLit) continue;
 
                 work.Add(new KeyValuePair<Il2Cpp.Fire, string>(fire, record));
@@ -1562,8 +1562,8 @@ namespace SeamlessInteriors
                     if (s_DebugBounds)
                     {
                         bool lit = false; float life = 0f;
-                        try { lit = fire.IsBurning(); } catch { }
-                        try { life = fire.GetRemainingLifeTimeSeconds(); } catch { }
+                        try { lit = fire.IsBurning(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] fire.IsBurning failed", exception); }
+                        try { life = fire.GetRemainingLifeTimeSeconds(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] fire.GetRemainingLifeTimeSeconds failed", exception); }
 
                         ModLogger.Info($"[FIRE-RESTORE] '{fire.gameObject.name}' relit: burning={lit} remainingLife={life:F1}s pos=({position.x:F2},{position.y:F2},{position.z:F2})");
                     }
@@ -2345,7 +2345,7 @@ namespace SeamlessInteriors
                         if (handle.Status == UnityEngine.ResourceManagement.AsyncOperations.AsyncOperationStatus.Succeeded && handle.Result != null)
                             prefab = handle.Result;
                     }
-                    catch { }
+                    catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] Loading a gear prefab failed", exception); }
 
                     if (prefab == null) s_MissingGearPrefabs.Add(cleanName);
                 }

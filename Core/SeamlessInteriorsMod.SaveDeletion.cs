@@ -69,7 +69,7 @@ namespace SeamlessInteriors
                 if (SaveGameSystem.IsRestoreInProgress() || SaveGameSystem.IsSceneRestoreInProgress())
                     return;
             }
-            catch { }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DELETE] Reading whether a restore is in progress failed", exception); }
 
             List<string> names = CollectSaveNamesWithData();
             if (names.Count == 0) return;
@@ -199,15 +199,15 @@ namespace SeamlessInteriors
         private static bool IsSaveCurrentlyBeingPlayed(string saveName)
         {
             string current = null;
-            try { current = SaveGameSystem.m_CurrentSaveName; } catch { }
+            try { current = SaveGameSystem.m_CurrentSaveName; } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DELETE] SaveGameSystem.m_CurrentSaveName failed", exception); }
 
             if (string.IsNullOrEmpty(current)) return false;
             if (!string.Equals(current, saveName, System.StringComparison.Ordinal)) return false;
 
-            try { if (GameManager.IsMainMenuActive()) return false; } catch { }
+            try { if (GameManager.IsMainMenuActive()) return false; } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DELETE] GameManager.IsMainMenuActive failed", exception); }
 
             // No player object means no playthrough on screen; if even this cannot be answered the name match stands, since keeping data is the recoverable mistake.
-            try { if (GameManager.GetPlayerTransform() == null) return false; } catch { }
+            try { if (GameManager.GetPlayerTransform() == null) return false; } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DELETE] GameManager.GetPlayerTransform failed", exception); }
 
             return true;
         }

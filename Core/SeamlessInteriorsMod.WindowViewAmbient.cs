@@ -71,7 +71,7 @@ namespace SeamlessInteriors
         {
             if (s_ViewAmbientFaulted) return;
             s_ViewAmbientFaulted = true;
-            try { EndWindowViewAmbient(); } catch { }
+            try { EndWindowViewAmbient(); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[WINDOW-AMBIENT] EndWindowViewAmbient failed", cleanupException); }
             ModLogger.Warning($"[WINDOW-AMBIENT] Giving the window views the outdoor ambient light failed and is switched off until the game is restarted: {exception.Message}");
         }
     }

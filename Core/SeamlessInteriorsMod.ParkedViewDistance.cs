@@ -121,7 +121,7 @@ namespace SeamlessInteriors
         private static void FaultParkedViewDistance(System.Exception exception)
         {
             s_ParkedViewFaulted = true;
-            try { EndLimitingParkedViewDistance(); } catch { }
+            try { EndLimitingParkedViewDistance(); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[PARKED-VIEW] EndLimitingParkedViewDistance failed", cleanupException); }
             ModLogger.Warning($"[PARKED-VIEW] Turned off after an error: {exception.Message}");
         }
     }

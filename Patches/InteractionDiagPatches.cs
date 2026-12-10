@@ -28,7 +28,7 @@ namespace SeamlessInteriors
 
             string name = "?";
             try { name = component != null && component.gameObject != null ? component.gameObject.name : "(none)"; }
-            catch { }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[INTERACTION-DIAG] Reading the component's name failed", exception); }
 
             if (!alwaysLog && !Interesting(name)) return;
 

@@ -281,7 +281,7 @@ namespace SeamlessInteriors
             if (odd.Length > 0)
                 ModLogger.Info($"[WINDOW-MEASURE] {shellName}: windows that are not rectangles, their views cut to the glass's own outline (share of their rectangle the outline covers): {odd}.");
             int roomWindows = -1;
-            try { roomWindows = FindInteriorWindowOpenings(instance).Count; } catch { }
+            try { roomWindows = FindInteriorWindowOpenings(instance).Count; } catch (System.Exception exception) { ModLogger.ErrorOnce("[WINDOW-MEASURE] FindInteriorWindowOpenings failed", exception); }
             string verdict = result.Length == 0 ? "NO WINDOWS FOUND"
                            : roomWindows < 0 ? "the room's windows could not be counted"
                            : roomWindows == result.Length ? "same count as the room"
@@ -384,7 +384,7 @@ namespace SeamlessInteriors
             // Cached before the self-check, since a room whose windows are carried from the building asks for these spots and would otherwise call this measure recursively.
             s_MeasuredShellWindows[shellName] = spots.ToArray();
             int roomWindows = -1;
-            try { roomWindows = FindInteriorWindowOpenings(instance).Count; } catch { }
+            try { roomWindows = FindInteriorWindowOpenings(instance).Count; } catch (System.Exception exception) { ModLogger.ErrorOnce("[WINDOW-MEASURE] FindInteriorWindowOpenings failed", exception); }
             string message = $"[WINDOW-MEASURE] {shellName}: a building with its glass on many objects, measured {spots.Count} windows from the {owners.Count} objects the table names ({glassTriangles} glass triangles, unreadable {unreadable}); the room has {roomWindows}.";
             if (spots.Count == 0 || (roomWindows >= 0 && roomWindows != spots.Count)) ModLogger.Warning(message);
             else ModLogger.Info(message);

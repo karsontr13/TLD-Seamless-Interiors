@@ -217,7 +217,7 @@ namespace SeamlessInteriors
                 if (SaveGameSystem.IsRestoreInProgress() || SaveGameSystem.IsSceneRestoreInProgress())
                     target = null;
             }
-            catch { }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[JUNK] Reading whether a restore is in progress failed", exception); }
 
             int clearedHere = 0;
             int switchedBack = 0;

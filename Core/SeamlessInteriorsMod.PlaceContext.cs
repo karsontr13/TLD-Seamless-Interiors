@@ -534,7 +534,7 @@ namespace SeamlessInteriors
             if (!entry.DisabledBySI) return;
             entry.DisabledBySI = false;
             try { if (entry.Behaviour != null) entry.Behaviour.enabled = true; }
-            catch { }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[PLACE-CONTEXT] Switching a mod component back on failed", exception); }
         }
     }
 }
