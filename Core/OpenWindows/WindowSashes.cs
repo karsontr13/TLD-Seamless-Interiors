@@ -593,21 +593,111 @@ namespace SeamlessInteriors
             Transform paneRoot = opening.PaneRoot;
             if (paneRoot == null) { why = "no window object"; return null; }
 
-            MeshRenderer glassRenderer = null;
-            MeshFilter glassMeshFilter = null;
+            Vector3 origin = opening.GlassCenter, rightDirection = opening.Right, upDirection = opening.Up, outwardDirection = opening.Outward;
+            if (!FindSlideUpGlass(opening, out MeshFilter glassMeshFilter, out MeshRenderer glassRenderer, out MeshFilter upperGlassMeshFilter, out float paneGapLow, out float paneGapHigh, out why)) return null;
+            // A bay window may share one glass mesh and one frame mesh; each window takes its own part.
+            var glassSource = OriginalGlassMesh(glassMeshFilter.sharedMesh);
+            // Shared glass leaves the window's plane; reach is only set when the glass has a width.
+            float reach = opening.GlassWidth > 0.05f ? opening.GlassWidth * 0.5f + 0.1f : float.MaxValue;
+            bool sharedGlass = false;
+            foreach (var vertex in glassSource.vertices)
+                if (System.Math.Abs(NoGarbageMath.Dot(NoGarbageMath.Sub(glassMeshFilter.transform.TransformPoint(vertex), origin), outwardDirection)) > 0.03f) { sharedGlass = true; break; }
+            if (sharedGlass && reach == float.MaxValue) { why = "glass shared with other windows, and no width to part it"; return null; }
+            string sashName = sharedGlass ? "SI_Sash_" + index : "SI_Sash";
+            if (paneRoot.Find(sashName) != null) { why = "already has one"; return null; }
+            var frameMeshFilter = FindSashFrame(opening);
+            bool frameBeside = false;
+            if (frameMeshFilter == null) { frameMeshFilter = FindFrameBeside(opening, reach); frameBeside = frameMeshFilter != null; }
+            if (frameMeshFilter == null) { why = "no frame mesh"; return null; }
+
+            // The meeting rail: the glass is two panes, and the seam is the height between them.
+            var glassVerts = OwnGlassVerts(glassSource, glassMeshFilter.transform, origin, rightDirection, outwardDirection, sharedGlass ? reach : float.MaxValue);
+            if (glassVerts.Length < 4) { why = "no glass of its own"; return null; }
+            float seam = FindPaneSeam(opening, glassVerts, glassMeshFilter, upperGlassMeshFilter, out float lowest, out float highest);
+            if (float.IsNaN(seam)) { why = "the glass is one pane"; return null; }
+
+            var world = WorldVerts(frameMeshFilter);
+            // The opening inside the frame, from its room face, leaving out the rail round the seam.
+            MeasureFrameOpening(opening, world, frameBeside, seam, out bool[] near, out float roomFace, out float left, out float right, out float bottom);
+            float[] bays = FitSidesToGlass(opening, glassMeshFilter, glassVerts, sharedGlass, reach, lowest, ref left, ref right, ref bottom);
+            if (left == float.MinValue || right == float.MaxValue || bottom == float.MinValue || right - left < 0.2f || seam - bottom < 0.2f)
+            { why = "the frame's opening could not be read"; return null; }
+
+            // The frame's own meeting rail says where the seam is, more reliably than the glass does.
+            ReadMeetingRail(opening, world, near, bays, left, right, seam, out float railLow, out float railHigh);
+            // Two panes of their own: the rail is the gap between them.
+            if (upperGlassMeshFilter != null) { railLow = paneGapLow; railHigh = paneGapHigh; }
+            float sashTop = seam + SASH_RAIL_OVER_SEAM;
+            if (railLow < railHigh) { seam = (railLow + railHigh) * 0.5f; sashTop = railHigh; }
+            // A bay's sides are where its rail meets the jamb or post, so the sash does not stand in them.
+            if (bays != null)
+            {
+                NarrowBaysToRail(opening, world, near, bays, seam);
+                left = bays[0]; right = bays[bays.Length - 1];
+            }
+            if (roomFace > -2f * SASH_DEPTH_GAP - 0.02f) { why = "no room for a sash between the frame's face and the glass"; return null; }
+
+            var sash = new WindowSash { Opening = index, PaneRoot = paneRoot, Up = upDirection, Right = rightDirection, Outward = outwardDirection, Seam = seam };
+            float backOffset = roomFace + SASH_DEPTH_GAP, frontOffset = -SASH_DEPTH_GAP;
+            // A double window's frame has no faces behind its rail, so its sashes stand in front of the rail between the jambs; so does a sash whose frame is beside the glass.
+            if (bays != null || frameBeside)
+            {
+                float railFace = FindRailFace(opening, world, near, bays, left, right, seam);
+                // On a flat frame face the sash stands proud of it.
+                frontOffset = railFace - SASH_DEPTH_GAP;
+                backOffset = frontOffset - 0.024f;
+                cutFrame = false;
+            }
+            sash.SashMid = (backOffset + frontOffset) * 0.5f;
+            sash.Slide = (seam - bottom) * SASH_SLIDE_SHARE;
+            // The sash goes up until the glass's bottom edge is behind the rail.
+            if (railLow < railHigh) sash.Slide = System.Math.Min(System.Math.Max(sash.Slide, railLow + SASH_GLASS_INTO_RAIL - lowest), seam - bottom + 0.03f);
+            // A shorter upper pane must not let the sash run past the head.
+            sash.Slide = System.Math.Min(sash.Slide, highest - SASH_GLASS_INTO_RAIL - sashTop);
+
+            // The frame's rail keeps its outer half, so the sash passes it on the room side.
+            if (cutFrame)
+            {
+                CutFrameRail(opening, sash, frameMeshFilter, world, near, bays, left, right, seam);
+            }
+
+            sash.GameObject = new GameObject(sashName);
+            sash.GameObject.layer = frameMeshFilter.gameObject.layer;
+            sash.GameObject.transform.SetParent(paneRoot, false);
+            sash.RailTop = sashTop;
+            sash.EdgeLeft = left + SASH_INSET; sash.EdgeRight = right - SASH_INSET; sash.EdgeBottom = bottom + SASH_INSET;
+            if (bays != null)
+            {
+                sash.Bays = new float[bays.Length];
+                for (int bayIndex = 0; bayIndex < bays.Length; bayIndex += 2) { sash.Bays[bayIndex] = bays[bayIndex] + SASH_INSET; sash.Bays[bayIndex + 1] = bays[bayIndex + 1] - SASH_INSET; }
+            }
+            AddSashBars(opening, sash, frameMeshFilter, frameBeside, left, right, seam, sashTop, railLow, railHigh, backOffset, frontOffset);
+
+            // The glass: its upper pane stays, its lower pane rides on the sash.
+            HangLowerPaneOnSash(opening, sash, glassMeshFilter, glassRenderer, glassSource, sharedGlass, reach, seam);
+
+            return sash;
+        }
+
+        // Picks the glass a sash is cut from; with two stacked panes, the lower one and the gap between them.
+        private static bool FindSlideUpGlass(InteriorWindowOpening opening, out MeshFilter glassMeshFilter, out MeshRenderer glassRenderer, out MeshFilter upperGlassMeshFilter, out float paneGapLow, out float paneGapHigh, out string why)
+        {
+            why = null;
+            Vector3 origin = opening.GlassCenter, upDirection = opening.Up;
+            glassRenderer = null;
+            glassMeshFilter = null;
+            upperGlassMeshFilter = null;
+            paneGapLow = 0f;
+            paneGapHigh = 0f;
             if (opening.Glass != null)
                 foreach (var renderer in opening.Glass)
                 {
                     var meshFilter = renderer != null ? renderer.GetComponent<MeshFilter>() : null;
                     if (meshFilter != null && meshFilter.sharedMesh != null && meshFilter.sharedMesh.isReadable) { glassRenderer = renderer as MeshRenderer; glassMeshFilter = meshFilter; break; }
                 }
-            if (glassMeshFilter == null || glassRenderer == null) { why = "no readable glass"; return null; }
+            if (glassMeshFilter == null || glassRenderer == null) { why = "no readable glass"; return false; }
 
-            Vector3 origin = opening.GlassCenter, rightDirection = opening.Right, upDirection = opening.Up, outwardDirection = opening.Outward;
-            // Coastal House H: each pane is its own glass object, one over the other. The
-            // lower one rides on the sash whole; the upper one is left as it is.
-            MeshFilter upperGlassMeshFilter = null;
-            float paneGapLow = 0f, paneGapHigh = 0f;
+            // Two panes as separate glass objects, one over the other: the lower one rides on the sash.
             if (opening.Glass != null && opening.Glass.Count >= 2)
             {
                 MeshFilter low = null, high = null;
@@ -625,52 +715,44 @@ namespace SeamlessInteriors
                 {
                     glassMeshFilter = low; glassRenderer = low.GetComponent<MeshRenderer>(); upperGlassMeshFilter = high;
                     paneGapLow = lowTop; paneGapHigh = highBottom;
-                    if (glassRenderer == null) { why = "no readable glass"; return null; }
+                    if (glassRenderer == null) { why = "no readable glass"; return false; }
                 }
             }
-            // The farmhouse parlour's bay: its three windows are one glass mesh and one frame mesh beside it
-            //. Each window takes its own part of them; its sash is named for it.
-            var glassSource = OriginalGlassMesh(glassMeshFilter.sharedMesh);
-            // Shared glass leaves the window's plane (the bay's side windows stand at an angle). Most farmhouse
-            // windows report no glass width, so reach is only set when there is one.
-            float reach = opening.GlassWidth > 0.05f ? opening.GlassWidth * 0.5f + 0.1f : float.MaxValue;
-            bool sharedGlass = false;
-            foreach (var vertex in glassSource.vertices)
-                if (System.Math.Abs(NoGarbageMath.Dot(NoGarbageMath.Sub(glassMeshFilter.transform.TransformPoint(vertex), origin), outwardDirection)) > 0.03f) { sharedGlass = true; break; }
-            if (sharedGlass && reach == float.MaxValue) { why = "glass shared with other windows, and no width to part it"; return null; }
-            string sashName = sharedGlass ? "SI_Sash_" + index : "SI_Sash";
-            if (paneRoot.Find(sashName) != null) { why = "already has one"; return null; }
-            var frameMeshFilter = FindSashFrame(opening);
-            bool frameBeside = false;
-            if (frameMeshFilter == null) { frameMeshFilter = FindFrameBeside(opening, reach); frameBeside = frameMeshFilter != null; }
-            if (frameMeshFilter == null) { why = "no frame mesh"; return null; }
+            return true;
+        }
 
-            // The meeting rail: the glass is two panes, and the seam is the height between them.
-            var glassVerts = OwnGlassVerts(glassSource, glassMeshFilter.transform, origin, rightDirection, outwardDirection, sharedGlass ? reach : float.MaxValue);
-            if (glassVerts.Length < 4) { why = "no glass of its own"; return null; }
+        // The height where the two panes meet, nearest the middle, and the glass's lowest and highest points; NaN with one pane.
+        private static float FindPaneSeam(InteriorWindowOpening opening, Vector3[] glassVerts, MeshFilter glassMeshFilter, MeshFilter upperGlassMeshFilter, out float lowest, out float highest)
+        {
+            Vector3 origin = opening.GlassCenter, upDirection = opening.Up;
             var heights = new List<float>();
             foreach (var vertex in glassVerts) heights.Add(NoGarbageMath.Dot(NoGarbageMath.Sub(glassMeshFilter.transform.TransformPoint(vertex), origin), upDirection));
             if (upperGlassMeshFilter != null)
                 foreach (var vertex in upperGlassMeshFilter.sharedMesh.vertices) heights.Add(NoGarbageMath.Dot(NoGarbageMath.Sub(upperGlassMeshFilter.transform.TransformPoint(vertex), origin), upDirection));
             heights.Sort();
-            float lowest = heights[0], highest = heights[heights.Count - 1];
+            lowest = heights[0];
+            highest = heights[heights.Count - 1];
             float seam = float.NaN;
             foreach (float height in heights)
                 if (height > lowest + 0.05f && height < highest - 0.05f && (float.IsNaN(seam) || System.Math.Abs(height) < System.Math.Abs(seam))) seam = height;
-            if (float.IsNaN(seam)) { why = "the glass is one pane"; return null; }
+            return seam;
+        }
 
-            // The opening inside the frame, from its room face, leaving out the rail round the seam.
-            var frameTransform = frameMeshFilter.transform;
-            float roomFace = float.MaxValue;
-            var world = WorldVerts(frameMeshFilter);
+        // Reads this window's frame points, its room face and the opening inside it.
+        private static void MeasureFrameOpening(InteriorWindowOpening opening, Vector3[] world, bool frameBeside, float seam, out bool[] near, out float roomFace, out float left, out float right, out float bottom)
+        {
+            Vector3 origin = opening.GlassCenter, rightDirection = opening.Right, upDirection = opening.Up, outwardDirection = opening.Outward;
+            roomFace = float.MaxValue;
             // A frame beside the glass may hold other windows' frames too: only this window's part counts.
-            var near = new bool[world.Length];
+            near = new bool[world.Length];
             for (int innerIndex = 0; innerIndex < world.Length; innerIndex++)
             {
                 near[innerIndex] = !frameBeside || IsNearOpening(NoGarbageMath.Sub(world[innerIndex], origin), opening, rightDirection, upDirection, outwardDirection);
                 if (near[innerIndex]) roomFace = System.Math.Min(roomFace, NoGarbageMath.Dot(NoGarbageMath.Sub(world[innerIndex], origin), outwardDirection));
             }
-            float left = float.MinValue, right = float.MaxValue, bottom = float.MinValue;
+            left = float.MinValue;
+            right = float.MaxValue;
+            bottom = float.MinValue;
             for (int innerIndex = 0; innerIndex < world.Length; innerIndex++)
             {
                 if (!near[innerIndex]) continue;
@@ -680,6 +762,12 @@ namespace SeamlessInteriors
                 if (rightCoordinate < 0f) left = System.Math.Max(left, rightCoordinate); else right = System.Math.Min(right, rightCoordinate);
                 if (upCoordinate < seam) bottom = System.Math.Max(bottom, upCoordinate);
             }
+        }
+
+        // Takes edges the frame read badly from the glass instead; returns the bays of a double window, or null.
+        private static float[] FitSidesToGlass(InteriorWindowOpening opening, MeshFilter glassMeshFilter, Vector3[] glassVerts, bool sharedGlass, float reach, float lowest, ref float left, ref float right, ref float bottom)
+        {
+            Vector3 origin = opening.GlassCenter, rightDirection = opening.Right, outwardDirection = opening.Outward;
             // A frame's room-most points can stand on one side only, so an edge more than a few centimetres off the glass's own is taken from the glass instead.
             float glassLeft = float.MaxValue, glassRight = float.MinValue;
             foreach (var vertex in glassVerts)
@@ -687,120 +775,102 @@ namespace SeamlessInteriors
                 float rightCoordinate = NoGarbageMath.Dot(NoGarbageMath.Sub(glassMeshFilter.transform.TransformPoint(vertex), origin), rightDirection);
                 glassLeft = System.Math.Min(glassLeft, rightCoordinate); glassRight = System.Math.Max(glassRight, rightCoordinate);
             }
-            // A double window (farmhouse) has its glass in two bays with a post between: each bay is a sash,
-            // and both ride up together. Its sides are the glass's own.
+            // A double window has two bays with a post between: each is a sash, with the glass's own sides.
             float[] bays = GlassBays(glassMeshFilter, origin, rightDirection, outwardDirection, sharedGlass ? reach : float.MaxValue);
             if (bays != null) { left = glassLeft; right = glassRight; }
             if (left == float.MinValue || System.Math.Abs(left - glassLeft) > SASH_EDGE_OFF_GLASS) left = glassLeft;
             if (right == float.MaxValue || System.Math.Abs(right - glassRight) > SASH_EDGE_OFF_GLASS) right = glassRight;
             if (bottom == float.MinValue || System.Math.Abs(bottom - lowest) > SASH_EDGE_OFF_GLASS) bottom = lowest;
-            // The sides stand alike round the glass: the farmhouse rail's end read as the right side, 4.6 cm out.
+            // The sides stand alike round the glass.
             float outsideLeft = glassLeft - left, outsideRight = right - glassRight;
             if (System.Math.Abs(outsideLeft - outsideRight) > 0.02f) { if (outsideLeft > outsideRight) left = glassLeft - outsideRight; else right = glassRight + outsideLeft; }
-            if (left == float.MinValue || right == float.MaxValue || bottom == float.MinValue || right - left < 0.2f || seam - bottom < 0.2f)
-            { why = "the frame's opening could not be read"; return null; }
+            return bays;
+        }
 
-            // The frame's own meeting rail says where the seam is: the glass is mounted upside down in half
-            // the Camp Office's windows, which put its pane seam 7 cm off the rail.
-            float railLow = float.MaxValue, railHigh = float.MinValue;
+        // The lowest and highest points of the frame's rail round the seam.
+        private static void ReadMeetingRail(InteriorWindowOpening opening, Vector3[] world, bool[] near, float[] bays, float left, float right, float seam, out float railLow, out float railHigh)
+        {
+            Vector3 origin = opening.GlassCenter, rightDirection = opening.Right, upDirection = opening.Up, outwardDirection = opening.Outward;
+            railLow = float.MaxValue;
+            railHigh = float.MinValue;
             for (int innerIndex = 0; innerIndex < world.Length; innerIndex++)
             {
                 if (!near[innerIndex]) continue;
                 Vector3 cornerOffset = NoGarbageMath.Sub(world[innerIndex], origin);
                 float rightCoordinate = NoGarbageMath.Dot(cornerOffset, rightDirection), upCoordinate = NoGarbageMath.Dot(cornerOffset, upDirection);
-                // The rail runs into the jambs, past the opening's sides. Room side only: Trapper's outer trim
-                // is ragged round the seam.
+                // The rail runs into the jambs; only the room side is read, as outer trim can be ragged.
                 if (NoGarbageMath.Dot(cornerOffset, outwardDirection) >= 0f || !InBays(rightCoordinate, bays, left, right, 0.1f) || System.Math.Abs(upCoordinate - seam) > 0.15f) continue;
                 railLow = System.Math.Min(railLow, upCoordinate); railHigh = System.Math.Max(railHigh, upCoordinate);
             }
-            // Two panes of their own: the rail is the gap between them. Read from the frame, Grey Mother's took
-            // in a mullion's end 14 cm above it.
-            if (upperGlassMeshFilter != null) { railLow = paneGapLow; railHigh = paneGapHigh; }
-            float sashTop = seam + SASH_RAIL_OVER_SEAM;
-            if (railLow < railHigh) { seam = (railLow + railHigh) * 0.5f; sashTop = railHigh; }
-            // A bay's sides are where its rail meets the jamb or post: the glass runs 2 cm into them, and a
-            // sash that wide stood in the jamb.
-            if (bays != null)
-            {
-                for (int bayIndex = 0; bayIndex < bays.Length; bayIndex += 2)
-                {
-                    float lowerBound = float.MaxValue, upperBound = float.MinValue;
-                    for (int innerIndex = 0; innerIndex < world.Length; innerIndex++)
-                    {
-                        if (!near[innerIndex]) continue;
-                        Vector3 cornerOffset = NoGarbageMath.Sub(world[innerIndex], origin);
-                        float rightCoordinate = NoGarbageMath.Dot(cornerOffset, rightDirection), upCoordinate = NoGarbageMath.Dot(cornerOffset, upDirection);
-                        if (NoGarbageMath.Dot(cornerOffset, outwardDirection) >= 0f || System.Math.Abs(upCoordinate - seam) > 0.1f || rightCoordinate < bays[bayIndex] - 0.03f || rightCoordinate > bays[bayIndex + 1] + 0.03f) continue;
-                        lowerBound = System.Math.Min(lowerBound, rightCoordinate); upperBound = System.Math.Max(upperBound, rightCoordinate);
-                    }
-                    if (lowerBound > bays[bayIndex] && lowerBound - bays[bayIndex] < SASH_EDGE_OFF_GLASS) bays[bayIndex] = lowerBound;
-                    if (upperBound < bays[bayIndex + 1] && bays[bayIndex + 1] - upperBound < SASH_EDGE_OFF_GLASS) bays[bayIndex + 1] = upperBound;
-                }
-                left = bays[0]; right = bays[bays.Length - 1];
-            }
-            if (roomFace > -2f * SASH_DEPTH_GAP - 0.02f) { why = "no room for a sash between the frame's face and the glass"; return null; }
+        }
 
-            var sash = new WindowSash { Opening = index, PaneRoot = paneRoot, Up = upDirection, Right = rightDirection, Outward = outwardDirection, Seam = seam };
-            float backOffset = roomFace + SASH_DEPTH_GAP, frontOffset = -SASH_DEPTH_GAP;
-            // A double window's frame has no faces behind its rail, so its sashes stand in front of the rail between the jambs; so does a sash whose frame is beside the glass.
-            if (bays != null || frameBeside)
+        // Narrows each bay's sides to where its rail meets the jamb or post.
+        private static void NarrowBaysToRail(InteriorWindowOpening opening, Vector3[] world, bool[] near, float[] bays, float seam)
+        {
+            Vector3 origin = opening.GlassCenter, rightDirection = opening.Right, upDirection = opening.Up, outwardDirection = opening.Outward;
+            for (int bayIndex = 0; bayIndex < bays.Length; bayIndex += 2)
             {
-                float railFace = 0f;
+                float lowerBound = float.MaxValue, upperBound = float.MinValue;
                 for (int innerIndex = 0; innerIndex < world.Length; innerIndex++)
                 {
                     if (!near[innerIndex]) continue;
                     Vector3 cornerOffset = NoGarbageMath.Sub(world[innerIndex], origin);
-                    if (System.Math.Abs(NoGarbageMath.Dot(cornerOffset, upDirection) - seam) < 0.1f && InBays(NoGarbageMath.Dot(cornerOffset, rightDirection), bays, left, right, 0.01f))
-                        railFace = System.Math.Min(railFace, NoGarbageMath.Dot(cornerOffset, outwardDirection));
+                    float rightCoordinate = NoGarbageMath.Dot(cornerOffset, rightDirection), upCoordinate = NoGarbageMath.Dot(cornerOffset, upDirection);
+                    if (NoGarbageMath.Dot(cornerOffset, outwardDirection) >= 0f || System.Math.Abs(upCoordinate - seam) > 0.1f || rightCoordinate < bays[bayIndex] - 0.03f || rightCoordinate > bays[bayIndex + 1] + 0.03f) continue;
+                    lowerBound = System.Math.Min(lowerBound, rightCoordinate); upperBound = System.Math.Max(upperBound, rightCoordinate);
                 }
-                // Coastal House H's frame is one flat face: the sash stands proud of it.
-                frontOffset = railFace - SASH_DEPTH_GAP;
-                backOffset = frontOffset - 0.024f;
-                cutFrame = false;
+                if (lowerBound > bays[bayIndex] && lowerBound - bays[bayIndex] < SASH_EDGE_OFF_GLASS) bays[bayIndex] = lowerBound;
+                if (upperBound < bays[bayIndex + 1] && bays[bayIndex + 1] - upperBound < SASH_EDGE_OFF_GLASS) bays[bayIndex + 1] = upperBound;
             }
-            sash.SashMid = (backOffset + frontOffset) * 0.5f;
-            sash.Slide = (seam - bottom) * SASH_SLIDE_SHARE;
-            // The glass runs on below the frame's sill, so raised it showed a strip under the rail: it goes up until its bottom edge is behind the rail.
-            if (railLow < railHigh) sash.Slide = System.Math.Min(System.Math.Max(sash.Slide, railLow + SASH_GLASS_INTO_RAIL - lowest), seam - bottom + 0.03f);
-            // Trapper's upper pane is shorter than the lower, so raised it ran past the head.
-            sash.Slide = System.Math.Min(sash.Slide, highest - SASH_GLASS_INTO_RAIL - sashTop);
+        }
 
-            // The frame's rail keeps its outer half, so the sash passes it on the room side.
-            if (cutFrame)
+        // How far into the room the frame's rail stands.
+        private static float FindRailFace(InteriorWindowOpening opening, Vector3[] world, bool[] near, float[] bays, float left, float right, float seam)
+        {
+            Vector3 origin = opening.GlassCenter, rightDirection = opening.Right, upDirection = opening.Up, outwardDirection = opening.Outward;
+            float railFace = 0f;
+            for (int innerIndex = 0; innerIndex < world.Length; innerIndex++)
             {
-                sash.FrameMf = frameMeshFilter;
-                sash.FrameOwn = frameMeshFilter.sharedMesh;
-                sash.FrameCut = Object.Instantiate(sash.FrameOwn);
-                var frameVertices = CopyVerts(sash.FrameOwn);
-                for (int innerIndex = 0; innerIndex < world.Length; innerIndex++)
-                {
-                    if (!near[innerIndex]) continue;
-                    Vector3 cornerOffset = NoGarbageMath.Sub(world[innerIndex], origin);
-                    float depthCoordinate = NoGarbageMath.Dot(cornerOffset, outwardDirection), rightCoordinate = NoGarbageMath.Dot(cornerOffset, rightDirection), upCoordinate = NoGarbageMath.Dot(cornerOffset, upDirection);
-                    // A double window's bays end at the jambs already: its cut stays inside them.
-                    if (depthCoordinate >= 0f || System.Math.Abs(upCoordinate - seam) >= 0.1f || !InBays(rightCoordinate, bays, left, right, bays != null ? 0.01f : 0.1f)) continue;
-                    frameVertices[innerIndex] = frameTransform.InverseTransformPoint(NoGarbageMath.AddScaled(world[innerIndex], outwardDirection, -depthCoordinate));
-                }
-                sash.FrameCut.vertices = frameVertices;
-                sash.FrameCut.RecalculateBounds();
-                frameMeshFilter.sharedMesh = sash.FrameCut;
+                if (!near[innerIndex]) continue;
+                Vector3 cornerOffset = NoGarbageMath.Sub(world[innerIndex], origin);
+                if (System.Math.Abs(NoGarbageMath.Dot(cornerOffset, upDirection) - seam) < 0.1f && InBays(NoGarbageMath.Dot(cornerOffset, rightDirection), bays, left, right, 0.01f))
+                    railFace = System.Math.Min(railFace, NoGarbageMath.Dot(cornerOffset, outwardDirection));
             }
+            return railFace;
+        }
 
-            sash.GameObject = new GameObject(sashName);
-            sash.GameObject.layer = frameMeshFilter.gameObject.layer;
-            sash.GameObject.transform.SetParent(paneRoot, false);
-            sash.RailTop = sashTop;
-            sash.EdgeLeft = left + SASH_INSET; sash.EdgeRight = right - SASH_INSET; sash.EdgeBottom = bottom + SASH_INSET;
-            if (bays != null)
+        // Cuts the room-side half out of the frame's rail, so the sash can pass it.
+        private static void CutFrameRail(InteriorWindowOpening opening, WindowSash sash, MeshFilter frameMeshFilter, Vector3[] world, bool[] near, float[] bays, float left, float right, float seam)
+        {
+            Vector3 origin = opening.GlassCenter, rightDirection = opening.Right, upDirection = opening.Up, outwardDirection = opening.Outward;
+            var frameTransform = frameMeshFilter.transform;
+            sash.FrameMf = frameMeshFilter;
+            sash.FrameOwn = frameMeshFilter.sharedMesh;
+            sash.FrameCut = Object.Instantiate(sash.FrameOwn);
+            var frameVertices = CopyVerts(sash.FrameOwn);
+            for (int innerIndex = 0; innerIndex < world.Length; innerIndex++)
             {
-                sash.Bays = new float[bays.Length];
-                for (int bayIndex = 0; bayIndex < bays.Length; bayIndex += 2) { sash.Bays[bayIndex] = bays[bayIndex] + SASH_INSET; sash.Bays[bayIndex + 1] = bays[bayIndex + 1] - SASH_INSET; }
+                if (!near[innerIndex]) continue;
+                Vector3 cornerOffset = NoGarbageMath.Sub(world[innerIndex], origin);
+                float depthCoordinate = NoGarbageMath.Dot(cornerOffset, outwardDirection), rightCoordinate = NoGarbageMath.Dot(cornerOffset, rightDirection), upCoordinate = NoGarbageMath.Dot(cornerOffset, upDirection);
+                // A double window's bays end at the jambs already: its cut stays inside them.
+                if (depthCoordinate >= 0f || System.Math.Abs(upCoordinate - seam) >= 0.1f || !InBays(rightCoordinate, bays, left, right, bays != null ? 0.01f : 0.1f)) continue;
+                frameVertices[innerIndex] = frameTransform.InverseTransformPoint(NoGarbageMath.AddScaled(world[innerIndex], outwardDirection, -depthCoordinate));
             }
+            sash.FrameCut.vertices = frameVertices;
+            sash.FrameCut.RecalculateBounds();
+            frameMeshFilter.sharedMesh = sash.FrameCut;
+        }
+
+        // Builds the sash's bars and gives them the frame's material.
+        private static void AddSashBars(InteriorWindowOpening opening, WindowSash sash, MeshFilter frameMeshFilter, bool frameBeside, float left, float right, float seam, float sashTop, float railLow, float railHigh, float backOffset, float frontOffset)
+        {
+            Vector3 origin = opening.GlassCenter, rightDirection = opening.Right, upDirection = opening.Up, outwardDirection = opening.Outward;
+            Transform paneRoot = opening.PaneRoot;
             sash.SashMesh = BuildSashMesh(paneRoot, origin, rightDirection, upDirection, outwardDirection, sash.Bays ?? new[] { sash.EdgeLeft, sash.EdgeRight }, sash.EdgeBottom, sashTop, backOffset, frontOffset);
             var frameRenderer = frameMeshFilter.GetComponent<MeshRenderer>();
             var sashMaterial = frameRenderer.sharedMaterial;
-            // A frame beside the glass is not the wood strip SASH_UV reads: the bars take its own texture, and
-            // the material of the part the rail is in (Grey Mother's frame is in the house's 7-material mesh).
+            // A frame beside the glass gives its own texture and the material of the part the rail is in.
             if (frameBeside && railLow < railHigh)
             {
                 var faces = LayBarsOnFrame(sash.SashMesh, paneRoot, frameMeshFilter, origin, upDirection, rightDirection, outwardDirection, railLow, railHigh, left + 0.04f, Vector2.zero);
@@ -812,8 +882,12 @@ namespace SeamlessInteriors
             var sashRenderer = sash.GameObject.AddComponent<MeshRenderer>();
             sashRenderer.sharedMaterial = sashMaterial;
             if (frameBeside) sashRenderer.lightProbeUsage = frameRenderer.lightProbeUsage;
+        }
 
-            // The glass: its upper pane stays, its lower pane rides on the sash.
+        // Splits the glass at the seam: the upper pane stays, the lower one rides on the sash.
+        private static void HangLowerPaneOnSash(InteriorWindowOpening opening, WindowSash sash, MeshFilter glassMeshFilter, MeshRenderer glassRenderer, Mesh glassSource, bool sharedGlass, float reach, float seam)
+        {
+            Vector3 origin = opening.GlassCenter, rightDirection = opening.Right, upDirection = opening.Up, outwardDirection = opening.Outward;
             sash.GlassMf = glassMeshFilter;
             sash.GlassRenderer = glassRenderer;
             sash.GlassOwn = glassSource;
@@ -832,8 +906,6 @@ namespace SeamlessInteriors
             lowGlassGameObject.AddComponent<MeshFilter>().sharedMesh = sash.GlassLower;
             sash.LowGlass = lowGlassGameObject.AddComponent<MeshRenderer>();
             FollowGlass(sash);
-
-            return sash;
         }
 
         // A copy of the mesh with every point on the wrong side of the seam brought onto it.
