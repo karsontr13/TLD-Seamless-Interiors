@@ -377,6 +377,55 @@ namespace SeamlessInteriors
             var sources = new HashSet<Renderer>();
             for (int index = 0; index < list.Count; index++) if (list[index].Source != null) sources.Add(list[index].Source);
 
+            JoinNeighbouringPanes(list, joinStacked);
+
+            JoinWindowsWithinRowDistance(list);
+
+            ReadBackdropCorners(all, sources, out List<Renderer> backdrops, out List<Vector3[]> backdropCorners);
+
+            int added = 0, notWindows = 0;
+            Vector3 roomMiddle = Vector3.zero; int roomMiddleRead = 0;
+            var withoutBackdrop = new List<PendingWindow>();
+            var done = new HashSet<int>();
+            for (int leadIndex = 0; leadIndex < list.Count; leadIndex++)
+            {
+                if (!done.Add(list[leadIndex].Group)) continue;
+                GlassPiece lead = list[leadIndex];
+                MeasurePaneGroup(list, lead, out float lowerBound, out float upperBound, out float bottom, out float top, out float depth);
+                if (upperBound - lowerBound < 0.05f || top - bottom < 0.05f) continue;
+
+                Renderer backdrop = FindBackdropBehind(lead, lowerBound, upperBound, bottom, top, depth, backdrops, backdropCorners, out float side);
+                if (joinedByRow.Contains(lead.Group))
+                {
+                    withoutBackdrop.Add(new PendingWindow { Lead = lead, Lower = lowerBound, Upper = upperBound, Bottom = bottom, Top = top, Depth = depth });
+                    continue;
+                }
+                if (backdrop == null || Mathf.Abs(side) < 0.005f)
+                {
+                    // Named by the building's row: a window all the same, built after the others.
+                    if (GroupNamedWithoutBackdrop(list, lead.Group)) { withoutBackdrop.Add(new PendingWindow { Lead = lead, Lower = lowerBound, Upper = upperBound, Bottom = bottom, Top = top, Depth = depth }); continue; }
+                    notWindows++;
+                    NoteGlassWithoutBackdrop(list, lead.Group);
+                    continue;
+                }
+
+                Vector3 outwardSide = ChoosePaneOutward(list, all, lead, lowerBound, upperBound, depth, side, backdrop, ref roomMiddle, ref roomMiddleRead);
+                AddGlassPieceOpening(list, lead, lowerBound, upperBound, bottom, top, depth, outwardSide, backdrop, result);
+                added++;
+            }
+
+            added += AddWindowsWithoutBackdrop(list, withoutBackdrop, result);
+
+            if (ModLogger.IsVerbose)
+                ModLogger.Info(joinStacked
+                                    ? $"[WINDOW] {label}: {list.Count} separate panes of glass under one parent, measured as {added} windows ({notWindows} more with no painted outside behind them were left alone as not windows)."
+                                    : $"[WINDOW] {label}: one glass object holding {list.Count} pieces of glass, measured as {added} windows ({notWindows} more with no painted outside behind them were left alone as not windows).");
+            return added;
+        }
+
+        // Joins pieces side by side (and stacked, when asked) on one plane until nothing more joins.
+        private static void JoinNeighbouringPanes(List<GlassPiece> list, bool joinStacked)
+        {
             // Joined until nothing more joins, each pair compared in the first one's own frame.
             bool joined = true;
             while (joined)
@@ -405,11 +454,16 @@ namespace SeamlessInteriors
                         }
                         if (!sideBySide && !stacked) continue;
                         int from = otherGlassPiece.Group, into = glassPiece.Group;
-                        for (int deepIndex = 0; deepIndex < list.Count; deepIndex++) if (list[deepIndex].Group == from) list[deepIndex].Group = into;
+                        for (int memberIndex = 0; memberIndex < list.Count; memberIndex++) if (list[memberIndex].Group == from) list[memberIndex].Group = into;
                         joined = true;
                     }
             }
+        }
 
+        // Applies the building row's wider joining to whole windows side by side on one wall.
+        private static void JoinWindowsWithinRowDistance(List<GlassPiece> list)
+        {
+            bool joined;
             // The row's wider joining (RoomManyPaneJoinWithinCm) on whole windows side by side on one wall, keeping the lower index.
             if (s_ScanManyPaneJoinWithin >= 0f)
             {
@@ -425,28 +479,32 @@ namespace SeamlessInteriors
                             if (Vector3.Dot(glassPiece.Normal, otherGlassPiece.Normal) < BENT_GLASS_SAME_FACING_COSINE) continue;
                             float firstLower = float.MaxValue, firstUpper = float.MinValue, firstBottom = float.MaxValue, firstTop = float.MinValue, firstDepth = 0f;
                             float secondLower = float.MaxValue, secondUpper = float.MinValue, secondBottom = float.MaxValue, secondTop = float.MinValue, secondDepth = 0f;
-                            for (int deepIndex = 0; deepIndex < list.Count; deepIndex++)
+                            for (int memberIndex = 0; memberIndex < list.Count; memberIndex++)
                             {
-                                if (list[deepIndex].Group != glassPiece.Group && list[deepIndex].Group != otherGlassPiece.Group) continue;
+                                if (list[memberIndex].Group != glassPiece.Group && list[memberIndex].Group != otherGlassPiece.Group) continue;
                                 float lowerBound, upperBound, depth;
-                                list[deepIndex].MeasureIn(glassPiece, out lowerBound, out upperBound, out depth);
-                                if (list[deepIndex].Group == glassPiece.Group) { firstLower = Mathf.Min(firstLower, lowerBound); firstUpper = Mathf.Max(firstUpper, upperBound); firstBottom = Mathf.Min(firstBottom, list[deepIndex].Bottom); firstTop = Mathf.Max(firstTop, list[deepIndex].Top); firstDepth = depth; }
-                                else { secondLower = Mathf.Min(secondLower, lowerBound); secondUpper = Mathf.Max(secondUpper, upperBound); secondBottom = Mathf.Min(secondBottom, list[deepIndex].Bottom); secondTop = Mathf.Max(secondTop, list[deepIndex].Top); secondDepth = depth; }
+                                list[memberIndex].MeasureIn(glassPiece, out lowerBound, out upperBound, out depth);
+                                if (list[memberIndex].Group == glassPiece.Group) { firstLower = Mathf.Min(firstLower, lowerBound); firstUpper = Mathf.Max(firstUpper, upperBound); firstBottom = Mathf.Min(firstBottom, list[memberIndex].Bottom); firstTop = Mathf.Max(firstTop, list[memberIndex].Top); firstDepth = depth; }
+                                else { secondLower = Mathf.Min(secondLower, lowerBound); secondUpper = Mathf.Max(secondUpper, upperBound); secondBottom = Mathf.Min(secondBottom, list[memberIndex].Bottom); secondTop = Mathf.Max(secondTop, list[memberIndex].Top); secondDepth = depth; }
                             }
                             if (Mathf.Abs(firstDepth - secondDepth) > MANY_PANE_SAME_DEPTH) continue;
                             float gap = Mathf.Max(firstLower, secondLower) - Mathf.Min(firstUpper, secondUpper);
                             float sharedHeight = Mathf.Min(firstTop, secondTop) - Mathf.Max(firstBottom, secondBottom);
                             if (gap > s_ScanManyPaneJoinWithin || sharedHeight < 0.5f * Mathf.Min(firstTop - firstBottom, secondTop - secondBottom)) continue;
                             int from = otherGlassPiece.Group, into = glassPiece.Group;
-                            for (int deepIndex = 0; deepIndex < list.Count; deepIndex++) if (list[deepIndex].Group == from) list[deepIndex].Group = into;
+                            for (int memberIndex = 0; memberIndex < list.Count; memberIndex++) if (list[memberIndex].Group == from) list[memberIndex].Group = into;
                             joined = true;
                         }
                 }
             }
+        }
 
+        // Reads every backdrop's corners in world space, once.
+        private static void ReadBackdropCorners(MeshRenderer[] all, HashSet<Renderer> sources, out List<Renderer> backdrops, out List<Vector3[]> backdropCorners)
+        {
             // Every backdrop's corners, once.
-            var backdrops = new List<Renderer>();
-            var backdropCorners = new List<Vector3[]>();
+            backdrops = new List<Renderer>();
+            backdropCorners = new List<Vector3[]>();
             for (int index = 0; index < all.Length; index++)
             {
                 var meshRenderer = all[index];
@@ -463,81 +521,73 @@ namespace SeamlessInteriors
                 for (int cornerIndex = 0; cornerIndex < local.Length; cornerIndex++) corners[cornerIndex] = meshRenderer.transform.TransformPoint(local[cornerIndex]);
                 backdrops.Add(meshRenderer); backdropCorners.Add(corners);
             }
+        }
 
-            int added = 0, notWindows = 0;
-            Vector3 roomMiddle = Vector3.zero; int roomMiddleRead = 0;
-            var withoutBackdrop = new List<PendingWindow>();
-            var done = new HashSet<int>();
-            for (int leadIndex = 0; leadIndex < list.Count; leadIndex++)
+        // The extents and mean depth of a group of panes, measured in its first pane's frame.
+        private static void MeasurePaneGroup(List<GlassPiece> list, GlassPiece lead, out float lowerBound, out float upperBound, out float bottom, out float top, out float depth)
+        {
+            lowerBound = float.MaxValue; upperBound = float.MinValue; bottom = float.MaxValue; top = float.MinValue; depth = 0f;
+            int members = 0;
+            for (int memberIndex = 0; memberIndex < list.Count; memberIndex++)
             {
-                if (!done.Add(list[leadIndex].Group)) continue;
-                GlassPiece lead = list[leadIndex];
-                float lowerBound = float.MaxValue, upperBound = float.MinValue, bottom = float.MaxValue, top = float.MinValue, depth = 0f; int members = 0;
-                for (int deepIndex = 0; deepIndex < list.Count; deepIndex++)
-                {
-                    if (list[deepIndex].Group != lead.Group) continue;
-                    float keptLower, keptUpper, keptDepth;
-                    list[deepIndex].MeasureIn(lead, out keptLower, out keptUpper, out keptDepth);
-                    lowerBound = Mathf.Min(lowerBound, keptLower); upperBound = Mathf.Max(upperBound, keptUpper);
-                    bottom = Mathf.Min(bottom, list[deepIndex].Bottom); top = Mathf.Max(top, list[deepIndex].Top);
-                    depth += keptDepth; members++;
-                }
-                depth /= members;
-                if (upperBound - lowerBound < 0.05f || top - bottom < 0.05f) continue;
-
-                // The backdrop's corners that stand by this window, and which side of the glass they are on.
-                Renderer backdrop = null; float side = 0f; int near = 0;
-                for (int backdropIndex = 0; backdropIndex < backdrops.Count; backdropIndex++)
-                {
-                    float total = 0f; int count = 0;
-                    Vector3[] corners = backdropCorners[backdropIndex];
-                    for (int cornerIndex = 0; cornerIndex < corners.Length; cornerIndex++)
-                    {
-                        Vector3 fromLead = corners[cornerIndex] - lead.Corners[0];
-                        float alongCoordinate = Vector3.Dot(fromLead, lead.Along), depthOffset = Vector3.Dot(fromLead, lead.Normal) - depth;
-                        if (alongCoordinate < lowerBound - MANY_PANE_BACKDROP_MARGIN || alongCoordinate > upperBound + MANY_PANE_BACKDROP_MARGIN) continue;
-                        if (corners[cornerIndex].y < bottom - MANY_PANE_BACKDROP_MARGIN || corners[cornerIndex].y > top + MANY_PANE_BACKDROP_MARGIN) continue;
-                        if (Mathf.Abs(depthOffset) > MANY_PANE_BACKDROP_REACH) continue;
-                        total += depthOffset; count++;
-                    }
-                    if (count > near) { near = count; side = total / count; backdrop = backdrops[backdropIndex]; }
-                }
-                if (joinedByRow.Contains(lead.Group))
-                {
-                    withoutBackdrop.Add(new PendingWindow { Lead = lead, Lower = lowerBound, Upper = upperBound, Bottom = bottom, Top = top, Depth = depth });
-                    continue;
-                }
-                if (backdrop == null || Mathf.Abs(side) < 0.005f)
-                {
-                    // Named by the building's row: a window all the same, built after the others.
-                    if (GroupNamedWithoutBackdrop(list, lead.Group)) { withoutBackdrop.Add(new PendingWindow { Lead = lead, Lower = lowerBound, Upper = upperBound, Bottom = bottom, Top = top, Depth = depth }); continue; }
-                    notWindows++;
-                    NoteGlassWithoutBackdrop(list, lead.Group);
-                    continue;
-                }
-
-                // The outside is never simply the side toward the middle of the room's glass: the side comes from where the backdrop stands, and stepped walls are judged per tier.
-                Vector3 outwardSide = side > 0f ? lead.Normal : -lead.Normal;
-                {
-                    Vector3 sheetMiddle = Vector3.zero;
-                    for (int deepIndex = 0; deepIndex < list.Count; deepIndex++) sheetMiddle += list[deepIndex].Corners[0];
-                    sheetMiddle /= Mathf.Max(1, list.Count);
-                    Vector3 paneMiddle = lead.Corners[0] + lead.Along * ((lowerBound + upperBound) * 0.5f) + lead.Normal * depth;
-                    if (Vector3.Dot(paneMiddle - sheetMiddle, outwardSide) < -0.5f
-                        && !TurningFacesTheRoomMiddle(all, paneMiddle, outwardSide, ref roomMiddle, ref roomMiddleRead))
-                    {
-                        outwardSide = -outwardSide;
-                        ModLogger.Info($"[WINDOW] {s_ScanBuildingId}: a pane of '{(lead.Source != null ? lead.Source.gameObject.name : "?")}' had its outside toward the middle of the room, because '{backdrop.gameObject.name}' stands on the room side of the glass; turned to face out.");
-                    }
-                }
-                AddGlassPieceOpening(list, lead, lowerBound, upperBound, bottom, top, depth, outwardSide, backdrop, result);
-                added++;
+                if (list[memberIndex].Group != lead.Group) continue;
+                float keptLower, keptUpper, keptDepth;
+                list[memberIndex].MeasureIn(lead, out keptLower, out keptUpper, out keptDepth);
+                lowerBound = Mathf.Min(lowerBound, keptLower); upperBound = Mathf.Max(upperBound, keptUpper);
+                bottom = Mathf.Min(bottom, list[memberIndex].Bottom); top = Mathf.Max(top, list[memberIndex].Top);
+                depth += keptDepth; members++;
             }
+            depth /= members;
+        }
 
+        // The backdrop with the most corners by this window, and which side of the glass it stands on.
+        private static Renderer FindBackdropBehind(GlassPiece lead, float lowerBound, float upperBound, float bottom, float top, float depth, List<Renderer> backdrops, List<Vector3[]> backdropCorners, out float side)
+        {
+            // The backdrop's corners that stand by this window, and which side of the glass they are on.
+            Renderer backdrop = null; side = 0f; int near = 0;
+            for (int backdropIndex = 0; backdropIndex < backdrops.Count; backdropIndex++)
+            {
+                float total = 0f; int count = 0;
+                Vector3[] corners = backdropCorners[backdropIndex];
+                for (int cornerIndex = 0; cornerIndex < corners.Length; cornerIndex++)
+                {
+                    Vector3 fromLead = corners[cornerIndex] - lead.Corners[0];
+                    float alongCoordinate = Vector3.Dot(fromLead, lead.Along), depthOffset = Vector3.Dot(fromLead, lead.Normal) - depth;
+                    if (alongCoordinate < lowerBound - MANY_PANE_BACKDROP_MARGIN || alongCoordinate > upperBound + MANY_PANE_BACKDROP_MARGIN) continue;
+                    if (corners[cornerIndex].y < bottom - MANY_PANE_BACKDROP_MARGIN || corners[cornerIndex].y > top + MANY_PANE_BACKDROP_MARGIN) continue;
+                    if (Mathf.Abs(depthOffset) > MANY_PANE_BACKDROP_REACH) continue;
+                    total += depthOffset; count++;
+                }
+                if (count > near) { near = count; side = total / count; backdrop = backdrops[backdropIndex]; }
+            }
+            return backdrop;
+        }
+
+        // Outward is the backdrop's side, turned round when that points into the middle of the room.
+        private static Vector3 ChoosePaneOutward(List<GlassPiece> list, MeshRenderer[] all, GlassPiece lead, float lowerBound, float upperBound, float depth, float side, Renderer backdrop, ref Vector3 roomMiddle, ref int roomMiddleRead)
+        {
+            Vector3 outwardSide = side > 0f ? lead.Normal : -lead.Normal;
+            Vector3 sheetMiddle = Vector3.zero;
+            for (int memberIndex = 0; memberIndex < list.Count; memberIndex++) sheetMiddle += list[memberIndex].Corners[0];
+            sheetMiddle /= Mathf.Max(1, list.Count);
+            Vector3 paneMiddle = lead.Corners[0] + lead.Along * ((lowerBound + upperBound) * 0.5f) + lead.Normal * depth;
+            if (Vector3.Dot(paneMiddle - sheetMiddle, outwardSide) < -0.5f
+                && !TurningFacesTheRoomMiddle(all, paneMiddle, outwardSide, ref roomMiddle, ref roomMiddleRead))
+            {
+                outwardSide = -outwardSide;
+                ModLogger.Info($"[WINDOW] {s_ScanBuildingId}: a pane of '{(lead.Source != null ? lead.Source.gameObject.name : "?")}' had its outside toward the middle of the room, because '{backdrop.gameObject.name}' stands on the room side of the glass; turned to face out.");
+            }
+            return outwardSide;
+        }
+
+        // Adds the row's windows with no backdrop last, facing like the nearest window of their wall.
+        private static int AddWindowsWithoutBackdrop(List<GlassPiece> list, List<PendingWindow> withoutBackdrop, List<InteriorWindowOpening> result)
+        {
+            int added = 0;
             // The row's windows with no backdrop come last so earlier numbers are unchanged; their side comes from the nearest window already found on the same wall.
             int beforeNamed = result.Count;
             Vector3 glassMiddle = Vector3.zero; int glassCount = 0;
-            for (int deepIndex = 0; deepIndex < list.Count; deepIndex++) { glassMiddle += list[deepIndex].Corners[0]; glassCount++; }
+            for (int memberIndex = 0; memberIndex < list.Count; memberIndex++) { glassMiddle += list[memberIndex].Corners[0]; glassCount++; }
             if (glassCount > 0) glassMiddle /= glassCount;
             for (int pendingIndex = 0; pendingIndex < withoutBackdrop.Count; pendingIndex++)
             {
@@ -571,11 +621,6 @@ namespace SeamlessInteriors
                 added++;
                 ModLogger.Info($"[WINDOW] {s_ScanBuildingId}: '{name}' taken as a window with no backdrop, by the building's row (room window {result.Count - 1}); its outside is the side room window {nearest}'s faces.");
             }
-
-            if (ModLogger.IsVerbose)
-                ModLogger.Info(joinStacked
-                                    ? $"[WINDOW] {label}: {list.Count} separate panes of glass under one parent, measured as {added} windows ({notWindows} more with no painted outside behind them were left alone as not windows)."
-                                    : $"[WINDOW] {label}: one glass object holding {list.Count} pieces of glass, measured as {added} windows ({notWindows} more with no painted outside behind them were left alone as not windows).");
             return added;
         }
 
