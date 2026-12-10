@@ -101,7 +101,7 @@ More than 120 building interiors are set up, including:
 | Ash Canyon | 4 |
 | Blackrock | 4 |
 | Broken Railroad | 2 |
-| Other expansion areas, including the Iron Road buildings | 12 |
+| Other expansion areas, including the Iron Road buildings | 13 |
 
 Some buildings are missing from a save when the game has burned them down. Interiors that are not set up, such as caves and the Zone of Contamination mine complex, work as in the base game.
 
