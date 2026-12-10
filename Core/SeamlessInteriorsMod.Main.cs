@@ -1766,52 +1766,7 @@ namespace SeamlessInteriors
                     // One frame, so the colliders become active.
                     yield return null;
 
-                    Vector3 safePosition;
-                    Quaternion safeRotation = playerTransform.rotation;
-
-                    // PRIORITY 1: the saved local-space position (most reliable)
-                    // (only when the save belongs to this instance - see SaveData.GetSavedPlayerLocalPosition)
-                    string instanceId = instance.Config.ResolvedInstanceId;
-                    Vector3? savedLocalPosition = SaveData.GetSavedPlayerLocalPosition(instanceId);
-                    Quaternion? savedLocalRotation = SaveData.GetSavedPlayerLocalRotation(instanceId);
-
-                    // PRIORITY 0: back from another scene through one of the building's doors.
-                    if (PlayerLocation.TryTakePendingArrival(instance, out Vector3 arrival, false))
-                    {
-                        safePosition = EnsureAboveGround(arrival, instance);
-                    }
-                    else if (savedLocalPosition.HasValue && instance.MasterInterior != null)
-                    {
-                        // Convert the local position into the current clone's world space.
-                        safePosition = instance.MasterInterior.transform.TransformPoint(savedLocalPosition.Value);
-                        if (savedLocalRotation.HasValue)
-                            safeRotation = instance.MasterInterior.transform.rotation * savedLocalRotation.Value;
-
-                        if (ModLogger.IsVerbose)
-                            ModLogger.Info($"[EARLY-ACTIVATE] Used the saved local position: local={savedLocalPosition.Value} -> world={safePosition}");
-                    }
-                    // Priority 1b: no record of where in the room, but the save's own position stands in this parked room, so that spot is where the player was (asked of the real box now that the shell is bound).
-                    else if (SaveData.s_SavePositionInParkedRoom.HasValue && SaveData.s_SavePositionInParkedRoomId == instanceId
-                             && instance.IsPositionInParkedRoom(SaveData.s_SavePositionInParkedRoom.Value, 0f))
-                    {
-                        safePosition = EnsureAboveGround(SaveData.s_SavePositionInParkedRoom.Value, instance);
-                        var pmSaved = GameManager.GetPlayerManagerComponent();
-                        if (pmSaved != null) safeRotation = pmSaved.m_SaveGameRotation;
-
-                        ModLogger.Info($"[EARLY-ACTIVATE] {instanceId}: player put back at the save file's own position in the room (X {safePosition.x:F1}, Z {safePosition.z:F1}).");
-                    }
-                    // PRIORITY 2: the EntrySpawnPosition fallback
-                    else if (instance.Config.EntrySpawnPosition != Vector3.zero)
-                    {
-                        safePosition = EnsureAboveGround(ParkedRoomYaw.ParkedInteriorPoint(instance, instance.Config.EntrySpawnPosition), instance);
-                    }
-                    // PRIORITY 3: lift the current position onto the floor
-                    else
-                    {
-                        safePosition = EnsureAboveGround(playerTransform.position, instance);
-                    }
-
-                    GameManager.GetPlayerManagerComponent().TeleportPlayer(safePosition, safeRotation);
+                    PlacePlayerInSavedRoom(instance, playerTransform);
                 }
 
                 if (ModLogger.IsVerbose)
@@ -1829,8 +1784,84 @@ namespace SeamlessInteriors
             else
                 yield return null;
 
+            ImportSavedContents(instance, trace);
+            yield return null;
+            ActivateInteriorUnseen(instance, trace);
+
+            // Give container Awake time to fire.
+            // Minimal wait when the player is inside or the loading screen is up; the normal delay otherwise.
+            if (!playerSavedInside && !s_ScreenHeldBlack && !OnDemandBuild.IsUrgentBuild(instance))
+                yield return new WaitForSeconds(3f);
+            else
+                yield return new WaitForSeconds(0.5f);
+
+#if SI_MULTIPLAYER
+            if (MultiplayerCompat.IsInstalled) Hydration.GuardedCall(() => SharedWorld.RememberAuthoredGuids(instance), instance.Config.ResolvedInstanceId, "authored ids");
+#endif
+
+            long stepStartAfterEnvironment = PrepareRoomEnvironment(instance, playerSavedInside, trace);
+
+            long stepStartAfterHandover = HandOverBuiltBuilding(instance, trace, stepStartAfterEnvironment);
+
+            FinishBuilding(instance, playerSavedInside, trace, stepStartAfterHandover);
+        }
+
+        // Puts the player back where they saved, or at the best spot known inside this building.
+        private static void PlacePlayerInSavedRoom(SeamlessInteriorInstance instance, Transform playerTransform)
+        {
+            Vector3 safePosition;
+            Quaternion safeRotation = playerTransform.rotation;
+
+            // PRIORITY 1: the saved local-space position (most reliable)
+            // (only when the save belongs to this instance - see SaveData.GetSavedPlayerLocalPosition)
+            string instanceId = instance.Config.ResolvedInstanceId;
+            Vector3? savedLocalPosition = SaveData.GetSavedPlayerLocalPosition(instanceId);
+            Quaternion? savedLocalRotation = SaveData.GetSavedPlayerLocalRotation(instanceId);
+
+            // PRIORITY 0: back from another scene through one of the building's doors.
+            if (PlayerLocation.TryTakePendingArrival(instance, out Vector3 arrival, false))
+            {
+                safePosition = EnsureAboveGround(arrival, instance);
+            }
+            else if (savedLocalPosition.HasValue && instance.MasterInterior != null)
+            {
+                // Convert the local position into the current clone's world space.
+                safePosition = instance.MasterInterior.transform.TransformPoint(savedLocalPosition.Value);
+                if (savedLocalRotation.HasValue)
+                    safeRotation = instance.MasterInterior.transform.rotation * savedLocalRotation.Value;
+
+                if (ModLogger.IsVerbose)
+                    ModLogger.Info($"[EARLY-ACTIVATE] Used the saved local position: local={savedLocalPosition.Value} -> world={safePosition}");
+            }
+            // Priority 1b: no record of where in the room, but the save's own position stands in this parked room, so that spot is where the player was (asked of the real box now that the shell is bound).
+            else if (SaveData.s_SavePositionInParkedRoom.HasValue && SaveData.s_SavePositionInParkedRoomId == instanceId
+                     && instance.IsPositionInParkedRoom(SaveData.s_SavePositionInParkedRoom.Value, 0f))
+            {
+                safePosition = EnsureAboveGround(SaveData.s_SavePositionInParkedRoom.Value, instance);
+                var savedPlayerManager = GameManager.GetPlayerManagerComponent();
+                if (savedPlayerManager != null) safeRotation = savedPlayerManager.m_SaveGameRotation;
+
+                ModLogger.Info($"[EARLY-ACTIVATE] {instanceId}: player put back at the save file's own position in the room (X {safePosition.x:F1}, Z {safePosition.z:F1}).");
+            }
+            // PRIORITY 2: the EntrySpawnPosition fallback
+            else if (instance.Config.EntrySpawnPosition != Vector3.zero)
+            {
+                safePosition = EnsureAboveGround(ParkedRoomYaw.ParkedInteriorPoint(instance, instance.Config.EntrySpawnPosition), instance);
+            }
+            // PRIORITY 3: lift the current position onto the floor
+            else
+            {
+                safePosition = EnsureAboveGround(playerTransform.position, instance);
+            }
+
+            GameManager.GetPlayerManagerComponent().TeleportPlayer(safePosition, safeRotation);
+        }
+
+        // Checks for pre-mod data, rolls and deduplicates spawns and restores the scene's save data.
+        private static void ImportSavedContents(SeamlessInteriorInstance instance, PerfProbe.Trace trace)
+        {
             trace?.Begin();
-            stepStart = PerfProbe.Begin();
+            long stepStart = PerfProbe.Begin();
             // Pre-mod save check, before Spawning.ProcessSpawnsAndDeduplication: a building visited in the original interior must not roll fresh loot; the data is imported later during hydration.
             LegacyImport.ProbeLegacySave(instance);
             if (LegacyImport.IsLegacyImportPending(instance)) Spawning.SetLootGenerated(instance.Config, true);
@@ -1852,11 +1883,14 @@ namespace SeamlessInteriors
             SaveData.RestoreSceneSaveData(instance);
             PerfProbe.Step("scene-save-restore", stepStart);
             trace?.End("save-restore");
-            yield return null;
-            stepStart = PerfProbe.Begin();
+        }
 
-            // Nothing saved for this building yet: its interior loads for mods as on a first visit, before the
-            // spawn chance roll below so what they spawn rolls with the rest (SeamlessInteriorsMod.SceneLoadReplay.cs).
+        // Rolls the loot and switches the clone on with its renderers off, so container Awake runs.
+        private static void ActivateInteriorUnseen(SeamlessInteriorInstance instance, PerfProbe.Trace trace)
+        {
+            long stepStart = PerfProbe.Begin();
+
+            // Nothing saved yet: the interior loads for mods as on a first visit, before the spawn roll (SceneLoadReplay.cs).
             trace?.Begin();
             if (!Spawning.HasPersistedLootRecord(instance))
                 SceneLoadReplay.LoadBuildingContentForMods(instance);
@@ -1910,22 +1944,15 @@ namespace SeamlessInteriors
             GearLeak.FreezeGearPhysicsIn(instance.MasterInterior);
             PerfProbe.Step("freeze-physics", stepStart);
             trace?.End("loot-activation");
+        }
 
-            // Give container Awake time to fire.
-            // Minimal wait when the player is inside or the loading screen is up; the normal delay otherwise.
-            if (!playerSavedInside && !s_ScreenHeldBlack && !OnDemandBuild.IsUrgentBuild(instance))
-                yield return new WaitForSeconds(3f);
-            else
-                yield return new WaitForSeconds(0.5f);
-
-#if SI_MULTIPLAYER
-            if (MultiplayerCompat.IsInstalled) Hydration.GuardedCall(() => SharedWorld.RememberAuthoredGuids(instance), instance.Config.ResolvedInstanceId, "authored ids");
-#endif
-
+        // Weather, perimeter and lightmaps of the room; returns the last step's timestamp.
+        private static long PrepareRoomEnvironment(SeamlessInteriorInstance instance, bool playerSavedInside, PerfProbe.Trace trace)
+        {
             // Do not enable the renderers yet: lightmap stripping and the environment fix come first.
 
             trace?.Begin();
-            stepStart = PerfProbe.Begin();
+            long stepStart = PerfProbe.Begin();
             Bounds interiorBounds = Environment.ComputeLocalInteriorBounds(instance.MasterInterior, instance.Config.BoundsRadius);
 
             InteriorWeather.SetupWeatherAndParticles(instance, interiorBounds);
@@ -1934,8 +1961,7 @@ namespace SeamlessInteriors
 
             Environment.SetupSolidPerimeter(instance, interiorBounds);
 
-            // Lightmap stripping - the environment fix itself is now done in one batch once
-            // all instances are finished.
+            // The environment fix itself runs in one batch once all buildings are built.
             Environment.StripBakedLightmaps(instance);
             stepStart = PerfProbe.Step("bounds-weather-perimeter-lightmaps", stepStart);
 
@@ -1951,7 +1977,12 @@ namespace SeamlessInteriors
             }
             trace?.End("light-weather-environment");
             trace?.Begin();
+            return stepStart;
+        }
 
+        // Marks the building as built, runs the follow-up cleanups and returns the last step's timestamp.
+        private static long HandOverBuiltBuilding(SeamlessInteriorInstance instance, PerfProbe.Trace trace, long stepStart)
+        {
             // Otherwise the renderers stay off - they come up in the batched
             // Environment.UpdateGlobalEnvironment call.
             instance.IsCloningRoutineActive = false;
@@ -1979,7 +2010,12 @@ namespace SeamlessInteriors
             stepStart = PerfProbe.Step("safehouse-fix", stepStart);
             trace?.End("cleanup");
             trace?.Begin();
+            return stepStart;
+        }
 
+        // Asks for the contents, starts the visibility watchdog and shows a building finished during play.
+        private static void FinishBuilding(SeamlessInteriorInstance instance, bool playerSavedInside, PerfProbe.Trace trace, long stepStart)
+        {
             // Content: placed furniture, loose items, container contents and the interaction and junk state, from the mod's own JSON per building; filled lazily (Hydration.cs) except for the building the player saved inside.
             if (IsLazyContentEnabled && !playerSavedInside)
             {
@@ -2023,8 +2059,6 @@ namespace SeamlessInteriors
                     $"items={InteriorScan.Gear(instance.MasterInterior).Length} furniture={InteriorScan.Placeables(instance.MasterInterior).Length} inside={playerSavedInside}");
             }
         }
-
-        // EnsureAboveGround moved to SeamlessInteriorsMod.Utility.cs.
 
         // ─── LOADING OVERLAY (OnGUI based) ───
 
