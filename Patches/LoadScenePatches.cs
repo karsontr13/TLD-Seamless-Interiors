@@ -1,42 +1,11 @@
+using System.Collections.Generic;
 using HarmonyLib;
 using Il2Cpp;
 using MelonLoader;
 using UnityEngine;
-using System.Collections.Generic;
 
 namespace SeamlessInteriors
 {
-    // The heart of the mod: every door that would trigger a scene load becomes a teleport inside the current region. This patch stops fall damage when arriving back from the mine, where the game spawns the player at a point the region lacks.
-    [HarmonyLib.HarmonyPatch(typeof(FallDamage), nameof(FallDamage.ApplyFallDamage))]
-    public class ArrivalFallDamagePatch
-    {
-        public static bool Prefix()
-        {
-            if (!SeamlessInteriorsMod.ArrivalProtected) return true;
-            ModLogger.Info("[RETURN] Fall damage on arriving in the room was blocked.");
-            return false;
-        }
-    }
-
-    [HarmonyLib.HarmonyPatch(typeof(LoadingZone), nameof(LoadingZone.OnTriggerEnter))]
-    public class LoadingZoneEnterPatch
-    {
-        public static void Prefix(LoadingZone __instance, Collider other)
-        {
-            if (__instance == null || other == null || !PlayerRefs.IsUnderPlayer(other.transform)) return;
-            PortalMagicPatch.OnLoadingZone(__instance.m_PartnerLoadScene);
-        }
-    }
-
-    [HarmonyLib.HarmonyPatch(typeof(LoadingZone), nameof(LoadingZone.PerformInteraction))]
-    public class LoadingZoneInteractPatch
-    {
-        public static void Prefix(LoadingZone __instance)
-        {
-            if (__instance != null) PortalMagicPatch.OnLoadingZone(__instance.m_PartnerLoadScene);
-        }
-    }
-
     // Walk-in transitions (the whaling ship's hull opening) fire from OnTriggerEnter and never
     // reach PerformInteraction; route the player's contact through the same door logic.
     [HarmonyLib.HarmonyPatch(typeof(LoadScene), nameof(LoadScene.OnTriggerEnter))]

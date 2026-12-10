@@ -34,16 +34,4 @@ namespace SeamlessInteriors
             manager.m_Common = common;
         }
     }
-
-    [HarmonyPatch(typeof(WeatherParticleManager), "ScheduleFallingSnowParticleJobs")]
-    public class ParkedSnowBoxFallingPatch
-    {
-        public static void Prefix(WeatherParticleManager __instance) { ParkedSnowBoxShift.Apply(__instance); }
-    }
-
-    [HarmonyPatch(typeof(WeatherParticleManager), "ScheduleBlowingSnowParticleJobs")]
-    public class ParkedSnowBoxBlowingPatch
-    {
-        public static void Prefix(WeatherParticleManager __instance) { ParkedSnowBoxShift.Apply(__instance); }
-    }
 }

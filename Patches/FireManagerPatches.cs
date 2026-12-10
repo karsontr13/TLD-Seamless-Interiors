@@ -46,6 +46,4 @@ namespace SeamlessInteriors
             SeamlessInteriorsMod.DumpFireBlob(__result, "save");
         }
     }
-
-    // Removed: PreventFireDestructionPatch, a prefix on every Object.Destroy that protected the clone fires during the removed FireManager.Deserialize replay; fires are now restored one by one by guid.
 }
