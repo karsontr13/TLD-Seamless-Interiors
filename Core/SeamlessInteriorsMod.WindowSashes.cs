@@ -5,16 +5,6 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    // How a window opens. Only the sash that slides up exists so far; side-hung ones come with their models.
-    internal enum WindowOpenKind { SlideUp }
-
-    // One window the player can open, by the room's window number (the cyan tags).
-    internal sealed class OpenableWindow
-    {
-        public int RoomWindow;
-        public WindowOpenKind Kind = WindowOpenKind.SlideUp;
-    }
-
     public partial class SeamlessInteriorsMod
     {
         // Opening a window: sash-model windows open and close by holding interact on the glass; the lower sash is built here from the frame's measure and slides up, and the glass and frost are cut at the meeting rail.

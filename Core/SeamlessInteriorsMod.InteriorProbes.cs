@@ -242,19 +242,4 @@ namespace SeamlessInteriors
             if (ReferenceEquals(instance, s_ProbeTarget)) s_ProbeTarget = null;
         }
     }
-
-    public class LightmappedRenderer
-    {
-        public Renderer Renderer;
-        public int Index;
-        public Material[] Baked;
-        public Material[] Stripped;   // null when no material had LIGHTMAP_ON
-    }
-
-    public class ProbedRenderer
-    {
-        public Renderer Renderer;
-        public LightProbeUsage Usage;
-        public Vector3 Local;
-    }
 }

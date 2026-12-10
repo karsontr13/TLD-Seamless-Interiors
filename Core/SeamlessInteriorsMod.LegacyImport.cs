@@ -7,23 +7,6 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    // Where this building's pre-mod data was found in the save slot.
-    public enum LegacySourceKind
-    {
-        None = 0,
-        Guid = 1,   // addressed by the entrance door's LoadScene GUID (instanced scenes)
-        Name = 2,   // addressed by the plain interior scene name
-    }
-
-    public enum LegacyImportState
-    {
-        Unknown = 0,
-        NotNeeded = 1,   // nothing to import (new game, already imported, never visited)
-        Pending = 2,     // data found, waiting to be transcoded
-        Done = 3,
-        Failed = 4,
-    }
-
     public partial class SeamlessInteriorsMod
     {
         // Backwards compatibility with pre-mod saves: a transcoder from the vanilla SceneSaveGameFormat into the mod's own data (same coordinate system), done once per building per save and recorded by a marker.
@@ -1108,7 +1091,6 @@ namespace SeamlessInteriors
             int activeStateCount = 0, removedStateCount = 0, onPlayerStateCount = 0, inactiveStateCount = 0, unregisteredStateCount = 0;
             int withPayload = 0, guidHits = 0;
 
-
             for (int index = 0; index < list.Count; index++)
             {
                 Il2CppTLD.Placement.PlaceableInfoSaveData info = null;
@@ -1227,7 +1209,6 @@ namespace SeamlessInteriors
 
             if (onDone != null) onDone(applied);
         }
-
 
         // ─── Marker ────────────────────────────────────────────────────────────
         private static void WriteLegacyMarker(SeamlessInteriorInstance instance, string result, string sourceId,
