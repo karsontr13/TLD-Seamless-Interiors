@@ -233,7 +233,7 @@ namespace SeamlessInteriors
 
                 // Measured from the shell's own mesh where the author's table has no entry, and only for the configured shell (a burnt cabin binds the ruin).
                 WindowSpot[] unused;
-                if (!SeamlessInteriorsMod.TryGetShellWindows(instance, out unused)) continue;
+                if (!ShellWindows.TryGetShellWindows(instance, out unused)) continue;
 
                 nextDistance = distance;
                 next = instance;

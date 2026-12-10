@@ -9,9 +9,9 @@ namespace SeamlessInteriors
     {
         public static void Postfix()
         {
-            SeamlessInteriorsMod.CaptureMainCameraFrustumLate();
+            WindowPortals.CaptureMainCameraFrustumLate();
             // The wall cameras need this frame's lens, after the zoom, and the planes just captured.
-            SeamlessInteriorsMod.TickWallCameras();
+            WallCameras.TickWallCameras();
             // The single windows seen from outside, for the same reason and for the eye's place.
             OutsideInPortals.DrawOutsideInViewsLate();
             // The same for the views into rooms from outside; the mod's tick handed out the slots.

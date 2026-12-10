@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class ShapedViews
     {
         // Views cut to the glass's own outline: the camera and its rectangle stay as they are, only the surface changes to the outline clipped to the on-screen rectangle; a rectangle gets four corners.
         private static readonly HashSet<int> s_ShapedViewSurfaces = new HashSet<int>();

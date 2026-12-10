@@ -123,8 +123,8 @@ namespace SeamlessInteriors
         // The direction a room window faces, rounded to the nearest counted one, or -1 when unpaired.
         private static int DriftDirectionOf(int openingIndex)
         {
-            if (openingIndex < 0 || openingIndex >= SeamlessInteriorsMod.s_WindowPortalWorldOutward.Count) return -1;
-            Vector3 outward = SeamlessInteriorsMod.s_WindowPortalWorldOutward[openingIndex];
+            if (openingIndex < 0 || openingIndex >= WindowPortals.s_WindowPortalWorldOutward.Count) return -1;
+            Vector3 outward = WindowPortals.s_WindowPortalWorldOutward[openingIndex];
             if (outward.x == 0f && outward.z == 0f) return -1;
             float angle = (float)System.Math.Atan2(outward.x, outward.z);
             int direction = (int)System.Math.Round(angle / (2f * Mathf.PI / DRIFT_WIND_DIRECTIONS));
@@ -156,14 +156,14 @@ namespace SeamlessInteriors
             if (s_DriftFailed) return;
             try
             {
-                string instanceId = SeamlessInteriorsMod.s_WindowPortalInstanceId;
-                if (instanceId != s_WindowDriftInstance || (instanceId != null && s_WindowDrifts.Count != SeamlessInteriorsMod.s_WindowPortalOpenings.Count))
+                string instanceId = WindowPortals.s_WindowPortalInstanceId;
+                if (instanceId != s_WindowDriftInstance || (instanceId != null && s_WindowDrifts.Count != WindowPortals.s_WindowPortalOpenings.Count))
                 {
                     TeardownWindowDrifts();
                     s_WindowDriftInstance = instanceId;
-                    if (instanceId != null) for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalOpenings.Count; index++) s_WindowDrifts.Add(null);
+                    if (instanceId != null) for (int index = 0; index < WindowPortals.s_WindowPortalOpenings.Count; index++) s_WindowDrifts.Add(null);
                 }
-                if (instanceId == null || SeamlessInteriorsMod.s_WindowPortalOpenings.Count == 0) return;
+                if (instanceId == null || WindowPortals.s_WindowPortalOpenings.Count == 0) return;
 
                 float real = Time.realtimeSinceStartup;
                 if (real < s_DriftNextTick) return;
@@ -200,7 +200,7 @@ namespace SeamlessInteriors
                 from = new Dictionary<int, float>();
                 s_RoomWindowDriftFrom[instanceId] = from;
             }
-            for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalOpenings.Count; index++)
+            for (int index = 0; index < WindowPortals.s_WindowPortalOpenings.Count; index++)
             {
                 float drift = DriftOf(instanceId, index);
                 float next = drift;
@@ -262,7 +262,7 @@ namespace SeamlessInteriors
             var windowDrift = new WindowDrift { Opening = index, Unplaceable = true };
             if (!FindDriftAssets()) return windowDrift;
 
-            var opening = SeamlessInteriorsMod.s_WindowPortalOpenings[index];
+            var opening = WindowPortals.s_WindowPortalOpenings[index];
             Vector3 inward = new Vector3(-opening.Outward.x, 0f, -opening.Outward.z);
             if (inward.sqrMagnitude < WindowWeather.WIND_DIRECTION_MINIMUM_LENGTH) return windowDrift;
             inward.Normalize();

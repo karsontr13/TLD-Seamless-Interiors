@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class MeshReadback
     {
         // Reads a mesh the game marked unreadable by asynchronous GPU readback, checked against mesh.bounds, and cached by instance id.
 

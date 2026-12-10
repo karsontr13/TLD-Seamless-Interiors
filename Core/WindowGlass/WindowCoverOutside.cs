@@ -38,7 +38,7 @@ namespace SeamlessInteriors
             var pane = OutsideInPortals.s_OutsideInApertures[apertureIndex];
             // Pretend panes keep theirs; the lighthouse
             // lantern's panes are unpaired since their eye must land in the room.
-            if (!pane.Paired || SeamlessInteriorsMod.IsLeftAloneAt(instance.Config.ExteriorShellPrefabName, apertureIndex)) return;
+            if (!pane.Paired || WindowFitReader.IsLeftAloneAt(instance.Config.ExteriorShellPrefabName, apertureIndex)) return;
             Vector4 glass = apertureIndex < OutsideInPortals.s_OutsideInGlassRectangles.Count ? OutsideInPortals.s_OutsideInGlassRectangles[apertureIndex]
                           : new Vector4(-pane.Width * 0.5f, pane.Width * 0.5f, -pane.Height * 0.5f, pane.Height * 0.5f);
             float width = glass.y - glass.x, height = glass.w - glass.z;
@@ -51,7 +51,7 @@ namespace SeamlessInteriors
             Vector3 frostCenter = pane.Center + pane.Right * ((glass.x + glass.y) * 0.5f) + pane.Up * ((glass.z + glass.w) * 0.5f)
                                 + pane.Outward * (pane.Toward + OutsideInPortals.OUTSIDE_IN_FROST_PROUD_OF_QUAD);
             if (!CoverLayers.MakeCoverFrost(layer, "SeamlessInteriors_OutsideFrost_" + apertureIndex, frostCenter, across, pane.Up, pane.Outward,
-                                width, height, SeamlessInteriorsMod.WINDOW_VIEW_FADE_RENDER_QUEUE + 10)) return;
+                                width, height, ViewFade.WINDOW_VIEW_FADE_RENDER_QUEUE + 10)) return;
             stepStart = PerfProbe.Step("cover-window-frost", stepStart);
 
             string shapeKey = OutsideInPortals.s_OutsideInInstanceId + ":" + apertureIndex + ":" + glass.x.ToString("F3") + "," + glass.y.ToString("F3") + "," + glass.z.ToString("F3") + "," + glass.w.ToString("F3");
@@ -238,7 +238,7 @@ namespace SeamlessInteriors
             if (layer.BankGameObject == null) return;
             float frost, snow;
             WindowCover.GetWindowCover(OutsideInPortals.s_OutsideInInstanceId, aperture, false, out frost, out snow);
-            float bankSnow = SeamlessInteriorsMod.InsideOutShowSnowSlab && !BrokenGlass.IsApertureBroken(aperture) ? snow : 0f;
+            float bankSnow = WindowPortals.InsideOutShowSnowSlab && !BrokenGlass.IsApertureBroken(aperture) ? snow : 0f;
             if (layer.SnowShown < 0f || Mathf.Abs(bankSnow - layer.SnowShown) >= CoverLayers.COVER_SNOW_STEP || (bankSnow == 0f) != (layer.SnowShown == 0f))
                 CoverLayers.BuildCoverBank(layer, bankSnow);
             bool show = layer.SnowShown > 0f;
@@ -329,7 +329,7 @@ namespace SeamlessInteriors
         // from outside clears the snow and brings the view back. A bank not built or not quite full keeps the view.
         internal static bool IsOutsideViewSnowedOver(int aperture)
         {
-            if (!CoverLayers.WindowCoverBuildUp || !SeamlessInteriorsMod.InsideOutShowSnowSlab || aperture < 0 || aperture >= OutsideInBuildings.s_OutsideIn.Covers.Count) return false;
+            if (!CoverLayers.WindowCoverBuildUp || !WindowPortals.InsideOutShowSnowSlab || aperture < 0 || aperture >= OutsideInBuildings.s_OutsideIn.Covers.Count) return false;
             var layer = OutsideInBuildings.s_OutsideIn.Covers[aperture];
             if (layer == null || layer.BankGameObject == null || !layer.BankGameObject.activeSelf || layer.SnowShown < FULL_SNOW_COVER) return false;
             float frost, snow;

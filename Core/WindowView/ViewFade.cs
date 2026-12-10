@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class ViewFade
     {
         // Every view fades in and out: on crossing the camera range, and when a pane gains or loses its camera (the old pane fades out while the new one waits for the slot).
         internal static float OutsideInFadeSeconds = 2f;

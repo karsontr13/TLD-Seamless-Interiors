@@ -76,7 +76,7 @@ namespace SeamlessInteriors
                 if (!frameMeshFilter.sharedMesh.isReadable)
                 {
                     var renderer = frameMeshFilter.GetComponent<MeshRenderer>();
-                    var copy = SeamlessInteriorsMod.ReadableCopyFromGpu(frameMeshFilter.sharedMesh, renderer != null ? renderer.sharedMaterials.Length : 1);
+                    var copy = MeshReadback.ReadableCopyFromGpu(frameMeshFilter.sharedMesh, renderer != null ? renderer.sharedMaterials.Length : 1);
                     if (copy == null)
                     {
                         ModLogger.Warning("[HALL-WINDOW] The frame could not be copied from the GPU.");
@@ -1062,7 +1062,7 @@ namespace SeamlessInteriors
         {
             var meshFilter = layer.FrostGameObject.GetComponent<MeshFilter>();
             if (meshFilter == null || meshFilter.sharedMesh == null) return;
-            var opening = SeamlessInteriorsMod.s_WindowPortalOpenings[hopper.Opening];
+            var opening = WindowPortals.s_WindowPortalOpenings[hopper.Opening];
             Vector3 origin = opening.GlassCenter, upDirection = opening.Up, rightDirection = opening.Right, outwardDirection = opening.Outward;
             var vertices = WindowSashes.CopyVerts(meshFilter.sharedMesh);
             var baseTextureCoordinates = meshFilter.sharedMesh.uv;
@@ -1355,7 +1355,7 @@ namespace SeamlessInteriors
         // The low row's hold target over its panes, in front of the window's own; on the narrow window it only cleans.
         internal static void AddHallLowRowTarget(int index)
         {
-            var opening = SeamlessInteriorsMod.s_WindowPortalOpenings[index];
+            var opening = WindowPortals.s_WindowPortalOpenings[index];
             MeshFilter glassMeshFilter;
             List<Vector4> lower, upper;
             if (!HallPanes(opening, out glassMeshFilter, out lower, out upper) || lower.Count == 0) return;
@@ -1373,7 +1373,7 @@ namespace SeamlessInteriors
         // The casement's hold target, in front of the window's own over its pane.
         internal static void AddHallCasementTarget(int index)
         {
-            var opening = SeamlessInteriorsMod.s_WindowPortalOpenings[index];
+            var opening = WindowPortals.s_WindowPortalOpenings[index];
             MeshFilter glassMeshFilter;
             List<Vector4> lower, upper;
             if (!HallPanes(opening, out glassMeshFilter, out lower, out upper)) return;

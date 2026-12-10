@@ -37,19 +37,19 @@ namespace SeamlessInteriors
                 Camera main = GameManager.GetMainCamera();
                 bool mainAlive = LiveObjectCheck.IsAlive(main);
                 Vector3 eye = mainAlive ? main.transform.position : new Vector3(0f, 0f, 0f);
-                for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalOpenings.Count; index++)
+                for (int index = 0; index < WindowPortals.s_WindowPortalOpenings.Count; index++)
                 {
                     if (!BrokenGlass.IsPaneBroken(index)) continue;
                     open++;
-                    float brokenDistance = NoGarbageMath.Distance(eye, SeamlessInteriorsMod.s_WindowPortalOpenings[index].GlassCenter);
-                    if (brokenDistance < nearestDistance) { nearestDistance = brokenDistance; nearest = SeamlessInteriorsMod.s_WindowPortalOpenings[index].GlassCenter; }
+                    float brokenDistance = NoGarbageMath.Distance(eye, WindowPortals.s_WindowPortalOpenings[index].GlassCenter);
+                    if (brokenDistance < nearestDistance) { nearestDistance = brokenDistance; nearest = WindowPortals.s_WindowPortalOpenings[index].GlassCenter; }
                 }
                 foreach (var sash in WindowSashes.s_WindowSashes)
                 {
                     // A broken pane is counted once above, whatever its sashes do.
                     if (!WindowWeather.IsSashOpenToAir(sash) || BrokenGlass.IsPaneBroken(sash.Opening)) continue;
                     open++;
-                    var opening = SeamlessInteriorsMod.s_WindowPortalOpenings[sash.Opening];
+                    var opening = WindowPortals.s_WindowPortalOpenings[sash.Opening];
                     float distance = NoGarbageMath.Distance(eye, opening.GlassCenter);
                     if (distance < nearestDistance) { nearestDistance = distance; nearest = opening.GlassCenter; }
                 }
@@ -69,7 +69,7 @@ namespace SeamlessInteriors
         private static void TickOpenWindowCooling(int open)
         {
             // Follows the space the player is in; another space starts again from no change.
-            IndoorSpaceTrigger space = VanillaView.s_EnteredSpaceId != null && VanillaView.s_EnteredSpaceId == SeamlessInteriorsMod.s_WindowPortalInstanceId ? VanillaView.s_EnteredSpace : null;
+            IndoorSpaceTrigger space = VanillaView.s_EnteredSpaceId != null && VanillaView.s_EnteredSpaceId == WindowPortals.s_WindowPortalInstanceId ? VanillaView.s_EnteredSpace : null;
             if (!NoGarbageMath.SameObject(space, s_OpenAirSpace))   // Unity's != and == leave garbage (NoGarbageMath.cs)
             {
                 if (LiveObjectCheck.IsAlive(s_OpenAirSpace)) s_OpenAirSpace.m_TemperatureDeltaCelsius = 0f;
@@ -144,13 +144,13 @@ namespace SeamlessInteriors
 
         private static void TickWindowEar(Camera main)
         {
-            if (!SeamlessInteriorsMod.s_IsPlayerInsideClone || !LiveObjectCheck.IsAlive(main) || SeamlessInteriorsMod.s_WindowPortalOpenings.Count == 0) { DropWindowEar(); return; }
+            if (!SeamlessInteriorsMod.s_IsPlayerInsideClone || !LiveObjectCheck.IsAlive(main) || WindowPortals.s_WindowPortalOpenings.Count == 0) { DropWindowEar(); return; }
 
             Vector3 eye = main.transform.position;
             int nearest = -1; float nearestDistance = float.MaxValue;
-            for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalOpenings.Count && index < SeamlessInteriorsMod.s_WindowPortalDelta.Count; index++)
+            for (int index = 0; index < WindowPortals.s_WindowPortalOpenings.Count && index < WindowPortals.s_WindowPortalDelta.Count; index++)
             {
-                float distance = NoGarbageMath.Distance(eye, SeamlessInteriorsMod.s_WindowPortalOpenings[index].GlassCenter);   // on the fields (NoGarbageMath.cs)
+                float distance = NoGarbageMath.Distance(eye, WindowPortals.s_WindowPortalOpenings[index].GlassCenter);   // on the fields (NoGarbageMath.cs)
                 if (distance < nearestDistance) { nearestDistance = distance; nearest = index; }
             }
             if (nearest < 0) { DropWindowEar(); return; }
@@ -164,7 +164,7 @@ namespace SeamlessInteriors
                 s_WindowEarNextScan = 0f;
             }
             Transform mainTransform = main.transform;
-            AkSoundEngine.SetObjectPosition(s_WindowEar, NoGarbageMath.Add(eye, SeamlessInteriorsMod.s_WindowPortalDelta[nearest]), mainTransform.forward, mainTransform.up);
+            AkSoundEngine.SetObjectPosition(s_WindowEar, NoGarbageMath.Add(eye, WindowPortals.s_WindowPortalDelta[nearest]), mainTransform.forward, mainTransform.up);
 
             // How open that window is, eased with its sash, and how near the player stands to it.
             var sash = WindowSashes.SashOf(nearest);

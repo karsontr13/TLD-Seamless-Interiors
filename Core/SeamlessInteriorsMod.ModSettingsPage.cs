@@ -196,7 +196,7 @@ namespace SeamlessInteriors
                 FrostAndSnowBuildUp = s_PrefWindowFrostSnowBuildUp?.Value ?? true;
                 WindowFrostReturnsAfter = Mathf.Clamp(WindowFrostState.s_PrefWindowFrostReturnHours?.Value ?? 48f, 0f, 240f);
                 WindowsStartClean = s_PrefClearWindowPanes?.Value ?? false;
-                SnowInWindowFrames = s_PrefInsideOutShowSnowSlab?.Value ?? true;
+                SnowInWindowFrames = WindowPortals.s_PrefInsideOutShowSnowSlab?.Value ?? true;
                 WindowViewSharpness = Mathf.Clamp(s_PrefWindowPortalResolutionScale?.Value ?? 1f, 0.25f, 1f);
                 WindowsDrawnAtOnce = Mathf.Clamp(s_PrefWindowPortalLimit?.Value ?? 10, 1, 16);
                 RoomsSeenWithin = Mathf.Clamp(OutsideInPortals.s_PrefOutsideInPortalRange?.Value ?? 100f, 20f, 200f);
@@ -228,12 +228,12 @@ namespace SeamlessInteriors
                 Set(s_PrefWindowFrostSnowBuildUp, FrostAndSnowBuildUp);
                 Set(WindowFrostState.s_PrefWindowFrostReturnHours, WindowFrostReturnsAfter);
                 Set(s_PrefClearWindowPanes, WindowsStartClean);
-                Set(s_PrefInsideOutShowSnowSlab, SnowInWindowFrames);
+                Set(WindowPortals.s_PrefInsideOutShowSnowSlab, SnowInWindowFrames);
                 Set(s_PrefWindowPortalResolutionScale, WindowViewSharpness);
                 // The cameras for the views into rooms are made once at this size, so a changed limit makes them again on the next frame that needs them.
                 bool limitChanged = s_PrefWindowPortalLimit != null && s_PrefWindowPortalLimit.Value != WindowsDrawnAtOnce;
                 Set(s_PrefWindowPortalLimit, WindowsDrawnAtOnce);
-                if (limitChanged) { OutsideInPortals.DestroyOutsideInSlots(); DestroyOutsideInFadeMaterials(); }
+                if (limitChanged) { OutsideInPortals.DestroyOutsideInSlots(); ViewFade.DestroyOutsideInFadeMaterials(); }
                 Set(OutsideInPortals.s_PrefOutsideInPortalRange, RoomsSeenWithin);
                 Set(OutsideInBuildings.s_PrefOutsideInMaxHeldRooms, RoomsKeptReady);
                 Set(s_PrefEnableWindowGlow, WindowGlow);

@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class WallCameras
     {
         // One camera per wall for the views out of a parked room: the player's own lens moved by the group's offset and narrowed to the windows' screen rectangle; a lone window keeps its own camera.
 
@@ -54,7 +54,7 @@ namespace SeamlessInteriors
         private const int WALL_TARGET_SLACK = 256;             // a target is kept until it is this much too big
         internal const int WALL_SCREEN_MARGIN = 2;
 
-        private static MelonPreferences_Entry<bool> s_PrefWindowWallCameras;
+        internal static MelonPreferences_Entry<bool> s_PrefWindowWallCameras;
 
         // Hand-made groups from the building's row come first, then the rules group the rest; false uses the rules alone.
         internal static bool WindowHandGroups = true;
@@ -78,7 +78,7 @@ namespace SeamlessInteriors
         private static bool s_WallShellHooked;
         private static int s_WallShellHiddenGroup = -1;
 
-        private static bool WallCamerasWanted(SeamlessInteriorInstance instance)
+        internal static bool WallCamerasWanted(SeamlessInteriorInstance instance)
         {
             // Not the fault flag: a failed wall camera leaves its windows on the painted pane, never on
             // the per-window cameras, so a fault must not switch the mode.
@@ -88,10 +88,10 @@ namespace SeamlessInteriors
 
         // ─── SETUP ───
 
-        private static GameObject CreateWallQuad(InteriorWindowOpening opening)
+        internal static GameObject CreateWallQuad(InteriorWindowOpening opening)
         {
             var quad = new GameObject("SI_WallQuad");
-            quad.layer = WINDOW_PORTAL_QUAD_LAYER;
+            quad.layer = WindowPortals.WINDOW_PORTAL_QUAD_LAYER;
 
             Vector3 firstPoint = opening.PortalCenter - opening.Right * (opening.Width * 0.5f) - opening.Up * (opening.Height * 0.5f);
             float[] gridX, gridY, gridZ;
@@ -194,21 +194,21 @@ namespace SeamlessInteriors
         }
 
         // After PairWindowOpeningsToShell: needs each opening's offset and view start.
-        private static void BuildWallGroups(string id)
+        internal static void BuildWallGroups(string id)
         {
             s_WallGroups.Clear();
             // The room-to-building offset alone; the wall camera hides the frame instead of starting its picture past it.
-            var offsets = new List<Vector3>(s_WindowPortalOpenings.Count);
-            for (int index = 0; index < s_WindowPortalOpenings.Count; index++) offsets.Add(s_WindowPortalDelta[index]);
+            var offsets = new List<Vector3>(WindowPortals.s_WindowPortalOpenings.Count);
+            for (int index = 0; index < WindowPortals.s_WindowPortalOpenings.Count; index++) offsets.Add(WindowPortals.s_WindowPortalDelta[index]);
 
             // The building's hand-made groups first. A window is taken by the first group naming it;
             // one facing another way than the group's first window is left to the rules.
-            var taken = new bool[s_WindowPortalOpenings.Count];
+            var taken = new bool[WindowPortals.s_WindowPortalOpenings.Count];
             int handMade = 0;
             SeamlessInteriorInstance rowInstance;
             BuildingWindowOverride row;
-            if (WindowHandGroups && id != null && ActiveInteriors.TryGetValue(id, out rowInstance) && rowInstance != null && rowInstance.Config != null
-                && TryGetBuildingWindowOverride(rowInstance.Config.ExteriorShellPrefabName, out row) && row.ViewOutGroups != null)
+            if (WindowHandGroups && id != null && SeamlessInteriorsMod.ActiveInteriors.TryGetValue(id, out rowInstance) && rowInstance != null && rowInstance.Config != null
+                && BuildingWindowOverrides.TryGetBuildingWindowOverride(rowInstance.Config.ExteriorShellPrefabName, out row) && row.ViewOutGroups != null)
             {
                 for (int handGroupIndex = 0; handGroupIndex < row.ViewOutGroups.Length; handGroupIndex++)
                 {
@@ -217,9 +217,9 @@ namespace SeamlessInteriors
                     WallGroup group = null;
                     foreach (int windowIndex in hand)
                     {
-                        if (windowIndex < 0 || windowIndex >= s_WindowPortalOpenings.Count || taken[windowIndex]) continue;
-                        if (group == null) group = new WallGroup { Outward = s_WindowPortalOpenings[windowIndex].Outward, Hand = true };
-                        else if (Vector3.Dot(group.Outward, s_WindowPortalOpenings[windowIndex].Outward) < WALL_SAME_FACING) continue;
+                        if (windowIndex < 0 || windowIndex >= WindowPortals.s_WindowPortalOpenings.Count || taken[windowIndex]) continue;
+                        if (group == null) group = new WallGroup { Outward = WindowPortals.s_WindowPortalOpenings[windowIndex].Outward, Hand = true };
+                        else if (Vector3.Dot(group.Outward, WindowPortals.s_WindowPortalOpenings[windowIndex].Outward) < WALL_SAME_FACING) continue;
                         group.Members.Add(windowIndex);
                         taken[windowIndex] = true;
                     }
@@ -231,25 +231,25 @@ namespace SeamlessInteriors
                 }
             }
 
-            var groupingOrder = WallGroupingOrder(s_WindowPortalOpenings.Count, index => !taken[index], index => s_WindowPortalOpenings[index].Outward,
-                                                  index => Vector3.Dot(s_WindowPortalOpenings[index].PortalCenter, s_WindowPortalOpenings[index].Outward), index => offsets[index]);
+            var groupingOrder = WallGroupingOrder(WindowPortals.s_WindowPortalOpenings.Count, index => !taken[index], index => WindowPortals.s_WindowPortalOpenings[index].Outward,
+                                                  index => Vector3.Dot(WindowPortals.s_WindowPortalOpenings[index].PortalCenter, WindowPortals.s_WindowPortalOpenings[index].Outward), index => offsets[index]);
             foreach (int index in groupingOrder)
             {
-                var opening = s_WindowPortalOpenings[index];
+                var opening = WindowPortals.s_WindowPortalOpenings[index];
                 WallGroup home = null;
                 // A window that is not a rectangle stays alone, on its own camera (ShapedViews.cs).
                 for (int groupIndex = 0; groupIndex < s_WallGroups.Count && home == null && opening.Outline == null; groupIndex++)
                 {
                     var group = s_WallGroups[groupIndex];
                     if (group.Hand) continue;
-                    if (s_WindowPortalOpenings[group.Members[0]].Outline != null) continue;
+                    if (WindowPortals.s_WindowPortalOpenings[group.Members[0]].Outline != null) continue;
                     if (Vector3.Dot(group.Outward, opening.Outward) < WALL_SAME_FACING) continue;
                     bool agrees = true;
                     for (int memberIndex = 0; memberIndex < group.Members.Count && agrees; memberIndex++)
                     {
                         Vector3 apart = offsets[group.Members[memberIndex]] - offsets[index];
                         float along = Vector3.Dot(apart, group.Outward);
-                        float plane = Vector3.Dot(s_WindowPortalOpenings[group.Members[memberIndex]].PortalCenter - opening.PortalCenter, group.Outward);
+                        float plane = Vector3.Dot(WindowPortals.s_WindowPortalOpenings[group.Members[memberIndex]].PortalCenter - opening.PortalCenter, group.Outward);
                         agrees = Mathf.Abs(plane) <= WallSamePlane
                               && Mathf.Abs(along) <= WALL_SAME_OFFSET_ALONG
                               && (apart - group.Outward * along).magnitude <= WALL_SAME_OFFSET_ACROSS;
@@ -270,14 +270,14 @@ namespace SeamlessInteriors
                 if (group.Members.Count != 1) continue;
                 group.Alone = true;
                 int memberIndex = group.Members[0];
-                var old = s_WindowPortalQuads[memberIndex];
+                var old = WindowPortals.s_WindowPortalQuads[memberIndex];
                 if (old != null)
                 {
                     var oldFilter = old.GetComponent<MeshFilter>();
                     if (oldFilter != null && oldFilter.sharedMesh != null) Object.Destroy(oldFilter.sharedMesh);
                     Object.Destroy(old);
                 }
-                s_WindowPortalQuads[memberIndex] = CreateWindowPortalQuad(s_WindowPortalOpenings[memberIndex]);
+                WindowPortals.s_WindowPortalQuads[memberIndex] = WindowPortals.CreateWindowPortalQuad(WindowPortals.s_WindowPortalOpenings[memberIndex]);
             }
 
             var report = new System.Text.StringBuilder();
@@ -296,9 +296,9 @@ namespace SeamlessInteriors
                 report.Append(groupIndex + 1).Append(": ").Append(string.Join(",", group.Members)).Append($" ({spread * 100f:F1}{(group.Hand ? ", by hand" : "")}{(group.SidewaysCentimeters != 0f ? $", slid {group.SidewaysCentimeters:F0} cm" : "")}); ");
             }
             int alone = 0; foreach (var group in s_WallGroups) if (group.Members.Count == 1) alone++;
-            ModLogger.Info($"[WALL-CAMERA] {id}: {s_WindowPortalOpenings.Count} windows: {s_WallGroups.Count - alone} wall cameras for grouped windows, {alone} windows alone on their own per-window camera ({handMade} by hand from the building's row; allowance {WALL_SAME_OFFSET_ACROSS * 100f:F0} cm sideways, {WALL_SAME_OFFSET_ALONG * 100f:F0} cm along, plane {WallSamePlane * 100f:F1} cm, {(WallGroupingSorted ? "sorted" : "by index")}). Group: windows (furthest from the group's mean offset, cm): {report}");
+            ModLogger.Info($"[WALL-CAMERA] {id}: {WindowPortals.s_WindowPortalOpenings.Count} windows: {s_WallGroups.Count - alone} wall cameras for grouped windows, {alone} windows alone on their own per-window camera ({handMade} by hand from the building's row; allowance {WALL_SAME_OFFSET_ACROSS * 100f:F0} cm sideways, {WALL_SAME_OFFSET_ALONG * 100f:F0} cm along, plane {WallSamePlane * 100f:F1} cm, {(WallGroupingSorted ? "sorted" : "by index")}). Group: windows (furthest from the group's mean offset, cm): {report}");
 
-            s_WallSlotGroup = new int[s_WindowPortalSlotCount];
+            s_WallSlotGroup = new int[WindowPortals.s_WindowPortalSlotCount];
             for (int deepIndex = 0; deepIndex < s_WallSlotGroup.Length; deepIndex++) s_WallSlotGroup[deepIndex] = -1;
 
             if (s_WallShellPreCull == null)
@@ -335,7 +335,7 @@ namespace SeamlessInteriors
                 bool between = false;
                 foreach (int memberIndex in group.Members)
                 {
-                    Vector3 glass = s_WindowPortalOpenings[memberIndex].PortalCenter + group.Offset;
+                    Vector3 glass = WindowPortals.s_WindowPortalOpenings[memberIndex].PortalCenter + group.Offset;
                     float centerDepth = Vector3.Dot(rendererBounds.center - glass, outward);
                     if (centerDepth - ext > 0.05f || centerDepth + ext < -WALL_SHELL_HIDE_DEPTH) continue;
                     if ((rendererBounds.center - glass).magnitude > WALL_SHELL_HIDE_REACH) continue;
@@ -357,7 +357,7 @@ namespace SeamlessInteriors
         {
             if (instance.Config == null) return;
             BuildingWindowOverride row;
-            if (!TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out row) || row.ViewOutHides == null) return;
+            if (!BuildingWindowOverrides.TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out row) || row.ViewOutHides == null) return;
 
             Renderer[] all = null;
             foreach (var hide in row.ViewOutHides)
@@ -379,7 +379,7 @@ namespace SeamlessInteriors
                     bool near = false;
                     foreach (int memberIndex in group.Members)
                     {
-                        Vector3 glass = s_WindowPortalOpenings[memberIndex].GlassCenter + group.Offset;
+                        Vector3 glass = WindowPortals.s_WindowPortalOpenings[memberIndex].GlassCenter + group.Offset;
                         if ((renderer.bounds.ClosestPoint(glass) - glass).magnitude <= hide.WithinMeters) { near = true; break; }
                     }
                     if (!near) continue;
@@ -395,7 +395,7 @@ namespace SeamlessInteriors
 
         internal static void TickWallCameras()
         {
-            if (!s_WallCamerasActive || s_WallCamerasFaulted || s_WindowPortalCams == null || s_WallGroups.Count == 0) return;
+            if (!s_WallCamerasActive || s_WallCamerasFaulted || WindowPortals.s_WindowPortalCams == null || s_WallGroups.Count == 0) return;
             try { DrawWallCameras(); }
             catch (System.Exception exception)
             {
@@ -408,9 +408,9 @@ namespace SeamlessInteriors
         private static void StopWallCameras()
         {
             RestoreWallShell();
-            if (s_WindowPortalCams != null)
-                foreach (var camera in s_WindowPortalCams) if (camera != null) camera.enabled = false;
-            foreach (var quad in s_WindowPortalQuads)
+            if (WindowPortals.s_WindowPortalCams != null)
+                foreach (var camera in WindowPortals.s_WindowPortalCams) if (camera != null) camera.enabled = false;
+            foreach (var quad in WindowPortals.s_WindowPortalQuads)
             {
                 if (quad == null) continue;
                 var meshRenderer = quad.GetComponent<MeshRenderer>();
@@ -425,12 +425,12 @@ namespace SeamlessInteriors
 
             ParkedRoomShadow.RestoreParkedRoomShadow();      // the backstops; a camera switched off between its callbacks
             ParkedViewDistance.RestoreParkedViewDistance();
-            RestoreWindowViewAmbient();     // must not leave its switch in the player's own view
+            WindowViewAmbient.RestoreWindowViewAmbient();     // must not leave its switch in the player's own view
             IndoorMoonlight.RestoreIndoorMoonlight();
             RestoreWallShell();
 
             SeamlessInteriorInstance instance = null;
-            if (s_WindowPortalInstanceId != null) ActiveInteriors.TryGetValue(s_WindowPortalInstanceId, out instance);
+            if (WindowPortals.s_WindowPortalInstanceId != null) SeamlessInteriorsMod.ActiveInteriors.TryGetValue(WindowPortals.s_WindowPortalInstanceId, out instance);
 
             // Every frame, so the arithmetic below is on the fields: Unity's own Vector3 and Matrix4x4
             // operators, Mathf and "!= null" each leave garbage in the game (NoGarbageMath.cs).
@@ -449,18 +449,18 @@ namespace SeamlessInteriors
                 foreach (int index in group.Members)
                 {
                     s_WallMemberOnScreen[index] = false;
-                    var opening = s_WindowPortalOpenings[index];
+                    var opening = WindowPortals.s_WindowPortalOpenings[index];
                     Vector3 corner = NoGarbageMath.AddScaled(NoGarbageMath.AddScaled(opening.PortalCenter, opening.Right, -opening.Width * 0.5f), opening.Up, -opening.Height * 0.5f);
                     float eyeDistance = NoGarbageMath.Dot(NoGarbageMath.Sub(corner, eye), opening.Outward);
-                    if (eyeDistance <= WINDOW_PORTAL_MINIMUM_EYE_DISTANCE) continue;
-                    // Leaves the visible part in s_WindowPortalPoly.
-                    if (!IsWindowOpeningOnScreen(opening, corner)) continue;
-                    if (IsWindowBehindWalls(index, opening, main, eye)) continue;   // see HiddenWindows.cs
+                    if (eyeDistance <= WindowPortals.WINDOW_PORTAL_MINIMUM_EYE_DISTANCE) continue;
+                    // Leaves the visible part in WindowPortals.s_WindowPortalPoly.
+                    if (!WindowPortals.IsWindowOpeningOnScreen(opening, corner)) continue;
+                    if (HiddenWindows.IsWindowBehindWalls(index, opening, main, eye)) continue;   // see HiddenWindows.cs
                     s_WallMemberOnScreen[index] = true;
                     group.Visible = true;
-                    for (int pointIndex = 0; pointIndex < s_WindowPortalPoly.Count; pointIndex++)
+                    for (int pointIndex = 0; pointIndex < WindowPortals.s_WindowPortalPoly.Count; pointIndex++)
                     {
-                        Vector3 point = s_WindowPortalPoly[pointIndex];
+                        Vector3 point = WindowPortals.s_WindowPortalPoly[pointIndex];
                         Vector4 clip = NoGarbageMath.MulPoint4(viewProjection, point);
                         if (clip.w <= 1e-5f) continue;
                         float screenX = (clip.x / clip.w * 0.5f + 0.5f) * screenWidth, screenY = (clip.y / clip.w * 0.5f + 0.5f) * screenHeight;
@@ -472,26 +472,26 @@ namespace SeamlessInteriors
                     group.Priority += (opening.Width * opening.Height) * (eyeDistance / straight) / (straight * straight);
                 }
                 if (!group.Visible || group.MaximumX <= group.MinimumX || group.MaximumY <= group.MinimumY) { group.Visible = false; continue; }
-                if (group.WasDrawn) group.Priority *= WINDOW_PORTAL_HYSTERESIS;
+                if (group.WasDrawn) group.Priority *= WindowPortals.WINDOW_PORTAL_HYSTERESIS;
                 s_WallOrder.Add(groupIndex);
             }
 
             // Nearest and largest first, as many as there are slots.
             s_WallOrder.Sort((firstGroupIndex, secondGroupIndex) => s_WallGroups[secondGroupIndex].Priority.CompareTo(s_WallGroups[firstGroupIndex].Priority));
-            int drawCount = System.Math.Min(s_WallOrder.Count, s_WindowPortalSlotCount);
+            int drawCount = System.Math.Min(s_WallOrder.Count, WindowPortals.s_WindowPortalSlotCount);
 
             for (int groupIndex = 0; groupIndex < s_WallGroups.Count; groupIndex++) s_WallGroups[groupIndex].WasDrawn = false;
             for (int deepIndex = 0; deepIndex < s_WallSlotGroup.Length; deepIndex++) s_WallSlotGroup[deepIndex] = -1;
 
             // Every window not drawn this frame shows the painted pane: its quad off.
-            for (int index = 0; index < s_WindowPortalQuads.Count; index++)
+            for (int index = 0; index < WindowPortals.s_WindowPortalQuads.Count; index++)
             {
-                if (!LiveObjectCheck.IsAlive(s_WindowPortalQuads[index])) continue;
-                var meshRenderer = s_WindowPortalQuads[index].GetComponent<MeshRenderer>();
+                if (!LiveObjectCheck.IsAlive(WindowPortals.s_WindowPortalQuads[index])) continue;
+                var meshRenderer = WindowPortals.s_WindowPortalQuads[index].GetComponent<MeshRenderer>();
                 if (LiveObjectCheck.IsAlive(meshRenderer)) meshRenderer.enabled = false;
             }
-            for (int deepIndex = drawCount; deepIndex < s_WindowPortalCams.Length; deepIndex++)
-                if (LiveObjectCheck.IsAlive(s_WindowPortalCams[deepIndex])) s_WindowPortalCams[deepIndex].enabled = false;
+            for (int deepIndex = drawCount; deepIndex < WindowPortals.s_WindowPortalCams.Length; deepIndex++)
+                if (LiveObjectCheck.IsAlive(WindowPortals.s_WindowPortalCams[deepIndex])) WindowPortals.s_WindowPortalCams[deepIndex].enabled = false;
 
             for (int deepIndex = 0; deepIndex < drawCount; deepIndex++)
             {
@@ -501,9 +501,9 @@ namespace SeamlessInteriors
                 if (group.Alone)
                 {
                     // The slot's camera may last have drawn a wall with a view matrix of its own.
-                    var camera = s_WindowPortalCams[deepIndex];
+                    var camera = WindowPortals.s_WindowPortalCams[deepIndex];
                     if (LiveObjectCheck.IsAlive(camera)) camera.ResetWorldToCameraMatrix();
-                    DrawOneWindowPortal(group.Members[0], deepIndex, main, eye);
+                    WindowPortals.DrawOneWindowPortal(group.Members[0], deepIndex, main, eye);
                     continue;
                 }
                 if (group.Hidden == null) FindWallShellPieces(group, instance);
@@ -522,7 +522,7 @@ namespace SeamlessInteriors
             float nearestGlassDistance = float.MaxValue;
             foreach (int index in group.Members)
             {
-                float glassDistance = NoGarbageMath.Dot(NoGarbageMath.Sub(s_WindowPortalOpenings[index].GlassCenter, eye), outward);
+                float glassDistance = NoGarbageMath.Dot(NoGarbageMath.Sub(WindowPortals.s_WindowPortalOpenings[index].GlassCenter, eye), outward);
                 if (glassDistance < nearestGlassDistance) nearestGlassDistance = glassDistance;
             }
             if (nearestGlassDistance == float.MaxValue || nearestGlassDistance <= 0f) return 0f;               // standing past the wall
@@ -608,12 +608,12 @@ namespace SeamlessInteriors
             int pixelRight = System.Math.Min(screenWidth, (int)System.Math.Ceiling(group.MaximumX) + WALL_SCREEN_MARGIN), pixelTop = System.Math.Min(screenHeight, (int)System.Math.Ceiling(group.MaximumY) + WALL_SCREEN_MARGIN);
             if (pixelRight <= pixelLeft || pixelTop <= pixelBottom) return;
 
-            var current = s_WindowPortalSlotTargets[slot];
+            var current = WindowPortals.s_WindowPortalSlotTargets[slot];
             bool hasCurrent = LiveObjectCheck.IsAlive(current);
             int textureWidth, textureHeight;
             WallTargetSizes(slot, pixelRight - pixelLeft, pixelTop - pixelBottom, hasCurrent ? current.width : 0, hasCurrent ? current.height : 0, screenWidth, screenHeight, out textureWidth, out textureHeight);
-            if (!EnsureWindowPortalSlot(slot, main, textureWidth, textureHeight)) return;
-            Camera camera = s_WindowPortalCams[slot];
+            if (!WindowPortals.EnsureWindowPortalSlot(slot, main, textureWidth, textureHeight)) return;
+            Camera camera = WindowPortals.s_WindowPortalCams[slot];
 
             // The player's lens, narrowed to the target's pixels on screen: one texel per pixel.
             float clipLeft = pixelLeft / (float)screenWidth * 2f - 1f, clipRight = (pixelLeft + textureWidth) / (float)screenWidth * 2f - 1f;
@@ -624,9 +624,9 @@ namespace SeamlessInteriors
 
             Vector3 offset = group.Offset;
             camera.transform.SetPositionAndRotation(NoGarbageMath.Add(eye, offset), main.transform.rotation);
-            // LOD from the player's field of view, captured after the zoom (see DrawOneWindowPortal).
+            // LOD from the player's field of view, captured after the zoom (see WindowPortals.DrawOneWindowPortal).
             // ORDER MATTERS: these reset an explicit projection matrix, so they go first.
-            camera.fieldOfView = s_LateFieldOfView;
+            camera.fieldOfView = WindowPortals.s_LateFieldOfView;
             camera.aspect = main.aspect;
             // The camera is told where its view starts, because Unity turns the depth buffer into distance from the camera's own near and far.
             float startsAt;
@@ -637,27 +637,27 @@ namespace SeamlessInteriors
             camera.worldToCameraMatrix = NoGarbageMath.Mul(view, roomToBuilding);
             camera.projectionMatrix = lens;
             float fogStartsAt = ParkedCullEye.ParkedCullEyeInForce ? FogFromTheGlass(group, main, eye) : 0f;
-            UseWindowViewFogPass(camera, slot, main, fogStartsAt, true);   // see WindowViewFog.cs
-            SharePlayerBuffersWith(camera, slot, main);   // see WindowViewFog.cs
-            TellTaaHowViewMoves(camera, main, roomToBuilding);   // see ViewMotionVectors.cs
+            WindowViewFog.UseWindowViewFogPass(camera, slot, main, fogStartsAt, true);   // see WindowViewFog.cs
+            WindowViewFog.SharePlayerBuffersWith(camera, slot, main);   // see WindowViewFog.cs
+            ViewMotionVectors.TellTaaHowViewMoves(camera, main, roomToBuilding);   // see ViewMotionVectors.cs
             camera.enabled = true;
             s_WallSlotGroup[slot] = groupIndex;
 
             // Each visible window's grid: every point's own screen position, in the target's pixels.
-            Material material = s_WindowPortalSlotMaterials[slot];
+            Material material = WindowPortals.s_WindowPortalSlotMaterials[slot];
             foreach (int index in group.Members)
             {
-                if (!s_WallMemberOnScreen[index] || !LiveObjectCheck.IsAlive(s_WindowPortalQuads[index])) continue;
+                if (!s_WallMemberOnScreen[index] || !LiveObjectCheck.IsAlive(WindowPortals.s_WindowPortalQuads[index])) continue;
                 var uvs = s_WallTextureCoordinate[index];
                 WriteScreenGridUVs(s_WallVX[index], s_WallVY[index], s_WallVZ[index], s_WallUVF[index], uvs, viewProjection, screenWidth, screenHeight, pixelLeft, pixelBottom, textureWidth, textureHeight);
-                var quad = s_WindowPortalQuads[index];
+                var quad = WindowPortals.s_WindowPortalQuads[index];
                 quad.GetComponent<MeshFilter>().sharedMesh.uv = uvs;
                 var renderer = quad.GetComponent<MeshRenderer>();
                 // Compared by native object: "!=" on two Unity objects is a call that leaves garbage.
                 var shown = renderer.sharedMaterial;
                 if ((object)shown == null || shown.Pointer != material.Pointer) renderer.sharedMaterial = material;
                 renderer.enabled = true;
-                TellTaaWhichSheet(camera, renderer);
+                ViewMotionVectors.TellTaaWhichSheet(camera, renderer);
             }
         }
 
@@ -666,10 +666,10 @@ namespace SeamlessInteriors
         private static int WallSlotOf(Camera camera)
         {
             // By native object, as IsWindowPortalCamera does: "== null" and GetInstanceID leave garbage.
-            if (!LiveObjectCheck.IsAlive(camera) || s_WindowPortalCams == null) return -1;
+            if (!LiveObjectCheck.IsAlive(camera) || WindowPortals.s_WindowPortalCams == null) return -1;
             System.IntPtr native = camera.Pointer;
-            for (int deepIndex = 0; deepIndex < s_WindowPortalCams.Length; deepIndex++)
-                if ((object)s_WindowPortalCams[deepIndex] != null && s_WindowPortalCams[deepIndex].Pointer == native) return deepIndex;
+            for (int deepIndex = 0; deepIndex < WindowPortals.s_WindowPortalCams.Length; deepIndex++)
+                if ((object)WindowPortals.s_WindowPortalCams[deepIndex] != null && WindowPortals.s_WindowPortalCams[deepIndex].Pointer == native) return deepIndex;
             return -1;
         }
 
@@ -737,7 +737,7 @@ namespace SeamlessInteriors
             s_WallShellHooked = false;
         }
 
-        private static void TeardownWallCameras()
+        internal static void TeardownWallCameras()
         {
             try { RestoreWallShell(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[WALL-CAMERA] RestoreWallShell failed", exception); }
             try { UnhookWallShell(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[WALL-CAMERA] UnhookWallShell failed", exception); }

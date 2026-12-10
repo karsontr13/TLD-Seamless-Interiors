@@ -78,7 +78,7 @@ namespace SeamlessInteriors
                     {
                         var cleanTarget = s_CleanTargets[index];
                         if (!LiveObjectCheck.IsAlive(cleanTarget.GameObject)) { s_CleanTargetsKey = null; return; }   // gone with its scene: rebuild next frame
-                        bool frosted = cleanTarget.Inside ? !SeamlessInteriorsMod.IsWindowPaneCleared(cleanTarget.Index) : !WindowFrostState.IsWindowCleaned(OutsideInPortals.s_OutsideInInstanceId, cleanTarget.Index);
+                        bool frosted = cleanTarget.Inside ? !WindowPortals.IsWindowPaneCleared(cleanTarget.Index) : !WindowFrostState.IsWindowCleaned(OutsideInPortals.s_OutsideInInstanceId, cleanTarget.Index);
                         // A window frosting over again can be wiped before it is full.
                         if (cleanTarget.Inside && CoverLayers.WindowCoverLayers && !frosted) { float frostCover, snowCover; WindowCover.GetRoomPaneCover(cleanTarget.Index, out frostCover, out snowCover); frosted = frostCover >= 0.2f; }
                         // Outside, a window wiped from inside still has its snow to wipe.
@@ -238,10 +238,10 @@ namespace SeamlessInteriors
         private static string CleanTargetsKey()
         {
             if (!IsCleanWindowsByHandEnabled) return null;
-            if (SeamlessInteriorsMod.s_WindowPortalInstanceId != null && SeamlessInteriorsMod.s_WindowPortalOpenings.Count > 0)
+            if (WindowPortals.s_WindowPortalInstanceId != null && WindowPortals.s_WindowPortalOpenings.Count > 0)
             {
-                Vector3 firstGlassCenter = SeamlessInteriorsMod.s_WindowPortalOpenings[0].GlassCenter;
-                return "in:" + SeamlessInteriorsMod.s_WindowPortalInstanceId + ":" + SeamlessInteriorsMod.s_WindowPortalOpenings.Count + ":" + firstGlassCenter.x.ToString("F2") + "," + firstGlassCenter.z.ToString("F2");
+                Vector3 firstGlassCenter = WindowPortals.s_WindowPortalOpenings[0].GlassCenter;
+                return "in:" + WindowPortals.s_WindowPortalInstanceId + ":" + WindowPortals.s_WindowPortalOpenings.Count + ":" + firstGlassCenter.x.ToString("F2") + "," + firstGlassCenter.z.ToString("F2");
             }
             if (OutsideInPortals.s_OutsideInInstanceId != null && OutsideInPortals.s_OutsideInBorrowed && OutsideInPortals.s_OutsideInApertures.Count > 0)
             {
@@ -255,16 +255,16 @@ namespace SeamlessInteriors
         {
             if (s_CleanTargetsKey.StartsWith("in:"))
             {
-                for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalOpenings.Count; index++)
+                for (int index = 0; index < WindowPortals.s_WindowPortalOpenings.Count; index++)
                 {
-                    var opening = SeamlessInteriorsMod.s_WindowPortalOpenings[index];
+                    var opening = WindowPortals.s_WindowPortalOpenings[index];
                     float glassWidth = opening.GlassWidth > 0f ? opening.GlassWidth : opening.Width;
                     float glassHeight = opening.GlassHeight > 0f ? opening.GlassHeight : opening.Height;
                     // On the window that gets cleaned: where its frost stands, not the
                     // glass behind it. The hangar's doors put it 14 cm behind a frame or 28 cm in the air.
                     Vector3 targetCenter = opening.GlassCenter + opening.Outward * opening.CoverOut;
-                    int window = index < SeamlessInteriorsMod.s_WindowPortalSpot.Count ? SeamlessInteriorsMod.s_WindowPortalSpot[index] : -1;
-                    if (CleansLowerThirdOnly(SeamlessInteriorsMod.s_WindowPortalInstanceId, window)) LowerThird(ref targetCenter, ref glassHeight, opening.Up);
+                    int window = index < WindowPortals.s_WindowPortalSpot.Count ? WindowPortals.s_WindowPortalSpot[index] : -1;
+                    if (CleansLowerThirdOnly(WindowPortals.s_WindowPortalInstanceId, window)) LowerThird(ref targetCenter, ref glassHeight, opening.Up);
                     // The room side of the glass: against Outward.
                     var glassTarget = AddCleanTarget(true, index, targetCenter - opening.Outward * CLEAN_TARGET_PROUD, opening.Outward, opening.Up, glassWidth, glassHeight);
                     if (HallWindows.IsHallWindow(opening))
@@ -322,7 +322,7 @@ namespace SeamlessInteriors
             {
                 if (config == null || config.ResolvedInstanceId != instanceId) continue;
                 BuildingWindowOverride row;
-                if (!SeamlessInteriorsMod.TryGetBuildingWindowOverride(config.ExteriorShellPrefabName, out row) || row.WindowsCleanedLowerThirdOnly == null) return false;
+                if (!BuildingWindowOverrides.TryGetBuildingWindowOverride(config.ExteriorShellPrefabName, out row) || row.WindowsCleanedLowerThirdOnly == null) return false;
                 return System.Array.IndexOf(row.WindowsCleanedLowerThirdOnly, window) >= 0;
             }
             return false;
@@ -457,12 +457,12 @@ namespace SeamlessInteriors
                 string id;
                 if (target.Inside)
                 {
-                    id = SeamlessInteriorsMod.s_WindowPortalInstanceId;
-                    SeamlessInteriorsMod.SetWindowPaneCleared(target.Index, true);
+                    id = WindowPortals.s_WindowPortalInstanceId;
+                    WindowPortals.SetWindowPaneCleared(target.Index, true);
                     // Through an open window the snow outside is in reach too.
                     if (WindowSashes.IsAnySashOpen(target.Index))
                     {
-                        int window = target.Index < SeamlessInteriorsMod.s_WindowPortalSpot.Count ? SeamlessInteriorsMod.s_WindowPortalSpot[target.Index] : -1;
+                        int window = target.Index < WindowPortals.s_WindowPortalSpot.Count ? WindowPortals.s_WindowPortalSpot[target.Index] : -1;
                         if (window >= 0) WindowCover.ClearWindowSnow(id, window, false);
                         else WindowCover.ClearWindowSnow(id, target.Index, true);
                         CoverLayers.MarkWindowCoverDirty();
@@ -499,7 +499,7 @@ namespace SeamlessInteriors
         private static void SetSashHoldText(CleanTarget target)
         {
             if (target.Hold == null || target.RightHeld) return;
-            bool open = WindowSashes.IsRoomWindowOpen(SeamlessInteriorsMod.s_WindowPortalInstanceId, TargetState(target));
+            bool open = WindowSashes.IsRoomWindowOpen(WindowPortals.s_WindowPortalInstanceId, TargetState(target));
             string text = open ? "Closing" : "Opening";
             if (target.Hold.HoldText != text) target.Hold.HoldText = text;
             string hover = open ? CLOSE_WINDOW_HOVER_WITH_CLEAN : OPEN_WINDOW_HOVER_WITH_CLEAN;

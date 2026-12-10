@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class WindowViewAmbient
     {
         // The view out of a window is lit by the outdoors in either interior lighting mode: the outdoor ambient is put in force in onPreCull for window cameras and the room's restored in onPostRender.
 
@@ -12,7 +12,7 @@ namespace SeamlessInteriors
         private static bool s_ViewAmbientHooked;
         private static bool s_ViewAmbientFaulted;
 
-        private static void BeginWindowViewAmbient()
+        internal static void BeginWindowViewAmbient()
         {
             EndWindowViewAmbient();
             if (s_ViewAmbientFaulted) return;
@@ -27,7 +27,7 @@ namespace SeamlessInteriors
             s_ViewAmbientHooked = true;
         }
 
-        private static void EndWindowViewAmbient()
+        internal static void EndWindowViewAmbient()
         {
             if (s_ViewAmbientHooked)
             {
@@ -60,7 +60,7 @@ namespace SeamlessInteriors
 
         // Also called at the top of every portal tick: a camera switched off between its two
         // callbacks must not leave the room on the outdoor ambient in the player's own view.
-        private static void RestoreWindowViewAmbient()
+        internal static void RestoreWindowViewAmbient()
         {
             ClonedInteriorLightingGuard.EndExteriorAmbientForViewOut();
         }

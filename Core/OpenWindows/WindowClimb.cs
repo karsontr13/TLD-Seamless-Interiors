@@ -125,13 +125,13 @@ namespace SeamlessInteriors
 
         private static void KeepInsideClimbs()
         {
-            string instanceId = SeamlessInteriorsMod.s_WindowPortalInstanceId;
+            string instanceId = WindowPortals.s_WindowPortalInstanceId;
             if (instanceId == null || PlayerLocation.PlayerInteriorId != instanceId) return;
-            for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalOpenings.Count; index++)
+            for (int index = 0; index < WindowPortals.s_WindowPortalOpenings.Count; index++)
             {
                 // Only a window paired to the building's own has a place outside to land.
-                if (index >= SeamlessInteriorsMod.s_WindowPortalSpot.Count || SeamlessInteriorsMod.s_WindowPortalSpot[index] < 0) continue;
-                var opening = SeamlessInteriorsMod.s_WindowPortalOpenings[index];
+                if (index >= WindowPortals.s_WindowPortalSpot.Count || WindowPortals.s_WindowPortalSpot[index] < 0) continue;
+                var opening = WindowPortals.s_WindowPortalOpenings[index];
                 s_ClimbGaps.Clear();
                 foreach (var sash in WindowSashes.s_WindowSashes)
                     if (sash.Opening == index && WindowWeather.IsSashOpenToAir(sash)) AddSashGap(sash, opening);
@@ -285,16 +285,16 @@ namespace SeamlessInteriors
         // Out on to the ground below the building's own window, facing away from it.
         private static void ClimbOut(string instanceId, int roomWindow)
         {
-            if (!SeamlessInteriorsMod.s_IsPlayerInsideClone || PlayerLocation.PlayerInteriorId != instanceId || SeamlessInteriorsMod.s_WindowPortalInstanceId != instanceId) return;
+            if (!SeamlessInteriorsMod.s_IsPlayerInsideClone || PlayerLocation.PlayerInteriorId != instanceId || WindowPortals.s_WindowPortalInstanceId != instanceId) return;
             var instance = FindActiveInstance(instanceId);
-            if (instance == null || instance.ExteriorShell == null || roomWindow >= SeamlessInteriorsMod.s_WindowPortalSpot.Count || roomWindow >= SeamlessInteriorsMod.s_WindowPortalWorldOutward.Count) return;
-            int spotIndex = SeamlessInteriorsMod.s_WindowPortalSpot[roomWindow];
+            if (instance == null || instance.ExteriorShell == null || roomWindow >= WindowPortals.s_WindowPortalSpot.Count || roomWindow >= WindowPortals.s_WindowPortalWorldOutward.Count) return;
+            int spotIndex = WindowPortals.s_WindowPortalSpot[roomWindow];
             WindowSpot[] spots;
-            if (spotIndex < 0 || !SeamlessInteriorsMod.TryGetShellWindows(instance, out spots) || spotIndex >= spots.Length) return;
+            if (spotIndex < 0 || !ShellWindows.TryGetShellWindows(instance, out spots) || spotIndex >= spots.Length) return;
 
             var spot = spots[spotIndex];
             Vector3 windowCenter = instance.ExteriorShell.transform.TransformPoint(new Vector3(spot.X, spot.Y, spot.Z));
-            Vector3 outward = SeamlessInteriorsMod.s_WindowPortalWorldOutward[roomWindow];
+            Vector3 outward = WindowPortals.s_WindowPortalWorldOutward[roomWindow];
             Vector3 sillPoint = windowCenter - Vector3.up * (spot.Height * 0.5f) + outward * CLIMB_LANDING_METRES;
             Vector3 landing = FirstSurfaceBelow(sillPoint);
             float dropInMeters = sillPoint.y - landing.y;

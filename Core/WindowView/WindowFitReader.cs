@@ -2,19 +2,19 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class WindowFitReader
     {
         // Windows set by hand: the rows live in s_BuildingWindowOverrides (BuildingWindowOverrides.cs); this reads them, and a window left alone is not given a dark sheet.
         internal static bool IsLeftAloneAt(string shellName, int window)
         {
             if (HasNoView(shellName, window)) return true;
-            return window >= 0 && window < OutsideInPortals.s_OutsideInApertures.Count && !OutsideInPortals.s_OutsideInApertures[window].Paired && IsShellWindowNotRectangular(shellName, window);
+            return window >= 0 && window < OutsideInPortals.s_OutsideInApertures.Count && !OutsideInPortals.s_OutsideInApertures[window].Paired && ShellWindows.IsShellWindowNotRectangular(shellName, window);
         }
 
         internal static bool HasNoView(string shellName, int window)
         {
             BuildingWindowOverride row;
-            if (string.IsNullOrEmpty(shellName) || !TryGetBuildingWindowOverride(shellName, out row) || row.WindowsLeftAlone == null) return false;
+            if (string.IsNullOrEmpty(shellName) || !BuildingWindowOverrides.TryGetBuildingWindowOverride(shellName, out row) || row.WindowsLeftAlone == null) return false;
             int[] rows = row.WindowsLeftAlone;
             for (int index = 0; index < rows.Length; index++) if (rows[index] == window) return true;
             return false;
@@ -24,7 +24,7 @@ namespace SeamlessInteriors
         {
             fit = default(WindowFit);
             BuildingWindowOverride row;
-            if (string.IsNullOrEmpty(shellName) || !TryGetBuildingWindowOverride(shellName, out row) || row.Fits == null) return false;
+            if (string.IsNullOrEmpty(shellName) || !BuildingWindowOverrides.TryGetBuildingWindowOverride(shellName, out row) || row.Fits == null) return false;
             WindowFit[] rows = row.Fits;
             for (int index = 0; index < rows.Length; index++)
                 if (rows[index].Window == window) { fit = rows[index]; return true; }

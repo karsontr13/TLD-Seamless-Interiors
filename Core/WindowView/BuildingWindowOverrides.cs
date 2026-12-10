@@ -2,7 +2,7 @@
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class BuildingWindowOverrides
     {
         // Every exception the windows make for a building, in one place, keyed by ExteriorShellPrefabName; a building with no row, and any unset field, is measured.
         private static readonly Dictionary<string, BuildingWindowOverride> s_BuildingWindowOverrides = new Dictionary<string, BuildingWindowOverride>

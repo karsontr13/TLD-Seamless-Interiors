@@ -93,9 +93,9 @@ namespace SeamlessInteriors
         // The pane of the room the player is in: its window outside when it has one, its own record otherwise.
         public static void GetRoomPaneCover(int openingIndex, out float frost, out float snow)
         {
-            int window = openingIndex >= 0 && openingIndex < SeamlessInteriorsMod.s_WindowPortalSpot.Count ? SeamlessInteriorsMod.s_WindowPortalSpot[openingIndex] : -1;
-            if (window >= 0) GetWindowCover(SeamlessInteriorsMod.s_WindowPortalInstanceId, window, false, out frost, out snow);
-            else GetWindowCover(SeamlessInteriorsMod.s_WindowPortalInstanceId, openingIndex, true, out frost, out snow);
+            int window = openingIndex >= 0 && openingIndex < WindowPortals.s_WindowPortalSpot.Count ? WindowPortals.s_WindowPortalSpot[openingIndex] : -1;
+            if (window >= 0) GetWindowCover(WindowPortals.s_WindowPortalInstanceId, window, false, out frost, out snow);
+            else GetWindowCover(WindowPortals.s_WindowPortalInstanceId, openingIndex, true, out frost, out snow);
             // The snow fell away with the glass; the frost stays on the shards.
             if (BrokenGlass.IsPaneBroken(openingIndex)) snow = 0f;
         }

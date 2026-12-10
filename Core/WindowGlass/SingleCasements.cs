@@ -111,7 +111,7 @@ namespace SeamlessInteriors
             if (meshFilter.sharedMesh == null) return false;
             if (meshFilter.sharedMesh.isReadable) return true;
             var renderer = meshFilter.GetComponent<MeshRenderer>();
-            var copy = SeamlessInteriorsMod.ReadableCopyFromGpu(meshFilter.sharedMesh, renderer != null ? renderer.sharedMaterials.Length : 1);
+            var copy = MeshReadback.ReadableCopyFromGpu(meshFilter.sharedMesh, renderer != null ? renderer.sharedMaterials.Length : 1);
             if (copy == null) return false;
             meshFilter.sharedMesh = copy;
             return true;

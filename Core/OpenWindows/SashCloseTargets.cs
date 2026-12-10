@@ -26,11 +26,11 @@ namespace SeamlessInteriors
                 if (sashAlive && LiveObjectCheck.IsAlive(closeTarget.GameObject)) continue;
                 DropSashCloseTarget(index);
             }
-            if (!SeamlessInteriorsMod.s_IsPlayerInsideClone || SeamlessInteriorsMod.s_WindowPortalInstanceId == null) return;
+            if (!SeamlessInteriorsMod.s_IsPlayerInsideClone || WindowPortals.s_WindowPortalInstanceId == null) return;
             foreach (var sash in WindowSashes.s_WindowSashes)
             {
-                if (!LiveObjectCheck.IsAlive(sash.GameObject) || sash.Opening >= SeamlessInteriorsMod.s_WindowPortalOpenings.Count) continue;
-                bool open = sash.Shown >= WindowClimb.CLIMB_OPEN_SHOWN && WindowSashes.IsRoomWindowOpen(SeamlessInteriorsMod.s_WindowPortalInstanceId, WindowSashes.StateOf(sash));
+                if (!LiveObjectCheck.IsAlive(sash.GameObject) || sash.Opening >= WindowPortals.s_WindowPortalOpenings.Count) continue;
+                bool open = sash.Shown >= WindowClimb.CLIMB_OPEN_SHOWN && WindowSashes.IsRoomWindowOpen(WindowPortals.s_WindowPortalInstanceId, WindowSashes.StateOf(sash));
                 SashCloseTarget closeTarget = null;
                 foreach (var existing in s_SashCloseTargets) if (existing.Sash == sash) { closeTarget = existing; break; }
                 bool cleaning = WindowClearing.RightCleanHoldsOwnTarget(sash.Opening);
@@ -76,9 +76,9 @@ namespace SeamlessInteriors
             closeTarget.Cancelled = false;
             // Started with the right button, the hold cleans the window instead.
             if (WindowClearing.FinishBorrowedRightClean(closeTarget, full)) return;
-            if (!full || SeamlessInteriorsMod.s_WindowPortalInstanceId == null) return;
+            if (!full || WindowPortals.s_WindowPortalInstanceId == null) return;
             int state = WindowSashes.StateOf(closeTarget.Sash);
-            if (WindowSashes.IsRoomWindowOpen(SeamlessInteriorsMod.s_WindowPortalInstanceId, state)) WindowSashes.ToggleWindowOpen(state, closeTarget.GameObject);
+            if (WindowSashes.IsRoomWindowOpen(WindowPortals.s_WindowPortalInstanceId, state)) WindowSashes.ToggleWindowOpen(state, closeTarget.GameObject);
             if (LiveObjectCheck.IsAlive(closeTarget.GameObject)) closeTarget.GameObject.SetActive(false);
         }
 

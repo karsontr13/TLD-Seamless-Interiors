@@ -234,14 +234,14 @@ namespace SeamlessInteriors
         // From inside, a window with any part of its opening in the player's view; from outside, a window whose view into the room is showing or fading; others change unseen.
         private static bool IsWindowBeingDrawn(string instanceId, int window, bool roomWindow)
         {
-            if (SeamlessInteriorsMod.s_WindowPortalInstanceId == instanceId)
+            if (WindowPortals.s_WindowPortalInstanceId == instanceId)
             {
-                for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalOpenings.Count; index++)
+                for (int index = 0; index < WindowPortals.s_WindowPortalOpenings.Count; index++)
                 {
-                    if (roomWindow ? index != window : (index >= SeamlessInteriorsMod.s_WindowPortalSpot.Count || SeamlessInteriorsMod.s_WindowPortalSpot[index] != window)) continue;
-                    var opening = SeamlessInteriorsMod.s_WindowPortalOpenings[index];
+                    if (roomWindow ? index != window : (index >= WindowPortals.s_WindowPortalSpot.Count || WindowPortals.s_WindowPortalSpot[index] != window)) continue;
+                    var opening = WindowPortals.s_WindowPortalOpenings[index];
                     Vector3 corner = opening.PortalCenter - opening.Right * (opening.Width * 0.5f) - opening.Up * (opening.Height * 0.5f);
-                    if (SeamlessInteriorsMod.IsWindowOpeningOnScreen(opening, corner)) return true;
+                    if (WindowPortals.IsWindowOpeningOnScreen(opening, corner)) return true;
                 }
                 return false;
             }
@@ -250,10 +250,10 @@ namespace SeamlessInteriors
             {
                 var outsideInBuilding = OutsideInBuildings.s_OutsideInBuildings[buildingIndex];
                 if (outsideInBuilding.InstanceId != instanceId || outsideInBuilding.Level <= 0f) continue;
-                if (SeamlessInteriorsMod.OutsideInPaneLevel(outsideInBuilding, window) > 0f) return true;
+                if (ViewFade.OutsideInPaneLevel(outsideInBuilding, window) > 0f) return true;
                 // The second pane of a double window is drawn by its leader's view.
                 int leader = window < outsideInBuilding.Apertures.Count ? outsideInBuilding.Apertures[window].ViewFollows : -1;
-                if (leader >= 0 && SeamlessInteriorsMod.OutsideInPaneLevel(outsideInBuilding, leader) > 0f) return true;
+                if (leader >= 0 && ViewFade.OutsideInPaneLevel(outsideInBuilding, leader) > 0f) return true;
             }
             return false;
         }
@@ -349,14 +349,14 @@ namespace SeamlessInteriors
 
         internal static void TickWindowFrostReturn()
         {
-            if (s_WindowFrostReturnFailed || SeamlessInteriorsMod.s_WindowPortalInstanceId == null || WindowFrostReturnHours <= 0f) return;
+            if (s_WindowFrostReturnFailed || WindowPortals.s_WindowPortalInstanceId == null || WindowFrostReturnHours <= 0f) return;
             float real = UnityEngine.Time.realtimeSinceStartup;
             if (real < s_WindowFrostReturnCheckAt) return;
             s_WindowFrostReturnCheckAt = real + 1f;
             try
             {
-                for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalOpenings.Count; index++)
-                    if (SeamlessInteriorsMod.IsWindowPaneCleared(index) && !IsRoomPaneCleaned(SeamlessInteriorsMod.s_WindowPortalInstanceId, index)) SeamlessInteriorsMod.ApplyWindowPane(index, false);
+                for (int index = 0; index < WindowPortals.s_WindowPortalOpenings.Count; index++)
+                    if (WindowPortals.IsWindowPaneCleared(index) && !IsRoomPaneCleaned(WindowPortals.s_WindowPortalInstanceId, index)) WindowPortals.ApplyWindowPane(index, false);
             }
             catch (System.Exception exception)
             {
@@ -427,9 +427,9 @@ namespace SeamlessInteriors
             SharedWindows.ShareWindowChange(SharedWindows.SHARED_BUILDING_WINDOW_FROST, instanceId, window, cleaned);
 #endif
 
-            if (SeamlessInteriorsMod.s_WindowPortalInstanceId == instanceId)
-                for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalSpot.Count; index++)
-                    if (SeamlessInteriorsMod.s_WindowPortalSpot[index] == window) SeamlessInteriorsMod.ApplyWindowPane(index, cleaned);
+            if (WindowPortals.s_WindowPortalInstanceId == instanceId)
+                for (int index = 0; index < WindowPortals.s_WindowPortalSpot.Count; index++)
+                    if (WindowPortals.s_WindowPortalSpot[index] == window) WindowPortals.ApplyWindowPane(index, cleaned);
         }
 
         // The same two calls for a room window that pairs with no window outside. Only the inside
@@ -465,25 +465,25 @@ namespace SeamlessInteriors
             SharedWindows.ShareWindowChange(SharedWindows.SHARED_ROOM_WINDOW_FROST, instanceId, roomWindow, cleaned);
 #endif
 
-            if (SeamlessInteriorsMod.s_WindowPortalInstanceId == instanceId) SeamlessInteriorsMod.ApplyWindowPane(roomWindow, cleaned);
+            if (WindowPortals.s_WindowPortalInstanceId == instanceId) WindowPortals.ApplyWindowPane(roomWindow, cleaned);
         }
 
         // Which record a room window follows: its window outside when it has one, its own otherwise.
         internal static bool IsRoomPaneCleaned(string instanceId, int roomWindow)
         {
-            int window = roomWindow >= 0 && roomWindow < SeamlessInteriorsMod.s_WindowPortalSpot.Count ? SeamlessInteriorsMod.s_WindowPortalSpot[roomWindow] : -1;
+            int window = roomWindow >= 0 && roomWindow < WindowPortals.s_WindowPortalSpot.Count ? WindowPortals.s_WindowPortalSpot[roomWindow] : -1;
             return window >= 0 ? IsWindowCleaned(instanceId, window) : IsRoomWindowCleaned(instanceId, roomWindow);
         }
 
         // Every window of the building the player is at, from either side of its door.
         public static void SetAllWindowsCleaned(bool cleaned)
         {
-            string instanceId = SeamlessInteriorsMod.s_WindowPortalInstanceId ?? OutsideInPortals.s_OutsideInInstanceId;
+            string instanceId = WindowPortals.s_WindowPortalInstanceId ?? OutsideInPortals.s_OutsideInInstanceId;
             if (instanceId == null) return;
 
             int windows = System.Math.Max(OutsideInPortals.s_OutsideInApertures.Count, 0);
-            for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalSpot.Count; index++)
-                if (SeamlessInteriorsMod.s_WindowPortalSpot[index] + 1 > windows) windows = SeamlessInteriorsMod.s_WindowPortalSpot[index] + 1;
+            for (int index = 0; index < WindowPortals.s_WindowPortalSpot.Count; index++)
+                if (WindowPortals.s_WindowPortalSpot[index] + 1 > windows) windows = WindowPortals.s_WindowPortalSpot[index] + 1;
 
             for (int window = 0; window < windows; window++)
             {
@@ -492,9 +492,9 @@ namespace SeamlessInteriors
             }
 
             // Interior openings that paired with no shell window keep their own record.
-            if (SeamlessInteriorsMod.s_WindowPortalInstanceId == instanceId)
-                for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalSpot.Count; index++)
-                    if (SeamlessInteriorsMod.s_WindowPortalSpot[index] < 0)
+            if (WindowPortals.s_WindowPortalInstanceId == instanceId)
+                for (int index = 0; index < WindowPortals.s_WindowPortalSpot.Count; index++)
+                    if (WindowPortals.s_WindowPortalSpot[index] < 0)
                     {
                         SetRoomWindowCleaned(instanceId, index, cleaned);
                         WindowCover.SetWindowSnowCleared(instanceId, index, true, cleaned);
@@ -503,19 +503,19 @@ namespace SeamlessInteriors
 
         public static bool AreAllWindowsCleaned()
         {
-            string instanceId = SeamlessInteriorsMod.s_WindowPortalInstanceId ?? OutsideInPortals.s_OutsideInInstanceId;
+            string instanceId = WindowPortals.s_WindowPortalInstanceId ?? OutsideInPortals.s_OutsideInInstanceId;
             if (instanceId == null) return WindowCleanedDefault();
 
             int windows = OutsideInPortals.s_OutsideInApertures.Count;
-            for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalSpot.Count; index++)
-                if (SeamlessInteriorsMod.s_WindowPortalSpot[index] + 1 > windows) windows = SeamlessInteriorsMod.s_WindowPortalSpot[index] + 1;
+            for (int index = 0; index < WindowPortals.s_WindowPortalSpot.Count; index++)
+                if (WindowPortals.s_WindowPortalSpot[index] + 1 > windows) windows = WindowPortals.s_WindowPortalSpot[index] + 1;
             if (windows == 0) return WindowCleanedDefault();
 
             for (int window = 0; window < windows; window++)
                 if (!IsWindowCleaned(instanceId, window)) return false;
-            if (SeamlessInteriorsMod.s_WindowPortalInstanceId == instanceId)
-                for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalSpot.Count; index++)
-                    if (SeamlessInteriorsMod.s_WindowPortalSpot[index] < 0 && !IsRoomWindowCleaned(instanceId, index)) return false;
+            if (WindowPortals.s_WindowPortalInstanceId == instanceId)
+                for (int index = 0; index < WindowPortals.s_WindowPortalSpot.Count; index++)
+                    if (WindowPortals.s_WindowPortalSpot[index] < 0 && !IsRoomWindowCleaned(instanceId, index)) return false;
             return true;
         }
 

@@ -33,7 +33,7 @@ namespace SeamlessInteriors
             TeardownGlassSnow();
             if (!GlassSnow || instance == null || instance.ExteriorShell == null || instance.Config == null) return;
             BuildingWindowOverride glassSnowRow;
-            if (!SeamlessInteriorsMod.TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out glassSnowRow) || !glassSnowRow.GlassSnow) return;
+            if (!BuildingWindowOverrides.TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out glassSnowRow) || !glassSnowRow.GlassSnow) return;
 
             s_GlassSnowSources = new List<GlassSnowSource>();
             Bounds area = new Bounds(Environment.ShellPosition(instance), Vector3.zero);
@@ -92,7 +92,7 @@ namespace SeamlessInteriors
                 }
             }
 
-            for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalOpenings.Count; index++) s_GlassSnowQueue.Add(index);
+            for (int index = 0; index < WindowPortals.s_WindowPortalOpenings.Count; index++) s_GlassSnowQueue.Add(index);
             FlattenRoomWindowDrifts();
             s_GlassSnowFor = id;
             s_GlassSnowFills = 0; s_GlassSnowDrifts = 0;
@@ -109,7 +109,7 @@ namespace SeamlessInteriors
             catch (System.Exception exception) { ModLogger.ErrorOnce($"[GLASS-SNOW] Window {index} was skipped", exception); }
 
             if (s_GlassSnowQueue.Count == 0 && (s_GlassSnowFills > 0 || s_GlassSnowDrifts > 0))
-                ModLogger.Info($"[GLASS-SNOW] {s_GlassSnowFor}: snow against the glass on {s_GlassSnowFills} window(s), a drift's back side on {s_GlassSnowDrifts}, of {SeamlessInteriorsMod.s_WindowPortalOpenings.Count}.");
+                ModLogger.Info($"[GLASS-SNOW] {s_GlassSnowFor}: snow against the glass on {s_GlassSnowFills} window(s), a drift's back side on {s_GlassSnowDrifts}, of {WindowPortals.s_WindowPortalOpenings.Count}.");
         }
 
         internal static void TeardownGlassSnow()
@@ -131,10 +131,10 @@ namespace SeamlessInteriors
         // The window's glass in the building: the room opening carried by the same offset its view uses.
         private static void BuildGlassSnow(int index)
         {
-            if (index >= SeamlessInteriorsMod.s_WindowPortalOpenings.Count || index >= SeamlessInteriorsMod.s_WindowPortalDelta.Count) return;
-            var opening = SeamlessInteriorsMod.s_WindowPortalOpenings[index];
-            float viewStart = index < SeamlessInteriorsMod.s_WindowPortalViewStart.Count ? SeamlessInteriorsMod.s_WindowPortalViewStart[index] : SeamlessInteriorsMod.WINDOW_PORTAL_VIEW_STARTS_OUTSIDE_SHELL_GLASS;
-            Vector3 toBuilding = SeamlessInteriorsMod.s_WindowPortalDelta[index] + opening.Outward * viewStart;
+            if (index >= WindowPortals.s_WindowPortalOpenings.Count || index >= WindowPortals.s_WindowPortalDelta.Count) return;
+            var opening = WindowPortals.s_WindowPortalOpenings[index];
+            float viewStart = index < WindowPortals.s_WindowPortalViewStart.Count ? WindowPortals.s_WindowPortalViewStart[index] : WindowPortals.WINDOW_PORTAL_VIEW_STARTS_OUTSIDE_SHELL_GLASS;
+            Vector3 toBuilding = WindowPortals.s_WindowPortalDelta[index] + opening.Outward * viewStart;
             Vector3 acrossAxis = opening.Right, upAxis = opening.Up, outward = opening.Outward;
             float glassWidth = opening.Width, glassHeight = opening.Height;
             Vector3 glassCorner = opening.PortalCenter + toBuilding - acrossAxis * (glassWidth * 0.5f) - upAxis * (glassHeight * 0.5f);
@@ -221,9 +221,9 @@ namespace SeamlessInteriors
 
         private static void FlattenRoomWindowDrifts()
         {
-            for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalOpenings.Count; index++)
+            for (int index = 0; index < WindowPortals.s_WindowPortalOpenings.Count; index++)
             {
-                var opening = SeamlessInteriorsMod.s_WindowPortalOpenings[index];
+                var opening = WindowPortals.s_WindowPortalOpenings[index];
                 if (opening.PaneRoot == null) continue;
                 float viewStartsOutside = Vector3.Dot(opening.PortalCenter - opening.GlassCenter, opening.Outward);
                 foreach (var meshRenderer in opening.PaneRoot.GetComponentsInChildren<MeshRenderer>(true))

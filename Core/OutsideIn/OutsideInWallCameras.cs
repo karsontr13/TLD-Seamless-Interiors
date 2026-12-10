@@ -49,7 +49,7 @@ namespace SeamlessInteriors
             grid.Mesh.triangles = new int[] { 0, 1, 2, 0, 2, 3 };
             grid.Mesh.MarkDynamic();
             grid.Quad = new GameObject("SI_OutsideInPlaneQuad");
-            grid.Quad.layer = SeamlessInteriorsMod.WINDOW_PORTAL_QUAD_LAYER;
+            grid.Quad.layer = WindowPortals.WINDOW_PORTAL_QUAD_LAYER;
             grid.Quad.AddComponent<MeshFilter>().sharedMesh = grid.Mesh;
             grid.Renderer = grid.Quad.AddComponent<MeshRenderer>();
             grid.Renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -63,7 +63,7 @@ namespace SeamlessInteriors
         // Draws the group into the slot now. False when nothing of it is on screen.
         private static bool RenderOutsideInPlaneGroup(OutsideInBuildings.OutsideInBuilding outsideInBuilding, OutsideInWallGroup group, int slot, Camera main, Vector3 eye)
         {
-            // The plane's frame: the first member's. Members stand within SeamlessInteriorsMod.WallSamePlane of it.
+            // The plane's frame: the first member's. Members stand within WallCameras.WallSamePlane of it.
             var reference = OutsideInViewOf(outsideInBuilding.Apertures[group.Members[0]]);
             Vector3 right = reference.Right, up = reference.Up, outward = reference.Outward;
             float recess = Mathf.Max(OutsideInPortals.OutsideInWindowRecess, 0f);
@@ -77,9 +77,9 @@ namespace SeamlessInteriors
                 if (Vector3.Dot(eye - shellAperture.Center, shellAperture.Outward) <= OutsideInPortals.OUTSIDE_IN_MINIMUM_EYE_DISTANCE) continue;
                 if (!OutsideInPaneOnScreen(shellAperture)) continue;
                 s_OutsideInPlaneOnScreen.Add(memberIndex);
-                for (int pointIndex = 0; pointIndex < SeamlessInteriorsMod.s_WindowPortalPoly.Count; pointIndex++)
+                for (int pointIndex = 0; pointIndex < WindowPortals.s_WindowPortalPoly.Count; pointIndex++)
                 {
-                    Vector3 offset = SeamlessInteriorsMod.s_WindowPortalPoly[pointIndex] - origin;
+                    Vector3 offset = WindowPortals.s_WindowPortalPoly[pointIndex] - origin;
                     float rightCoordinate = Vector3.Dot(offset, right), upCoordinate = Vector3.Dot(offset, up);
                     if (rightCoordinate < minimumRight) minimumRight = rightCoordinate; if (rightCoordinate > maximumRight) maximumRight = rightCoordinate;
                     if (upCoordinate < minimumUp) minimumUp = upCoordinate; if (upCoordinate > maximumUp) maximumUp = upCoordinate;
@@ -97,7 +97,7 @@ namespace SeamlessInteriors
             if (near <= OutsideInPortals.OUTSIDE_IN_MINIMUM_EYE_DISTANCE) return false;
 
             int width, height;
-            SeamlessInteriorsMod.ComputeWindowPortalPixelSize(firstPoint, secondPoint, thirdPoint, main, out width, out height);
+            WindowPortals.ComputeWindowPortalPixelSize(firstPoint, secondPoint, thirdPoint, main, out width, out height);
             if (!OutsideInPortals.EnsureOutsideInSlot(slot, main, width, height)) return false;
             var slotQuad = OutsideInPortals.s_OutsideInQuads[slot];
             if (slotQuad != null) { var meshRenderer = slotQuad.GetComponent<MeshRenderer>(); if (meshRenderer != null) meshRenderer.enabled = false; }
@@ -112,10 +112,10 @@ namespace SeamlessInteriors
             camera.transform.rotation = Quaternion.LookRotation(-reference.RoomOutward, Vector3.up);
             camera.nearClipPlane = near;
             camera.farClipPlane = OutsideInPortals.OUTSIDE_IN_FAR_CLIP;
-            camera.fieldOfView = SeamlessInteriorsMod.s_FrustumCapturedLate ? SeamlessInteriorsMod.s_LateFieldOfView : main.fieldOfView;
+            camera.fieldOfView = WindowPortals.s_FrustumCapturedLate ? WindowPortals.s_LateFieldOfView : main.fieldOfView;
             camera.aspect = (rightExtent - left) / (top - bottom);
             camera.projectionMatrix = Matrix4x4.Frustum(left, rightExtent, bottom, top, near, OutsideInPortals.OUTSIDE_IN_FAR_CLIP);
-            SeamlessInteriorsMod.TellTaaHowViewMoves(camera, main, group.BuildingToRoom.inverse);   // see ViewMotionVectors.cs
+            ViewMotionVectors.TellTaaHowViewMoves(camera, main, group.BuildingToRoom.inverse);   // see ViewMotionVectors.cs
 
             // Each visible pane: a quad on its own glass taking its part of the rectangle.
             float rightSpan = maximumRight - minimumRight, upSpan = maximumUp - minimumUp;
@@ -130,10 +130,10 @@ namespace SeamlessInteriors
                 quad.Mesh.vertices = new Vector3[] { otherFirstPoint, fourthPoint, topRightPoint, otherSecondPoint };
                 quad.Mesh.uv = new Vector2[] { textureCoordinateOf(otherFirstPoint), textureCoordinateOf(fourthPoint), textureCoordinateOf(topRightPoint), textureCoordinateOf(otherSecondPoint) };
                 quad.Mesh.RecalculateBounds();
-                SeamlessInteriorsMod.ApplyViewFade(quad.Renderer, slot, SeamlessInteriorsMod.OutsideInPaneLevel(outsideInBuilding, memberIndex));
+                ViewFade.ApplyViewFade(quad.Renderer, slot, ViewFade.OutsideInPaneLevel(outsideInBuilding, memberIndex));
                 quad.Renderer.enabled = true;
                 s_OutsideInPlaneShown.Add(quad.Renderer);
-                SeamlessInteriorsMod.TellTaaWhichSheet(camera, quad.Renderer);
+                ViewMotionVectors.TellTaaWhichSheet(camera, quad.Renderer);
             }
 
             var savedMode = RenderSettings.ambientMode;
@@ -206,7 +206,7 @@ namespace SeamlessInteriors
             if (outsideInBuilding.WallGroups != null && outsideInBuilding.WallBuiltFit == OutsideInPortals.OutsideInViewFit && outsideInBuilding.WallBuiltToward == OutsideInPortals.OutsideInViewTowardViewer
                 && outsideInBuilding.WallBuiltPaired == outsideInBuilding.PairedCount && outsideInBuilding.WallBuiltCount == outsideInBuilding.Apertures.Count
                 && outsideInBuilding.WallBuiltAcross == OutsideInWallSameAcross && outsideInBuilding.WallBuiltAlong == OutsideInWallSameAlong
-                && outsideInBuilding.WallBuiltPlane == SeamlessInteriorsMod.WallSamePlane && outsideInBuilding.WallBuiltSorted == SeamlessInteriorsMod.WallGroupingSorted && outsideInBuilding.WallBuiltHand == OutsideInHandGroups) return;
+                && outsideInBuilding.WallBuiltPlane == WallCameras.WallSamePlane && outsideInBuilding.WallBuiltSorted == WallCameras.WallGroupingSorted && outsideInBuilding.WallBuiltHand == OutsideInHandGroups) return;
             DestroyOutsideInWall(outsideInBuilding);
 
             int apertureCount = outsideInBuilding.Apertures.Count;
@@ -234,7 +234,7 @@ namespace SeamlessInteriors
             int handMade = 0;
             BuildingWindowOverride row;
             string shellName = outsideInBuilding.Instance != null && outsideInBuilding.Instance.Config != null ? outsideInBuilding.Instance.Config.ExteriorShellPrefabName : null;
-            if (OutsideInHandGroups && SeamlessInteriorsMod.TryGetBuildingWindowOverride(shellName, out row) && row.ViewInGroups != null)
+            if (OutsideInHandGroups && BuildingWindowOverrides.TryGetBuildingWindowOverride(shellName, out row) && row.ViewInGroups != null)
             {
                 foreach (var hand in row.ViewInGroups)
                 {
@@ -253,7 +253,7 @@ namespace SeamlessInteriors
                 }
             }
 
-            var groupingOrder = SeamlessInteriorsMod.WallGroupingOrder(apertureCount, index => valid[index] && outsideInBuilding.ApertureWallGroup[index] < 0, index => views[index].Outward, index => Vector3.Dot(views[index].Center, views[index].Outward),
+            var groupingOrder = WallCameras.WallGroupingOrder(apertureCount, index => valid[index] && outsideInBuilding.ApertureWallGroup[index] < 0, index => views[index].Outward, index => Vector3.Dot(views[index].Center, views[index].Outward),
                                                   index => new Vector3(maps[index].m03, maps[index].m13, maps[index].m23));
             foreach (int index in groupingOrder)
             {
@@ -267,11 +267,11 @@ namespace SeamlessInteriors
                     for (int deepIndex = 0; deepIndex < group.Members.Count && agrees; deepIndex++)
                     {
                         int otherIndex = group.Members[deepIndex];
-                        if (Vector3.Dot(views[otherIndex].Outward, views[index].Outward) < SeamlessInteriorsMod.WALL_SAME_FACING
-                            || Vector3.Dot(views[otherIndex].RoomOutward, views[index].RoomOutward) < SeamlessInteriorsMod.WALL_SAME_FACING
+                        if (Vector3.Dot(views[otherIndex].Outward, views[index].Outward) < WallCameras.WALL_SAME_FACING
+                            || Vector3.Dot(views[otherIndex].RoomOutward, views[index].RoomOutward) < WallCameras.WALL_SAME_FACING
                             || Mathf.Abs(fits[otherIndex].x - fitAcross) > OUTSIDE_IN_WALL_SAME_FIT || Mathf.Abs(fits[otherIndex].y - fitUp) > OUTSIDE_IN_WALL_SAME_FIT) { agrees = false; break; }
-                        // One plane (SeamlessInteriorsMod.WallSamePlane, WallCameras.cs), then one eye.
-                        if (Mathf.Abs(Vector3.Dot(views[otherIndex].Center - views[index].Center, views[index].Outward)) > SeamlessInteriorsMod.WallSamePlane) { agrees = false; break; }
+                        // One plane (WallCameras.WallSamePlane, WallCameras.cs), then one eye.
+                        if (Mathf.Abs(Vector3.Dot(views[otherIndex].Center - views[index].Center, views[index].Outward)) > WallCameras.WallSamePlane) { agrees = false; break; }
                         // With the same map, the eye lands this far apart in the room.
                         Vector3 apart = new Vector3(maps[otherIndex].m03 - maps[index].m03, maps[otherIndex].m13 - maps[index].m13, maps[otherIndex].m23 - maps[index].m23);
                         float along = Vector3.Dot(apart, views[index].RoomOutward);
@@ -313,9 +313,9 @@ namespace SeamlessInteriors
             }
             outsideInBuilding.WallBuiltFit = OutsideInPortals.OutsideInViewFit; outsideInBuilding.WallBuiltToward = OutsideInPortals.OutsideInViewTowardViewer;
             outsideInBuilding.WallBuiltPaired = outsideInBuilding.PairedCount; outsideInBuilding.WallBuiltCount = apertureCount;
-            outsideInBuilding.WallBuiltAcross = OutsideInWallSameAcross; outsideInBuilding.WallBuiltAlong = OutsideInWallSameAlong; outsideInBuilding.WallBuiltPlane = SeamlessInteriorsMod.WallSamePlane; outsideInBuilding.WallBuiltSorted = SeamlessInteriorsMod.WallGroupingSorted;
+            outsideInBuilding.WallBuiltAcross = OutsideInWallSameAcross; outsideInBuilding.WallBuiltAlong = OutsideInWallSameAlong; outsideInBuilding.WallBuiltPlane = WallCameras.WallSamePlane; outsideInBuilding.WallBuiltSorted = WallCameras.WallGroupingSorted;
             outsideInBuilding.WallBuiltHand = OutsideInHandGroups;
-            ModLogger.Info($"[WALL-CAMERA-IN] {outsideInBuilding.InstanceId}: views into the room from outside: {grouped} wall cameras for grouped panes, {alone} panes alone on their own camera ({handMade} by hand from the building's row; allowance {OutsideInWallSameAcross * 100f:F1} cm sideways, {OutsideInWallSameAlong * 100f:F1} cm along, plane {SeamlessInteriorsMod.WallSamePlane * 100f:F1} cm, {(SeamlessInteriorsMod.WallGroupingSorted ? "sorted" : "by index")}; {(OutsideInWallMode == 0 ? "plane cameras" : "screen-aligned cameras, cut at the glass " + (OutsideInWallCutAtGlass ? "on" : "off"))}). Groups (pane numbers): {report}");
+            ModLogger.Info($"[WALL-CAMERA-IN] {outsideInBuilding.InstanceId}: views into the room from outside: {grouped} wall cameras for grouped panes, {alone} panes alone on their own camera ({handMade} by hand from the building's row; allowance {OutsideInWallSameAcross * 100f:F1} cm sideways, {OutsideInWallSameAlong * 100f:F1} cm along, plane {WallCameras.WallSamePlane * 100f:F1} cm, {(WallCameras.WallGroupingSorted ? "sorted" : "by index")}; {(OutsideInWallMode == 0 ? "plane cameras" : "screen-aligned cameras, cut at the glass " + (OutsideInWallCutAtGlass ? "on" : "off"))}). Groups (pane numbers): {report}");
         }
 
         internal static void DestroyOutsideInWall(OutsideInBuildings.OutsideInBuilding outsideInBuilding)
@@ -432,11 +432,11 @@ namespace SeamlessInteriors
             float recess = Mathf.Max(OutsideInPortals.OutsideInWindowRecess, 0f);
             Vector3 planeCenter = shellAperture.Center - shellAperture.Outward * recess;
             Vector3 corner = planeCenter - shellAperture.Right * (shellAperture.Width * 0.5f) - shellAperture.Up * (shellAperture.Height * 0.5f);
-            grid.Mesh = SeamlessInteriorsMod.BuildScreenGridMesh(corner, shellAperture.Right * shellAperture.Width, shellAperture.Up * shellAperture.Height, out grid.VertexXs, out grid.VertexYs, out grid.VertexZs, out grid.TextureCoordinates);
+            grid.Mesh = WallCameras.BuildScreenGridMesh(corner, shellAperture.Right * shellAperture.Width, shellAperture.Up * shellAperture.Height, out grid.VertexXs, out grid.VertexYs, out grid.VertexZs, out grid.TextureCoordinates);
             grid.UVF = new float[grid.VertexXs.Length * 2];
 
             grid.Quad = new GameObject("SI_OutsideInWallGrid");
-            grid.Quad.layer = SeamlessInteriorsMod.WINDOW_PORTAL_QUAD_LAYER;
+            grid.Quad.layer = WindowPortals.WINDOW_PORTAL_QUAD_LAYER;
             grid.Quad.AddComponent<MeshFilter>().sharedMesh = grid.Mesh;
             grid.Renderer = grid.Quad.AddComponent<MeshRenderer>();
             grid.Renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -587,12 +587,12 @@ namespace SeamlessInteriors
             s_OutsideInSlotWallBuilding[slot] = outsideInBuilding;
             s_OutsideInSlotWallGroup[slot] = groupIndex;
             // The group fades as one: every member takes the claiming pane's level and wish.
-            float level = SeamlessInteriorsMod.OutsideInPaneLevel(outsideInBuilding, index);
+            float level = ViewFade.OutsideInPaneLevel(outsideInBuilding, index);
             while (outsideInBuilding.PaneLevel.Count < outsideInBuilding.Apertures.Count) outsideInBuilding.PaneLevel.Add(0f);
             foreach (int memberIndex in group.Members)
             {
                 if (memberIndex < outsideInBuilding.WasDrawn.Count) outsideInBuilding.WasDrawn[memberIndex] = true;
-                SeamlessInteriorsMod.MarkOutsideInPaneDrawn(outsideInBuilding, memberIndex, wanted);
+                ViewFade.MarkOutsideInPaneDrawn(outsideInBuilding, memberIndex, wanted);
                 outsideInBuilding.PaneLevel[memberIndex] = level;
             }
             if (OutsideInWallMode == 0 && !group.ScreenAligned)
@@ -606,25 +606,25 @@ namespace SeamlessInteriors
             return 1;
         }
 
-        // Leaves the visible part of the pane in SeamlessInteriorsMod.s_WindowPortalPoly.
+        // Leaves the visible part of the pane in WindowPortals.s_WindowPortalPoly.
         private static bool OutsideInPaneOnScreen(ShellAperture shellAperture)
         {
             float recess = Mathf.Max(OutsideInPortals.OutsideInWindowRecess, 0f);
             Vector3 planeCenter = shellAperture.Center - shellAperture.Outward * recess;
             Vector3 firstPoint = planeCenter - shellAperture.Right * (shellAperture.Width * 0.5f) - shellAperture.Up * (shellAperture.Height * 0.5f);
-            SeamlessInteriorsMod.s_WindowPortalPoly.Clear();
-            SeamlessInteriorsMod.s_WindowPortalPoly.Add(firstPoint);
-            SeamlessInteriorsMod.s_WindowPortalPoly.Add(firstPoint + shellAperture.Right * shellAperture.Width);
-            SeamlessInteriorsMod.s_WindowPortalPoly.Add(firstPoint + shellAperture.Right * shellAperture.Width + shellAperture.Up * shellAperture.Height);
-            SeamlessInteriorsMod.s_WindowPortalPoly.Add(firstPoint + shellAperture.Up * shellAperture.Height);
-            for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalPlanes.Length; index++)
+            WindowPortals.s_WindowPortalPoly.Clear();
+            WindowPortals.s_WindowPortalPoly.Add(firstPoint);
+            WindowPortals.s_WindowPortalPoly.Add(firstPoint + shellAperture.Right * shellAperture.Width);
+            WindowPortals.s_WindowPortalPoly.Add(firstPoint + shellAperture.Right * shellAperture.Width + shellAperture.Up * shellAperture.Height);
+            WindowPortals.s_WindowPortalPoly.Add(firstPoint + shellAperture.Up * shellAperture.Height);
+            for (int index = 0; index < WindowPortals.s_WindowPortalPlanes.Length; index++)
             {
-                SeamlessInteriorsMod.ClipWindowPortalPolygon(SeamlessInteriorsMod.s_WindowPortalPoly, SeamlessInteriorsMod.s_WindowPortalPolyB, SeamlessInteriorsMod.s_WindowPortalPlanes[index]);
-                SeamlessInteriorsMod.s_WindowPortalPoly.Clear();
-                for (int deepIndex = 0; deepIndex < SeamlessInteriorsMod.s_WindowPortalPolyB.Count; deepIndex++) SeamlessInteriorsMod.s_WindowPortalPoly.Add(SeamlessInteriorsMod.s_WindowPortalPolyB[deepIndex]);
-                if (SeamlessInteriorsMod.s_WindowPortalPoly.Count == 0) return false;
+                WindowPortals.ClipWindowPortalPolygon(WindowPortals.s_WindowPortalPoly, WindowPortals.s_WindowPortalPolyB, WindowPortals.s_WindowPortalPlanes[index]);
+                WindowPortals.s_WindowPortalPoly.Clear();
+                for (int deepIndex = 0; deepIndex < WindowPortals.s_WindowPortalPolyB.Count; deepIndex++) WindowPortals.s_WindowPortalPoly.Add(WindowPortals.s_WindowPortalPolyB[deepIndex]);
+                if (WindowPortals.s_WindowPortalPoly.Count == 0) return false;
             }
-            return SeamlessInteriorsMod.s_WindowPortalPoly.Count >= 3;
+            return WindowPortals.s_WindowPortalPoly.Count >= 3;
         }
 
         // ─── EVERY FRAME, FROM THE POSTFIX ON vp_FPSCamera.LateUpdate: DRAW THEM ───
@@ -677,9 +677,9 @@ namespace SeamlessInteriors
                 if (Vector3.Dot(eye - shellAperture.Center, shellAperture.Outward) <= OutsideInPortals.OUTSIDE_IN_MINIMUM_EYE_DISTANCE) continue;
                 if (!OutsideInPaneOnScreen(shellAperture)) continue;
                 s_OutsideInWallOnScreen.Add(memberIndex);
-                for (int pointIndex = 0; pointIndex < SeamlessInteriorsMod.s_WindowPortalPoly.Count; pointIndex++)
+                for (int pointIndex = 0; pointIndex < WindowPortals.s_WindowPortalPoly.Count; pointIndex++)
                 {
-                    Vector3 point = SeamlessInteriorsMod.s_WindowPortalPoly[pointIndex];
+                    Vector3 point = WindowPortals.s_WindowPortalPoly[pointIndex];
                     Vector4 clip = viewProjection * new Vector4(point.x, point.y, point.z, 1f);
                     if (clip.w > 1e-5f && clip.w < nearestGlass) nearestGlass = clip.w;
                     if (clip.w <= 1e-5f) continue;
@@ -690,13 +690,13 @@ namespace SeamlessInteriors
             }
             if (s_OutsideInWallOnScreen.Count == 0 || maximumScreenX <= minimumScreenX || maximumScreenY <= minimumScreenY) return;
 
-            int pixelLeft = Mathf.Max(0, Mathf.FloorToInt(minimumScreenX) - SeamlessInteriorsMod.WALL_SCREEN_MARGIN), pixelBottom = Mathf.Max(0, Mathf.FloorToInt(minimumScreenY) - SeamlessInteriorsMod.WALL_SCREEN_MARGIN);
-            int pixelRight = Mathf.Min(screenWidth, Mathf.CeilToInt(maximumScreenX) + SeamlessInteriorsMod.WALL_SCREEN_MARGIN), pixelTop = Mathf.Min(screenHeight, Mathf.CeilToInt(maximumScreenY) + SeamlessInteriorsMod.WALL_SCREEN_MARGIN);
+            int pixelLeft = Mathf.Max(0, Mathf.FloorToInt(minimumScreenX) - WallCameras.WALL_SCREEN_MARGIN), pixelBottom = Mathf.Max(0, Mathf.FloorToInt(minimumScreenY) - WallCameras.WALL_SCREEN_MARGIN);
+            int pixelRight = Mathf.Min(screenWidth, Mathf.CeilToInt(maximumScreenX) + WallCameras.WALL_SCREEN_MARGIN), pixelTop = Mathf.Min(screenHeight, Mathf.CeilToInt(maximumScreenY) + WallCameras.WALL_SCREEN_MARGIN);
             if (pixelRight <= pixelLeft || pixelTop <= pixelBottom) return;
 
             var current = OutsideInPortals.s_OutsideInTargets[slot];
-            int textureWidth = SeamlessInteriorsMod.WallTargetSize(pixelRight - pixelLeft, current != null ? current.width : 0);
-            int textureHeight = SeamlessInteriorsMod.WallTargetSize(pixelTop - pixelBottom, current != null ? current.height : 0);
+            int textureWidth = WallCameras.WallTargetSize(pixelRight - pixelLeft, current != null ? current.width : 0);
+            int textureHeight = WallCameras.WallTargetSize(pixelTop - pixelBottom, current != null ? current.height : 0);
             if (!OutsideInPortals.EnsureOutsideInSlot(slot, main, textureWidth, textureHeight)) return;
             Camera camera = OutsideInPortals.s_OutsideInCams[slot];
             var slotQuad = OutsideInPortals.s_OutsideInQuads[slot];
@@ -713,23 +713,23 @@ namespace SeamlessInteriors
             Vector3 roomForward = map.MultiplyVector(main.transform.forward), roomUp = map.MultiplyVector(main.transform.up);
             camera.transform.SetPositionAndRotation(roomEye, Quaternion.LookRotation(roomForward, roomUp));
             // ORDER MATTERS: these reset an explicit projection matrix, so they go first.
-            camera.fieldOfView = SeamlessInteriorsMod.s_FrustumCapturedLate ? SeamlessInteriorsMod.s_LateFieldOfView : main.fieldOfView;
+            camera.fieldOfView = WindowPortals.s_FrustumCapturedLate ? WindowPortals.s_LateFieldOfView : main.fieldOfView;
             camera.aspect = main.aspect;
             camera.nearClipPlane = main.nearClipPlane;
             camera.farClipPlane = OutsideInPortals.OUTSIDE_IN_FAR_CLIP;
             camera.worldToCameraMatrix = view * map.inverse;
             camera.projectionMatrix = narrow * (OutsideInWallCutAtGlass ? WithNearDistance(proj, nearestGlass - 0.005f, main.nearClipPlane) : proj);
-            SeamlessInteriorsMod.TellTaaHowViewMoves(camera, main, map.inverse);   // see ViewMotionVectors.cs
+            ViewMotionVectors.TellTaaHowViewMoves(camera, main, map.inverse);   // see ViewMotionVectors.cs
 
             foreach (int memberIndex in s_OutsideInWallOnScreen)
             {
                 var grid = EnsureOutsideInWallGrid(outsideInBuilding, memberIndex, OutsideInViewOf(outsideInBuilding.Apertures[memberIndex]));
-                SeamlessInteriorsMod.WriteScreenGridUVs(grid.VertexXs, grid.VertexYs, grid.VertexZs, grid.UVF, grid.TextureCoordinates, viewProjection, screenWidth, screenHeight, pixelLeft, pixelBottom, textureWidth, textureHeight);
+                WallCameras.WriteScreenGridUVs(grid.VertexXs, grid.VertexYs, grid.VertexZs, grid.UVF, grid.TextureCoordinates, viewProjection, screenWidth, screenHeight, pixelLeft, pixelBottom, textureWidth, textureHeight);
                 grid.Mesh.uv = grid.TextureCoordinates;
-                SeamlessInteriorsMod.ApplyViewFade(grid.Renderer, slot, SeamlessInteriorsMod.OutsideInPaneLevel(outsideInBuilding, memberIndex));
+                ViewFade.ApplyViewFade(grid.Renderer, slot, ViewFade.OutsideInPaneLevel(outsideInBuilding, memberIndex));
                 grid.Renderer.enabled = true;
                 s_OutsideInWallShown.Add(grid.Renderer);
-                SeamlessInteriorsMod.TellTaaWhichSheet(camera, grid.Renderer);
+                ViewMotionVectors.TellTaaWhichSheet(camera, grid.Renderer);
             }
 
             if (group.Hidden == null) { if (group.HideByName != null) FindOutsideInWallHiddenByName(outsideInBuilding, group); else FindOutsideInWallHidden(outsideInBuilding, group); }

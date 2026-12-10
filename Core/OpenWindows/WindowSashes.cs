@@ -61,14 +61,14 @@ namespace SeamlessInteriors
             return null;
         }
 
-        private static bool IsSashOpen(int opening) { return SashOf(opening) != null && IsRoomWindowOpen(SeamlessInteriorsMod.s_WindowPortalInstanceId, opening); }
+        private static bool IsSashOpen(int opening) { return SashOf(opening) != null && IsRoomWindowOpen(WindowPortals.s_WindowPortalInstanceId, opening); }
 
         internal static int StateOf(WindowSash sash) { return sash.StateId >= 0 ? sash.StateId : sash.Opening; }
 
         // Any of the window's sashes open: the hall's casement is its own state.
         internal static bool IsAnySashOpen(int opening)
         {
-            foreach (var sash in s_WindowSashes) if (sash.Opening == opening && IsRoomWindowOpen(SeamlessInteriorsMod.s_WindowPortalInstanceId, StateOf(sash))) return true;
+            foreach (var sash in s_WindowSashes) if (sash.Opening == opening && IsRoomWindowOpen(WindowPortals.s_WindowPortalInstanceId, StateOf(sash))) return true;
             return false;
         }
 
@@ -85,14 +85,14 @@ namespace SeamlessInteriors
             try
             {
                 // Turned off in the settings, the sashes go and every window stays shut.
-                string key = SeamlessInteriorsMod.s_WindowPortalInstanceId == null || !SeamlessInteriorsMod.OpenableWindows ? null : SeamlessInteriorsMod.s_WindowPortalInstanceId + ":" + SeamlessInteriorsMod.s_WindowPortalOpenings.Count;
+                string key = WindowPortals.s_WindowPortalInstanceId == null || !SeamlessInteriorsMod.OpenableWindows ? null : WindowPortals.s_WindowPortalInstanceId + ":" + WindowPortals.s_WindowPortalOpenings.Count;
                 // The cover layers measure the game's own window, so the sash waits until they are built and steps aside while they are rebuilt.
-                if (key != null && CoverLayers.WindowCoverLayers && (CoverLayers.s_CoverLayersInstance != SeamlessInteriorsMod.s_WindowPortalInstanceId || CoverLayers.s_CoverLayersBuilt < CoverLayers.s_CoverLayers.Count))
+                if (key != null && CoverLayers.WindowCoverLayers && (CoverLayers.s_CoverLayersInstance != WindowPortals.s_WindowPortalInstanceId || CoverLayers.s_CoverLayersBuilt < CoverLayers.s_CoverLayers.Count))
                     key = null;
                 // Nor while the view from outside still wears its resized copy of this room's frames.
-                if (key != null && OutsideInHoldsFrames(SeamlessInteriorsMod.s_WindowPortalInstanceId)) key = null;
+                if (key != null && OutsideInHoldsFrames(WindowPortals.s_WindowPortalInstanceId)) key = null;
                 // Nor while the raised sash made for that view still stands in the room.
-                if (key != null && HasOutsideSashes(SeamlessInteriorsMod.s_WindowPortalInstanceId)) key = null;
+                if (key != null && HasOutsideSashes(WindowPortals.s_WindowPortalInstanceId)) key = null;
                 if (key != s_WindowSashesKey)
                 {
                     TeardownWindowSashes();
@@ -109,7 +109,7 @@ namespace SeamlessInteriors
                     if (sash.HingedPanes == null) FollowFrostLayer(sash);
                     else if (HallWindows.IsFirstHingedSash(sash)) HallWindows.FollowHallFrost(sash);
                     FollowGlass(sash);
-                    SlideSash(sash, IsRoomWindowOpen(SeamlessInteriorsMod.s_WindowPortalInstanceId, StateOf(sash)) ? 1f : 0f, now);
+                    SlideSash(sash, IsRoomWindowOpen(WindowPortals.s_WindowPortalInstanceId, StateOf(sash)) ? 1f : 0f, now);
                 }
             }
             catch (System.Exception exception)
@@ -123,36 +123,36 @@ namespace SeamlessInteriors
         // One window's sashes a frame: a whole room's in one frame stalled the entry for 100-240 ms.
         private static void BuildNextWindowSash()
         {
-            if (s_NextSashRoomWindow >= SeamlessInteriorsMod.s_WindowPortalOpenings.Count) return;
+            if (s_NextSashRoomWindow >= WindowPortals.s_WindowPortalOpenings.Count) return;
             SeamlessInteriorInstance instance;
-            if (!SeamlessInteriorsMod.ActiveInteriors.TryGetValue(SeamlessInteriorsMod.s_WindowPortalInstanceId, out instance) || instance == null) return;
+            if (!SeamlessInteriorsMod.ActiveInteriors.TryGetValue(WindowPortals.s_WindowPortalInstanceId, out instance) || instance == null) return;
             BuildingWindowOverride row;
-            if (!SeamlessInteriorsMod.TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out row)) row = null;
+            if (!BuildingWindowOverrides.TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out row)) row = null;
 
-            while (s_NextSashRoomWindow < SeamlessInteriorsMod.s_WindowPortalOpenings.Count)
+            while (s_NextSashRoomWindow < WindowPortals.s_WindowPortalOpenings.Count)
             {
                 int roomWindow = s_NextSashRoomWindow++;
-                if (!IsOpenableWindow(row, roomWindow, SeamlessInteriorsMod.s_WindowPortalOpenings[roomWindow])) continue;
+                if (!IsOpenableWindow(row, roomWindow, WindowPortals.s_WindowPortalOpenings[roomWindow])) continue;
                 BuildRoomWindowSashes(roomWindow);
                 break;
             }
-            if (ModLogger.IsVerbose && s_NextSashRoomWindow >= SeamlessInteriorsMod.s_WindowPortalOpenings.Count)
-                ModLogger.Info($"[WINDOW-SASH] {SeamlessInteriorsMod.s_WindowPortalInstanceId}: {s_WindowSashes.Count} openable windows.");
+            if (ModLogger.IsVerbose && s_NextSashRoomWindow >= WindowPortals.s_WindowPortalOpenings.Count)
+                ModLogger.Info($"[WINDOW-SASH] {WindowPortals.s_WindowPortalInstanceId}: {s_WindowSashes.Count} openable windows.");
         }
 
         private static void BuildRoomWindowSashes(int roomWindow)
         {
             string why;
-            if (GarageWindows.IsHingedWindow(SeamlessInteriorsMod.s_WindowPortalOpenings[roomWindow]))
+            if (GarageWindows.IsHingedWindow(WindowPortals.s_WindowPortalOpenings[roomWindow]))
             {
-                var hinged = HallWindows.BuildHallSashes(SeamlessInteriorsMod.s_WindowPortalOpenings[roomWindow], roomWindow, out why);
+                var hinged = HallWindows.BuildHallSashes(WindowPortals.s_WindowPortalOpenings[roomWindow], roomWindow, out why);
                 if (hinged != null) s_WindowSashes.AddRange(hinged);
                 if (why != null)
-                    ModLogger.Warning($"[WINDOW-SASH] {SeamlessInteriorsMod.s_WindowPortalInstanceId}: room window {roomWindow} got no sash: {why}");
+                    ModLogger.Warning($"[WINDOW-SASH] {WindowPortals.s_WindowPortalInstanceId}: room window {roomWindow} got no sash: {why}");
                 return;
             }
-            var sash = BuildSash(SeamlessInteriorsMod.s_WindowPortalOpenings[roomWindow], roomWindow, true, out why);
-            if (sash == null) ModLogger.Warning($"[WINDOW-SASH] {SeamlessInteriorsMod.s_WindowPortalInstanceId}: room window {roomWindow} got no sash: {why}");
+            var sash = BuildSash(WindowPortals.s_WindowPortalOpenings[roomWindow], roomWindow, true, out why);
+            if (sash == null) ModLogger.Warning($"[WINDOW-SASH] {WindowPortals.s_WindowPortalInstanceId}: room window {roomWindow} got no sash: {why}");
             else s_WindowSashes.Add(sash);
         }
 
@@ -227,7 +227,7 @@ namespace SeamlessInteriors
             MeshFilter glassMeshFilter = glassRenderer != null ? glassRenderer.GetComponent<MeshFilter>() : null;
             if (glassMeshFilter == null || glassMeshFilter.sharedMesh == null) { why = "no glass"; return null; }
             Mesh own = glassMeshFilter.sharedMesh;
-            Mesh source = own.isReadable ? own : SeamlessInteriorsMod.ReadableCopyFromGpu(own, 1);
+            Mesh source = own.isReadable ? own : MeshReadback.ReadableCopyFromGpu(own, 1);
             if (source == null) { why = "glass could not be read"; return null; }
 
             try
@@ -1077,7 +1077,7 @@ namespace SeamlessInteriors
         {
             GameObject frost = null;
             CoverLayers.WindowCoverLayer layer = null;
-            if (CoverLayers.WindowCoverLayers && sash.Opening < CoverLayers.s_CoverLayers.Count && sash.Opening < SeamlessInteriorsMod.s_WindowPortalOpenings.Count) layer = CoverLayers.s_CoverLayers[sash.Opening];
+            if (CoverLayers.WindowCoverLayers && sash.Opening < CoverLayers.s_CoverLayers.Count && sash.Opening < WindowPortals.s_WindowPortalOpenings.Count) layer = CoverLayers.s_CoverLayers[sash.Opening];
             if (layer != null) frost = layer.FrostGameObject;
 
             // Every frame per sash: Unity's null tests and != leave garbage (NoGarbageMath.cs).
@@ -1099,7 +1099,7 @@ namespace SeamlessInteriors
         {
             var meshFilter = layer.FrostGameObject.GetComponent<MeshFilter>();
             if (meshFilter == null || meshFilter.sharedMesh == null) return;
-            var opening = SeamlessInteriorsMod.s_WindowPortalOpenings[sash.Opening];
+            var opening = WindowPortals.s_WindowPortalOpenings[sash.Opening];
             // Along the sash's own axes: its Up is the way it slides, for a side slider the window's right.
             Vector3 origin = opening.GlassCenter, firstAxis = sash.Up, secondAxis = sash.Right, outwardDirection = opening.Outward;
             // A rectangle in world space; each corner is kept in its place in the quad, so the faces keep their winding.
@@ -1243,11 +1243,11 @@ namespace SeamlessInteriors
         internal static void ToggleWindowOpen(int opening, GameObject soundAt)
         {
             // state: the room window, or the hall casement's own (room window + HallWindows.CASEMENT_STATE).
-            if (SashOfState(opening) == null || SeamlessInteriorsMod.s_WindowPortalInstanceId == null) return;
-            bool open = !IsRoomWindowOpen(SeamlessInteriorsMod.s_WindowPortalInstanceId, opening);
-            SetRoomWindowOpen(SeamlessInteriorsMod.s_WindowPortalInstanceId, opening, open);
+            if (SashOfState(opening) == null || WindowPortals.s_WindowPortalInstanceId == null) return;
+            bool open = !IsRoomWindowOpen(WindowPortals.s_WindowPortalInstanceId, opening);
+            SetRoomWindowOpen(WindowPortals.s_WindowPortalInstanceId, opening, open);
             try { if (soundAt != null) GameAudioManager.PlaySound(open ? "Play_SndMechDoorWoodOpen1" : "Play_SndMechDoorWoodClose1", soundAt); } catch (System.Exception exception) { ModLogger.ErrorOnce("[WINDOW-SASH] GameAudioManager.PlaySound failed", exception); }
-            ModLogger.Info($"[WINDOW-SASH] {SeamlessInteriorsMod.s_WindowPortalInstanceId}: room window {opening} {((open ? "opened." : "closed."))}");
+            ModLogger.Info($"[WINDOW-SASH] {WindowPortals.s_WindowPortalInstanceId}: room window {opening} {((open ? "opened." : "closed."))}");
         }
 
         internal static readonly Dictionary<CoverLayers.WindowCoverLayer, OutsideOpenCut> s_OutsideOpenCuts = new Dictionary<CoverLayers.WindowCoverLayer, OutsideOpenCut>();
@@ -1272,9 +1272,9 @@ namespace SeamlessInteriors
                 foreach (var outsideInBuilding in OutsideInBuildings.s_OutsideInBuildings)
                 {
                     if (outsideInBuilding == null || outsideInBuilding.InstanceId == null) continue;
-                    bool roomShown = outsideInBuilding.Borrowed && outsideInBuilding.InstanceId != SeamlessInteriorsMod.s_WindowPortalInstanceId;
+                    bool roomShown = outsideInBuilding.Borrowed && outsideInBuilding.InstanceId != WindowPortals.s_WindowPortalInstanceId;
                     BuildingWindowOverride row = null;
-                    if (roomShown && (outsideInBuilding.Instance == null || outsideInBuilding.Instance.Config == null || !SeamlessInteriorsMod.TryGetBuildingWindowOverride(outsideInBuilding.Instance.Config.ExteriorShellPrefabName, out row))) row = null;
+                    if (roomShown && (outsideInBuilding.Instance == null || outsideInBuilding.Instance.Config == null || !BuildingWindowOverrides.TryGetBuildingWindowOverride(outsideInBuilding.Instance.Config.ExteriorShellPrefabName, out row))) row = null;
                     int count = System.Math.Max(outsideInBuilding.Covers.Count, outsideInBuilding.ApertureRoomWindow.Count);
                     for (int apertureIndex = 0; apertureIndex < count; apertureIndex++)
                     {

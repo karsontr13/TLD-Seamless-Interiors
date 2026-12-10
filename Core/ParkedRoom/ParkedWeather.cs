@@ -185,14 +185,14 @@ namespace SeamlessInteriors
         // How far forward the snow box starts: the depth along the gaze of the nearest on-screen room window glass less 0.3 m, or 0 when none.
         internal static float NearestWindowGlassAlongGaze(Camera main)
         {
-            if (!LiveObjectCheck.IsAlive(main) || SeamlessInteriorsMod.s_WindowPortalOpenings.Count == 0) return 0f;
+            if (!LiveObjectCheck.IsAlive(main) || WindowPortals.s_WindowPortalOpenings.Count == 0) return 0f;
             Vector3 eye = main.transform.position, gaze = main.transform.forward;
-            bool flags = SeamlessInteriorsMod.s_WallCamerasActive && SeamlessInteriorsMod.s_WallMemberOnScreen.Count == SeamlessInteriorsMod.s_WindowPortalOpenings.Count;
+            bool flags = WallCameras.s_WallCamerasActive && WallCameras.s_WallMemberOnScreen.Count == WindowPortals.s_WindowPortalOpenings.Count;
             float nearest = float.MaxValue;
-            for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalOpenings.Count; index++)
+            for (int index = 0; index < WindowPortals.s_WindowPortalOpenings.Count; index++)
             {
-                Vector3 glass = SeamlessInteriorsMod.s_WindowPortalOpenings[index].GlassCenter;
-                if (!(flags && SeamlessInteriorsMod.s_WallMemberOnScreen[index]))
+                Vector3 glass = WindowPortals.s_WindowPortalOpenings[index].GlassCenter;
+                if (!(flags && WallCameras.s_WallMemberOnScreen[index]))
                 {
                     // A window alone on its own camera has no wall flag: its glass's middle decides.
                     Vector3 viewportPoint = main.WorldToViewportPoint(glass);

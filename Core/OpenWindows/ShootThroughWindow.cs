@@ -26,8 +26,8 @@ namespace SeamlessInteriors
             int best = -1; hitDistance = float.MaxValue; hit = new Vector3(0f, 0f, 0f);
             foreach (var sash in WindowSashes.s_WindowSashes)
             {
-                if (sash.Shown <= 0.5f || sash.Opening >= SeamlessInteriorsMod.s_WindowPortalDelta.Count) continue;
-                var opening = SeamlessInteriorsMod.s_WindowPortalOpenings[sash.Opening];
+                if (sash.Shown <= 0.5f || sash.Opening >= WindowPortals.s_WindowPortalDelta.Count) continue;
+                var opening = WindowPortals.s_WindowPortalOpenings[sash.Opening];
                 float facing = NoGarbageMath.Dot(direction, opening.Outward);
                 if (facing < 0.05f) continue;
                 float distanceAlongRay = NoGarbageMath.Dot(NoGarbageMath.Sub(opening.GlassCenter, from), opening.Outward) / facing;
@@ -47,8 +47,8 @@ namespace SeamlessInteriors
         // How far a thing crossing window `opening` is carried: to just outside the building's own glass.
         private static Vector3 WindowCrossingShift(int opening)
         {
-            float viewStart = opening < SeamlessInteriorsMod.s_WindowPortalViewStart.Count ? SeamlessInteriorsMod.s_WindowPortalViewStart[opening] : SeamlessInteriorsMod.WINDOW_PORTAL_VIEW_STARTS_OUTSIDE_SHELL_GLASS;
-            return SeamlessInteriorsMod.s_WindowPortalDelta[opening] + SeamlessInteriorsMod.s_WindowPortalOpenings[opening].Outward * (viewStart + SHOT_PAST_SHELL_GLASS);
+            float viewStart = opening < WindowPortals.s_WindowPortalViewStart.Count ? WindowPortals.s_WindowPortalViewStart[opening] : WindowPortals.WINDOW_PORTAL_VIEW_STARTS_OUTSIDE_SHELL_GLASS;
+            return WindowPortals.s_WindowPortalDelta[opening] + WindowPortals.s_WindowPortalOpenings[opening].Outward * (viewStart + SHOT_PAST_SHELL_GLASS);
         }
 
         // From outside in: a stone, torch or flare thrown at an open window lands in the room, continuing from just inside the room's glass.
@@ -194,7 +194,7 @@ namespace SeamlessInteriors
                 if (!SeamlessInteriorsMod.s_IsPlayerInsideClone) return;
                 int best = FindOpenWindowCrossing(eye, direction, bullet.Range, out float distanceAlongRay, out Vector3 hit);
                 if (best < 0) return;
-                if (ShotBlockedInRoom(eye, direction, distanceAlongRay, SeamlessInteriorsMod.s_WindowPortalOpenings[best].PaneRoot)) return;
+                if (ShotBlockedInRoom(eye, direction, distanceAlongRay, WindowPortals.s_WindowPortalOpenings[best].PaneRoot)) return;
 
                 bulletTransform.position = hit + WindowCrossingShift(best);
                 bullet.Range = Mathf.Max(bullet.Range - distanceAlongRay, 1f);
@@ -418,12 +418,12 @@ namespace SeamlessInteriors
                     var block = sash.GameObject.transform.Find("SI_SashBlock");
                     if (LiveObjectCheck.IsAlive(block) && block.gameObject.activeSelf == broken) block.gameObject.SetActive(!broken);
                     // The hall's glass is one for the whole building: its collider stays, the open pane is crossed by the redirect.
-                    if ((sash.Shown <= 0.01f && !BrokenGlass.IsPaneBroken(sash.Opening)) || sash.SharedGlass || sash.Opening >= SeamlessInteriorsMod.s_WindowPortalOpenings.Count) continue;
-                    AddGlassColliders(SeamlessInteriorsMod.s_WindowPortalOpenings[sash.Opening].Glass, wantOff);
+                    if ((sash.Shown <= 0.01f && !BrokenGlass.IsPaneBroken(sash.Opening)) || sash.SharedGlass || sash.Opening >= WindowPortals.s_WindowPortalOpenings.Count) continue;
+                    AddGlassColliders(WindowPortals.s_WindowPortalOpenings[sash.Opening].Glass, wantOff);
                 }
                 // A broken window with no sash at all.
-                for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalOpenings.Count; index++)
-                    if (BrokenGlass.IsPaneBroken(index) && !BrokenGlass.HasSharedGlass(index)) AddGlassColliders(SeamlessInteriorsMod.s_WindowPortalOpenings[index].Glass, wantOff);
+                for (int index = 0; index < WindowPortals.s_WindowPortalOpenings.Count; index++)
+                    if (BrokenGlass.IsPaneBroken(index) && !BrokenGlass.HasSharedGlass(index)) AddGlassColliders(WindowPortals.s_WindowPortalOpenings[index].Glass, wantOff);
                 for (int index = s_ShotGlassOff.Count - 1; index >= 0; index--)
                 {
                     var collider = s_ShotGlassOff[index];
@@ -468,7 +468,7 @@ namespace SeamlessInteriors
         // A box over the sash's pane as a child of the sash, so it rides with it; grown by margin round its edges.
         internal static void PlaceOnSash(WindowSash sash, GameObject gameObject, BoxCollider box, float margin, float depth)
         {
-            var opening = SeamlessInteriorsMod.s_WindowPortalOpenings[sash.Opening];
+            var opening = WindowPortals.s_WindowPortalOpenings[sash.Opening];
             float top = sash.RailTop > sash.Seam ? sash.RailTop : sash.Seam + 0.03f;
             gameObject.transform.SetParent(sash.GameObject.transform, false);
             Vector3 shut = opening.GlassCenter + sash.Right * ((sash.EdgeLeft + sash.EdgeRight) * 0.5f)

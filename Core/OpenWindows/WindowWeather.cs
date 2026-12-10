@@ -13,7 +13,7 @@ namespace SeamlessInteriors
         // Whether a room window lets the outdoor air in.
         internal static bool IsSashOpenToAir(WindowSash sash)
         {
-            return WindowSashes.IsRoomWindowOpen(SeamlessInteriorsMod.s_WindowPortalInstanceId, WindowSashes.StateOf(sash));
+            return WindowSashes.IsRoomWindowOpen(WindowPortals.s_WindowPortalInstanceId, WindowSashes.StateOf(sash));
         }
 
         // Whether any sash of a room window lets the outdoor air in.
@@ -28,8 +28,8 @@ namespace SeamlessInteriors
         // The wind speed in miles per hour when the wind blows in through a room window, as the game measures it outdoors; zero when it blows along or away from it.
         private static float WindMilesPerHourIntoWindow(int openingIndex)
         {
-            if (openingIndex < 0 || openingIndex >= SeamlessInteriorsMod.s_WindowPortalWorldOutward.Count) return 0f;
-            Vector3 outward = SeamlessInteriorsMod.s_WindowPortalWorldOutward[openingIndex];
+            if (openingIndex < 0 || openingIndex >= WindowPortals.s_WindowPortalWorldOutward.Count) return 0f;
+            Vector3 outward = WindowPortals.s_WindowPortalWorldOutward[openingIndex];
             if (outward.x == 0f && outward.z == 0f) return 0f;
 
             Wind wind = GameManager.GetWindComponent();
@@ -50,22 +50,22 @@ namespace SeamlessInteriors
         // The game blows a burning torch out outdoors when the wind passes its limit; indoors this does the same beside an open window the wind blows into.
         internal static void MaybeBlowOutTorchAtWindow(TorchItem torch)
         {
-            if (!SeamlessInteriorsMod.s_IsPlayerInsideClone || SeamlessInteriorsMod.s_WindowPortalOpenings.Count == 0) return;
+            if (!SeamlessInteriorsMod.s_IsPlayerInsideClone || WindowPortals.s_WindowPortalOpenings.Count == 0) return;
             if (torch.m_State != TorchState.Burning) return;
 
             Vector3 torchPosition = torch.transform.position;
-            for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalOpenings.Count; index++)
+            for (int index = 0; index < WindowPortals.s_WindowPortalOpenings.Count; index++)
             {
                 if (!BrokenGlass.IsPaneBroken(index)) continue;
-                if (NoGarbageMath.Distance(torchPosition, SeamlessInteriorsMod.s_WindowPortalOpenings[index].GlassCenter) > TORCH_WINDOW_REACH_METRES) continue;
+                if (NoGarbageMath.Distance(torchPosition, WindowPortals.s_WindowPortalOpenings[index].GlassCenter) > TORCH_WINDOW_REACH_METRES) continue;
                 if (WindMilesPerHourIntoWindow(index) <= torch.m_WindSpeedExtinguish) continue;
                 torch.Extinguish(TorchState.BlownOut);
                 return;
             }
             foreach (var sash in WindowSashes.s_WindowSashes)
             {
-                if (sash.Opening < 0 || sash.Opening >= SeamlessInteriorsMod.s_WindowPortalOpenings.Count || !IsSashOpenToAir(sash)) continue;
-                if (NoGarbageMath.Distance(torchPosition, SeamlessInteriorsMod.s_WindowPortalOpenings[sash.Opening].GlassCenter) > TORCH_WINDOW_REACH_METRES) continue;
+                if (sash.Opening < 0 || sash.Opening >= WindowPortals.s_WindowPortalOpenings.Count || !IsSashOpenToAir(sash)) continue;
+                if (NoGarbageMath.Distance(torchPosition, WindowPortals.s_WindowPortalOpenings[sash.Opening].GlassCenter) > TORCH_WINDOW_REACH_METRES) continue;
                 if (WindMilesPerHourIntoWindow(sash.Opening) <= torch.m_WindSpeedExtinguish) continue;
                 torch.Extinguish(TorchState.BlownOut);
                 return;

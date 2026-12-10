@@ -7,7 +7,7 @@ using UnityEngine.Rendering.PostProcessing;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class ViewMotionVectors
     {
         // The views tell the game's temporal antialiasing how they move: the game's motion pass is run twice on the view camera's depth, once for the previous frame's player camera and once for this frame's, and the difference is drawn into the motion texture.
 

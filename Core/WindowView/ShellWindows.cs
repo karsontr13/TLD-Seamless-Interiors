@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class ShellWindows
     {
         // Where a shell's windows are: measured once from the shell's glass submesh (outside faces clustered into panes), with the author's ExteriorFireEffects.s_ShellWindows table winning where it has an entry; every measurement is logged and an unmeasurable shell gets no windows and a warning.
         private static readonly Dictionary<string, WindowSpot[]> s_MeasuredShellWindows = new Dictionary<string, WindowSpot[]>();
@@ -64,7 +64,7 @@ namespace SeamlessInteriors
         {
             BuildingWindowOverride byHand;
             if (spots == null || spots.Length == 0) return spots;
-            if (!TryGetBuildingWindowOverride(shellName, out byHand) || byHand.ExtraShellGlassObjects == null || byHand.ExtraShellGlassObjects.Length == 0) return spots;
+            if (!BuildingWindowOverrides.TryGetBuildingWindowOverride(shellName, out byHand) || byHand.ExtraShellGlassObjects == null || byHand.ExtraShellGlassObjects.Length == 0) return spots;
 
             s_MeasuredShellWindows[shellName] = spots;
             WindowSpot[] extra = MeasureShellWindowsByObject(instance, shellName, byHand.ExtraShellGlassObjects);
@@ -134,7 +134,7 @@ namespace SeamlessInteriors
             Transform shellTransform = instance.ExteriorShell.transform;
 
             BuildingWindowOverride byHand;
-            if (TryGetBuildingWindowOverride(shellName, out byHand) && byHand.ShellGlassObjects != null && byHand.ShellGlassObjects.Length > 0)
+            if (BuildingWindowOverrides.TryGetBuildingWindowOverride(shellName, out byHand) && byHand.ShellGlassObjects != null && byHand.ShellGlassObjects.Length > 0)
                 return MeasureShellWindowsByObject(instance, shellName, byHand.ShellGlassObjects);
 
             // The most detailed readable mesh that carries a glass submesh.
@@ -296,7 +296,7 @@ namespace SeamlessInteriors
             var ownerSubmesh = new List<int>(); var ownerTriangles = new List<int>();
             int unreadable = 0;
             BuildingWindowOverride gpuRow;
-            bool fromGpu = TryGetBuildingWindowOverride(shellName, out gpuRow) && gpuRow.ShellGlassFromGpu;
+            bool fromGpu = BuildingWindowOverrides.TryGetBuildingWindowOverride(shellName, out gpuRow) && gpuRow.ShellGlassFromGpu;
 
             for (int index = 0; index < renderers.Length; index++)
             {
@@ -342,7 +342,7 @@ namespace SeamlessInteriors
             Vector3 middle = any ? shellTransform.InverseTransformPoint(whole.center) : Vector3.zero;
 
             BuildingWindowOverride byHand;
-            float splitWithin = TryGetBuildingWindowOverride(shellName, out byHand) && !float.IsNaN(byHand.GlassSlotJoinWithinCentimeters)
+            float splitWithin = BuildingWindowOverrides.TryGetBuildingWindowOverride(shellName, out byHand) && !float.IsNaN(byHand.GlassSlotJoinWithinCentimeters)
                 ? WindowOpenings.GlassSlotJoinWithin(byHand) : -1f;
 
             var spots = new List<WindowSpot>();

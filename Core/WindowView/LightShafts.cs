@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class LightShafts
     {
         // Window light shafts: outdoor lighting removes a clone's shaft meshes and manager, so SI keeps the gimbles aiming the window spotlights as the manager would.
 
@@ -15,10 +15,10 @@ namespace SeamlessInteriors
 
         internal static void TickWindowLightShafts()
         {
-            if (IsDarkAtmosphereMode || ActiveInteriors.Count == 0) return;
+            if (SeamlessInteriorsMod.IsDarkAtmosphereMode || SeamlessInteriorsMod.ActiveInteriors.Count == 0) return;
 
             float intensity = -1f;
-            foreach (var pair in ActiveInteriors)
+            foreach (var pair in SeamlessInteriorsMod.ActiveInteriors)
             {
                 SeamlessInteriorInstance instance = pair.Value;
                 if (instance == null || instance.MasterInterior == null || !instance.MasterInterior.activeSelf) continue;
@@ -98,14 +98,14 @@ namespace SeamlessInteriors
         // From the window covers' once-a-second look, for the room the player is in.
         internal static void TickSnowedUpWindowShafts()
         {
-            string room = CoverLayers.WindowCoverLayers ? s_WindowPortalInstanceId : null;
+            string room = CoverLayers.WindowCoverLayers ? WindowPortals.s_WindowPortalInstanceId : null;
             if (room != s_ShaftWindowsRoom)
             {
                 RestoreSnowedUpShafts();
                 s_ShaftWindowsRoom = room;
                 s_RoomShafts.Clear(); s_RoomShaftWindow.Clear();
                 SeamlessInteriorInstance instance;
-                if (room == null || !ActiveInteriors.TryGetValue(room, out instance) || instance == null || instance.MasterInterior == null) return;
+                if (room == null || !SeamlessInteriorsMod.ActiveInteriors.TryGetValue(room, out instance) || instance == null || instance.MasterInterior == null) return;
                 foreach (var lightShaftGimble in instance.MasterInterior.GetComponentsInChildren<LightShaftGimble>(true)) AddRoomShaft(lightShaftGimble);
                 foreach (var lightShaftTimeOfDay in instance.MasterInterior.GetComponentsInChildren<LightShaftTod>(true)) AddRoomShaft(lightShaftTimeOfDay);
             }
@@ -118,7 +118,7 @@ namespace SeamlessInteriors
                 if (shaft == null || window < 0) continue;
                 float frost, snow;
                 WindowCover.GetRoomPaneCover(window, out frost, out snow);
-                bool snowedUp = (InsideOutShowSnowSlab ? snow : 0f) > SNOWED_UP_WINDOW;
+                bool snowedUp = (WindowPortals.InsideOutShowSnowSlab ? snow : 0f) > SNOWED_UP_WINDOW;
                 int id = shaft.GetInstanceID();
                 bool dimmed = s_DimmedShafts.ContainsKey(id);
                 if (snowedUp) DimShaft(shaft, id, dimmed);
@@ -131,9 +131,9 @@ namespace SeamlessInteriors
             if (shaft == null) return;
             Vector3 at = shaft.transform.position;
             int best = -1; float bestSquaredDistance = float.MaxValue;
-            for (int windowIndex = 0; windowIndex < s_WindowPortalOpenings.Count; windowIndex++)
+            for (int windowIndex = 0; windowIndex < WindowPortals.s_WindowPortalOpenings.Count; windowIndex++)
             {
-                float squaredDistance = (s_WindowPortalOpenings[windowIndex].GlassCenter - at).sqrMagnitude;
+                float squaredDistance = (WindowPortals.s_WindowPortalOpenings[windowIndex].GlassCenter - at).sqrMagnitude;
                 if (squaredDistance < bestSquaredDistance) { bestSquaredDistance = squaredDistance; best = windowIndex; }
             }
             s_RoomShafts.Add(shaft);
@@ -166,7 +166,7 @@ namespace SeamlessInteriors
         {
             if (s_DimmedShafts.Count == 0) return;
             // The covers' look stops once the player leaves the room; the shafts are given back here.
-            if ((CoverLayers.WindowCoverLayers ? s_WindowPortalInstanceId : null) != s_ShaftWindowsRoom)
+            if ((CoverLayers.WindowCoverLayers ? WindowPortals.s_WindowPortalInstanceId : null) != s_ShaftWindowsRoom)
             {
                 RestoreSnowedUpShafts();
                 s_ShaftWindowsRoom = null;

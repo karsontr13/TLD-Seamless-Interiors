@@ -78,7 +78,7 @@ namespace SeamlessInteriors
         internal static MelonPreferences_Entry<bool> s_PrefEnableWindowPortals;
         internal static MelonPreferences_Entry<bool> s_PrefWindowFrostSnowBuildUp;
         internal static MelonPreferences_Entry<int> s_PrefWindowPortalLimit;
-        private static MelonPreferences_Entry<float> s_PrefWindowPortalResolutionScale;
+        internal static MelonPreferences_Entry<float> s_PrefWindowPortalResolutionScale;
         internal static MelonPreferences_Entry<bool> s_PrefClearWindowPanes;
         internal static MelonPreferences_Entry<bool> s_PrefCleanWindowsByHand;
         private static MelonPreferences_Entry<bool> s_PrefOpenableWindows;
@@ -261,7 +261,7 @@ namespace SeamlessInteriors
             );
 
             // On by default: the wall cameras replace the per-window cameras in parked rooms; off brings the per-window cameras back at once (see WallCameras.cs).
-            s_PrefWindowWallCameras = s_PrefCategory.CreateEntry<bool>(
+            WallCameras.s_PrefWindowWallCameras = s_PrefCategory.CreateEntry<bool>(
                 "WindowWallCameras",
                 true,
                 "One Camera Per Wall",
@@ -379,10 +379,10 @@ namespace SeamlessInteriors
             OutsideInBuildings.s_PrefOutsideInMaxHeldRooms = s_PrefCategory.CreateEntry<int>(
                 "WindowInteriorRoomsHeld", 3, "Rooms Kept Ready For Windows",
                 "From outside, how many nearby buildings keep their rooms switched on at once so their windows can show them, 1 to 6. Buildings standing close together stop trading places as you walk between them. Lower it on a slow machine; 1 is one building at a time.");
-            s_PrefInsideOutFrostStrength = s_PrefCategory.CreateEntry<float>(
+            WindowPortals.s_PrefInsideOutFrostStrength = s_PrefCategory.CreateEntry<float>(
                 "WindowFrostStrengthInside", 1f, "Frost Strength Inside",
                 "0 to 1. Looking out at a bright snowfield, the same frost needs full strength to read.");
-            s_PrefInsideOutShowSnowSlab = s_PrefCategory.CreateEntry<bool>(
+            WindowPortals.s_PrefInsideOutShowSnowSlab = s_PrefCategory.CreateEntry<bool>(
                 "WindowSnowDrift", true, "Snow Drift In Window Frames",
                 "Show the drift of snow sitting in a frosted window's frame, from both sides.");
 
@@ -549,7 +549,7 @@ namespace SeamlessInteriors
             BrokenGlass.TickGlassBreakSound();     // and the sound of glass breaking (SeamlessInteriorsMod.BrokenGlass.cs)
 
             // Room objects a building's row hides stay hidden. (see HideRoomObjectsByRow)
-            KeepRowHiddenRoomObjectsOff();
+            WindowPortals.KeepRowHiddenRoomObjectsOff();
             tickStart = PerfProbe.Step("KeepRowHiddenRoomObjectsOff", tickStart);
 
             PerfProbe.End(PerfProbe.Section.FrameTicks, perf);
@@ -702,7 +702,7 @@ namespace SeamlessInteriors
 
             // Window light shafts follow the time of day, as the interior's lighting manager makes them do.
             // (see SeamlessInteriorsMod.LightShafts.cs)
-            TickWindowLightShafts();
+            LightShafts.TickWindowLightShafts();
 
             // Safety net for "sheltered from wind and stuck at indoor temperature while standing in the open" (see InsideFlag.cs).
             perf = PerfProbe.Begin();
@@ -753,7 +753,7 @@ namespace SeamlessInteriors
             ClonedInteriorLightingGuard.EnforceOwnerAmbient();
 
             // A snowed-up window's light shaft stays off every frame. (see SeamlessInteriorsMod.LightShafts.cs)
-            HoldSnowedUpShaftsDark();
+            LightShafts.HoldSnowedUpShaftsDark();
 
             // In a parked room the game's snow is born at the ground, below the room.
             // (see SeamlessInteriorsMod.ParkedWeather.cs)
@@ -769,20 +769,20 @@ namespace SeamlessInteriors
 
             // The window views' targets kept after a visit are released after two minutes away.
             // (see SeamlessInteriorsMod.WindowPortals.cs)
-            TickKeptWindowTargets();
+            WindowPortals.TickKeptWindowTargets();
 
             // Draw the real outside view into the interior's windows here, not in OnUpdate: hand-driven renders must come after the game settles its terrain objects; the inside-out and outside-in systems tear each other down in a fixed order across the door.
             if (s_IsPlayerInsideClone)
             {
                 OutsideInPortals.TickOutsideInPortals();
                 long viewsStart = PerfProbe.Begin();
-                TickWindowPortals();
+                WindowPortals.TickWindowPortals();
                 PerfProbe.Step("windows-from-inside", viewsStart);
             }
             else
             {
                 long viewsStart = PerfProbe.Begin();
-                TickWindowPortals();
+                WindowPortals.TickWindowPortals();
                 PerfProbe.Step("windows-from-inside", viewsStart);
                 OutsideInPortals.TickOutsideInPortals();
             }

@@ -6,7 +6,7 @@ using UnityEngine.Rendering.PostProcessing;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class WindowViewFog
     {
         // A window's view is fogged like the player's: deferred rendering, then the game's own fog shader pass run from a command buffer, counted from the glass for wall cameras and never with a bent projection.
         private const int WINDOW_FOG_PASS_SKY_EXCLUDED = 1;
@@ -25,7 +25,7 @@ namespace SeamlessInteriors
         private static int s_WindowFogUpdatedFrame = -1;
 
         // Deferred, as the player's camera, with the game's fog pass on top; fogStartsAt is the view depth the pass counts from (0 = the camera's near plane).
-        private static void UseWindowViewFogPass(Camera camera, int slot, Camera main, float fogStartsAt = 0f, bool wallCamera = false)
+        internal static void UseWindowViewFogPass(Camera camera, int slot, Camera main, float fogStartsAt = 0f, bool wallCamera = false)
         {
             if (!LiveObjectCheck.IsAlive(camera)) return;   // every frame: no Unity "==" and no Matrix4x4.identity, both leave garbage (NoGarbageMath.cs)
             if (camera.renderingPath != RenderingPath.DeferredShading)
@@ -105,7 +105,7 @@ namespace SeamlessInteriors
                 || name.StartsWith("SnowPatch") || name.StartsWith("ScreenSpaceDecal");
         }
 
-        private static void SharePlayerBuffersWith(Camera camera, int slot, Camera main)
+        internal static void SharePlayerBuffersWith(Camera camera, int slot, Camera main)
         {
             if (!LiveObjectCheck.IsAlive(camera) || !LiveObjectCheck.IsAlive(main)) return;
             // Looked at again only when the player's camera may have changed (buffer count change or every SHARED_BUFFER_RESCAN_FRAMES), comparing buffers by native pointer (m_Ptr).

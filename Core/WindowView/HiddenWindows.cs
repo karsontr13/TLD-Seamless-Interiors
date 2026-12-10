@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class HiddenWindows
     {
         // A window on screen whose every sample point is behind the room's own walls gets no camera; any doubt counts as seen.
         internal static bool SkipWindowsBehindWalls = true;
@@ -45,7 +45,7 @@ namespace SeamlessInteriors
         }
 
         // The walls that can hide a window: the room's solid structure colliders that are also drawn.
-        private static void BeginSkippingHiddenWindows(SeamlessInteriorInstance instance, int windowCount)
+        internal static void BeginSkippingHiddenWindows(SeamlessInteriorInstance instance, int windowCount)
         {
             EndSkippingHiddenWindows();
             if (s_HiddenWindowsFaulted || instance == null || instance.MasterInterior == null) return;
@@ -65,7 +65,7 @@ namespace SeamlessInteriors
                 ModLogger.Info($"[HIDDEN-WINDOW] {instance.Config.ResolvedInstanceId}: {s_WallBlockers.Count} wall colliders can hide a window from the player.");
         }
 
-        private static void EndSkippingHiddenWindows()
+        internal static void EndSkippingHiddenWindows()
         {
             s_WallBlockers.Clear();
             System.Array.Clear(s_WindowHiddenFrames, 0, s_WindowHiddenFrames.Length);
@@ -73,7 +73,7 @@ namespace SeamlessInteriors
         }
 
         // True when the window has been behind walls long enough to go without its camera this frame.
-        private static bool IsWindowBehindWalls(int openingIndex, InteriorWindowOpening opening, Camera main, Vector3 eye)
+        internal static bool IsWindowBehindWalls(int openingIndex, InteriorWindowOpening opening, Camera main, Vector3 eye)
         {
             if (!SkipWindowsBehindWalls || s_HiddenWindowsFaulted || s_WallBlockers.Count == 0 || openingIndex >= s_WindowHiddenFrames.Length) return false;
             try
@@ -97,7 +97,7 @@ namespace SeamlessInteriors
         // Only samples on screen are asked about; a window with none of them on screen counts as seen.
         private static bool IsEverySampleBehindWalls(InteriorWindowOpening opening, Camera main, Vector3 eye)
         {
-            Matrix4x4 viewProjection = s_FrustumCapturedLate ? s_LateViewProjection : NoGarbageMath.Mul(main.projectionMatrix, main.worldToCameraMatrix);
+            Matrix4x4 viewProjection = WindowPortals.s_FrustumCapturedLate ? WindowPortals.s_LateViewProjection : NoGarbageMath.Mul(main.projectionMatrix, main.worldToCameraMatrix);
             int samplesOnScreen = 0;
             for (int orderIndex = 0; orderIndex < WINDOW_SAMPLE_COUNT; orderIndex++)
             {

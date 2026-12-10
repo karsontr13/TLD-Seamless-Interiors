@@ -59,7 +59,7 @@ namespace SeamlessInteriors
         // The hold starts the frame after its target was made, once the game has set the target up.
         private static void TickGlassWorkHold(GlassWorkTarget work, KeyCode key)
         {
-            bool roomGone = !SeamlessInteriorsMod.s_IsPlayerInsideClone || SeamlessInteriorsMod.s_WindowPortalInstanceId != work.InstanceId || !LiveObjectCheck.IsAlive(work.GameObject);
+            bool roomGone = !SeamlessInteriorsMod.s_IsPlayerInsideClone || WindowPortals.s_WindowPortalInstanceId != work.InstanceId || !LiveObjectCheck.IsAlive(work.GameObject);
             if (roomGone || !Input.GetKey(key))
             {
                 if (work.Hold != null && work.Hold.IsActive) { work.Cancelled = true; work.Hold.CancelHold(); }
@@ -80,11 +80,11 @@ namespace SeamlessInteriors
 
         private static void BeginGlassWork()
         {
-            if (!SeamlessInteriorsMod.s_IsPlayerInsideClone || SeamlessInteriorsMod.s_WindowPortalInstanceId == null || PlayerLocation.PlayerInteriorId != SeamlessInteriorsMod.s_WindowPortalInstanceId) return;
+            if (!SeamlessInteriorsMod.s_IsPlayerInsideClone || WindowPortals.s_WindowPortalInstanceId == null || PlayerLocation.PlayerInteriorId != WindowPortals.s_WindowPortalInstanceId) return;
             var playerManager = GameManager.GetPlayerManagerComponent();
             if (playerManager == null || playerManager.m_ItemInHands != null) return;
             int roomWindow = RoomWindowUnderCrosshair(playerManager.GetInteractiveObjectUnderCrosshairs(GLASS_WORK_REACH_METRES));
-            if (roomWindow < 0 || roomWindow >= SeamlessInteriorsMod.s_WindowPortalOpenings.Count) return;
+            if (roomWindow < 0 || roomWindow >= WindowPortals.s_WindowPortalOpenings.Count) return;
 
             bool installing = BrokenGlass.IsPaneBroken(roomWindow);
             if (installing && !HasWindowGlass()) { ShowGlassWorkMessage(GLASS_NEEDS_PANE_MESSAGE); return; }
@@ -108,7 +108,7 @@ namespace SeamlessInteriors
 
         private static void AddGlassWorkTarget(int roomWindow, bool installing)
         {
-            var opening = SeamlessInteriorsMod.s_WindowPortalOpenings[roomWindow];
+            var opening = WindowPortals.s_WindowPortalOpenings[roomWindow];
             var gameObject = new GameObject("SI_GlassWork_" + roomWindow);
             gameObject.layer = vp_Layer.InteractivePropNoCollidePlayer;
             gameObject.transform.position = opening.GlassCenter - opening.Outward * GLASS_WORK_TARGET_STANDOFF;
@@ -122,7 +122,7 @@ namespace SeamlessInteriors
             hold.m_DefaultHoldText = new LocalizedString { m_LocalizationID = holdText };
             hold.m_DefaultHoldTime = installing ? GLASS_INSTALL_HOLD_SECONDS : GLASS_REMOVE_HOLD_SECONDS;
 
-            var work = new GlassWorkTarget { GameObject = gameObject, Hold = hold, InstanceId = SeamlessInteriorsMod.s_WindowPortalInstanceId, RoomWindow = roomWindow, Installing = installing };
+            var work = new GlassWorkTarget { GameObject = gameObject, Hold = hold, InstanceId = WindowPortals.s_WindowPortalInstanceId, RoomWindow = roomWindow, Installing = installing };
             System.Action<BaseInteraction> cancelled = (baseInteraction) => { work.Cancelled = true; };
             System.Action<BaseInteraction> done = (baseInteraction) => OnGlassWorkHeld(work);
             hold.AddEventCallback(InteractionEventType.HoldCancelled, cancelled);
@@ -137,7 +137,7 @@ namespace SeamlessInteriors
             // HoldEnd also fires on a cancelled hold; only a full hold does the work.
             bool full = !work.Cancelled && work.Hold != null && work.Hold.NormalizedProgress >= GLASS_WORK_FULL_HOLD_SHARE;
             work.Cancelled = true;
-            if (!full || SeamlessInteriorsMod.s_WindowPortalInstanceId != work.InstanceId) return;
+            if (!full || WindowPortals.s_WindowPortalInstanceId != work.InstanceId) return;
             if (work.Installing) InstallWindowGlass(work.RoomWindow);
             else RemoveWindowGlass(work.RoomWindow);
         }
@@ -145,19 +145,19 @@ namespace SeamlessInteriors
         private static void RemoveWindowGlass(int roomWindow)
         {
             if (BrokenGlass.IsPaneBroken(roomWindow)) return;
-            var opening = SeamlessInteriorsMod.s_WindowPortalOpenings[roomWindow];
+            var opening = WindowPortals.s_WindowPortalOpenings[roomWindow];
             BrokenGlass.BreakRoomWindow(roomWindow);
             if (Random.value < GLASS_REMOVE_BREAK_CHANCE)
             {
                 BrokenGlass.PlayGlassBreakSound(opening.GlassCenter);
                 ShowGlassWorkMessage(GLASS_CRACKED_MESSAGE);
-                ModLogger.Info($"[WINDOW-GLASS] {SeamlessInteriorsMod.s_WindowPortalInstanceId}: window {roomWindow} cracked while its glass came out.");
+                ModLogger.Info($"[WINDOW-GLASS] {WindowPortals.s_WindowPortalInstanceId}: window {roomWindow} cracked while its glass came out.");
                 return;
             }
-            BrokenGlass.SetRoomWindowBrokenParts(SeamlessInteriorsMod.s_WindowPortalInstanceId, roomWindow, BrokenGlass.BROKEN_PART_BOTH | BrokenGlass.GLASS_REMOVED_FLAG);
+            BrokenGlass.SetRoomWindowBrokenParts(WindowPortals.s_WindowPortalInstanceId, roomWindow, BrokenGlass.BROKEN_PART_BOTH | BrokenGlass.GLASS_REMOVED_FLAG);
             var playerManager = GameManager.GetPlayerManagerComponent();
             if (playerManager != null) playerManager.InstantiateItemInPlayerInventory(WINDOW_GLASS_GEAR_NAME);
-            ModLogger.Info($"[WINDOW-GLASS] {SeamlessInteriorsMod.s_WindowPortalInstanceId}: glass taken out of window {roomWindow}.");
+            ModLogger.Info($"[WINDOW-GLASS] {WindowPortals.s_WindowPortalInstanceId}: glass taken out of window {roomWindow}.");
         }
 
         private static void InstallWindowGlass(int roomWindow)
@@ -166,8 +166,8 @@ namespace SeamlessInteriors
             GameManager.GetInventoryComponent().RemoveGearFromInventory(WINDOW_GLASS_GEAR_NAME, 1);
             BrokenGlass.MendRoomWindow(roomWindow);
             // New glass starts clear; the frost comes back on it with time.
-            SeamlessInteriorsMod.SetWindowPaneCleared(roomWindow, true);
-            ModLogger.Info($"[WINDOW-GLASS] {SeamlessInteriorsMod.s_WindowPortalInstanceId}: glass put into window {roomWindow}.");
+            WindowPortals.SetWindowPaneCleared(roomWindow, true);
+            ModLogger.Info($"[WINDOW-GLASS] {WindowPortals.s_WindowPortalInstanceId}: glass put into window {roomWindow}.");
         }
 
         private static bool HasWindowGlass()

@@ -69,10 +69,10 @@ namespace SeamlessInteriors
         {
             // By native object rather than instance id: the callback's Camera is another wrapper round the
             // same native object, and both "!= null" and GetInstanceID are calls that leave garbage.
-            if (!LiveObjectCheck.IsAlive(camera) || SeamlessInteriorsMod.s_WindowPortalCams == null) return false;
+            if (!LiveObjectCheck.IsAlive(camera) || WindowPortals.s_WindowPortalCams == null) return false;
             System.IntPtr native = camera.Pointer;
-            for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalCams.Length; index++)
-                if ((object)SeamlessInteriorsMod.s_WindowPortalCams[index] != null && SeamlessInteriorsMod.s_WindowPortalCams[index].Pointer == native) return true;
+            for (int index = 0; index < WindowPortals.s_WindowPortalCams.Length; index++)
+                if ((object)WindowPortals.s_WindowPortalCams[index] != null && WindowPortals.s_WindowPortalCams[index].Pointer == native) return true;
             return false;
         }
 

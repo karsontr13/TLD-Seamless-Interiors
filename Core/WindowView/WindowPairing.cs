@@ -4,7 +4,7 @@ using UnityEngine;
 namespace SeamlessInteriors
 {
     // Which room window is which window of the building, decided for the whole building at once: the room's windows are slid as one pattern and the layout with the least disagreement wins.
-    public partial class SeamlessInteriorsMod
+    internal static class WindowPairing
     {
         private const float WINDOW_PATTERN_SAME_FACING = 0.85f;
         // Two layouts whose plan errors differ by less than this are a tie, and height decides.

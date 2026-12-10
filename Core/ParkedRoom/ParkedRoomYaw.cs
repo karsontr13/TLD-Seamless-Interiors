@@ -30,7 +30,7 @@ namespace SeamlessInteriors
 
             // A turn set by hand for this building wins over the rule. See BuildingWindowOverride.RoomTurnDegrees.
             BuildingWindowOverride byHand;
-            if (SeamlessInteriorsMod.TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out byHand) && !float.IsNaN(byHand.RoomTurnDegrees))
+            if (BuildingWindowOverrides.TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out byHand) && !float.IsNaN(byHand.RoomTurnDegrees))
             {
                 instance.MasterInterior.transform.rotation = Quaternion.AngleAxis(byHand.RoomTurnDegrees, Vector3.up) * instance.MasterInterior.transform.rotation;
                 instance.ParkedYawCorrection = byHand.RoomTurnDegrees;
@@ -40,7 +40,7 @@ namespace SeamlessInteriors
             }
 
             WindowSpot[] spots;
-            if (!SeamlessInteriorsMod.TryGetShellWindows(instance, out spots)) return;
+            if (!ShellWindows.TryGetShellWindows(instance, out spots)) return;
 
             var openings = WindowOpenings.WithoutViewOutOnly(WindowOpenings.FindInteriorWindowOpenings(instance));
             if (openings.Count == 0) return;

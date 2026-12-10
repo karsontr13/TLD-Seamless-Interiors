@@ -568,7 +568,7 @@ namespace SeamlessInteriors
 
             WindowSpot[] spots;
             string shellName = instance.Config.ExteriorShellPrefabName;
-            if (!SeamlessInteriorsMod.TryGetShellWindows(instance, out spots))
+            if (!ShellWindows.TryGetShellWindows(instance, out spots))
             {
                 // Remembered anyway, so an unsupported shell is not rescanned every frame.
                 s_OutsideInInstanceId = id;
@@ -605,9 +605,9 @@ namespace SeamlessInteriors
             int[] roomToShell; Vector3 meanSlide;
             double lapCenters = lapTimer.Elapsed.TotalMilliseconds;
             BuildingWindowOverride pairRow;
-            bool fitted = SeamlessInteriorsMod.TryGetBuildingWindowOverride(shellName, out pairRow) && !float.IsNaN(pairRow.PairInPlaceWithinCentimeters)
-                ? SeamlessInteriorsMod.PairWindowsInPlace(roomCenters, roomOutwards, shellCenters, shellOutwards, pairRow.PairInPlaceWithinCentimeters / 100f, out roomToShell, out meanSlide)
-                : SeamlessInteriorsMod.FitWindowPattern(roomCenters, roomOutwards, shellCenters, shellOutwards, out roomToShell, out meanSlide);
+            bool fitted = BuildingWindowOverrides.TryGetBuildingWindowOverride(shellName, out pairRow) && !float.IsNaN(pairRow.PairInPlaceWithinCentimeters)
+                ? WindowPairing.PairWindowsInPlace(roomCenters, roomOutwards, shellCenters, shellOutwards, pairRow.PairInPlaceWithinCentimeters / 100f, out roomToShell, out meanSlide)
+                : WindowPairing.FitWindowPattern(roomCenters, roomOutwards, shellCenters, shellOutwards, out roomToShell, out meanSlide);
             double lapPairing = lapTimer.Elapsed.TotalMilliseconds;
             var shellToRoom = new int[spots.Length];
             for (int spotIndex = 0; spotIndex < shellToRoom.Length; spotIndex++) shellToRoom[spotIndex] = -1;
@@ -620,7 +620,7 @@ namespace SeamlessInteriors
                 for (int index = 0; index < handRoomToShell.Length; index++) handRoomToShell[index] = -1;
                 for (int spotIndex = 0; spotIndex < shellToRoom.Length; spotIndex++) if (shellToRoom[spotIndex] >= 0) handRoomToShell[shellToRoom[spotIndex]] = spotIndex;
                 Vector3 handSlide;
-                if (SeamlessInteriorsMod.MeanSlideOf(roomCenters, shellCenters, handRoomToShell, out handSlide)) { meanSlide = handSlide; fitted = true; }
+                if (WindowPairing.MeanSlideOf(roomCenters, shellCenters, handRoomToShell, out handSlide)) { meanSlide = handSlide; fitted = true; }
             }
 
             Quaternion shellTilt;
@@ -650,7 +650,7 @@ namespace SeamlessInteriors
                 aperture.Width = spot.Width;
                 aperture.Height = spot.Height;
                 aperture.BaseCenter = center; aperture.BaseWidth = spot.Width; aperture.BaseHeight = spot.Height;
-                Vector3[] localOutline = SeamlessInteriorsMod.ShellWindowOutline(shellName, spotIndex);
+                Vector3[] localOutline = ShellWindows.ShellWindowOutline(shellName, spotIndex);
                 if (localOutline != null)
                 {
                     aperture.Outline = new Vector3[localOutline.Length];
@@ -661,7 +661,7 @@ namespace SeamlessInteriors
                 aperture.Toward = PicturePlaneFor(shellName, spotIndex);
 
                 int best = shellToRoom[spotIndex];
-                if (best >= 0 && SeamlessInteriorsMod.HasNoView(shellName, spotIndex)) best = -1;
+                if (best >= 0 && WindowFitReader.HasNoView(shellName, spotIndex)) best = -1;
                 if (best >= 0)
                 {
                     // Carry the eye from this shell pane to its interior twin. This is exactly the
@@ -671,7 +671,7 @@ namespace SeamlessInteriors
                 }
                 // Only where the eye lands in the room: the lighthouse's lantern stands above its room, and its
                 // 34 panes showed the empty space there. Those keep the building's own glass.
-                else if (fitted && !SeamlessInteriorsMod.HasNoView(shellName, spotIndex)
+                else if (fitted && !WindowFitReader.HasNoView(shellName, spotIndex)
                          && (instance.InteriorTrigger == null || instance.IsPositionInVolume(center + meanSlide + instance.Config.ParkOffset, PRETEND_EYE_IN_ROOM)))
                 {
                     // A building window with no room window gets a pretend view: an eye put where the window would be, by the slide the real pairs agree on, looks through the back of the room's wall (Pretend).
@@ -719,7 +719,7 @@ namespace SeamlessInteriors
             }
             s_OutsideInPairedCount = paired;
 
-            SeamlessInteriorsMod.ApplyWindowFitsToApertures(shellName);
+            WindowFitReader.ApplyWindowFitsToApertures(shellName);
             AssignOutsideInViews(id);
             s_OutsideInDressingPretendCount = pretend;
             // The frost, recess, drifts and covers follow in DressOutsideInStep, one slice a frame.
@@ -1009,7 +1009,7 @@ namespace SeamlessInteriors
 
             // Once per frame, not once per pane: the frustum depends only on the player's camera.
             // Same reason as the looking-out tick: the late capture owns these planes once it runs.
-            if (!SeamlessInteriorsMod.s_FrustumCapturedLate) SeamlessInteriorsMod.BuildWindowPortalFrustum(main);
+            if (!WindowPortals.s_FrustumCapturedLate) WindowPortals.BuildWindowPortalFrustum(main);
 
             s_OutsideInCandidates.Clear();
             s_OutsideInPriority.Clear();
@@ -1099,16 +1099,16 @@ namespace SeamlessInteriors
             OutsideInWallCameras.BeginOutsideInPlaneFrame();
             if (wallCameras) OutsideInWallCameras.BeginOutsideInWallFrame();
             // Panes already showing first, so one fading out keeps its slot. See ViewFade.cs.
-            SeamlessInteriorsMod.OrderOutsideInCandidatesForFade(wallCameras);
+            ViewFade.OrderOutsideInCandidatesForFade(wallCameras);
 
             int used = 0;
             for (int candidateIndex = 0; candidateIndex < drawCount && used < s_OutsideInSlotCount; candidateIndex++)
             {
                 int index = s_OutsideInCandidates[candidateIndex];
                 var candidateBuilding = s_OutsideInCandidateBuilding[candidateIndex];
-                bool wanted = SeamlessInteriorsMod.s_OutsideInCandidateWanted[candidateIndex];
+                bool wanted = ViewFade.s_OutsideInCandidateWanted[candidateIndex];
                 // Neither wanted nor still showing: nothing to draw, not even at zero.
-                if (!wanted && SeamlessInteriorsMod.OutsideInPaneLevel(candidateBuilding, index) <= 0f) continue;
+                if (!wanted && ViewFade.OutsideInPaneLevel(candidateBuilding, index) <= 0f) continue;
                 OutsideInBuildings.BindOutsideIn(candidateBuilding);
                 if (wallCameras)
                 {
@@ -1116,13 +1116,13 @@ namespace SeamlessInteriors
                     if (claim > 0) { s_OutsideInSlotAperture[used] = index; used++; continue; }
                     if (claim == 0) continue;
                 }
-                SeamlessInteriorsMod.MarkOutsideInPaneDrawn(candidateBuilding, index, wanted);
+                ViewFade.MarkOutsideInPaneDrawn(candidateBuilding, index, wanted);
                 if (!RenderOutsideInPane(index, used, main, eye)) { candidateBuilding.PaneDrawnFrame[index] = -1; continue; }
                 if (index < s_OutsideInWasDrawn.Count) s_OutsideInWasDrawn[index] = true;
                 s_OutsideInSlotAperture[used] = index;
                 used++;
             }
-            SeamlessInteriorsMod.UpdateOutsideInPaneLevels(used >= s_OutsideInSlotCount);
+            ViewFade.UpdateOutsideInPaneLevels(used >= s_OutsideInSlotCount);
 
             // A slot with nothing to draw stops drawing. Leaving it enabled would hang a frozen
             // image of wherever it last pointed in a window the player has since walked past.
@@ -1156,7 +1156,7 @@ namespace SeamlessInteriors
                 // `saved` and keeps the building's glass either way.
                 for (int deepIndex = 0; deepIndex < current.Length && deepIndex < saved.Length; deepIndex++)
                 {
-                    if (saved[deepIndex] == null || !SeamlessInteriorsMod.IsShellGlassMaterial(saved[deepIndex])) continue;
+                    if (saved[deepIndex] == null || !ShellWindows.IsShellGlassMaterial(saved[deepIndex])) continue;
                     current[deepIndex] = show ? saved[deepIndex] : s_OutsideInHiddenPaneMaterial;
                 }
                 renderer.sharedMaterials = current;
@@ -1173,7 +1173,7 @@ namespace SeamlessInteriors
             if (OutsideInBuildings.s_OutsideIn.Level <= 0f)
                 for (int index = 0; index < s_OutsideInApertures.Count; index++) WindowFrostState.IsWindowCleaned(s_OutsideInInstanceId, index);
 
-            OutsideInBuildings.s_OutsideIn.Level = Mathf.MoveTowards(OutsideInBuildings.s_OutsideIn.Level, OutsideInBuildings.s_OutsideIn.CamerasOn ? 1f : 0f, SeamlessInteriorsMod.OutsideInFadeStep());
+            OutsideInBuildings.s_OutsideIn.Level = Mathf.MoveTowards(OutsideInBuildings.s_OutsideIn.Level, OutsideInBuildings.s_OutsideIn.CamerasOn ? 1f : 0f, ViewFade.OutsideInFadeStep());
             bool live = OutsideInBuildings.s_OutsideIn.CamerasOn && OutsideInBuildings.s_OutsideIn.Level >= 1f;
             ShowShellGlassPastRange(!live);
             for (int index = 0; index < s_OutsideInBackings.Count; index++)
@@ -1208,7 +1208,7 @@ namespace SeamlessInteriors
             {
                 var drifts = s_OutsideInLedgeDrifts[index];
                 if (drifts == null) continue;
-                bool showDrift = SeamlessInteriorsMod.InsideOutShowSnowSlab && WindowCoverOutside.OutsideOldDressingShows(index, false);
+                bool showDrift = WindowPortals.InsideOutShowSnowSlab && WindowCoverOutside.OutsideOldDressingShows(index, false);
                 for (int deepIndex = 0; deepIndex < drifts.Count; deepIndex++)
                     if (drifts[deepIndex] != null && drifts[deepIndex].activeSelf != showDrift) drifts[deepIndex].SetActive(showDrift);
             }
@@ -1241,24 +1241,24 @@ namespace SeamlessInteriors
             Vector3 fourthPoint = secondPoint + up * pane.Height;
 
             // ── the visible part of the aperture, clipped against the main camera's frustum ──
-            SeamlessInteriorsMod.s_WindowPortalPoly.Clear();
-            SeamlessInteriorsMod.s_WindowPortalPoly.Add(firstPoint);
-            SeamlessInteriorsMod.s_WindowPortalPoly.Add(secondPoint);
-            SeamlessInteriorsMod.s_WindowPortalPoly.Add(fourthPoint);
-            SeamlessInteriorsMod.s_WindowPortalPoly.Add(thirdPoint);
-            for (int innerIndex = 0; innerIndex < SeamlessInteriorsMod.s_WindowPortalPlanes.Length; innerIndex++)
+            WindowPortals.s_WindowPortalPoly.Clear();
+            WindowPortals.s_WindowPortalPoly.Add(firstPoint);
+            WindowPortals.s_WindowPortalPoly.Add(secondPoint);
+            WindowPortals.s_WindowPortalPoly.Add(fourthPoint);
+            WindowPortals.s_WindowPortalPoly.Add(thirdPoint);
+            for (int innerIndex = 0; innerIndex < WindowPortals.s_WindowPortalPlanes.Length; innerIndex++)
             {
-                SeamlessInteriorsMod.ClipWindowPortalPolygon(SeamlessInteriorsMod.s_WindowPortalPoly, SeamlessInteriorsMod.s_WindowPortalPolyB, SeamlessInteriorsMod.s_WindowPortalPlanes[innerIndex]);
-                SeamlessInteriorsMod.s_WindowPortalPoly.Clear();
-                for (int deepIndex = 0; deepIndex < SeamlessInteriorsMod.s_WindowPortalPolyB.Count; deepIndex++) SeamlessInteriorsMod.s_WindowPortalPoly.Add(SeamlessInteriorsMod.s_WindowPortalPolyB[deepIndex]);
-                if (SeamlessInteriorsMod.s_WindowPortalPoly.Count == 0) return false;
+                WindowPortals.ClipWindowPortalPolygon(WindowPortals.s_WindowPortalPoly, WindowPortals.s_WindowPortalPolyB, WindowPortals.s_WindowPortalPlanes[innerIndex]);
+                WindowPortals.s_WindowPortalPoly.Clear();
+                for (int deepIndex = 0; deepIndex < WindowPortals.s_WindowPortalPolyB.Count; deepIndex++) WindowPortals.s_WindowPortalPoly.Add(WindowPortals.s_WindowPortalPolyB[deepIndex]);
+                if (WindowPortals.s_WindowPortalPoly.Count == 0) return false;
             }
-            if (SeamlessInteriorsMod.s_WindowPortalPoly.Count < 3) return false;
+            if (WindowPortals.s_WindowPortalPoly.Count < 3) return false;
 
             float minimumRight = pane.Width, maximumRight = 0f, minimumUp = pane.Height, maximumUp = 0f;
-            for (int innerIndex = 0; innerIndex < SeamlessInteriorsMod.s_WindowPortalPoly.Count; innerIndex++)
+            for (int innerIndex = 0; innerIndex < WindowPortals.s_WindowPortalPoly.Count; innerIndex++)
             {
-                Vector3 offset = SeamlessInteriorsMod.s_WindowPortalPoly[innerIndex] - firstPoint;
+                Vector3 offset = WindowPortals.s_WindowPortalPoly[innerIndex] - firstPoint;
                 float rightCoordinate = Vector3.Dot(offset, right);
                 float upCoordinate = Vector3.Dot(offset, up);
                 if (rightCoordinate < minimumRight) minimumRight = rightCoordinate;
@@ -1287,7 +1287,7 @@ namespace SeamlessInteriors
 
             // The target is sized to the sub-rectangle's own screen footprint in powers of two, which holds at least one texel per screen pixel while a distant pane costs a small texture.
             int width, height;
-            SeamlessInteriorsMod.ComputeWindowPortalPixelSize(otherFirstPoint, otherSecondPoint, otherThirdPoint, main, out width, out height);
+            WindowPortals.ComputeWindowPortalPixelSize(otherFirstPoint, otherSecondPoint, otherThirdPoint, main, out width, out height);
             if (!EnsureOutsideInSlot(slot, main, width, height)) return false;
 
             // The quad covers the sub-rectangle and the target covers exactly the same cone, so the
@@ -1296,7 +1296,7 @@ namespace SeamlessInteriors
             var filter = quad.GetComponent<MeshFilter>();
             if (filter != null && filter.sharedMesh != null)
                 // A window that is not a rectangle shows the picture only inside its glass's outline.
-                SeamlessInteriorsMod.WriteViewSurface(filter.sharedMesh, firstPoint, right, up, minimumRight, maximumRight, minimumUp, maximumUp, s_OutsideInApertures[index].Outline);
+                ShapedViews.WriteViewSurface(filter.sharedMesh, firstPoint, right, up, minimumRight, maximumRight, minimumUp, maximumUp, s_OutsideInApertures[index].Outline);
 
             // Kooima off-axis frustum whose near plane IS the aperture plane, so nothing between
             // the player and the window is drawn and the view lines up with the hole exactly.
@@ -1324,13 +1324,13 @@ namespace SeamlessInteriors
             camera.farClipPlane = OUTSIDE_IN_FAR_CLIP;
 
             // Unity picks LOD from fieldOfView, so the player's field of view captured after the zoom is used.
-            camera.fieldOfView = SeamlessInteriorsMod.s_FrustumCapturedLate ? SeamlessInteriorsMod.s_LateFieldOfView : main.fieldOfView;
+            camera.fieldOfView = WindowPortals.s_FrustumCapturedLate ? WindowPortals.s_LateFieldOfView : main.fieldOfView;
             camera.aspect = (rightExtent - left) / (top - bottom);
             // ORDER MATTERS: assigning fieldOfView or aspect resets an explicit projection matrix.
             camera.projectionMatrix = Matrix4x4.Frustum(left, rightExtent, bottom, top, near, OUTSIDE_IN_FAR_CLIP);
             // The same carry as the position above, as one matrix, undone. See ViewMotionVectors.cs.
             float carriedAcross, carriedUp;
-            SeamlessInteriorsMod.TellTaaHowViewMoves(camera, main, OutsideInWallCameras.OutsideInBuildingToRoom(pane, out carriedAcross, out carriedUp).inverse);
+            ViewMotionVectors.TellTaaHowViewMoves(camera, main, OutsideInWallCameras.OutsideInBuildingToRoom(pane, out carriedAcross, out carriedUp).inverse);
 
             // The room's own TodAmbientLight values are swapped in around the render and restored in a finally block so an exception cannot leave the world lit like an interior.
             var savedMode = RenderSettings.ambientMode;
@@ -1350,9 +1350,9 @@ namespace SeamlessInteriors
             var quadRenderer = quad.GetComponent<MeshRenderer>();
             if (quadRenderer != null)
             {
-                SeamlessInteriorsMod.ApplyViewFade(quadRenderer, slot, SeamlessInteriorsMod.OutsideInPaneLevel(OutsideInBuildings.s_OutsideIn, index));
+                ViewFade.ApplyViewFade(quadRenderer, slot, ViewFade.OutsideInPaneLevel(OutsideInBuildings.s_OutsideIn, index));
                 quadRenderer.enabled = true;
-                SeamlessInteriorsMod.TellTaaWhichSheet(camera, quadRenderer);
+                ViewMotionVectors.TellTaaWhichSheet(camera, quadRenderer);
             }
             return true;
         }
@@ -1460,7 +1460,7 @@ namespace SeamlessInteriors
                 {
                     // Queue 2600: after the alpha-tested foliage (2450) and before transparent (3000), so trees do not paint themselves over the portal.
                     s_OutsideInMaterials[slot] = new Material(Shader.Find("Unlit/Texture"));
-                    s_OutsideInMaterials[slot].renderQueue = SeamlessInteriorsMod.WINDOW_PORTAL_RENDER_QUEUE;
+                    s_OutsideInMaterials[slot].renderQueue = WindowPortals.WINDOW_PORTAL_RENDER_QUEUE;
                 }
                 s_OutsideInMaterials[slot].mainTexture = target;
             }
@@ -1493,7 +1493,7 @@ namespace SeamlessInteriors
             if (s_OutsideInQuads[slot] == null)
             {
                 var quad = new GameObject("SI_OutsideInPortalQuad" + slot);
-                quad.layer = SeamlessInteriorsMod.WINDOW_PORTAL_QUAD_LAYER;   // main camera draws it, portal camera does not
+                quad.layer = WindowPortals.WINDOW_PORTAL_QUAD_LAYER;   // main camera draws it, portal camera does not
 
                 var mesh = new Mesh();
                 mesh.vertices = new Vector3[4];
@@ -1570,7 +1570,7 @@ namespace SeamlessInteriors
         internal static float PicturePlaneFor(string shellName, int window)
         {
             BuildingWindowOverride row;
-            if (!string.IsNullOrEmpty(shellName) && SeamlessInteriorsMod.TryGetBuildingWindowOverride(shellName, out row))
+            if (!string.IsNullOrEmpty(shellName) && BuildingWindowOverrides.TryGetBuildingWindowOverride(shellName, out row))
             {
                 if (row.PicturePlaneCentimetersByWindow != null && window >= 0 && window < row.PicturePlaneCentimetersByWindow.Length && !float.IsNaN(row.PicturePlaneCentimetersByWindow[window]))
                     return row.PicturePlaneCentimetersByWindow[window] * 0.01f;
@@ -1590,7 +1590,7 @@ namespace SeamlessInteriors
         {
             Vector3 point = RoomPointAlongTheWall(opening, shellName, window);
             WindowFit thisWindow;
-            if (window >= 0 && SeamlessInteriorsMod.TryGetWindowFit(shellName, window, out thisWindow) && (thisWindow.RoomRightCentimeters != 0f || thisWindow.RoomUpCentimeters != 0f))
+            if (window >= 0 && WindowFitReader.TryGetWindowFit(shellName, window, out thisWindow) && (thisWindow.RoomRightCentimeters != 0f || thisWindow.RoomUpCentimeters != 0f))
                 point += opening.Right * (thisWindow.RoomRightCentimeters * 0.01f) + opening.Up * (thisWindow.RoomUpCentimeters * 0.01f);
             return point;
         }
@@ -1599,11 +1599,11 @@ namespace SeamlessInteriors
         {
             // A start set by hand wins over anything measured: this window's own (WindowFit.ViewStartCentimeters) first, then the building's (s_BuildingWindowOverrides).
             WindowFit thisWindow;
-            if (window >= 0 && SeamlessInteriorsMod.TryGetWindowFit(shellName, window, out thisWindow) && thisWindow.HasViewStart)
+            if (window >= 0 && WindowFitReader.TryGetWindowFit(shellName, window, out thisWindow) && thisWindow.HasViewStart)
                 return opening.GlassCenter + opening.Outward * (thisWindow.ViewStartCentimeters * 0.01f);
 
             BuildingWindowOverride byHand;
-            if (SeamlessInteriorsMod.TryGetBuildingWindowOverride(shellName, out byHand) && !float.IsNaN(byHand.ViewFromOutsideStartsCentimeters))
+            if (BuildingWindowOverrides.TryGetBuildingWindowOverride(shellName, out byHand) && !float.IsNaN(byHand.ViewFromOutsideStartsCentimeters))
                 return opening.GlassCenter + opening.Outward * (byHand.ViewFromOutsideStartsCentimeters * 0.01f);
 
             // A band strip knows its frame's depth from the frame's box: the view starts 15 cm past a frame inside the glass, and at the glass where the frame stands outside it.
@@ -1677,7 +1677,7 @@ namespace SeamlessInteriors
         private static Vector3 PretendWindowHandMove(string shellName, int window, Vector3 roomOutward)
         {
             WindowFit fit;
-            if (string.IsNullOrEmpty(shellName) || !SeamlessInteriorsMod.TryGetWindowFit(shellName, window, out fit)) return Vector3.zero;
+            if (string.IsNullOrEmpty(shellName) || !WindowFitReader.TryGetWindowFit(shellName, window, out fit)) return Vector3.zero;
             Vector3 right = Vector3.Cross(Vector3.up, roomOutward).normalized;
             Vector3 move = right * (fit.RoomRightCentimeters * 0.01f) + Vector3.up * (fit.RoomUpCentimeters * 0.01f);
             if (fit.HasViewStart) move += roomOutward * (fit.ViewStartCentimeters * 0.01f);
@@ -1770,13 +1770,13 @@ namespace SeamlessInteriors
                 // The room a little larger than the plain fit and the picture larger than the hole, so slanted views see the room's own frame instead of the dark backing.
                 float roomSize = OutsideInViewZoom;
                 BuildingWindowOverride sizeRow;
-                if (SeamlessInteriorsMod.TryGetBuildingWindowOverride(viewsShellName, out sizeRow) && !float.IsNaN(sizeRow.ViewRoomSizePercent))
+                if (BuildingWindowOverrides.TryGetBuildingWindowOverride(viewsShellName, out sizeRow) && !float.IsNaN(sizeRow.ViewRoomSizePercent))
                     roomSize *= sizeRow.ViewRoomSizePercent / 100f;
                 pane.FitAcross *= roomSize; pane.FitUp *= roomSize;
                 // The room stretched inside the hole by hand, where its window is a different shape
                 // from the building's. See WindowFit.RoomTallerPercent.
                 WindowFit stretch;
-                if (SeamlessInteriorsMod.TryGetWindowFit(viewsShellName, apertureIndex, out stretch))
+                if (WindowFitReader.TryGetWindowFit(viewsShellName, apertureIndex, out stretch))
                 {
                     if (stretch.RoomWiderPercent > -90f) pane.FitAcross /= 1f + stretch.RoomWiderPercent / 100f;
                     if (stretch.RoomTallerPercent > -90f) pane.FitUp /= 1f + stretch.RoomTallerPercent / 100f;
@@ -1872,7 +1872,7 @@ namespace SeamlessInteriors
                 for (int deepIndex = 0; deepIndex < materials.Length && deepIndex < filter.sharedMesh.subMeshCount; deepIndex++)
                 {
                     if (materials[deepIndex] == null) continue;
-                    if (!SeamlessInteriorsMod.IsShellGlassMaterial(materials[deepIndex])) continue;
+                    if (!ShellWindows.IsShellGlassMaterial(materials[deepIndex])) continue;
                     if (shellMesh != null && filter.sharedMesh.vertexCount <= shellMesh.vertexCount) continue;
                     shellMesh = filter.sharedMesh; shellTransform = renderer.transform; glassSubmesh = deepIndex;
                 }
@@ -1912,7 +1912,7 @@ namespace SeamlessInteriors
                         s_OutsideInGlassTintMaterial = new Material(tintShader);
                         s_OutsideInGlassTintMaterial.name = "SeamlessInteriors_GlassTint";
                         // Over a view part way through a fade, which is drawn late (ViewFade.cs).
-                        s_OutsideInGlassTintMaterial.renderQueue = SeamlessInteriorsMod.WINDOW_VIEW_FADE_RENDER_QUEUE + 7;
+                        s_OutsideInGlassTintMaterial.renderQueue = ViewFade.WINDOW_VIEW_FADE_RENDER_QUEUE + 7;
                         s_OutsideInGlassTintMaterial.color = new Color(OutsideInGlassTintColor.r, OutsideInGlassTintColor.g, OutsideInGlassTintColor.b, Mathf.Clamp01(OutsideInGlassTint));
                     }
                 }
@@ -1920,7 +1920,7 @@ namespace SeamlessInteriors
             else
             {
                 float bright = Mathf.Clamp01(OutsideInFrostBrightness);
-                s_OutsideInFrostMaterial.renderQueue = SeamlessInteriorsMod.WINDOW_VIEW_FADE_RENDER_QUEUE + 10;
+                s_OutsideInFrostMaterial.renderQueue = ViewFade.WINDOW_VIEW_FADE_RENDER_QUEUE + 10;
                 s_OutsideInFrostMaterial.color = new Color(bright, bright, bright, Mathf.Clamp01(OutsideInFrostStrength));
             }
 
@@ -1939,7 +1939,7 @@ namespace SeamlessInteriors
                 var pane = s_OutsideInApertures[apertureIndex];
                 // A window left alone gets nothing of the mod's: its glass is never hidden in the first
                 // place. See SplitLeftAloneGlass.
-                if (!pane.Paired || SeamlessInteriorsMod.IsLeftAloneAt(instance.Config.ExteriorShellPrefabName, apertureIndex)) continue;
+                if (!pane.Paired || WindowFitReader.IsLeftAloneAt(instance.Config.ExteriorShellPrefabName, apertureIndex)) continue;
 
                 paneVertices.Clear();
                 paneTextureCoordinates.Clear();
@@ -1992,7 +1992,7 @@ namespace SeamlessInteriors
             {
                 if (layoutVertices[apertureIndex] == null) continue;
                 var pane = s_OutsideInApertures[apertureIndex];
-                OutsideInBuildings.s_OutsideIn.FrostRectangles[apertureIndex] = SeamlessInteriorsMod.FitOutsideInFrostLayout(instance.Config.ExteriorShellPrefabName, apertureIndex, layoutVertices[apertureIndex]);
+                OutsideInBuildings.s_OutsideIn.FrostRectangles[apertureIndex] = WindowFitReader.FitOutsideInFrostLayout(instance.Config.ExteriorShellPrefabName, apertureIndex, layoutVertices[apertureIndex]);
                 paneVertices.Clear(); paneVertices.AddRange(layoutVertices[apertureIndex]);
                 paneTextureCoordinates.Clear(); paneTextureCoordinates.AddRange(layoutTextureCoordinates[apertureIndex]);
 
@@ -2099,9 +2099,9 @@ namespace SeamlessInteriors
 
                 // A source named by hand wins, and -2 means this window keeps its own; a window with no frost of its own can wear another's by hand only.
                 WindowFit fit;
-                if (SeamlessInteriorsMod.TryGetWindowFit(instance.Config.ExteriorShellPrefabName, apertureIndex, out fit) && fit.FrostSource != -1)
+                if (WindowFitReader.TryGetWindowFit(instance.Config.ExteriorShellPrefabName, apertureIndex, out fit) && fit.FrostSource != -1)
                 {
-                    if (layoutVertices[apertureIndex] == null && SeamlessInteriorsMod.IsLeftAloneAt(instance.Config.ExteriorShellPrefabName, apertureIndex)) continue;
+                    if (layoutVertices[apertureIndex] == null && WindowFitReader.IsLeftAloneAt(instance.Config.ExteriorShellPrefabName, apertureIndex)) continue;
                     if (fit.FrostSource >= 0 && fit.FrostSource < count && fit.FrostSource != apertureIndex && layoutVertices[fit.FrostSource] != null) sources[apertureIndex] = fit.FrostSource;
                     continue;
                 }
@@ -2285,7 +2285,7 @@ namespace SeamlessInteriors
         {
             BuildingWindowOverride row;
             if (instance == null || instance.Config == null || instance.ExteriorShell == null) return null;
-            if (!SeamlessInteriorsMod.TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out row) || row.ExtraShellGlassObjects == null) return null;
+            if (!BuildingWindowOverrides.TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out row) || row.ExtraShellGlassObjects == null) return null;
             int first = s_OutsideInApertures.Count - row.ExtraShellGlassObjects.Length;
             if (window < first || window - first >= row.ExtraShellGlassObjects.Length) return null;
             string want = row.ExtraShellGlassObjects[window - first];
@@ -2362,7 +2362,7 @@ namespace SeamlessInteriors
                 Material[] materials = renderer.sharedMaterials;
                 for (int deepIndex = 0; deepIndex < materials.Length && deepIndex < filter.sharedMesh.subMeshCount; deepIndex++)
                 {
-                    if (materials[deepIndex] == null || !SeamlessInteriorsMod.IsShellGlassMaterial(materials[deepIndex])) continue;
+                    if (materials[deepIndex] == null || !ShellWindows.IsShellGlassMaterial(materials[deepIndex])) continue;
                     int[] indices = filter.sharedMesh.GetTriangles(deepIndex);
                     if (indices == null || indices.Length == 0) continue;
                     rectangle = TextureCoordinateRectangleOf(uvs, indices);
@@ -2418,7 +2418,7 @@ namespace SeamlessInteriors
             s_OutsideInLedgeDriftBase.Add(null);
 
             // Every window gets a backing, paired or not, except a window left alone, which keeps the building's own pane.
-            if (s_OutsideInBackingMaterial != null && !SeamlessInteriorsMod.IsLeftAloneAt(instance.Config.ExteriorShellPrefabName, apertureIndex))
+            if (s_OutsideInBackingMaterial != null && !WindowFitReader.IsLeftAloneAt(instance.Config.ExteriorShellPrefabName, apertureIndex))
             {
                 Vector3 halfRight = pane.Right * (pane.Width * 0.5f + 0.01f);
                 Vector3 halfUp = pane.Up * (pane.Height * 0.5f + 0.01f);
@@ -2428,7 +2428,7 @@ namespace SeamlessInteriors
                 if (pane.Outline != null)
                     // A window that is not a rectangle: the backing in the glass's own outline, so no dark
                     // rectangle stands out past its slanted edges. See ShapedViews.cs.
-                    SeamlessInteriorsMod.BuildOutlineSheet(mesh, pane.Outline, pane.Center, pane.Right, pane.Up);
+                    ShapedViews.BuildOutlineSheet(mesh, pane.Outline, pane.Center, pane.Right, pane.Up);
                 else
                 {
                     mesh.vertices = new Vector3[] { pane.Center - halfRight - halfUp, pane.Center - halfRight + halfUp,
@@ -2727,7 +2727,7 @@ namespace SeamlessInteriors
         {
             if (s_OutsideInInstance == null || s_OutsideInInstance.Config == null || s_OutsideInInstance.MasterInterior == null) return;
             BuildingWindowOverride byHand;
-            if (!SeamlessInteriorsMod.TryGetBuildingWindowOverride(s_OutsideInInstance.Config.ExteriorShellPrefabName, out byHand)) return;
+            if (!BuildingWindowOverrides.TryGetBuildingWindowOverride(s_OutsideInInstance.Config.ExteriorShellPrefabName, out byHand)) return;
             if (string.IsNullOrEmpty(byHand.RoomFramesHiddenFromOutside)) return;
 
             MeshFilter frames = null;
@@ -2973,7 +2973,7 @@ namespace SeamlessInteriors
                 Material[] materials = meshRenderer.sharedMaterials;
                 for (int deepIndex = 0; deepIndex < materials.Length && !carriesGlass; deepIndex++)
                     if (materials[deepIndex] != null && (materials[deepIndex] == s_OutsideInHiddenPaneMaterial
-                        || SeamlessInteriorsMod.IsShellGlassMaterial(materials[deepIndex]))) carriesGlass = true;
+                        || ShellWindows.IsShellGlassMaterial(materials[deepIndex]))) carriesGlass = true;
                 if (!carriesGlass) continue;
                 best = meshFilter.sharedMesh; bestTransform = meshFilter.transform;
             }
@@ -3029,7 +3029,7 @@ namespace SeamlessInteriors
                 Material[] materials = meshRenderer.sharedMaterials;
                 for (int deepIndex = 0; deepIndex < materials.Length && !carriesGlass; deepIndex++)
                     if (materials[deepIndex] != null && (materials[deepIndex] == s_OutsideInHiddenPaneMaterial
-                        || SeamlessInteriorsMod.IsShellGlassMaterial(materials[deepIndex]))) carriesGlass = true;
+                        || ShellWindows.IsShellGlassMaterial(materials[deepIndex]))) carriesGlass = true;
                 if (!carriesGlass) continue;
                 best = meshFilter.sharedMesh; bestTransform = meshFilter.transform;
             }
@@ -3194,7 +3194,7 @@ namespace SeamlessInteriors
 
             string shellName = instance.Config != null ? instance.Config.ExteriorShellPrefabName : null;
             bool anyLeftAlone = false;
-            for (int apertureIndex = 0; apertureIndex < s_OutsideInApertures.Count && !anyLeftAlone; apertureIndex++) anyLeftAlone = SeamlessInteriorsMod.IsLeftAloneAt(shellName, apertureIndex);
+            for (int apertureIndex = 0; apertureIndex < s_OutsideInApertures.Count && !anyLeftAlone; apertureIndex++) anyLeftAlone = WindowFitReader.IsLeftAloneAt(shellName, apertureIndex);
 
             var shellRenderers = instance.ExteriorShell.GetComponentsInChildren<MeshRenderer>(true);
             for (int index = 0; index < shellRenderers.Length; index++)
@@ -3208,7 +3208,7 @@ namespace SeamlessInteriors
                 for (int deepIndex = 0; deepIndex < current.Length; deepIndex++)
                 {
                     if (current[deepIndex] == null) continue;
-                    if (!SeamlessInteriorsMod.IsShellGlassMaterial(current[deepIndex])) continue;
+                    if (!ShellWindows.IsShellGlassMaterial(current[deepIndex])) continue;
                     if (swapped == null) swapped = (Material[])current.Clone();
                     swapped[deepIndex] = s_OutsideInHiddenPaneMaterial;
 
@@ -3254,7 +3254,7 @@ namespace SeamlessInteriors
                 bool left = false;
                 for (int apertureIndex = 0; apertureIndex < s_OutsideInApertures.Count && !left; apertureIndex++)
                 {
-                    if (!SeamlessInteriorsMod.IsLeftAloneAt(shellName, apertureIndex)) continue;
+                    if (!WindowFitReader.IsLeftAloneAt(shellName, apertureIndex)) continue;
                     var pane = s_OutsideInApertures[apertureIndex];
                     Vector3 fromCenter = middle - pane.BaseCenter;
                     left = Mathf.Abs(Vector3.Dot(fromCenter, pane.Right)) <= pane.BaseWidth * 0.5f + OUTSIDE_IN_FROST_PANE_MARGIN
@@ -3351,7 +3351,7 @@ namespace SeamlessInteriors
         internal static bool ApplyHandPairs(string shellName, string id, int[] shellToRoom, int roomWindows)
         {
             BuildingWindowOverride row;
-            if (!SeamlessInteriorsMod.TryGetBuildingWindowOverride(shellName, out row) || row.PairedRoomWindows == null) return false;
+            if (!BuildingWindowOverrides.TryGetBuildingWindowOverride(shellName, out row) || row.PairedRoomWindows == null) return false;
             int pairedCount = Mathf.Min(row.PairedRoomWindows.Length, shellToRoom.Length);
             for (int shellIndex = 0; shellIndex < pairedCount; shellIndex++)
             {
@@ -3370,7 +3370,7 @@ namespace SeamlessInteriors
         private static bool IsDriftSillOnly(string shellName, int window)
         {
             BuildingWindowOverride row;
-            if (!SeamlessInteriorsMod.TryGetBuildingWindowOverride(shellName, out row) || row.DriftSillOnly == null) return false;
+            if (!BuildingWindowOverrides.TryGetBuildingWindowOverride(shellName, out row) || row.DriftSillOnly == null) return false;
             return System.Array.IndexOf(row.DriftSillOnly, window) >= 0;
         }
 
@@ -3414,7 +3414,7 @@ namespace SeamlessInteriors
         {
             BuildingWindowOverride row;
             if (instance == null || instance.ExteriorShell == null) return;
-            if (!SeamlessInteriorsMod.TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out row) || row.CopiedDrifts == null) return;
+            if (!BuildingWindowOverrides.TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out row) || row.CopiedDrifts == null) return;
 
             var shell = instance.ExteriorShell.transform;
             var parts = shell.GetComponentsInChildren<Transform>(true);
@@ -3518,7 +3518,7 @@ namespace SeamlessInteriors
 
         public static void TeardownOutsideInPortals()
         {
-            try { SeamlessInteriorsMod.TeardownViewMotion(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[OUTSIDE-IN] TeardownViewMotion failed", exception); }
+            try { ViewMotionVectors.TeardownViewMotion(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[OUTSIDE-IN] TeardownViewMotion failed", exception); }
             // First, and on its own: overlays left behind would hang painted frost in mid air over a
             // window the portal system has stopped drawing.
             DestroyOutsideInFrostOverlays();
@@ -3628,7 +3628,7 @@ namespace SeamlessInteriors
             // The drifts go back ON, which is how the clone keeps them when no portal system is
             // managing it. Inside-out applies each pane's recorded state itself when it sets up.
             for (int index = 0; index < s_OutsideInApertureDrifts.Count; index++)
-                if (s_OutsideInApertureDrifts[index] != null) SeamlessInteriorsMod.SetRenderersEnabled(s_OutsideInApertureDrifts[index], true);
+                if (s_OutsideInApertureDrifts[index] != null) WindowPortals.SetRenderersEnabled(s_OutsideInApertureDrifts[index], true);
 
             var lap = System.Diagnostics.Stopwatch.StartNew();
 
@@ -3699,7 +3699,7 @@ namespace SeamlessInteriors
             double hideMilliseconds = lap.Elapsed.TotalMilliseconds - layersMilliseconds - collidersMilliseconds;
             s_OutsideInLastReturnLaps = $"ms per step: restore layers {layersMilliseconds:F1}, turn collision back on {collidersMilliseconds:F1}, switch off {hideMilliseconds:F1}";
 
-            if (lastHeldRoom) { DestroyOutsideInSlots(); SeamlessInteriorsMod.DestroyOutsideInFadeMaterials(); }
+            if (lastHeldRoom) { DestroyOutsideInSlots(); ViewFade.DestroyOutsideInFadeMaterials(); }
             DestroyOutsideInBarCaps();
             s_OutsideInBorrowed = false;
         }
