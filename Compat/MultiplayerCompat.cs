@@ -185,7 +185,7 @@ namespace SeamlessInteriors
 
         private static void AddRedirect(string label, MethodInfo original, string replacementName, List<string> missing)
         {
-            MethodInfo replacement = AccessTools.Method(typeof(SeamlessInteriorsMod), replacementName);
+            MethodInfo replacement = AccessTools.Method(typeof(SharedWorld), replacementName);
             if (original == null || replacement == null) { missing.Add(label); return; }
             s_Redirects.Add(new CallRedirect { Label = label, Original = original, Replacement = replacement });
         }
@@ -280,7 +280,7 @@ namespace SeamlessInteriors
         private static IEnumerable<CodeInstruction> CountClosedRoomsAsPresent(IEnumerable<CodeInstruction> instructions)
         {
             return ReplaceCall(instructions, AccessTools.PropertyGetter(typeof(GameObject), "activeInHierarchy"),
-                AccessTools.Method(typeof(SeamlessInteriorsMod), nameof(SharedWorld.IsPresentForOtherPlayers)));
+                AccessTools.Method(typeof(SharedWorld), nameof(SharedWorld.IsPresentForOtherPlayers)));
         }
 
         private static IEnumerable<CodeInstruction> ReplaceCall(IEnumerable<CodeInstruction> instructions, MethodInfo from, MethodInfo to)
