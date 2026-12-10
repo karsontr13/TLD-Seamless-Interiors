@@ -47,9 +47,9 @@ namespace SeamlessInteriors
 
         private ViewMotion ViewMotionOf(Camera camera)
         {
-            int id = camera.GetInstanceID();
+            int unityId = camera.GetInstanceID();
             ViewMotion viewMotion;
-            if (s_ViewMotions.TryGetValue(id, out viewMotion) && viewMotion.Camera != null) return viewMotion;
+            if (s_ViewMotions.TryGetValue(unityId, out viewMotion) && viewMotion.Camera != null) return viewMotion;
             if (s_ViewMotionSprite == null) s_ViewMotionSprite = Shader.Find("Sprites/Default");
             if (s_ViewMotionSprite == null) throw new System.Exception("the shader Sprites/Default is not in the game");
             viewMotion = new ViewMotion();
@@ -60,7 +60,7 @@ namespace SeamlessInteriors
             viewMotion.Minus = new Material(s_ViewMotionSprite);
             viewMotion.Minus.color = new Color(-1f, -1f, -1f, 0.5f);
             camera.AddCommandBuffer(CameraEvent.BeforeImageEffects, viewMotion.Buffer);
-            s_ViewMotions[id] = viewMotion;
+            s_ViewMotions[unityId] = viewMotion;
             return viewMotion;
         }
 
@@ -232,11 +232,11 @@ namespace SeamlessInteriors
             catch (System.Exception exception) { FaultViewMotion(exception); }
         }
 
-        private void ForgetViewMotion(int id)
+        private void ForgetViewMotion(int unityId)
         {
             ViewMotion viewMotion;
-            if (!s_ViewMotions.TryGetValue(id, out viewMotion)) return;
-            s_ViewMotions.Remove(id);
+            if (!s_ViewMotions.TryGetValue(unityId, out viewMotion)) return;
+            s_ViewMotions.Remove(unityId);
             try { if (viewMotion.Camera != null && viewMotion.Buffer != null) viewMotion.Camera.RemoveCommandBuffer(CameraEvent.BeforeImageEffects, viewMotion.Buffer); } catch (System.Exception exception) { ModLogger.ErrorOnce("[VIEW-MOTION] viewMotion.Camera.RemoveCommandBuffer failed", exception); }
             if (viewMotion.Earlier != null) { viewMotion.Earlier.Release(); Object.Destroy(viewMotion.Earlier); }
             if (viewMotion.Now != null) { viewMotion.Now.Release(); Object.Destroy(viewMotion.Now); }

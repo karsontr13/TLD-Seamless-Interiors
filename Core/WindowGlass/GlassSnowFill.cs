@@ -55,7 +55,7 @@ namespace SeamlessInteriors
                 if (keys.TryGetValue(key, out int otherIndex)) return otherIndex;
                 float startX = m_Width * index / gridColumns, startY = m_Height * innerIndex / gridRows, endX = m_Width * neighbourColumn / gridColumns, endY = m_Height * neighbourRow / gridRows;
                 bool startInside = inside[index, innerIndex]; float lowerBound = 0f, upperBound = 1f;
-                for (int it = 0; it < 10; it++)
+                for (int iteration = 0; iteration < 10; iteration++)
                 {
                     float mid = (lowerBound + upperBound) * 0.5f;
                     if (Inside(PointAt(startX + (endX - startX) * mid, startY + (endY - startY) * mid)) == startInside) lowerBound = mid; else upperBound = mid;

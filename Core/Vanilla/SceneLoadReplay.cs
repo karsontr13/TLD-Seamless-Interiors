@@ -128,13 +128,13 @@ namespace SeamlessInteriors
         // Every frame: a load that waited for the view runs once the player is still in that building and the view is on.
         internal static void TickPendingBuildingLoad()
         {
-            string id = s_PendingLoadId;
-            if (id == null) return;
-            if (id != VanillaView.s_EnteredSpaceId) { s_PendingLoadId = null; return; }
+            string instanceId = s_PendingLoadId;
+            if (instanceId == null) return;
+            if (instanceId != VanillaView.s_EnteredSpaceId) { s_PendingLoadId = null; return; }
             if (!VanillaView.IsSceneViewActive()) return;
 
             SeamlessInteriorInstance instance;
-            if (ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(id, out instance)) LoadBuildingForMods(instance);
+            if (ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(instanceId, out instance)) LoadBuildingForMods(instance);
             else s_PendingLoadId = null;
         }
 
@@ -342,12 +342,12 @@ namespace SeamlessInteriors
             var list = new List<HarmonyLib.Patch>();
             if (target == null) return list;
 
-            HarmonyLib.Patches info = HarmonyLib.Harmony.GetPatchInfo(target.Method);
-            if (info == null) return list;
+            HarmonyLib.Patches patchInfo = HarmonyLib.Harmony.GetPatchInfo(target.Method);
+            if (patchInfo == null) return list;
 
-            if (kind == null || kind == "prefix") AddForeign(info.Prefixes, list);
-            if (kind == null || kind == "postfix") AddForeign(info.Postfixes, list);
-            if (kind == null || kind == "finalizer") AddForeign(info.Finalizers, list);
+            if (kind == null || kind == "prefix") AddForeign(patchInfo.Prefixes, list);
+            if (kind == null || kind == "postfix") AddForeign(patchInfo.Postfixes, list);
+            if (kind == null || kind == "finalizer") AddForeign(patchInfo.Finalizers, list);
             list.Sort((patch, otherPatch) => patch.priority != otherPatch.priority ? otherPatch.priority.CompareTo(patch.priority) : patch.index.CompareTo(otherPatch.index));
             return list;
         }

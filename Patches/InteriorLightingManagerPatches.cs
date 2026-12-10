@@ -19,13 +19,13 @@ namespace SeamlessInteriors
             __state = false;
             if (__instance == null) return;
 
-            int id = __instance.GetInstanceID();
+            int unityId = __instance.GetInstanceID();
             SeamlessInteriorInstance clone;
             // Only a found clone is cached: a scene-loaded room runs before it is registered as one.
-            if (!s_CloneOf.TryGetValue(id, out clone))
+            if (!s_CloneOf.TryGetValue(unityId, out clone))
             {
                 clone = ClonedInteriorLightingGuard.FindOwningInstance(__instance.transform);
-                if (clone != null) s_CloneOf[id] = clone;
+                if (clone != null) s_CloneOf[unityId] = clone;
             }
             // A template scene's manager (OnDemandBuild.cs) is no room anyone stands in: its write is undone too.
             if (clone == null && !ClonedInteriorLightingGuard.IsInCloneTemplateScene(__instance)) return;

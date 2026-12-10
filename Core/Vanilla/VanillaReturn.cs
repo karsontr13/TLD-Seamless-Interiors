@@ -112,29 +112,29 @@ namespace SeamlessInteriors
         private static string s_PendingSetAsideSave;
         private static string s_PendingSetAsideStamp;
 
-        private static void SetAsideSiFiles(string saveName, string id, string stamp)
+        private static void SetAsideSiFiles(string saveName, string instanceId, string stamp)
         {
             // Old files not yet imported into ModData are renamed, so they are never imported.
             foreach (string suffix in s_ReturnSuffixes)
             {
-                string filePath = VanillaExport.GetExportFilePath(saveName, id, suffix);
+                string filePath = VanillaExport.GetExportFilePath(saveName, instanceId, suffix);
                 try
                 {
                     if (File.Exists(filePath)) File.Move(filePath, filePath + ".before_reinstall_" + stamp);
                 }
                 catch (System.Exception exception)
                 {
-                    ModLogger.ErrorOnce($"[UNINSTALL] {id}: file not set aside ({Path.GetFileName(filePath)})", exception);
+                    ModLogger.ErrorOnce($"[UNINSTALL] {instanceId}: file not set aside ({Path.GetFileName(filePath)})", exception);
                 }
             }
 
-            if (ModServices.Saves.Prepare()) SetAsideEntries(saveName, id, stamp);
+            if (ModServices.Saves.Prepare()) SetAsideEntries(saveName, instanceId, stamp);
             else
             {
                 s_PendingSetAsideSave = saveName;
                 s_PendingSetAsideStamp = stamp;
-                s_PendingSetAsideIds.Add(id);
-                ModLogger.Info($"[UNINSTALL] {id}: ModData is not loaded yet; its entries are set aside once it is.");
+                s_PendingSetAsideIds.Add(instanceId);
+                ModLogger.Info($"[UNINSTALL] {instanceId}: ModData is not loaded yet; its entries are set aside once it is.");
             }
         }
 
@@ -143,26 +143,26 @@ namespace SeamlessInteriors
         {
             if (s_PendingSetAsideIds.Count == 0) return;
             if (saveName == s_PendingSetAsideSave)
-                foreach (string id in s_PendingSetAsideIds) SetAsideEntries(saveName, id, s_PendingSetAsideStamp);
+                foreach (string instanceId in s_PendingSetAsideIds) SetAsideEntries(saveName, instanceId, s_PendingSetAsideStamp);
             s_PendingSetAsideIds.Clear();
         }
 
         // Each entry is copied to a file beside the data and cleared in ModData.
-        private static void SetAsideEntries(string saveName, string id, string stamp)
+        private static void SetAsideEntries(string saveName, string instanceId, string stamp)
         {
             foreach (string suffix in s_ReturnSuffixes)
             {
-                string entryName = id + suffix;
+                string entryName = instanceId + suffix;
                 string text = ModServices.Saves.Read(entryName);
                 if (text == null) continue;
                 try
                 {
-                    File.WriteAllText(VanillaExport.GetExportFilePath(saveName, id, suffix) + ".before_reinstall_" + stamp, text);
+                    File.WriteAllText(VanillaExport.GetExportFilePath(saveName, instanceId, suffix) + ".before_reinstall_" + stamp, text);
                     ModServices.Saves.Delete(entryName);
                 }
                 catch (System.Exception exception)
                 {
-                    ModLogger.ErrorOnce($"[UNINSTALL] {id}: entry not set aside ({entryName})", exception);
+                    ModLogger.ErrorOnce($"[UNINSTALL] {instanceId}: entry not set aside ({entryName})", exception);
                 }
             }
         }

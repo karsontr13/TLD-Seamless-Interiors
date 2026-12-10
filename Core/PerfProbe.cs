@@ -343,7 +343,7 @@ namespace SeamlessInteriors
             long heapMb = GC.GetTotalMemory(false) / 1048576;
 
             ModLogger.Info(FormattableString.Invariant(
-                $"[PERF] {place} | fps {fps:F1} (en kotu kare {s_WorstFrame * 1000f:F1} ms) | SI {totalMilliseconds:F3} ms/kare:{sections} | cagri/kare:{hits} | collider-borc {debt} | gc {generationZeroCollections}/{generationOneCollections}/{generationTwoCollections}"));
+                $"[PERF] {place} | fps {fps:F1} (worst frame {s_WorstFrame * 1000f:F1} ms) | SI {totalMilliseconds:F3} ms/frame:{sections} | calls/frame:{hits} | collider-debt {debt} | gc {generationZeroCollections}/{generationOneCollections}/{generationTwoCollections}"));
 
             ModLogger.Info(FormattableString.Invariant(
                 $"[PERF-MEMORY] {selfKb + otherKb:F0} KB allocated per frame: SI {selfKb:F0} KB, others {otherKb:F0} KB | heap {heapMb} MB"));
@@ -353,7 +353,7 @@ namespace SeamlessInteriors
             LogCoopCalls(millisecondsPerTick);
 #endif
 
-            LoadingScreen.ShowScreenNotice(FormattableString.Invariant($"FPS {fps:F0} | SI {totalMilliseconds:F2} ms/kare | {place}"), 3f);
+            LoadingScreen.ShowScreenNotice(FormattableString.Invariant($"FPS {fps:F0} | SI {totalMilliseconds:F2} ms/frame | {place}"), 3f);
 
             ResetWindow();
         }

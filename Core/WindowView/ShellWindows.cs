@@ -23,9 +23,9 @@ namespace SeamlessInteriors
         internal static bool IsShellGlassMaterial(Material material)
         {
             if (material == null) return false;
-            int id = material.GetInstanceID();
+            int unityId = material.GetInstanceID();
             bool glass;
-            if (s_ShellGlassMaterial.TryGetValue(id, out glass)) return glass;
+            if (s_ShellGlassMaterial.TryGetValue(unityId, out glass)) return glass;
 
             string name = material.name;
             glass = name.IndexOf("WindowGlassMix", System.StringComparison.Ordinal) >= 0;
@@ -34,7 +34,7 @@ namespace SeamlessInteriors
                 Texture texture = material.mainTexture;
                 glass = texture != null && texture.name.IndexOf("WindowGlassMix", System.StringComparison.Ordinal) >= 0;
             }
-            s_ShellGlassMaterial[id] = glass;
+            s_ShellGlassMaterial[unityId] = glass;
             return glass;
         }
 
@@ -346,9 +346,9 @@ namespace SeamlessInteriors
                     }
 
                     int count = filter.sharedMesh.GetSubMesh(deepIndex).indexCount / 3;
-                    int at = owners.IndexOf(owner);
-                    if (at < 0) { owners.Add(owner); ownerMesh.Add(filter.sharedMesh); ownerMeshTransforms.Add(filter.transform); ownerSubmesh.Add(deepIndex); ownerTriangles.Add(count); }
-                    else if (count > ownerTriangles[at]) { ownerMesh[at] = filter.sharedMesh; ownerMeshTransforms[at] = filter.transform; ownerSubmesh[at] = deepIndex; ownerTriangles[at] = count; }
+                    int foundIndex = owners.IndexOf(owner);
+                    if (foundIndex < 0) { owners.Add(owner); ownerMesh.Add(filter.sharedMesh); ownerMeshTransforms.Add(filter.transform); ownerSubmesh.Add(deepIndex); ownerTriangles.Add(count); }
+                    else if (count > ownerTriangles[foundIndex]) { ownerMesh[foundIndex] = filter.sharedMesh; ownerMeshTransforms[foundIndex] = filter.transform; ownerSubmesh[foundIndex] = deepIndex; ownerTriangles[foundIndex] = count; }
                 }
             }
 

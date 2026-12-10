@@ -373,8 +373,8 @@ namespace SeamlessInteriors
                     {
                         if (instance == null || instance.MasterInterior == null || !instance.Config.IsParked) continue;
                         if (!instance.IsPositionInVolume(gameObject.transform.position)) continue;
-                        string id = instance.Config.ResolvedInstanceId;
-                        if (instance.MasterInterior.activeSelf && PlayerLocation.PlayerInteriorId == id)
+                        string instanceId = instance.Config.ResolvedInstanceId;
+                        if (instance.MasterInterior.activeSelf && PlayerLocation.PlayerInteriorId == instanceId)
                         {
                             state = SCPLUS_SHOWN;
                             roomLayer = -1;
@@ -382,7 +382,7 @@ namespace SeamlessInteriors
                         }
                         if (matched) continue;
                         matched = true;
-                        roomLayer = OutsideInBuildings.OutsideInHeldRoomLayer(id);
+                        roomLayer = OutsideInBuildings.OutsideInHeldRoomLayer(instanceId);
                         state = roomLayer >= 0 ? SCPLUS_ROOM_LAYER : SCPLUS_HIDDEN;
                     }
 
@@ -490,12 +490,12 @@ namespace SeamlessInteriors
         {
             if (string.IsNullOrEmpty(json)) yield break;
             const string start = "{\"@type\":\"SCPlus.CarryableSaveDataProxy\"";
-            int at = json.IndexOf(start, StringComparison.Ordinal);
-            while (at >= 0)
+            int foundIndex = json.IndexOf(start, StringComparison.Ordinal);
+            while (foundIndex >= 0)
             {
-                int next = json.IndexOf(start, at + start.Length, StringComparison.Ordinal);
-                yield return next < 0 ? json.Substring(at) : json.Substring(at, next - at);
-                at = next;
+                int next = json.IndexOf(start, foundIndex + start.Length, StringComparison.Ordinal);
+                yield return next < 0 ? json.Substring(foundIndex) : json.Substring(foundIndex, next - foundIndex);
+                foundIndex = next;
             }
         }
 
@@ -591,8 +591,8 @@ namespace SeamlessInteriors
             try
             {
                 SeamlessInteriorInstance instance;
-                string id = PlayerLocation.PlayerInteriorId;
-                if (id == null || !ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(id, out instance) || instance == null) return true;
+                string instanceId = PlayerLocation.PlayerInteriorId;
+                if (instanceId == null || !ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(instanceId, out instance) || instance == null) return true;
                 if (instance.MasterInterior == null || instance.Config.InteriorSceneBaseName != HANGAR_SCENE) return true;
 
                 Transform player = GameManager.GetPlayerTransform();

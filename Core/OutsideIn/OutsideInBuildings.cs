@@ -141,8 +141,8 @@ namespace SeamlessInteriors
                 // The frame that finishes a build is long enough without its window setup.
                 if (instance.BuiltAtFrame == Time.frameCount) continue;
 
-                string id = instance.Config.ResolvedInstanceId;
-                if (s_OutsideInUnsupported.Contains(id) || IsOutsideInBuilding(id)) continue;
+                string instanceId = instance.Config.ResolvedInstanceId;
+                if (s_OutsideInUnsupported.Contains(instanceId) || IsOutsideInBuilding(instanceId)) continue;
 
                 float distance = Environment.ShellDistanceFrom(instance, eye); distance *= distance;
                 if (distance >= nextDistance) continue;
@@ -153,7 +153,7 @@ namespace SeamlessInteriors
 
                 nextDistance = distance;
                 next = instance;
-                nextId = id;
+                nextId = instanceId;
             }
 
             if (next == null) return;
@@ -238,11 +238,11 @@ namespace SeamlessInteriors
             OutsideInPortals.TeardownOutsideInPortals();
         }
 
-        private static bool IsOutsideInBuilding(string id)
+        private static bool IsOutsideInBuilding(string instanceId)
         {
-            if (s_OutsideInDressing != null && s_OutsideInDressing.InstanceId == id) return true;
+            if (s_OutsideInDressing != null && s_OutsideInDressing.InstanceId == instanceId) return true;
             for (int buildingIndex = 0; buildingIndex < s_OutsideInBuildings.Count; buildingIndex++)
-                if (s_OutsideInBuildings[buildingIndex].InstanceId == id) return true;
+                if (s_OutsideInBuildings[buildingIndex].InstanceId == instanceId) return true;
             return false;
         }
 

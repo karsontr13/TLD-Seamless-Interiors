@@ -45,7 +45,7 @@ namespace SeamlessInteriors
             var openings = WindowOpenings.WithoutViewOutOnly(WindowOpenings.FindInteriorWindowOpenings(instance));
             if (openings.Count == 0) return;
 
-            string id = instance.Config.ResolvedInstanceId;
+            string instanceId = instance.Config.ResolvedInstanceId;
             Transform shell = instance.ExteriorShell.transform;
             Transform room = instance.MasterInterior.transform;
             Vector3 pivot = room.position;
@@ -70,7 +70,7 @@ namespace SeamlessInteriors
             int needed = Mathf.Max(2, Mathf.Min(openings.Count, spots.Length) - 1);
             if (bestMatched < needed)
             {
-                ModLogger.Warning($"[ROOM-TURN] {id}: room NOT turned to match its building. The best angle, {bestYaw:F1} degrees, lined up only {bestMatched} windows (needed {needed}; the room has {openings.Count}, the building {spots.Length}).");
+                ModLogger.Warning($"[ROOM-TURN] {instanceId}: room NOT turned to match its building. The best angle, {bestYaw:F1} degrees, lined up only {bestMatched} windows (needed {needed}; the room has {openings.Count}, the building {spots.Length}).");
                 return;
             }
 
@@ -80,7 +80,7 @@ namespace SeamlessInteriors
             // The refusal above is always logged. A turn that went through is routine, and is said
             // only with Verbose Logging on (F7).
             if (ModLogger.IsVerbose)
-                ModLogger.Info($"[ROOM-TURN] {id}: room turned {bestYaw:F1} degrees to match its building, {bestMatched} windows lined up (the room has {openings.Count}, the building {spots.Length}), on average {Mathf.Sqrt(bestMeanSquaredDistance):F2} m from their twins; comparing the two objects' rotations alone would give {transformYaw:F1} degrees.");
+                ModLogger.Info($"[ROOM-TURN] {instanceId}: room turned {bestYaw:F1} degrees to match its building, {bestMatched} windows lined up (the room has {openings.Count}, the building {spots.Length}), on average {Mathf.Sqrt(bestMeanSquaredDistance):F2} m from their twins; comparing the two objects' rotations alone would give {transformYaw:F1} degrees.");
         }
 
         // Tries every turn that puts a room window onto a shell window and keeps the best one.
@@ -224,13 +224,13 @@ namespace SeamlessInteriors
             return true;
         }
 
-        private static bool RoomOwnsTwinAt(SeamlessInteriorInstance instance, string cleanName, Vector3 at)
+        private static bool RoomOwnsTwinAt(SeamlessInteriorInstance instance, string cleanName, Vector3 point)
         {
             float squaredRadius = GearLeak.LEAKED_GEAR_MATCH_RADIUS * GearLeak.LEAKED_GEAR_MATCH_RADIUS;
             foreach (var owned in instance.MasterInterior.GetComponentsInChildren<Il2Cpp.GearItem>(true))
             {
                 if (owned == null || owned.gameObject == null) continue;
-                if ((owned.transform.position - at).sqrMagnitude > squaredRadius) continue;
+                if ((owned.transform.position - point).sqrMagnitude > squaredRadius) continue;
                 if (SaveText.CleanGearName(owned.gameObject.name) == cleanName) return true;
             }
             return false;
@@ -238,15 +238,15 @@ namespace SeamlessInteriors
 
         // Places an adopted object where the room is now. Returns false, and moves nothing, when
         // the room already owns its twin there. The caller reparents it afterwards as it always did.
-        internal static bool CarryStrayIntoParkedRoom(SeamlessInteriorInstance instance, Transform stray, Vector3 at)
+        internal static bool CarryStrayIntoParkedRoom(SeamlessInteriorInstance instance, Transform stray, Vector3 point)
         {
             string name = SaveText.CleanGearName(stray.gameObject.name);
-            if (RoomOwnsTwinAt(instance, name, at)) return false;
+            if (RoomOwnsTwinAt(instance, name, point)) return false;
             // A copy saved while the room was still stretched has its twin at the unstretched spot.
-            if (GearLeak.TryUndoPreParkStretch(instance, at, out Vector3 unstretched) && RoomOwnsTwinAt(instance, name, unstretched)) return false;
+            if (GearLeak.TryUndoPreParkStretch(instance, point, out Vector3 unstretched) && RoomOwnsTwinAt(instance, name, unstretched)) return false;
 
             stray.rotation = Quaternion.AngleAxis(instance.ParkedYawCorrection, Vector3.up) * stray.rotation;
-            stray.position = at;
+            stray.position = point;
             ModLogger.Info($"[ADOPT] {instance.Config.ResolvedInstanceId}: '{stray.gameObject.name}' was lying where the room used to stand, at the building; carried up into the room.");
             return true;
         }

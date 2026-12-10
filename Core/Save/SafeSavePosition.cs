@@ -10,8 +10,8 @@ namespace SeamlessInteriors
         internal static SeamlessInteriorInstance ParkedRoomHolding(Vector3 position)
         {
             SeamlessInteriorInstance recorded;
-            string id = PlayerLocation.PlayerInteriorId;
-            if (id != null && ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(id, out recorded) && IsLiveParkedRoomAt(recorded, position))
+            string instanceId = PlayerLocation.PlayerInteriorId;
+            if (instanceId != null && ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(instanceId, out recorded) && IsLiveParkedRoomAt(recorded, position))
                 return recorded;
 
             foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)

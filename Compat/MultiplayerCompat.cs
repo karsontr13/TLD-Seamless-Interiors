@@ -266,14 +266,14 @@ namespace SeamlessInteriors
                 AccessTools.Method(typeof(SharedWorld), nameof(SharedWorld.IsPresentForOtherPlayers)));
         }
 
-        private static IEnumerable<CodeInstruction> ReplaceCall(IEnumerable<CodeInstruction> instructions, MethodInfo from, MethodInfo to)
+        private static IEnumerable<CodeInstruction> ReplaceCall(IEnumerable<CodeInstruction> instructions, MethodInfo from, MethodInfo replacement)
         {
             foreach (CodeInstruction instruction in instructions)
             {
                 if (from.Equals(instruction.operand))
                 {
                     instruction.opcode = OpCodes.Call;
-                    instruction.operand = to;
+                    instruction.operand = replacement;
                 }
                 yield return instruction;
             }
@@ -413,7 +413,7 @@ namespace SeamlessInteriors
         }
 
         // The mod sends nothing outside a session, before the world is shared, or while it applies what it received.
-        internal static void SendWindowState(string key, bool on, float hoursSinceChange)
+        internal static void SendWindowState(string key, bool isOn, float hoursSinceChange)
         {
             if (s_WorldSyncInstance == null || s_SendObjectRecord == null || s_SharedClockHours == null) return;
             try
@@ -421,7 +421,7 @@ namespace SeamlessInteriors
                 object worldSync = s_WorldSyncInstance.GetValue(null);
                 if (worldSync == null) return;
                 float changedAtHour = SharedClockHours() - hoursSinceChange;
-                string data = (on ? WINDOW_ON : WINDOW_OFF) + WINDOW_HOUR_SEPARATOR + changedAtHour.ToString("R", CultureInfo.InvariantCulture);
+                string data = (isOn ? WINDOW_ON : WINDOW_OFF) + WINDOW_HOUR_SEPARATOR + changedAtHour.ToString("R", CultureInfo.InvariantCulture);
                 s_SendObjectRecord.Invoke(worldSync, new object[] { WINDOW_RECORD_KIND, key, data });
             }
             catch (Exception exception) { ReportOnce("window change", exception); }

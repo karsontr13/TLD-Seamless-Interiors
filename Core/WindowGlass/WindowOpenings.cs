@@ -774,7 +774,7 @@ namespace SeamlessInteriors
         internal static readonly Dictionary<int, WindowOpeningsFound> s_WindowOpeningsFound = new Dictionary<int, WindowOpeningsFound>();
 
         // A room window whose glass is not a rectangle gets its outline, so its view is cut to the glass (ShapedViews.cs).
-        private static void MeasureRoomWindowOutlines(List<InteriorWindowOpening> openings, string id)
+        private static void MeasureRoomWindowOutlines(List<InteriorWindowOpening> openings, string instanceId)
         {
             string odd = "";
             for (int index = 0; index < openings.Count; index++)
@@ -803,7 +803,7 @@ namespace SeamlessInteriors
                 odd += (odd.Length > 0 ? ", " : "") + index + " (" + (ShellWindows.AreaOf(hull) / (boxWidth * boxHeight) * 100f).ToString("F0") + "%)";
             }
             if (odd.Length > 0)
-                ModLogger.Info($"[WINDOW] {id}: room windows that are not rectangles, their views cut to the glass's own outline (share of their rectangle): {odd}.");
+                ModLogger.Info($"[WINDOW] {instanceId}: room windows that are not rectangles, their views cut to the glass's own outline (share of their rectangle): {odd}.");
         }
 
         // The room windows a row names as views out only (BuildingWindowOverride.RoomGlassViewOutOnly), marked
@@ -1192,7 +1192,7 @@ namespace SeamlessInteriors
 
         // Windows a row names (RoomGlassSlotObjects) whose glass the rule misses: measured from the submesh
         // whose material says Glass alone; added after the rule's windows so those keep their numbers.
-        private static void AddRoomGlassSlotOpenings(string[] names, MeshRenderer[] all, Transform rootTransform, List<InteriorWindowOpening> result, string id, float joinWithin)
+        private static void AddRoomGlassSlotOpenings(string[] names, MeshRenderer[] all, Transform rootTransform, List<InteriorWindowOpening> result, string instanceId, float joinWithin)
         {
             Vector3 middle;
             Transform scope = SlotScope(names, all);
@@ -1228,7 +1228,7 @@ namespace SeamlessInteriors
                 }
             }
             if (added > 0)
-                ModLogger.Info($"[WINDOW] {id}: {added} window(s) the row names measured from the glass slot they share with their frame.");
+                ModLogger.Info($"[WINDOW] {instanceId}: {added} window(s) the row names measured from the glass slot they share with their frame.");
         }
 
         // A glass submesh can hold several windows and roof lights; only upright triangles are used, and pieces are joined on one wall across bars and cardboarded panes.
@@ -1278,16 +1278,16 @@ namespace SeamlessInteriors
                 Vector3 firstPoint = transform.TransformPoint(vertices[triangles[deepIndex]]), secondPoint = transform.TransformPoint(vertices[triangles[deepIndex + 1]]), thirdPoint = transform.TransformPoint(vertices[triangles[deepIndex + 2]]);
                 Vector3 cross = Vector3.Cross(secondPoint - firstPoint, thirdPoint - firstPoint);
                 if (cross.sqrMagnitude < 1e-12f || Mathf.Abs(cross.normalized.y) > 0.3f) continue;
-                int me = triangles2.Count;
+                int ownIndex = triangles2.Count;
                 triangles2.Add(new[] { firstPoint, secondPoint, thirdPoint });
                 levels.Add(new Vector3(cross.x, 0f, cross.z).normalized);
-                parent.Add(me);
-                foreach (var cornerPoint in triangles2[me])
+                parent.Add(ownIndex);
+                foreach (var cornerPoint in triangles2[ownIndex])
                 {
                     var key = new Vector3Int(Mathf.RoundToInt(cornerPoint.x * 1000f), Mathf.RoundToInt(cornerPoint.y * 1000f), Mathf.RoundToInt(cornerPoint.z * 1000f));
                     int other;
-                    if (byCorner.TryGetValue(key, out other)) parent[FindPiece(parent, me)] = FindPiece(parent, other);
-                    else byCorner[key] = me;
+                    if (byCorner.TryGetValue(key, out other)) parent[FindPiece(parent, ownIndex)] = FindPiece(parent, other);
+                    else byCorner[key] = ownIndex;
                 }
             }
 
@@ -1409,7 +1409,7 @@ namespace SeamlessInteriors
 
         // Openings set by hand beside a found room window: its wall, width and facing, their own height.
         // Added last, with no glass, so the found windows keep their numbers. See RoomHandOpening.
-        private static void AddRoomOpeningsByHand(RoomHandOpening[] rows, List<InteriorWindowOpening> result, string id)
+        private static void AddRoomOpeningsByHand(RoomHandOpening[] rows, List<InteriorWindowOpening> result, string instanceId)
         {
             int found = result.Count;
             for (int index = 0; index < rows.Length; index++)
@@ -1417,7 +1417,7 @@ namespace SeamlessInteriors
                 var row = rows[index];
                 if (row == null || row.LikeRoomWindow < 0 || row.LikeRoomWindow >= found || row.TopCentimeters <= row.BottomCentimeters)
                 {
-                    ModLogger.Warning($"[WINDOW] {id}: hand-set room opening {index} is not valid, skipped.");
+                    ModLogger.Warning($"[WINDOW] {instanceId}: hand-set room opening {index} is not valid, skipped.");
                     continue;
                 }
                 var like = result[row.LikeRoomWindow];
@@ -1651,9 +1651,9 @@ namespace SeamlessInteriors
                     if (rendererBounds.size.y < band.Height * 0.6f || rendererBounds.size.y > band.Height * 2f) continue;
                     float wide = Mathf.Max(rendererBounds.size.x, rendererBounds.size.z);
                     if (wide < width * 0.8f || wide > width * 4f) continue;
-                    int at = -1;
-                    for (int deepIndex = 0; deepIndex < frameAcross.Count && at < 0; deepIndex++) if (Mathf.Abs(frameAcross[deepIndex] - across) < width * 0.5f) at = deepIndex;
-                    if (at < 0) { frameAcross.Add(across); frameDepth.Add(depthIn); }
+                    int position = -1;
+                    for (int deepIndex = 0; deepIndex < frameAcross.Count && position < 0; deepIndex++) if (Mathf.Abs(frameAcross[deepIndex] - across) < width * 0.5f) position = deepIndex;
+                    if (position < 0) { frameAcross.Add(across); frameDepth.Add(depthIn); }
                 }
             framesFound = frameAcross.Count == row.Windows;
             if (framesFound)
@@ -1718,7 +1718,7 @@ namespace SeamlessInteriors
         private static void TryAddOpeningsWithNoGlass(SeamlessInteriorInstance instance, MeshRenderer[] renderers, List<InteriorWindowOpening> result)
         {
             Transform rootTransform = instance.MasterInterior.transform;
-            string id = instance.Config.ResolvedInstanceId;
+            string instanceId = instance.Config.ResolvedInstanceId;
 
             // The room's middle, to check which way is out against.
             bool any = false; Bounds room = new Bounds();
@@ -1756,12 +1756,12 @@ namespace SeamlessInteriors
 
                     if (!TryFindSameWall(pieceBounds, found, result, out Vector3 intoRoom, out Vector3 along, out Vector3 middle)) continue;
 
-                    if (!TryMeasureNoGlassHole(world, parent, pair, middle, along, pieceBounds, ref wallFilters, renderers, wallPointsByFilter, intoRoom, id, out float left, out float right, out float bottom, out float top, out float width, out float height)) continue;
+                    if (!TryMeasureNoGlassHole(world, parent, pair, middle, along, pieceBounds, ref wallFilters, renderers, wallPointsByFilter, intoRoom, instanceId, out float left, out float right, out float bottom, out float top, out float width, out float height)) continue;
 
                     AddNoGlassOpening(intoRoom, sheetTransform, sheet, middle, along, left, right, bottom, top, width, height, result);
 
                     if (ModLogger.IsVerbose)
-                        ModLogger.Info($"[WINDOW] {id}: an opening with no glass read as a window, {width * 100f:F0} x {height * 100f:F0} cm (the hole in the wall in front of a piece of the painted outside '{sheet.gameObject.name}').");
+                        ModLogger.Info($"[WINDOW] {instanceId}: an opening with no glass read as a window, {width * 100f:F0} x {height * 100f:F0} cm (the hole in the wall in front of a piece of the painted outside '{sheet.gameObject.name}').");
                 }
             }
         }
@@ -1814,7 +1814,7 @@ namespace SeamlessInteriors
         }
 
         // The hole in the wall round a piece, from the wall's own corners.
-        private static bool TryMeasureNoGlassHole(Vector3[] world, int[] parent, KeyValuePair<int, Bounds> pair, Vector3 middle, Vector3 along, Bounds pieceBounds, ref List<MeshFilter> wallFilters, MeshRenderer[] renderers, Dictionary<int, Vector3[]> wallPointsByFilter, Vector3 intoRoom, string id, out float left, out float right, out float bottom, out float top, out float width, out float height)
+        private static bool TryMeasureNoGlassHole(Vector3[] world, int[] parent, KeyValuePair<int, Bounds> pair, Vector3 middle, Vector3 along, Bounds pieceBounds, ref List<MeshFilter> wallFilters, MeshRenderer[] renderers, Dictionary<int, Vector3[]> wallPointsByFilter, Vector3 intoRoom, string instanceId, out float left, out float right, out float bottom, out float top, out float width, out float height)
         {
             left = default;
             right = default;
@@ -1872,7 +1872,7 @@ namespace SeamlessInteriors
             if (width < NO_GLASS_SMALLEST_HOLE || height < NO_GLASS_SMALLEST_HOLE || width > NO_GLASS_WIDEST || height > NO_GLASS_TALLEST
                 || width > 2f * reachAlong + 0.5f || height > 2f * reachUp + 0.5f)
             {
-                ModLogger.Warning($"[WINDOW] {id}: an opening with no glass measured {width * 100f:F0} x {height * 100f:F0} cm, which no hole in a wall is; skipped.");
+                ModLogger.Warning($"[WINDOW] {instanceId}: an opening with no glass measured {width * 100f:F0} x {height * 100f:F0} cm, which no hole in a wall is; skipped.");
                 return false;
             }
             return true;

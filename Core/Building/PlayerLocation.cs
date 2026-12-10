@@ -205,8 +205,8 @@ namespace SeamlessInteriors
 
         public static void TickDoorlessExitDetection(Vector3 playerPosition)
         {
-            string id = PlayerInteriorId;
-            if (id == null)
+            string instanceId = PlayerInteriorId;
+            if (instanceId == null)
             {
                 s_DoorlessExitConfirmations = 0;
                 return;
@@ -223,7 +223,7 @@ namespace SeamlessInteriors
             }
 
             SeamlessInteriorInstance instance;
-            if (!ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(id, out instance) || instance == null)
+            if (!ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(instanceId, out instance) || instance == null)
             {
                 s_DoorlessExitConfirmations = 0;
                 return;
@@ -242,7 +242,7 @@ namespace SeamlessInteriors
                 string activeScene = VanillaView.RealSceneName(UnityEngine.SceneManagement.SceneManager.GetActiveScene());
                 if (string.IsNullOrEmpty(activeScene) || activeScene.StartsWith("MainMenu", System.StringComparison.Ordinal)) return;
 
-                ModLogger.Info($"[DOORLESS-EXIT] {id}: the building is not in the loaded region, so the saved 'player is inside' state was cleared.");
+                ModLogger.Info($"[DOORLESS-EXIT] {instanceId}: the building is not in the loaded region, so the saved 'player is inside' state was cleared.");
                 SaveData.ClearSavedPlayerInsideState();
                 return;
             }
@@ -264,7 +264,7 @@ namespace SeamlessInteriors
             if (++s_DoorlessExitConfirmations < DOORLESS_EXIT_CONFIRMATIONS) return;
             s_DoorlessExitConfirmations = 0;
 
-            ModLogger.Info($"[DOORLESS-EXIT] {id}: the player has left the building without using a door (pos={playerPosition}), closing the interior.");
+            ModLogger.Info($"[DOORLESS-EXIT] {instanceId}: the player has left the building without using a door (pos={playerPosition}), closing the interior.");
 
             // Same as a door: the watchdog stands back for a moment and the post-load authority ends.
             SeamlessInteriorsMod.NotifyPortalUsed();

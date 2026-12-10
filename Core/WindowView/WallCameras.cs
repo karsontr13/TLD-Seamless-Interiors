@@ -205,14 +205,14 @@ namespace SeamlessInteriors
         }
 
         // After PairWindowOpeningsToShell: needs each opening's offset and view start.
-        internal static void BuildWallGroups(string id)
+        internal static void BuildWallGroups(string instanceId)
         {
             s_WallGroups.Clear();
             // The room-to-building offset alone; the wall camera hides the frame instead of starting its picture past it.
             var offsets = new List<Vector3>(WindowPortals.s_WindowPortalOpenings.Count);
             for (int index = 0; index < WindowPortals.s_WindowPortalOpenings.Count; index++) offsets.Add(WindowPortals.s_WindowPortalDelta[index]);
 
-            AddHandMadeWallGroups(id, out bool[] taken, out int handMade);
+            AddHandMadeWallGroups(instanceId, out bool[] taken, out int handMade);
 
             AddRuleWallGroups(taken, offsets);
 
@@ -234,7 +234,7 @@ namespace SeamlessInteriors
                 report.Append(groupIndex + 1).Append(": ").Append(string.Join(",", group.Members)).Append($" ({spread * 100f:F1}{(group.Hand ? ", by hand" : "")}{(group.SidewaysCentimeters != 0f ? $", slid {group.SidewaysCentimeters:F0} cm" : "")}); ");
             }
             int alone = 0; foreach (var group in s_WallGroups) if (group.Members.Count == 1) alone++;
-            ModLogger.Info($"[WALL-CAMERA] {id}: {WindowPortals.s_WindowPortalOpenings.Count} windows: {s_WallGroups.Count - alone} wall cameras for grouped windows, {alone} windows alone on their own per-window camera ({handMade} by hand from the building's row; allowance {WALL_SAME_OFFSET_ACROSS * 100f:F0} cm sideways, {WALL_SAME_OFFSET_ALONG * 100f:F0} cm along, plane {WallSamePlane * 100f:F1} cm, {(WallGroupingSorted ? "sorted" : "by index")}). Group: windows (furthest from the group's mean offset, cm): {report}");
+            ModLogger.Info($"[WALL-CAMERA] {instanceId}: {WindowPortals.s_WindowPortalOpenings.Count} windows: {s_WallGroups.Count - alone} wall cameras for grouped windows, {alone} windows alone on their own per-window camera ({handMade} by hand from the building's row; allowance {WALL_SAME_OFFSET_ACROSS * 100f:F0} cm sideways, {WALL_SAME_OFFSET_ALONG * 100f:F0} cm along, plane {WallSamePlane * 100f:F1} cm, {(WallGroupingSorted ? "sorted" : "by index")}). Group: windows (furthest from the group's mean offset, cm): {report}");
 
             s_WallSlotGroup = new int[WindowPortals.s_WindowPortalSlotCount];
             for (int deepIndex = 0; deepIndex < s_WallSlotGroup.Length; deepIndex++) s_WallSlotGroup[deepIndex] = -1;
@@ -253,7 +253,7 @@ namespace SeamlessInteriors
         }
 
         // The building's hand-made wall groups.
-        private static void AddHandMadeWallGroups(string id, out bool[] taken, out int handMade)
+        private static void AddHandMadeWallGroups(string instanceId, out bool[] taken, out int handMade)
         {
             // The building's hand-made groups first. A window is taken by the first group naming it;
             // one facing another way than the group's first window is left to the rules.
@@ -261,7 +261,7 @@ namespace SeamlessInteriors
             handMade = 0;
             SeamlessInteriorInstance rowInstance;
             BuildingWindowOverride row;
-            if (WindowHandGroups && id != null && ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(id, out rowInstance) && rowInstance != null && rowInstance.Config != null
+            if (WindowHandGroups && instanceId != null && ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(instanceId, out rowInstance) && rowInstance != null && rowInstance.Config != null
                 && BuildingWindowOverrides.TryGetBuildingWindowOverride(rowInstance.Config.ExteriorShellPrefabName, out row) && row.ViewOutGroups != null)
             {
                 for (int handGroupIndex = 0; handGroupIndex < row.ViewOutGroups.Length; handGroupIndex++)

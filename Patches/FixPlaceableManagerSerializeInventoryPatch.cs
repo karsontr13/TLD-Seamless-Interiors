@@ -24,22 +24,22 @@ namespace SeamlessInteriors
                 // while it is being enumerated.
                 foreach (var entry in dictionary)
                 {
-                    var info = entry.Value;
-                    if (info == null)
+                    var placeableInfo = entry.Value;
+                    if (placeableInfo == null)
                     {
                         toRemove.Add(entry.Key);
                         continue;
                     }
 
                     // A missing object is not always a broken entry: OnPlayer (carried furniture) and Removed (tombstones) have no scene object by design, so only entries that ought to have a live object are pruned.
-                    if (info.m_State == Il2CppTLD.Placement.PlacementState.OnPlayer) continue;
-                    if (info.m_State == Il2CppTLD.Placement.PlacementState.Removed) continue;
+                    if (placeableInfo.m_State == Il2CppTLD.Placement.PlacementState.OnPlayer) continue;
+                    if (placeableInfo.m_State == Il2CppTLD.Placement.PlacementState.Removed) continue;
 
                     // No handle at all is the game's own pending record for an object that has not
                     // woken up yet (inactive region variants); only a destroyed object is dead.
-                    if (ReferenceEquals(info.m_Handle, null)) continue;
+                    if (ReferenceEquals(placeableInfo.m_Handle, null)) continue;
 
-                    if (info.m_Handle == null || info.m_Handle.gameObject == null)
+                    if (placeableInfo.m_Handle == null || placeableInfo.m_Handle.gameObject == null)
                     {
                         toRemove.Add(entry.Key);
                     }
@@ -71,12 +71,12 @@ namespace SeamlessInteriors
                 var toRemove = new System.Collections.Generic.List<string>();
                 foreach (var entry in dictionary)
                 {
-                    var info = entry.Value;
-                    if (info == null) continue;
-                    if (info.m_State != Il2CppTLD.Placement.PlacementState.Active &&
-                        info.m_State != Il2CppTLD.Placement.PlacementState.Inactive) continue;
+                    var placeableInfo = entry.Value;
+                    if (placeableInfo == null) continue;
+                    if (placeableInfo.m_State != Il2CppTLD.Placement.PlacementState.Active &&
+                        placeableInfo.m_State != Il2CppTLD.Placement.PlacementState.Inactive) continue;
 
-                    var handle = info.m_Handle;
+                    var handle = placeableInfo.m_Handle;
                     if (handle == null || handle.gameObject == null) continue;
                     if (ModServices.InteriorRegistry.IsUnderAnyMasterInterior(handle.transform)) toRemove.Add(entry.Key);
                 }

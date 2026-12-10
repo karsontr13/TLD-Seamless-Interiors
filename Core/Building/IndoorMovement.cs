@@ -65,8 +65,8 @@ namespace SeamlessInteriors
             if (camera == null) return;
 
             float from = indoor ? globalParameters.m_NearClipPlaneOutdoors : globalParameters.m_NearClipPlaneIndoors;
-            float to = indoor ? globalParameters.m_NearClipPlaneIndoors : globalParameters.m_NearClipPlaneOutdoors;
-            if (Mathf.Approximately(camera.m_NearClipPlane, from)) camera.m_NearClipPlane = to;
+            float end = indoor ? globalParameters.m_NearClipPlaneIndoors : globalParameters.m_NearClipPlaneOutdoors;
+            if (Mathf.Approximately(camera.m_NearClipPlane, from)) camera.m_NearClipPlane = end;
         }
     }
 }

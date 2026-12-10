@@ -35,11 +35,11 @@ namespace SeamlessInteriors
             m_Line.Append(' ').Append(step).Append('=').Append(milliseconds.ToString("F1", CultureInfo.InvariantCulture));
         }
 
-        internal void Log(string tag, string id, string extra = null)
+        internal void Log(string tag, string instanceId, string extra = null)
         {
             ModLogger.Info(string.Format(CultureInfo.InvariantCulture,
                 "[{0}] {1}: busy {2:F1} ms, longest block {3:F1} ms{4}{5}",
-                tag, id, m_Busy, m_Worst, m_Line.Length == 0 ? "" : " |" + m_Line,
+                tag, instanceId, m_Busy, m_Worst, m_Line.Length == 0 ? "" : " |" + m_Line,
                 extra == null ? "" : " | " + extra));
         }
     }

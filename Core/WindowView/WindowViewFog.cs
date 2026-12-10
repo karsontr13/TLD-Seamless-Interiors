@@ -52,11 +52,11 @@ namespace SeamlessInteriors
 
             // Remembered by the camera's instance id, not a flag: a slot's camera is made anew after a
             // region load, without the buffer, and a flag would then never attach it.
-            int id = camera.GetInstanceID();
-            if (s_WindowFogBufferOn[slot] != id)
+            int unityId = camera.GetInstanceID();
+            if (s_WindowFogBufferOn[slot] != unityId)
             {
                 camera.AddCommandBuffer(CameraEvent.BeforeImageEffectsOpaque, buffer);
-                s_WindowFogBufferOn[slot] = id;
+                s_WindowFogBufferOn[slot] = unityId;
             }
 
             int frame = Time.frameCount;
@@ -152,16 +152,16 @@ namespace SeamlessInteriors
                 System.Array.Resize(ref s_SharedHeld, slot + 1);
                 System.Array.Resize(ref s_SharedHeldEvents, slot + 1);
             }
-            int id = camera.GetInstanceID();
-            if (s_SharedOnCamera[slot] == id && s_SharedOnVersion[slot] == s_PlayerSharedVersion) return;
+            int unityId = camera.GetInstanceID();
+            if (s_SharedOnCamera[slot] == unityId && s_SharedOnVersion[slot] == s_PlayerSharedVersion) return;
 
             // A camera made anew after a region load holds nothing; the same camera gives back what it holds.
-            if (s_SharedOnCamera[slot] == id && s_SharedHeld[slot] != null)
+            if (s_SharedOnCamera[slot] == unityId && s_SharedHeld[slot] != null)
                 for (int index = 0; index < s_SharedHeld[slot].Count; index++) camera.RemoveCommandBuffer(s_SharedHeldEvents[slot][index], s_SharedHeld[slot][index]);
             s_SharedHeld[slot] = new List<CommandBuffer>(s_PlayerShared);
             s_SharedHeldEvents[slot] = new List<CameraEvent>(s_PlayerSharedEvents);
             for (int index = 0; index < s_PlayerShared.Count; index++) camera.AddCommandBuffer(s_PlayerSharedEvents[index], s_PlayerShared[index]);
-            s_SharedOnCamera[slot] = id;
+            s_SharedOnCamera[slot] = unityId;
             s_SharedOnVersion[slot] = s_PlayerSharedVersion;
         }
 

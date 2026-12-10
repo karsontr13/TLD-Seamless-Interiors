@@ -73,11 +73,11 @@ namespace SeamlessInteriors
             if (!CoverLayers.WindowCoverBuildUp) { frost = cleaned ? 0f : 1f; snow = 0f; return; }
             if (cleaned)
             {
-                Dictionary<int, float> at;
+                Dictionary<int, float> hoursByWindow;
                 float hour;
                 var hours = roomWindow ? WindowFrostState.s_RoomWindowCleanedHour : WindowFrostState.s_WindowCleanedHour;
                 float after = WindowFrostState.WindowFrostReturnHours;
-                if (hours.TryGetValue(instanceId, out at) && at.TryGetValue(window, out hour) && after > 0f)
+                if (hours.TryGetValue(instanceId, out hoursByWindow) && hoursByWindow.TryGetValue(window, out hour) && after > 0f)
                     frost = Mathf.Clamp01((WindowFrostState.WindowHoursNow() - hour) / after);
                 else
                     frost = 0f;
@@ -114,9 +114,9 @@ namespace SeamlessInteriors
 
         internal static void ReadWindowValues(string json, string name, Dictionary<int, float> into)
         {
-            int at = json.IndexOf(name, System.StringComparison.Ordinal);
-            if (at < 0) return;
-            int open = json.IndexOf('[', at);
+            int foundIndex = json.IndexOf(name, System.StringComparison.Ordinal);
+            if (foundIndex < 0) return;
+            int open = json.IndexOf('[', foundIndex);
             int close = open < 0 ? -1 : json.IndexOf(']', open);
             if (open < 0 || close < 0) return;
             string[] parts = json.Substring(open + 1, close - open - 1).Split(',');
@@ -132,8 +132,8 @@ namespace SeamlessInteriors
 
         internal static float ReadJsonFloat(string json, string name, float fallback)
         {
-            int at = json.IndexOf(name, System.StringComparison.Ordinal);
-            int colon = at < 0 ? -1 : json.IndexOf(':', at);
+            int foundIndex = json.IndexOf(name, System.StringComparison.Ordinal);
+            int colon = foundIndex < 0 ? -1 : json.IndexOf(':', foundIndex);
             int end = colon < 0 ? -1 : json.IndexOfAny(new[] { ',', '}' }, colon);
             float value;
             if (end > colon && float.TryParse(json.Substring(colon + 1, end - colon - 1).Trim(), System.Globalization.NumberStyles.Float,

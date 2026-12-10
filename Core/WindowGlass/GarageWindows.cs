@@ -253,8 +253,8 @@ namespace SeamlessInteriors
                         float rightCoordinate = Vector3.Dot(cornerOffset, otherAperture.Right), upCoordinate = Vector3.Dot(cornerOffset, otherAperture.Up), outwardCoordinate = Vector3.Dot(cornerOffset, otherAperture.Outward);
                         inside = Mathf.Abs(rightCoordinate) < halfWidth && Mathf.Abs(upCoordinate) < GARAGE_SHELL_TRANSOM_BAND && outwardCoordinate > -0.01f && outwardCoordinate < GARAGE_SHELL_TRANSOM_OUT;
                     }
-                    var to = inside ? mine : rest;
-                    to.Add(triangles[triangleStart]); to.Add(triangles[triangleStart + 1]); to.Add(triangles[triangleStart + 2]);
+                    var targetItem = inside ? mine : rest;
+                    targetItem.Add(triangles[triangleStart]); targetItem.Add(triangles[triangleStart + 1]); targetItem.Add(triangles[triangleStart + 2]);
                 }
                 if (mine.Count > 0) taken[subMeshIndex] = mine;
                 kept[subMeshIndex] = rest;

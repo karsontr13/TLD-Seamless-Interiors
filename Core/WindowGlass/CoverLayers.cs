@@ -213,8 +213,8 @@ namespace SeamlessInteriors
                 layer.Outline = new List<Vector2>(outline.Count);
                 foreach (var outlinePoint in outline)
                 {
-                    Vector3 at = opening.GlassCenter + opening.Right * outlinePoint.x + opening.Up * outlinePoint.y - layer.Center;
-                    layer.Outline.Add(new Vector2(Vector3.Dot(at, layer.Right), Vector3.Dot(at, layer.Up)));
+                    Vector3 point = opening.GlassCenter + opening.Right * outlinePoint.x + opening.Up * outlinePoint.y - layer.Center;
+                    layer.Outline.Add(new Vector2(Vector3.Dot(point, layer.Right), Vector3.Dot(point, layer.Up)));
                 }
             }
             MakeCoverBank(layer, CoverBankMaterial(opening), "SeamlessInteriors_WindowSnow_" + index);
@@ -507,7 +507,7 @@ namespace SeamlessInteriors
 
         // Optimised from the first call; pixels are written straight into the texture bytes and the mips are built here.
         [MethodImpl(CoverOptimised)]
-        private static void FillCoverRange(WindowCoverLayer layer, float frost, int from, int to)
+        private static void FillCoverRange(WindowCoverLayer layer, float frost, int from, int end)
         {
             var coverTables = layer.Tables;
             float reach = frost * 1.15f, haze0 = frost * 0.06f;
@@ -519,7 +519,7 @@ namespace SeamlessInteriors
             // Rows from the bottom up; above the clean's reach the frost is full whatever the record says.
             int size = layer.FrostSize;
             int reachEnds = layer.CleanTop < 1f ? Mathf.Clamp(Mathf.RoundToInt(layer.CleanTop * size), 0, size) * size : int.MaxValue;
-            for (int index = from; index < to; index++)
+            for (int index = from; index < end; index++)
             {
                 bool full = index >= reachEnds;
                 float currentReach = full ? 1.15f : reach, baseHaze = full ? 0.06f : haze0;
@@ -1193,15 +1193,15 @@ namespace SeamlessInteriors
             s_CoverFailedIn = null;
             try
             {
-                string id = WindowCoverLayers ? WindowPortals.s_WindowPortalInstanceId : null;
+                string instanceId = WindowCoverLayers ? WindowPortals.s_WindowPortalInstanceId : null;
                 // The raised sash made for the view from outside holds the glass cut in half until it is
                 // taken down; measured then, the lower pane got no frost.
-                if (id != null && id != s_CoverLayersInstance && WindowSashes.HasOutsideSashes(id)) return;
-                if (id != s_CoverLayersInstance || (id != null && s_CoverLayers.Count != WindowPortals.s_WindowPortalOpenings.Count))
+                if (instanceId != null && instanceId != s_CoverLayersInstance && WindowSashes.HasOutsideSashes(instanceId)) return;
+                if (instanceId != s_CoverLayersInstance || (instanceId != null && s_CoverLayers.Count != WindowPortals.s_WindowPortalOpenings.Count))
                 {
                     TeardownWindowCoverLayers();
-                    if (id == null || WindowPortals.s_WindowPortalOpenings.Count == 0) return;
-                    s_CoverLayersInstance = id;
+                    if (instanceId == null || WindowPortals.s_WindowPortalOpenings.Count == 0) return;
+                    s_CoverLayersInstance = instanceId;
                     // New layers start in this room's light, not the last room's.
                     CoverRoomLight(out s_CoverLight, out s_CoverBankLight);
                     for (int index = 0; index < WindowPortals.s_WindowPortalOpenings.Count; index++) s_CoverLayers.Add(null);

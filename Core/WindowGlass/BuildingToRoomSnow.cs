@@ -28,7 +28,7 @@ namespace SeamlessInteriors
 
         // The building's snow meshes, read once per room: every readable mesh with a snow material
         // near the shell, outside the room, not the mod's own.
-        internal static void QueueGlassSnow(SeamlessInteriorInstance instance, string id)
+        internal static void QueueGlassSnow(SeamlessInteriorInstance instance, string instanceId)
         {
             TeardownGlassSnow();
             if (!GlassSnow || instance == null || instance.ExteriorShell == null || instance.Config == null) return;
@@ -94,7 +94,7 @@ namespace SeamlessInteriors
 
             for (int index = 0; index < WindowPortals.s_WindowPortalOpenings.Count; index++) s_GlassSnowQueue.Add(index);
             FlattenRoomWindowDrifts();
-            s_GlassSnowFor = id;
+            s_GlassSnowFor = instanceId;
             s_GlassSnowFills = 0; s_GlassSnowDrifts = 0;
         }
 

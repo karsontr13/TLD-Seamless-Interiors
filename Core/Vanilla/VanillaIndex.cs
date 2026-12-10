@@ -160,7 +160,7 @@ namespace SeamlessInteriors
                 if (source == null || source.Placeables.Count == 0) source = FindVanillaFacts(config.ResolvedInstanceId);
                 if (source == null || (source.Placeables.Count == 0 && source.Containers.Count == 0)) continue;
 
-                foreach (string id in source.SceneIds) vanillaRoomFacts.SceneIds.Add(id);
+                foreach (string sceneId in source.SceneIds) vanillaRoomFacts.SceneIds.Add(sceneId);
                 vanillaRoomFacts.Containers.AddRange(source.Containers);
                 foreach (var pair in source.Placeables) vanillaRoomFacts.Placeables[pair.Key] = pair.Value;
                 vanillaRoomFacts.Fires.AddRange(source.Fires);
@@ -174,11 +174,11 @@ namespace SeamlessInteriors
         }
 
         // This machine's index first (it comes from the game as it is now), then the one shipped with the mod.
-        public static VanillaRoomFacts FindVanillaFacts(string id)
+        public static VanillaRoomFacts FindVanillaFacts(string instanceId)
         {
             try
             {
-                string path = GetLocalFactsPath(id);
+                string path = GetLocalFactsPath(instanceId);
                 if (File.Exists(path))
                 {
                     var local = ReadFacts(File.ReadAllText(path));
@@ -187,12 +187,12 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[UNINSTALL] Reading the local facts file failed", exception); }
             VanillaRoomFacts shipped;
-            return ShippedFacts().TryGetValue(id, out shipped) ? shipped : null;
+            return ShippedFacts().TryGetValue(instanceId, out shipped) ? shipped : null;
         }
 
-        private static string GetLocalFactsPath(string id)
+        private static string GetLocalFactsPath(string instanceId)
         {
-            return Path.Combine(Path.Combine(ModServices.ModPaths.DataDirectory(), "VanillaIndex"), id + ".txt");
+            return Path.Combine(Path.Combine(ModServices.ModPaths.DataDirectory(), "VanillaIndex"), instanceId + ".txt");
         }
 
         private static Dictionary<string, VanillaRoomFacts> s_ShippedFacts;
@@ -272,10 +272,10 @@ namespace SeamlessInteriors
                 foreach (var randomSpawnObject in Object.FindObjectsOfType<RandomSpawnObject>(true))
                 {
                     if (randomSpawnObject == null || randomSpawnObject.m_ObjectList == null || ModServices.InteriorRegistry.IsUnderAnyMasterInterior(randomSpawnObject.transform)) continue;
-                    string id = SceneGuidOf(randomSpawnObject.GetComponent<ObjectGuid>());
-                    if (id == null) continue;
+                    string sceneGuid = SceneGuidOf(randomSpawnObject.GetComponent<ObjectGuid>());
+                    if (sceneGuid == null) continue;
                     foreach (var gameObject in randomSpawnObject.m_ObjectList)
-                        if (gameObject != null) s_VariantCandidates[gameObject.GetInstanceID()] = new KeyValuePair<string, string>(id, gameObject.name);
+                        if (gameObject != null) s_VariantCandidates[gameObject.GetInstanceID()] = new KeyValuePair<string, string>(sceneGuid, gameObject.name);
                 }
             }
             for (; transform != null; transform = transform.parent)
@@ -352,7 +352,7 @@ namespace SeamlessInteriors
             builder.Append("X|").Append(FormatVectorText(vanillaRoomFacts.BoundsMinimum)).Append('|').Append(FormatVectorText(vanillaRoomFacts.BoundsMaximum)).Append('\n');
             var ids = new List<string>(vanillaRoomFacts.SceneIds);
             ids.Sort(System.StringComparer.Ordinal);
-            foreach (string id in ids) builder.Append("I|").Append(id).Append('\n');
+            foreach (string sceneId in ids) builder.Append("I|").Append(sceneId).Append('\n');
             foreach (var containerFact in vanillaRoomFacts.Containers)
                 builder.Append("C|").Append(containerFact.Guid).Append('|').Append(containerFact.Name).Append('|').Append(FormatVectorText(containerFact.Position)).Append('|').Append(FormatQuaternionText(containerFact.Rotation))
                   .Append('|').Append(containerFact.PlaceableGuid ?? "").Append('|').Append(FormatVectorText(containerFact.RelativePosition)).Append('|').Append(FormatQuaternionText(containerFact.RelativeRotation)).Append('\n');

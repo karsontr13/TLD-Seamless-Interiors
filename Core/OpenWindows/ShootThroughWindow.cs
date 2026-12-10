@@ -315,8 +315,8 @@ namespace SeamlessInteriors
                 if (NoGarbageMath.SquaredLength(velocity) < 0.25f) return false;
 
                 // From its last place to three steps (frames, for a thrown thing) and a hand ahead.
-                Vector3 to = NoGarbageMath.AddScaled(NoGarbageMath.AddScaled(current, velocity, System.Math.Max(Time.fixedDeltaTime, Time.deltaTime) * 3f), NoGarbageMath.Normalized(velocity), 0.5f);
-                Vector3 segment = NoGarbageMath.Sub(to, from);
+                Vector3 target = NoGarbageMath.AddScaled(NoGarbageMath.AddScaled(current, velocity, System.Math.Max(Time.fixedDeltaTime, Time.deltaTime) * 3f), NoGarbageMath.Normalized(velocity), 0.5f);
+                Vector3 segment = NoGarbageMath.Sub(target, from);
                 float length = NoGarbageMath.Length(segment);
                 if (length < 0.01f) return false;
                 Vector3 segmentDirection = new Vector3(segment.x / length, segment.y / length, segment.z / length);

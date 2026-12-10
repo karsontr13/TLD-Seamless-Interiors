@@ -393,8 +393,8 @@ namespace SeamlessInteriors
             var wind = GameManager.GetWindComponent();
             if (wind == null) return;
 
-            uint id = wind.m_WindLoopAudioInstance;
-            uint playing = id == 0 ? 0 : AkSoundEngine.GetEventIDFromPlayingID(id);
+            uint playingId = wind.m_WindLoopAudioInstance;
+            uint playing = playingId == 0 ? 0 : AkSoundEngine.GetEventIDFromPlayingID(playingId);
 
             if (inside)
             {
@@ -411,20 +411,20 @@ namespace SeamlessInteriors
 
                 if (playing == OutdoorWindEvent)
                 {
-                    if (s_PausedOutdoorWindId != 0 && s_PausedOutdoorWindId != id)
+                    if (s_PausedOutdoorWindId != 0 && s_PausedOutdoorWindId != playingId)
                         AkSoundEngine.StopPlayingID(s_PausedOutdoorWindId, 0, AkCurveInterpolation.AkCurveInterpolation_Linear);
-                    AkSoundEngine.ExecuteActionOnPlayingID(AkActionOnEventType.AkActionOnEventType_Pause, id, s_OutdoorsFadeOutMilliseconds, AkCurveInterpolation.AkCurveInterpolation_Linear);
-                    s_PausedOutdoorWindId = id;
+                    AkSoundEngine.ExecuteActionOnPlayingID(AkActionOnEventType.AkActionOnEventType_Pause, playingId, s_OutdoorsFadeOutMilliseconds, AkCurveInterpolation.AkCurveInterpolation_Linear);
+                    s_PausedOutdoorWindId = playingId;
                     s_OutdoorWindPauses = 1;
                 }
                 else if (playing != 0)
                 {
-                    AkSoundEngine.StopPlayingID(id, s_OutdoorsFadeOutMilliseconds, AkCurveInterpolation.AkCurveInterpolation_Linear);
+                    AkSoundEngine.StopPlayingID(playingId, s_OutdoorsFadeOutMilliseconds, AkCurveInterpolation.AkCurveInterpolation_Linear);
                 }
 
                 wind.m_WindLoopAudioInstance = indoor;
                 wind.m_WindAudioForceStopped = false;
-                ModLogger.Info($"[ROOM-SOUND] The player is inside: the indoor wind loop was started (id {indoor}); the outdoor loop {(s_PausedOutdoorWindId == id && id != 0 ? "was paused" : "was not there")} (id {id}).");
+                ModLogger.Info($"[ROOM-SOUND] The player is inside: the indoor wind loop was started (id {indoor}); the outdoor loop {(s_PausedOutdoorWindId == playingId && playingId != 0 ? "was paused" : "was not there")} (id {playingId}).");
                 return;
             }
 
@@ -436,11 +436,11 @@ namespace SeamlessInteriors
                 s_PausedOutdoorWindId = 0;
                 if (pausedAlive)
                 {
-                    AkSoundEngine.StopPlayingID(id, s_IndoorWindFadeOutMilliseconds, AkCurveInterpolation.AkCurveInterpolation_Linear);
+                    AkSoundEngine.StopPlayingID(playingId, s_IndoorWindFadeOutMilliseconds, AkCurveInterpolation.AkCurveInterpolation_Linear);
                     ResumeSound(paused, s_OutdoorWindPauses);
                     wind.m_WindLoopAudioInstance = paused;
                     wind.m_WindAudioForceStopped = false;
-                    ModLogger.Info($"[ROOM-SOUND] The player is outside: the indoor wind loop was stopped (id {id}) and the outdoor loop carries on from where it was paused (id {paused}).");
+                    ModLogger.Info($"[ROOM-SOUND] The player is outside: the indoor wind loop was stopped (id {playingId}) and the outdoor loop carries on from where it was paused (id {paused}).");
                 }
                 else
                 {
@@ -458,11 +458,11 @@ namespace SeamlessInteriors
             // loop still remembered: the game started a loop of its own meanwhile, or stopped ours.
             s_PausedOutdoorWindId = 0;
             if (!pausedAlive) return;
-            if (playing == OutdoorWindEvent && id != paused)
+            if (playing == OutdoorWindEvent && playingId != paused)
             {
                 AkSoundEngine.StopPlayingID(paused, 0, AkCurveInterpolation.AkCurveInterpolation_Linear);
             }
-            else if (id != paused)
+            else if (playingId != paused)
             {
                 ResumeSound(paused, s_OutdoorWindPauses);
                 wind.m_WindLoopAudioInstance = paused;
@@ -617,11 +617,11 @@ namespace SeamlessInteriors
                 int playing = PlayingOn(gameObject);
                 for (int deepIndex = 0; deepIndex < playing; deepIndex++)
                 {
-                    uint id = s_PlayingIdBuffer[deepIndex];
-                    if (!s_PausedOutdoorSoundSet.Add(id)) continue;
+                    uint playingId = s_PlayingIdBuffer[deepIndex];
+                    if (!s_PausedOutdoorSoundSet.Add(playingId)) continue;
 
-                    AkSoundEngine.ExecuteActionOnPlayingID(AkActionOnEventType.AkActionOnEventType_Pause, id, s_RoomsStillLoading ? 0 : s_OutdoorsFadeOutMilliseconds, AkCurveInterpolation.AkCurveInterpolation_Linear);
-                    s_PausedOutdoorSounds.Add(id);
+                    AkSoundEngine.ExecuteActionOnPlayingID(AkActionOnEventType.AkActionOnEventType_Pause, playingId, s_RoomsStillLoading ? 0 : s_OutdoorsFadeOutMilliseconds, AkCurveInterpolation.AkCurveInterpolation_Linear);
+                    s_PausedOutdoorSounds.Add(playingId);
                     pausedNow++;
                     if (s_OutdoorSoundPauses == 0) s_OutdoorSoundPauses = 1;
                 }
@@ -653,10 +653,10 @@ namespace SeamlessInteriors
         private static float s_PauseAgainAt1 = 0f;
         private static float s_PauseAgainAt2 = 0f;
 
-        private static void ResumeSound(uint id, int times)
+        private static void ResumeSound(uint playingId, int times)
         {
             for (int index = 0; index < System.Math.Max(times, 1); index++)
-                AkSoundEngine.ExecuteActionOnPlayingID(AkActionOnEventType.AkActionOnEventType_Resume, id, s_OutdoorsFadeInMilliseconds, AkCurveInterpolation.AkCurveInterpolation_Linear);
+                AkSoundEngine.ExecuteActionOnPlayingID(AkActionOnEventType.AkActionOnEventType_Resume, playingId, s_OutdoorsFadeInMilliseconds, AkCurveInterpolation.AkCurveInterpolation_Linear);
         }
 
         // Set when GameAudioManager.UnPauseAudio really resumed. Focus comes back with no frame run in

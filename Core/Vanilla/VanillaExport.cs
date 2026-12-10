@@ -37,9 +37,9 @@ namespace SeamlessInteriors
             }
         }
 
-        internal static string GetExportFilePath(string saveName, string id, string suffix)
+        internal static string GetExportFilePath(string saveName, string instanceId, string suffix)
         {
-            return Path.Combine(ModServices.ModPaths.DataDirectory(), saveName + "_" + id + suffix);
+            return Path.Combine(ModServices.ModPaths.DataDirectory(), saveName + "_" + instanceId + suffix);
         }
 
         // SaveSceneData postfix (last), after the mod's own files and SC+'s records were written for this save.
@@ -61,25 +61,25 @@ namespace SeamlessInteriors
 
             foreach (var config in InteriorCatalog.SupportedInteriors)
             {
-                string id = config.ResolvedInstanceId;
+                string instanceId = config.ResolvedInstanceId;
 
                 // A building the mod owns has its gear file, so ProbeLegacySave never imports it again.
-                if (!ModServices.Saves.Exists(id + "_inactive_scene_gear.json")) continue;
+                if (!ModServices.Saves.Exists(instanceId + "_inactive_scene_gear.json")) continue;
 
                 try
                 {
                     VanillaRoomFacts facts = null;
                     SeamlessInteriorInstance live;
-                    if (ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(id, out live) && live != null && live.VanillaFacts != null && live.VanillaFacts.HasTransform)
+                    if (ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(instanceId, out live) && live != null && live.VanillaFacts != null && live.VanillaFacts.HasTransform)
                         facts = live.VanillaFacts;
-                    if (facts == null) facts = VanillaIndex.FindVanillaFacts(id);
+                    if (facts == null) facts = VanillaIndex.FindVanillaFacts(instanceId);
                     VanillaIndex.BorrowSceneFacts(facts);
                     if (facts == null || !facts.HasTransform || string.IsNullOrEmpty(facts.Key))
                     {
                         int missingCount;
                         missing.TryGetValue(config.ExteriorSceneName, out missingCount);
                         missing[config.ExteriorSceneName] = missingCount + 1;
-                        ModLogger.Warning($"[UNINSTALL] {id}: no index for this building, skipped.");
+                        ModLogger.Warning($"[UNINSTALL] {instanceId}: no index for this building, skipped.");
                         continue;
                     }
                     // The door of the town layout this save has (Milton's random houses).
@@ -88,45 +88,45 @@ namespace SeamlessInteriors
                     string key = facts.KeyFor(regionSave.Choices, regionSave.Doors, out absent, out guessed);
                     if (absent)
                     {
-                        ModLogger.Info($"[UNINSTALL] {id}: not part of this save's town layout, skipped.");
+                        ModLogger.Info($"[UNINSTALL] {instanceId}: not part of this save's town layout, skipped.");
                         continue;
                     }
                     if (guessed && key != null && key != facts.Scene)
-                        ModLogger.Warning($"[UNINSTALL] {id}: the door's id in this save was not found, the index's is used ({key}).");
+                        ModLogger.Warning($"[UNINSTALL] {instanceId}: the door's id in this save was not found, the index's is used ({key}).");
                     if (string.IsNullOrEmpty(key) || !usedKeys.Add(key))
                     {
-                        ModLogger.Warning($"[UNINSTALL] {id}: key '{key}' already used, skipped.");
+                        ModLogger.Warning($"[UNINSTALL] {instanceId}: key '{key}' already used, skipped.");
                         failed++;
                         continue;
                     }
                     facts.ExportKey = key;
 
                     string summary;
-                    string json = BuildVanillaSceneJson(saveName, id, facts, FireRecordsOf(saveName, facts.Region, fireCache), out summary);
+                    string json = BuildVanillaSceneJson(saveName, instanceId, facts, FireRecordsOf(saveName, facts.Region, fireCache), out summary);
                     var saveFormat = Utils.DeserializeObject<SceneSaveGameFormat>(json);
                     if (saveFormat == null || string.IsNullOrEmpty(saveFormat.m_GearManagerSerialized))
                     {
-                        ModLogger.Warning($"[UNINSTALL] {id}: scene record could not be built, skipped.");
+                        ModLogger.Warning($"[UNINSTALL] {instanceId}: scene record could not be built, skipped.");
                         failed++;
                         continue;
                     }
 
-                    BackUpVanillaKey(saveName, id, key);
+                    BackUpVanillaKey(saveName, instanceId, key);
                     if (!SaveGameSlots.SaveDataToSlot(slot, key, saveFormat))
                     {
-                        ModLogger.Warning($"[UNINSTALL] {id}: the game refused the record '{key}'.");
+                        ModLogger.Warning($"[UNINSTALL] {instanceId}: the game refused the record '{key}'.");
                         failed++;
                         continue;
                     }
 
-                    try { File.WriteAllText(GetExportFilePath(saveName, id, "_vanilla_export.json"), json); } catch (System.Exception exception) { ModLogger.ErrorOnce("[UNINSTALL] File.WriteAllText failed", exception); }
-                    ModLogger.Info($"[UNINSTALL] {id} -> '{key}': {summary}");
+                    try { File.WriteAllText(GetExportFilePath(saveName, instanceId, "_vanilla_export.json"), json); } catch (System.Exception exception) { ModLogger.ErrorOnce("[UNINSTALL] File.WriteAllText failed", exception); }
+                    ModLogger.Info($"[UNINSTALL] {instanceId} -> '{key}': {summary}");
                     exported.Add(facts);
                     written++;
                 }
                 catch (System.Exception exception)
                 {
-                    ModLogger.ErrorOnce($"[UNINSTALL] {id}: error", exception);
+                    ModLogger.ErrorOnce($"[UNINSTALL] {instanceId}: error", exception);
                     failed++;
                 }
             }
@@ -240,9 +240,9 @@ namespace SeamlessInteriors
         }
 
         // Before a key is replaced, its current value is kept once in the mod's data folder.
-        private static void BackUpVanillaKey(string saveName, string id, string key)
+        private static void BackUpVanillaKey(string saveName, string instanceId, string key)
         {
-            string path = GetExportFilePath(saveName, id, "_vanilla_before_export.json");
+            string path = GetExportFilePath(saveName, instanceId, "_vanilla_before_export.json");
             if (File.Exists(path)) return;
             string raw;
             if (LegacyImport.TryLoadSlotString(saveName, key, false, out raw) && !string.IsNullOrEmpty(raw))
@@ -303,23 +303,23 @@ namespace SeamlessInteriors
         }
 
         // ─── The scene record ───
-        private static string BuildVanillaSceneJson(string saveName, string id, VanillaRoomFacts facts,
+        private static string BuildVanillaSceneJson(string saveName, string instanceId, VanillaRoomFacts facts,
                                                     Dictionary<string, string> regionFires, out string summary)
         {
             int gearCount, containerCount, placeableCount, removedCount, stateCount, fireCount;
 
-            var placeRecords = ReadPlaceableRecords(id + "_placeables.json");
-            var spawnRecords = ReadSpawnRecords(id + "_spawn_placeables.json");
+            var placeRecords = ReadPlaceableRecords(instanceId + "_placeables.json");
+            var spawnRecords = ReadSpawnRecords(instanceId + "_spawn_placeables.json");
 
-            string gear = BuildExportGear(id + "_inactive_scene_gear.json", out gearCount);
-            string containers = BuildExportContainers(id + "_containers.json", facts, placeRecords, spawnRecords, out containerCount);
+            string gear = BuildExportGear(instanceId + "_inactive_scene_gear.json", out gearCount);
+            string containers = BuildExportContainers(instanceId + "_containers.json", facts, placeRecords, spawnRecords, out containerCount);
             string curing, photos;
             string placements = BuildExportPlacements(facts, placeRecords, spawnRecords, out placeableCount, out removedCount, out curing, out photos);
             string breakDowns, harvestables, openClosers, brokenDecor;
-            stateCount = BuildExportStates(id + "_interactive_v2.json", facts,
+            stateCount = BuildExportStates(instanceId + "_interactive_v2.json", facts,
                                        out breakDowns, out harvestables, out openClosers, out brokenDecor);
             string fires = BuildExportFires(facts, regionFires, out fireCount);
-            bool junkCleared = ReadJunkCleared(id + "_junk.json");
+            bool junkCleared = ReadJunkCleared(instanceId + "_junk.json");
 
             float hours = 0f;
             try { hours = GameManager.GetTimeOfDayComponent().GetHoursPlayedNotPaused(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[UNINSTALL] GameManager.GetTimeOfDayComponent failed", exception); }

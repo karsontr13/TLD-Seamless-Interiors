@@ -74,8 +74,8 @@ namespace SeamlessInteriors
 
         internal static void ReadWindowDriftWeather(string json)
         {
-            int at = json.IndexOf("\"driftHours\"", System.StringComparison.Ordinal);
-            int open = at < 0 ? -1 : json.IndexOf('[', at);
+            int foundIndex = json.IndexOf("\"driftHours\"", System.StringComparison.Ordinal);
+            int open = foundIndex < 0 ? -1 : json.IndexOf('[', foundIndex);
             int close = open < 0 ? -1 : json.IndexOf(']', open);
             if (open < 0 || close < 0) return;
             string[] parts = json.Substring(open + 1, close - open - 1).Split(',');

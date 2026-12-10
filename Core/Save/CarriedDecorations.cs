@@ -30,9 +30,9 @@ namespace SeamlessInteriors
 
                 foreach (var entry in dictionary)
                 {
-                    var info = entry.Value;
-                    if (info == null) continue;
-                    if (info.m_State != Il2CppTLD.Placement.PlacementState.OnPlayer) continue;
+                    var placeableInfo = entry.Value;
+                    if (placeableInfo == null) continue;
+                    if (placeableInfo.m_State != Il2CppTLD.Placement.PlacementState.OnPlayer) continue;
 
                     string key = entry.Key;
                     if (!string.IsNullOrEmpty(key)) s_CarriedGuids.Add(key);
@@ -208,11 +208,11 @@ namespace SeamlessInteriors
 
                 foreach (var entry in dictionary)
                 {
-                    var info = entry.Value;
-                    if (info == null) continue;
-                    if (info.m_State != Il2CppTLD.Placement.PlacementState.OnPlayer) continue;
+                    var placeableInfo = entry.Value;
+                    if (placeableInfo == null) continue;
+                    if (placeableInfo.m_State != Il2CppTLD.Placement.PlacementState.OnPlayer) continue;
 
-                    var handle = info.m_Handle;
+                    var handle = placeableInfo.m_Handle;
                     // Unity's null tests and == leave garbage per object (NoGarbageMath.cs): LiveObjectCheck.IsAlive and pointers.
                     if (!ModServices.LiveObjectCheck.IsAlive(handle)) continue;
                     GameObject gameObject = handle.gameObject;
@@ -220,11 +220,11 @@ namespace SeamlessInteriors
                     if (!gameObject.activeInHierarchy) continue;
                     if (beingPlacedAlive && gameObject.Pointer == beingPlaced.Pointer) continue;
 
-                    int id = gameObject.GetInstanceID();
-                    s_CarriedSeenWrong.Add(id);
+                    int unityId = gameObject.GetInstanceID();
+                    s_CarriedSeenWrong.Add(unityId);
 
                     // First sighting: remembered, not acted on.
-                    if (s_CarriedSeenWrongPrevious.Contains(id)) s_CarriedToHide.Add(gameObject);
+                    if (s_CarriedSeenWrongPrevious.Contains(unityId)) s_CarriedToHide.Add(gameObject);
                 }
             }
             catch (System.Exception exception)
@@ -235,7 +235,7 @@ namespace SeamlessInteriors
             }
 
             s_CarriedSeenWrongPrevious.Clear();
-            foreach (int id in s_CarriedSeenWrong) s_CarriedSeenWrongPrevious.Add(id);
+            foreach (int unityId in s_CarriedSeenWrong) s_CarriedSeenWrongPrevious.Add(unityId);
 
             foreach (var gameObject in s_CarriedToHide)
             {

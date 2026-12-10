@@ -196,9 +196,9 @@ namespace SeamlessInteriors
 
         private static SeamlessInteriorInstance RootViewInstance()
         {
-            string id = RootViewBuilding();
+            string instanceId = RootViewBuilding();
             SeamlessInteriorInstance instance;
-            if (id == null || !ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(id, out instance) || instance == null || instance.MasterInterior == null) return null;
+            if (instanceId == null || !ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(instanceId, out instance) || instance == null || instance.MasterInterior == null) return null;
             return instance;
         }
 
@@ -307,9 +307,9 @@ namespace SeamlessInteriors
             foreach (GameObject root in real)
             {
                 if (root == null) continue;
-                int id = root.transform.GetInstanceID();
-                if (ObjectView.s_ViewCloneRoots.ContainsKey(id)) continue;
-                if (ObjectView.s_ViewSystemRoots.Contains(id) || inside.IsPositionInVolume(root.transform.position)
+                int unityId = root.transform.GetInstanceID();
+                if (ObjectView.s_ViewCloneRoots.ContainsKey(unityId)) continue;
+                if (ObjectView.s_ViewSystemRoots.Contains(unityId) || inside.IsPositionInVolume(root.transform.position)
                     || SceneLoadReplay.s_LoadRootsBefore != null && !SceneLoadReplay.s_LoadRootsBefore.Contains(root.GetInstanceID())) roots.Add(root);
             }
             return roots.ToArray();

@@ -15,11 +15,11 @@ namespace SeamlessInteriors
         {
             Vector3 otherFirstPoint = firstPoint + right * minimumRight + up * minimumUp, secondPoint = firstPoint + right * maximumRight + up * minimumUp;
             Vector3 thirdPoint = firstPoint + right * minimumRight + up * maximumUp, fourthPoint = firstPoint + right * maximumRight + up * maximumUp;
-            int id = mesh.GetInstanceID();
+            int unityId = mesh.GetInstanceID();
 
             if (outline == null || outline.Length < 3)
             {
-                if (s_ShapedViewSurfaces.Remove(id))
+                if (s_ShapedViewSurfaces.Remove(unityId))
                 {
                     mesh.Clear();
                     mesh.vertices = new Vector3[] { otherFirstPoint, thirdPoint, fourthPoint, secondPoint };
@@ -41,7 +41,7 @@ namespace SeamlessInteriors
             }
             ClipShaped(0, minimumRight, true); ClipShaped(0, maximumRight, false); ClipShaped(1, minimumUp, true); ClipShaped(1, maximumUp, false);
 
-            s_ShapedViewSurfaces.Add(id);
+            s_ShapedViewSurfaces.Add(unityId);
             mesh.Clear();
             int pointCount = s_ShapedPoly.Count;
             if (pointCount < 3 || maximumRight - minimumRight < 1e-5f || maximumUp - minimumUp < 1e-5f) { mesh.RecalculateBounds(); return; }

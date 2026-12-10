@@ -49,13 +49,13 @@ namespace SeamlessInteriors
         }
 
         // Empty for a clone whose own manager still runs: it sets its shafts itself.
-        private static LightShaftSet LightShaftsOf(string id, SeamlessInteriorInstance instance)
+        private static LightShaftSet LightShaftsOf(string instanceId, SeamlessInteriorInstance instance)
         {
             LightShaftSet set;
-            if (s_LightShafts.TryGetValue(id, out set) && set.Clone == instance.MasterInterior) return set;
+            if (s_LightShafts.TryGetValue(instanceId, out set) && set.Clone == instance.MasterInterior) return set;
 
             set = new LightShaftSet { Clone = instance.MasterInterior };
-            s_LightShafts[id] = set;
+            s_LightShafts[instanceId] = set;
 
             InteriorLightingManager manager = instance.MasterInterior.GetComponentInChildren<InteriorLightingManager>(true);
             if (manager != null && manager.isActiveAndEnabled) return set;
@@ -119,21 +119,21 @@ namespace SeamlessInteriors
                 float frost, snow;
                 WindowCover.GetRoomPaneCover(window, out frost, out snow);
                 bool snowedUp = (WindowPortals.InsideOutShowSnowSlab ? snow : 0f) > SNOWED_UP_WINDOW;
-                int id = shaft.GetInstanceID();
-                bool dimmed = s_DimmedShafts.ContainsKey(id);
-                if (snowedUp) DimShaft(shaft, id, dimmed);
-                else if (dimmed) RestoreShaft(id);
+                int unityId = shaft.GetInstanceID();
+                bool dimmed = s_DimmedShafts.ContainsKey(unityId);
+                if (snowedUp) DimShaft(shaft, unityId, dimmed);
+                else if (dimmed) RestoreShaft(unityId);
             }
         }
 
         private static void AddRoomShaft(Component shaft)
         {
             if (shaft == null) return;
-            Vector3 at = shaft.transform.position;
+            Vector3 point = shaft.transform.position;
             int best = -1; float bestSquaredDistance = float.MaxValue;
             for (int windowIndex = 0; windowIndex < WindowPortals.s_WindowPortalOpenings.Count; windowIndex++)
             {
-                float squaredDistance = (WindowPortals.s_WindowPortalOpenings[windowIndex].GlassCenter - at).sqrMagnitude;
+                float squaredDistance = (WindowPortals.s_WindowPortalOpenings[windowIndex].GlassCenter - point).sqrMagnitude;
                 if (squaredDistance < bestSquaredDistance) { bestSquaredDistance = squaredDistance; best = windowIndex; }
             }
             s_RoomShafts.Add(shaft);
@@ -141,7 +141,7 @@ namespace SeamlessInteriors
         }
 
         // The game turns the shaft back on every frame; a once-a-second dim flickered.
-        private static void DimShaft(Component shaft, int id, bool already)
+        private static void DimShaft(Component shaft, int unityId, bool already)
         {
             if (already) return;
             var gimble = shaft.TryCast<LightShaftGimble>();
@@ -156,8 +156,8 @@ namespace SeamlessInteriors
             if (meshes != null)
                 for (int index = 0; index < meshes.Length; index++)
                     if (meshes[index] != null && meshes[index].enabled) was.Meshes.Add(meshes[index]);
-            s_DimmedShafts[id] = was;
-            s_DimmedShaftOwners[id] = shaft;
+            s_DimmedShafts[unityId] = was;
+            s_DimmedShaftOwners[unityId] = shaft;
             HoldShaftDark(shaft, was);
         }
 
@@ -191,11 +191,11 @@ namespace SeamlessInteriors
                 if (mesh != null && mesh.enabled) mesh.enabled = false;
         }
 
-        private static void RestoreShaft(int id)
+        private static void RestoreShaft(int unityId)
         {
             DimmedShaft was;
             Component shaft;
-            if (s_DimmedShafts.TryGetValue(id, out was) && s_DimmedShaftOwners.TryGetValue(id, out shaft) && shaft != null)
+            if (s_DimmedShafts.TryGetValue(unityId, out was) && s_DimmedShaftOwners.TryGetValue(unityId, out shaft) && shaft != null)
             {
                 var gimble = shaft.TryCast<LightShaftGimble>();
                 var timeOfDayShaft = gimble == null ? shaft.TryCast<LightShaftTod>() : null;
@@ -205,13 +205,13 @@ namespace SeamlessInteriors
                 foreach (Renderer mesh in was.Meshes)
                     if (mesh != null) mesh.enabled = true;
             }
-            s_DimmedShafts.Remove(id);
-            s_DimmedShaftOwners.Remove(id);
+            s_DimmedShafts.Remove(unityId);
+            s_DimmedShaftOwners.Remove(unityId);
         }
 
         private static void RestoreSnowedUpShafts()
         {
-            foreach (var id in new List<int>(s_DimmedShafts.Keys)) RestoreShaft(id);
+            foreach (var unityId in new List<int>(s_DimmedShafts.Keys)) RestoreShaft(unityId);
         }
 
         // InteriorLightingManager.GetTimeOfDayIntensity: rising through dawn, full by day, falling through dusk, none at night.

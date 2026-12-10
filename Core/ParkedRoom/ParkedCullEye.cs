@@ -98,12 +98,12 @@ namespace SeamlessInteriors
                 var current = roi.m_CameraComponent;
                 if (current != null && current.GetInstanceID() == eyeId) continue;
 
-                int id = roi.GetInstanceID();
-                if (!s_ParkedCullEyeInstances.ContainsKey(id))
+                int unityId = roi.GetInstanceID();
+                if (!s_ParkedCullEyeInstances.ContainsKey(unityId))
                 {
-                    s_ParkedCullEyeInstances[id] = roi;
-                    s_ParkedCullEyeSavedTransforms[id] = roi.m_Camera;
-                    s_ParkedCullEyeSavedCameras[id] = roi.m_CameraComponent;
+                    s_ParkedCullEyeInstances[unityId] = roi;
+                    s_ParkedCullEyeSavedTransforms[unityId] = roi.m_Camera;
+                    s_ParkedCullEyeSavedCameras[unityId] = roi.m_CameraComponent;
                 }
 
                 roi.m_Camera = s_ParkedCullEyeObject.transform;

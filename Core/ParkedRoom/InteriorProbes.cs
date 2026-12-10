@@ -146,11 +146,11 @@ namespace SeamlessInteriors
             if (!ModServices.LiveObjectCheck.IsAlive(renderer)) return;
             if ((object)renderer.TryCast<MeshRenderer>() == null && (object)renderer.TryCast<SkinnedMeshRenderer>() == null) return;
 
-            int id = renderer.GetInstanceID();
+            int unityId = renderer.GetInstanceID();
             Vector3 local = masterTransform.InverseTransformPoint(renderer.bounds.m_Center);
 
             ProbedRenderer done;
-            if (instance.ProbedRenderers.TryGetValue(id, out done))
+            if (instance.ProbedRenderers.TryGetValue(unityId, out done))
             {
                 // Already lit; only an object that moved needs a new sample.
                 if (NoGarbageMath.SquaredLength(NoGarbageMath.Sub(done.Local, local)) < 0.25f) return;
@@ -171,7 +171,7 @@ namespace SeamlessInteriors
             renderer.lightProbeUsage = LightProbeUsage.CustomProvided;
 
             done.Local = local;
-            instance.ProbedRenderers[id] = done;
+            instance.ProbedRenderers[unityId] = done;
         }
 
         // Safehouse customization swaps each outlined renderer's block for its own, dropping our probe:

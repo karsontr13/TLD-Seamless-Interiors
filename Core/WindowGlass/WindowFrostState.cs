@@ -125,8 +125,8 @@ namespace SeamlessInteriors
                 s_WindowFrostBonusOnDisk = true;
 
                 string json = ModServices.Saves.Read(path);
-                int at = json.IndexOf("\"bonusHours\"", System.StringComparison.Ordinal);
-                int colon = at < 0 ? -1 : json.IndexOf(':', at);
+                int foundIndex = json.IndexOf("\"bonusHours\"", System.StringComparison.Ordinal);
+                int colon = foundIndex < 0 ? -1 : json.IndexOf(':', foundIndex);
                 int end = colon < 0 ? -1 : json.IndexOfAny(new[] { ',', '}' }, colon);
                 float hours;
                 if (end > colon && float.TryParse(json.Substring(colon + 1, end - colon - 1).Trim(), System.Globalization.NumberStyles.Float,
@@ -209,15 +209,15 @@ namespace SeamlessInteriors
 
         private static void StampWindowCleanedHour(Dictionary<string, Dictionary<int, float>> hours, string instanceId, int window, bool cleaned)
         {
-            Dictionary<int, float> at;
-            if (!hours.TryGetValue(instanceId, out at))
+            Dictionary<int, float> hoursByWindow;
+            if (!hours.TryGetValue(instanceId, out hoursByWindow))
             {
                 if (!cleaned) return;
-                at = new Dictionary<int, float>();
-                hours[instanceId] = at;
+                hoursByWindow = new Dictionary<int, float>();
+                hours[instanceId] = hoursByWindow;
             }
-            if (cleaned) at[window] = WindowHoursNow();
-            else at.Remove(window);
+            if (cleaned) hoursByWindow[window] = WindowHoursNow();
+            else hoursByWindow.Remove(window);
         }
 
         // True when a window on record as cleaned has been clean long enough, and the record now
@@ -229,16 +229,16 @@ namespace SeamlessInteriors
             if (WindowGameHoursNow() < 0.05f) return false;
             float now = WindowHoursNow();
 
-            Dictionary<int, float> at;
-            if (!hours.TryGetValue(instanceId, out at))
+            Dictionary<int, float> hoursByWindow;
+            if (!hours.TryGetValue(instanceId, out hoursByWindow))
             {
-                at = new Dictionary<int, float>();
-                hours[instanceId] = at;
+                hoursByWindow = new Dictionary<int, float>();
+                hours[instanceId] = hoursByWindow;
             }
             float hour;
-            if (!at.TryGetValue(window, out hour))
+            if (!hoursByWindow.TryGetValue(window, out hour))
             {
-                at[window] = now;
+                hoursByWindow[window] = now;
                 return false;
             }
 
@@ -249,7 +249,7 @@ namespace SeamlessInteriors
             if ((!CoverLayers.WindowCoverLayers || !CoverLayers.WindowCoverBuildUp) && IsWindowBeingDrawn(instanceId, window, roomWindow)) return false;
 
             building[window] = false;
-            at.Remove(window);
+            hoursByWindow.Remove(window);
             ModLogger.Info($"[WINDOW-FROST] {instanceId}: {(roomWindow ? "room" : "building")} window {window} frosted over again after {now - hour:F1} hours clean.");
             return true;
         }
@@ -308,10 +308,10 @@ namespace SeamlessInteriors
 
                 for (int index = 0; index < s_WindowFrostFireIds.Count; index++)
                 {
-                    string id = s_WindowFrostFireIds[index];
-                    if (!IsFireBurningIn(id, real)) continue;
-                    HoldWindowHoursAt(s_WindowCleanedHour, id, now);
-                    HoldWindowHoursAt(s_RoomWindowCleanedHour, id, now);
+                    string instanceId = s_WindowFrostFireIds[index];
+                    if (!IsFireBurningIn(instanceId, real)) continue;
+                    HoldWindowHoursAt(s_WindowCleanedHour, instanceId, now);
+                    HoldWindowHoursAt(s_RoomWindowCleanedHour, instanceId, now);
                 }
             }
             catch (System.Exception exception)
@@ -324,11 +324,11 @@ namespace SeamlessInteriors
 
         private static void HoldWindowHoursAt(Dictionary<string, Dictionary<int, float>> hours, string instanceId, float now)
         {
-            Dictionary<int, float> at;
-            if (!hours.TryGetValue(instanceId, out at) || at.Count == 0) return;
+            Dictionary<int, float> hoursByWindow;
+            if (!hours.TryGetValue(instanceId, out hoursByWindow) || hoursByWindow.Count == 0) return;
             s_WindowFrostFireWindows.Clear();
-            foreach (var pair in at) s_WindowFrostFireWindows.Add(pair.Key);
-            for (int index = 0; index < s_WindowFrostFireWindows.Count; index++) at[s_WindowFrostFireWindows[index]] = now;
+            foreach (var pair in hoursByWindow) s_WindowFrostFireWindows.Add(pair.Key);
+            for (int index = 0; index < s_WindowFrostFireWindows.Count; index++) hoursByWindow[s_WindowFrostFireWindows[index]] = now;
         }
 
         private static bool IsFireBurningIn(string instanceId, float real)
@@ -668,9 +668,9 @@ namespace SeamlessInteriors
         // the way Junk.cs reads its own flag.
         private static void ReadWindowList(string json, string name, bool cleaned, Dictionary<int, bool> into)
         {
-            int at = json.IndexOf(name, System.StringComparison.Ordinal);
-            if (at < 0) return;
-            int open = json.IndexOf('[', at);
+            int foundIndex = json.IndexOf(name, System.StringComparison.Ordinal);
+            if (foundIndex < 0) return;
+            int open = json.IndexOf('[', foundIndex);
             int close = open < 0 ? -1 : json.IndexOf(']', open);
             if (open < 0 || close < 0) return;
 
@@ -684,9 +684,9 @@ namespace SeamlessInteriors
         // Reads "name":[window,hour,...], the game hour each cleaned window was cleaned at; numbers use a point so the comma can separate entries.
         private static void ReadWindowHours(string json, string name, Dictionary<int, bool> cleaned, Dictionary<int, float> into)
         {
-            int at = json.IndexOf(name, System.StringComparison.Ordinal);
-            if (at < 0) return;
-            int open = json.IndexOf('[', at);
+            int foundIndex = json.IndexOf(name, System.StringComparison.Ordinal);
+            if (foundIndex < 0) return;
+            int open = json.IndexOf('[', foundIndex);
             int close = open < 0 ? -1 : json.IndexOf(']', open);
             if (open < 0 || close < 0) return;
 

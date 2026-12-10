@@ -384,8 +384,8 @@ namespace SeamlessInteriors
                                               Vector3[][] worlds, Vector3[][] locals, Matrix4x4[] toLocals, int[][] triangles, Vector2[][] uvs,
                                               System.Func<int, int, bool> isGlass, float upperGlassIn, List<MullionCap> caps, List<MullionPiece> pieces)
         {
-            CollectNarrowWindowPoints(width, height, worlds, center, rightDirection, upDirection, outwardDirection, out List<HallPoint> pts, out Dictionary<int, int>[] at);
-            CollectMullionTriangles(worlds, triangles, at, pts, isGlass, out HashSet<int> tall, out List<int> tallTris);
+            CollectNarrowWindowPoints(width, height, worlds, center, rightDirection, upDirection, outwardDirection, out List<HallPoint> pts, out Dictionary<int, int>[] hoursByWindow);
+            CollectMullionTriangles(worlds, triangles, hoursByWindow, pts, isGlass, out HashSet<int> tall, out List<int> tallTris);
             Vector2 mid = FitMullionCentreLine(tall, pts);
             System.Func<HallPoint, bool> inMid = hallPoint => Mathf.Abs(hallPoint.Right - (mid.x + mid.y * hallPoint.Up)) < NARROW_MULLION_ZONE;
             System.Func<HallPoint, bool> inTransom = hallPoint => hallPoint.Up > NARROW_TRANSOM_LOW && hallPoint.Up < NARROW_TRANSOM_HIGH;
@@ -436,14 +436,14 @@ namespace SeamlessInteriors
         }
 
         // The corners of every mesh that lie in this window's space, with their window coordinates.
-        private static void CollectNarrowWindowPoints(float width, float height, Vector3[][] worlds, Vector3 center, Vector3 rightDirection, Vector3 upDirection, Vector3 outwardDirection, out List<HallPoint> pts, out Dictionary<int, int>[] at)
+        private static void CollectNarrowWindowPoints(float width, float height, Vector3[][] worlds, Vector3 center, Vector3 rightDirection, Vector3 upDirection, Vector3 outwardDirection, out List<HallPoint> pts, out Dictionary<int, int>[] hoursByWindow)
         {
             float halfWidth = width * 0.5f + 0.05f, halfHeight = height * 0.5f + 0.1f;
             pts = new List<HallPoint>();
-            at = new Dictionary<int, int>[worlds.Length];
+            hoursByWindow = new Dictionary<int, int>[worlds.Length];
             for (int set = 0; set < worlds.Length; set++)
             {
-                at[set] = new Dictionary<int, int>();
+                hoursByWindow[set] = new Dictionary<int, int>();
                 var world = worlds[set];
                 for (int innerIndex = 0; innerIndex < world.Length; innerIndex++)
                 {
@@ -451,7 +451,7 @@ namespace SeamlessInteriors
                     float rightCoordinate = Vector3.Dot(cornerOffset, rightDirection), upCoordinate = Vector3.Dot(cornerOffset, upDirection), outwardCoordinate = Vector3.Dot(cornerOffset, outwardDirection);
                     if (Mathf.Abs(rightCoordinate) < halfWidth && Mathf.Abs(upCoordinate) < halfHeight && outwardCoordinate > -0.12f && outwardCoordinate < 0.06f)
                     {
-                        at[set][innerIndex] = pts.Count;
+                        hoursByWindow[set][innerIndex] = pts.Count;
                         pts.Add(new HallPoint { Set = set, Index = innerIndex, Right = rightCoordinate, Up = upCoordinate, Outward = outwardCoordinate });
                     }
                 }
@@ -459,7 +459,7 @@ namespace SeamlessInteriors
         }
 
         // The long triangles near the middle, which make up the mullion.
-        private static void CollectMullionTriangles(Vector3[][] worlds, int[][] triangles, Dictionary<int, int>[] at, List<HallPoint> pts, System.Func<int, int, bool> isGlass, out HashSet<int> tall, out List<int> tallTris)
+        private static void CollectMullionTriangles(Vector3[][] worlds, int[][] triangles, Dictionary<int, int>[] hoursByWindow, List<HallPoint> pts, System.Func<int, int, bool> isGlass, out HashSet<int> tall, out List<int> tallTris)
         {
             // The mullion: its long triangles near the middle. Some lean 8 cm and widen as they rise (window 2), so
             // its centre line is taken from its own ends, not from the window's middle.
@@ -472,7 +472,7 @@ namespace SeamlessInteriors
                 for (int deepIndex = 0; deepIndex + 2 < triangleIndices.Length; deepIndex += 3)
                 {
                     int firstPointIndex, secondPointIndex, thirdPointIndex;
-                    if (!at[set].TryGetValue(triangleIndices[deepIndex], out firstPointIndex) || !at[set].TryGetValue(triangleIndices[deepIndex + 1], out secondPointIndex) || !at[set].TryGetValue(triangleIndices[deepIndex + 2], out thirdPointIndex)) continue;
+                    if (!hoursByWindow[set].TryGetValue(triangleIndices[deepIndex], out firstPointIndex) || !hoursByWindow[set].TryGetValue(triangleIndices[deepIndex + 1], out secondPointIndex) || !hoursByWindow[set].TryGetValue(triangleIndices[deepIndex + 2], out thirdPointIndex)) continue;
                     var firstHallPoint = pts[firstPointIndex]; var secondHallPoint = pts[secondPointIndex]; var thirdHallPoint = pts[thirdPointIndex];
                     if (Mathf.Abs(firstHallPoint.Right) > NARROW_MULLION_REACH || Mathf.Abs(secondHallPoint.Right) > NARROW_MULLION_REACH || Mathf.Abs(thirdHallPoint.Right) > NARROW_MULLION_REACH) continue;
                     if (Mathf.Max(firstHallPoint.Up, Mathf.Max(secondHallPoint.Up, thirdHallPoint.Up)) - Mathf.Min(firstHallPoint.Up, Mathf.Min(secondHallPoint.Up, thirdHallPoint.Up)) < 1f) continue;
@@ -986,11 +986,11 @@ namespace SeamlessInteriors
             float thickness = barWidth;
             System.Action<float, float, float, float, bool> bar = (startRight, endRight, startUp, endUp, alongR) =>
             {
-                float from = alongR ? startRight : startUp, to = alongR ? endRight : endUp;
-                int pieces = Mathf.Max(1, Mathf.CeilToInt((to - from) / HINGED_BAR_PIECE));
+                float from = alongR ? startRight : startUp, end = alongR ? endRight : endUp;
+                int pieces = Mathf.Max(1, Mathf.CeilToInt((end - from) / HINGED_BAR_PIECE));
                 for (int pieceIndex = 0; pieceIndex < pieces; pieceIndex++)
                 {
-                    float pieceStart = Mathf.Lerp(from, to, pieceIndex / (float)pieces), pieceEnd = Mathf.Lerp(from, to, (pieceIndex + 1) / (float)pieces);
+                    float pieceStart = Mathf.Lerp(from, end, pieceIndex / (float)pieces), pieceEnd = Mathf.Lerp(from, end, (pieceIndex + 1) / (float)pieces);
                     if (alongR) WindowSashes.AddSashBar(vertices, uvs, triangles, pieceStart, pieceEnd, startUp, endUp, backOutward, frontOutward);
                     else WindowSashes.AddSashBar(vertices, uvs, triangles, startRight, endRight, pieceStart, pieceEnd, backOutward, frontOutward);
                 }

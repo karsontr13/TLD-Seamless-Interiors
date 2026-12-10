@@ -108,12 +108,12 @@ namespace SeamlessInteriors
         // its state in a scene-wide list by guid, which a clone never gets. Written in the same shape.
         private static string SerializeBrokenDecoration(Il2Cpp.BrokenDecorationInteraction brokenDecorationInteraction)
         {
-            string id = null;
+            string instanceId = null;
             var objectGuid = brokenDecorationInteraction.GetComponent<Il2Cpp.ObjectGuid>();
-            if (objectGuid != null) id = !string.IsNullOrEmpty(ModServices.ModGuidRegistry.ModGuid(objectGuid)) ? ModServices.ModGuidRegistry.ModGuid(objectGuid) : objectGuid.PDID;
-            return string.IsNullOrEmpty(id)
+            if (objectGuid != null) instanceId = !string.IsNullOrEmpty(ModServices.ModGuidRegistry.ModGuid(objectGuid)) ? ModServices.ModGuidRegistry.ModGuid(objectGuid) : objectGuid.PDID;
+            return string.IsNullOrEmpty(instanceId)
                 ? $"{{\"m_State\":\"{brokenDecorationInteraction.m_State}\"}}"
-                : $"{{\"m_Guid\":\"{id}\",\"m_State\":\"{brokenDecorationInteraction.m_State}\"}}";
+                : $"{{\"m_Guid\":\"{instanceId}\",\"m_State\":\"{brokenDecorationInteraction.m_State}\"}}";
         }
 
         private static void DeserializeBrokenDecoration(Il2Cpp.BrokenDecorationInteraction brokenDecorationInteraction, string data)

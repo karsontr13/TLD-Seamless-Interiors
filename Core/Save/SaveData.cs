@@ -127,18 +127,18 @@ namespace SeamlessInteriors
 
                 if (best == null) return savedInsideId;
 
-                string id = best.ResolvedInstanceId;
+                string instanceId = best.ResolvedInstanceId;
                 s_SavePositionInParkedRoom = savePosition;
-                s_SavePositionInParkedRoomId = id;
-                if (savedInsideId == id) return savedInsideId;
+                s_SavePositionInParkedRoomId = instanceId;
+                if (savedInsideId == instanceId) return savedInsideId;
 
-                ModServices.Saves.Write(PlayerInsideEntry, id);
+                ModServices.Saves.Write(PlayerInsideEntry, instanceId);
                 ModServices.Saves.Delete(PlayerLocalPositionEntry);
                 ModServices.Saves.Delete(PlayerLocalRotationEntry);
 
                 string was = string.IsNullOrEmpty(savedInsideId) ? "-" : savedInsideId;
-                ModLogger.Warning($"[SAVE-POSITION] '{saveName}': the save file puts the player in {id}'s parked room (X {savePosition.x:F1}, Z {savePosition.z:F1}, {savePosition.y - best.FallbackPosition.y:F1} m over the building) but the mod's own record said '{(was == "-" ? "outside" : was)}'. The file wins: record repaired, the room will be built first and the player put back where the save had them.");
-                return id;
+                ModLogger.Warning($"[SAVE-POSITION] '{saveName}': the save file puts the player in {instanceId}'s parked room (X {savePosition.x:F1}, Z {savePosition.z:F1}, {savePosition.y - best.FallbackPosition.y:F1} m over the building) but the mod's own record said '{(was == "-" ? "outside" : was)}'. The file wins: record repaired, the room will be built first and the player put back where the save had them.");
+                return instanceId;
             }
             catch (System.Exception exception)
             {

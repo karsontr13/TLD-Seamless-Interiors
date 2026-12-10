@@ -67,7 +67,7 @@ namespace SeamlessInteriors
 
             Vector3 right = ShellWindowRight(outward);
             float halfWidth = width * 0.5f + WINDOW_PORTAL_VIEW_LOOKS_BESIDE_PANE, halfHeight = height * 0.5f + 0.2f;
-            float from = relief + 0.0001f, to = relief + WINDOW_PORTAL_VIEW_LOOKS_BEYOND_FRAME;
+            float from = relief + 0.0001f, end = relief + WINDOW_PORTAL_VIEW_LOOKS_BEYOND_FRAME;
             float nearest = float.MaxValue;
 
             for (int index = 0; index + 2 < triangles.Length; index += 3)
@@ -80,7 +80,7 @@ namespace SeamlessInteriors
                 for (int cornerIndex = 0; cornerIndex < 3; cornerIndex++)
                 {
                     float proud = NoGarbageMath.Dot(cornerIndex == 0 ? firstPoint : cornerIndex == 1 ? secondPoint : thirdPoint, outward);
-                    if (proud > from && proud <= to && proud < nearest) nearest = proud;
+                    if (proud > from && proud <= end && proud < nearest) nearest = proud;
                 }
             }
             return nearest < float.MaxValue ? nearest : -1f;
@@ -297,18 +297,18 @@ namespace SeamlessInteriors
                 return;
             }
 
-            string id = instance.Config.ResolvedInstanceId;
+            string instanceId = instance.Config.ResolvedInstanceId;
             // WindowWallCameras switched while inside: rebuilt next frame the other way, so the two
             // can be compared standing still (see WallCameras.cs).
-            if (s_WindowPortalInstanceId == id && s_WindowPortalCams != null && WallCameras.s_WallCamerasActive != WallCameras.WallCamerasWanted(instance))
+            if (s_WindowPortalInstanceId == instanceId && s_WindowPortalCams != null && WallCameras.s_WallCamerasActive != WallCameras.WallCamerasWanted(instance))
             {
                 TeardownWindowPortals();
                 return;
             }
-            if (s_WindowPortalInstanceId != id)
+            if (s_WindowPortalInstanceId != instanceId)
             {
                 TeardownWindowPortals();
-                if (!SetupWindowPortals(instance, id)) return;
+                if (!SetupWindowPortals(instance, instanceId)) return;
             }
 
             // A room with no windows the mod can read has nothing to draw, so the lists are checked before use.
@@ -1148,14 +1148,14 @@ namespace SeamlessInteriors
 
         // ─── SETUP AND TEARDOWN ───
 
-        private static bool SetupWindowPortals(SeamlessInteriorInstance instance, string id)
+        private static bool SetupWindowPortals(SeamlessInteriorInstance instance, string instanceId)
         {
             var openings = WindowOpenings.FindInteriorWindowOpenings(instance);
             if (openings.Count == 0)
             {
                 // Remembered anyway, so a building with no readable windows is not re-scanned
                 // every single frame the player stands in it.
-                s_WindowPortalInstanceId = id;
+                s_WindowPortalInstanceId = instanceId;
                 return false;
             }
 
@@ -1216,25 +1216,25 @@ namespace SeamlessInteriors
             // Pair each opening with the exterior pane it stands for, so every window renders from where that window actually is; needs the openings list, so it runs after the loop above.
             PairWindowOpeningsToShell(instance,
                 Environment.ShellPosition(instance) - instance.MasterInterior.transform.position);
-            if (WallCameras.s_WallCamerasActive) WallCameras.BuildWallGroups(id);
+            if (WallCameras.s_WallCamerasActive) WallCameras.BuildWallGroups(instanceId);
 
             // Each pane starts in the state its window has on record (matching the outside); an untouched window falls back to the preference, and one with no window outside uses its own record.
             s_WindowPortalSnowSlabApplied = InsideOutShowSnowSlab;
             BuildingWindowOverride glassRow;
             s_WindowPortalKeepsOwnGlass = BuildingWindowOverrides.TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out glassRow) && glassRow.RoomGlassKeepsOwnMaterial;
             for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
-                ApplyWindowPane(index, WindowFrostState.IsRoomPaneCleaned(id, index));
+                ApplyWindowPane(index, WindowFrostState.IsRoomPaneCleaned(instanceId, index));
 
-            s_WindowPortalInstanceId = id;
+            s_WindowPortalInstanceId = instanceId;
             ParkedRoomShadow.BeginHidingParkedRoomShadow(instance);
             ModServices.ParkedViewDistance.BeginLimitingParkedViewDistance(instance);
             HiddenWindows.BeginSkippingHiddenWindows(instance, s_WindowPortalOpenings.Count);
             WindowViewAmbient.BeginWindowViewAmbient();       // see WindowViewAmbient.cs
             IndoorMoonlight.BeginIndoorMoonlight();
-            BuildingToRoomSnow.QueueGlassSnow(instance, id);   // see WindowSnow.BuildingToRoom.cs
+            BuildingToRoomSnow.QueueGlassSnow(instance, instanceId);   // see WindowSnow.BuildingToRoom.cs
 
             if (ModLogger.IsVerbose)
-                ModLogger.Info($"[WINPORTAL] {id}: {openings.Count} window views out of the room ready, at most {s_WindowPortalSlotCount} drawn at once.");
+                ModLogger.Info($"[WINPORTAL] {instanceId}: {openings.Count} window views out of the room ready, at most {s_WindowPortalSlotCount} drawn at once.");
 
             return true;
         }
@@ -1495,12 +1495,12 @@ namespace SeamlessInteriors
         private static void TickPaintedPanesOnly()
         {
             SeamlessInteriorInstance instance = PlayerLocation.IsPlayerInside ? IndoorState.ResolveOccupiedInstance() : null;
-            string id = instance != null && instance.MasterInterior != null && instance.Config != null
+            string instanceId = instance != null && instance.MasterInterior != null && instance.Config != null
                         && instance.Config.ParkOffset != Vector3.zero ? instance.Config.ResolvedInstanceId : null;
-            if (id == s_PaintedPanesOnlyId) return;
+            if (instanceId == s_PaintedPanesOnlyId) return;
             EndPaintedPanesOnly();
-            if (id == null) return;
-            s_PaintedPanesOnlyId = id;
+            if (instanceId == null) return;
+            s_PaintedPanesOnlyId = instanceId;
             ShowPaintedPanesInParkedRoom(instance, WindowOpenings.FindInteriorWindowOpenings(instance));
         }
 
@@ -1652,9 +1652,8 @@ namespace SeamlessInteriors
             return Mathf.Abs(area) * 0.5f;
         }
 
-        // The frost texture left out past a shaped pane's glass: (x, y) over the cover's width and height, centred on
-        // `centre` (across, up from the glass's centre). Null for an ordinary pane.
-        // Plain floats, and each triangle tries only the pixels in its own box: this runs while a window is built.
+        // Frost mask for a shaped pane (null for an ordinary one): (x, y) over the cover, centred on `centre` from the glass centre.
+        // Plain floats, each triangle trying only the pixels in its own box, because this runs while a window is built.
         [System.Runtime.CompilerServices.MethodImpl(CoverLayers.CoverOptimised)]
         internal static float[] ShapedGlassFrostMask(InteriorWindowOpening opening, int size, float centreAcross, float centreUp, float width, float height, bool mirrored)
         {

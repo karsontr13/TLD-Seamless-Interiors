@@ -225,12 +225,12 @@ namespace SeamlessInteriors
 
         private static ExteriorFireEffect BuildExteriorFireEffect(SeamlessInteriorInstance instance)
         {
-            string id = instance.Config.ResolvedInstanceId;
+            string instanceId = instance.Config.ResolvedInstanceId;
             var effects = new ExteriorFireEffect
             {
                 Shell = instance.ExteriorShell,
                 // Neighbouring buildings must not flicker in step.
-                FlickerSeed = (id.GetHashCode() & 0xFFFF) * 0.001f,
+                FlickerSeed = (instanceId.GetHashCode() & 0xFFFF) * 0.001f,
             };
 
             try
@@ -239,14 +239,14 @@ namespace SeamlessInteriors
                     if (chimney != null) effects.Chimneys.Add(chimney);
                 effects.ChimneyMinutes = new float[effects.Chimneys.Count];
 
-                CollectWindowGlassSlots(effects, id);
+                CollectWindowGlassSlots(effects, instanceId);
                 CreateWindowGroundLights(instance, effects);
                 RescanExteriorEffectFires(instance, effects, Time.realtimeSinceStartup);
             }
             catch (System.Exception exception)
             {
                 effects.Failed = true;
-                ModLogger.ErrorOnce($"[EXT-FX] {id}: chimney and window scan failed", exception);
+                ModLogger.ErrorOnce($"[EXT-FX] {instanceId}: chimney and window scan failed", exception);
             }
 
             return effects;
@@ -258,7 +258,7 @@ namespace SeamlessInteriors
             effects.Fires.Clear();
             effects.FireChimney.Clear();
 
-            string id = instance.Config.ResolvedInstanceId;
+            string instanceId = instance.Config.ResolvedInstanceId;
             int viaGuid = 0, viaDistance = 0;
 
             foreach (var fire in instance.MasterInterior.GetComponentsInChildren<Il2Cpp.Fire>(true))
@@ -266,7 +266,7 @@ namespace SeamlessInteriors
                 if (fire == null) continue;
 
                 bool linked;
-                int chimney = ResolveFireChimney(effects, fire, id, out linked);
+                int chimney = ResolveFireChimney(effects, fire, instanceId, out linked);
                 effects.Fires.Add(fire);
                 effects.FireChimney.Add(chimney);
 
@@ -279,11 +279,11 @@ namespace SeamlessInteriors
             if (effects.Fires.Count > 0 && !effects.SummaryLogged)
             {
                 effects.SummaryLogged = true;
-                ModLogger.Info($"[EXT-FX] {id}: {effects.Fires.Count} fires, {effects.Chimneys.Count} chimneys ({viaGuid} fires to their own chimney, {viaDistance} fires bound to the nearest chimney), {effects.Windows.Count} window glass slots, {effects.GroundLights.Count} ground lights.");
+                ModLogger.Info($"[EXT-FX] {instanceId}: {effects.Fires.Count} fires, {effects.Chimneys.Count} chimneys ({viaGuid} fires to their own chimney, {viaDistance} fires bound to the nearest chimney), {effects.Windows.Count} window glass slots, {effects.GroundLights.Count} ground lights.");
             }
         }
 
-        private static int ResolveFireChimney(ExteriorFireEffect effects, Il2Cpp.Fire fire, string id, out bool linked)
+        private static int ResolveFireChimney(ExteriorFireEffect effects, Il2Cpp.Fire fire, string instanceId, out bool linked)
         {
             linked = false;
             if (effects.Chimneys.Count == 0) return -1;
@@ -302,7 +302,7 @@ namespace SeamlessInteriors
                     // lookup ran before the region had registered its chimneys.
                     if (cached >= 0) effects.ChimneyByGuid[guid] = cached;
                     else if (ModLogger.IsVerbose)
-                        ModLogger.Info($"[CHIMNEY] {id}: chimney '{guid}' is not on this building's shell, using the nearest chimney.");
+                        ModLogger.Info($"[CHIMNEY] {instanceId}: chimney '{guid}' is not on this building's shell, using the nearest chimney.");
                 }
 
                 if (cached >= 0)
@@ -409,7 +409,7 @@ namespace SeamlessInteriors
             return timeOfDay.IsNight() ? 1f : 0f;
         }
 
-        private static void CollectWindowGlassSlots(ExteriorFireEffect effects, string id)
+        private static void CollectWindowGlassSlots(ExteriorFireEffect effects, string instanceId)
         {
             EnsureGlowPropertyIds();
 
@@ -435,7 +435,7 @@ namespace SeamlessInteriors
                     if (!material.HasProperty(s_GlowColorId) || !material.HasProperty(s_GlowEmissiveStrengthId))
                     {
                         if (ModLogger.IsVerbose)
-                            ModLogger.Info($"[WINDOW] {id}: '{name}' glass has no color/emission property, skipped.");
+                            ModLogger.Info($"[WINDOW] {instanceId}: '{name}' glass has no color/emission property, skipped.");
                         continue;
                     }
 
@@ -597,12 +597,12 @@ namespace SeamlessInteriors
 
             Vector3 anchor = instance.Config.FallbackPosition;
             float playerOffsetX = playerPosition.x - anchor.x, playerOffsetY = playerPosition.y - anchor.y, playerOffsetZ = playerPosition.z - anchor.z;
-            float distSq = playerOffsetX * playerOffsetX + playerOffsetY * playerOffsetY + playerOffsetZ * playerOffsetZ;
+            float distanceSquared = playerOffsetX * playerOffsetX + playerOffsetY * playerOffsetY + playerOffsetZ * playerOffsetZ;
 
             bool windows = effects.Windows.Count > 0 && (SeamlessInteriorsMod.IsWindowGlowEnabled || preview);
             bool groundLights = effects.GroundLights.Count > 0 && (SeamlessInteriorsMod.IsWindowGroundGlowEnabled || preview)
-                                && distSq <= GROUND_GLOW_DISTANCE * GROUND_GLOW_DISTANCE;
-            bool flicker = SeamlessInteriorsMod.IsWindowGlowFlickerEnabled && distSq <= GLOW_FLICKER_DISTANCE * GLOW_FLICKER_DISTANCE;
+                                && distanceSquared <= GROUND_GLOW_DISTANCE * GROUND_GLOW_DISTANCE;
+            bool flicker = SeamlessInteriorsMod.IsWindowGlowFlickerEnabled && distanceSquared <= GLOW_FLICKER_DISTANCE * GLOW_FLICKER_DISTANCE;
 
             // Too far away to see a flicker: only follow real changes in brightness.
             if (!flicker && effects.GlowApplied && groundLights == effects.GroundLightsOn
@@ -650,14 +650,14 @@ namespace SeamlessInteriors
             s_ExteriorEffectsGlowActive = true;
         }
 
-        private static void SetGroundLights(ExteriorFireEffect effects, bool on)
+        private static void SetGroundLights(ExteriorFireEffect effects, bool isOn)
         {
-            if (effects.GroundLightsOn == on) return;
+            if (effects.GroundLightsOn == isOn) return;
 
             for (int index = 0; index < effects.GroundLights.Count; index++)
-                if (effects.GroundLights[index] != null) effects.GroundLights[index].enabled = on;
+                if (effects.GroundLights[index] != null) effects.GroundLights[index].enabled = isOn;
 
-            effects.GroundLightsOn = on;
+            effects.GroundLightsOn = isOn;
         }
 
         private static void ClearWindowGlow(ExteriorFireEffect effects)
@@ -777,15 +777,15 @@ namespace SeamlessInteriors
 
         private static void DumpExteriorFireEffect(SeamlessInteriorInstance instance, ExteriorFireEffect effects)
         {
-            string id = instance.Config.ResolvedInstanceId;
+            string instanceId = instance.Config.ResolvedInstanceId;
 
             if (effects.Failed || effects.Shell == null)
             {
-                ModLogger.Info($"[EXT-FX] {id} diagnosis: scan failed, exterior effects are off for this building.");
+                ModLogger.Info($"[EXT-FX] {instanceId} diagnosis: scan failed, exterior effects are off for this building.");
                 return;
             }
 
-            ModLogger.Info($"[EXT-FX] {id} diagnosis: shell='{effects.Shell.name}' active={effects.Shell.activeInHierarchy} night={ComputeNightFactor():F2} smoke={SeamlessInteriorsMod.IsChimneySmokeEnabled} glow={SeamlessInteriorsMod.IsWindowGlowEnabled} ground={SeamlessInteriorsMod.IsWindowGroundGlowEnabled} flicker={SeamlessInteriorsMod.IsWindowGlowFlickerEnabled} strength={SeamlessInteriorsMod.WindowGlowStrength:F2}/{SeamlessInteriorsMod.WindowGroundGlowStrength:F2}");
+            ModLogger.Info($"[EXT-FX] {instanceId} diagnosis: shell='{effects.Shell.name}' active={effects.Shell.activeInHierarchy} night={ComputeNightFactor():F2} smoke={SeamlessInteriorsMod.IsChimneySmokeEnabled} glow={SeamlessInteriorsMod.IsWindowGlowEnabled} ground={SeamlessInteriorsMod.IsWindowGroundGlowEnabled} flicker={SeamlessInteriorsMod.IsWindowGlowFlickerEnabled} strength={SeamlessInteriorsMod.WindowGlowStrength:F2}/{SeamlessInteriorsMod.WindowGroundGlowStrength:F2}");
 
             for (int chimneyIndex = 0; chimneyIndex < effects.Chimneys.Count; chimneyIndex++)
             {

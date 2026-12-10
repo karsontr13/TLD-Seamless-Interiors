@@ -46,12 +46,12 @@ namespace SeamlessInteriors
                 angle += (NextRandomFraction() - 0.5f) * 0.10f;
                 pointX += (float)System.Math.Cos(angle) / Aspect; pointY += (float)System.Math.Sin(angle);
                 if (pointX < 0 || pointY < 0 || pointX >= Size || pointY >= Size) break;
-                float at = startTime + travelledDistance * timePerStep;
-                Splat(pointX, pointY, width * (1f - 0.55f * travelledDistance / length), strength, at);
+                float stepTime = startTime + travelledDistance * timePerStep;
+                Splat(pointX, pointY, width * (1f - 0.55f * travelledDistance / length), strength, stepTime);
                 if (depth <= 0 || travelledDistance < next) continue;
                 float subLength = (length - travelledDistance) * (0.18f + NextRandomFraction() * 0.22f);
-                if (subLength > 3f) Branch(pointX, pointY, angle + side * (0.95f + NextRandomFraction() * 0.25f), subLength, at, timePerStep * 1.15f, depth - 1, width * 0.62f, strength * 0.85f);
-                if (NextRandomFraction() < 0.45f) Branch(pointX, pointY, angle - side * (0.95f + NextRandomFraction() * 0.25f), subLength * (0.6f + NextRandomFraction() * 0.5f), at, timePerStep * 1.15f, depth - 1, width * 0.62f, strength * 0.85f);
+                if (subLength > 3f) Branch(pointX, pointY, angle + side * (0.95f + NextRandomFraction() * 0.25f), subLength, stepTime, timePerStep * 1.15f, depth - 1, width * 0.62f, strength * 0.85f);
+                if (NextRandomFraction() < 0.45f) Branch(pointX, pointY, angle - side * (0.95f + NextRandomFraction() * 0.25f), subLength * (0.6f + NextRandomFraction() * 0.5f), stepTime, timePerStep * 1.15f, depth - 1, width * 0.62f, strength * 0.85f);
                 else side = -side;
                 next = travelledDistance + (depth == 2 ? 3f : 2f) + NextRandomFraction() * (depth == 2 ? 6f : 4f);
             }

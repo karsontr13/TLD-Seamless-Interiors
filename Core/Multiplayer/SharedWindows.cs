@@ -21,11 +21,11 @@ namespace SeamlessInteriors
         private static bool s_ApplyingSharedWindow;
 
         // "on" means cleaned, cleared or open, by the kind of change.
-        internal static void ShareWindowChange(string change, string instanceId, int window, bool on, float hoursSinceChange = 0f)
+        internal static void ShareWindowChange(string change, string instanceId, int window, bool isOn, float hoursSinceChange = 0f)
         {
             if (s_ApplyingSharedWindow || !MultiplayerCompat.IsInstalled) return;
             string key = instanceId + SHARED_WINDOW_KEY_SEPARATOR + change + SHARED_WINDOW_KEY_SEPARATOR + window.ToString(CultureInfo.InvariantCulture);
-            MultiplayerCompat.SendWindowState(key, on, hoursSinceChange);
+            MultiplayerCompat.SendWindowState(key, isOn, hoursSinceChange);
         }
 
         // Sends everything this player's save holds about the windows of the shared region, with each wipe's age.
@@ -74,7 +74,7 @@ namespace SeamlessInteriors
 
         // A live change has just happened. One read from the shared record is as old as the shared clock says;
         // without that age, only an open sash can be taken from the record.
-        internal static void ApplySharedWindowChange(string key, bool on, bool live, float? hoursSinceChange)
+        internal static void ApplySharedWindowChange(string key, bool isOn, bool live, float? hoursSinceChange)
         {
             string[] parts = key.Split(SHARED_WINDOW_KEY_SEPARATOR);
             int window;
@@ -88,17 +88,17 @@ namespace SeamlessInteriors
             s_ApplyingSharedWindow = true;
             try
             {
-                if (change == SHARED_BUILDING_WINDOW_FROST) ApplySharedFrost(instanceId, window, false, on, age);
-                else if (change == SHARED_ROOM_WINDOW_FROST) ApplySharedFrost(instanceId, window, true, on, age);
-                else if (change == SHARED_BUILDING_WINDOW_SNOW) ApplySharedSnow(instanceId, window, false, on, age);
-                else if (change == SHARED_ROOM_WINDOW_SNOW) ApplySharedSnow(instanceId, window, true, on, age);
-                else if (change == SHARED_ROOM_WINDOW_OPEN) WindowSashes.SetRoomWindowOpen(instanceId, window, on);
+                if (change == SHARED_BUILDING_WINDOW_FROST) ApplySharedFrost(instanceId, window, false, isOn, age);
+                else if (change == SHARED_ROOM_WINDOW_FROST) ApplySharedFrost(instanceId, window, true, isOn, age);
+                else if (change == SHARED_BUILDING_WINDOW_SNOW) ApplySharedSnow(instanceId, window, false, isOn, age);
+                else if (change == SHARED_ROOM_WINDOW_SNOW) ApplySharedSnow(instanceId, window, true, isOn, age);
+                else if (change == SHARED_ROOM_WINDOW_OPEN) WindowSashes.SetRoomWindowOpen(instanceId, window, isOn);
                 else return;
                 CoverLayers.MarkWindowCoverDirty();
             }
             finally { s_ApplyingSharedWindow = false; }
 
-            ModLogger.Info($"[SHARED-WINDOW] {instanceId}: window {window} '{change}' {(on ? "on" : "off")} from the shared world, {age:F1} h old.");
+            ModLogger.Info($"[SHARED-WINDOW] {instanceId}: window {window} '{change}' {(isOn ? "on" : "off")} from the shared world, {age:F1} h old.");
         }
 
         // The newer of this player's own wipe and the shared one counts, so a fire that held the frost off here still does.

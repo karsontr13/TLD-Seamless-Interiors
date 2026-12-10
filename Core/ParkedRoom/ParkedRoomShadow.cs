@@ -133,11 +133,11 @@ namespace SeamlessInteriors
             else renderer.shadowCastingMode = mode;
         }
 
-        private static void SetRendererEnabledDirect(Renderer renderer, bool on)
+        private static void SetRendererEnabledDirect(Renderer renderer, bool isOn)
         {
             ResolveRendererSetters();
-            if (s_SetRendererEnabledNative != null) s_SetRendererEnabledNative(renderer.Pointer, on);
-            else renderer.enabled = on;
+            if (s_SetRendererEnabledNative != null) s_SetRendererEnabledNative(renderer.Pointer, isOn);
+            else renderer.enabled = isOn;
         }
 
         // Off first, said once, and never tried again this session: a callback that throws does

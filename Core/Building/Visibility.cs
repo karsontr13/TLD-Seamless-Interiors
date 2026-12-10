@@ -95,31 +95,31 @@ namespace SeamlessInteriors
 
         private static bool IsAnimatedDoorPart(GameObject targetObject)
         {
-            int id = targetObject.GetInstanceID();
-            if (!s_DoorPartCache.TryGetValue(id, out bool door))
+            int unityId = targetObject.GetInstanceID();
+            if (!s_DoorPartCache.TryGetValue(unityId, out bool door))
             {
                 door = targetObject.GetComponentInParent<OpenClose>(true) != null || targetObject.GetComponentInParent<ObjectAnim>(true) != null
                     || targetObject.GetComponentInChildren<OpenClose>(true) != null;
-                s_DoorPartCache[id] = door;
+                s_DoorPartCache[unityId] = door;
             }
             return door;
         }
 
         private static void SetPartsHidden(GameObject targetObject, bool hide)
         {
-            int id = targetObject.GetInstanceID();
+            int unityId = targetObject.GetInstanceID();
             if (!hide && !targetObject.activeSelf) targetObject.SetActive(true);   // switched off by an older build
             if (hide)
             {
-                if (s_DoorPartsHidden.ContainsKey(id)) return;
+                if (s_DoorPartsHidden.ContainsKey(unityId)) return;
                 var off = new List<Component>();   // only what was on, so an open door keeps its collider off
                 foreach (var renderer in targetObject.GetComponents<Renderer>()) if (renderer != null && renderer.enabled) { renderer.enabled = false; off.Add(renderer); }
                 foreach (var collider in targetObject.GetComponents<Collider>()) if (collider != null && !collider.isTrigger && collider.enabled) { collider.enabled = false; off.Add(collider); }
-                s_DoorPartsHidden[id] = off;
+                s_DoorPartsHidden[unityId] = off;
             }
-            else if (s_DoorPartsHidden.TryGetValue(id, out var off))
+            else if (s_DoorPartsHidden.TryGetValue(unityId, out var off))
             {
-                s_DoorPartsHidden.Remove(id);
+                s_DoorPartsHidden.Remove(unityId);
                 foreach (var component in off)
                 {
                     if (component == null) continue;

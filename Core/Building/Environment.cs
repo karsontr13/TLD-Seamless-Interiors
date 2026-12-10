@@ -471,12 +471,12 @@ namespace SeamlessInteriors
             var placeable = transform.GetComponentInParent<Il2CppTLD.Placement.Placeable>();
             if (placeable == null) return false;
 
-            int id = placeable.GetInstanceID();
+            int unityId = placeable.GetInstanceID();
             bool inside;
-            if (!cache.TryGetValue(id, out inside))
+            if (!cache.TryGetValue(unityId, out inside))
             {
                 inside = SaveData.IsPositionInsideFull(instance, placeable.transform.position);
-                cache[id] = inside;
+                cache[unityId] = inside;
             }
             return inside;
         }
@@ -491,10 +491,10 @@ namespace SeamlessInteriors
             var revive = new List<GameObject>();
             foreach (var entry in dictionary)
             {
-                var info = entry.Value;
-                if (info == null || info.m_State != Il2CppTLD.Placement.PlacementState.Inactive) continue;
+                var placeableInfo = entry.Value;
+                if (placeableInfo == null || placeableInfo.m_State != Il2CppTLD.Placement.PlacementState.Inactive) continue;
 
-                var placeable = info.m_Handle;
+                var placeable = placeableInfo.m_Handle;
                 if (placeable == null || placeable.gameObject == null || placeable.gameObject.activeSelf) continue;
                 if (ModServices.PlayerRefs.IsPlayerRoot(placeable.transform.root)) continue;
                 if (ModServices.InteriorRegistry.IsUnderAnyMasterInterior(placeable.transform)) continue;
@@ -1203,20 +1203,20 @@ namespace SeamlessInteriors
             foreach (var pair in s_StrippedMaterialCache)
                 if (pair.Value == null) dead.Add(pair.Key);
 
-            foreach (int id in dead) s_StrippedMaterialCache.Remove(id);
+            foreach (int unityId in dead) s_StrippedMaterialCache.Remove(unityId);
         }
 
         private static Material GetLightmapStrippedMaterial(Material source)
         {
-            int id = source.GetInstanceID();
+            int unityId = source.GetInstanceID();
 
             Material cached;
-            if (s_StrippedMaterialCache.TryGetValue(id, out cached) && cached != null)
+            if (s_StrippedMaterialCache.TryGetValue(unityId, out cached) && cached != null)
                 return cached;
 
             Material copy = UnityEngine.Object.Instantiate(source);
             copy.DisableKeyword("LIGHTMAP_ON");
-            s_StrippedMaterialCache[id] = copy;
+            s_StrippedMaterialCache[unityId] = copy;
             return copy;
         }
 
@@ -1270,11 +1270,11 @@ namespace SeamlessInteriors
                 // have put its own material on a slot since, and that one is left alone.
                 Material[] current = renderer.sharedMaterials;
                 Material[] from = dark ? lightmappedRenderer.Stripped : lightmappedRenderer.Baked;
-                Material[] to = dark ? lightmappedRenderer.Baked : lightmappedRenderer.Stripped;
+                Material[] targetMaterials = dark ? lightmappedRenderer.Baked : lightmappedRenderer.Stripped;
                 bool changed = false;
                 for (int innerIndex = 0; innerIndex < current.Length && innerIndex < from.Length; innerIndex++)
                 {
-                    if (current[innerIndex] == from[innerIndex] && from[innerIndex] != to[innerIndex]) { current[innerIndex] = to[innerIndex]; changed = true; }
+                    if (current[innerIndex] == from[innerIndex] && from[innerIndex] != targetMaterials[innerIndex]) { current[innerIndex] = targetMaterials[innerIndex]; changed = true; }
                 }
                 if (changed) renderer.sharedMaterials = current;
             }
@@ -1845,9 +1845,9 @@ namespace SeamlessInteriors
             if (instance.Config == null || !IsShellGroup(instance.Config.ExteriorShellPrefabName))
                 return (instance.ExteriorShell.transform.position - eye).magnitude;
 
-            int id = instance.ExteriorShell.GetInstanceID();
+            int unityId = instance.ExteriorShell.GetInstanceID();
             Bounds box;
-            if (!s_ShellGroupBounds.TryGetValue(id, out box))
+            if (!s_ShellGroupBounds.TryGetValue(unityId, out box))
             {
                 bool any = false;
                 foreach (var meshRenderer in instance.ExteriorShell.GetComponentsInChildren<MeshRenderer>(false))
@@ -1855,7 +1855,7 @@ namespace SeamlessInteriors
                     if (!any) { box = meshRenderer.bounds; any = true; } else box.Encapsulate(meshRenderer.bounds);
                 }
                 if (!any) box = new Bounds(ShellPosition(instance), Vector3.zero);
-                s_ShellGroupBounds[id] = box;
+                s_ShellGroupBounds[unityId] = box;
             }
             return Mathf.Sqrt(box.SqrDistance(eye));
         }

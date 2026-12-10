@@ -143,27 +143,27 @@ namespace SeamlessInteriors
         }
 
         // The building an object belongs to (its clone, or the building it stands in); null outdoors.
-        public static string GetInteriorIdOf(GameObject go)
+        public static string GetInteriorIdOf(GameObject gameObject)
         {
-            if (go == null) return null;
+            if (gameObject == null) return null;
             try
             {
-                SeamlessInteriorInstance owner = ModServices.InteriorRegistry.FindInstanceOwning(go.transform);
+                SeamlessInteriorInstance owner = ModServices.InteriorRegistry.FindInstanceOwning(gameObject.transform);
                 if (owner != null) return owner.Config.ResolvedInstanceId;
 
-                return GetInteriorIdAt(go.transform.position);
+                return GetInteriorIdAt(gameObject.transform.position);
             }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[API] GetInteriorIdOf failed", exception); return null; }
         }
 
         // Part of a building whose clone is closed right now: its Update does not run and it is
         // not in the visible world, even though managers such as FireManager may still list it.
-        public static bool IsInClosedInterior(GameObject go)
+        public static bool IsInClosedInterior(GameObject gameObject)
         {
-            if (go == null) return false;
+            if (gameObject == null) return false;
             try
             {
-                SeamlessInteriorInstance owner = ModServices.InteriorRegistry.FindInstanceOwning(go.transform);
+                SeamlessInteriorInstance owner = ModServices.InteriorRegistry.FindInstanceOwning(gameObject.transform);
                 return owner != null && owner.MasterInterior != null && !owner.MasterInterior.activeInHierarchy;
             }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[API] IsInClosedInterior failed", exception); return false; }

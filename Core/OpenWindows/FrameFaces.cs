@@ -34,7 +34,7 @@ namespace SeamlessInteriors
 
         // The texture point on the room-most face at (a, b), or fallback when no face lies there; tri is that
         // face's first index in the triangle list, or -1.
-        public Vector2 TextureCoordinateAt(Vector2 at, Vector2 fallback, out int triangle)
+        public Vector2 TextureCoordinateAt(Vector2 point, Vector2 fallback, out int triangle)
         {
             triangle = -1;
             if (TextureCoordinates.Length != ProjectedPoints.Length) return fallback;
@@ -47,7 +47,7 @@ namespace SeamlessInteriors
                 if (OutwardDistances[firstIndex] > 0.01f || OutwardDistances[firstIndex] < -0.15f || System.Math.Abs(OutwardDistances[firstIndex] - OutwardDistances[secondIndex]) > 0.003f || System.Math.Abs(OutwardDistances[firstIndex] - OutwardDistances[thirdIndex]) > 0.003f || OutwardDistances[firstIndex] >= best) continue;
                 Vector2 corner = ProjectedPoints[firstIndex], secondCorner = ProjectedPoints[secondIndex], thirdCorner = ProjectedPoints[thirdIndex];
                 Vector2 firstEdge = new Vector2(secondCorner.x - corner.x, secondCorner.y - corner.y), secondEdge = new Vector2(thirdCorner.x - corner.x, thirdCorner.y - corner.y);
-                Vector2 pointOffset = new Vector2(at.x - corner.x, at.y - corner.y);
+                Vector2 pointOffset = new Vector2(point.x - corner.x, point.y - corner.y);
                 float determinant = firstEdge.x * secondEdge.y - secondEdge.x * firstEdge.y;
                 if (System.Math.Abs(determinant) < 1e-8f) continue;
                 float firstWeight = (pointOffset.x * secondEdge.y - secondEdge.x * pointOffset.y) / determinant, secondWeight = (firstEdge.x * pointOffset.y - pointOffset.x * firstEdge.y) / determinant;

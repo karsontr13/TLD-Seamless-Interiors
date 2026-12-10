@@ -203,7 +203,7 @@ namespace SeamlessInteriors
         }
 
         // The game only accepts its player tag; if it refused, the state is set by hand so indoor rules still apply.
-        private static void MakeSureSpaceTaken(IndoorSpaceTrigger space, string id)
+        private static void MakeSureSpaceTaken(IndoorSpaceTrigger space, string instanceId)
         {
             PlayerManager playerManager = GameManager.GetPlayerManagerComponent();
             if (playerManager == null) return;
@@ -213,11 +213,11 @@ namespace SeamlessInteriors
                 if (!s_ReportedFirstSpace)
                 {
                     s_ReportedFirstSpace = true;
-                    ModLogger.Info($"[VANILLA-SPACE] {id}: the player entered the game's own indoor space.");
+                    ModLogger.Info($"[VANILLA-SPACE] {instanceId}: the player entered the game's own indoor space.");
                 }
                 else if (ModLogger.IsVerbose)
                 {
-                    ModLogger.Info($"[VANILLA-SPACE] {id}: the player entered the indoor space.");
+                    ModLogger.Info($"[VANILLA-SPACE] {instanceId}: the player entered the indoor space.");
                 }
                 return;
             }
@@ -226,7 +226,7 @@ namespace SeamlessInteriors
             {
                 s_WarnedSpaceRefused = true;
                 GameObject player = GameManager.GetPlayerObject();
-                ModLogger.Warning($"[VANILLA-SPACE] {id}: the game did not accept the indoor space (player tag '{(player != null ? player.tag : "?")}'), so it was set by hand.");
+                ModLogger.Warning($"[VANILLA-SPACE] {instanceId}: the game did not accept the indoor space (player tag '{(player != null ? player.tag : "?")}'), so it was set by hand.");
             }
 
             var list = playerManager.m_IndoorSpaceTriggers;
@@ -682,8 +682,8 @@ namespace SeamlessInteriors
                         s_BuildingRoots[pair.Value.MasterInterior.GetInstanceID()] = pair.Key;
             }
 
-            string id;
-            return s_BuildingRoots.TryGetValue(transform.root.gameObject.GetInstanceID(), out id) ? id : null;
+            string instanceId;
+            return s_BuildingRoots.TryGetValue(transform.root.gameObject.GetInstanceID(), out instanceId) ? instanceId : null;
         }
 
         // Save name guard: if a mod hands a building's scene name back to the game as the loaded scene, the loaded region's name is written instead.

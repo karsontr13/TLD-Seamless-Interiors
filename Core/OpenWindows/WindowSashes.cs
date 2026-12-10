@@ -524,10 +524,10 @@ namespace SeamlessInteriors
         }
 
         // The texture point on the room-most face of the mesh at (a, b), or fallback when no face lies there.
-        private static Vector2 FaceTextureCoordinateAt(MeshFilter meshFilter, Vector3 origin, Vector3 firstAxis, Vector3 secondAxis, Vector3 outwardDirection, Vector2 at, Vector2 fallback)
+        private static Vector2 FaceTextureCoordinateAt(MeshFilter meshFilter, Vector3 origin, Vector3 firstAxis, Vector3 secondAxis, Vector3 outwardDirection, Vector2 point, Vector2 fallback)
         {
             int triangle;
-            return new FrameFaces(meshFilter, origin, firstAxis, secondAxis, outwardDirection).TextureCoordinateAt(at, fallback, out triangle);
+            return new FrameFaces(meshFilter, origin, firstAxis, secondAxis, outwardDirection).TextureCoordinateAt(point, fallback, out triangle);
         }
 
         // cutFrame: the frame's rail gives up its room half so the sash can pass it. Off for the view from
@@ -1213,9 +1213,9 @@ namespace SeamlessInteriors
         }
 
         // The texture point at (a, b) of a rectangle quad, from its four corners' points.
-        internal static Vector2 QuadTextureCoordinate(float[] firstCoordinates, float[] secondCoordinates, Vector2[] cornerTextureCoordinates, float firstMinimum, float firstMaximum, float secondMinimum, float secondMaximum, float at, float secondTarget)
+        internal static Vector2 QuadTextureCoordinate(float[] firstCoordinates, float[] secondCoordinates, Vector2[] cornerTextureCoordinates, float firstMinimum, float firstMaximum, float secondMinimum, float secondMaximum, float stepTime, float secondTarget)
         {
-            float firstFraction = (at - firstMinimum) / (firstMaximum - firstMinimum), secondFraction = (secondTarget - secondMinimum) / (secondMaximum - secondMinimum);
+            float firstFraction = (stepTime - firstMinimum) / (firstMaximum - firstMinimum), secondFraction = (secondTarget - secondMinimum) / (secondMaximum - secondMinimum);
             Vector2 textureCoordinateLowLow = Vector2.zero, textureCoordinateHighLow = Vector2.zero, textureCoordinateLowHigh = Vector2.zero, textureCoordinateHighHigh = Vector2.zero;
             for (int index = 0; index < 4; index++)
             {

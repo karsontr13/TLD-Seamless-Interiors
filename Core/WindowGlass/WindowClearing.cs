@@ -209,13 +209,13 @@ namespace SeamlessInteriors
             LoadingScreen.ShowScreenNotice(s_DoorWindowCleanMode ? "Door windows: cleaning" : "Doors: enter and exit", 2.5f);
         }
 
-        private static void SetDoorWindowCleanMode(bool on)
+        private static void SetDoorWindowCleanMode(bool isOn)
         {
             ReleaseCleanDoor();
             foreach (var door in s_DoorWindowCleanDoors) if (door != null) door.enabled = true;
             s_DoorWindowCleanDoors.Clear();
-            s_DoorWindowCleanMode = on;
-            if (!on) return;
+            s_DoorWindowCleanMode = isOn;
+            if (!isOn) return;
             foreach (var cleanTarget in s_CleanTargets)
                 foreach (var door in cleanTarget.Doors)
                     if (door != null && door.enabled && !s_DoorWindowCleanDoors.Contains(door)) { door.enabled = false; s_DoorWindowCleanDoors.Add(door); }
@@ -453,25 +453,25 @@ namespace SeamlessInteriors
         {
             try
             {
-                string id;
+                string instanceId;
                 if (target.Inside)
                 {
-                    id = WindowPortals.s_WindowPortalInstanceId;
+                    instanceId = WindowPortals.s_WindowPortalInstanceId;
                     WindowPortals.SetWindowPaneCleared(target.Index, true);
                     // Through an open window the snow outside is in reach too.
                     if (WindowSashes.IsAnySashOpen(target.Index))
                     {
                         int window = target.Index < WindowPortals.s_WindowPortalSpot.Count ? WindowPortals.s_WindowPortalSpot[target.Index] : -1;
-                        if (window >= 0) WindowCover.ClearWindowSnow(id, window, false);
-                        else WindowCover.ClearWindowSnow(id, target.Index, true);
+                        if (window >= 0) WindowCover.ClearWindowSnow(instanceId, window, false);
+                        else WindowCover.ClearWindowSnow(instanceId, target.Index, true);
                         CoverLayers.MarkWindowCoverDirty();
                     }
                 }
                 else
                 {
-                    id = OutsideInPortals.s_OutsideInInstanceId;
-                    WindowFrostState.SetWindowCleaned(id, target.Index, true);
-                    WindowCover.ClearWindowSnow(id, target.Index, false);
+                    instanceId = OutsideInPortals.s_OutsideInInstanceId;
+                    WindowFrostState.SetWindowCleaned(instanceId, target.Index, true);
+                    WindowCover.ClearWindowSnow(instanceId, target.Index, false);
                 }
                 if (target.GameObject != null) target.GameObject.SetActive(false);
                 // A cleaned door window gives its door straight back.
@@ -481,7 +481,7 @@ namespace SeamlessInteriors
                     LoadingScreen.ShowScreenNotice("Doors: enter and exit", 2.5f);
                 }
 
-                ModLogger.Info($"[WINDOW-CLEAN] {id}: {(target.Inside ? "room" : "building")} window {target.Index} cleaned by hand.");
+                ModLogger.Info($"[WINDOW-CLEAN] {instanceId}: {(target.Inside ? "room" : "building")} window {target.Index} cleaned by hand.");
             }
             catch (System.Exception exception)
             {

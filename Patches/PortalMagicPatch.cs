@@ -171,8 +171,8 @@ namespace SeamlessInteriors
                 foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
                 {
                     // Measured to the nearer half of the building, since a parked clone's exit doors are nowhere near FallbackPosition.
-                    float distToFallback = instance.DistanceFrom(door.transform.position);
-                    if (distToFallback < 30f && distToFallback < bestDistance)
+                    float distanceToFallback = instance.DistanceFrom(door.transform.position);
+                    if (distanceToFallback < 30f && distanceToFallback < bestDistance)
                     {
                         bool canEnter = door.m_SceneToLoad == instance.Config.InteriorSceneBaseName;
                         bool canExit = instance.MasterInterior != null && door.transform.IsChildOf(instance.MasterInterior.transform);
@@ -180,7 +180,7 @@ namespace SeamlessInteriors
                         // At least one must hold, otherwise this door is not this instance's.
                         if (!canEnter && !canExit) continue;
 
-                        bestDistance = distToFallback;
+                        bestDistance = distanceToFallback;
                         matchedInstance = instance;
                         isEntering = canEnter;
                         isExiting = !canEnter && canExit;
@@ -345,14 +345,14 @@ namespace SeamlessInteriors
         // Arriving indoors, the player faces into the room: the direction is from the room door to the landing spot; with no door within reach the facing is left as it was.
         private const float ENTRY_FACING_DOOR_REACH = 3f;
 
-        private static Quaternion FacingIntoRoom(SeamlessInteriorInstance instance, Vector3 spawnPos, Quaternion asWas)
+        private static Quaternion FacingIntoRoom(SeamlessInteriorInstance instance, Vector3 spawnPosition, Quaternion asWas)
         {
             if (instance == null || instance.MasterInterior == null) return asWas;
             Vector3 best = Vector3.zero; float bestSquaredDistance = ENTRY_FACING_DOOR_REACH * ENTRY_FACING_DOOR_REACH;
             foreach (var door in instance.MasterInterior.GetComponentsInChildren<LoadScene>(true))
             {
                 if (door == null) continue;
-                Vector3 away = spawnPos - door.transform.position;
+                Vector3 away = spawnPosition - door.transform.position;
                 away.y = 0f;
                 float squaredDistance = away.sqrMagnitude;
                 if (squaredDistance < bestSquaredDistance && squaredDistance > 0.01f) { bestSquaredDistance = squaredDistance; best = away; }
@@ -422,11 +422,11 @@ namespace SeamlessInteriors
 
                 if (Mathf.Abs(yDelta) > 1.0f)
                 {
-                    float distToHigh = Mathf.Abs(spawnPosition.y - instance.MasterInterior.transform.position.y);
-                    float distToLow = Mathf.Abs(spawnPosition.y - instance.ExteriorShell.transform.position.y);
+                    float distanceToHigh = Mathf.Abs(spawnPosition.y - instance.MasterInterior.transform.position.y);
+                    float distanceToLow = Mathf.Abs(spawnPosition.y - instance.ExteriorShell.transform.position.y);
 
                     // Closer to the raised clone scene (MasterInterior) means that lift (yDelta) is baked into spawnPos, so it is subtracted to reach the shell's ground level.
-                    if (distToHigh < distToLow)
+                    if (distanceToHigh < distanceToLow)
                     {
                         spawnPosition.y -= yDelta;
                         if (ModLogger.IsVerbose)
@@ -664,9 +664,9 @@ namespace SeamlessInteriors
 
         private const float SNAP_LIFT = 0f;
 
-        internal static Vector3 SnapToGround(Vector3 pos)
+        internal static Vector3 SnapToGround(Vector3 position)
         {
-            Vector3 rayOrigin = pos + Vector3.up * 0.5f;
+            Vector3 rayOrigin = position + Vector3.up * 0.5f;
             float maximumDrop = 2.5f;
 
             RaycastHit[] hits = Physics.RaycastAll(rayOrigin, Vector3.down, maximumDrop + 0.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
@@ -690,9 +690,9 @@ namespace SeamlessInteriors
 
             // The landing is exactly on the surface with no margin: a margin of centimetres made the player visibly drop on arrival, and zero never read below the surface.
             if (bestHit.HasValue)
-                return new Vector3(pos.x, bestHit.Value.point.y + SNAP_LIFT, pos.z);
+                return new Vector3(position.x, bestHit.Value.point.y + SNAP_LIFT, position.z);
 
-            return pos;
+            return position;
         }
 
         // Through black at the door: a short fade to black, hold and fade back (0.25 s each) wherever this mod moves the player itself; the first use of the door starts the fade and the fade then uses it again with s_DoorFadeThrough set.

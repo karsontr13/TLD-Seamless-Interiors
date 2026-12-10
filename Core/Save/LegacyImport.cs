@@ -430,17 +430,17 @@ namespace SeamlessInteriors
         }
 
         // Reads one entry out of the current save slot as a raw string; scene data is stored as a JSON string or as the object itself depending on version, so both are tried.
-        internal static bool TryLoadSlotString(string saveName, string id, bool byGuid, out string raw)
+        internal static bool TryLoadSlotString(string saveName, string slotKey, bool byGuid, out string raw)
         {
             raw = null;
-            if (string.IsNullOrEmpty(saveName) || string.IsNullOrEmpty(id)) return false;
+            if (string.IsNullOrEmpty(saveName) || string.IsNullOrEmpty(slotKey)) return false;
 
             try
             {
                 string asString;
                 bool succeeded = byGuid
-                    ? SaveGameSlots.TryLoadDataFromSlotUsingGuid<string>(saveName, id, out asString)
-                    : SaveGameSlots.TryLoadDataFromSlot<string>(saveName, id, out asString);
+                    ? SaveGameSlots.TryLoadDataFromSlotUsingGuid<string>(saveName, slotKey, out asString)
+                    : SaveGameSlots.TryLoadDataFromSlot<string>(saveName, slotKey, out asString);
 
                 // The result is only trusted when it looks like scene save data.
                 if (succeeded && LooksLikeSceneSave(asString))
@@ -452,7 +452,7 @@ namespace SeamlessInteriors
             catch (System.Exception exception)
             {
                 if (ModLogger.IsVerbose)
-                    ModLogger.Info($"[LEGACY] Slot read (string) failed: id={id} byGuid={byGuid} - {exception.Message}");
+                    ModLogger.Info($"[LEGACY] Slot read (string) failed: id={slotKey} byGuid={byGuid} - {exception.Message}");
             }
 
             // Fallback: the entry is stored as the object, not as text.
@@ -460,8 +460,8 @@ namespace SeamlessInteriors
             {
                 SceneSaveGameFormat asObject;
                 bool succeeded = byGuid
-                    ? SaveGameSlots.TryLoadDataFromSlotUsingGuid<SceneSaveGameFormat>(saveName, id, out asObject)
-                    : SaveGameSlots.TryLoadDataFromSlot<SceneSaveGameFormat>(saveName, id, out asObject);
+                    ? SaveGameSlots.TryLoadDataFromSlotUsingGuid<SceneSaveGameFormat>(saveName, slotKey, out asObject)
+                    : SaveGameSlots.TryLoadDataFromSlot<SceneSaveGameFormat>(saveName, slotKey, out asObject);
 
                 if (succeeded && asObject != null)
                 {
@@ -472,7 +472,7 @@ namespace SeamlessInteriors
             catch (System.Exception exception)
             {
                 if (ModLogger.IsVerbose)
-                    ModLogger.Info($"[LEGACY] Slot read (object) failed: id={id} byGuid={byGuid} - {exception.Message}");
+                    ModLogger.Info($"[LEGACY] Slot read (object) failed: id={slotKey} byGuid={byGuid} - {exception.Message}");
             }
 
             return false;
@@ -515,12 +515,12 @@ namespace SeamlessInteriors
                 yield break;
             }
 
-            string id = instance.Config.ResolvedInstanceId;
+            string instanceId = instance.Config.ResolvedInstanceId;
 
             string raw = null;
             bool read = false;
             try { read = TryReadLegacyBlob(instance, out raw); }
-            catch (System.Exception exception) { ModLogger.ErrorOnce($"[LEGACY] {id}: the save could not be read", exception); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce($"[LEGACY] {instanceId}: the save could not be read", exception); }
 
             if (!read || string.IsNullOrEmpty(raw))
             {
@@ -535,7 +535,7 @@ namespace SeamlessInteriors
 
             SceneSaveGameFormat saveFormat = null;
             try { saveFormat = Utils.DeserializeObject<SceneSaveGameFormat>(raw); }
-            catch (System.Exception exception) { ModLogger.ErrorOnce($"[LEGACY] {id}: SceneSaveGameFormat could not be parsed", exception); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce($"[LEGACY] {instanceId}: SceneSaveGameFormat could not be parsed", exception); }
 
             if (saveFormat == null)
             {
@@ -563,50 +563,50 @@ namespace SeamlessInteriors
             // Create the player's own furniture right now, for the same reason: a crafted
             // container has to EXIST before the container pass can find it.
             try { SaveData.RestoreSpawnedPlaceables(instance); }
-            catch (System.Exception exception) { ModLogger.ErrorOnce($"[LEGACY] {id}: placed-object creation error", exception); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce($"[LEGACY] {instanceId}: placed-object creation error", exception); }
 
             // Curing box contents and framed photos sit in their own lists of the old save.
             try { DecorationState.TranscodeDecorationStates(instance, saveFormat); }
-            catch (System.Exception exception) { ModLogger.ErrorOnce($"[LEGACY] {id}: curing box/photo transfer error", exception); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce($"[LEGACY] {instanceId}: curing box/photo transfer error", exception); }
             yield return null;
 
             // ─── 2. Container contents ───
             try { containerCount = TranscodeContainers(instance, saveFormat); }
-            catch (System.Exception exception) { ModLogger.ErrorOnce($"[LEGACY] {id}: container import error", exception); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce($"[LEGACY] {instanceId}: container import error", exception); }
             yield return null;
 
             // ─── 3. Loose gear ───
             try { gearCount = TranscodeGear(instance, saveFormat); }
-            catch (System.Exception exception) { ModLogger.ErrorOnce($"[LEGACY] {id}: gear import error", exception); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce($"[LEGACY] {instanceId}: gear import error", exception); }
             yield return null;
 
             // ─── 4. Broken / harvested / opened objects ───
             try { stateCount = TranscodeInteractiveStates(instance, saveFormat); }
-            catch (System.Exception exception) { ModLogger.ErrorOnce($"[LEGACY] {id}: interaction state import error", exception); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce($"[LEGACY] {instanceId}: interaction state import error", exception); }
             yield return null;
 
             // ─── 5. Safehouse "clear junk" flag ───
             try { TranscodeJunk(instance, saveFormat); }
-            catch (System.Exception exception) { ModLogger.ErrorOnce($"[LEGACY] {id}: junk state import error", exception); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce($"[LEGACY] {instanceId}: junk state import error", exception); }
 
             // ─── 6. Fires still burning in the old save ───
             try { TranscodeFires(instance, saveFormat); }
-            catch (System.Exception exception) { ModLogger.ErrorOnce($"[LEGACY] {id}: fire import error", exception); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce($"[LEGACY] {instanceId}: fire import error", exception); }
 
             WriteLegacyMarker(instance, "imported", instance.LegacySourceId,
                               gearCount, containerCount, stateCount, placeableCount);
             instance.LegacyImport = LegacyImportState.Done;
 
-            ModLogger.Info($"[LEGACY] {id}: old save imported - {gearCount} items, {containerCount} containers, {stateCount} interaction states, {placeableCount} placed objects.");
+            ModLogger.Info($"[LEGACY] {instanceId}: old save imported - {gearCount} items, {containerCount} containers, {stateCount} interaction states, {placeableCount} placed objects.");
         }
 
         // The import was promised but could not be delivered: the "loot already generated" flag is cleared again so the next region load rolls the building's loot normally.
         private static void FailLegacyImport(SeamlessInteriorInstance instance, string result, string why)
         {
-            string id = instance.Config.ResolvedInstanceId;
+            string instanceId = instance.Config.ResolvedInstanceId;
 
-            ModLogger.Warning($"[LEGACY] {id}: {why}. Import canceled.");
-            ModLogger.Warning($"[LEGACY] {id}: this building may show too much loot this session; it will return to the normal loot flow on the next region load. It is tried again on a new save of this game.");
+            ModLogger.Warning($"[LEGACY] {instanceId}: {why}. Import canceled.");
+            ModLogger.Warning($"[LEGACY] {instanceId}: this building may show too much loot this session; it will return to the normal loot flow on the next region load. It is tried again on a new save of this game.");
 
             Spawning.SetLootGenerated(instance.Config, false);
 
@@ -1107,19 +1107,19 @@ namespace SeamlessInteriors
 
             for (int index = 0; index < list.Count; index++)
             {
-                Il2CppTLD.Placement.PlaceableInfoSaveData info = null;
-                try { info = list[index]; }
+                Il2CppTLD.Placement.PlaceableInfoSaveData placeableInfo = null;
+                try { placeableInfo = list[index]; }
                 catch (System.Exception exception) { ModLogger.ErrorOnce("[LEGACY] Reading a placed object's save record failed", exception); }
 
                 // Only the guid is required: a "removed" record is a tombstone that carries nothing else.
-                if (info == null || string.IsNullOrEmpty(info.m_Guid)) continue;
+                if (placeableInfo == null || string.IsNullOrEmpty(placeableInfo.m_Guid)) continue;
 
                 try
                 {
-                    var state = info.m_State;
+                    var state = placeableInfo.m_State;
 
                     Il2CppTLD.Placement.Placeable target;
-                    bool inClone = existing.TryGetValue(info.m_Guid, out target) && target != null;
+                    bool inClone = existing.TryGetValue(placeableInfo.m_Guid, out target) && target != null;
 
                     // Census only - no behaviour depends on these.
                     switch (state)
@@ -1130,18 +1130,18 @@ namespace SeamlessInteriors
                         case Il2CppTLD.Placement.PlacementState.Inactive: inactiveStateCount++; break;
                         case Il2CppTLD.Placement.PlacementState.Unregistered: unregisteredStateCount++; break;
                     }
-                    if (info.m_Serialized != null) withPayload++;
+                    if (placeableInfo.m_Serialized != null) withPayload++;
                     if (inClone) guidHits++;
 
                     // Never touch something the player is holding or carrying.
                     if (inClone && InteriorQueries.IsPlayerOrInventory(target.transform)) continue;
 
-                    if (!TryApplyLegacyPlaceable(state, inClone, target, instance, info, ref removedCount, ref missingRemovals, interiorTransform, ref movedCount, ref applied, spawnEntries, ref spawnCount)) continue;
+                    if (!TryApplyLegacyPlaceable(state, inClone, target, instance, placeableInfo, ref removedCount, ref missingRemovals, interiorTransform, ref movedCount, ref applied, spawnEntries, ref spawnCount)) continue;
                 }
                 catch (System.Exception exception)
                 {
                     if (ModLogger.IsVerbose)
-                        ModLogger.Info($"[LEGACY-PLACEABLE] '{info.m_Guid}' could not be applied: {exception.Message}");
+                        ModLogger.Info($"[LEGACY-PLACEABLE] '{placeableInfo.m_Guid}' could not be applied: {exception.Message}");
                 }
 
                 if (ModServices.FrameBudget.Exceeded())
@@ -1170,7 +1170,7 @@ namespace SeamlessInteriors
         }
 
         // Removes, moves or records one piece of furniture from the vanilla placement list.
-        private static bool TryApplyLegacyPlaceable(Il2CppTLD.Placement.PlacementState state, bool inClone, Il2CppTLD.Placement.Placeable target, SeamlessInteriorInstance instance, Il2CppTLD.Placement.PlaceableInfoSaveData info, ref int removedCount, ref int missingRemovals, Transform interiorTransform, ref int movedCount, ref int applied, List<string> spawnEntries, ref int spawnCount)
+        private static bool TryApplyLegacyPlaceable(Il2CppTLD.Placement.PlacementState state, bool inClone, Il2CppTLD.Placement.Placeable target, SeamlessInteriorInstance instance, Il2CppTLD.Placement.PlaceableInfoSaveData placeableInfo, ref int removedCount, ref int missingRemovals, Transform interiorTransform, ref int movedCount, ref int applied, List<string> spawnEntries, ref int spawnCount)
         {
             // (c) Things no longer in the building: the template copy of a chair the player picked up or broke down is switched off.
             if (state == Il2CppTLD.Placement.PlacementState.Removed ||
@@ -1182,11 +1182,11 @@ namespace SeamlessInteriors
                 {
                     target.gameObject.SetActive(false);
                     target.m_Invalidated = true;
-                    instance.LegacyRemovedGuids.Add(info.m_Guid);
+                    instance.LegacyRemovedGuids.Add(placeableInfo.m_Guid);
                     removedCount++;
 
                     if (ModLogger.IsVerbose)
-                        ModLogger.Info($"[LEGACY-PLACEABLE] REMOVED: '{target.gameObject.name}' guid={info.m_Guid}");
+                        ModLogger.Info($"[LEGACY-PLACEABLE] REMOVED: '{target.gameObject.name}' guid={placeableInfo.m_Guid}");
                 }
                 else
                 {
@@ -1195,7 +1195,7 @@ namespace SeamlessInteriors
                 return false;
             }
 
-            var data = info.m_Serialized;
+            var data = placeableInfo.m_Serialized;
             if (data == null) return false;
 
             if (inClone)
@@ -1219,10 +1219,10 @@ namespace SeamlessInteriors
                 string serialized = Utils.SerializeObject(data);
                 if (!string.IsNullOrEmpty(serialized))
                 {
-                    spawnEntries.Add($"{{\"g\":\"{SaveText.EscapeJson(info.m_Guid)}\",\"d\":\"{SaveText.EscapeJson(serialized)}\"}}");
+                    spawnEntries.Add($"{{\"g\":\"{SaveText.EscapeJson(placeableInfo.m_Guid)}\",\"d\":\"{SaveText.EscapeJson(serialized)}\"}}");
 
                     // Mark it as the player's own from the moment it is imported, so later passes never mistake it for scene furniture.
-                    instance.SpawnedPlaceableGuids.Add(info.m_Guid);
+                    instance.SpawnedPlaceableGuids.Add(placeableInfo.m_Guid);
 
                     spawnCount++;
                     applied++;

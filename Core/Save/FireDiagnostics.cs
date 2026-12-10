@@ -55,7 +55,7 @@ namespace SeamlessInteriors
 
         private static string DescribeFire(SeamlessInteriorInstance instance, Il2Cpp.Fire fire)
         {
-            string id = instance.Config.ResolvedInstanceId;
+            string instanceId = instance.Config.ResolvedInstanceId;
             string name = "?";
             string guid = "(none)";
             string burning = "?", life = "?", elapsed = "?", state = "?", registered = "?";
@@ -83,7 +83,7 @@ namespace SeamlessInteriors
             Vector3 position = Vector3.zero;
             try { position = fire.transform.position; } catch (System.Exception exception) { ModLogger.ErrorOnce("[FIRE-DIAG] fire.transform.position failed", exception); }
 
-            return $"{id} '{name}' parent={parent} pos=({position.x:F2},{position.y:F2},{position.z:F2}) " +
+            return $"{instanceId} '{name}' parent={parent} pos=({position.x:F2},{position.y:F2},{position.z:F2}) " +
                    $"guid={guid} burning={burning} remainingLifeSeconds={life} elapsed={elapsed} " +
                    $"state={state} registered={registered} active={activeSelf}";
         }

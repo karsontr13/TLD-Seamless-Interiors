@@ -286,13 +286,13 @@ namespace SeamlessInteriors
         // The retry budget is kept by building id outside the building's own state and refilled when the building leaves dressing range.
         internal static readonly Dictionary<string, int> s_OutsideInRetriesLeft = new Dictionary<string, int>();
 
-        private static bool TakeOutsideInRetry(string id)
+        private static bool TakeOutsideInRetry(string instanceId)
         {
-            if (id == null) return false;
+            if (instanceId == null) return false;
             int left;
-            if (!s_OutsideInRetriesLeft.TryGetValue(id, out left)) left = OUTSIDE_IN_MAXIMUM_PAIRING_RETRIES;
+            if (!s_OutsideInRetriesLeft.TryGetValue(instanceId, out left)) left = OUTSIDE_IN_MAXIMUM_PAIRING_RETRIES;
             if (left <= 0) return false;
-            s_OutsideInRetriesLeft[id] = left - 1;
+            s_OutsideInRetriesLeft[instanceId] = left - 1;
             return true;
         }
 
@@ -570,15 +570,15 @@ namespace SeamlessInteriors
         {
             // A building that is only dressed has its clone closed, and the watchdog may keep it so.
             if (instance == null || instance.Config == null) return false;
-            string id = instance.Config.ResolvedInstanceId;
+            string instanceId = instance.Config.ResolvedInstanceId;
             for (int buildingIndex = 0; buildingIndex < OutsideInBuildings.s_OutsideInBuildings.Count; buildingIndex++)
-                if (OutsideInBuildings.s_OutsideInBuildings[buildingIndex].Borrowed && OutsideInBuildings.s_OutsideInBuildings[buildingIndex].InstanceId == id) return true;
+                if (OutsideInBuildings.s_OutsideInBuildings[buildingIndex].Borrowed && OutsideInBuildings.s_OutsideInBuildings[buildingIndex].InstanceId == instanceId) return true;
             return false;
         }
 
         // Setup pairs the windows and dresses the shell; nothing here opens the clone (borrowing is BorrowInteriorForOutsideIn).
 
-        internal static bool SetupOutsideInPortals(SeamlessInteriorInstance instance, string id)
+        internal static bool SetupOutsideInPortals(SeamlessInteriorInstance instance, string instanceId)
         {
             // Lap times from the top of the function, so each block of the setup can be timed.
             var lapTimer = System.Diagnostics.Stopwatch.StartNew();
@@ -597,7 +597,7 @@ namespace SeamlessInteriors
             if (!ShellWindows.TryGetShellWindows(instance, out spots))
             {
                 // Remembered anyway, so an unsupported shell is not rescanned every frame.
-                s_OutsideInInstanceId = id;
+                s_OutsideInInstanceId = instanceId;
                 return false;
             }
 
@@ -615,12 +615,12 @@ namespace SeamlessInteriors
 
             Transform shell = instance.ExteriorShell.transform;
 
-            PairRoomWindowsToShellSpots(spots, shell, interiorOpenings, instance, lapTimer, shellName, id, out List<Vector3> shellCenters, out List<Vector3> shellOutwards, out Vector3 meanSlide, out double lapCenters, out bool fitted, out double lapPairing, out int[] shellToRoom);
+            PairRoomWindowsToShellSpots(spots, shell, interiorOpenings, instance, lapTimer, shellName, instanceId, out List<Vector3> shellCenters, out List<Vector3> shellOutwards, out Vector3 meanSlide, out double lapCenters, out bool fitted, out double lapPairing, out int[] shellToRoom);
 
             Quaternion shellTilt;
             float shellTiltDegrees;
             if (TryGetShellTilt(instance, out shellTilt, out shellTiltDegrees))
-                ModLogger.Info($"[OUTSIDE-IN] {id}: the building stands tipped {shellTiltDegrees:F2} degrees; its windows are set up in the building's own tilted frame and the room's side stays upright.");
+                ModLogger.Info($"[OUTSIDE-IN] {instanceId}: the building stands tipped {shellTiltDegrees:F2} degrees; its windows are set up in the building's own tilted frame and the room's side stays upright.");
 
             double lapTilt = lapTimer.Elapsed.TotalMilliseconds;
             var pairSizes = new System.Text.StringBuilder(); int pairSizesLarger = 0;
@@ -632,13 +632,13 @@ namespace SeamlessInteriors
             HallWindows.SquareHallShell(instance, s_OutsideInApertures, OutsideInBuildings.s_OutsideIn.ApertureRoomWindow, allRoomOpenings);
             GarageWindows.SplitGarageShellTransoms(instance, s_OutsideInApertures, OutsideInBuildings.s_OutsideIn.ApertureRoomWindow, allRoomOpenings);
             double lapApertures = lapTimer.Elapsed.TotalMilliseconds;
-            ModLogger.Info($"[OUTSIDE-IN] {id}: setup laps, ms: building windows {lapShellWindows:F1}, room openings {(lapRoomOpenings - lapShellWindows):F1}, centers {(lapCenters - lapRoomOpenings):F1}, pairing {(lapPairing - lapCenters):F1}, tilt {(lapTilt - lapPairing):F1}, window loop {(lapApertures - lapTilt):F1}; {spots.Length} building windows, {interiorOpenings.Count} room openings.");
+            ModLogger.Info($"[OUTSIDE-IN] {instanceId}: setup laps, ms: building windows {lapShellWindows:F1}, room openings {(lapRoomOpenings - lapShellWindows):F1}, centers {(lapCenters - lapRoomOpenings):F1}, pairing {(lapPairing - lapCenters):F1}, tilt {(lapTilt - lapPairing):F1}, window loop {(lapApertures - lapTilt):F1}; {spots.Length} building windows, {interiorOpenings.Count} room openings.");
 
             if (ModLogger.IsVerbose && pairSizes.Length > 0)
-                ModLogger.Info($"[OUTSIDE-IN] {id}: each window pair, room opening -> building pane, width x height in m (! = the pane is LARGER than the room's opening, so it shows past the opening's edges; {pairSizesLarger} of them): {pairSizes}");
+                ModLogger.Info($"[OUTSIDE-IN] {instanceId}: each window pair, room opening -> building pane, width x height in m (! = the pane is LARGER than the room's opening, so it shows past the opening's edges; {pairSizesLarger} of them): {pairSizes}");
 
             s_OutsideInInstance = instance;
-            s_OutsideInInstanceId = id;
+            s_OutsideInInstanceId = instanceId;
 
             int paired = 0, pretend = 0;
             for (int index = 0; index < s_OutsideInApertures.Count; index++)
@@ -649,14 +649,14 @@ namespace SeamlessInteriors
             s_OutsideInPairedCount = paired;
 
             WindowFitReader.ApplyWindowFitsToApertures(shellName);
-            AssignOutsideInViews(id);
+            AssignOutsideInViews(instanceId);
             s_OutsideInDressingPretendCount = pretend;
             // The frost, recess, drifts and covers follow in DressOutsideInStep, one slice a frame.
             return true;
         }
 
         // Pairs the building's windows with the room's windows, hand-set pairs included.
-        private static void PairRoomWindowsToShellSpots(WindowSpot[] spots, Transform shell, List<InteriorWindowOpening> interiorOpenings, SeamlessInteriorInstance instance, System.Diagnostics.Stopwatch lapTimer, string shellName, string id, out List<Vector3> shellCenters, out List<Vector3> shellOutwards, out Vector3 meanSlide, out double lapCenters, out bool fitted, out double lapPairing, out int[] shellToRoom)
+        private static void PairRoomWindowsToShellSpots(WindowSpot[] spots, Transform shell, List<InteriorWindowOpening> interiorOpenings, SeamlessInteriorInstance instance, System.Diagnostics.Stopwatch lapTimer, string shellName, string instanceId, out List<Vector3> shellCenters, out List<Vector3> shellOutwards, out Vector3 meanSlide, out double lapCenters, out bool fitted, out double lapPairing, out int[] shellToRoom)
         {
             // The whole building's windows are paired at once (see WindowPairing.cs), matched in the shell's frame; the stored Delta stays the real world-space one, park included.
             shellCenters = new List<Vector3>(spots.Length); shellOutwards = new List<Vector3>(spots.Length);
@@ -681,7 +681,7 @@ namespace SeamlessInteriors
             shellToRoom = new int[spots.Length];
             for (int spotIndex = 0; spotIndex < shellToRoom.Length; spotIndex++) shellToRoom[spotIndex] = -1;
             if (fitted) for (int index = 0; index < roomToShell.Length; index++) if (roomToShell[index] >= 0) shellToRoom[roomToShell[index]] = index;
-            if (ApplyHandPairs(shellName, id, shellToRoom, interiorOpenings.Count))
+            if (ApplyHandPairs(shellName, instanceId, shellToRoom, interiorOpenings.Count))
             {
                 // The pretend windows' eye follows the slide the pairs agree on, so it is taken again
                 // from the pairs as they now stand.
@@ -1751,7 +1751,7 @@ namespace SeamlessInteriors
             return move;
         }
 
-        private static void AssignOutsideInViews(string id)
+        private static void AssignOutsideInViews(string instanceId)
         {
             string viewsShellName = s_OutsideInInstance != null && s_OutsideInInstance.Config != null ? s_OutsideInInstance.Config.ExteriorShellPrefabName : null;
             int count = s_OutsideInApertures.Count;
@@ -1809,10 +1809,10 @@ namespace SeamlessInteriors
                 s_OutsideInApertures[apertureIndex] = pane;
             }
             if (fits.Length > 0 && ModLogger.IsVerbose)
-                ModLogger.Info($"[OUTSIDE-IN] {id}: what each view would be scaled by for the room's window to fill the building's, percent across x up (the lever stands at {OutsideInViewFit * 100f:F0}% of that), and @ how many cm INSIDE the room's glass the view starts (negative = outside it; cut mode {OutsideInCutMode}: 0 as found, 1 at the room frame's outer face, 2 behind the frame): {fits}");
+                ModLogger.Info($"[OUTSIDE-IN] {instanceId}: what each view would be scaled by for the room's window to fill the building's, percent across x up (the lever stands at {OutsideInViewFit * 100f:F0}% of that), and @ how many cm INSIDE the room's glass the view starts (negative = outside it; cut mode {OutsideInCutMode}: 0 as found, 1 at the room frame's outer face, 2 behind the frame): {fits}");
 
             if (doubles.Length > 0 && ModLogger.IsVerbose)
-                ModLogger.Info($"[OUTSIDE-IN] {id}: double windows share one view (window+its neighbor): {doubles}. One wide window in the room, two panes and a post between them outside.");
+                ModLogger.Info($"[OUTSIDE-IN] {instanceId}: double windows share one view (window+its neighbor): {doubles}. One wide window in the room, two panes and a post between them outside.");
         }
 
         // Lets one view cover two building windows that share one wide room window.
@@ -2216,12 +2216,12 @@ namespace SeamlessInteriors
             {
                 int sourceIndex = sources[apertureIndex];
                 if (sourceIndex < 0) continue;
-                var from = s_OutsideInApertures[sourceIndex]; var to = s_OutsideInApertures[apertureIndex];
+                var from = s_OutsideInApertures[sourceIndex]; var targetItem = s_OutsideInApertures[apertureIndex];
                 Vector4 fromRectangle = s_OutsideInGlassRectangles[sourceIndex], toRectangle = s_OutsideInGlassRectangles[apertureIndex];
                 float fromWidth = fromRectangle.y - fromRectangle.x, fromHeight = fromRectangle.w - fromRectangle.z;
                 if (fromWidth < 0.01f || fromHeight < 0.01f) { sources[apertureIndex] = -1; continue; }
 
-                if (!TryCarryFrostPerPane(instance, apertureIndex, to, sourceIndex, count, layoutVertices, layoutTextureCoordinates, from, carriedVertices, carriedTextureCoordinates)) continue;
+                if (!TryCarryFrostPerPane(instance, apertureIndex, targetItem, sourceIndex, count, layoutVertices, layoutTextureCoordinates, from, carriedVertices, carriedTextureCoordinates)) continue;
 
                 var carried = new Vector3[layoutVertices[sourceIndex].Length];
                 for (int innerIndex = 0; innerIndex < carried.Length; innerIndex++)
@@ -2229,7 +2229,7 @@ namespace SeamlessInteriors
                     Vector3 fromCenter = layoutVertices[sourceIndex][innerIndex] - from.Center;
                     float across = (Vector3.Dot(fromCenter, from.Right) - fromRectangle.x) / fromWidth;
                     float upward = (Vector3.Dot(fromCenter, from.Up) - fromRectangle.z) / fromHeight;
-                    carried[innerIndex] = to.Center + to.Right * Mathf.Lerp(toRectangle.x, toRectangle.y, across) + to.Up * Mathf.Lerp(toRectangle.z, toRectangle.w, upward);
+                    carried[innerIndex] = targetItem.Center + targetItem.Right * Mathf.Lerp(toRectangle.x, toRectangle.y, across) + targetItem.Up * Mathf.Lerp(toRectangle.z, toRectangle.w, upward);
                 }
                 carriedVertices[apertureIndex] = carried;
             }
@@ -2245,8 +2245,8 @@ namespace SeamlessInteriors
 
             if (borrowed.Length > 0 && SeamlessInteriorsMod.s_PrefVerboseLogging != null && SeamlessInteriorsMod.s_PrefVerboseLogging.Value)
             {
-                string id = instance.Config.ResolvedInstanceId;
-                ModLogger.Info($"[OUTSIDE-IN] {id}: these windows wear another window's frost layout (window<-source): {borrowed}. The source is the pane of like size that carries the same frost picture as the room's window does inside.");
+                string instanceId = instance.Config.ResolvedInstanceId;
+                ModLogger.Info($"[OUTSIDE-IN] {instanceId}: these windows wear another window's frost layout (window<-source): {borrowed}. The source is the pane of like size that carries the same frost picture as the room's window does inside.");
             }
         }
 
@@ -2290,10 +2290,10 @@ namespace SeamlessInteriors
         }
 
         // Lays frost once per pane on a window with several panes.
-        private static bool TryCarryFrostPerPane(SeamlessInteriorInstance instance, int apertureIndex, ShellAperture to, int sourceIndex, int count, Vector3[][] layoutVertices, Vector2[][] layoutTextureCoordinates, ShellAperture from, Vector3[][] carriedVertices, Vector2[][] carriedTextureCoordinates)
+        private static bool TryCarryFrostPerPane(SeamlessInteriorInstance instance, int apertureIndex, ShellAperture targetItem, int sourceIndex, int count, Vector3[][] layoutVertices, Vector2[][] layoutTextureCoordinates, ShellAperture from, Vector3[][] carriedVertices, Vector2[][] carriedTextureCoordinates)
         {
             // Glass in several panes wears the frost once per pane: each pane shows a pane-shaped part of a source window's largest frost piece, taking turns among sources and piece edges.
-            List<FrostPane> toPanes = ExtraGlassPanes(instance, apertureIndex, to);
+            List<FrostPane> toPanes = ExtraGlassPanes(instance, apertureIndex, targetItem);
             if (toPanes != null)
             {
                 var paneSources = new List<int> { sourceIndex };
@@ -2342,12 +2342,12 @@ namespace SeamlessInteriors
                     for (int cornerIndex = 0; cornerIndex < 4; cornerIndex++)
                     {
                         float acrossFraction = cornerIndex == 1 || cornerIndex == 2 ? 1f : 0f, upFraction = cornerIndex >= 2 ? 1f : 0f;
-                        corner[cornerIndex] = to.Center + to.Right * Mathf.Lerp(rectangle.x, rectangle.y, acrossFraction) + to.Up * Mathf.Lerp(rectangle.z, rectangle.w, upFraction);
+                        corner[cornerIndex] = targetItem.Center + targetItem.Right * Mathf.Lerp(rectangle.x, rectangle.y, acrossFraction) + targetItem.Up * Mathf.Lerp(rectangle.z, rectangle.w, upFraction);
                         Vector2 place = new Vector2(partLeft + partWidth * acrossFraction, partBottom + partHeight * upFraction);
                         cornerTextureCoordinate[cornerIndex] = firstTextureCoordinate + textureCoordinateAcross * (place.x - firstPlace.x) + textureCoordinateUp * (place.y - firstPlace.y);
                     }
                     // Wound to face out of the building, as the glass's own triangles are.
-                    bool facesOut = Vector3.Dot(Vector3.Cross(corner[1] - corner[0], corner[2] - corner[0]), to.Outward) > 0f;
+                    bool facesOut = Vector3.Dot(Vector3.Cross(corner[1] - corner[0], corner[2] - corner[0]), targetItem.Outward) > 0f;
                     int[] order = facesOut ? new[] { 0, 1, 2, 0, 2, 3 } : new[] { 0, 2, 1, 0, 3, 2 };
                     for (int deepIndex = 0; deepIndex < order.Length; deepIndex++) { paneVerts.Add(corner[order[deepIndex]]); paneTextureCoordinateList.Add(cornerTextureCoordinate[order[deepIndex]]); }
                 }
@@ -2906,10 +2906,10 @@ namespace SeamlessInteriors
             for (int index = 0; index < filters.Length && frames == null; index++)
                 if (filters[index] != null && filters[index].gameObject.name == byHand.RoomFramesHiddenFromOutside) frames = filters[index];
 
-            string id = s_OutsideInInstance.Config.ResolvedInstanceId;
+            string instanceId = s_OutsideInInstance.Config.ResolvedInstanceId;
             if (frames == null || frames.sharedMesh == null || !frames.sharedMesh.isReadable)
             {
-                ModLogger.Warning($"[OUTSIDE-IN] {id}: the room's window frames '{byHand.RoomFramesHiddenFromOutside}' {(frames == null ? "were not found" : "cannot be read")}; they stay in the view from outside.");
+                ModLogger.Warning($"[OUTSIDE-IN] {instanceId}: the room's window frames '{byHand.RoomFramesHiddenFromOutside}' {(frames == null ? "were not found" : "cannot be read")}; they stay in the view from outside.");
                 return;
             }
             if (s_OutsideInResizedFrames.Contains(frames)) return;
@@ -2965,7 +2965,7 @@ namespace SeamlessInteriors
             s_OutsideInResizedFrameOriginals.Add(original);
 
             if (ModLogger.IsVerbose)
-                ModLogger.Info($"[OUTSIDE-IN] {id}: the room's own window frames are left out of the view from outside: {hidden} triangles hidden round {windows} windows, {kept} kept. The game's own mesh comes back on the way in.");
+                ModLogger.Info($"[OUTSIDE-IN] {instanceId}: the room's own window frames are left out of the view from outside: {hidden} triangles hidden round {windows} windows, {kept} kept. The game's own mesh comes back on the way in.");
         }
 
         // Moves every frame vertex at the bar's top or underside height to the shell bar's heights; nothing else in a window frame stands at those heights.
@@ -3519,7 +3519,7 @@ namespace SeamlessInteriors
 
         // The building's row may pair windows by hand (BuildingWindowOverride.PairedRoomWindows). A room
         // window given to one building window is taken from any other the automatic pairing gave it to.
-        internal static bool ApplyHandPairs(string shellName, string id, int[] shellToRoom, int roomWindows)
+        internal static bool ApplyHandPairs(string shellName, string instanceId, int[] shellToRoom, int roomWindows)
         {
             BuildingWindowOverride row;
             if (!BuildingWindowOverrides.TryGetBuildingWindowOverride(shellName, out row) || row.PairedRoomWindows == null) return false;
@@ -3529,7 +3529,7 @@ namespace SeamlessInteriors
                 int room = row.PairedRoomWindows[shellIndex];
                 if (room >= roomWindows)
                 {
-                    ModLogger.Warning($"[OUTSIDE-IN] {id}: the hand pairing gives window {shellIndex} room window {room}, but the room has {roomWindows}; left as the automatic pairing had it.");
+                    ModLogger.Warning($"[OUTSIDE-IN] {instanceId}: the hand pairing gives window {shellIndex} room window {room}, but the room has {roomWindows}; left as the automatic pairing had it.");
                     continue;
                 }
                 if (room >= 0) for (int other = 0; other < shellToRoom.Length; other++) if (shellToRoom[other] == room) shellToRoom[other] = -1;
@@ -3601,7 +3601,7 @@ namespace SeamlessInteriors
                 if (made) continue;
 
                 var from = s_OutsideInApertures[want.FromWindow];
-                var to = s_OutsideInApertures[want.ToWindow];
+                var targetItem = s_OutsideInApertures[want.ToWindow];
                 Vector3 overFrom = from.BaseCenter + from.Up * (from.BaseHeight * 0.5f);
                 Transform source = null; float best = 1f;
                 for (int innerIndex = 0; innerIndex < parts.Length; innerIndex++)
@@ -3618,14 +3618,14 @@ namespace SeamlessInteriors
                 }
 
                 // Turned as the one window faces from the other; straight opposite walls turn about up.
-                Quaternion turn = Vector3.Dot(from.Outward, to.Outward) < -0.99f
+                Quaternion turn = Vector3.Dot(from.Outward, targetItem.Outward) < -0.99f
                     ? Quaternion.AngleAxis(180f, Vector3.up)
-                    : Quaternion.FromToRotation(from.Outward, to.Outward);
+                    : Quaternion.FromToRotation(from.Outward, targetItem.Outward);
                 var copy = Object.Instantiate(source.gameObject, source.parent);
                 copy.name = name;
                 copy.transform.rotation = turn * source.rotation;
                 copy.transform.localScale = source.localScale;
-                copy.transform.position = to.BaseCenter + to.Right * (want.AcrossCentimeters / 100f) + to.Up * (want.UpCentimeters / 100f) + to.Outward * (want.OutCentimeters / 100f);
+                copy.transform.position = targetItem.BaseCenter + targetItem.Right * (want.AcrossCentimeters / 100f) + targetItem.Up * (want.UpCentimeters / 100f) + targetItem.Outward * (want.OutCentimeters / 100f);
                 MatchCopiedDriftFade(copy, parts, want.SourceObject);
                 if (ModLogger.IsVerbose)
                     ModLogger.Info($"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: the game's '{source.name}' over window {want.FromWindow} copied over window {want.ToWindow}.");

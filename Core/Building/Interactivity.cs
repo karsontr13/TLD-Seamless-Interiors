@@ -309,18 +309,18 @@ namespace SeamlessInteriors
                     return;
                 }
 
-                foreach (var it in interactions)
+                foreach (var interaction in interactions)
                 {
-                    if (it == null) continue;
+                    if (interaction == null) continue;
 
                     string typeName = "BaseInteraction";
-                    try { typeName = it.GetIl2CppType().Name; } catch (System.Exception exception) { ModLogger.ErrorOnce("[DIAG] it.GetIl2CppType failed", exception); }
+                    try { typeName = interaction.GetIl2CppType().Name; } catch (System.Exception exception) { ModLogger.ErrorOnce("[DIAG] it.GetIl2CppType failed", exception); }
 
                     // HoverText is cached and filled only while the interaction is being looked at; the container's own GetHoverText() and the typed interaction's IsEnabled/CanInteract are read instead of the base class's.
                     string computed = "-", actionText = "-";
                     string ownEnabled = "-", ownCan = "-", ownActive = "-";
 
-                    var containerInteraction = it.TryCast<Il2Cpp.ContainerInteraction>();
+                    var containerInteraction = interaction.TryCast<Il2Cpp.ContainerInteraction>();
                     if (containerInteraction != null)
                     {
                         computed = ReadOrReportFailure(() => containerInteraction.GetHoverText());
@@ -330,7 +330,7 @@ namespace SeamlessInteriors
                         ownActive = ReadOrReportFailure(() => containerInteraction.IsActive.ToString());
                     }
 
-                    ModLogger.Info($"[DIAG]      {typeName} '{ReadOrReportFailure(() => it.gameObject.name)}' componentEnabled={ReadOrReportFailure(() => it.enabled.ToString())} [base] IsEnabled={ReadOrReportFailure(() => it.IsEnabled.ToString())} CanInteract={ReadOrReportFailure(() => it.CanInteract.ToString())} | [own] IsEnabled={ownEnabled} CanInteract={ownCan} IsActive={ownActive} | text='{ReadOrReportFailure(() => it.HoverText)}' computedText='{computed}' actionText='{actionText}'");
+                    ModLogger.Info($"[DIAG]      {typeName} '{ReadOrReportFailure(() => interaction.gameObject.name)}' componentEnabled={ReadOrReportFailure(() => interaction.enabled.ToString())} [base] IsEnabled={ReadOrReportFailure(() => interaction.IsEnabled.ToString())} CanInteract={ReadOrReportFailure(() => interaction.CanInteract.ToString())} | [own] IsEnabled={ownEnabled} CanInteract={ownCan} IsActive={ownActive} | text='{ReadOrReportFailure(() => interaction.HoverText)}' computedText='{computed}' actionText='{actionText}'");
                 }
             }
             catch (System.Exception exception)
@@ -510,16 +510,16 @@ namespace SeamlessInteriors
                     if (collider.enabled) colOn++;
                 }
 
-                int rendTotal = 0, rendOn = 0;
+                int rendererCount = 0, enabledRendererCount = 0;
                 foreach (var renderer in ModServices.InteriorScan.Renderers(gameObject))
                 {
                     if (renderer == null) continue;
-                    rendTotal++;
-                    if (renderer.enabled) rendOn++;
+                    rendererCount++;
+                    if (renderer.enabled) enabledRendererCount++;
                 }
 
                 // Visible but untouchable is exactly the failure mode described above.
-                bool visible = gameObject.activeInHierarchy && rendOn > 0;
+                bool visible = gameObject.activeInHierarchy && enabledRendererCount > 0;
                 bool touchable = gameObject.activeInHierarchy && colOn > 0;
                 bool broken = visible && !touchable;
                 if (broken) brokenCount++;
@@ -533,7 +533,7 @@ namespace SeamlessInteriors
                     if (placeable.m_Invalidated) placeableState += " (invalidated)";
                 }
 
-                ModLogger.Info($"[DIAG]   {(broken ? ">>> COLLIDER KAPALI <<< " : "")}{gameObject.name} active={gameObject.activeInHierarchy} collider={colOn}/{colTotal} renderer={rendOn}/{rendTotal} layer={LayerMask.LayerToName(gameObject.layer)}({gameObject.layer}) gearComp={gear.enabled} placeable={placeableState}");
+                ModLogger.Info($"[DIAG]   {(broken ? ">>> COLLIDER KAPALI <<< " : "")}{gameObject.name} active={gameObject.activeInHierarchy} collider={colOn}/{colTotal} renderer={enabledRendererCount}/{rendererCount} layer={LayerMask.LayerToName(gameObject.layer)}({gameObject.layer}) gearComp={gear.enabled} placeable={placeableState}");
             }
 
             ModLogger.Info($"[DIAG] There are {total} items within {DIAG_RADIUS}m, {brokenCount} of them are VISIBLE BUT THEIR COLLIDER IS DISABLED.");

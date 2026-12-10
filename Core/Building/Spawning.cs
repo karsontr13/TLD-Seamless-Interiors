@@ -753,11 +753,11 @@ namespace SeamlessInteriors
 
                     // An object left where a parked room used to stand is judged, and then placed,
                     // where the room is now. See ParkedRoomYaw.TryCarryStrayToParkedRoom.
-                    Vector3 at = transform.position;
-                    bool carried = hasFilter && !filter.Contains(at) && ParkedRoomYaw.TryCarryStrayToParkedRoom(instance, transform, filter, ref at);
-                    bool standsInParkedRoom = !carried && instance.IsPositionInParkedRoom(at, 0f);
-                    if (!standsInParkedRoom && !instance.IsPositionInsideRaycastOnly(at, SeamlessInteriorInstance.ITEM_RAY_ORIGIN_LIFT)) continue;
-                    if (carried && !ParkedRoomYaw.CarryStrayIntoParkedRoom(instance, transform, at)) continue;   // a leaked copy: the purge's
+                    Vector3 point = transform.position;
+                    bool carried = hasFilter && !filter.Contains(point) && ParkedRoomYaw.TryCarryStrayToParkedRoom(instance, transform, filter, ref point);
+                    bool standsInParkedRoom = !carried && instance.IsPositionInParkedRoom(point, 0f);
+                    if (!standsInParkedRoom && !instance.IsPositionInsideRaycastOnly(point, SeamlessInteriorInstance.ITEM_RAY_ORIGIN_LIFT)) continue;
+                    if (carried && !ParkedRoomYaw.CarryStrayIntoParkedRoom(instance, transform, point)) continue;   // a leaked copy: the purge's
 
                     // The first few adoptions are logged at normal level, since adoption is what moves an object out of the world and into the building.
                     if (adopted < 10)
