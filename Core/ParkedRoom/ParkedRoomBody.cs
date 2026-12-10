@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class ParkedRoomBody
     {
         // Gives the player the game's indoor body (capsule radius, slope limit and near clip) in a parked room, and hands back only what this code set.
 
@@ -16,7 +16,7 @@ namespace SeamlessInteriors
             if (s_ParkedRoomBodyFaulted) return;
             try
             {
-                SeamlessInteriorInstance wanted = s_IsPlayerInsideClone ? ResolveOccupiedInstance() : null;
+                SeamlessInteriorInstance wanted = SeamlessInteriorsMod.s_IsPlayerInsideClone ? SeamlessInteriorsMod.ResolveOccupiedInstance() : null;
                 if (wanted != null && (wanted.Config == null || !wanted.Config.IsParked)) wanted = null;
 
                 // Almost every tick outdoors: nothing in force and nothing wanted.

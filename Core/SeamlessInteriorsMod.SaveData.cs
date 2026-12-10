@@ -2425,8 +2425,8 @@ namespace SeamlessInteriors
         {
             point = Vector3.zero;
             var doors = instance.Config.DoorSpawnPoints;
-            if (doors != null && doors.Count > 0 && doors[0] != null) point = ParkedInteriorPoint(instance, doors[0].EntryPosition);
-            else if (instance.Config.EntrySpawnPosition != Vector3.zero) point = ParkedInteriorPoint(instance, instance.Config.EntrySpawnPosition);
+            if (doors != null && doors.Count > 0 && doors[0] != null) point = ParkedRoomYaw.ParkedInteriorPoint(instance, doors[0].EntryPosition);
+            else if (instance.Config.EntrySpawnPosition != Vector3.zero) point = ParkedRoomYaw.ParkedInteriorPoint(instance, instance.Config.EntrySpawnPosition);
             else if (instance.MasterInterior != null)
             {
                 foreach (Transform transform in instance.MasterInterior.GetComponentsInChildren<Transform>(true))

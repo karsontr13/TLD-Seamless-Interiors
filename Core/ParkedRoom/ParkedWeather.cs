@@ -5,7 +5,7 @@ using UnityEngine.Rendering.PostProcessing;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class ParkedWeather
     {
         // A parked room has no fog of its own: only the player's post-process fog pass is switched off, because the window cameras run their own copy.
         private static PostProcessLayer s_ParkedFogLayer;
@@ -13,7 +13,7 @@ namespace SeamlessInteriors
 
         internal static void TickParkedRoomFog(Camera main)
         {
-            if (!ParkedCullEyeInForce || main == null)
+            if (!ParkedCullEye.ParkedCullEyeInForce || main == null)
             {
                 ReleaseParkedRoomFog();
                 return;
@@ -63,7 +63,7 @@ namespace SeamlessInteriors
         {
             try
             {
-                if (!ParkedCullEyeInForce || s_SheetFogOff || !LiveObjectCheck.IsAlive(camera)) return;
+                if (!ParkedCullEye.ParkedCullEyeInForce || s_SheetFogOff || !LiveObjectCheck.IsAlive(camera)) return;
                 // By pointer: Unity's == and != leave garbage, and this runs for every camera (NoGarbageMath.cs).
                 var main = GameManager.GetMainCamera();
                 if (!LiveObjectCheck.IsAlive(main) || camera.Pointer != main.Pointer) return;
@@ -103,7 +103,7 @@ namespace SeamlessInteriors
 
             // Unity's null tests and Vector3 operators leave garbage every frame: LiveObjectCheck.IsAlive and NoGarbageMath.cs.
             bool fallingAlive = LiveObjectCheck.IsAlive(falling), blowingAlive = LiveObjectCheck.IsAlive(blowing), playerAlive = LiveObjectCheck.IsAlive(player);
-            if (!ParkedCullEyeInForce || !LiveObjectCheck.IsAlive(main) || !playerAlive)
+            if (!ParkedCullEye.ParkedCullEyeInForce || !LiveObjectCheck.IsAlive(main) || !playerAlive)
             {
                 ReleaseParkedFlakeSize();
                 if (!s_ParkedSnowEmittersMoved) return;
@@ -113,7 +113,7 @@ namespace SeamlessInteriors
                 return;
             }
 
-            Vector3 down = ParkedCullEyeOffset;
+            Vector3 down = ParkedCullEye.ParkedCullEyeOffset;
             if (fallingAlive) falling.transform.position = NoGarbageMath.Sub(main.transform.position, down);
             if (blowingAlive) blowing.transform.position = NoGarbageMath.Sub(player.position, down);
             s_ParkedSnowEmittersMoved = true;
@@ -151,7 +151,7 @@ namespace SeamlessInteriors
 
         private static ParticleSystem FallingSnowSystem()
         {
-            var uniStorm = GetCachedUniStorm();
+            var uniStorm = SeamlessInteriorsMod.GetCachedUniStorm();
             return LiveObjectCheck.IsAlive(uniStorm) && uniStorm.m_WeatherParticleManager != null ? uniStorm.m_WeatherParticleManager.m_FallingSnowSystem : null;
         }
 
@@ -161,7 +161,7 @@ namespace SeamlessInteriors
 
         internal static void TickParkedSnowPlanes()
         {
-            if (!ParkedCullEyeInForce)
+            if (!ParkedCullEye.ParkedCullEyeInForce)
             {
                 if (!s_SnowPlanesHidden) return;
                 s_SnowPlanesHidden = false;
@@ -185,14 +185,14 @@ namespace SeamlessInteriors
         // How far forward the snow box starts: the depth along the gaze of the nearest on-screen room window glass less 0.3 m, or 0 when none.
         internal static float NearestWindowGlassAlongGaze(Camera main)
         {
-            if (!LiveObjectCheck.IsAlive(main) || s_WindowPortalOpenings.Count == 0) return 0f;
+            if (!LiveObjectCheck.IsAlive(main) || SeamlessInteriorsMod.s_WindowPortalOpenings.Count == 0) return 0f;
             Vector3 eye = main.transform.position, gaze = main.transform.forward;
-            bool flags = s_WallCamerasActive && s_WallMemberOnScreen.Count == s_WindowPortalOpenings.Count;
+            bool flags = SeamlessInteriorsMod.s_WallCamerasActive && SeamlessInteriorsMod.s_WallMemberOnScreen.Count == SeamlessInteriorsMod.s_WindowPortalOpenings.Count;
             float nearest = float.MaxValue;
-            for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
+            for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalOpenings.Count; index++)
             {
-                Vector3 glass = s_WindowPortalOpenings[index].GlassCenter;
-                if (!(flags && s_WallMemberOnScreen[index]))
+                Vector3 glass = SeamlessInteriorsMod.s_WindowPortalOpenings[index].GlassCenter;
+                if (!(flags && SeamlessInteriorsMod.s_WallMemberOnScreen[index]))
                 {
                     // A window alone on its own camera has no wall flag: its glass's middle decides.
                     Vector3 viewportPoint = main.WorldToViewportPoint(glass);
@@ -204,7 +204,7 @@ namespace SeamlessInteriors
             return nearest == float.MaxValue ? 0f : System.Math.Max(0f, nearest - 0.3f);
         }
 
-        private static void ReleaseParkedRoomFog()
+        internal static void ReleaseParkedRoomFog()
         {
             UnhookParkedSheetFog();
             if (object.ReferenceEquals(s_ParkedFogLayer, null)) return;

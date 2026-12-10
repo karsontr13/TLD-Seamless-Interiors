@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class IndoorMoonlight
     {
         // The moonlight through a room's windows is dimmed for the player's own cameras only: lowered in onPreCull, put back in onPostRender.
         // The window cameras draw the outdoors and keep the moon's full strength.
@@ -20,7 +20,7 @@ namespace SeamlessInteriors
         private static Light s_IndoorMoonlight;
         private static float s_IndoorMoonlightOutdoorIntensity;
 
-        private static void BeginIndoorMoonlight()
+        internal static void BeginIndoorMoonlight()
         {
             EndIndoorMoonlight();
             if (s_IndoorMoonlightFaulted) return;
@@ -42,7 +42,7 @@ namespace SeamlessInteriors
             s_IndoorMoonlightHooked = true;
         }
 
-        private static void EndIndoorMoonlight()
+        internal static void EndIndoorMoonlight()
         {
             if (s_IndoorMoonlightHooked)
             {
@@ -59,9 +59,9 @@ namespace SeamlessInteriors
             try
             {
                 // A window camera draws the outdoors: it gets the moon at full strength.
-                if (IsWindowPortalCamera(camera)) { RestoreIndoorMoonlight(); return; }
+                if (ParkedRoomShadow.IsWindowPortalCamera(camera)) { RestoreIndoorMoonlight(); return; }
                 if (s_IndoorMoonlightDimmed || !LiveObjectCheck.IsAlive(s_IndoorMoonlight)) return;
-                float share = IndoorMoonlightShare;
+                float share = SeamlessInteriorsMod.IndoorMoonlightShare;
                 if (share >= 1f) return;
                 s_IndoorMoonlightOutdoorIntensity = GetLightIntensityDirect(s_IndoorMoonlight);
                 SetLightIntensityDirect(s_IndoorMoonlight, s_IndoorMoonlightOutdoorIntensity * share);
@@ -77,7 +77,7 @@ namespace SeamlessInteriors
         }
 
         // Also called at the top of every portal tick, so the game's own lighting code never reads the dimmed value.
-        private static void RestoreIndoorMoonlight()
+        internal static void RestoreIndoorMoonlight()
         {
             if (!s_IndoorMoonlightDimmed) return;
             s_IndoorMoonlightDimmed = false;

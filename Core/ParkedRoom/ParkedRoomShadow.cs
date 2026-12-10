@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class ParkedRoomShadow
     {
         // The parked room's own shadow is silenced for the window cameras only, in Camera.onPreCull and restored in onPostRender; shadows-only stand-ins are switched off whole.
 
@@ -20,7 +20,7 @@ namespace SeamlessInteriors
         private static Camera.CameraCallback s_RoomShadowPreCull, s_RoomShadowPostRender;
         private static bool s_RoomShadowHooked, s_RoomShadowSilenced, s_RoomShadowFaulted;
 
-        private static void BeginHidingParkedRoomShadow(SeamlessInteriorInstance instance)
+        internal static void BeginHidingParkedRoomShadow(SeamlessInteriorInstance instance)
         {
             EndHidingParkedRoomShadow();
             if (s_RoomShadowFaulted || instance == null || instance.MasterInterior == null || instance.Config == null || !instance.Config.IsParked) return;
@@ -51,7 +51,7 @@ namespace SeamlessInteriors
                 ModLogger.Info($"[ROOM-SHADOW] {instance.Config.ResolvedInstanceId}: the room's {s_RoomShadowCasters.Count} shadow-casting objects and {s_RoomShadowStandIns.Count} shadow-only stand-ins are silenced while a window camera draws, so the parked room's shadow does not show on the ground outside.");
         }
 
-        private static void EndHidingParkedRoomShadow()
+        internal static void EndHidingParkedRoomShadow()
         {
             if (s_RoomShadowHooked)
             {
@@ -65,14 +65,14 @@ namespace SeamlessInteriors
             s_RoomShadowStandIns.Clear();
         }
 
-        private static bool IsWindowPortalCamera(Camera camera)
+        internal static bool IsWindowPortalCamera(Camera camera)
         {
             // By native object rather than instance id: the callback's Camera is another wrapper round the
             // same native object, and both "!= null" and GetInstanceID are calls that leave garbage.
-            if (!LiveObjectCheck.IsAlive(camera) || s_WindowPortalCams == null) return false;
+            if (!LiveObjectCheck.IsAlive(camera) || SeamlessInteriorsMod.s_WindowPortalCams == null) return false;
             System.IntPtr native = camera.Pointer;
-            for (int index = 0; index < s_WindowPortalCams.Length; index++)
-                if ((object)s_WindowPortalCams[index] != null && s_WindowPortalCams[index].Pointer == native) return true;
+            for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalCams.Length; index++)
+                if ((object)SeamlessInteriorsMod.s_WindowPortalCams[index] != null && SeamlessInteriorsMod.s_WindowPortalCams[index].Pointer == native) return true;
             return false;
         }
 
@@ -102,7 +102,7 @@ namespace SeamlessInteriors
 
         // Also called at the top of every portal tick: a camera switched off between its two
         // callbacks must not leave the room without shadows in the player's own view.
-        private static void RestoreParkedRoomShadow()
+        internal static void RestoreParkedRoomShadow()
         {
             if (!s_RoomShadowSilenced) return;
             s_RoomShadowSilenced = false;

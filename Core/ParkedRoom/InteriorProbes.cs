@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class InteriorProbes
     {
         // Interior light probes: the interior's baked probes are read once at load and fed to each renderer of the current building at its clone-local position.
 
@@ -108,7 +108,7 @@ namespace SeamlessInteriors
         // Called every frame: works through the building the player is in, a slice at a time.
         internal static void TickInteriorProbes()
         {
-            SeamlessInteriorInstance instance = IsDarkAtmosphereMode ? ClonedInteriorLightingGuard.Owner : null;
+            SeamlessInteriorInstance instance = SeamlessInteriorsMod.IsDarkAtmosphereMode ? ClonedInteriorLightingGuard.Owner : null;
             if (instance == null || !LiveObjectCheck.IsAlive(instance.MasterInterior) || instance.Config == null) { s_ProbeTarget = null; return; }
 
             ProbeSet set;

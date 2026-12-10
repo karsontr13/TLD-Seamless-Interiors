@@ -560,7 +560,7 @@ namespace SeamlessInteriors
             return gear;
         }
 
-        private static string CleanGearName(string raw)
+        internal static string CleanGearName(string raw)
         {
             return raw.Replace("(Clone)", "").Trim();
         }
@@ -770,12 +770,12 @@ namespace SeamlessInteriors
                     if (transform == null || transform.gameObject == null) continue;
 
                     // An object left where a parked room used to stand is judged, and then placed,
-                    // where the room is now. See TryCarryStrayToParkedRoom.
+                    // where the room is now. See ParkedRoomYaw.TryCarryStrayToParkedRoom.
                     Vector3 at = transform.position;
-                    bool carried = hasFilter && !filter.Contains(at) && TryCarryStrayToParkedRoom(instance, transform, filter, ref at);
+                    bool carried = hasFilter && !filter.Contains(at) && ParkedRoomYaw.TryCarryStrayToParkedRoom(instance, transform, filter, ref at);
                     bool standsInParkedRoom = !carried && instance.IsPositionInParkedRoom(at, 0f);
                     if (!standsInParkedRoom && !instance.IsPositionInsideRaycastOnly(at, SeamlessInteriorInstance.ITEM_RAY_ORIGIN_LIFT)) continue;
-                    if (carried && !CarryStrayIntoParkedRoom(instance, transform, at)) continue;   // a leaked copy: the purge's
+                    if (carried && !ParkedRoomYaw.CarryStrayIntoParkedRoom(instance, transform, at)) continue;   // a leaked copy: the purge's
 
                     // The first few adoptions are logged at normal level, since adoption is what moves an object out of the world and into the building.
                     if (adopted < 10)
@@ -831,8 +831,8 @@ namespace SeamlessInteriors
 
             Vector3 position = transform.position;
 
-            // 1) Coarse bounds: a single float comparison, also applied where a parked room used to stand (see TryCarryStrayToParkedRoom).
-            if (hasFilter && !filter.Contains(position) && !TryCarryStrayToParkedRoom(instance, transform, filter, ref position)) return false;
+            // 1) Coarse bounds: a single float comparison, also applied where a parked room used to stand (see ParkedRoomYaw.TryCarryStrayToParkedRoom).
+            if (hasFilter && !filter.Contains(position) && !ParkedRoomYaw.TryCarryStrayToParkedRoom(instance, transform, filter, ref position)) return false;
 
             // 2) Geometric volume test, without raycasts, shrunk slightly so doorway items are not swept in; a parked room's whole box counts.
             if (!instance.IsPositionInParkedRoom(position, 0f) && !instance.IsPositionInVolume(position, -0.7f)) return false;
@@ -913,9 +913,9 @@ namespace SeamlessInteriors
             // A parked room also has its old spot at the building, where a pre-mod save's items and the game's leaked copies lie, so it is queried too.
             if (instance.Config.IsParked)
             {
-                // ParkedInteriorPoint maps the old spot to the room; walk it back a few steps.
+                // ParkedRoomYaw.ParkedInteriorPoint maps the old spot to the room; walk it back a few steps.
                 Vector3 old = box.center - instance.Config.ParkOffset;
-                for (int index = 0; index < 4; index++) old -= ParkedInteriorPoint(instance, old) - box.center;
+                for (int index = 0; index < 4; index++) old -= ParkedRoomYaw.ParkedInteriorPoint(instance, old) - box.center;
 
                 // A cube around the box's diagonal covers it at any turn of the room.
                 int oldCount = CollectLooseInBox(old, Vector3.one * box.extents.magnitude, masterTransform, gear, placeables, seen);

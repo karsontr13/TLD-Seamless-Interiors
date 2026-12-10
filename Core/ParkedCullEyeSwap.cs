@@ -10,9 +10,9 @@ namespace SeamlessInteriors
     {
         internal static void Apply(ref Camera camera)
         {
-            if (!SeamlessInteriorsMod.ParkedCullEyeInForce) return;
+            if (!ParkedCullEye.ParkedCullEyeInForce) return;
 
-            Camera eye = SeamlessInteriorsMod.ParkedCullEyeCamera;
+            Camera eye = ParkedCullEye.ParkedCullEyeCamera;
             if (eye == null || camera == null) return;
 
             Camera main = GameManager.GetMainCamera();
@@ -22,7 +22,7 @@ namespace SeamlessInteriors
             if (camera.GetInstanceID() != main.GetInstanceID()) return;
 
             // Bring the stand-in up to date at the moment the game asks for the frustum, since the game moves FPSCamera late in the frame.
-            SeamlessInteriorsMod.SyncParkedCullEye(main);
+            ParkedCullEye.SyncParkedCullEye(main);
             camera = eye;
         }
     }

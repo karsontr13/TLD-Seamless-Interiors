@@ -42,7 +42,7 @@ namespace SeamlessInteriors
         {
             try
             {
-                if (!IsWindowPortalCamera(camera)) return;
+                if (!ParkedRoomShadow.IsWindowPortalCamera(camera)) return;
                 ClonedInteriorLightingGuard.BeginExteriorAmbientForViewOut();
             }
             catch (System.Exception exception) { FaultWindowViewAmbient(exception); }
@@ -52,7 +52,7 @@ namespace SeamlessInteriors
         {
             try
             {
-                if (!IsWindowPortalCamera(camera)) return;
+                if (!ParkedRoomShadow.IsWindowPortalCamera(camera)) return;
                 ClonedInteriorLightingGuard.EndExteriorAmbientForViewOut();
             }
             catch (System.Exception exception) { FaultWindowViewAmbient(exception); }

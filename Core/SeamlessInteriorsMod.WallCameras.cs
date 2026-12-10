@@ -59,7 +59,7 @@ namespace SeamlessInteriors
         // Hand-made groups from the building's row come first, then the rules group the rest; false uses the rules alone.
         internal static bool WindowHandGroups = true;
 
-        private static bool s_WallCamerasActive, s_WallCamerasFaulted;
+        internal static bool s_WallCamerasActive, s_WallCamerasFaulted;
         private static readonly List<WallGroup> s_WallGroups = new List<WallGroup>();
         private static int[] s_WallSlotGroup;
         private static readonly List<int> s_WallOrder = new List<int>();
@@ -72,7 +72,7 @@ namespace SeamlessInteriors
         // Texture coordinates are computed in a plain float array and copied in with one Marshal.Copy, since every interop indexer write crosses into the game.
         private static Il2CppStructArray<int> s_WallGridTriangles;
         private static int s_WallTextureCoordinateBlockCopy;   // 0 unchecked, 1 works, -1 use the indexer
-        private static readonly List<bool> s_WallMemberOnScreen = new List<bool>();
+        internal static readonly List<bool> s_WallMemberOnScreen = new List<bool>();
 
         private static Camera.CameraCallback s_WallShellPreCull, s_WallShellPostRender;
         private static bool s_WallShellHooked;
@@ -423,10 +423,10 @@ namespace SeamlessInteriors
             Camera main = GameManager.GetMainCamera();
             if (main == null) return;
 
-            RestoreParkedRoomShadow();      // the backstops; a camera switched off between its callbacks
-            RestoreParkedViewDistance();
+            ParkedRoomShadow.RestoreParkedRoomShadow();      // the backstops; a camera switched off between its callbacks
+            ParkedViewDistance.RestoreParkedViewDistance();
             RestoreWindowViewAmbient();     // must not leave its switch in the player's own view
-            RestoreIndoorMoonlight();
+            IndoorMoonlight.RestoreIndoorMoonlight();
             RestoreWallShell();
 
             SeamlessInteriorInstance instance = null;
@@ -636,7 +636,7 @@ namespace SeamlessInteriors
             Matrix4x4 roomToBuilding = NoGarbageMath.Translation(NoGarbageMath.Neg(offset));
             camera.worldToCameraMatrix = NoGarbageMath.Mul(view, roomToBuilding);
             camera.projectionMatrix = lens;
-            float fogStartsAt = ParkedCullEyeInForce ? FogFromTheGlass(group, main, eye) : 0f;
+            float fogStartsAt = ParkedCullEye.ParkedCullEyeInForce ? FogFromTheGlass(group, main, eye) : 0f;
             UseWindowViewFogPass(camera, slot, main, fogStartsAt, true);   // see WindowViewFog.cs
             SharePlayerBuffersWith(camera, slot, main);   // see WindowViewFog.cs
             TellTaaHowViewMoves(camera, main, roomToBuilding);   // see ViewMotionVectors.cs

@@ -37,7 +37,7 @@ namespace SeamlessInteriors
     {
         public static void Postfix()
         {
-            try { SeamlessInteriorsMod.ReapplyAllInteriorProbes(); }
+            try { InteriorProbes.ReapplyAllInteriorProbes(); }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[INTERIOR-PROBES] StartCustomizing postfix", exception); }
         }
     }
@@ -47,7 +47,7 @@ namespace SeamlessInteriors
     {
         public static void Postfix()
         {
-            try { SeamlessInteriorsMod.ReapplyAllInteriorProbes(); }
+            try { InteriorProbes.ReapplyAllInteriorProbes(); }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[INTERIOR-PROBES] StopCustomizing postfix", exception); }
         }
     }
@@ -57,7 +57,7 @@ namespace SeamlessInteriors
     {
         public static void Postfix(Il2CppSystem.Collections.Generic.List<Renderer> renderers)
         {
-            try { SeamlessInteriorsMod.ReapplyInteriorProbes(renderers); }
+            try { InteriorProbes.ReapplyInteriorProbes(renderers); }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[INTERIOR-PROBES] DisableOutlinePropertyBlock postfix", exception); }
         }
     }

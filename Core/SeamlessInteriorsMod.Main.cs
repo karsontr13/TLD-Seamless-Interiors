@@ -99,7 +99,7 @@ namespace SeamlessInteriors
         public static float WindowGroundGlowStrength => s_PrefWindowGroundGlowStrength?.Value ?? 1f;
 
         // Verbose logging, off by default because the log writes synchronously and allocates per line; toggled by preference or F7.
-        private static MelonPreferences_Entry<bool> s_PrefVerboseLogging;
+        internal static MelonPreferences_Entry<bool> s_PrefVerboseLogging;
 
         // Whether the door skips switching the building's contents' renderers and colliders off and on again, since deactivating MasterInterior already hides the subtree (see SetInteriorItemsVisibleCore).
         private static MelonPreferences_Entry<bool> s_PrefFastInteriorToggle;
@@ -555,8 +555,8 @@ namespace SeamlessInteriors
             PerfProbe.End(PerfProbe.Section.FrameTicks, perf);
 
             // Every built clone follows the lighting mode the moment it changes (F8 or settings).
-            TickLightingModeSwitch();
-            TickInteriorProbes();
+            LightingModeSwitch.TickLightingModeSwitch();
+            InteriorProbes.TickInteriorProbes();
 
             // ─── F8: SWITCH INTERIOR LIGHTING MODE ───
             if (UnityEngine.Input.GetKeyDown(UnityEngine.KeyCode.F8))
@@ -716,14 +716,14 @@ namespace SeamlessInteriors
             RoomSound.TickRoomSound();
 
             // Give the player the indoor body while the flag says inside and hand the outdoor one back, after the guard (see ParkedRoomBody.cs).
-            TickParkedRoomBody();
+            ParkedRoomBody.TickParkedRoomBody();
 
             // Inside a parked clone the game culls instanced trees and rocks for the player's camera, so a stand-in eye on the ground is given to that cull, released on the tick the guard clears the flag (see ParkedCullEye.cs).
-            TickParkedCullEye();
+            ParkedCullEye.TickParkedCullEye();
 
             // The room's own fog pass goes off with the stand-in eye and comes back with it.
             // (see SeamlessInteriorsMod.ParkedWeather.cs)
-            TickParkedRoomFog(ParkedCullEyeInForce ? GameManager.GetMainCamera() : null);
+            ParkedWeather.TickParkedRoomFog(ParkedCullEye.ParkedCullEyeInForce ? GameManager.GetMainCamera() : null);
 
             // Keep each building's terrain hole in sync with whether the player is inside it.
             perf = PerfProbe.Begin();
@@ -757,11 +757,11 @@ namespace SeamlessInteriors
 
             // In a parked room the game's snow is born at the ground, below the room.
             // (see SeamlessInteriorsMod.ParkedWeather.cs)
-            TickParkedSnowEmitters();
+            ParkedWeather.TickParkedSnowEmitters();
 
             // In a parked room the game's snow planes are off; they stood in the room.
             // (see SeamlessInteriorsMod.ParkedWeather.cs)
-            TickParkedSnowPlanes();
+            ParkedWeather.TickParkedSnowPlanes();
 
             // Developer display of the game's snow killers, off unless ShowSnowKillers is set.
             // (see SeamlessInteriorsMod.KillerDisplay.cs)
@@ -936,7 +936,7 @@ namespace SeamlessInteriors
         {
             // A new scene is up, so whatever was being torn down is gone. See
             // SuspendParkedCullEyeForSceneExit.
-            ResumeParkedCullEye();
+            ParkedCullEye.ResumeParkedCullEye();
 
             // No save is loaded at the main menu, so anything the mod remembers about a save is dropped here (see ForgetSaveIdentity).
             if (!string.IsNullOrEmpty(sceneName)
@@ -1799,7 +1799,7 @@ namespace SeamlessInteriors
                     // PRIORITY 2: the EntrySpawnPosition fallback
                     else if (instance.Config.EntrySpawnPosition != Vector3.zero)
                     {
-                        safePosition = EnsureAboveGround(ParkedInteriorPoint(instance, instance.Config.EntrySpawnPosition), instance);
+                        safePosition = EnsureAboveGround(ParkedRoomYaw.ParkedInteriorPoint(instance, instance.Config.EntrySpawnPosition), instance);
                     }
                     // PRIORITY 3: lift the current position onto the floor
                     else

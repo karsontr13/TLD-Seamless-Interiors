@@ -9,7 +9,7 @@ namespace SeamlessInteriors
         // Leaked clone gear: the game's own save writes the clone's items as loose region gear, so after a load an item exists twice; a loose item with the guid (or name and place) of a clone item is destroyed.
 
         // How close a loose item must be to the clone's own copy to count as the same item.
-        private const float LEAKED_GEAR_MATCH_RADIUS = 0.12f;
+        internal const float LEAKED_GEAR_MATCH_RADIUS = 0.12f;
 
         // How far under a room a loose copy must lie to count as fallen out of the world.
         private const float FELL_OUT_DEPTH = 1000f;
@@ -99,8 +99,8 @@ namespace SeamlessInteriors
                     // A building co-located when the game last saved and parked now has leaked copies at the old spot, so such items are judged as if lifted by ParkOffset.
                     if (!instance.Config.IsParked) continue;
                     // Carried the way the room was: up, and turned if the room has since been
-                    // turned to its shell (ParkedInteriorPoint; with no turn it is pos + ParkOffset).
-                    Vector3 lifted = ParkedInteriorPoint(instance, position);
+                    // turned to its shell (ParkedRoomYaw.ParkedInteriorPoint; with no turn it is pos + ParkOffset).
+                    Vector3 lifted = ParkedRoomYaw.ParkedInteriorPoint(instance, position);
                     if (!filter.Contains(lifted)) continue;
                     position = lifted;
                     judgedAsLifted = true;
@@ -333,7 +333,7 @@ namespace SeamlessInteriors
         };
 
         // A lifted point of such a room put back where the unstretched room has it, along the room's own axes.
-        private static bool TryUndoPreParkStretch(SeamlessInteriorInstance instance, Vector3 lifted, out Vector3 unstretched)
+        internal static bool TryUndoPreParkStretch(SeamlessInteriorInstance instance, Vector3 lifted, out Vector3 unstretched)
         {
             unstretched = lifted;
             Vector3 stretchScale;

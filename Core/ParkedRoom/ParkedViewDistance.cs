@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class ParkedViewDistance
     {
         // In a parked room the window cameras draw the outside, so the player's camera draws only as far as the room reaches.
         // Set in Camera.onPreCull and put back in onPostRender: the window cameras and the cull eye copy the player's camera.
@@ -19,7 +19,7 @@ namespace SeamlessInteriors
         private static Il2CppStructArray<float> s_ParkedViewLimits, s_ParkedViewOwnLimits;
         private static bool s_ParkedViewOwnSpherical;
 
-        private static void BeginLimitingParkedViewDistance(SeamlessInteriorInstance instance)
+        internal static void BeginLimitingParkedViewDistance(SeamlessInteriorInstance instance)
         {
             EndLimitingParkedViewDistance();
             if (s_ParkedViewFaulted || instance == null || instance.MasterInterior == null || instance.Config == null || !instance.Config.IsParked) return;
@@ -62,7 +62,7 @@ namespace SeamlessInteriors
             return any;
         }
 
-        private static void EndLimitingParkedViewDistance()
+        internal static void EndLimitingParkedViewDistance()
         {
             if (s_ParkedViewHooked)
             {
@@ -109,7 +109,7 @@ namespace SeamlessInteriors
         }
 
         // Also called at the top of every portal tick, for a frame whose post-render callback never came.
-        private static void RestoreParkedViewDistance()
+        internal static void RestoreParkedViewDistance()
         {
             if (!s_ParkedViewLimited) return;
             s_ParkedViewLimited = false;

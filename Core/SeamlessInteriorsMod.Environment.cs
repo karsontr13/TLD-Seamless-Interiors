@@ -185,7 +185,7 @@ namespace SeamlessInteriors
             long arrivedStart = PerfProbe.Begin();
 
             // The interior's baked probes, read before anything is moved (dark mode lights items with them).
-            try { CaptureInteriorProbes(baseName, mainScene); }
+            try { InteriorProbes.CaptureInteriorProbes(baseName, mainScene); }
             catch (System.Exception exception) { ModLogger.ErrorOnce($"[INTERIOR-PROBES] {baseName}", exception); }
 
             MergeInteriorLightmaps(cachedLightmaps, cachedLightProbes);
@@ -283,7 +283,7 @@ namespace SeamlessInteriors
             while (!mainSceneOperation.IsDone || !sandboxSceneOperation.IsDone || !downloadableContentSceneOperation.IsDone) yield return null;
 
             var mainScene = mainSceneOperation.Result.Scene;
-            try { CaptureInteriorProbes(baseName, mainScene); }
+            try { InteriorProbes.CaptureInteriorProbes(baseName, mainScene); }
             catch (System.Exception exception) { ModLogger.ErrorOnce($"[INTERIOR-PROBES] {baseName}", exception); }
             MergeInteriorLightmaps(cachedLightmaps, cachedLightProbes);
 
@@ -641,7 +641,7 @@ namespace SeamlessInteriors
             return changed;
         }
 
-        private static void ActivateDarkModeLightingManagers(SeamlessInteriorInstance instance)
+        internal static void ActivateDarkModeLightingManagers(SeamlessInteriorInstance instance)
         {
             if (instance == null || instance.MasterInterior == null) return;
 
@@ -911,7 +911,7 @@ namespace SeamlessInteriors
                 bool shouldDestroy = destroySet.Contains(transformName);
 
                 // The dark-mode lighting objects are kept in BOTH modes and switched by
-                // ApplyLightingMode, so F8 can change mode live.
+                // LightingModeSwitch.ApplyLightingMode, so F8 can change mode live.
                 if ((shouldDestroy || disableSet.Contains(transformName)) && darkModeProtectedFromDestroy.Contains(transformName))
                 {
                     instance.DarkOnlyObjects.Add(transform.gameObject);
@@ -968,7 +968,7 @@ namespace SeamlessInteriors
             // --- SHADER AND REFLECTION FIXES ---
 
             // Reflection probes are kept in both modes, scoped so they cannot reach the outside;
-            // ApplyLightingMode switches them on only in dark mode. LightProbeGroups stay too.
+            // LightingModeSwitch.ApplyLightingMode switches them on only in dark mode. LightProbeGroups stay too.
             foreach (var probe in instance.MasterInterior.GetComponentsInChildren<ReflectionProbe>(true))
             {
                 if (probe == null) continue;
@@ -993,7 +993,7 @@ namespace SeamlessInteriors
                 }
 
                 // 2. Big point lights spill through the walls: off in outdoor mode, capped at
-                // 25 m in dark mode (ApplyLightingMode).
+                // 25 m in dark mode (LightingModeSwitch.ApplyLightingMode).
                 if (light.type == LightType.Point && light.range > 15f)
                 {
                     if (light.range > 25f) light.range = 25f;
@@ -1055,7 +1055,7 @@ namespace SeamlessInteriors
             }
 
             // Enable the interior lighting managers that arrive disabled in dark mode, after the Destroy/Disable steps so they are not closed again.
-            ApplyLightingMode(instance, darkMode);
+            LightingModeSwitch.ApplyLightingMode(instance, darkMode);
         }
 
         // Places the clone exactly on top of its exterior shell (position, rotation, scale).
@@ -1127,7 +1127,7 @@ namespace SeamlessInteriors
             stepStart = PerfProbe.Step("align-place", stepStart);
 
             // Last, because it reads the room's windows where the lines above have just put them.
-            TurnParkedRoomToShell(instance);
+            ParkedRoomYaw.TurnParkedRoomToShell(instance);
             PerfProbe.Step("align-turn-room", stepStart);
         }
 

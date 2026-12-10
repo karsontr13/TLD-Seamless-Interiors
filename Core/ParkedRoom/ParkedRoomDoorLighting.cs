@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class ParkedRoomDoorLighting
     {
         private static DoorLighting s_OutdoorLighting;
         private static bool s_HaveOutdoorLighting;
@@ -20,7 +20,7 @@ namespace SeamlessInteriors
         internal static void RememberLightingBeforeDoor()
         {
             var here = new DoorLighting { Ambient = RenderSettings.ambientLight, Probe = RenderSettings.ambientProbe, HasProbe = true };
-            string room = PlayerInteriorId;
+            string room = SeamlessInteriorsMod.PlayerInteriorId;
             if (room == null) { s_OutdoorLighting = here; s_HaveOutdoorLighting = true; }
             else s_RoomLighting[room] = here;
         }
@@ -38,7 +38,7 @@ namespace SeamlessInteriors
             }
             else if (!s_RoomLighting.TryGetValue(instance.Config.ResolvedInstanceId ?? "", out wanted))
             {
-                var ambientLight = FindRoomAmbient(instance);
+                var ambientLight = LightingModeSwitch.FindRoomAmbient(instance);
                 var time = GameManager.GetTimeOfDayComponent();
                 if (ambientLight == null || time == null) return;
                 wanted = new DoorLighting { Ambient = time.IsDay() ? ambientLight.m_AmbientIndoorsDay : ambientLight.m_AmbientIndoorsNight, HasProbe = false };

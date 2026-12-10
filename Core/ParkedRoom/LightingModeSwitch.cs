@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class LightingModeSwitch
     {
         // Both lighting modes are built into every clone; this switches between them, so F8 is live.
         // Outdoor mode used to destroy the dark-mode parts at build time, leaving F8 half applied.
@@ -30,7 +30,7 @@ namespace SeamlessInteriors
 
             if (dark)
             {
-                ActivateDarkModeLightingManagers(instance);
+                SeamlessInteriorsMod.ActivateDarkModeLightingManagers(instance);
             }
             else
             {
@@ -39,10 +39,10 @@ namespace SeamlessInteriors
                 foreach (var gameObject in instance.DarkActivatedObjects) if (gameObject != null) gameObject.SetActive(false);
                 instance.DarkEnabledManagers.Clear();
                 instance.DarkActivatedObjects.Clear();
-                RestoreInteriorProbes(instance);
+                InteriorProbes.RestoreInteriorProbes(instance);
             }
 
-            ApplyLightmapMode(instance, dark);
+            SeamlessInteriorsMod.ApplyLightmapMode(instance, dark);
             instance.AppliedDarkMode = dark;
         }
 
@@ -52,13 +52,13 @@ namespace SeamlessInteriors
         // F8 only changes the preference; every built clone follows it here on the next frame.
         internal static void TickLightingModeSwitch()
         {
-            bool dark = IsDarkAtmosphereMode;
+            bool dark = SeamlessInteriorsMod.IsDarkAtmosphereMode;
             if (s_LightingModeSeen && dark == s_LastLightingModeDark) return;
             s_LightingModeSeen = true;
             s_LastLightingModeDark = dark;
 
             int switched = 0;
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (instance == null || !instance.RunCompleted || instance.MasterInterior == null) continue;
                 if (instance.AppliedDarkMode == dark) continue;
@@ -75,7 +75,7 @@ namespace SeamlessInteriors
         internal static TodAmbientLight FindRoomAmbient(SeamlessInteriorInstance instance)
         {
             if (instance == null || instance.MasterInterior == null) return null;
-            bool dark = IsDarkAtmosphereMode;
+            bool dark = SeamlessInteriorsMod.IsDarkAtmosphereMode;
 
             foreach (var ambientLight in instance.MasterInterior.GetComponentsInChildren<TodAmbientLight>(true))
             {

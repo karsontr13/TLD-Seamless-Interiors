@@ -17,7 +17,7 @@ namespace SeamlessInteriors
         public static void Prefix(Camera __0)
         {
             s_PlanesSwapped = false;
-            if (!SeamlessInteriorsMod.ParkedCullEyeInForce || (object)__0 == null) return;
+            if (!ParkedCullEye.ParkedCullEyeInForce || (object)__0 == null) return;
             Il2CppStructArray<Plane> planes = MainCameraFrustrum.m_CapturePlanes;
             if (planes == null || planes.Length != FRUSTUM_PLANE_COUNT) return;
             for (int index = 0; index < FRUSTUM_PLANE_COUNT; index++) s_StandInEyePlanes[index] = planes[index];

@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class ParkedCullEye
     {
         // The game culls trees for FPSCamera only, so in a parked room a stand-in eye at the portals' position is used for the cull, with the frustum patches swapped; released when the player is outside.
 
@@ -35,7 +35,7 @@ namespace SeamlessInteriors
         {
             s_ParkedCullEyeSuspended = true;
             if (s_ParkedCullEyeObject != null) ReleaseParkedCullEye();
-            ReleaseParkedRoomFog();
+            ParkedWeather.ReleaseParkedRoomFog();
         }
 
         internal static void ResumeParkedCullEye()
@@ -51,7 +51,7 @@ namespace SeamlessInteriors
                 return;
             }
 
-            SeamlessInteriorInstance wanted = s_IsPlayerInsideClone ? ResolveOccupiedInstance() : null;
+            SeamlessInteriorInstance wanted = SeamlessInteriorsMod.s_IsPlayerInsideClone ? SeamlessInteriorsMod.ResolveOccupiedInstance() : null;
             if (wanted != null && (wanted.Config == null || !wanted.Config.IsParked)) wanted = null;
 
             Camera main = (wanted == null) ? null : GameManager.GetMainCamera();
@@ -79,7 +79,7 @@ namespace SeamlessInteriors
                 s_ParkedCullEyeCamera.ResetProjectionMatrix();
                 s_ParkedCullEyeCamera.ResetCullingMatrix();
 
-                if (s_PrefVerboseLogging != null && s_PrefVerboseLogging.Value)
+                if (SeamlessInteriorsMod.s_PrefVerboseLogging != null && SeamlessInteriorsMod.s_PrefVerboseLogging.Value)
                     ModLogger.Info($"[PARK-EYE] Player is inside a room kept {s_ParkedCullEyeOffset.magnitude:F0} m above its building: a stand-in viewpoint was set up at ground level so trees and rocks show correctly in the view out of the windows.");
             }
 
@@ -171,7 +171,7 @@ namespace SeamlessInteriors
             if (s_ParkedCullEyeObject != null) Object.Destroy(s_ParkedCullEyeObject);
             s_ParkedCullEyeObject = null;
 
-            if (eye != null && s_PrefVerboseLogging != null && s_PrefVerboseLogging.Value)
+            if (eye != null && SeamlessInteriorsMod.s_PrefVerboseLogging != null && SeamlessInteriorsMod.s_PrefVerboseLogging.Value)
                 ModLogger.Info("[PARK-EYE] Stand-in viewpoint removed; the game decides what to draw from the player's own camera again.");
         }
     }

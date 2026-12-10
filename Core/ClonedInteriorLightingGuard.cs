@@ -286,7 +286,7 @@ namespace SeamlessInteriors
             get
             {
                 return ExteriorProbeAllFrame && ExteriorAmbientForViewsOut && s_Owner != null && s_HasOwnerAmbient
-                       && s_HasExteriorAmbient && s_ExteriorAmbient.HasProbe && SeamlessInteriorsMod.RoomHasItsOwnProbes(s_Owner);
+                       && s_HasExteriorAmbient && s_ExteriorAmbient.HasProbe && InteriorProbes.RoomHasItsOwnProbes(s_Owner);
             }
         }
 

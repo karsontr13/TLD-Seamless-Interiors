@@ -70,7 +70,7 @@ namespace SeamlessInteriors
             if (TryRedirectIntoClone(__instance)) return true;
 
             // The lighting in force now is the side being left; see ParkedRoomDoorLighting.cs.
-            SeamlessInteriorsMod.RememberLightingBeforeDoor();
+            ParkedRoomDoorLighting.RememberLightingBeforeDoor();
 
             // Sub-interior link check: transition from inside one interior scene into another (the basement door inside FarmHouse, the doors inside Carter Dam); runs before the normal enter/exit logic.
             {
@@ -322,12 +322,12 @@ namespace SeamlessInteriors
             SeamlessInteriorsMod.ApplyParticleKillers(instance, true);
 
             // A parked room is switched over in this frame, not the next: the stand-in eye and the fog, snow and snow planes that key on it are otherwise set by the next OnUpdate, one frame late.
-            SeamlessInteriorsMod.TickParkedCullEye();
-            SeamlessInteriorsMod.TickParkedRoomFog(GameManager.GetMainCamera());
+            ParkedCullEye.TickParkedCullEye();
+            ParkedWeather.TickParkedRoomFog(GameManager.GetMainCamera());
 
             // Its small objects were culled from 80 m away; they appear now, not faded in.
-            SeamlessInteriorsMod.ArriveWithoutCrossFade(instance);
-            SeamlessInteriorsMod.LightDoorFrameForArrival(instance, true);
+            ParkedRoomFadeIn.ArriveWithoutCrossFade(instance);
+            ParkedRoomDoorLighting.LightDoorFrameForArrival(instance, true);
 
         }
 
@@ -346,11 +346,11 @@ namespace SeamlessInteriors
             SeamlessInteriorsMod.ApplyParticleKillers(instance, false);
 
             // And switched back in this frame on the way out, so the first frames outside do not keep the room's state (the fog pass off).
-            SeamlessInteriorsMod.TickParkedCullEye();
-            SeamlessInteriorsMod.TickParkedRoomFog(GameManager.GetMainCamera());
-            SeamlessInteriorsMod.TickParkedSnowEmitters();
-            SeamlessInteriorsMod.TickParkedSnowPlanes();
-            SeamlessInteriorsMod.LightDoorFrameForArrival(instance, false);
+            ParkedCullEye.TickParkedCullEye();
+            ParkedWeather.TickParkedRoomFog(GameManager.GetMainCamera());
+            ParkedWeather.TickParkedSnowEmitters();
+            ParkedWeather.TickParkedSnowPlanes();
+            ParkedRoomDoorLighting.LightDoorFrameForArrival(instance, false);
         }
 
         // Arriving indoors, the player faces into the room: the direction is from the room door to the landing spot; with no door within reach the facing is left as it was.
@@ -401,12 +401,12 @@ namespace SeamlessInteriors
                         ModLogger.Info($"[DEBUG-DOOR] ENTRY OK - clicked object: {door.gameObject.name}, matched door: {closestDoor.DoorName}, distance: {minimumDistance}");
 
                     // The config coordinates are carried to the parked room, since they were authored against a clone standing on its shell; positions read from objects in the clone have already moved with it.
-                    return SeamlessInteriorsMod.ParkedInteriorPoint(instance, closestDoor.EntryPosition);
+                    return ParkedRoomYaw.ParkedInteriorPoint(instance, closestDoor.EntryPosition);
                 }
             }
 
             // Fallback
-            if (instance.Config.EntrySpawnPosition != Vector3.zero) return SeamlessInteriorsMod.ParkedInteriorPoint(instance, instance.Config.EntrySpawnPosition);
+            if (instance.Config.EntrySpawnPosition != Vector3.zero) return ParkedRoomYaw.ParkedInteriorPoint(instance, instance.Config.EntrySpawnPosition);
 
             // No hand-measured point (generated configs): the clone's copy of the vanilla
             // spawn point this door names, e.g. "CoastalHouseAEnterPoint".
@@ -469,7 +469,7 @@ namespace SeamlessInteriors
                 foreach (var dsp in instance.Config.DoorSpawnPoints)
                 {
                     // When exiting, the player is inside, so the clicked door is compared against the interior 'EntryPosition' (moved along with the parked clone), not the outdoor 'DoorTransformPosition'.
-                    Vector3 entryPosition = SeamlessInteriorsMod.ParkedInteriorPoint(instance, dsp.EntryPosition);
+                    Vector3 entryPosition = ParkedRoomYaw.ParkedInteriorPoint(instance, dsp.EntryPosition);
                     float distance = Vector2.Distance(new Vector2(clickedDoorPosition.x, clickedDoorPosition.z), new Vector2(entryPosition.x, entryPosition.z));
 
                     if (distance < minimumDistance)
@@ -896,7 +896,7 @@ namespace SeamlessInteriors
                     SeamlessInteriorsMod.SetInteriorItemsVisible(targetInstance, true);
 
                     // Teleport the player to the child spawn point.
-                    Vector3 spawnPosition = SnapToGround(SeamlessInteriorsMod.ParkedInteriorPoint(targetInstance, link.ChildSpawnPosition));
+                    Vector3 spawnPosition = SnapToGround(ParkedRoomYaw.ParkedInteriorPoint(targetInstance, link.ChildSpawnPosition));
                     GameManager.GetPlayerManagerComponent().TeleportPlayer(spawnPosition, GameManager.GetPlayerTransform().rotation);
 
                     SeamlessInteriorsMod.ApplyParticleKillers(instance, false);
@@ -961,7 +961,7 @@ namespace SeamlessInteriors
                     SeamlessInteriorsMod.SetInteriorItemsVisible(parentInstance, true);
 
                     // Teleport the player to the parent spawn point.
-                    Vector3 spawnPosition = SnapToGround(SeamlessInteriorsMod.ParkedInteriorPoint(parentInstance, link.ParentSpawnPosition));
+                    Vector3 spawnPosition = SnapToGround(ParkedRoomYaw.ParkedInteriorPoint(parentInstance, link.ParentSpawnPosition));
                     GameManager.GetPlayerManagerComponent().TeleportPlayer(spawnPosition, GameManager.GetPlayerTransform().rotation);
 
                     SeamlessInteriorsMod.ApplyParticleKillers(childInstance, false);

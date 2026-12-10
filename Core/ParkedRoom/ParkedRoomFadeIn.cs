@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class ParkedRoomFadeIn
     {
         // A parked room appears at once: LOD cross-fades are switched off only for the moment of arrival and restored afterwards.
         private const float PARKED_FADE_IN_HOLD_SECONDS = 1f;

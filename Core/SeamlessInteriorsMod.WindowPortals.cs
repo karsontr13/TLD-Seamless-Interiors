@@ -199,7 +199,7 @@ namespace SeamlessInteriors
         private const float WINDOW_PORTAL_HYSTERESIS = 1.25f;
 
         // A slot is one camera, its own full-resolution target and the material that reads it; separate targets because cameras sharing a render texture clear the whole thing.
-        private static Camera[] s_WindowPortalCams;
+        internal static Camera[] s_WindowPortalCams;
         private static RenderTexture[] s_WindowPortalSlotTargets;
         private static Material[] s_WindowPortalSlotMaterials;
         private static int s_WindowPortalSlotCount;
@@ -207,7 +207,7 @@ namespace SeamlessInteriors
         private static string s_WindowPortalInstanceId = null;
         // The row's RoomGlassKeepsOwnMaterial for the building set up now: its glass is not frosted.
         private static bool s_WindowPortalKeepsOwnGlass;
-        private static List<InteriorWindowOpening> s_WindowPortalOpenings = new List<InteriorWindowOpening>();
+        internal static List<InteriorWindowOpening> s_WindowPortalOpenings = new List<InteriorWindowOpening>();
         private static List<GameObject> s_WindowPortalQuads = new List<GameObject>();
         private static List<int> s_WindowPortalQuadTile = new List<int>();
 
@@ -328,10 +328,10 @@ namespace SeamlessInteriors
 
         private static void RenderWindowPortals(Camera main)
         {
-            RestoreParkedRoomShadow();      // the backstop; see ParkedRoomShadow.cs
-            RestoreParkedViewDistance();
+            ParkedRoomShadow.RestoreParkedRoomShadow();      // the backstop
+            ParkedViewDistance.RestoreParkedViewDistance();
             RestoreWindowViewAmbient();
-            RestoreIndoorMoonlight();
+            IndoorMoonlight.RestoreIndoorMoonlight();
             Vector3 eye = main.transform.position;
 
             // Only when the late capture is not running: the tick sees the camera BEFORE the zoom
@@ -1190,11 +1190,11 @@ namespace SeamlessInteriors
                 ApplyWindowPane(index, IsRoomPaneCleaned(id, index));
 
             s_WindowPortalInstanceId = id;
-            BeginHidingParkedRoomShadow(instance);
-            BeginLimitingParkedViewDistance(instance);   // see ParkedViewDistance.cs
+            ParkedRoomShadow.BeginHidingParkedRoomShadow(instance);
+            ParkedViewDistance.BeginLimitingParkedViewDistance(instance);
             BeginSkippingHiddenWindows(instance, s_WindowPortalOpenings.Count);
             BeginWindowViewAmbient();       // see WindowViewAmbient.cs
-            BeginIndoorMoonlight();         // see IndoorMoonlight.cs
+            IndoorMoonlight.BeginIndoorMoonlight();
             QueueGlassSnow(instance, id);   // see WindowSnow.BuildingToRoom.cs
 
             if (ModLogger.IsVerbose)
@@ -1709,11 +1709,11 @@ namespace SeamlessInteriors
         {
             // Each cleanup step stands alone, so one failure does not abandon the rest and leave a half-removed portal system.
 
-            RunTeardownStep(nameof(EndHidingParkedRoomShadow), EndHidingParkedRoomShadow);
-            RunTeardownStep(nameof(EndLimitingParkedViewDistance), EndLimitingParkedViewDistance);
+            RunTeardownStep(nameof(ParkedRoomShadow.EndHidingParkedRoomShadow), ParkedRoomShadow.EndHidingParkedRoomShadow);
+            RunTeardownStep(nameof(ParkedViewDistance.EndLimitingParkedViewDistance), ParkedViewDistance.EndLimitingParkedViewDistance);
             RunTeardownStep(nameof(EndSkippingHiddenWindows), EndSkippingHiddenWindows);
             RunTeardownStep(nameof(EndWindowViewAmbient), EndWindowViewAmbient);
-            RunTeardownStep(nameof(EndIndoorMoonlight), EndIndoorMoonlight);
+            RunTeardownStep(nameof(IndoorMoonlight.EndIndoorMoonlight), IndoorMoonlight.EndIndoorMoonlight);
             RunTeardownStep(nameof(TeardownWallCameras), TeardownWallCameras);
             RunTeardownStep(nameof(TeardownViewMotion), TeardownViewMotion);
             RunTeardownStep(nameof(TeardownGlassSnow), TeardownGlassSnow);

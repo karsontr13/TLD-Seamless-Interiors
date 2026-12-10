@@ -48,7 +48,7 @@ namespace SeamlessInteriors
     {
         public static void Prefix()
         {
-            SeamlessInteriorsMod.SuspendParkedCullEyeForSceneExit();
+            ParkedCullEye.SuspendParkedCullEyeForSceneExit();
         }
     }
 
@@ -57,7 +57,7 @@ namespace SeamlessInteriors
     {
         public static void Prefix()
         {
-            SeamlessInteriorsMod.SuspendParkedCullEyeForSceneExit();
+            ParkedCullEye.SuspendParkedCullEyeForSceneExit();
         }
     }
 }

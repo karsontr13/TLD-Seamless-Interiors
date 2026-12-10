@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class ParkedRoomYaw
     {
         // Turns a parked room about its own origin to line its windows up with its shell, choosing the yaw that matches the most windows; if too few match, the room is left as authored.
 
@@ -20,7 +20,7 @@ namespace SeamlessInteriors
 
         // Computes and applies the turn. Called at the end of AlignWithExteriorShell, which has just
         // set the author's rotation, so calling it again starts from the same place every time.
-        private static void TurnParkedRoomToShell(SeamlessInteriorInstance instance)
+        internal static void TurnParkedRoomToShell(SeamlessInteriorInstance instance)
         {
             if (instance == null) return;
             instance.ParkedYawCorrection = 0f;
@@ -30,7 +30,7 @@ namespace SeamlessInteriors
 
             // A turn set by hand for this building wins over the rule. See BuildingWindowOverride.RoomTurnDegrees.
             BuildingWindowOverride byHand;
-            if (TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out byHand) && !float.IsNaN(byHand.RoomTurnDegrees))
+            if (SeamlessInteriorsMod.TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out byHand) && !float.IsNaN(byHand.RoomTurnDegrees))
             {
                 instance.MasterInterior.transform.rotation = Quaternion.AngleAxis(byHand.RoomTurnDegrees, Vector3.up) * instance.MasterInterior.transform.rotation;
                 instance.ParkedYawCorrection = byHand.RoomTurnDegrees;
@@ -40,9 +40,9 @@ namespace SeamlessInteriors
             }
 
             WindowSpot[] spots;
-            if (!TryGetShellWindows(instance, out spots)) return;
+            if (!SeamlessInteriorsMod.TryGetShellWindows(instance, out spots)) return;
 
-            var openings = WithoutViewOutOnly(FindInteriorWindowOpenings(instance));
+            var openings = SeamlessInteriorsMod.WithoutViewOutOnly(SeamlessInteriorsMod.FindInteriorWindowOpenings(instance));
             if (openings.Count == 0) return;
 
             string id = instance.Config.ResolvedInstanceId;
@@ -220,12 +220,12 @@ namespace SeamlessInteriors
 
         private static bool RoomOwnsTwinAt(SeamlessInteriorInstance instance, string cleanName, Vector3 at)
         {
-            float squaredRadius = LEAKED_GEAR_MATCH_RADIUS * LEAKED_GEAR_MATCH_RADIUS;
+            float squaredRadius = SeamlessInteriorsMod.LEAKED_GEAR_MATCH_RADIUS * SeamlessInteriorsMod.LEAKED_GEAR_MATCH_RADIUS;
             foreach (var owned in instance.MasterInterior.GetComponentsInChildren<Il2Cpp.GearItem>(true))
             {
                 if (owned == null || owned.gameObject == null) continue;
                 if ((owned.transform.position - at).sqrMagnitude > squaredRadius) continue;
-                if (CleanGearName(owned.gameObject.name) == cleanName) return true;
+                if (SeamlessInteriorsMod.CleanGearName(owned.gameObject.name) == cleanName) return true;
             }
             return false;
         }
@@ -234,10 +234,10 @@ namespace SeamlessInteriors
         // the room already owns its twin there. The caller reparents it afterwards as it always did.
         internal static bool CarryStrayIntoParkedRoom(SeamlessInteriorInstance instance, Transform stray, Vector3 at)
         {
-            string name = CleanGearName(stray.gameObject.name);
+            string name = SeamlessInteriorsMod.CleanGearName(stray.gameObject.name);
             if (RoomOwnsTwinAt(instance, name, at)) return false;
             // A copy saved while the room was still stretched has its twin at the unstretched spot.
-            if (TryUndoPreParkStretch(instance, at, out Vector3 unstretched) && RoomOwnsTwinAt(instance, name, unstretched)) return false;
+            if (SeamlessInteriorsMod.TryUndoPreParkStretch(instance, at, out Vector3 unstretched) && RoomOwnsTwinAt(instance, name, unstretched)) return false;
 
             stray.rotation = Quaternion.AngleAxis(instance.ParkedYawCorrection, Vector3.up) * stray.rotation;
             stray.position = at;

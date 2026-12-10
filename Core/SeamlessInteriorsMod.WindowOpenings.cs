@@ -1401,7 +1401,7 @@ namespace SeamlessInteriors
             int added = 0;
             for (int spotIndex = 0; spotIndex < spots.Length; spotIndex++)
             {
-                Vector3 carried = ParkedInteriorPoint(instance, shell.TransformPoint(new Vector3(spots[spotIndex].X, spots[spotIndex].Y, spots[spotIndex].Z)));
+                Vector3 carried = ParkedRoomYaw.ParkedInteriorPoint(instance, shell.TransformPoint(new Vector3(spots[spotIndex].X, spots[spotIndex].Y, spots[spotIndex].Z)));
                 if (!box.Contains(carried)) continue;
                 Vector3 outward = (turn * shell.TransformDirection(new Vector3(spots[spotIndex].NormalX, 0f, spots[spotIndex].NormalZ))).normalized;
 
