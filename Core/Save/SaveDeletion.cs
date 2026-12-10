@@ -277,28 +277,11 @@ namespace SeamlessInteriors
                 if (cut <= 0) continue;
 
                 string name = file.Substring(0, cut);
-                if (!LooksLikeSlotName(name)) continue;
+                if (!SaveNames.LooksLikeSlotName(name)) continue;
                 if (!names.Contains(name)) names.Add(name);
             }
 
             return names;
-        }
-
-        // A slot name is a type prefix followed by the game id ("sandbox29", "story4"); nothing else is offered to the game as a save name.
-        private static bool LooksLikeSlotName(string name)
-        {
-            if (string.IsNullOrEmpty(name) || name.Length > 32) return false;
-
-            int index = 0;
-            while (index < name.Length && char.IsLetter(name[index])) index++;
-
-            if (index == 0) return false;            // no prefix
-            if (index == name.Length) return false;  // no id
-
-            for (int innerIndex = index; innerIndex < name.Length; innerIndex++)
-                if (!char.IsDigit(name[innerIndex])) return false;
-
-            return true;
         }
     }
 }

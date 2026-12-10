@@ -115,7 +115,7 @@ namespace SeamlessInteriors
             Dictionary<string, string> blobRecords = FireFiles.ReadRegionFireFallback(region);
             if (blobRecords == null && !string.IsNullOrEmpty(blob))
             {
-                try { blobRecords = ParseBurningFireRecords(blob); }
+                try { blobRecords = FireSaveText.ParseBurningFireRecords(blob); }
                 catch (System.Exception exception) { ModLogger.ErrorOnce("[FIRE-RESTORE] Fire records could not be parsed", exception); }
             }
 
@@ -267,7 +267,7 @@ namespace SeamlessInteriors
             if (string.IsNullOrEmpty(blob)) return 0;
 
             Dictionary<string, string> burning;
-            try { burning = ParseBurningFireRecords(blob); }
+            try { burning = FireSaveText.ParseBurningFireRecords(blob); }
             catch (System.Exception exception)
             {
                 ModLogger.ErrorOnce("[FIRE-RESTORE] Fire records could not be parsed", exception);
@@ -380,78 +380,6 @@ namespace SeamlessInteriors
                 return objectGuid.PDID;
             }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] GetFireKey failed", exception); return null; }
-        }
-
-        internal const string FIRE_REC_PAYLOAD = "\"m_SearializedFire\":\"";
-
-        internal const string FIRE_REC_GUID = "\",\"m_Guid\":\"";
-
-        // The blob is one record after another ("m_SearializedFire":"<escaped json>","m_Guid":"<guid>") and the separator cannot occur inside the escaped payload, so pairs can be lifted out without a JSON parser.
-        internal static Dictionary<string, string> ParseBurningFireRecords(string blob)
-        {
-            var result = new Dictionary<string, string>();
-
-            int index = 0;
-            while (true)
-            {
-                int start = blob.IndexOf(FIRE_REC_PAYLOAD, index, System.StringComparison.Ordinal);
-                if (start < 0) break;
-                start += FIRE_REC_PAYLOAD.Length;
-
-                int end = blob.IndexOf(FIRE_REC_GUID, start, System.StringComparison.Ordinal);
-                if (end < 0) break;
-
-                int guidStart = end + FIRE_REC_GUID.Length;
-                int guidEnd = blob.IndexOf('"', guidStart);
-                if (guidEnd < 0) break;
-
-                index = guidEnd + 1;
-
-                string guid = blob.Substring(guidStart, guidEnd - guidStart);
-                if (string.IsNullOrEmpty(guid)) continue;
-
-                string payload = JsonUnescape(blob.Substring(start, end - start));
-                if (!RecordSaysBurning(payload)) continue;
-
-                result[guid] = payload;
-            }
-
-            return result;
-        }
-
-        // FireState: Off=0, Starting_*=1..5, FullBurn=6, Blownout=7. A record with no state
-        // at all is a fire that was never lit - the scene template already has it that way.
-        private static bool RecordSaysBurning(string payload)
-        {
-            string state = SaveText.ExtractString(payload, "\"m_FireStateProxy\":\"", "\"");
-            if (string.IsNullOrEmpty(state)) return false;
-
-            return state != "Off" && state != "Blownout";
-        }
-
-        private static string JsonUnescape(string text)
-        {
-            if (text.IndexOf('\\') < 0) return text;
-
-            var builder = new System.Text.StringBuilder(text.Length);
-            for (int index = 0; index < text.Length; index++)
-            {
-                char character = text[index];
-                if (character != '\\' || index + 1 >= text.Length) { builder.Append(character); continue; }
-
-                char next = text[++index];
-                switch (next)
-                {
-                    case '"': builder.Append('"'); break;
-                    case '\\': builder.Append('\\'); break;
-                    case '/': builder.Append('/'); break;
-                    case 'n': builder.Append('\n'); break;
-                    case 'r': builder.Append('\r'); break;
-                    case 't': builder.Append('\t'); break;
-                    default: builder.Append('\\').Append(next); break;
-                }
-            }
-            return builder.ToString();
         }
 
         // FireManager only knows fires registered with it and Serialize walks only that list, so a clone fire missing from it would be absent from the next save.

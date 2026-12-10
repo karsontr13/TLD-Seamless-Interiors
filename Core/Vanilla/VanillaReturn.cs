@@ -9,12 +9,9 @@ namespace SeamlessInteriors
     // Reinstalling after the export: if the slot's timestamp changed without SI, exported buildings' files are set aside and re-imported from the base game's record.
     internal static class VanillaReturn
     {
-        // Per save: "seen|ticks", "X|id|key" exported, "R|id|key" to re-import; kept as a file because it is written after the game's disk save.
-        internal const string VanillaStateFileSuffix = "_vanilla_state.txt";
-
         private static string GetVanillaStatePath(string saveName)
         {
-            return Path.Combine(ModServices.ModPaths.DataDirectory(), saveName + VanillaStateFileSuffix);
+            return Path.Combine(ModServices.ModPaths.DataDirectory(), saveName + SaveNames.VanillaStateFileSuffix);
         }
 
         private static VanillaState ReadVanillaState(string saveName)

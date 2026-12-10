@@ -116,7 +116,7 @@ namespace SeamlessInteriors
             }
 
             var randomStateBefore = UnityEngine.Random.state;
-            UnityEngine.Random.InitState(Spawning.StableHash(seedText));
+            UnityEngine.Random.InitState(SaveNames.StableHash(seedText));
             try { Spawning.EnableWeightedPick(candidates, weights, randomSet.EnableCount); }
             finally { UnityEngine.Random.state = randomStateBefore; }
 
@@ -147,7 +147,7 @@ namespace SeamlessInteriors
 
         private static bool DoesSharedContainerSpawn(string worldId, string guid, float spawnChance)
         {
-            return (uint)Spawning.StableHash(worldId + "/" + guid) % (uint)CERTAIN_SPAWN_CHANCE < spawnChance;
+            return (uint)SaveNames.StableHash(worldId + "/" + guid) % (uint)CERTAIN_SPAWN_CHANCE < spawnChance;
         }
 
         private static bool IsUnderAny(Transform transform, HashSet<int> objectIds)
@@ -192,7 +192,7 @@ namespace SeamlessInteriors
                     if (container != null && IsSwitchedOnWithin(container.transform, room)) standing.Add(SharedWorld.SharedGuidOf(container.gameObject) ?? "");
             }
             standing.Sort(System.StringComparer.Ordinal);
-            return $"{standing.Count} room containers stand, fingerprint {Spawning.StableHash(string.Join("|", standing)):X8}";
+            return $"{standing.Count} room containers stand, fingerprint {SaveNames.StableHash(string.Join("|", standing)):X8}";
         }
 
         private static bool IsSwitchedOnWithin(Transform transform, Transform room)

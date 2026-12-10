@@ -29,7 +29,7 @@ namespace SeamlessInteriors
             foreach (string filePath in ListLegacyFiles(saveName))
             {
                 string fileName = Path.GetFileName(filePath);
-                if (!IsImportableLegacyFile(fileName)) continue;
+                if (!SaveNames.IsImportableLegacyFile(fileName)) continue;
 
                 string entryName = fileName.Substring(saveName.Length + 1);
                 if (ModServices.Saves.Exists(entryName)) continue;
@@ -84,7 +84,7 @@ namespace SeamlessInteriors
             foreach (string filePath in ListLegacyFiles(saveName))
             {
                 string fileName = Path.GetFileName(filePath);
-                if (!IsImportableLegacyFile(fileName) && !IsStagedLegacyFile(fileName)) continue;
+                if (!SaveNames.IsImportableLegacyFile(fileName) && !SaveNames.IsStagedLegacyFile(fileName)) continue;
 
                 try
                 {
@@ -108,24 +108,6 @@ namespace SeamlessInteriors
         {
             try { return Directory.GetFiles(ModServices.ModPaths.DataDirectory(), saveName + "_*"); }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-STORE] ListLegacyFiles failed", exception); return new string[0]; }
-        }
-
-        // Building data files; uninstall records, exports and backups stay where they are.
-        private static bool IsImportableLegacyFile(string fileName)
-        {
-            if (IsStagedLegacyFile(fileName)) return false;
-            if (fileName.EndsWith(VanillaReturn.VanillaStateFileSuffix, StringComparison.OrdinalIgnoreCase)) return false;
-            if (fileName.EndsWith("_vanilla_export.json", StringComparison.OrdinalIgnoreCase)) return false;
-            if (fileName.EndsWith("_before_export.json", StringComparison.OrdinalIgnoreCase)) return false;
-            if (fileName.Contains(".okunamadi_") || fileName.Contains(".unreadable_") || fileName.Contains(".before_reinstall_")) return false;
-            return true;
-        }
-
-        // Files the old version wrote before a disk save; never part of the save.
-        private static bool IsStagedLegacyFile(string fileName)
-        {
-            return fileName.EndsWith(".pending", StringComparison.OrdinalIgnoreCase)
-                || fileName.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase);
         }
     }
 }

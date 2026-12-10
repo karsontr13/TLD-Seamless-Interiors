@@ -418,20 +418,7 @@ namespace SeamlessInteriors
             if (!string.IsNullOrEmpty(tag)) return tag;
 
             string trimmed = raw.Trim().Trim('"');
-            return IsPlainTag(trimmed) ? trimmed : null;
-        }
-
-        // A tag is the "N" form of a Guid - 32 hex characters, nothing else - so anything
-        // else that happens to come back from the slot is not mistaken for one.
-        private static bool IsPlainTag(string text)
-        {
-            if (string.IsNullOrEmpty(text) || text.Length != 32) return false;
-            foreach (char character in text)
-            {
-                bool hex = (character >= '0' && character <= '9') || (character >= 'a' && character <= 'f') || (character >= 'A' && character <= 'F');
-                if (!hex) return false;
-            }
-            return true;
+            return SaveNames.IsPlainTag(trimmed) ? trimmed : null;
         }
 
         // The slot carries a couple of names depending on how it was created; any matching is enough, and a slot naming itself nothing is accepted.

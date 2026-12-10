@@ -300,23 +300,7 @@ namespace SeamlessInteriors
                 ? SaveIdentity.s_CurrentSaveTag
                 : (SaveGameSystem.m_CurrentSaveName ?? "");
 
-            return StableHash(playthrough + "/" + instance.Config.ResolvedInstanceId);
-        }
-
-        // FNV-1a. NOT string.GetHashCode: .NET randomises that per process, which is the
-        // one property a seed meant to survive a restart must not have.
-        internal static int StableHash(string text)
-        {
-            unchecked
-            {
-                uint hash = 2166136261u;
-                for (int index = 0; index < text.Length; index++)
-                {
-                    hash ^= text[index];
-                    hash *= 16777619u;
-                }
-                return (int)hash;
-            }
+            return SaveNames.StableHash(playthrough + "/" + instance.Config.ResolvedInstanceId);
         }
 
         private static string GetCurrentModeName()

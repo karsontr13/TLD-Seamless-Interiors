@@ -132,7 +132,7 @@ namespace SeamlessInteriors
                 if (end > colon && float.TryParse(json.Substring(colon + 1, end - colon - 1).Trim(), System.Globalization.NumberStyles.Float,
                                                   System.Globalization.CultureInfo.InvariantCulture, out hours) && hours > 0f)
                     s_WindowFrostBonusHours = hours;
-                WindowCover.s_WindowSnowHours = Mathf.Max(0f, WindowCover.ReadJsonFloat(json, "\"snowHours\"", 0f));
+                WindowCover.s_WindowSnowHours = Mathf.Max(0f, WindowStateText.ReadJsonFloat(json, "\"snowHours\"", 0f));
                 WindowSnowIngress.ReadWindowDriftWeather(json);
             }
             catch (System.Exception exception)
@@ -603,41 +603,41 @@ namespace SeamlessInteriors
             {
                 string json = ModServices.Saves.Read(path);
                 var building = new Dictionary<int, bool>();
-                ReadWindowList(json, "\"cleaned\"", true, building);
-                ReadWindowList(json, "\"frosted\"", false, building);
+                WindowStateText.ReadWindowList(json, "\"cleaned\"", true, building);
+                WindowStateText.ReadWindowList(json, "\"frosted\"", false, building);
                 if (building.Count > 0) s_WindowCleaned[instanceId] = building;
 
                 // Absent from files written by older versions, which then load as they always did.
                 var room = new Dictionary<int, bool>();
-                ReadWindowList(json, "\"roomCleaned\"", true, room);
-                ReadWindowList(json, "\"roomFrosted\"", false, room);
+                WindowStateText.ReadWindowList(json, "\"roomCleaned\"", true, room);
+                WindowStateText.ReadWindowList(json, "\"roomFrosted\"", false, room);
                 if (room.Count > 0) s_RoomWindowCleaned[instanceId] = room;
 
                 // Absent from files written by older versions: those windows' hours start counting
                 // when they are first asked about (HasWindowFrostedOverAgain).
                 var hours = new Dictionary<int, float>();
-                ReadWindowHours(json, "\"cleanedAt\"", building, hours);
+                WindowStateText.ReadWindowHours(json, "\"cleanedAt\"", building, hours);
                 if (hours.Count > 0) s_WindowCleanedHour[instanceId] = hours;
                 var roomHours = new Dictionary<int, float>();
-                ReadWindowHours(json, "\"roomCleanedAt\"", room, roomHours);
+                WindowStateText.ReadWindowHours(json, "\"roomCleanedAt\"", room, roomHours);
                 if (roomHours.Count > 0) s_RoomWindowCleanedHour[instanceId] = roomHours;
 
                 // Absent from files written by older versions: those windows count as fully snowed over.
                 var snowFrom = new Dictionary<int, float>();
-                WindowCover.ReadWindowValues(json, "\"snowFrom\"", snowFrom);
+                WindowStateText.ReadWindowValues(json, "\"snowFrom\"", snowFrom);
                 if (snowFrom.Count > 0) WindowCover.s_WindowSnowFrom[instanceId] = snowFrom;
                 var roomSnowFrom = new Dictionary<int, float>();
-                WindowCover.ReadWindowValues(json, "\"roomSnowFrom\"", roomSnowFrom);
+                WindowStateText.ReadWindowValues(json, "\"roomSnowFrom\"", roomSnowFrom);
                 if (roomSnowFrom.Count > 0) WindowCover.s_RoomWindowSnowFrom[instanceId] = roomSnowFrom;
 
                 // Absent from files written by older versions: every window shut.
                 var open = new Dictionary<int, bool>();
-                ReadWindowList(json, "\"roomOpen\"", true, open);
+                WindowStateText.ReadWindowList(json, "\"roomOpen\"", true, open);
                 if (open.Count > 0) WindowSashes.s_RoomWindowOpen[instanceId] = new HashSet<int>(open.Keys);
 
                 // Absent from files written by older versions: every pane whole. Read as window, broken parts.
                 var broken = new Dictionary<int, float>();
-                WindowCover.ReadWindowValues(json, "\"roomBroken\"", broken);
+                WindowStateText.ReadWindowValues(json, "\"roomBroken\"", broken);
                 if (broken.Count > 0)
                 {
                     var parts = new Dictionary<int, int>();
@@ -647,10 +647,10 @@ namespace SeamlessInteriors
 
                 // Absent from files written by older versions: no snow blown in.
                 var drift = new Dictionary<int, float>();
-                WindowCover.ReadWindowValues(json, "\"roomDrift\"", drift);
+                WindowStateText.ReadWindowValues(json, "\"roomDrift\"", drift);
                 if (drift.Count > 0) WindowSnowIngress.s_RoomWindowDrift[instanceId] = drift;
                 var driftFrom = new Dictionary<int, float>();
-                WindowCover.ReadWindowValues(json, "\"roomDriftFrom\"", driftFrom);
+                WindowStateText.ReadWindowValues(json, "\"roomDriftFrom\"", driftFrom);
                 if (driftFrom.Count > 0) WindowSnowIngress.s_RoomWindowDriftFrom[instanceId] = driftFrom;
 
                 if (ModLogger.IsVerbose)
@@ -662,60 +662,6 @@ namespace SeamlessInteriors
                 // how the building looked before this feature existed.
                 ModLogger.ErrorOnce($"[WINDOW-LOAD] {instanceId}: window state file could not be read", exception);
             }
-        }
-
-        // Reads the integers of  "name":[1,2,3]  . Written by hand to match, so parsed by hand too,
-        // the way Junk.cs reads its own flag.
-        private static void ReadWindowList(string json, string name, bool cleaned, Dictionary<int, bool> into)
-        {
-            int foundIndex = json.IndexOf(name, System.StringComparison.Ordinal);
-            if (foundIndex < 0) return;
-            int open = json.IndexOf('[', foundIndex);
-            int close = open < 0 ? -1 : json.IndexOf(']', open);
-            if (open < 0 || close < 0) return;
-
-            foreach (string part in json.Substring(open + 1, close - open - 1).Split(','))
-            {
-                int window;
-                if (int.TryParse(part.Trim(), out window) && window >= 0) into[window] = cleaned;
-            }
-        }
-
-        // Reads "name":[window,hour,...], the game hour each cleaned window was cleaned at; numbers use a point so the comma can separate entries.
-        private static void ReadWindowHours(string json, string name, Dictionary<int, bool> cleaned, Dictionary<int, float> into)
-        {
-            int foundIndex = json.IndexOf(name, System.StringComparison.Ordinal);
-            if (foundIndex < 0) return;
-            int open = json.IndexOf('[', foundIndex);
-            int close = open < 0 ? -1 : json.IndexOf(']', open);
-            if (open < 0 || close < 0) return;
-
-            string[] parts = json.Substring(open + 1, close - open - 1).Split(',');
-            var invariant = System.Globalization.CultureInfo.InvariantCulture;
-            for (int index = 0; index + 1 < parts.Length; index += 2)
-            {
-                int window;
-                float hour;
-                bool isCleaned;
-                if (!int.TryParse(parts[index].Trim(), out window) || window < 0) continue;
-                if (!float.TryParse(parts[index + 1].Trim(), System.Globalization.NumberStyles.Float, invariant, out hour)) continue;
-                if (cleaned.TryGetValue(window, out isCleaned) && isCleaned) into[window] = hour;
-            }
-        }
-
-        private static string WriteWindowHours(List<int> cleanedList, Dictionary<int, float> hours)
-        {
-            var parts = new List<string>();
-            var invariant = System.Globalization.CultureInfo.InvariantCulture;
-            if (hours != null)
-                foreach (int window in cleanedList)
-                {
-                    float hour;
-                    if (!hours.TryGetValue(window, out hour)) continue;
-                    parts.Add(window.ToString(invariant));
-                    parts.Add(hour.ToString("0.###", invariant));
-                }
-            return string.Join(",", parts);
         }
 
         public static void SaveAllWindowStates()
@@ -790,10 +736,10 @@ namespace SeamlessInteriors
             // without them reads the building lists exactly as before and ignores the rest.
             string json = "{\"v\":1,\"cleaned\":[" + string.Join(",", cleanedList) + "],\"frosted\":[" + string.Join(",", frostedList) + "]"
                         + ",\"roomCleaned\":[" + string.Join(",", roomCleanedList) + "],\"roomFrosted\":[" + string.Join(",", roomFrostedList) + "]"
-                        + ",\"cleanedAt\":[" + WriteWindowHours(cleanedList, hours) + "],\"roomCleanedAt\":[" + WriteWindowHours(roomCleanedList, roomHours) + "]"
-                        + ",\"snowFrom\":[" + WindowCover.WriteWindowValues(snowFrom) + "],\"roomSnowFrom\":[" + WindowCover.WriteWindowValues(roomSnowFrom) + "]"
-                        + ",\"roomOpen\":[" + string.Join(",", openList) + "],\"roomBroken\":[" + WindowCover.WriteWindowValues(broken) + "]"
-                        + ",\"roomDrift\":[" + WindowCover.WriteWindowValues(drift) + "],\"roomDriftFrom\":[" + WindowCover.WriteWindowValues(driftFrom) + "]}";
+                        + ",\"cleanedAt\":[" + WindowStateText.WriteWindowHours(cleanedList, hours) + "],\"roomCleanedAt\":[" + WindowStateText.WriteWindowHours(roomCleanedList, roomHours) + "]"
+                        + ",\"snowFrom\":[" + WindowStateText.WriteWindowValues(snowFrom) + "],\"roomSnowFrom\":[" + WindowStateText.WriteWindowValues(roomSnowFrom) + "]"
+                        + ",\"roomOpen\":[" + string.Join(",", openList) + "],\"roomBroken\":[" + WindowStateText.WriteWindowValues(broken) + "]"
+                        + ",\"roomDrift\":[" + WindowStateText.WriteWindowValues(drift) + "],\"roomDriftFrom\":[" + WindowStateText.WriteWindowValues(driftFrom) + "]}";
             ModServices.Saves.Write(path, json);
 
             if (ModLogger.IsVerbose)

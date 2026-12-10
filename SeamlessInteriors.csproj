@@ -202,6 +202,10 @@
     <Compile Include="Core\Multiplayer\RoomRandomSet.cs" />
     <Compile Include="Core\InteriorRegistry.cs" />
     <Compile Include="Core\ModLogger.cs" />
+    <Compile Include="Core\Save\SaveNames.cs" />
+    <Compile Include="Core\Vanilla\VanillaSaveText.cs" />
+    <Compile Include="Core\WindowGlass\WindowStateText.cs" />
+    <Compile Include="Core\Save\FireSaveText.cs" />
     <Compile Include="Core\WindowGlass\CoverBanks.cs" />
     <Compile Include="Core\WindowGlass\CoverFrostPainting.cs" />
     <Compile Include="Core\WindowGlass\HallWindowSquaring.cs" />

@@ -624,7 +624,7 @@ namespace SeamlessInteriors
                 result.Doors = new List<KeyValuePair<Vector3, string>>();
                 string triggers = LegacyTranscoder.ExtractNestedJsonField(raw, "m_LoadSceneTriggersSerialized");
                 if (!string.IsNullOrEmpty(triggers))
-                    foreach (var element in SaveText.SplitJsonArray(ExtractJsonArrayOf(triggers, "strings")))
+                    foreach (var element in SaveText.SplitJsonArray(VanillaSaveText.ExtractJsonArrayOf(triggers, "strings")))
                     {
                         string door = LegacyImport.UnwrapJsonStringElement(element);
                         Vector3 position;
@@ -638,24 +638,6 @@ namespace SeamlessInteriors
                 ModLogger.ErrorOnce($"[UNINSTALL] {region}: region record could not be read", exception);
             }
             return result;
-        }
-
-        // The [..] value of a top-level array field, brackets included.
-        private static string ExtractJsonArrayOf(string json, string field)
-        {
-            int start = FindTopField(json, field);
-            if (start < 0 || start >= json.Length || json[start] != '[') return "[]";
-            int depth = 0;
-            bool inString = false;
-            for (int index = start; index < json.Length; index++)
-            {
-                char character = json[index];
-                if (inString) { if (character == '\\') index++; else if (character == '"') inString = false; continue; }
-                if (character == '"') inString = true;
-                else if (character == '[') depth++;
-                else if (character == ']' && --depth == 0) return json.Substring(start, index - start + 1);
-            }
-            return "[]";
         }
 
         // Fires of a clone are saved with the region (SI registers them with the game's FireManager).
@@ -727,51 +709,27 @@ namespace SeamlessInteriors
             return "[" + FormatFloat(rotation.x) + "," + FormatFloat(rotation.y) + "," + FormatFloat(rotation.z) + "," + FormatFloat(rotation.w) + "]";
         }
 
-        // Index of `"field":` at the object's own level. Nested payloads are escaped
-        // strings, so their keys read \"field\" and never match.
-        private static int FindTopField(string json, string field)
-        {
-            string marker = "\"" + field + "\":";
-            int index = json.IndexOf(marker, System.StringComparison.Ordinal);
-            while (index > 0 && json[index - 1] == '\\')
-                index = json.IndexOf(marker, index + marker.Length, System.StringComparison.Ordinal);
-            return index < 0 ? -1 : index + marker.Length;
-        }
-
         // Replaces the [..] value of a top-level field; a missing field is left alone.
         private static string SetTopVector(string json, string field, string array)
         {
             if (string.IsNullOrEmpty(json)) return json;
-            int start = FindTopField(json, field);
+            int start = VanillaSaveText.FindTopField(json, field);
             if (start < 0 || start >= json.Length || json[start] != '[') return json;
             int end = json.IndexOf(']', start);
             if (end < 0) return json;
             return json.Substring(0, start) + array + json.Substring(end + 1);
         }
 
-        private static float[] ReadTopNumbers(string json, string field)
-        {
-            int start = FindTopField(json, field);
-            if (start < 0 || start >= json.Length || json[start] != '[') return null;
-            int end = json.IndexOf(']', start);
-            if (end < 0) return null;
-            var parts = json.Substring(start + 1, end - start - 1).Split(',');
-            var result = new float[parts.Length];
-            for (int index = 0; index < parts.Length; index++)
-                if (!float.TryParse(parts[index], NumberStyles.Float, CultureInfo.InvariantCulture, out result[index])) return null;
-            return result;
-        }
-
         private static bool TryReadTopVector(string json, string field, out Vector3 vector)
         {
-            var numbers = ReadTopNumbers(json, field);
+            var numbers = VanillaSaveText.ReadTopNumbers(json, field);
             vector = numbers != null && numbers.Length == 3 ? new Vector3(numbers[0], numbers[1], numbers[2]) : Vector3.zero;
             return numbers != null && numbers.Length == 3;
         }
 
         private static bool TryReadTopQuaternion(string json, string field, out Quaternion rotation)
         {
-            var numbers = ReadTopNumbers(json, field);
+            var numbers = VanillaSaveText.ReadTopNumbers(json, field);
             rotation = numbers != null && numbers.Length == 4 ? new Quaternion(numbers[0], numbers[1], numbers[2], numbers[3]) : Quaternion.identity;
             return numbers != null && numbers.Length == 4;
         }
@@ -779,7 +737,7 @@ namespace SeamlessInteriors
         // Sets a top-level string field, adding it when missing.
         private static string SetTopString(string json, string field, string value)
         {
-            int start = FindTopField(json, field);
+            int start = VanillaSaveText.FindTopField(json, field);
             if (start >= 0 && start < json.Length && json[start] == '"')
             {
                 int end = SaveText.FindClosingQuote(json, start + 1);
