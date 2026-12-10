@@ -78,134 +78,15 @@ namespace SeamlessInteriors
                 if (subResult.HasValue)
                     return subResult.Value; // true = let the game handle it, false = mod handled it
             }
-            // ─── END SUB-INTERIOR LINK CHECK ───
+            MatchDoorByHierarchy(__instance, out SeamlessInteriorInstance matchedInstance, out bool isEntering, out bool isExiting);
 
-            SeamlessInteriorInstance matchedInstance = null;
-            bool isEntering = false;
-            bool isExiting = false;
+            MatchDoorByDistance(ref matchedInstance, __instance, ref isEntering, ref isExiting);
 
-            // Does this door belong to one of the active buildings? Instances that are not ready yet must match too, or the game treats the door as an original scene transition.
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
-            {
-                bool isShellDoor = instance.ExteriorShell != null && __instance.transform.IsChildOf(instance.ExteriorShell.transform);
-                bool isInteriorDoor = instance.MasterInterior != null && __instance.transform.IsChildOf(instance.MasterInterior.transform);
-
-                if (isShellDoor || isInteriorDoor)
-                {
-                    // Entering: the door's target scene is this interior's scene.
-                    if (__instance.m_SceneToLoad == instance.Config.InteriorSceneBaseName)
-                    {
-                        matchedInstance = instance;
-                        isEntering = true;
-                        break;
-                    }
-                    // A generated config's door on to another interior (the concentrator's mine shafts)
-                    // is no way out: leave it to the game's own transition.
-                    else if (isInteriorDoor && !LeadsToARegion(__instance.m_SceneToLoad)
-                             && (instance.Config.DoorSpawnPoints == null || instance.Config.DoorSpawnPoints.Count == 0)
-                             && instance.Config.ExitSpawnPosition == Vector3.zero)
-                    {
-                        NoteLeftThrough(instance, __instance);
-                        continue;
-                    }
-                    // Exiting: the door is a child of MasterInterior and is not an entry.
-                    else if (isInteriorDoor)
-                    {
-                        matchedInstance = instance;
-                        isExiting = true;
-                        break;
-                    }
-                    // Shell child door pointing at a different scene: it may be another instance's InteriorSceneBaseName (the basement's outer door on the FarmHouse shell), so redirect to that instance.
-                    else if (isShellDoor)
-                    {
-                        // Several buildings can share that scene: take the one nearest the door, not the first.
-                        float bestRedirectDistance = float.MaxValue;
-                        foreach (var otherInstance in InteriorRegistry.ActiveInteriors.Values)
-                        {
-                            if (otherInstance == instance) continue;
-                            if (__instance.m_SceneToLoad != otherInstance.Config.InteriorSceneBaseName) continue;
-
-                            float redirectDistance = Vector3.Distance(__instance.transform.position, otherInstance.Config.FallbackPosition);
-                            if (redirectDistance < bestRedirectDistance)
-                            {
-                                bestRedirectDistance = redirectDistance;
-                                matchedInstance = otherInstance;
-                                isEntering = true;
-                            }
-                        }
-                        if (matchedInstance != null) break;
-
-                        // No instance matched -> block it, so the original scene is not loaded.
-                        matchedInstance = instance;
-                        break;
-                    }
-                }
-            }
-
-            // A shell door was expected but nothing matched: door triggers can be root objects on the map, so they are matched to the instance by proximity to FallbackPosition; the m_SceneToLoad match is mandatory.
-            if (matchedInstance == null)
-            {
-                float bestDistance = float.MaxValue;
-                foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
-                {
-                    // Measured to the nearer half of the building, since a parked clone's exit doors are nowhere near FallbackPosition.
-                    float distToFallback = instance.DistanceFrom(__instance.transform.position);
-                    if (distToFallback < 30f && distToFallback < bestDistance)
-                    {
-                        bool canEnter = __instance.m_SceneToLoad == instance.Config.InteriorSceneBaseName;
-                        bool canExit = instance.MasterInterior != null && __instance.transform.IsChildOf(instance.MasterInterior.transform);
-
-                        // At least one must hold, otherwise this door is not this instance's.
-                        if (!canEnter && !canExit) continue;
-
-                        bestDistance = distToFallback;
-                        matchedInstance = instance;
-                        isEntering = canEnter;
-                        isExiting = !canEnter && canExit;
-                    }
-                }
-            }
-
-            // A sprawling interior's far entrances (the mine concentrator's doors lie up to 130 m
-            // from its clone): the region's only clone of that scene takes them.
-            if (matchedInstance == null)
-            {
-                SeamlessInteriorInstance only = null;
-                int count = 0;
-                string doorRegion = VanillaView.RealSceneName(__instance.gameObject.scene);
-                foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
-                {
-                    if (instance.MasterInterior == null || !IsRegionScene(doorRegion, instance.Config.ExteriorSceneName)) continue;
-                    if (__instance.m_SceneToLoad != instance.Config.InteriorSceneBaseName) continue;
-                    only = instance;
-                    count++;
-                }
-                if (count == 1)
-                {
-                    matchedInstance = only;
-                    isEntering = true;
-                }
-            }
+            MatchOnlyCloneOfScene(ref matchedInstance, __instance, ref isEntering);
 
             if (matchedInstance == null)
             {
-                // Transitioning into an original (unmodded) interior: save the clone data first so none of it is lost; the save functions open a clone scene only for a borderline candidate.
-                SceneScan.Begin();
-                try
-                {
-                    SaveData.SaveAllPlaceablePositions();
-                    SaveData.SaveAllContainerData();
-                    if (ModLogger.IsVerbose)
-                        ModLogger.Info("[PORTAL-SAVE] Placeable positions and container data were saved before the transition into the original interior.");
-                }
-                catch (System.Exception exception)
-                {
-                    ModLogger.ErrorOnce("[PORTAL-SAVE] Error", exception);
-                }
-                finally
-                {
-                    SceneScan.End();
-                }
+                SaveBeforeOriginalInterior();
 
                 return true;
             }
@@ -245,6 +126,147 @@ namespace SeamlessInteriors
             }
 
             return true;
+        }
+
+        // The building whose shell or room holds this door, and which way the door leads.
+        private static void MatchDoorByHierarchy(LoadScene door, out SeamlessInteriorInstance matchedInstance, out bool isEntering, out bool isExiting)
+        {
+            matchedInstance = null;
+            isEntering = false;
+            isExiting = false;
+
+            // Does this door belong to one of the active buildings? Instances that are not ready yet must match too, or the game treats the door as an original scene transition.
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            {
+                bool isShellDoor = instance.ExteriorShell != null && door.transform.IsChildOf(instance.ExteriorShell.transform);
+                bool isInteriorDoor = instance.MasterInterior != null && door.transform.IsChildOf(instance.MasterInterior.transform);
+
+                if (isShellDoor || isInteriorDoor)
+                {
+                    // Entering: the door's target scene is this interior's scene.
+                    if (door.m_SceneToLoad == instance.Config.InteriorSceneBaseName)
+                    {
+                        matchedInstance = instance;
+                        isEntering = true;
+                        break;
+                    }
+                    // A generated config's door on to another interior (the concentrator's mine shafts)
+                    // is no way out: leave it to the game's own transition.
+                    else if (isInteriorDoor && !LeadsToARegion(door.m_SceneToLoad)
+                             && (instance.Config.DoorSpawnPoints == null || instance.Config.DoorSpawnPoints.Count == 0)
+                             && instance.Config.ExitSpawnPosition == Vector3.zero)
+                    {
+                        NoteLeftThrough(instance, door);
+                        continue;
+                    }
+                    // Exiting: the door is a child of MasterInterior and is not an entry.
+                    else if (isInteriorDoor)
+                    {
+                        matchedInstance = instance;
+                        isExiting = true;
+                        break;
+                    }
+                    // Shell child door pointing at a different scene: it may be another instance's InteriorSceneBaseName (the basement's outer door on the FarmHouse shell), so redirect to that instance.
+                    else if (isShellDoor)
+                    {
+                        // Several buildings can share that scene: take the one nearest the door, not the first.
+                        float bestRedirectDistance = float.MaxValue;
+                        foreach (var otherInstance in InteriorRegistry.ActiveInteriors.Values)
+                        {
+                            if (otherInstance == instance) continue;
+                            if (door.m_SceneToLoad != otherInstance.Config.InteriorSceneBaseName) continue;
+
+                            float redirectDistance = Vector3.Distance(door.transform.position, otherInstance.Config.FallbackPosition);
+                            if (redirectDistance < bestRedirectDistance)
+                            {
+                                bestRedirectDistance = redirectDistance;
+                                matchedInstance = otherInstance;
+                                isEntering = true;
+                            }
+                        }
+                        if (matchedInstance != null) break;
+
+                        // No instance matched -> block it, so the original scene is not loaded.
+                        matchedInstance = instance;
+                        break;
+                    }
+                }
+            }
+        }
+
+        // The nearest building a loose door can belong to.
+        private static void MatchDoorByDistance(ref SeamlessInteriorInstance matchedInstance, LoadScene door, ref bool isEntering, ref bool isExiting)
+        {
+            // A shell door was expected but nothing matched: door triggers can be root objects on the map, so they are matched to the instance by proximity to FallbackPosition; the m_SceneToLoad match is mandatory.
+            if (matchedInstance == null)
+            {
+                float bestDistance = float.MaxValue;
+                foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+                {
+                    // Measured to the nearer half of the building, since a parked clone's exit doors are nowhere near FallbackPosition.
+                    float distToFallback = instance.DistanceFrom(door.transform.position);
+                    if (distToFallback < 30f && distToFallback < bestDistance)
+                    {
+                        bool canEnter = door.m_SceneToLoad == instance.Config.InteriorSceneBaseName;
+                        bool canExit = instance.MasterInterior != null && door.transform.IsChildOf(instance.MasterInterior.transform);
+
+                        // At least one must hold, otherwise this door is not this instance's.
+                        if (!canEnter && !canExit) continue;
+
+                        bestDistance = distToFallback;
+                        matchedInstance = instance;
+                        isEntering = canEnter;
+                        isExiting = !canEnter && canExit;
+                    }
+                }
+            }
+        }
+
+        // A far entrance belongs to the region's only copy of the interior it loads.
+        private static void MatchOnlyCloneOfScene(ref SeamlessInteriorInstance matchedInstance, LoadScene door, ref bool isEntering)
+        {
+            // A sprawling interior's far entrances (the mine concentrator's doors lie up to 130 m
+            // from its clone): the region's only clone of that scene takes them.
+            if (matchedInstance == null)
+            {
+                SeamlessInteriorInstance only = null;
+                int count = 0;
+                string doorRegion = VanillaView.RealSceneName(door.gameObject.scene);
+                foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+                {
+                    if (instance.MasterInterior == null || !IsRegionScene(doorRegion, instance.Config.ExteriorSceneName)) continue;
+                    if (door.m_SceneToLoad != instance.Config.InteriorSceneBaseName) continue;
+                    only = instance;
+                    count++;
+                }
+                if (count == 1)
+                {
+                    matchedInstance = only;
+                    isEntering = true;
+                }
+            }
+        }
+
+        // Saves furniture and containers before the game loads an original interior.
+        private static void SaveBeforeOriginalInterior()
+        {
+            // Transitioning into an original (unmodded) interior: save the clone data first so none of it is lost; the save functions open a clone scene only for a borderline candidate.
+            SceneScan.Begin();
+            try
+            {
+                SaveData.SaveAllPlaceablePositions();
+                SaveData.SaveAllContainerData();
+                if (ModLogger.IsVerbose)
+                    ModLogger.Info("[PORTAL-SAVE] Placeable positions and container data were saved before the transition into the original interior.");
+            }
+            catch (System.Exception exception)
+            {
+                ModLogger.ErrorOnce("[PORTAL-SAVE] Error", exception);
+            }
+            finally
+            {
+                SceneScan.End();
+            }
         }
 
         // Everything the door does on the way in once the building is chosen; the spawn point is asked for after the player counts as inside.
@@ -868,41 +890,7 @@ namespace SeamlessInteriors
 
                     if (DeferDoorForFade(door)) return false;
 
-                    SeamlessInteriorsMod.NotifyPortalUsed();
-
-                    SeamlessInteriorsMod.PlayDoorTransitionSound();
-
-                    // Same point of no return as the ordinary entry door: the child scene
-                    // (a basement, an upper floor) has to be filled before it is shown.
-                    Hydration.EnsureHydratedNow(targetInstance, "sub-space transition");
-
-                    // Activate the child and force all of its renderers on.
-                    if (targetInstance.MasterInterior != null)
-                    {
-                        targetInstance.MasterInterior.SetActive(true);
-                        Environment.ShowCloneRenderers(targetInstance);
-
-                        Interactivity.RestoreInteriorItemColliders(targetInstance);
-                    }
-                    if (targetInstance.ExteriorShell != null) targetInstance.ExteriorShell.SetActive(false);
-
-                    // Order matters: close the parent first, then show the child's items, since the parent's closing step also covers the child's items in nested buildings.
-                    Spawning.HideInteriorCompletely(instance);
-                    if (instance.ExteriorShell != null) instance.ExteriorShell.SetActive(false);
-
-                    Visibility.SyncExternalHiddenObjects();
-
-                    Spawning.SetInteriorItemsVisible(targetInstance, true);
-
-                    // Teleport the player to the child spawn point.
-                    Vector3 spawnPosition = SnapToGround(ParkedRoomYaw.ParkedInteriorPoint(targetInstance, link.ChildSpawnPosition));
-                    GameManager.GetPlayerManagerComponent().TeleportPlayer(spawnPosition, GameManager.GetPlayerTransform().rotation);
-
-                    Visibility.ApplyParticleKillers(instance, false);
-                    Visibility.ApplyParticleKillers(targetInstance, true);
-
-                    SeamlessInteriorsMod.SetAudioOcclusion(true);
-                    PlayerLocation.MarkPlayerInside(targetInstance, "sub-space transition");
+                    MoveIntoSubSpace(targetInstance, instance, link);
 
                     return false;
                 }
@@ -932,48 +920,94 @@ namespace SeamlessInteriors
 
                     if (DeferDoorForFade(door)) return false;
 
-                    SeamlessInteriorsMod.NotifyPortalUsed();
-
-                    SeamlessInteriorsMod.PlayDoorTransitionSound();
-
-                    // Coming back up: the parent may never have been filled or may have been rebuilt, so make sure of it before it is shown again.
-                    Hydration.EnsureHydratedNow(parentInstance, "return from sub-space");
-
-                    // Activate the parent and force all of its renderers on.
-                    if (parentInstance.MasterInterior != null)
-                    {
-                        parentInstance.MasterInterior.SetActive(true);
-                        Environment.ShowCloneRenderers(parentInstance);
-
-                        Interactivity.RestoreInteriorItemColliders(parentInstance);
-                    }
-                    if (parentInstance.ExteriorShell != null) parentInstance.ExteriorShell.SetActive(false);
-
-                    // ORDER MATTERS: close the child FIRST, then show the parent's items
-                    // (same reason as the downward transition above).
-                    Spawning.HideInteriorCompletely(childInstance);
-                    if (childInstance.ExteriorShell != null) childInstance.ExteriorShell.SetActive(true);
-
-                    // Outside-world objects: the child's hide list overlaps the parent's, so the decision is made in one place based on which clones are currently open.
-                    Visibility.SyncExternalHiddenObjects();
-
-                    Spawning.SetInteriorItemsVisible(parentInstance, true);
-
-                    // Teleport the player to the parent spawn point.
-                    Vector3 spawnPosition = SnapToGround(ParkedRoomYaw.ParkedInteriorPoint(parentInstance, link.ParentSpawnPosition));
-                    GameManager.GetPlayerManagerComponent().TeleportPlayer(spawnPosition, GameManager.GetPlayerTransform().rotation);
-
-                    Visibility.ApplyParticleKillers(childInstance, false);
-                    Visibility.ApplyParticleKillers(parentInstance, true);
-
-                    SeamlessInteriorsMod.SetAudioOcclusion(true);
-                    PlayerLocation.MarkPlayerInside(parentInstance, "return from sub-space");
+                    MoveBackToParentSpace(parentInstance, childInstance, link);
 
                     return false;
                 }
             }
 
             return null; // no SubInteriorLink matched
+        }
+
+        // Shows the child space, hides the parent and moves the player down into it.
+        private static void MoveIntoSubSpace(SeamlessInteriorInstance targetInstance, SeamlessInteriorInstance instance, SubInteriorLink link)
+        {
+            SeamlessInteriorsMod.NotifyPortalUsed();
+
+            SeamlessInteriorsMod.PlayDoorTransitionSound();
+
+            // Same point of no return as the ordinary entry door: the child scene
+            // (a basement, an upper floor) has to be filled before it is shown.
+            Hydration.EnsureHydratedNow(targetInstance, "sub-space transition");
+
+            // Activate the child and force all of its renderers on.
+            if (targetInstance.MasterInterior != null)
+            {
+                targetInstance.MasterInterior.SetActive(true);
+                Environment.ShowCloneRenderers(targetInstance);
+
+                Interactivity.RestoreInteriorItemColliders(targetInstance);
+            }
+            if (targetInstance.ExteriorShell != null) targetInstance.ExteriorShell.SetActive(false);
+
+            // Order matters: close the parent first, then show the child's items, since the parent's closing step also covers the child's items in nested buildings.
+            Spawning.HideInteriorCompletely(instance);
+            if (instance.ExteriorShell != null) instance.ExteriorShell.SetActive(false);
+
+            Visibility.SyncExternalHiddenObjects();
+
+            Spawning.SetInteriorItemsVisible(targetInstance, true);
+
+            // Teleport the player to the child spawn point.
+            Vector3 spawnPosition = SnapToGround(ParkedRoomYaw.ParkedInteriorPoint(targetInstance, link.ChildSpawnPosition));
+            GameManager.GetPlayerManagerComponent().TeleportPlayer(spawnPosition, GameManager.GetPlayerTransform().rotation);
+
+            Visibility.ApplyParticleKillers(instance, false);
+            Visibility.ApplyParticleKillers(targetInstance, true);
+
+            SeamlessInteriorsMod.SetAudioOcclusion(true);
+            PlayerLocation.MarkPlayerInside(targetInstance, "sub-space transition");
+        }
+
+        // Shows the parent space, hides the child and moves the player back up.
+        private static void MoveBackToParentSpace(SeamlessInteriorInstance parentInstance, SeamlessInteriorInstance childInstance, SubInteriorLink link)
+        {
+            SeamlessInteriorsMod.NotifyPortalUsed();
+
+            SeamlessInteriorsMod.PlayDoorTransitionSound();
+
+            // Coming back up: the parent may never have been filled or may have been rebuilt, so make sure of it before it is shown again.
+            Hydration.EnsureHydratedNow(parentInstance, "return from sub-space");
+
+            // Activate the parent and force all of its renderers on.
+            if (parentInstance.MasterInterior != null)
+            {
+                parentInstance.MasterInterior.SetActive(true);
+                Environment.ShowCloneRenderers(parentInstance);
+
+                Interactivity.RestoreInteriorItemColliders(parentInstance);
+            }
+            if (parentInstance.ExteriorShell != null) parentInstance.ExteriorShell.SetActive(false);
+
+            // ORDER MATTERS: close the child FIRST, then show the parent's items
+            // (same reason as the downward transition above).
+            Spawning.HideInteriorCompletely(childInstance);
+            if (childInstance.ExteriorShell != null) childInstance.ExteriorShell.SetActive(true);
+
+            // Outside-world objects: the child's hide list overlaps the parent's, so the decision is made in one place based on which clones are currently open.
+            Visibility.SyncExternalHiddenObjects();
+
+            Spawning.SetInteriorItemsVisible(parentInstance, true);
+
+            // Teleport the player to the parent spawn point.
+            Vector3 spawnPosition = SnapToGround(ParkedRoomYaw.ParkedInteriorPoint(parentInstance, link.ParentSpawnPosition));
+            GameManager.GetPlayerManagerComponent().TeleportPlayer(spawnPosition, GameManager.GetPlayerTransform().rotation);
+
+            Visibility.ApplyParticleKillers(childInstance, false);
+            Visibility.ApplyParticleKillers(parentInstance, true);
+
+            SeamlessInteriorsMod.SetAudioOcclusion(true);
+            PlayerLocation.MarkPlayerInside(parentInstance, "return from sub-space");
         }
 
         private static SeamlessInteriorInstance FindInstance(string instanceId)
