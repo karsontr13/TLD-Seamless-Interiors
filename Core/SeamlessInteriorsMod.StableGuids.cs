@@ -39,7 +39,7 @@ namespace SeamlessInteriors
                 try { Il2CppTLD.PDID.PdidTable.RuntimeAddOrReplace(objectGuid, guid); }
                 catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[STABLE-GUID] {instance.Config.ResolvedInstanceId}: could not change the guid of '{placeable.gameObject.name}': {exception.Message}");
+                    ModLogger.ErrorOnce($"[STABLE-GUID] {instance.Config.ResolvedInstanceId}: could not change the guid of '{placeable.gameObject.name}'", exception);
                     continue;
                 }
                 placeable.m_Guid = guid;

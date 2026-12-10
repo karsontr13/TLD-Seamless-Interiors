@@ -48,7 +48,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[HALL-WINDOW] {baseName}: the template's windows could not be prepared: {exception.Message}");
+                ModLogger.ErrorOnce($"[HALL-WINDOW] {baseName}: the template's windows could not be prepared", exception);
             }
         }
 
@@ -127,7 +127,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[HALL-WINDOW] Could not square the windows: {exception.Message}");
+                ModLogger.ErrorOnce("[HALL-WINDOW] Could not square the windows", exception);
             }
         }
 
@@ -206,7 +206,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[HALL-WINDOW] Could not square the shell's windows: {exception.Message}");
+                ModLogger.ErrorOnce("[HALL-WINDOW] Could not square the shell's windows", exception);
             }
         }
 

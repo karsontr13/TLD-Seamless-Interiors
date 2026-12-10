@@ -174,7 +174,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[OUTSIDE-IN] The frost sheet could not be copied for its contrast and is used as painted: {exception.Message}");
+                ModLogger.ErrorOnce("[OUTSIDE-IN] The frost sheet could not be copied for its contrast and is used as painted", exception);
                 return source;
             }
         }
@@ -815,7 +815,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: could not clean up the copies of this room's items that the game's save left at the building: {exception.Message}");
+                ModLogger.ErrorOnce($"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: could not clean up the copies of this room's items that the game's save left at the building", exception);
             }
             finally
             {
@@ -979,7 +979,7 @@ namespace SeamlessInteriors
                 try { manager.ForceAllActive(); }
                 catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: could not switch on the room's sectors: {exception.Message}");
+                    ModLogger.ErrorOnce($"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: could not switch on the room's sectors", exception);
                 }
             }
         }
@@ -1029,7 +1029,7 @@ namespace SeamlessInteriors
             catch (System.Exception exception)
             {
                 s_OutsideInLateFaulted = true;
-                ModLogger.Warning($"[OUTSIDE-IN] Drawing the views after the player's camera has moved failed; they are drawn from the mod's tick again until the game is restarted: {exception}");
+                ModLogger.ErrorOnce("[OUTSIDE-IN] Drawing the views after the player's camera has moved failed; they are drawn from the mod's tick again until the game is restarted", exception);
             }
         }
 
@@ -2109,7 +2109,7 @@ namespace SeamlessInteriors
         {
             if (!OutsideInFrostFromBuildingSheet || s_OutsideInBuildingFrostSheet != null) return;
             try { FindLoadedGlassSheetMaterial(); }
-            catch (System.Exception exception) { ModLogger.Warning($"[OUTSIDE-IN] frost sheet prewarm: {exception.Message}"); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[OUTSIDE-IN] frost sheet prewarm", exception); }
         }
 
         private const float OUTSIDE_IN_FROST_BORROW_TEXTURE_COORDINATE_TOLERANCE = 0.04f;
@@ -3345,7 +3345,7 @@ namespace SeamlessInteriors
                     }
                     renderer.sharedMaterials = s_OutsideInPaneSavedMaterials[index];
                 }
-                catch (System.Exception exception) { ModLogger.Warning($"[OUTSIDE-IN] A building's painted window pane could not be restored: {exception.Message}"); }
+                catch (System.Exception exception) { ModLogger.ErrorOnce("[OUTSIDE-IN] A building's painted window pane could not be restored", exception); }
             }
             for (int index = 0; index < s_OutsideIn.PaneSplitMeshes.Count; index++)
                 if (s_OutsideIn.PaneSplitMeshes[index] != null) Object.Destroy(s_OutsideIn.PaneSplitMeshes[index]);

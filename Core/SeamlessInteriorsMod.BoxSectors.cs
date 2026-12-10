@@ -40,7 +40,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[SECTOR] {instance.Config.ResolvedInstanceId}: {exception.Message}");
+                ModLogger.ErrorOnce($"[SECTOR] {instance.Config.ResolvedInstanceId}", exception);
                 return;
             }
 

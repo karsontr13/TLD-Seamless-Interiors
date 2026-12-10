@@ -33,7 +33,7 @@ namespace SeamlessInteriors
             try { GameManager.TriggerSurvivalSaveAndDisplayHUDMessage(); }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[UNINSTALL] Could not start the save: {exception.Message}");
+                ModLogger.ErrorOnce("[UNINSTALL] Could not start the save", exception);
             }
         }
 
@@ -126,7 +126,7 @@ namespace SeamlessInteriors
                 }
                 catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[UNINSTALL] {id}: error - {exception.Message}");
+                    ModLogger.ErrorOnce($"[UNINSTALL] {id}: error", exception);
                     failed++;
                 }
             }
@@ -210,7 +210,7 @@ namespace SeamlessInteriors
                 }
                 catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[UNINSTALL] {region}: region record not cleaned - {exception.Message}");
+                    ModLogger.ErrorOnce($"[UNINSTALL] {region}: region record not cleaned", exception);
                 }
             }
         }
@@ -640,7 +640,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[UNINSTALL] {region}: region record could not be read - {exception.Message}");
+                ModLogger.ErrorOnce($"[UNINSTALL] {region}: region record could not be read", exception);
             }
             return result;
         }
@@ -685,7 +685,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[UNINSTALL] {region}: fire records could not be read - {exception.Message}");
+                ModLogger.ErrorOnce($"[UNINSTALL] {region}: fire records could not be read", exception);
             }
             return result;
         }

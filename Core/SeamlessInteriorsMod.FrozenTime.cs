@@ -63,7 +63,7 @@ namespace SeamlessInteriors
                     {
                         instance.ParkedFires.Clear();
                         instance.ParkedFireSecondsLeft.Clear();
-                        ModLogger.Warning($"[CLOSED-TIME] {instance.Config.ResolvedInstanceId}: its fires' heat could not be kept going while the building is parked: {exception.Message}");
+                        ModLogger.ErrorOnce($"[CLOSED-TIME] {instance.Config.ResolvedInstanceId}: its fires' heat could not be kept going while the building is parked", exception);
                     }
                     continue;
                 }
@@ -104,7 +104,7 @@ namespace SeamlessInteriors
                     instance.ClosedTimeCacheDirty = false;
                     instance.ClosedTimeNextRescan = Time.time + CLOSED_INTERIOR_RESCAN_INTERVAL;
 
-                    ModLogger.Warning($"[CLOSED-TIME] Time could not be advanced for {instance.Config.ResolvedInstanceId}: {exception.Message}");
+                    ModLogger.ErrorOnce($"[CLOSED-TIME] Time could not be advanced for {instance.Config.ResolvedInstanceId}", exception);
                 }
             }
         }

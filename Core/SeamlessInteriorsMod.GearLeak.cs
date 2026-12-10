@@ -56,7 +56,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[GEAR-PHYSICS] {exception.Message}");
+                ModLogger.ErrorOnce("[GEAR-PHYSICS]", exception);
             }
 
             if (names.Count > 0)
@@ -315,7 +315,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[GEAR-LEAK] {exception.Message}");
+                ModLogger.ErrorOnce("[GEAR-LEAK]", exception);
             }
             if (total > 0) SceneScan.InvalidateVolatile();
             return total;
@@ -412,7 +412,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[GEAR-SAVE] {exception.Message}");
+                ModLogger.ErrorOnce("[GEAR-SAVE]", exception);
                 PutCloneGearBack();
             }
         }
@@ -432,7 +432,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[GEAR-SAVE] {exception.Message}");
+                ModLogger.ErrorOnce("[GEAR-SAVE]", exception);
             }
             s_GearKeptFromGameSave.Clear();
             s_GearAdoptedByRoomFile.Clear();
@@ -469,7 +469,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[GEAR-FIX] m_Gear cleanup error: {exception.Message}");
+                ModLogger.ErrorOnce("[GEAR-FIX] m_Gear cleanup error", exception);
                 return 0;
             }
         }

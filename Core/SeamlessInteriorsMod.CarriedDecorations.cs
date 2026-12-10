@@ -119,7 +119,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[CARRIED-DECOR] Where the carried furniture came from could not be recorded: {exception.Message}");
+                ModLogger.ErrorOnce("[CARRIED-DECOR] Where the carried furniture came from could not be recorded", exception);
                 return;
             }
 
@@ -247,7 +247,7 @@ namespace SeamlessInteriors
                 try { gameObject.SetActive(false); }
                 catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[CARRIED-DECOR] '{gameObject.name}' could not be hidden: {exception.Message}");
+                    ModLogger.ErrorOnce($"[CARRIED-DECOR] '{gameObject.name}' could not be hidden", exception);
                     continue;
                 }
 

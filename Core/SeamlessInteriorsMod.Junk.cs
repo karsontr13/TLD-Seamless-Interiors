@@ -298,7 +298,7 @@ namespace SeamlessInteriors
                 }
                 catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[JUNK-LOAD] {instance.Config.ResolvedInstanceId} state file could not be read: {exception.Message}");
+                    ModLogger.ErrorOnce($"[JUNK-LOAD] {instance.Config.ResolvedInstanceId} state file could not be read", exception);
                     return;
                 }
             }

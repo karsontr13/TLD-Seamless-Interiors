@@ -138,7 +138,7 @@ namespace SeamlessInteriors
                 try { ApplyInteriorProbe(instance, set, masterTransform, renderer); }
                 catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[INTERIOR-PROBES] {instance.Config.ResolvedInstanceId}: {exception.Message}");
+                    ModLogger.ErrorOnce($"[INTERIOR-PROBES] {instance.Config.ResolvedInstanceId}", exception);
                     s_ProbeCursor = s_ProbeQueue.Length;
                     return;
                 }

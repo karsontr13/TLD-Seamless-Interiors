@@ -268,7 +268,7 @@ namespace SeamlessInteriors
                 {
                     // Every frame from here on would throw the same way: stop this building only.
                     effects.Failed = true;
-                    ModLogger.Warning($"[EXT-FX] {instance.Config.ResolvedInstanceId}: exterior effects stopped: {exception.Message}");
+                    ModLogger.ErrorOnce($"[EXT-FX] {instance.Config.ResolvedInstanceId}: exterior effects stopped", exception);
                     try { ClearWindowGlow(effects); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[EXT-FX] ClearWindowGlow failed", cleanupException); }
                 }
             }
@@ -314,7 +314,7 @@ namespace SeamlessInteriors
             catch (System.Exception exception)
             {
                 effects.Failed = true;
-                ModLogger.Warning($"[EXT-FX] {id}: chimney and window scan failed: {exception.Message}");
+                ModLogger.ErrorOnce($"[EXT-FX] {id}: chimney and window scan failed", exception);
             }
 
             return effects;

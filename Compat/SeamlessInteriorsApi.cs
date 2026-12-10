@@ -216,7 +216,7 @@ namespace SeamlessInteriors
                 catch (Exception exception)
                 {
                     string who = handler.Method.DeclaringType != null ? handler.Method.DeclaringType.Name + "." + handler.Method.Name : handler.Method.Name;
-                    ModLogger.Warning($"[API] {interiorId}: a listener to the '{what}' event threw an error ({who}): {exception}");
+                    ModLogger.ErrorOnce($"[API] {interiorId}: a listener to the '{what}' event threw an error ({who})", exception);
                 }
             }
         }

@@ -25,7 +25,7 @@ namespace SeamlessInteriors
             try { RegisterSettingsPage(); }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[SETTINGS] The settings page could not be added: {exception.Message}");
+                ModLogger.ErrorOnce("[SETTINGS] The settings page could not be added", exception);
             }
         }
 

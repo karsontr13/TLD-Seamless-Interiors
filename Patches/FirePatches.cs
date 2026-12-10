@@ -35,7 +35,7 @@ namespace SeamlessInteriors
         public static void Prefix()
         {
             try { SeamlessInteriorsMod.PrepareFiresForSave(); }
-            catch (System.Exception exception) { ModLogger.Warning($"[FIRE-SAVE] Error: {exception.Message}"); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[FIRE-SAVE] Error", exception); }
         }
 
         public static void Postfix(string __result)

@@ -60,7 +60,7 @@ namespace SeamlessInteriors
             catch (System.Exception exception)
             {
                 // A developer display must never take the frame down with it: switch it off.
-                ModLogger.Warning($"[KILLER-DISPLAY] Snow killer display switched off after an error: {exception.Message}");
+                ModLogger.ErrorOnce("[KILLER-DISPLAY] Snow killer display switched off after an error", exception);
                 s_PrefShowSnowKillers.Value = false;
                 ClearSnowKillerDisplay();
             }

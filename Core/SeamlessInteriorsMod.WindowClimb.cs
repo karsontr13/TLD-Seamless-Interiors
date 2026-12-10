@@ -84,7 +84,7 @@ namespace SeamlessInteriors
                 s_ClimbFailed = true;
                 try { for (int index = s_ClimbTargets.Count - 1; index >= 0; index--) DropClimbTarget(index); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[WINDOW-CLIMB] DropClimbTarget failed", cleanupException); }
                 try { for (int index = s_SashCloseTargets.Count - 1; index >= 0; index--) DropSashCloseTarget(index); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[WINDOW-CLIMB] DropSashCloseTarget failed", cleanupException); }
-                ModLogger.Warning($"[WINDOW-CLIMB] Turned off after an error: {exception.Message}");
+                ModLogger.ErrorOnce("[WINDOW-CLIMB] Turned off after an error", exception);
             }
         }
 

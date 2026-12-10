@@ -112,7 +112,7 @@ namespace SeamlessInteriors
             try { dataDirectory = ModPaths.DataDirectory(); }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[SAVE-DELETE] The data folder could not be reached: {exception.Message}");
+                ModLogger.ErrorOnce("[SAVE-DELETE] The data folder could not be reached", exception);
                 return 0;
             }
 
@@ -124,7 +124,7 @@ namespace SeamlessInteriors
             try { paths = Directory.GetFiles(dataDirectory); }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[SAVE-DELETE] The data folder could not be listed: {exception.Message}");
+                ModLogger.ErrorOnce("[SAVE-DELETE] The data folder could not be listed", exception);
                 return 0;
             }
 
@@ -141,14 +141,14 @@ namespace SeamlessInteriors
                 }
                 catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[SAVE-DELETE] '{name}' could not be deleted: {exception.Message}");
+                    ModLogger.ErrorOnce($"[SAVE-DELETE] '{name}' could not be deleted", exception);
                 }
             }
 
             // Old files already copied into ModData; ModData deletes its own file with the save.
             string importedFolder = Path.Combine(Path.Combine(dataDirectory, ImportedFilesFolderName), saveName);
             try { if (Directory.Exists(importedFolder)) { Directory.Delete(importedFolder, true); deleted++; } }
-            catch (System.Exception exception) { ModLogger.Warning($"[SAVE-DELETE] '{importedFolder}' could not be deleted: {exception.Message}"); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce($"[SAVE-DELETE] '{importedFolder}' could not be deleted", exception); }
 
             bool prefsCleared = ClearSaveScopedPrefsIfAny(saveName);
 
@@ -185,7 +185,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[SAVE-DELETE] PlayerPrefs could not be queried: {exception.Message}");
+                ModLogger.ErrorOnce("[SAVE-DELETE] PlayerPrefs could not be queried", exception);
                 return false;
             }
 

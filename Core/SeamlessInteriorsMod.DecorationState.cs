@@ -32,7 +32,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[DECOR-STATE] '{gameObject.name}' state could not be saved: {exception.Message}");
+                ModLogger.ErrorOnce($"[DECOR-STATE] '{gameObject.name}' state could not be saved", exception);
             }
             return extra;
         }
@@ -76,7 +76,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[DECOR-STATE] '{gameObject.name}' curing box could not be restored: {exception.Message}");
+                ModLogger.ErrorOnce($"[DECOR-STATE] '{gameObject.name}' curing box could not be restored", exception);
                 return false;
             }
         }
@@ -99,7 +99,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[DECOR-STATE] '{gameObject.name}' photo could not be restored: {exception.Message}");
+                ModLogger.ErrorOnce($"[DECOR-STATE] '{gameObject.name}' photo could not be restored", exception);
                 return false;
             }
         }

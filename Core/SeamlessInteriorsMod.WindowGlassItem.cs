@@ -63,7 +63,7 @@ namespace SeamlessInteriors
             {
                 s_GlassWorkFailed = true;
                 try { DropGlassWorkTarget(); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[WINDOW-GLASS] DropGlassWorkTarget failed", cleanupException); }
-                ModLogger.Warning($"[WINDOW-GLASS] Turned off after an error: {exception.Message}");
+                ModLogger.ErrorOnce("[WINDOW-GLASS] Turned off after an error", exception);
             }
         }
 
@@ -236,7 +236,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[WINDOW-GLASS] The glass item's material could not be set: {exception.Message}");
+                ModLogger.ErrorOnce("[WINDOW-GLASS] The glass item's material could not be set", exception);
             }
         }
 

@@ -427,7 +427,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[BROKEN-GLASS] The breaking sound could not play: {exception.Message}");
+                ModLogger.ErrorOnce("[BROKEN-GLASS] The breaking sound could not play", exception);
             }
         }
 

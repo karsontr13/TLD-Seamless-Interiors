@@ -601,7 +601,7 @@ namespace SeamlessInteriors
                 else
                 {
                     try { DumpLegacySaveDiagnostics(); }
-                    catch (System.Exception exception) { ModLogger.Warning($"[LEGACY-DIAG] Error: {exception}"); }
+                    catch (System.Exception exception) { ModLogger.ErrorOnce("[LEGACY-DIAG] Error", exception); }
 
                     s_LightingModeMessage = "Legacy save diagnosis written to the log";
                     s_LightingModeMessageTimer = 3f;
@@ -616,12 +616,12 @@ namespace SeamlessInteriors
                 if (shift)
                 {
                     try { ToggleExteriorEffectsPreview(); }
-                    catch (System.Exception exception) { ModLogger.Warning($"[EXT-FX] Preview error: {exception}"); }
+                    catch (System.Exception exception) { ModLogger.ErrorOnce("[EXT-FX] Preview error", exception); }
                 }
                 else
                 {
                     try { DiagnoseInteractivity(); }
-                    catch (System.Exception exception) { ModLogger.Warning($"[DIAG] Error: {exception}"); }
+                    catch (System.Exception exception) { ModLogger.ErrorOnce("[DIAG] Error", exception); }
                 }
             }
 
@@ -654,7 +654,7 @@ namespace SeamlessInteriors
                         s_LightingModeMessageTimer = 4f;
                     }
                 }
-                catch (System.Exception exception) { ModLogger.Warning($"[F10] Error: {exception}"); }
+                catch (System.Exception exception) { ModLogger.ErrorOnce("[F10] Error", exception); }
             }
 #endif
 

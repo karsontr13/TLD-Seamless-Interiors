@@ -68,7 +68,7 @@ namespace SeamlessInteriors
                 catch (System.Exception exception)
                 {
                     if (s_DebugBounds)
-                        ModLogger.Warning($"[STATE-SAVE] Serialize error: {typeTag} '{component.gameObject.name}' - {exception.Message}");
+                        ModLogger.ErrorOnce($"[STATE-SAVE] Serialize error: {typeTag} '{component.gameObject.name}'", exception);
                     continue;
                 }
 
@@ -368,7 +368,7 @@ namespace SeamlessInteriors
                 catch (System.Exception exception)
                 {
                     if (s_DebugBounds)
-                        ModLogger.Warning($"[STATE-LOAD] Deserialize error: {uniqueKey} - {exception.Message}");
+                        ModLogger.ErrorOnce($"[STATE-LOAD] Deserialize error: {uniqueKey}", exception);
                 }
             }
 

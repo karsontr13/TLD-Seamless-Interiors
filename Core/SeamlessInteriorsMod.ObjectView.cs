@@ -56,7 +56,7 @@ namespace SeamlessInteriors
             }
             catch (Exception exception)
             {
-                ModLogger.Warning($"[OBJECT-VIEW] Could not be installed: {((exception.InnerException ?? exception).Message)}");
+                ModLogger.ErrorOnce($"[OBJECT-VIEW] Could not be installed: {((exception.InnerException ?? exception).Message)}", exception);
             }
         }
 
@@ -101,7 +101,7 @@ namespace SeamlessInteriors
             catch (Exception exception)
             {
                 s_ObjectViewFailed = true;
-                ModLogger.Warning($"[OBJECT-VIEW] Switched off, mods now find every object: {exception.Message}");
+                ModLogger.ErrorOnce("[OBJECT-VIEW] Switched off, mods now find every object", exception);
                 return found;
             }
             finally

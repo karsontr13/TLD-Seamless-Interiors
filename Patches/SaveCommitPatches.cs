@@ -13,7 +13,7 @@ namespace SeamlessInteriors
                 if (!string.IsNullOrEmpty(name) && name == SaveGameSystem.m_CurrentSaveName)
                     SeamlessInteriorsMod.RecordSiDiskSave(name);
             }
-            catch (System.Exception exception) { ModLogger.Warning($"[SAVE-COMMIT] Recording the disk save failed: {exception.Message}"); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-COMMIT] Recording the disk save failed", exception); }
         }
     }
 
@@ -29,7 +29,7 @@ namespace SeamlessInteriors
                 ModLogger.Info($"[SAVE-COMMIT] RestoreGame '{name}' (ModData ready: {SaveStore.Prepare()}).");
                 SeamlessInteriorsMod.CheckPlayedWithoutSi(name);
             }
-            catch (System.Exception exception) { ModLogger.Warning($"[SAVE-COMMIT] The played-without-mod check failed: {exception.Message}"); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-COMMIT] The played-without-mod check failed", exception); }
         }
     }
 }

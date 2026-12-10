@@ -104,7 +104,7 @@ namespace SeamlessInteriors
                         }
                         catch (Exception exception)
                         {
-                            ModLogger.Warning($"[PLACE-CONTEXT] {type.FullName} was skipped: {(exception.InnerException ?? exception).Message}");
+                            ModLogger.ErrorOnce($"[PLACE-CONTEXT] {type.FullName} was skipped: {(exception.InnerException ?? exception).Message}", exception);
                         }
                     }
                 }
@@ -132,7 +132,7 @@ namespace SeamlessInteriors
             }
             catch (Exception exception)
             {
-                ModLogger.Warning($"[PLACE-CONTEXT] Could not be installed: {((exception.InnerException ?? exception).Message)}");
+                ModLogger.ErrorOnce($"[PLACE-CONTEXT] Could not be installed: {((exception.InnerException ?? exception).Message)}", exception);
             }
         }
 
@@ -422,7 +422,7 @@ namespace SeamlessInteriors
             {
                 if (++entry.Kind.Errors >= PLACE_TYPE_ERROR_LIMIT) ReleaseModComponentKind(entry.Kind);
                 if (entry.Kind.Errors == 1 || entry.Kind.Failed)
-                    ModLogger.Warning($"[PLACE-CONTEXT] Error while running {entry.Kind.Name}{(entry.Kind.Failed ? " (kind dropped, the game will run it)" : "")}: {(exception.InnerException ?? exception).Message}");
+                    ModLogger.ErrorOnce($"[PLACE-CONTEXT] Error while running {entry.Kind.Name}{(entry.Kind.Failed ? " (kind dropped, the game will run it)" : "")}: {(exception.InnerException ?? exception).Message}", exception);
             }
             finally
             {

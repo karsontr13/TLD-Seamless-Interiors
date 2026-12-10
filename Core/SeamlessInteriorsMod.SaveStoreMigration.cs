@@ -40,7 +40,7 @@ namespace SeamlessInteriors
                 }
                 catch (Exception exception)
                 {
-                    ModLogger.Warning($"[SAVE-STORE] '{fileName}' could not be imported: {exception.Message}");
+                    ModLogger.ErrorOnce($"[SAVE-STORE] '{fileName}' could not be imported", exception);
                 }
             }
 
@@ -96,7 +96,7 @@ namespace SeamlessInteriors
                 }
                 catch (Exception exception)
                 {
-                    ModLogger.Warning($"[SAVE-STORE] '{fileName}' could not be moved aside: {exception.Message}");
+                    ModLogger.ErrorOnce($"[SAVE-STORE] '{fileName}' could not be moved aside", exception);
                 }
             }
 

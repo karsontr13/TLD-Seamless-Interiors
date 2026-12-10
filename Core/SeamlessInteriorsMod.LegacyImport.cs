@@ -537,7 +537,7 @@ namespace SeamlessInteriors
             string raw = null;
             bool read = false;
             try { read = TryReadLegacyBlob(instance, out raw); }
-            catch (System.Exception exception) { ModLogger.Warning($"[LEGACY] {id}: the save could not be read - {exception.Message}"); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce($"[LEGACY] {id}: the save could not be read", exception); }
 
             if (!read || string.IsNullOrEmpty(raw))
             {
@@ -552,7 +552,7 @@ namespace SeamlessInteriors
 
             SceneSaveGameFormat saveFormat = null;
             try { saveFormat = Utils.DeserializeObject<SceneSaveGameFormat>(raw); }
-            catch (System.Exception exception) { ModLogger.Warning($"[LEGACY] {id}: SceneSaveGameFormat could not be parsed - {exception.Message}"); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce($"[LEGACY] {id}: SceneSaveGameFormat could not be parsed", exception); }
 
             if (saveFormat == null)
             {
@@ -580,35 +580,35 @@ namespace SeamlessInteriors
             // Create the player's own furniture right now, for the same reason: a crafted
             // container has to EXIST before the container pass can find it.
             try { RestoreSpawnedPlaceables(instance); }
-            catch (System.Exception exception) { ModLogger.Warning($"[LEGACY] {id}: placed-object creation error - {exception.Message}"); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce($"[LEGACY] {id}: placed-object creation error", exception); }
 
             // Curing box contents and framed photos sit in their own lists of the old save.
             try { TranscodeDecorationStates(instance, saveFormat); }
-            catch (System.Exception exception) { ModLogger.Warning($"[LEGACY] {id}: curing box/photo transfer error - {exception.Message}"); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce($"[LEGACY] {id}: curing box/photo transfer error", exception); }
             yield return null;
 
             // ─── 2. Container contents ───
             try { containerCount = TranscodeContainers(instance, saveFormat); }
-            catch (System.Exception exception) { ModLogger.Warning($"[LEGACY] {id}: container import error - {exception.Message}"); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce($"[LEGACY] {id}: container import error", exception); }
             yield return null;
 
             // ─── 3. Loose gear ───
             try { gearCount = TranscodeGear(instance, saveFormat); }
-            catch (System.Exception exception) { ModLogger.Warning($"[LEGACY] {id}: gear import error - {exception.Message}"); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce($"[LEGACY] {id}: gear import error", exception); }
             yield return null;
 
             // ─── 4. Broken / harvested / opened objects ───
             try { stateCount = TranscodeInteractiveStates(instance, saveFormat); }
-            catch (System.Exception exception) { ModLogger.Warning($"[LEGACY] {id}: interaction state import error - {exception.Message}"); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce($"[LEGACY] {id}: interaction state import error", exception); }
             yield return null;
 
             // ─── 5. Safehouse "clear junk" flag ───
             try { TranscodeJunk(instance, saveFormat); }
-            catch (System.Exception exception) { ModLogger.Warning($"[LEGACY] {id}: junk state import error - {exception.Message}"); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce($"[LEGACY] {id}: junk state import error", exception); }
 
             // ─── 6. Fires still burning in the old save ───
             try { TranscodeFires(instance, saveFormat); }
-            catch (System.Exception exception) { ModLogger.Warning($"[LEGACY] {id}: fire import error - {exception.Message}"); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce($"[LEGACY] {id}: fire import error", exception); }
 
             WriteLegacyMarker(instance, "imported", instance.LegacySourceId,
                               gearCount, containerCount, stateCount, placeableCount);
@@ -751,7 +751,7 @@ namespace SeamlessInteriors
             try { list = Utils.DeserializeObject<GearSaveList>(blob); }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[LEGACY-GEAR] GearSaveList could not be parsed: {exception.Message}");
+                ModLogger.ErrorOnce("[LEGACY-GEAR] GearSaveList could not be parsed", exception);
                 return 0;
             }
 
@@ -816,7 +816,7 @@ namespace SeamlessInteriors
             try { list = Utils.DeserializeObject<ContainerSaveList>(blob); }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[LEGACY-CONTAINER] ContainerSaveList could not be parsed: {exception.Message}");
+                ModLogger.ErrorOnce("[LEGACY-CONTAINER] ContainerSaveList could not be parsed", exception);
                 return 0;
             }
 
@@ -1373,7 +1373,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[LEGACY-DIAG] Scene keys could not be read: {exception.Message}");
+                ModLogger.ErrorOnce("[LEGACY-DIAG] Scene keys could not be read", exception);
             }
 
             foreach (var instance in ActiveInteriors.Values)
@@ -1430,7 +1430,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[WEIGHT-DIAG] Could not be read: {exception.Message}");
+                ModLogger.ErrorOnce("[WEIGHT-DIAG] Could not be read", exception);
             }
         }
 

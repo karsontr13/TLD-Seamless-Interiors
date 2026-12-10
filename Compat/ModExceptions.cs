@@ -554,7 +554,7 @@ namespace SeamlessInteriors
             }
             catch (Exception exception)
             {
-                ModLogger.Warning($"[MOD-EXCEPTION] The special handling for the Major Miseries hangar could not be set up: {(exception.InnerException ?? exception).Message}");
+                ModLogger.ErrorOnce($"[MOD-EXCEPTION] The special handling for the Major Miseries hangar could not be set up: {(exception.InnerException ?? exception).Message}", exception);
             }
         }
 
@@ -580,7 +580,7 @@ namespace SeamlessInteriors
             }
             catch (Exception exception)
             {
-                ModLogger.Warning($"[MOD-EXCEPTION] The special handling for Weather Overhaul could not be set up: {(exception.InnerException ?? exception).Message}");
+                ModLogger.ErrorOnce($"[MOD-EXCEPTION] The special handling for Weather Overhaul could not be set up: {(exception.InnerException ?? exception).Message}", exception);
             }
         }
 

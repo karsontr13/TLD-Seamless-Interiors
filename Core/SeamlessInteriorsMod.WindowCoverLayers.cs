@@ -1402,7 +1402,7 @@ namespace SeamlessInteriors
             {
                 s_CoverFailedIn = s_WindowPortalInstanceId ?? "";
                 try { TeardownWindowCoverLayers(); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[WINDOW-COVER] TeardownWindowCoverLayers failed", cleanupException); }
-                ModLogger.Warning($"[WINDOW-COVER] Turned off after an error: {exception.Message}");
+                ModLogger.ErrorOnce("[WINDOW-COVER] Turned off after an error", exception);
             }
         }
 
@@ -1529,7 +1529,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[WINDOW-COVER] prewarm: {exception.Message}");
+                ModLogger.ErrorOnce("[WINDOW-COVER] prewarm", exception);
             }
         }
     }

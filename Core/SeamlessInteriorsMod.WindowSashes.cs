@@ -161,7 +161,7 @@ namespace SeamlessInteriors
             {
                 s_WindowSashesFailed = true;
                 try { TeardownWindowSashes(); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[WINDOW-SASH] TeardownWindowSashes failed", cleanupException); }
-                ModLogger.Warning($"[WINDOW-SASH] Turned off after an error: {exception.Message}");
+                ModLogger.ErrorOnce("[WINDOW-SASH] Turned off after an error", exception);
             }
         }
 
@@ -1403,7 +1403,7 @@ namespace SeamlessInteriors
             {
                 s_OutsideOpenFailed = true;
                 try { TeardownOutsideSashes(); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[WINDOW-SASH] TeardownOutsideSashes failed", cleanupException); }
-                ModLogger.Warning($"[WINDOW-SASH] Open windows seen from outside turned off after an error: {exception.Message}");
+                ModLogger.ErrorOnce("[WINDOW-SASH] Open windows seen from outside turned off after an error", exception);
             }
         }
 

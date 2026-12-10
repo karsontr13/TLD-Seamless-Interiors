@@ -63,7 +63,7 @@ namespace SeamlessInteriors
                 if (instance == null || !instance.RunCompleted || instance.MasterInterior == null) continue;
                 if (instance.AppliedDarkMode == dark) continue;
                 try { ApplyLightingMode(instance, dark); switched++; }
-                catch (System.Exception exception) { ModLogger.Warning($"[LIGHT-MODE] {instance.Config.ResolvedInstanceId}: {exception.Message}"); }
+                catch (System.Exception exception) { ModLogger.ErrorOnce($"[LIGHT-MODE] {instance.Config.ResolvedInstanceId}", exception); }
             }
 
             if (switched > 0)

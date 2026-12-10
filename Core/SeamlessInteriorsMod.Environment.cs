@@ -186,7 +186,7 @@ namespace SeamlessInteriors
 
             // The interior's baked probes, read before anything is moved (dark mode lights items with them).
             try { CaptureInteriorProbes(baseName, mainScene); }
-            catch (System.Exception exception) { ModLogger.Warning($"[INTERIOR-PROBES] {baseName}: {exception.Message}"); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce($"[INTERIOR-PROBES] {baseName}", exception); }
 
             MergeInteriorLightmaps(cachedLightmaps, cachedLightProbes);
 
@@ -284,7 +284,7 @@ namespace SeamlessInteriors
 
             var mainScene = mainSceneOperation.Result.Scene;
             try { CaptureInteriorProbes(baseName, mainScene); }
-            catch (System.Exception exception) { ModLogger.Warning($"[INTERIOR-PROBES] {baseName}: {exception.Message}"); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce($"[INTERIOR-PROBES] {baseName}", exception); }
             MergeInteriorLightmaps(cachedLightmaps, cachedLightProbes);
 
             var template = new GameObject($"SI_PristineTemplate_{baseName}");
@@ -326,7 +326,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[TEMPLATE] {baseName}: the template could not be taken off the game's lists: {exception.Message}");
+                ModLogger.ErrorOnce($"[TEMPLATE] {baseName}: the template could not be taken off the game's lists", exception);
             }
             if (s_DebugBounds)
                 ModLogger.Info($"[TEMPLATE] {baseName}: {gearRemoved} gear items and {placeablesRemoved} placeables taken off the game's lists.");
@@ -710,7 +710,7 @@ namespace SeamlessInteriors
             if (instance == null || instance.MasterInterior == null) return false;
 
             try { RefreshDarkLightPositions(instance); }
-            catch (System.Exception exception) { ModLogger.Warning($"[LIGHT-BIND] {instance.Config.ResolvedInstanceId}: {exception.Message}"); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce($"[LIGHT-BIND] {instance.Config.ResolvedInstanceId}", exception); }
 
             Transform masterTransform = instance.MasterInterior.transform;
 

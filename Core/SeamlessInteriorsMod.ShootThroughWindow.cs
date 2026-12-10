@@ -213,7 +213,7 @@ namespace SeamlessInteriors
             catch (System.Exception exception)
             {
                 s_ShotThroughFailed = true;
-                ModLogger.Warning($"[SHOT] Turned off after an error: {exception.Message}");
+                ModLogger.ErrorOnce("[SHOT] Turned off after an error", exception);
             }
         }
 
@@ -236,7 +236,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[SHOT] Shot sound: {exception.Message}");
+                ModLogger.ErrorOnce("[SHOT] Shot sound", exception);
             }
         }
 
@@ -269,7 +269,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[SHOT] Animal reaction: {exception.Message}");
+                ModLogger.ErrorOnce("[SHOT] Animal reaction", exception);
             }
         }
 
@@ -366,7 +366,7 @@ namespace SeamlessInteriors
             catch (System.Exception exception)
             {
                 s_ShotThroughFailed = true;
-                ModLogger.Warning($"[SHOT] Turned off after an error: {exception.Message}");
+                ModLogger.ErrorOnce("[SHOT] Turned off after an error", exception);
                 return false;
             }
         }
@@ -440,7 +440,7 @@ namespace SeamlessInteriors
                 s_ShotThroughFailed = true;
                 foreach (var collider in s_ShotGlassOff) if (collider != null) collider.enabled = true;
                 s_ShotGlassOff.Clear();
-                ModLogger.Warning($"[SHOT] Turned off after an error: {exception.Message}");
+                ModLogger.ErrorOnce("[SHOT] Turned off after an error", exception);
             }
         }
 

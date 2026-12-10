@@ -678,7 +678,7 @@ namespace SeamlessInteriors
                 s_OutsideInWallFaulted = true;
                 for (int index = 0; index < s_OutsideInWallShown.Count; index++) if (s_OutsideInWallShown[index] != null) s_OutsideInWallShown[index].enabled = false;
                 s_OutsideInWallShown.Clear();
-                ModLogger.Warning($"[WALL-CAMERA-IN] The wall cameras for the views into rooms failed and are off until the game is restarted; those windows show the dark backing: {exception}");
+                ModLogger.ErrorOnce("[WALL-CAMERA-IN] The wall cameras for the views into rooms failed and are off until the game is restarted; those windows show the dark backing", exception);
             }
             finally { BindOutsideIn(bound); }
         }

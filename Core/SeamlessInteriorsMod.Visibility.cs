@@ -13,7 +13,7 @@ namespace SeamlessInteriors
         private void InitializeVisibilityAndWatchdog(SeamlessInteriorInstance instance)
         {
             try { ReviveHiddenPlacedDecorations(instance); }
-            catch (System.Exception exception) { ModLogger.Warning($"[PLACED-FIX] {instance.Config.ResolvedInstanceId}: {exception.Message}"); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce($"[PLACED-FIX] {instance.Config.ResolvedInstanceId}", exception); }
 
             // Prefer the real player position; fall back to the transform-less path
             // when the player has not been placed in the world yet.
@@ -602,7 +602,7 @@ namespace SeamlessInteriors
                     SweepStraysOfBuilding(instance, ref adopted, ref purged);
                 }
                 // A building that fails must not leave the sweep marked as running, which would stop every later sweep.
-                catch (System.Exception exception) { ModLogger.Warning($"[STRAY-SWEEP] {instance.Config.ResolvedInstanceId}: the sweep failed for this building: {exception}"); }
+                catch (System.Exception exception) { ModLogger.ErrorOnce($"[STRAY-SWEEP] {instance.Config.ResolvedInstanceId}: the sweep failed for this building", exception); }
                 finally
                 {
                     SceneScan.SetLocal(null, null);

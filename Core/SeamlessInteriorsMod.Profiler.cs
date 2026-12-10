@@ -539,7 +539,7 @@ namespace SeamlessInteriors
                 }
                 catch (Exception exception)
                 {
-                    ModLogger.Warning($"[PERF-SCENE] The scene count could not be taken: {exception.Message}");
+                    ModLogger.ErrorOnce("[PERF-SCENE] The scene count could not be taken", exception);
                 }
             }
 

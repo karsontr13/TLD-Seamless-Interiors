@@ -382,7 +382,7 @@ namespace SeamlessInteriors
             catch (Exception exception)
             {
                 s_ShieldFailed = true;
-                ModLogger.Warning($"[SCENE-SHIELD] Could not be installed, so other mods will be told about template scenes: {exception.Message}");
+                ModLogger.ErrorOnce("[SCENE-SHIELD] Could not be installed, so other mods will be told about template scenes", exception);
                 return 0;
             }
         }
@@ -522,7 +522,7 @@ namespace SeamlessInteriors
             }
             catch (Exception exception)
             {
-                ModLogger.Warning($"[SCENE-VIEW] Could not be installed: {((exception.InnerException ?? exception).Message)}");
+                ModLogger.ErrorOnce($"[SCENE-VIEW] Could not be installed: {((exception.InnerException ?? exception).Message)}", exception);
             }
 
             InstallWorldView(hookCtor);
@@ -678,7 +678,7 @@ namespace SeamlessInteriors
             }
             catch (Exception exception)
             {
-                ModLogger.Warning($"[WORLD-VIEW] Could not be installed: {((exception.InnerException ?? exception).Message)}");
+                ModLogger.ErrorOnce($"[WORLD-VIEW] Could not be installed: {((exception.InnerException ?? exception).Message)}", exception);
             }
         }
 
@@ -751,7 +751,7 @@ namespace SeamlessInteriors
                 catch (Exception exception)
                 {
                     s_WorldViewFailed = true;
-                    ModLogger.Warning($"[WORLD-VIEW] Switched off, mods now see the full list: {exception.Message}");
+                    ModLogger.ErrorOnce("[WORLD-VIEW] Switched off, mods now see the full list", exception);
                     return real;
                 }
             }
@@ -781,7 +781,7 @@ namespace SeamlessInteriors
             }
             catch (Exception exception)
             {
-                ModLogger.Warning($"[SAVE-NAME] Could not be installed: {((exception.InnerException ?? exception).Message)}");
+                ModLogger.ErrorOnce($"[SAVE-NAME] Could not be installed: {((exception.InnerException ?? exception).Message)}", exception);
             }
         }
 

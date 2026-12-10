@@ -45,7 +45,7 @@ namespace SeamlessInteriors
                 try { payload = fire.Serialize(); }
                 catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[FIRE-FILE] {instance.Config.ResolvedInstanceId}: '{fire.gameObject.name}' could not be saved: {exception.Message}");
+                    ModLogger.ErrorOnce($"[FIRE-FILE] {instance.Config.ResolvedInstanceId}: '{fire.gameObject.name}' could not be saved", exception);
                     continue;
                 }
                 if (string.IsNullOrEmpty(payload)) continue;
@@ -79,7 +79,7 @@ namespace SeamlessInteriors
             try { return ParseBurningFireRecords(text); }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[FIRE-FILE] {region}: the kept fire records could not be read, the game's save is used instead: {exception.Message}");
+                ModLogger.ErrorOnce($"[FIRE-FILE] {region}: the kept fire records could not be read, the game's save is used instead", exception);
                 KeepUnreadableEntry(entryName);
                 return null;
             }
@@ -94,7 +94,7 @@ namespace SeamlessInteriors
             try { return ParseBurningFireRecords(text); }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[FIRE-FILE] {instance.Config.ResolvedInstanceId}: the fire file could not be read, the game's save is used instead: {exception.Message}");
+                ModLogger.ErrorOnce($"[FIRE-FILE] {instance.Config.ResolvedInstanceId}: the fire file could not be read, the game's save is used instead", exception);
                 KeepUnreadableEntry(GetFireEntryName(instance));
                 return null;
             }

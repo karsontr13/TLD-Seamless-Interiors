@@ -49,7 +49,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[FIRE-DIAG:{phase}] Dump failed: {exception.Message}");
+                ModLogger.ErrorOnce($"[FIRE-DIAG:{phase}] Dump failed", exception);
             }
         }
 
@@ -103,7 +103,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[FIRE-DIAG] Fire data could not be written: {exception.Message}");
+                ModLogger.ErrorOnce("[FIRE-DIAG] Fire data could not be written", exception);
             }
         }
 
@@ -126,13 +126,13 @@ namespace SeamlessInteriors
                     try { File.Delete(path); removed++; }
                     catch (System.Exception exception)
                     {
-                        ModLogger.Warning($"[FIRE-DIAG] Old dump '{Path.GetFileName(path)}' could not be deleted: {exception.Message}");
+                        ModLogger.ErrorOnce($"[FIRE-DIAG] Old dump '{Path.GetFileName(path)}' could not be deleted", exception);
                     }
                 }
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[FIRE-DIAG] Old dumps could not be cleaned up: {exception.Message}");
+                ModLogger.ErrorOnce("[FIRE-DIAG] Old dumps could not be cleaned up", exception);
                 return;
             }
 

@@ -114,7 +114,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[PLACEABLE-SAVE] Error: {exception.Message}");
+                ModLogger.ErrorOnce("[PLACEABLE-SAVE] Error", exception);
             }
             finally
             {
@@ -133,7 +133,7 @@ namespace SeamlessInteriors
         public static void Postfix(Il2Cpp.SlotData __0)
         {
             try { SeamlessInteriorsMod.WriteVanillaExportIfArmed(__0); }
-            catch (System.Exception exception) { ModLogger.Warning($"[UNINSTALL] Error: {exception.Message}"); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[UNINSTALL] Error", exception); }
         }
     }
 
@@ -197,7 +197,7 @@ namespace SeamlessInteriors
                 }
                 catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[GEAR-DEFER] The deferred call failed: {exception.Message}");
+                    ModLogger.ErrorOnce("[GEAR-DEFER] The deferred call failed", exception);
                 }
             }
         }
@@ -304,7 +304,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[PLACEABLE-FIX] Error: {exception.Message}");
+                ModLogger.ErrorOnce("[PLACEABLE-FIX] Error", exception);
             }
 
             PruneCloneEntries("before save");
@@ -339,7 +339,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[PLACEABLE-FIX] Cleaning up the room entries failed: {exception.Message}");
+                ModLogger.ErrorOnce("[PLACEABLE-FIX] Cleaning up the room entries failed", exception);
             }
         }
     }

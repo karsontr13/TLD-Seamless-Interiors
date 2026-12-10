@@ -176,7 +176,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[UNINSTALL] {vanillaRoomFacts.Id}: scene facts could not be read - {exception.Message}");
+                ModLogger.ErrorOnce($"[UNINSTALL] {vanillaRoomFacts.Id}: scene facts could not be read", exception);
                 return;
             }
             instance.VanillaFacts = vanillaRoomFacts;
@@ -225,7 +225,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[UNINSTALL] {vanillaRoomFacts.Id}: index not written - {exception.Message}");
+                ModLogger.ErrorOnce($"[UNINSTALL] {vanillaRoomFacts.Id}: index not written", exception);
             }
         }
 
@@ -298,7 +298,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[UNINSTALL] The index shipped with the mod could not be read: {exception.Message}");
+                ModLogger.ErrorOnce("[UNINSTALL] The index shipped with the mod could not be read", exception);
             }
             return s_ShippedFacts;
         }

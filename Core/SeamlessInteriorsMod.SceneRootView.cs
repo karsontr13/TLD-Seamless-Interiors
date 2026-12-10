@@ -60,7 +60,7 @@ namespace SeamlessInteriors
                 }
                 s_RootViewHooks.Clear();
                 s_RootViewFailed = true;
-                ModLogger.Warning($"[SCENE-ROOT-VIEW] Could not be installed: {((exception.InnerException ?? exception).Message)}");
+                ModLogger.ErrorOnce($"[SCENE-ROOT-VIEW] Could not be installed: {((exception.InnerException ?? exception).Message)}", exception);
             }
         }
 
@@ -182,7 +182,7 @@ namespace SeamlessInteriors
             catch (Exception exception)
             {
                 s_RootViewFailed = true;
-                ModLogger.Warning($"[SCENE-ROOT-VIEW] Switched off, mods now see the real scenes: {exception.Message}");
+                ModLogger.ErrorOnce("[SCENE-ROOT-VIEW] Switched off, mods now see the real scenes", exception);
                 return false;
             }
         }

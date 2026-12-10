@@ -142,7 +142,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[SAVE-POSITION] The save's position could not be checked: {exception.Message}");
+                ModLogger.ErrorOnce("[SAVE-POSITION] The save's position could not be checked", exception);
                 return savedInsideId;
             }
         }
@@ -209,7 +209,7 @@ namespace SeamlessInteriors
                 File.WriteAllText(copyPath, SaveStore.Read(entryName) ?? "");
                 ModLogger.Warning($"[SAVE-GUARD] Unreadable entry kept aside: {copyPath}");
             }
-            catch (System.Exception exception) { ModLogger.Warning($"[SAVE-GUARD] Could not back it up: {exception.Message}"); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-GUARD] Could not back it up", exception); }
         }
 
         // Each building's data now lives in its own file, named after its instance id.
@@ -457,7 +457,7 @@ namespace SeamlessInteriors
                 }
                 catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[BIND] {instance.Config.ResolvedInstanceId}: '{placeable.gameObject.name}' could not be given its own guid: {exception.Message}");
+                    ModLogger.ErrorOnce($"[BIND] {instance.Config.ResolvedInstanceId}: '{placeable.gameObject.name}' could not be given its own guid", exception);
                     return;
                 }
                 placeable.m_Guid = newGuid;
@@ -531,7 +531,7 @@ namespace SeamlessInteriors
                 catch (System.Exception exception)
                 {
                     if (s_DebugBounds)
-                        ModLogger.Warning($"[SPAWN-PLACEABLE-SAVE] '{placeable.gameObject.name}' could not be saved: {exception.Message}");
+                        ModLogger.ErrorOnce($"[SPAWN-PLACEABLE-SAVE] '{placeable.gameObject.name}' could not be saved", exception);
                 }
             }
 
@@ -813,7 +813,7 @@ namespace SeamlessInteriors
             catch (System.Exception exception)
             {
                 if (s_DebugBounds)
-                    ModLogger.Warning($"[SPAWN-PLACEABLE] '{guid}' could not be applied: {exception.Message}");
+                    ModLogger.ErrorOnce($"[SPAWN-PLACEABLE] '{guid}' could not be applied", exception);
                 return null;
             }
         }
@@ -1136,7 +1136,7 @@ namespace SeamlessInteriors
                     }
                     catch (System.Exception exception)
                     {
-                        ModLogger.Warning($"[CONTAINER-LOAD] {target.Config.ResolvedInstanceId}: the contents of a moved '{container.gameObject.name}' could not be restored: {exception.Message}");
+                        ModLogger.ErrorOnce($"[CONTAINER-LOAD] {target.Config.ResolvedInstanceId}: the contents of a moved '{container.gameObject.name}' could not be restored", exception);
                     }
                     break;
                 }
@@ -1336,7 +1336,7 @@ namespace SeamlessInteriors
             if (blobRecords == null && !string.IsNullOrEmpty(blob))
             {
                 try { blobRecords = ParseBurningFireRecords(blob); }
-                catch (System.Exception exception) { ModLogger.Warning($"[FIRE-RESTORE] Fire records could not be parsed: {exception.Message}"); }
+                catch (System.Exception exception) { ModLogger.ErrorOnce("[FIRE-RESTORE] Fire records could not be parsed", exception); }
             }
 
             int restored = 0, fromFiles = 0, fromGameSave = 0, opened = 0, handled = 0;
@@ -1382,7 +1382,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[FIRE-DEDUP] The fire list could not be read: {exception.Message}");
+                ModLogger.ErrorOnce("[FIRE-DEDUP] The fire list could not be read", exception);
                 return 0;
             }
 
@@ -1437,7 +1437,7 @@ namespace SeamlessInteriors
                     }
                     catch (System.Exception exception)
                     {
-                        ModLogger.Warning($"[FIRE-DEDUP] '{name}' could not be deleted: {exception.Message}");
+                        ModLogger.ErrorOnce($"[FIRE-DEDUP] '{name}' could not be deleted", exception);
                     }
                 }
             }
@@ -1490,7 +1490,7 @@ namespace SeamlessInteriors
             try { burning = ParseBurningFireRecords(blob); }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[FIRE-RESTORE] Fire records could not be parsed: {exception.Message}");
+                ModLogger.ErrorOnce("[FIRE-RESTORE] Fire records could not be parsed", exception);
                 return 0;
             }
 
@@ -1552,7 +1552,7 @@ namespace SeamlessInteriors
                     }
                     catch (System.Exception exception)
                     {
-                        ModLogger.Warning($"[FIRE-RESTORE] The state of '{fire.gameObject.name}' could not be applied: {exception.Message}");
+                        ModLogger.ErrorOnce($"[FIRE-RESTORE] The state of '{fire.gameObject.name}' could not be applied", exception);
                         continue;
                     }
 
@@ -1807,7 +1807,7 @@ namespace SeamlessInteriors
             catch (System.Exception exception)
             {
                 if (s_DebugBounds)
-                    ModLogger.Warning($"[GEAR-SAVE] SerializeToString error: {gearName} - {exception.Message}");
+                    ModLogger.ErrorOnce($"[GEAR-SAVE] SerializeToString error: {gearName}", exception);
             }
 
             string entry = $"{{\"name\":\"{gearName}\",\"guid\":\"{guid}\",\"px\":{relativePosition.x:R},\"py\":{relativePosition.y:R},\"pz\":{relativePosition.z:R},\"rx\":{relativeRotation.x:R},\"ry\":{relativeRotation.y:R},\"rz\":{relativeRotation.z:R},\"rw\":{relativeRotation.w:R},\"sx\":{scl.x:R},\"sy\":{scl.y:R},\"sz\":{scl.z:R},\"a\":{(active ? "true" : "false")}";
@@ -2234,7 +2234,7 @@ namespace SeamlessInteriors
                 try { spawnedGameObject = SpawnGearRecord(instance, entry, interiorTransform, ref stateful); }
                 catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[GEAR-RESTORE] '{entry.name}' could not be created: {exception.Message}");
+                    ModLogger.ErrorOnce($"[GEAR-RESTORE] '{entry.name}' could not be created", exception);
                     if (firstFailure == null) firstFailure = $"'{entry.name}': {exception.GetType().Name}: {exception.Message}";
                 }
 
@@ -2323,7 +2323,7 @@ namespace SeamlessInteriors
                 }
                 catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[GEAR-RESTORE] Stateful spawn failed ({cleanName}): {exception.Message} - falling back to a plain spawn.");
+                    ModLogger.ErrorOnce($"[GEAR-RESTORE] Stateful spawn failed ({cleanName}) - falling back to a plain spawn.", exception);
                     spawned = null;
                 }
 
@@ -2519,7 +2519,7 @@ namespace SeamlessInteriors
                 catch (System.Exception exception)
                 {
                     if (s_DebugBounds)
-                        ModLogger.Warning($"[CONTAINER-SAVE] Serialize error: {matchKey} - {exception.Message}");
+                        ModLogger.ErrorOnce($"[CONTAINER-SAVE] Serialize error: {matchKey}", exception);
                     continue;
                 }
 
@@ -2759,7 +2759,7 @@ namespace SeamlessInteriors
                 }
                 catch (System.Exception exception)
                 {
-                        ModLogger.Warning($"[CONTAINER-LOAD] Deserialize error: {keys[index]} - {exception.Message}");
+                        ModLogger.ErrorOnce($"[CONTAINER-LOAD] Deserialize error: {keys[index]}", exception);
                     instance.OrphanContainerEntries.Add(records[recordIndex].raw);
                 }
 

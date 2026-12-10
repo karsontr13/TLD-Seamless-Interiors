@@ -133,7 +133,7 @@ namespace SeamlessInteriors
         private static void Postfix(Action_NomadRequirements __instance, ref string __result)
         {
             try { SeamlessInteriorsMod.NomadSceneKey(__instance, ref __result); }
-            catch (Exception exception) { ModLogger.Warning($"[CHALLENGE] Nomad: {exception.Message}"); }
+            catch (Exception exception) { ModLogger.ErrorOnce("[CHALLENGE] Nomad", exception); }
         }
     }
 
@@ -143,7 +143,7 @@ namespace SeamlessInteriors
         private static void Prefix(Action_WhiteoutGearRequirements __instance)
         {
             try { SeamlessInteriorsMod.WhiteoutStockpile(__instance); }
-            catch (Exception exception) { ModLogger.Warning($"[CHALLENGE] Whiteout: {exception.Message}"); }
+            catch (Exception exception) { ModLogger.ErrorOnce("[CHALLENGE] Whiteout", exception); }
         }
     }
 }

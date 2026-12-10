@@ -205,7 +205,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[WALL-CAMERA] The fast texture coordinate copy failed; using the slow one: {exception.Message}");
+                ModLogger.ErrorOnce("[WALL-CAMERA] The fast texture coordinate copy failed; using the slow one", exception);
                 return false;
             }
         }
@@ -418,7 +418,7 @@ namespace SeamlessInteriors
             {
                 s_WallCamerasFaulted = true;
                 try { StopWallCameras(); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[WALL-CAMERA] StopWallCameras failed", cleanupException); }
-                ModLogger.Warning($"[WALL-CAMERA] The wall cameras failed and are off until the game is restarted; the windows show the painted pane: {exception}");
+                ModLogger.ErrorOnce("[WALL-CAMERA] The wall cameras failed and are off until the game is restarted; the windows show the painted pane", exception);
             }
         }
 

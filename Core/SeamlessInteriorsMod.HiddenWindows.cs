@@ -91,7 +91,7 @@ namespace SeamlessInteriors
             catch (System.Exception exception)
             {
                 s_HiddenWindowsFaulted = true;
-                ModLogger.Warning($"[HIDDEN-WINDOW] Turned off after an error, every window on screen is drawn again: {exception.Message}");
+                ModLogger.ErrorOnce("[HIDDEN-WINDOW] Turned off after an error, every window on screen is drawn again", exception);
                 return false;
             }
         }

@@ -526,7 +526,7 @@ namespace SeamlessInteriors
             }
             catch (Exception exception)
             {
-                ModLogger.Warning($"[BUILDING-LOAD] The visibility recorder could not be installed; objects that mods switch off will not be switched back on when the player leaves: {((exception.InnerException ?? exception).Message)}");
+                ModLogger.ErrorOnce($"[BUILDING-LOAD] The visibility recorder could not be installed; objects that mods switch off will not be switched back on when the player leaves: {((exception.InnerException ?? exception).Message)}", exception);
             }
         }
 

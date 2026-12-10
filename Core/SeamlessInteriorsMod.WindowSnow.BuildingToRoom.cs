@@ -115,7 +115,7 @@ namespace SeamlessInteriors
             int index = s_GlassSnowQueue[s_GlassSnowQueue.Count - 1];
             s_GlassSnowQueue.RemoveAt(s_GlassSnowQueue.Count - 1);
             try { BuildGlassSnow(index); }
-            catch (System.Exception exception) { ModLogger.Warning($"[GLASS-SNOW] Window {index} was skipped: {exception.Message}"); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce($"[GLASS-SNOW] Window {index} was skipped", exception); }
 
             if (s_GlassSnowQueue.Count == 0 && (s_GlassSnowFills > 0 || s_GlassSnowDrifts > 0))
                 ModLogger.Info($"[GLASS-SNOW] {s_GlassSnowFor}: snow against the glass on {s_GlassSnowFills} window(s), a drift's back side on {s_GlassSnowDrifts}, of {s_WindowPortalOpenings.Count}.");

@@ -433,7 +433,7 @@ namespace SeamlessInteriors
             catch (System.Exception exception)
             {
                 // The hold works without its sound.
-                ModLogger.Warning($"[WINDOW-CLEAN] The cleaning sound could not play: {exception.Message}");
+                ModLogger.ErrorOnce("[WINDOW-CLEAN] The cleaning sound could not play", exception);
             }
         }
 
@@ -505,7 +505,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[WINDOW-CLEAN] The window could not be cleaned: {exception.Message}");
+                ModLogger.ErrorOnce("[WINDOW-CLEAN] The window could not be cleaned", exception);
             }
         }
 

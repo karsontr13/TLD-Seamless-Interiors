@@ -115,7 +115,7 @@ namespace SeamlessInteriors
             catch (System.Exception exception)
             {
                 // Unreadable is treated as absent: no bonus, as before this existed.
-                ModLogger.Warning($"[WINDOW-FROST] The heavy weather file could not be read: {exception.Message}");
+                ModLogger.ErrorOnce("[WINDOW-FROST] The heavy weather file could not be read", exception);
             }
         }
 
@@ -180,7 +180,7 @@ namespace SeamlessInteriors
             {
                 // Retire on the first failure rather than throw every second; the windows keep working.
                 s_WindowFrostWeatherFailed = true;
-                ModLogger.Warning($"[WINDOW-FROST] The weather check turned off after an error: {exception.Message}");
+                ModLogger.ErrorOnce("[WINDOW-FROST] The weather check turned off after an error", exception);
             }
         }
 
@@ -304,7 +304,7 @@ namespace SeamlessInteriors
             {
                 // Retire on the first failure rather than throw every second; the windows keep working.
                 s_WindowFrostFireFailed = true;
-                ModLogger.Warning($"[WINDOW-FROST] The fire check turned off after an error: {exception.Message}");
+                ModLogger.ErrorOnce("[WINDOW-FROST] The fire check turned off after an error", exception);
             }
         }
 
@@ -371,7 +371,7 @@ namespace SeamlessInteriors
             {
                 // Retire on the first failure rather than throw every second; the windows keep working.
                 s_WindowFrostReturnFailed = true;
-                ModLogger.Warning($"[WINDOW-FROST] The check for the room the player is in turned off after an error: {exception.Message}");
+                ModLogger.ErrorOnce("[WINDOW-FROST] The check for the room the player is in turned off after an error", exception);
             }
         }
 
@@ -646,7 +646,7 @@ namespace SeamlessInteriors
             {
                 // Unreadable is treated as absent: every window falls back to the default, which is
                 // how the building looked before this feature existed.
-                ModLogger.Warning($"[WINDOW-LOAD] {instanceId}: window state file could not be read: {exception.Message}");
+                ModLogger.ErrorOnce($"[WINDOW-LOAD] {instanceId}: window state file could not be read", exception);
             }
         }
 
@@ -711,7 +711,7 @@ namespace SeamlessInteriors
             try { SaveWindowFrostBonus(); }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[WINDOW-SAVE] The heavy weather file could not be written: {exception.Message}");
+                ModLogger.ErrorOnce("[WINDOW-SAVE] The heavy weather file could not be written", exception);
             }
 
             foreach (string instanceId in s_WindowStateLoaded)
@@ -719,7 +719,7 @@ namespace SeamlessInteriors
                 try { SaveWindowState(instanceId); }
                 catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[WINDOW-SAVE] {instanceId}: window state could not be written: {exception.Message}");
+                    ModLogger.ErrorOnce($"[WINDOW-SAVE] {instanceId}: window state could not be written", exception);
                 }
             }
         }

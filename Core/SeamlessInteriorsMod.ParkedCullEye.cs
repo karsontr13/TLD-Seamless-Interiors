@@ -160,7 +160,7 @@ namespace SeamlessInteriors
                 }
                 catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[PARK-EYE] One object's camera could not be restored: {exception.Message}");
+                    ModLogger.ErrorOnce("[PARK-EYE] One object's camera could not be restored", exception);
                 }
             }
 

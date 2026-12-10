@@ -64,7 +64,7 @@ namespace SeamlessInteriors
             catch (System.Exception exception)
             {
                 s_OutsideInDecalsFaulted = true;
-                ModLogger.Warning($"[VIEW-IN-DECALS] Drawing spray paint in the views into rooms failed and is switched off until the game is restarted: {exception.Message}");
+                ModLogger.ErrorOnce("[VIEW-IN-DECALS] Drawing spray paint in the views into rooms failed and is switched off until the game is restarted", exception);
             }
         }
 

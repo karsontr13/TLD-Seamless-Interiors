@@ -71,7 +71,7 @@ namespace SeamlessInteriors
                 RenderSettings.fog = false;
                 s_SheetFogOff = true;
             }
-            catch (System.Exception exception) { ModLogger.Warning($"[PARK-FOG] The window sheets' fog could not be switched off: {exception.Message}"); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[PARK-FOG] The window sheets' fog could not be switched off", exception); }
         }
 
         private static void OnSheetFogPostRender(Camera camera)
@@ -86,7 +86,7 @@ namespace SeamlessInteriors
                 RenderSettings.fog = s_SheetFogWas;
                 s_SheetFogOff = false;
             }
-            catch (System.Exception exception) { s_SheetFogOff = false; ModLogger.Warning($"[PARK-FOG] The fog could not be switched back on after the player's camera: {exception.Message}"); }
+            catch (System.Exception exception) { s_SheetFogOff = false; ModLogger.ErrorOnce("[PARK-FOG] The fog could not be switched back on after the player's camera", exception); }
         }
 
         // Snow is born at the ground: the falling and blowing snow emitters are moved down by ParkOffset each LateUpdate and put back with the stand-in eye.
@@ -215,7 +215,7 @@ namespace SeamlessInteriors
             try { layer.fog.enabled = s_ParkedFogSavedEnabled; }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[PARK-FOG] The camera's fog could not be switched back on: {exception.Message}");
+                ModLogger.ErrorOnce("[PARK-FOG] The camera's fog could not be switched back on", exception);
             }
         }
     }

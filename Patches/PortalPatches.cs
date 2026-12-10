@@ -227,7 +227,7 @@ namespace SeamlessInteriors
                 }
                 catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[PORTAL-SAVE] Error: {exception.Message}");
+                    ModLogger.ErrorOnce("[PORTAL-SAVE] Error", exception);
                 }
                 finally
                 {
@@ -765,13 +765,13 @@ namespace SeamlessInteriors
         {
             bool dark = true;
             try { CameraFade.FadeOut(DOOR_FADE_OUT_SECONDS, 0f, null); }
-            catch (System.Exception exception) { dark = false; ModLogger.Warning($"[DOOR-FADE] The fade to black failed, the door is used without it: {exception.Message}"); }
+            catch (System.Exception exception) { dark = false; ModLogger.ErrorOnce("[DOOR-FADE] The fade to black failed, the door is used without it", exception); }
 
             float until = Time.realtimeSinceStartup + DOOR_FADE_OUT_SECONDS;
             while (dark && Time.realtimeSinceStartup < until) yield return null;
 
             try { move(); }
-            catch (System.Exception exception) { ModLogger.Warning($"[DOOR-FADE] The door failed behind the fade: {exception.Message}"); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[DOOR-FADE] The door failed behind the fade", exception); }
 
             until = Time.realtimeSinceStartup + DOOR_FADE_HOLD_SECONDS;
             while (dark && Time.realtimeSinceStartup < until) yield return null;
@@ -779,7 +779,7 @@ namespace SeamlessInteriors
             try { CameraFade.FadeIn(DOOR_FADE_IN_SECONDS, 0f, null); }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[DOOR-FADE] The fade back failed, the screen is cleared at once: {exception.Message}");
+                ModLogger.ErrorOnce("[DOOR-FADE] The fade back failed, the screen is cleared at once", exception);
                 try { CameraFade.FadeIn(0f, 0f, null); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[DOOR-BUILD] CameraFade.FadeIn failed", cleanupException); }
             }
             s_DoorFadeBusy = false;
@@ -810,7 +810,7 @@ namespace SeamlessInteriors
             ModLogger.Info($"[DOOR-BUILD] {instanceId} is not built yet: building it behind a black screen before the door is used.");
 
             try { CameraFade.FadeOut(DOOR_BUILD_FADE_OUT_SECONDS, 0f, null); }
-            catch (System.Exception exception) { ModLogger.Warning($"[DOOR-BUILD] The fade to black failed: {exception.Message}"); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[DOOR-BUILD] The fade to black failed", exception); }
             float until = Time.realtimeSinceStartup + DOOR_BUILD_FADE_OUT_SECONDS;
             while (Time.realtimeSinceStartup < until) yield return null;
             SeamlessInteriorsMod.SetDoorBuildHoldingScreen(true);
@@ -840,7 +840,7 @@ namespace SeamlessInteriors
                 ModLogger.Info($"[DOOR-BUILD] {instanceId} built in {(Time.realtimeSinceStartup - startedAt) * 1000f:F0} ms, using the door.");
                 s_DoorFadeThrough = true;
                 try { door.PerformInteraction(); }
-                catch (System.Exception exception) { ModLogger.Warning($"[DOOR-BUILD] The door failed after the build: {exception.Message}"); }
+                catch (System.Exception exception) { ModLogger.ErrorOnce("[DOOR-BUILD] The door failed after the build", exception); }
                 finally { s_DoorFadeThrough = false; }
             }
             else
@@ -851,7 +851,7 @@ namespace SeamlessInteriors
             try { CameraFade.FadeIn(DOOR_BUILD_FADE_IN_SECONDS, 0f, null); }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[DOOR-BUILD] The fade back failed, the screen is cleared at once: {exception.Message}");
+                ModLogger.ErrorOnce("[DOOR-BUILD] The fade back failed, the screen is cleared at once", exception);
                 try { CameraFade.FadeIn(0f, 0f, null); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[DOOR-BUILD] CameraFade.FadeIn failed", cleanupException); }
             }
         }

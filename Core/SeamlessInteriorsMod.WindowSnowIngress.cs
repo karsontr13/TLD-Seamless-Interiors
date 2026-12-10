@@ -195,7 +195,7 @@ namespace SeamlessInteriors
             {
                 s_DriftFailed = true;
                 try { TeardownWindowDrifts(); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[WINDOW-DRIFT] TeardownWindowDrifts failed", cleanupException); }
-                ModLogger.Warning($"[WINDOW-DRIFT] Turned off after an error: {exception.Message}");
+                ModLogger.ErrorOnce("[WINDOW-DRIFT] Turned off after an error", exception);
             }
         }
 

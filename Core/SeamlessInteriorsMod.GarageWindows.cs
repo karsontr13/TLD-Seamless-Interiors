@@ -228,7 +228,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[GARAGE-WINDOW] Shell: {exception.Message}");
+                ModLogger.ErrorOnce("[GARAGE-WINDOW] Shell", exception);
             }
         }
 

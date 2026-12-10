@@ -49,7 +49,7 @@ namespace SeamlessInteriors
             try { File.WriteAllText(GetVanillaStatePath(saveName), builder.ToString()); }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[UNINSTALL] State file not written: {exception.Message}");
+                ModLogger.ErrorOnce("[UNINSTALL] State file not written", exception);
             }
         }
 
@@ -131,7 +131,7 @@ namespace SeamlessInteriors
                 }
                 catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[UNINSTALL] {id}: file not set aside ({Path.GetFileName(filePath)}) - {exception.Message}");
+                    ModLogger.ErrorOnce($"[UNINSTALL] {id}: file not set aside ({Path.GetFileName(filePath)})", exception);
                 }
             }
 
@@ -169,7 +169,7 @@ namespace SeamlessInteriors
                 }
                 catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[UNINSTALL] {id}: entry not set aside ({entryName}) - {exception.Message}");
+                    ModLogger.ErrorOnce($"[UNINSTALL] {id}: entry not set aside ({entryName})", exception);
                 }
             }
         }

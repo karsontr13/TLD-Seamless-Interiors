@@ -163,7 +163,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[SAVE-IDENTITY] The stamp could not be written to the save file: {exception.Message}");
+                ModLogger.ErrorOnce("[SAVE-IDENTITY] The stamp could not be written to the save file", exception);
                 return;
             }
 
@@ -199,7 +199,7 @@ namespace SeamlessInteriors
                     }
                     catch (System.Exception exception)
                     {
-                        ModLogger.Warning($"[SAVE-IDENTITY] '{entryName}' could not be quarantined: {exception.Message}");
+                        ModLogger.ErrorOnce($"[SAVE-IDENTITY] '{entryName}' could not be quarantined", exception);
                     }
                 }
 
@@ -400,7 +400,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[SAVE-IDENTITY] The identity file could not be read: {exception.Message}");
+                ModLogger.ErrorOnce("[SAVE-IDENTITY] The identity file could not be read", exception);
                 return false;
             }
         }

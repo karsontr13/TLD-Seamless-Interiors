@@ -286,7 +286,7 @@ namespace SeamlessInteriors
                 }
                 catch (System.Exception exception)
                 {
-                    ModLogger.Warning($"[LOOT-ROLL] {instance.Config.ResolvedInstanceId}: the spawn chance for '{gear.gameObject.name}' could not be rolled: {exception.Message}");
+                    ModLogger.ErrorOnce($"[LOOT-ROLL] {instance.Config.ResolvedInstanceId}: the spawn chance for '{gear.gameObject.name}' could not be rolled", exception);
                     continue;
                 }
 
@@ -361,7 +361,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                ModLogger.Warning($"[LOOT-ROLL] Filtering failed: {exception.Message}");
+                ModLogger.ErrorOnce("[LOOT-ROLL] Filtering failed", exception);
                 return false;
             }
         }

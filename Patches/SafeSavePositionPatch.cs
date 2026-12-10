@@ -30,7 +30,7 @@ namespace SeamlessInteriors
                 playerTransform.position = safe;
                 ModLogger.Info($"[SAFE-SAVE] {room.Config.ResolvedInstanceId}: the game's save holds the door point ({safe.x:F1}, {safe.y:F1}, {safe.z:F1}); SI puts the player back in the room.");
             }
-            catch (System.Exception exception) { ModLogger.Warning($"[SAFE-SAVE] Prefix error: {exception.Message}"); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[SAFE-SAVE] Prefix error", exception); }
         }
 
         public static void Postfix(Vector3? __state)
@@ -41,7 +41,7 @@ namespace SeamlessInteriors
                 Transform playerTransform = GameManager.GetPlayerTransform();
                 if (playerTransform != null) playerTransform.position = __state.Value;
             }
-            catch (System.Exception exception) { ModLogger.Warning($"[SAFE-SAVE] Postfix error: {exception.Message}"); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[SAFE-SAVE] Postfix error", exception); }
         }
     }
 
