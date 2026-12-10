@@ -10,7 +10,7 @@ namespace SeamlessInteriors
     {
         // ─── Initial visibility sync and watchdog ───
 
-        private void InitializeVisibilityAndWatchdog(SeamlessInteriorInstance instance)
+        private static void InitializeVisibilityAndWatchdog(SeamlessInteriorInstance instance)
         {
             try { ReviveHiddenPlacedDecorations(instance); }
             catch (System.Exception exception) { ModLogger.ErrorOnce($"[PLACED-FIX] {instance.Config.ResolvedInstanceId}", exception); }
@@ -241,7 +241,7 @@ namespace SeamlessInteriors
         // not leave this coroutine waiting for the rest of the session.
         private const float INITIAL_CHECK_SETTLE_TIMEOUT = 120f;
 
-        private IEnumerator DelayedInitialVisibilityCheck(SeamlessInteriorInstance instance)
+        private static IEnumerator DelayedInitialVisibilityCheck(SeamlessInteriorInstance instance)
         {
             // The caller is per building; the check is per region.
             if (s_InitialCheckScheduled) yield break;
@@ -361,7 +361,7 @@ namespace SeamlessInteriors
         // Quiet collider repairs in a row before the watchdog stops repairing until the next door use.
         private const int INTERACTIVITY_REPAIR_QUIET_LIMIT = 3;
 
-        private IEnumerator VisibilityWatchdog(SeamlessInteriorInstance instance)
+        private static IEnumerator VisibilityWatchdog(SeamlessInteriorInstance instance)
         {
             float lastInteractivityRepair = 0f;
             float interactivityRepairInterval = INTERACTIVITY_REPAIR_INTERVAL;

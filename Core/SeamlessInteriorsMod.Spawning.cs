@@ -10,7 +10,7 @@ namespace SeamlessInteriors
     {
         // A brand new game must not inherit the loot lock or the save files of the
         // previous run, so everything belonging to this instance is wiped.
-        private void CheckNewGameLootLock(SeamlessInteriorInstance instance)
+        private static void CheckNewGameLootLock(SeamlessInteriorInstance instance)
         {
             // A save SI already stamped is not new: during a loading-screen return the clock can still read 0
             // before the game restores it, and this wiped every building. Stale data is quarantined instead.
@@ -94,7 +94,7 @@ namespace SeamlessInteriors
 
         // Placeables in a fresh clone must not be registered with the game yet; their
         // GUIDs are collected so the mod can recognise them later.
-        private void HandleInitialPlaceables(SeamlessInteriorInstance instance)
+        private static void HandleInitialPlaceables(SeamlessInteriorInstance instance)
         {
             InvalidateInteriorPlaceables(instance.MasterInterior);
             StabilizeRuntimeGuids(instance);
@@ -117,7 +117,7 @@ namespace SeamlessInteriors
         // Decides whether this building's loot still has to be generated, then removes duplicated items and guids; s_LoadTrace is Run()'s trace for the step breakdown.
         internal static PerfProbe.Trace s_LoadTrace;
 
-        private void ProcessSpawnsAndDeduplication(SeamlessInteriorInstance instance)
+        private static void ProcessSpawnsAndDeduplication(SeamlessInteriorInstance instance)
         {
             // The flag alone is not enough: the saved contents have to exist too, since lazy hydration writes no content file for a building never filled.
             bool hasSavedContents = HasPersistedLootRecord(instance);

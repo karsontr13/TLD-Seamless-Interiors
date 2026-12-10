@@ -1130,7 +1130,7 @@ namespace SeamlessInteriors
         private const float PRIORITY_INSTANCE_MAXIMUM_WAIT_SECONDS = 30f;
         private const float PLAYER_PLACEMENT_MAXIMUM_WAIT_SECONDS = 10f;
 
-        private IEnumerator StartDeferredInstances(List<InteriorConfig> configs, SeamlessInteriorInstance priorityInstance)
+        private static IEnumerator StartDeferredInstances(List<InteriorConfig> configs, SeamlessInteriorInstance priorityInstance)
         {
             // Wait for the priority instance to finish, if there is one; asked every frame, since every half second of polling kept the loading screen up longer.
             if (priorityInstance != null)
@@ -1201,7 +1201,7 @@ namespace SeamlessInteriors
         private const float EARLY_RELEASE_MAXIMUM_WAIT_SECONDS = 60f;
 
         // Opens the loading screen once the player's own building and the nearby ones are built; the far ones finish behind it and the batch fix still runs when they are done.
-        private IEnumerator ReleaseScreenWhenNearbyBuilt(string regionSceneName, string savedInsideId)
+        private static IEnumerator ReleaseScreenWhenNearbyBuilt(string regionSceneName, string savedInsideId)
         {
             float startedAt = Time.realtimeSinceStartup;
             float giveUpAt = Time.time + EARLY_RELEASE_MAXIMUM_WAIT_SECONDS;
@@ -1271,7 +1271,7 @@ namespace SeamlessInteriors
         // Closes what OnSceneWasInitialized opened for the persist flow; one release is enough however many buildings the region reattached.
         private static bool s_PersistReleasePending = false;
 
-        private IEnumerator ReleaseLoadingScreenAfterPersist(string regionSceneName)
+        private static IEnumerator ReleaseLoadingScreenAfterPersist(string regionSceneName)
         {
             if (s_PersistReleasePending) yield break;
             s_PersistReleasePending = true;
@@ -1319,7 +1319,7 @@ namespace SeamlessInteriors
             }
         }
 
-        private IEnumerator ScreenHoldFailsafe()
+        private static IEnumerator ScreenHoldFailsafe()
         {
             float maximumWait = 60f;
             float waited = 0f;
@@ -1516,7 +1516,7 @@ namespace SeamlessInteriors
 
         // Cloning needs a valid player position, so it waits for the player to be placed
         // in the world before Run() starts.
-        private IEnumerator WaitForPlayerThenRun(SeamlessInteriorInstance instance, bool playerSavedInside = false)
+        private static IEnumerator WaitForPlayerThenRun(SeamlessInteriorInstance instance, bool playerSavedInside = false)
         {
             // Shorter wait when the player is inside - start loading straight away.
             float timeout = playerSavedInside ? 2f : 10f;
@@ -1554,7 +1554,7 @@ namespace SeamlessInteriors
             MelonCoroutines.Start(Run(instance, playerSavedInside));
         }
 
-        private IEnumerator FadeScreenForInteriorLoad(SeamlessInteriorInstance instance)
+        private static IEnumerator FadeScreenForInteriorLoad(SeamlessInteriorInstance instance)
         {
             // Black out immediately; FadeOut after BurnInBlack is harmless, they stack.
             Il2Cpp.CameraFade.FadeOut(0f, 0f, null);
@@ -1592,7 +1592,7 @@ namespace SeamlessInteriors
 
         // Brings a clone that survived the scene change (see PERSIST above) back into the
         // new region scene, instead of rebuilding it from scratch.
-        private IEnumerator ReattachPersistedInterior(SeamlessInteriorInstance instance, bool playerSavedInside = false)
+        private static IEnumerator ReattachPersistedInterior(SeamlessInteriorInstance instance, bool playerSavedInside = false)
         {
             // Keep the wait very short when the player is inside.
             float timeout = playerSavedInside ? 2f : 10f;
@@ -1710,7 +1710,7 @@ namespace SeamlessInteriors
         }
 
         // The full clone pipeline for one building: load the interior scene, clone it, align it with the shell, roll the loot, restore the saved data and hand it to the visibility watchdog.
-        private IEnumerator Run(SeamlessInteriorInstance instance, bool playerSavedInside = false)
+        private static IEnumerator Run(SeamlessInteriorInstance instance, bool playerSavedInside = false)
         {
             if (instance.IsCloningRoutineActive) yield break;
             instance.IsCloningRoutineActive = true;

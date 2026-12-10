@@ -36,7 +36,7 @@ namespace SeamlessInteriors
         internal static bool s_RegionBatchDone = false;
         private const float BATCH_ENVIRONMENT_MAXIMUM_WAIT_SECONDS = 30f;
 
-        private IEnumerator TryBatchUpdateEnvironment()
+        private static IEnumerator TryBatchUpdateEnvironment()
         {
             if (s_BatchEnvironmentPending)
                 yield break;
@@ -124,7 +124,7 @@ namespace SeamlessInteriors
 
         // Loads the three interior scene variants (base / SANDBOX / DLC01) and merges
         // them under a single MasterInterior object.
-        private IEnumerator LoadInteriorScenes(SeamlessInteriorInstance instance)
+        private static IEnumerator LoadInteriorScenes(SeamlessInteriorInstance instance)
         {
             string baseName = instance.Config.InteriorSceneBaseName;
 
@@ -381,7 +381,7 @@ namespace SeamlessInteriors
 
         private static readonly List<Renderer> s_KeepOffScratch = new List<Renderer>();
 
-        public void AutoResolveOverlappingExternalObjects(SeamlessInteriorInstance instance)
+        public static void AutoResolveOverlappingExternalObjects(SeamlessInteriorInstance instance)
         {
             instance.ResolvedExternalHiddenObjects.Clear();
 
@@ -864,7 +864,7 @@ namespace SeamlessInteriors
 
         // Strips the freshly cloned scene: removes or disables the configured objects, cleans up lights and probes, and brings up the lighting managers in dark mode.
         // Spread over frames during play; the clone stays switched off until it is done, so nothing of it runs in between.
-        private IEnumerator PrepareMasterInterior(SeamlessInteriorInstance instance, bool spreadOverFrames)
+        private static IEnumerator PrepareMasterInterior(SeamlessInteriorInstance instance, bool spreadOverFrames)
         {
             if (instance.MasterInterior == null) yield break;
             if (spreadOverFrames) FrameBudget.Reset();
@@ -1059,7 +1059,7 @@ namespace SeamlessInteriors
         }
 
         // Places the clone exactly on top of its exterior shell (position, rotation, scale).
-        private void AlignWithExteriorShell(SeamlessInteriorInstance instance)
+        private static void AlignWithExteriorShell(SeamlessInteriorInstance instance)
         {
             long stepStart = PerfProbe.Begin();
             // There can be several shells with the same name. Find them all and match the
@@ -1133,7 +1133,7 @@ namespace SeamlessInteriors
 
         // Builds an invisible wall around the interior: keeps the player from walking out
         // through the clone's outer edge, and carves the NavMesh so wildlife stays out.
-        private void SetupSolidPerimeter(SeamlessInteriorInstance instance, Bounds localBounds)
+        private static void SetupSolidPerimeter(SeamlessInteriorInstance instance, Bounds localBounds)
         {
             if (instance.MasterInterior == null) return;
 
@@ -1198,7 +1198,7 @@ namespace SeamlessInteriors
         }
 
         // Removes the interior's baked lighting so it is lit by the outside world instead.
-        private void StripBakedLightmaps(SeamlessInteriorInstance instance)
+        private static void StripBakedLightmaps(SeamlessInteriorInstance instance)
         {
             if (instance.MasterInterior == null) return;
 
@@ -1259,7 +1259,7 @@ namespace SeamlessInteriors
 
         // Makes the game recompute its global lighting/environment after the clones have
         // been added, and revives the aurora electrolizers inside them.
-        private void UpdateGlobalEnvironment(SeamlessInteriorInstance instance)
+        private static void UpdateGlobalEnvironment(SeamlessInteriorInstance instance)
         {
             // Back up the outdoor lightmaps - ForceOutdoorEnvironment and DynamicGI can
             // corrupt them, which the player sees as a "colour flicker".
@@ -1745,7 +1745,7 @@ namespace SeamlessInteriors
             if (!wasActive) instance.MasterInterior.SetActive(true);
             try
             {
-                if (VanillaView.s_Instance != null) VanillaView.s_Instance.AutoResolveOverlappingExternalObjects(instance);
+                if (VanillaView.s_Instance != null) AutoResolveOverlappingExternalObjects(instance);
             }
             finally
             {

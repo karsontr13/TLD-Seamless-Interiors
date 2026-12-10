@@ -46,7 +46,7 @@ namespace SeamlessInteriors
             if (!instance.IsCloningRoutineActive)
             {
                 instance.BuildQueued = true;
-                MelonCoroutines.Start(VanillaView.s_Instance.Run(instance));
+                MelonCoroutines.Start(Run(instance));
             }
             return true;
         }
@@ -173,7 +173,7 @@ namespace SeamlessInteriors
             nearest.BuildQueued = true;
             s_LongestFrameWhileBuilding = 0f;
             ModLogger.Info($"[ON-DEMAND] {nearest.Config.ResolvedInstanceId} is {nearestDistance:F0} m away, building it.");
-            MelonCoroutines.Start(VanillaView.s_Instance.Run(nearest));
+            MelonCoroutines.Start(Run(nearest));
         }
 
         // The kept template of a house type tells which furniture comes from it. A hidden record shows nothing,
