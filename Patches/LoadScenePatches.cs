@@ -796,6 +796,31 @@ namespace SeamlessInteriors
             MelonCoroutines.Start(BuildThenUseDoorRoutine(instance, door));
         }
 
+        private static void UseBuiltDoor(LoadScene door)
+        {
+            s_DoorFadeThrough = true;
+            try { door.PerformInteraction(); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[DOOR-BUILD] The door failed after the build", exception); }
+            finally { s_DoorFadeThrough = false; }
+        }
+
+        // The screen must never stay black: a failed fade is replaced by clearing it at once.
+        private static void FadeBackAfterDoorBuild()
+        {
+            try { CameraFade.FadeIn(DOOR_BUILD_FADE_IN_SECONDS, 0f, null); }
+            catch (System.Exception exception)
+            {
+                ModLogger.ErrorOnce("[DOOR-BUILD] The fade back failed, the screen is cleared at once", exception);
+                ClearScreenAtOnce();
+            }
+        }
+
+        private static void ClearScreenAtOnce()
+        {
+            try { CameraFade.FadeIn(0f, 0f, null); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[DOOR-BUILD] CameraFade.FadeIn failed", exception); }
+        }
+
         private static System.Collections.IEnumerator BuildThenUseDoorRoutine(SeamlessInteriorInstance instance, LoadScene door)
         {
             string instanceId = instance.Config.ResolvedInstanceId;
@@ -832,22 +857,14 @@ namespace SeamlessInteriors
             if (built)
             {
                 ModLogger.Info($"[DOOR-BUILD] {instanceId} built in {(Time.realtimeSinceStartup - startedAt) * 1000f:F0} ms, using the door.");
-                s_DoorFadeThrough = true;
-                try { door.PerformInteraction(); }
-                catch (System.Exception exception) { ModLogger.ErrorOnce("[DOOR-BUILD] The door failed after the build", exception); }
-                finally { s_DoorFadeThrough = false; }
+                UseBuiltDoor(door);
             }
             else
             {
                 ModLogger.Warning($"[DOOR-BUILD] {instanceId} was not built within {DOOR_BUILD_MAXIMUM_WAIT_SECONDS:F0} seconds, the door stays shut.");
             }
 
-            try { CameraFade.FadeIn(DOOR_BUILD_FADE_IN_SECONDS, 0f, null); }
-            catch (System.Exception exception)
-            {
-                ModLogger.ErrorOnce("[DOOR-BUILD] The fade back failed, the screen is cleared at once", exception);
-                try { CameraFade.FadeIn(0f, 0f, null); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[DOOR-BUILD] CameraFade.FadeIn failed", cleanupException); }
-            }
+            FadeBackAfterDoorBuild();
         }
 
         private static bool? TryHandleSubInteriorLink(LoadScene door)

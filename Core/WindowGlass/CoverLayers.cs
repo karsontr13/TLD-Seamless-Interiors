@@ -625,33 +625,41 @@ namespace SeamlessInteriors
                 var layer = layers[layerIndex];
                 if (layer == null || layer.FillNext < 0 || layer.Tables == null || layer.FrostTex == null) continue;
                 long perf = PerfProbe.Begin();
-                try
-                {
-                    int count = layer.Tables.Vein.Length;
-                    if (layer.FillNext < count)
-                    {
-                        int end = System.Math.Min(count, layer.FillNext + budget);
-                        FillCoverRange(layer, layer.FillTarget, layer.FillNext, end);
-                        budget -= end - layer.FillNext;
-                        layer.FillNext = end;
-                        // The mips and the upload on a frame of their own: with the last rows they made the worst frame.
-                        continue;
-                    }
-                    budget -= count / 4;
-
-                    CoverMips(layer.FrostBytes, layer.FrostSize);
-                    var pin = GCHandle.Alloc(layer.FrostBytes, GCHandleType.Pinned);
-                    try { layer.FrostTex.LoadRawTextureData(pin.AddrOfPinnedObject(), layer.FrostBytes.Length); }
-                    finally { pin.Free(); }
-                    layer.FrostTex.Apply(false);
-                    layer.FrostShown = layer.FillTarget;
-                    layer.FillNext = -1;
-                    PerfProbe.Count(PerfProbe.Hit.CoverFills);
-                    // Shown on the next frame, not the next once-a-second look.
-                    s_CoverDirty = true;
-                }
+                try { ContinueCoverFill(layer, ref budget); }
                 finally { PerfProbe.End(PerfProbe.Section.CoverFill, perf); }
             }
+        }
+
+        // Fills the next rows of the layer's frost; the frame after the last rows uploads the texture.
+        private static void ContinueCoverFill(WindowCoverLayer layer, ref int budget)
+        {
+            int count = layer.Tables.Vein.Length;
+            if (layer.FillNext < count)
+            {
+                int end = System.Math.Min(count, layer.FillNext + budget);
+                FillCoverRange(layer, layer.FillTarget, layer.FillNext, end);
+                budget -= end - layer.FillNext;
+                layer.FillNext = end;
+                // The mips and the upload on a frame of their own: with the last rows they made the worst frame.
+                return;
+            }
+            budget -= count / 4;
+
+            CoverMips(layer.FrostBytes, layer.FrostSize);
+            UploadCoverFrost(layer);
+            layer.FrostShown = layer.FillTarget;
+            layer.FillNext = -1;
+            PerfProbe.Count(PerfProbe.Hit.CoverFills);
+            // Shown on the next frame, not the next once-a-second look.
+            s_CoverDirty = true;
+        }
+
+        private static void UploadCoverFrost(WindowCoverLayer layer)
+        {
+            var pin = GCHandle.Alloc(layer.FrostBytes, GCHandleType.Pinned);
+            try { layer.FrostTex.LoadRawTextureData(pin.AddrOfPinnedObject(), layer.FrostBytes.Length); }
+            finally { pin.Free(); }
+            layer.FrostTex.Apply(false);
         }
 
         // Optimised from the first call; pixels are written straight into the texture bytes and the mips are built here.

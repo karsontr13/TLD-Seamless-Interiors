@@ -23,48 +23,54 @@ namespace SeamlessInteriors
             if (s_OutsideInDecalsFaulted || !LiveObjectCheck.IsAlive(camera)) return;
             try
             {
-                var decalsManager = GameManager.GetDynamicDecalsManager();
-                if (!LiveObjectCheck.IsAlive(decalsManager)) return;
-                CommandBuffer buffer = OutsideInDecalBufferFor(camera, slot);
-
-                var staticDecals = decalsManager.m_StaticDecals;
-                var dynamicDecals = decalsManager.m_DynamicDecalProjectors;
-                var fadingDecals = decalsManager.m_FadingDecalProjectors;
-                int decalCount = (staticDecals != null ? staticDecals.Count : 0) + (dynamicDecals != null ? dynamicDecals.Count : 0) + (fadingDecals != null ? fadingDecals.Count : 0);
-                if (decalCount == 0)
-                {
-                    if (!s_OutsideInDecalBufferEmpty[slot]) { buffer.Clear(); s_OutsideInDecalBufferEmpty[slot] = true; }
-                    return;
-                }
-
-                Il2CppStructArray<Plane> planes = MainCameraFrustrum.m_CapturePlanes;
-                if (planes == null || planes.Length != DECAL_FRUSTUM_PLANE_COUNT) return;
-                CommandBuffer playerBuffer = decalsManager.m_MainCamCommandBuffer;
-                for (int index = 0; index < DECAL_FRUSTUM_PLANE_COUNT; index++) s_DecalPlayerPlanes[index] = planes[index];
-                try
-                {
-                    // The game culls each decal against these planes and writes into this buffer: both are this view's for the call.
-                    GeometryUtility.CalculateFrustumPlanes(camera, planes);
-                    decalsManager.m_MainCamCommandBuffer = buffer;
-                    buffer.Clear();
-                    int renderedCount = 0;
-                    if (staticDecals != null) renderedCount = decalsManager.RenderStaticScreenSpaceDecals(camera, staticDecals, renderedCount);
-                    if (dynamicDecals != null) renderedCount = decalsManager.RenderDynamicScreenSpaceDecals(camera, dynamicDecals, renderedCount);
-                    if (fadingDecals != null) renderedCount = decalsManager.RenderDynamicScreenSpaceDecals(camera, fadingDecals, renderedCount);
-                    // The first decal drawn takes a copy of the normals; the game lets it go the same way after its own decals.
-                    if (renderedCount > 0) buffer.ReleaseTemporaryRT(decalsManager.m_NormalsId);
-                    s_OutsideInDecalBufferEmpty[slot] = renderedCount == 0;
-                }
-                finally
-                {
-                    decalsManager.m_MainCamCommandBuffer = playerBuffer;
-                    for (int index = 0; index < DECAL_FRUSTUM_PLANE_COUNT; index++) planes[index] = s_DecalPlayerPlanes[index];
-                }
+                FillViewDecalBuffer(camera, slot);
             }
             catch (System.Exception exception)
             {
                 s_OutsideInDecalsFaulted = true;
                 ModLogger.ErrorOnce("[VIEW-IN-DECALS] Drawing spray paint in the views into rooms failed and is switched off until the game is restarted", exception);
+            }
+        }
+
+        // Fills the view camera's buffer with the game's decals, or empties it when there are none.
+        private static void FillViewDecalBuffer(Camera camera, int slot)
+        {
+            var decalsManager = GameManager.GetDynamicDecalsManager();
+            if (!LiveObjectCheck.IsAlive(decalsManager)) return;
+            CommandBuffer buffer = OutsideInDecalBufferFor(camera, slot);
+
+            var staticDecals = decalsManager.m_StaticDecals;
+            var dynamicDecals = decalsManager.m_DynamicDecalProjectors;
+            var fadingDecals = decalsManager.m_FadingDecalProjectors;
+            int decalCount = (staticDecals != null ? staticDecals.Count : 0) + (dynamicDecals != null ? dynamicDecals.Count : 0) + (fadingDecals != null ? fadingDecals.Count : 0);
+            if (decalCount == 0)
+            {
+                if (!s_OutsideInDecalBufferEmpty[slot]) { buffer.Clear(); s_OutsideInDecalBufferEmpty[slot] = true; }
+                return;
+            }
+
+            Il2CppStructArray<Plane> planes = MainCameraFrustrum.m_CapturePlanes;
+            if (planes == null || planes.Length != DECAL_FRUSTUM_PLANE_COUNT) return;
+            CommandBuffer playerBuffer = decalsManager.m_MainCamCommandBuffer;
+            for (int index = 0; index < DECAL_FRUSTUM_PLANE_COUNT; index++) s_DecalPlayerPlanes[index] = planes[index];
+            try
+            {
+                // The game culls each decal against these planes and writes into this buffer: both are this view's for the call.
+                GeometryUtility.CalculateFrustumPlanes(camera, planes);
+                decalsManager.m_MainCamCommandBuffer = buffer;
+                buffer.Clear();
+                int renderedCount = 0;
+                if (staticDecals != null) renderedCount = decalsManager.RenderStaticScreenSpaceDecals(camera, staticDecals, renderedCount);
+                if (dynamicDecals != null) renderedCount = decalsManager.RenderDynamicScreenSpaceDecals(camera, dynamicDecals, renderedCount);
+                if (fadingDecals != null) renderedCount = decalsManager.RenderDynamicScreenSpaceDecals(camera, fadingDecals, renderedCount);
+                // The first decal drawn takes a copy of the normals; the game lets it go the same way after its own decals.
+                if (renderedCount > 0) buffer.ReleaseTemporaryRT(decalsManager.m_NormalsId);
+                s_OutsideInDecalBufferEmpty[slot] = renderedCount == 0;
+            }
+            finally
+            {
+                decalsManager.m_MainCamCommandBuffer = playerBuffer;
+                for (int index = 0; index < DECAL_FRUSTUM_PLANE_COUNT; index++) planes[index] = s_DecalPlayerPlanes[index];
             }
         }
 

@@ -761,7 +761,7 @@ namespace SeamlessInteriors
 
                 // Whoever switched it off is tracking it; stop them doing it again.
                 placeable.m_Invalidated = true;
-                try { Il2CppTLD.Placement.PlaceableManager.Remove(placeable); } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] Il2CppTLD.Placement.PlaceableManager.Remove failed", exception); }
+                RemoveFromPlaceableManager(placeable);
 
                 repaired++;
             }
@@ -782,6 +782,20 @@ namespace SeamlessInteriors
         // of the clone's own objects. See PreventPlaceableAutoRegisterPatch.
         public static bool IsCreatingClonePlaceable { get; private set; }
 
+        // The game's own find-or-create, flagged so the mod's patches know the object is a clone's.
+        private static Il2CppTLD.Placement.Placeable FindOrCreateClonePlaceable(string guid, Il2CppTLD.Placement.PlaceableSaveData data)
+        {
+            IsCreatingClonePlaceable = true;
+            try { return Il2CppTLD.Placement.Placeable.FindOrCreateAndDeserialize(guid, data); }
+            finally { IsCreatingClonePlaceable = false; }
+        }
+
+        private static void RemoveFromPlaceableManager(Il2CppTLD.Placement.Placeable placeable)
+        {
+            try { Il2CppTLD.Placement.PlaceableManager.Remove(placeable); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] Il2CppTLD.Placement.PlaceableManager.Remove failed", exception); }
+        }
+
         // Shared by the normal restore and the pre-mod import: takes a PlaceableSaveData whose position is in clone-local space, moves it into the clone's world space and hands it to the game.
         private static GameObject ApplySpawnedPlaceable(Transform interiorTransform, string guid, string serializedLocal, out bool onPlayer)
         {
@@ -794,10 +808,7 @@ namespace SeamlessInteriors
                 data.m_Position = interiorTransform.TransformPoint(data.m_Position);
                 data.m_Rotation = interiorTransform.rotation * data.m_Rotation;
 
-                Il2CppTLD.Placement.Placeable placeable;
-                IsCreatingClonePlaceable = true;
-                try { placeable = Il2CppTLD.Placement.Placeable.FindOrCreateAndDeserialize(guid, data); }
-                finally { IsCreatingClonePlaceable = false; }
+                Il2CppTLD.Placement.Placeable placeable = FindOrCreateClonePlaceable(guid, data);
 
                 if (placeable == null || placeable.gameObject == null) return null;
 
@@ -1518,6 +1529,29 @@ namespace SeamlessInteriors
             return RestoreCloneFireStates(burning, instance, out opened);
         }
 
+        private static bool TryApplyFireRecord(Il2Cpp.Fire fire, string record)
+        {
+            try
+            {
+                fire.Deserialize(record);
+                return true;
+            }
+            catch (System.Exception exception)
+            {
+                ModLogger.ErrorOnce($"[FIRE-RESTORE] The state of '{fire.gameObject.name}' could not be applied", exception);
+                return false;
+            }
+        }
+
+        private static void LogRelitFire(Il2Cpp.Fire fire, Vector3 position)
+        {
+            bool lit = false; float life = 0f;
+            try { lit = fire.IsBurning(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] fire.IsBurning failed", exception); }
+            try { life = fire.GetRemainingLifeTimeSeconds(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] fire.GetRemainingLifeTimeSeconds failed", exception); }
+
+            ModLogger.Info($"[FIRE-RESTORE] '{fire.gameObject.name}' relit: burning={lit} remainingLife={life:F1}s pos=({position.x:F2},{position.y:F2},{position.z:F2})");
+        }
+
         // Applying the saved fire state to one building's fires: records are matched to clone fires by guid and the game's own per-fire Fire.Deserialize is applied, only to fires the save says should be burning and are not.
         private static int RestoreCloneFireStates(Dictionary<string, string> burning, SeamlessInteriorInstance instance, out bool opened)
         {
@@ -1565,28 +1599,13 @@ namespace SeamlessInteriors
                     Vector3 position = fire.transform.position;
                     Quaternion rotation = fire.transform.rotation;
 
-                    try
-                    {
-                        fire.Deserialize(entry.Value);
-                        restored++;
-                    }
-                    catch (System.Exception exception)
-                    {
-                        ModLogger.ErrorOnce($"[FIRE-RESTORE] The state of '{fire.gameObject.name}' could not be applied", exception);
-                        continue;
-                    }
+                    if (!TryApplyFireRecord(fire, entry.Value)) continue;
+                    restored++;
 
                     fire.transform.position = position;
                     fire.transform.rotation = rotation;
 
-                    if (ModLogger.IsVerbose)
-                    {
-                        bool lit = false; float life = 0f;
-                        try { lit = fire.IsBurning(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] fire.IsBurning failed", exception); }
-                        try { life = fire.GetRemainingLifeTimeSeconds(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] fire.GetRemainingLifeTimeSeconds failed", exception); }
-
-                        ModLogger.Info($"[FIRE-RESTORE] '{fire.gameObject.name}' relit: burning={lit} remainingLife={life:F1}s pos=({position.x:F2},{position.y:F2},{position.z:F2})");
-                    }
+                    if (ModLogger.IsVerbose) LogRelitFire(fire, position);
                 }
             }
             finally
