@@ -946,6 +946,53 @@ namespace SeamlessInteriors
             // SuspendParkedCullEyeForSceneExit.
             ParkedCullEye.ResumeParkedCullEye();
 
+            ForgetSaveStateAtMainMenu(sceneName);
+
+            // Is this a region scene the mod cares about?
+            bool isSupportedExteriorScene = false;
+            foreach (var config in SupportedInteriors)
+            {
+                if (sceneName == config.ExteriorSceneName) { isSupportedExteriorScene = true; break; }
+            }
+
+            ResetCachesForNewScene(sceneName, isSupportedExteriorScene);
+
+            bool looksLikeNewGame = ClearInsideStateOnNewGame(sceneName, isSupportedExteriorScene);
+
+            string savedInsideId = FindBuildingPlayerAppearsIn(sceneName, isSupportedExteriorScene, looksLikeNewGame);
+
+            // Inside the post-load window the saved state outranks the geometric test.
+            s_LoadStateAuthorityActive = true;
+            s_LoadStateAuthorityExpireTime = Time.time + LOAD_STATE_AUTHORITY_WINDOW;
+
+            // If the player saved inside a clone scene, set the inside flags immediately (Wind.Start and other patches read them), only in the region scene that owns the saved building.
+            if (isSupportedExteriorScene && InsideFlag.SceneOwnsInstanceId(sceneName, savedInsideId))
+            {
+                PlayerLocation.MarkPlayerInside(savedInsideId, "early flag: saved inside");
+                SetAudioOcclusion(true);
+                if (ModLogger.IsVerbose)
+                    ModLogger.Info($"[EARLY-FLAG] The player saved inside ({savedInsideId}), flags were set early.");
+            }
+
+            // Count how many instances this scene will load - needed for the screen blackout.
+            int expectedInstanceCount = 0;
+            foreach (var config in SupportedInteriors)
+            {
+                if (sceneName == config.ExteriorSceneName)
+                    expectedInstanceCount++;
+            }
+
+            HoldScreenForBuildings(expectedInstanceCount);
+
+            StartInteriorsOfScene(sceneName, savedInsideId);
+
+            if (expectedInstanceCount > 0 && IsEarlyScreenReleaseEnabled)
+                MelonCoroutines.Start(ReleaseScreenWhenNearbyBuilt(sceneName, savedInsideId));
+        }
+
+        // Drops everything remembered about a save once the main menu is up.
+        private static void ForgetSaveStateAtMainMenu(string sceneName)
+        {
             // No save is loaded at the main menu, so anything the mod remembers about a save is dropped here (see SaveIdentity.ForgetSaveIdentity).
             if (!string.IsNullOrEmpty(sceneName)
                 && sceneName.StartsWith("MainMenu", System.StringComparison.Ordinal))
@@ -962,14 +1009,11 @@ namespace SeamlessInteriors
                 // The main menu is where deleted saves first show up as data without an owner; the sweep is tried here and again by the ticker in OnUpdate if the save list is still loading (see SaveDeletion.cs).
                 SaveDeletion.SweepDeletedSaveData("main menu", true);
             }
+        }
 
-            // Is this a region scene the mod cares about?
-            bool isSupportedExteriorScene = false;
-            foreach (var config in SupportedInteriors)
-            {
-                if (sceneName == config.ExteriorSceneName) { isSupportedExteriorScene = true; break; }
-            }
-
+        // Resets the scan caches and cleanup state when a real new scene came up.
+        private static void ResetCachesForNewScene(string sceneName, bool isSupportedExteriorScene)
+        {
             // Reset the caches only on a real region change or while the load window is closed, since this callback also fires for the mod's own additive interior scenes.
             if (isSupportedExteriorScene || !SceneScan.InLoadPhase)
             {
@@ -979,7 +1023,11 @@ namespace SeamlessInteriors
                 PlayerRefs.Reset();
                 if (!cloneTemplateScene) Spawning.ResetSceneWideCleanupState();
             }
+        }
 
+        // Clears the inside state left by another save when this is a new game, and says whether it is.
+        private static bool ClearInsideStateOnNewGame(string sceneName, bool isSupportedExteriorScene)
+        {
             // New-game check: clear the "player is inside" data left over from the previous save, only in a real region scene and while no restore is in progress.
             bool restoreInProgress = false;
             try
@@ -1005,7 +1053,12 @@ namespace SeamlessInteriors
                 if (ModLogger.IsVerbose)
                     ModLogger.Info("[NEW GAME] PlayerInside data left over from a previous save was cleared.");
             }
+            return looksLikeNewGame;
+        }
 
+        // The building the player is to appear inside in this scene, or an empty text.
+        private static string FindBuildingPlayerAppearsIn(string sceneName, bool isSupportedExteriorScene, bool looksLikeNewGame)
+        {
             // Find out which clone scene the player saved in (for the early activation).
             string savedInsideId = SaveData.GetSavedPlayerInsideInstanceId();
 
@@ -1039,28 +1092,12 @@ namespace SeamlessInteriors
             // means "inside that building", whatever the record says (see SaveData.cs).
             if (isSupportedExteriorScene && !looksLikeNewGame)
                 savedInsideId = SaveData.RepairInsideRecordFromSavePosition(sceneName, savedInsideId);
+            return savedInsideId;
+        }
 
-            // Inside the post-load window the saved state outranks the geometric test.
-            s_LoadStateAuthorityActive = true;
-            s_LoadStateAuthorityExpireTime = Time.time + LOAD_STATE_AUTHORITY_WINDOW;
-
-            // If the player saved inside a clone scene, set the inside flags immediately (Wind.Start and other patches read them), only in the region scene that owns the saved building.
-            if (isSupportedExteriorScene && InsideFlag.SceneOwnsInstanceId(sceneName, savedInsideId))
-            {
-                PlayerLocation.MarkPlayerInside(savedInsideId, "early flag: saved inside");
-                SetAudioOcclusion(true);
-                if (ModLogger.IsVerbose)
-                    ModLogger.Info($"[EARLY-FLAG] The player saved inside ({savedInsideId}), flags were set early.");
-            }
-
-            // Count how many instances this scene will load - needed for the screen blackout.
-            int expectedInstanceCount = 0;
-            foreach (var config in SupportedInteriors)
-            {
-                if (sceneName == config.ExteriorSceneName)
-                    expectedInstanceCount++;
-            }
-
+        // Blacks the screen out until the scene's buildings are ready, with a time limit.
+        private static void HoldScreenForBuildings(int expectedInstanceCount)
+        {
             // At least one instance to load: hold the screen black until the mod is done.
             if (expectedInstanceCount > 0)
             {
@@ -1076,7 +1113,11 @@ namespace SeamlessInteriors
                 // Safety: force the screen open if the mod is not done within 60 seconds.
                 MelonCoroutines.Start(ScreenHoldFailsafe());
             }
+        }
 
+        // Builds or reattaches the player's building first and queues the others of this scene.
+        private static void StartInteriorsOfScene(string sceneName, string savedInsideId)
+        {
             // Separate the priority instance (the one the player is inside) from the rest.
             SeamlessInteriorInstance priorityInstance = null;
             var deferredConfigs = new List<InteriorConfig>();
@@ -1130,9 +1171,6 @@ namespace SeamlessInteriors
             {
                 MelonCoroutines.Start(StartDeferredInstances(deferredConfigs, priorityInstance));
             }
-
-            if (expectedInstanceCount > 0 && IsEarlyScreenReleaseEnabled)
-                MelonCoroutines.Start(ReleaseScreenWhenNearbyBuilt(sceneName, savedInsideId));
         }
 
         private const float PRIORITY_INSTANCE_MAXIMUM_WAIT_SECONDS = 30f;
