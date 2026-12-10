@@ -457,18 +457,49 @@ namespace SeamlessInteriors
 
             perf = PerfProbe.Begin();
 
+            long tickStart = TickWorldGuards();
+
+            TickWindowSystems(tickStart);
+
+            PerfProbe.End(PerfProbe.Section.FrameTicks, perf);
+
+            // Every built clone follows the lighting mode the moment it changes (F8 or settings).
+            LightingModeSwitch.TickLightingModeSwitch();
+            InteriorProbes.TickInteriorProbes();
+
+            HandleSettingsKeys();
+
+#if SI_DEV
+            HandleDeveloperKeys();
+#endif
+
+            // Tick down the on-screen notification timer.
+            if (s_LightingModeMessageTimer > 0f)
+                s_LightingModeMessageTimer -= UnityEngine.Time.deltaTime;
+
+            Transform playerTransform = Il2Cpp.GameManager.GetPlayerTransform();
+            if (!LiveObjectCheck.IsAlive(playerTransform)) { PerfProbe.FrameEnd(); return; }
+            Vector3 position = playerTransform.position;
+
+            TickPlayerSystems(position);
+
+            TickTerrainHoles(position);
+            PerfProbe.FrameEnd();
+        }
+
+        // Per-frame guards over saves, decorations and buildings; returns the last step's timestamp.
+        private static long TickWorldGuards()
+        {
             // A region gear restore the mod turned away must always be replayed.
             long tickStart = PerfProbe.Begin();
             TickDeferredGearRestore();
             tickStart = PerfProbe.Step("TickDeferredGearRestore", tickStart);
 
-            // Interior data belonging to saves that no longer exist. Costs one call every
-            // few seconds and does nothing at all outside the main menu.
+            // Removes the data of saves that no longer exist, from the main menu.
             SaveDeletion.TickDeletedSaveSweep();
             tickStart = PerfProbe.Step("TickDeletedSaveSweep", tickStart);
 
-            // A decoration in the backpack must not also be standing in the world.
-            // (see SeamlessInteriorsMod.CarriedDecorations.cs)
+            // A decoration in the backpack must not also be standing in the world (CarriedDecorations.cs).
             CarriedDecorations.TickCarriedDecorationGuard();
             tickStart = PerfProbe.Step("TickCarriedDecorationGuard", tickStart);
 
@@ -480,17 +511,20 @@ namespace SeamlessInteriors
             Environment.TickShellVariantGuard();
             tickStart = PerfProbe.Step("TickShellVariantGuard", tickStart);
 
-            // While the player customizes inside a clone, the game's single "junk cleared"
-            // flag has to answer for that clone. (see SeamlessInteriorsMod.Junk.cs)
+            // While customizing inside a building, the "junk cleared" flag answers for it (Junk.cs).
             Junk.TickJunkFlagView();
             tickStart = PerfProbe.Step("TickJunkFlagView", tickStart);
+            return tickStart;
+        }
 
-            // The player cleaning one window by hand. (see SeamlessInteriorsMod.WindowClearing.cs)
+        // Per-frame work of the windows: frost, covers, sashes, throws, air, snow and glass.
+        private static void TickWindowSystems(long tickStart)
+        {
+            // The player cleaning one window by hand (WindowClearing.cs).
             WindowClearing.TickWindowClearing();
             tickStart = PerfProbe.Step("TickWindowClearing", tickStart);
 
-            // Heavy weather brings the frost back sooner, and a fire in a building holds it off its
-            // cleaned windows. (see SeamlessInteriorsMod.WindowFrostState.cs)
+            // Heavy weather brings the frost back sooner and a fire holds it off (WindowFrostState.cs).
             WindowFrostState.TickWindowFrostWeather();
             tickStart = PerfProbe.Step("TickWindowFrostWeather", tickStart);
             WindowFrostState.TickWindowFrostFires();
@@ -501,33 +535,31 @@ namespace SeamlessInteriors
             tickStart = PerfProbe.Step("TickOutsideOpenWindows", tickStart);
             CoverLayers.TickWindowCoverLayers();   // the frost and snow drawn on the room's glass
             tickStart = PerfProbe.Step("TickWindowCoverLayers", tickStart);
-            WindowSashes.TickWindowSashes();        // windows that open (see SeamlessInteriorsMod.WindowSashes.cs)
+            WindowSashes.TickWindowSashes();        // windows that open (see WindowSashes.cs)
             tickStart = PerfProbe.Step("TickWindowSashes", tickStart);
-            ShootThroughWindow.TickShotWindowColliders(); // and their glass let shots through while open (SeamlessInteriorsMod.ShootThroughWindow.cs)
+            ShootThroughWindow.TickShotWindowColliders(); // and their glass let shots through while open (ShootThroughWindow.cs)
             tickStart = PerfProbe.Step("TickShotWindowColliders", tickStart);
             ShootThroughWindow.TickThrownThroughWindows(); // and thrown torches and flares out
             tickStart = PerfProbe.Step("TickThrownThroughWindows", tickStart);
             ShootThroughWindow.TickThrownIn();            // and what was thrown in from outside settles on a solid floor
             tickStart = PerfProbe.Step("TickThrownIn", tickStart);
-            OpenWindowAir.TickOpenWindowAir();       // and the cold and wind they let in (SeamlessInteriorsMod.OpenWindowAir.cs)
+            OpenWindowAir.TickOpenWindowAir();       // and the cold and wind they let in (OpenWindowAir.cs)
             tickStart = PerfProbe.Step("TickOpenWindowAir", tickStart);
-            WindowSnowIngress.TickWindowDrifts();        // and the snow the wind blows in through them (SeamlessInteriorsMod.WindowSnowIngress.cs)
+            WindowSnowIngress.TickWindowDrifts();        // and the snow the wind blows in through them (WindowSnowIngress.cs)
             tickStart = PerfProbe.Step("TickWindowDrifts", tickStart);
-            WindowGlassItem.TickWindowGlassWork();     // taking glass out and putting it back (SeamlessInteriorsMod.WindowGlassItem.cs)
-            WindowClimb.TickWindowClimbs();        // and climbing through them (SeamlessInteriorsMod.WindowClimb.cs)
+            WindowGlassItem.TickWindowGlassWork();     // taking glass out and putting it back (WindowGlassItem.cs)
+            WindowClimb.TickWindowClimbs();        // and climbing through them (WindowClimb.cs)
             tickStart = PerfProbe.Step("TickWindowClimbs", tickStart);
-            BrokenGlass.TickGlassBreakSound();     // and the sound of glass breaking (SeamlessInteriorsMod.BrokenGlass.cs)
+            BrokenGlass.TickGlassBreakSound();     // and the sound of glass breaking (BrokenGlass.cs)
 
             // Room objects a building's row hides stay hidden. (see HideRoomObjectsByRow)
             WindowPortals.KeepRowHiddenRoomObjectsOff();
             tickStart = PerfProbe.Step("KeepRowHiddenRoomObjectsOff", tickStart);
+        }
 
-            PerfProbe.End(PerfProbe.Section.FrameTicks, perf);
-
-            // Every built clone follows the lighting mode the moment it changes (F8 or settings).
-            LightingModeSwitch.TickLightingModeSwitch();
-            InteriorProbes.TickInteriorProbes();
-
+        // F8 switches the interior lighting mode, F7 verbose logging.
+        private static void HandleSettingsKeys()
+        {
             // ─── F8: SWITCH INTERIOR LIGHTING MODE ───
             if (UnityEngine.Input.GetKeyDown(UnityEngine.KeyCode.F8))
             {
@@ -556,8 +588,12 @@ namespace SeamlessInteriors
                 ModLogger.Info($"[SETTINGS] Verbose Logging: {(ModLogger.IsVerbose ? "ON" : "OFF")}");
                 RefreshSettingsPage();
             }
+        }
 
 #if SI_DEV
+        // Diagnostic keys F6, F9 and F10 of developer builds.
+        private static void HandleDeveloperKeys()
+        {
             // Developer keys, left out of player builds.
             // F6: pre-mod save diagnostics (lists the scene keys and what the mod resolved per building); Shift+F6 toggles the performance probe.
             if (UnityEngine.Input.GetKeyDown(UnityEngine.KeyCode.F6))
@@ -622,18 +658,14 @@ namespace SeamlessInteriors
                 }
                 catch (System.Exception exception) { ModLogger.ErrorOnce("[F10] Error", exception); }
             }
+        }
 #endif
 
-            // Tick down the on-screen notification timer.
-            if (s_LightingModeMessageTimer > 0f)
-                s_LightingModeMessageTimer -= UnityEngine.Time.deltaTime;
-
-            Transform playerTransform = Il2Cpp.GameManager.GetPlayerTransform();
-            if (!LiveObjectCheck.IsAlive(playerTransform)) { PerfProbe.FrameEnd(); return; }
-            Vector3 position = playerTransform.position;
-
+        // Per-frame work that follows where the player is.
+        private static void TickPlayerSystems(Vector3 position)
+        {
             // Keep the cooking pots and fires in closed clones running, since Unity stops their Update once MasterInterior is inactive (see FrozenTime.cs).
-            perf = PerfProbe.Begin();
+            long perf = PerfProbe.Begin();
             FrozenTime.TickClosedInteriorTime();
             PerfProbe.End(PerfProbe.Section.ClosedTime, perf);
 
@@ -657,17 +689,15 @@ namespace SeamlessInteriors
             VanillaView.SyncVanillaIndoorSpace();
             VanillaView.TickIndoorReadout();
 
-            // Inside a building the player gets the vanilla indoor capsule (SeamlessInteriorsMod.IndoorMovement.cs).
+            // Inside a building the player gets the vanilla indoor capsule (IndoorMovement.cs).
             IndoorMovement.TickIndoorPlayerCapsule();
 
-            // Other mods' components where the player is not run in their own place's context.
-            // (see SeamlessInteriorsMod.PlaceContext.cs)
+            // Runs other mods' components in the context of their own place (PlaceContext.cs).
             perf = PerfProbe.Begin();
             PlaceContext.TickPlaceContext();
             PerfProbe.End(PerfProbe.Section.PlaceContext, perf);
 
-            // Window light shafts follow the time of day, as the interior's lighting manager makes them do.
-            // (see SeamlessInteriorsMod.LightShafts.cs)
+            // Window light shafts follow the time of day (LightShafts.cs).
             LightShafts.TickWindowLightShafts();
 
             // Safety net for "sheltered from wind and stuck at indoor temperature while standing in the open" (see InsideFlag.cs).
@@ -687,12 +717,15 @@ namespace SeamlessInteriors
             // Inside a parked clone the game culls instanced trees and rocks for the player's camera, so a stand-in eye on the ground is given to that cull, released on the tick the guard clears the flag (see ParkedCullEye.cs).
             ParkedCullEye.TickParkedCullEye();
 
-            // The room's own fog pass goes off with the stand-in eye and comes back with it.
-            // (see SeamlessInteriorsMod.ParkedWeather.cs)
+            // The room's own fog pass goes off and on with the stand-in eye (ParkedWeather.cs).
             ParkedWeather.TickParkedRoomFog(ParkedCullEye.ParkedCullEyeInForce ? GameManager.GetMainCamera() : null);
+        }
 
+        // Keeps each building's terrain hole in step with whether the player is inside it.
+        private static void TickTerrainHoles(Vector3 position)
+        {
             // Keep each building's terrain hole in sync with whether the player is inside it.
-            perf = PerfProbe.Begin();
+            long perf = PerfProbe.Begin();
             foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (!instance.RunCompleted || !LiveObjectCheck.IsAlive(instance.MasterInterior)) continue;
@@ -710,7 +743,6 @@ namespace SeamlessInteriors
                 SetTerrainHoleState(instance, IsPlayerInsideForTerrainHole(instance, position));
             }
             PerfProbe.End(PerfProbe.Section.TerrainHole, perf);
-            PerfProbe.FrameEnd();
         }
 
         public override void OnLateUpdate()
