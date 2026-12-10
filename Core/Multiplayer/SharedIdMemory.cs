@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class SharedIdMemory
     {
         // An object that left the place its co-op id was worked out from cannot work it out again after a load,
         // so the save keeps the id with the object's own guid and the spot it stands on.
@@ -33,8 +33,8 @@ namespace SeamlessInteriors
         // Read once per scene load: asking the save store costs too much to do for every id the co-op mod wants.
         private static void LoadSharedGuidMemory()
         {
-            if (s_SharedGuidMemoryGeneration == s_SceneGeneration || !SaveStore.Prepare()) return;
-            s_SharedGuidMemoryGeneration = s_SceneGeneration;
+            if (s_SharedGuidMemoryGeneration == SeamlessInteriorsMod.s_SceneGeneration || !SaveStore.Prepare()) return;
+            s_SharedGuidMemoryGeneration = SeamlessInteriorsMod.s_SceneGeneration;
             s_RememberedSharedGuids.Clear();
 
             string text = SaveStore.Read(SharedGuidMemoryEntry);
@@ -58,7 +58,7 @@ namespace SeamlessInteriors
             return float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
         }
 
-        private static bool TryTakeRememberedSharedGuid(GameObject gameObject, string ownGuid, out string sharedGuid)
+        internal static bool TryTakeRememberedSharedGuid(GameObject gameObject, string ownGuid, out string sharedGuid)
         {
             sharedGuid = null;
             LoadSharedGuidMemory();
@@ -78,26 +78,26 @@ namespace SeamlessInteriors
         }
 
         // A building gives a piece that arrived from elsewhere a new guid; the other players keep knowing it by the same id.
-        private static void KeepSharedGuid(GameObject gameObject, string newOwnGuid, string sharedGuid)
+        internal static void KeepSharedGuid(GameObject gameObject, string newOwnGuid, string sharedGuid)
         {
             if (string.IsNullOrEmpty(sharedGuid)) return;
-            s_SharedGuidEntries[gameObject.GetInstanceID()] = new SharedGuidEntry { Owner = gameObject, OwnGuid = newOwnGuid, SharedGuid = sharedGuid };
-            s_SharedGuidObjects[sharedGuid] = gameObject;
+            SharedWorld.s_SharedGuidEntries[gameObject.GetInstanceID()] = new SharedWorld.SharedGuidEntry { Owner = gameObject, OwnGuid = newOwnGuid, SharedGuid = sharedGuid };
+            SharedWorld.s_SharedGuidObjects[sharedGuid] = gameObject;
         }
 
         // Written with every furniture save: the ids that could not be worked out again, then those still waiting for their object.
-        private static void SaveSharedGuidMemory()
+        internal static void SaveSharedGuidMemory()
         {
             if (!MultiplayerCompat.IsInstalled || !SaveStore.Prepare()) return;
             LoadSharedGuidMemory();
 
             var lines = new List<string>();
             var heldByObjects = new HashSet<string>();
-            foreach (SharedGuidEntry entry in s_SharedGuidEntries.Values)
+            foreach (SharedWorld.SharedGuidEntry entry in SharedWorld.s_SharedGuidEntries.Values)
             {
                 if (entry.Owner == null || ObjectGuid.MaybeGetGuidFromGameObject(entry.Owner) != entry.OwnGuid) continue;
                 heldByObjects.Add(entry.SharedGuid);
-                if (WorkOutSharedGuid(entry.Owner, entry.OwnGuid) == entry.SharedGuid) continue;
+                if (SharedWorld.WorkOutSharedGuid(entry.Owner, entry.OwnGuid) == entry.SharedGuid) continue;
                 lines.Add(WriteSharedGuidMemoryLine(entry.OwnGuid, entry.Owner.transform.position, entry.SharedGuid));
             }
 
@@ -117,7 +117,7 @@ namespace SeamlessInteriors
                 $"{ownGuid}{SHARED_GUID_MEMORY_SEPARATOR}{position.x:F2}{SHARED_GUID_MEMORY_SEPARATOR}{position.y:F2}{SHARED_GUID_MEMORY_SEPARATOR}{position.z:F2}{SHARED_GUID_MEMORY_SEPARATOR}{sharedGuid}");
         }
 
-        private static void ForgetSharedGuidMemory()
+        internal static void ForgetSharedGuidMemory()
         {
             s_RememberedSharedGuids.Clear();
             s_SharedGuidMemoryGeneration = NOTHING_LOADED;

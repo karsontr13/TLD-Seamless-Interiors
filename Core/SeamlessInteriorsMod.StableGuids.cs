@@ -60,7 +60,7 @@ namespace SeamlessInteriors
             return placeable != null && !string.IsNullOrEmpty(placeable.m_Guid) && s_StableGuids.Contains(placeable.m_Guid);
         }
 
-        private static string GuidFromKey(string key)
+        internal static string GuidFromKey(string key)
         {
             using (var hashAlgorithm = System.Security.Cryptography.MD5.Create())
                 return new System.Guid(hashAlgorithm.ComputeHash(System.Text.Encoding.UTF8.GetBytes(key))).ToString();

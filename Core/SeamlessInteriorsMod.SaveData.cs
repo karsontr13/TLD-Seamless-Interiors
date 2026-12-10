@@ -228,7 +228,7 @@ namespace SeamlessInteriors
             }
 #if SI_MULTIPLAYER
             // Last, so the guids the buildings just gave to arrived pieces are the ones written.
-            SaveSharedGuidMemory();
+            SharedIdMemory.SaveSharedGuidMemory();
 #endif
         }
 
@@ -419,7 +419,7 @@ namespace SeamlessInteriors
             }
         }
 
-        private static bool IsRoomsOwnObject(SeamlessInteriorInstance instance, Il2CppTLD.Placement.Placeable placeable)
+        internal static bool IsRoomsOwnObject(SeamlessInteriorInstance instance, Il2CppTLD.Placement.Placeable placeable)
         {
             return instance.OwnPlaceableObjects.Contains(placeable.GetInstanceID());
         }
@@ -448,7 +448,7 @@ namespace SeamlessInteriors
                 string oldGuid = placeable.m_Guid;
                 string newGuid = System.Guid.NewGuid().ToString();
 #if SI_MULTIPLAYER
-                string sharedGuid = MultiplayerCompat.IsInstalled ? SharedGuidOf(placeable.gameObject) : null;
+                string sharedGuid = MultiplayerCompat.IsInstalled ? SharedWorld.SharedGuidOf(placeable.gameObject) : null;
 #endif
                 try
                 {
@@ -462,7 +462,7 @@ namespace SeamlessInteriors
                 }
                 placeable.m_Guid = newGuid;
 #if SI_MULTIPLAYER
-                KeepSharedGuid(placeable.gameObject, newGuid, sharedGuid);
+                SharedIdMemory.KeepSharedGuid(placeable.gameObject, newGuid, sharedGuid);
 #endif
                 if (!hasSuffix) placeable.gameObject.name += SpawnedNameSuffix();
                 ModLogger.Info($"[BIND] {instance.Config.ResolvedInstanceId}: '{placeable.gameObject.name}' now belongs to this building ({oldGuid} -> {newGuid}).");
@@ -923,7 +923,7 @@ namespace SeamlessInteriors
                     // An object missing from the save file was taken into the inventory or destroyed, so it is switched off to avoid duplicating the inventory copy.
                     placeable.gameObject.SetActive(false);
 #if SI_MULTIPLAYER
-                    s_FurnitureTakenFromRooms.Add(placeable.gameObject.GetInstanceID());
+                    SharedLoot.s_FurnitureTakenFromRooms.Add(placeable.gameObject.GetInstanceID());
 #endif
                     continue;
                 }
@@ -933,7 +933,7 @@ namespace SeamlessInteriors
                 {
                     placeable.gameObject.SetActive(false);
 #if SI_MULTIPLAYER
-                    s_FurnitureTakenFromRooms.Add(placeable.gameObject.GetInstanceID());
+                    SharedLoot.s_FurnitureTakenFromRooms.Add(placeable.gameObject.GetInstanceID());
 #endif
                     carriedHidden++;
 

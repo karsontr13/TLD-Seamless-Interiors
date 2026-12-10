@@ -307,7 +307,7 @@ namespace SeamlessInteriors
 
         // FNV-1a. NOT string.GetHashCode: .NET randomises that per process, which is the
         // one property a seed meant to survive a restart must not have.
-        private static int StableHash(string text)
+        internal static int StableHash(string text)
         {
             unchecked
             {
@@ -367,7 +367,7 @@ namespace SeamlessInteriors
         }
 
         // False when the set has no candidates.
-        private static bool ReadSpawnerCandidates(Il2Cpp.RandomSpawnObject randomSpawnObject,
+        internal static bool ReadSpawnerCandidates(Il2Cpp.RandomSpawnObject randomSpawnObject,
                                                   out List<GameObject> candidates, out List<int> weights)
         {
             candidates = new List<GameObject>();
@@ -394,7 +394,7 @@ namespace SeamlessInteriors
             return candidates.Count > 0;
         }
 
-        private static int ReadEnableCount(Il2Cpp.RandomSpawnObject randomSpawnObject, int candidateCount)
+        internal static int ReadEnableCount(Il2Cpp.RandomSpawnObject randomSpawnObject, int candidateCount)
         {
             int enableCount = 1;
             try { enableCount = randomSpawnObject.GetNumObjectsToEnableCurrentXPMode(); }
@@ -404,7 +404,7 @@ namespace SeamlessInteriors
         }
 
         // Switches every candidate off, then draws by weight without repetition. Both lists are used up.
-        private static void EnableWeightedPick(List<GameObject> candidates, List<int> weights, int enableCount)
+        internal static void EnableWeightedPick(List<GameObject> candidates, List<int> weights, int enableCount)
         {
             foreach (var candidate in candidates) candidate.SetActive(false);
 
@@ -798,7 +798,7 @@ namespace SeamlessInteriors
             return adopted;
         }
 
-        private static void MarkAdoptedPlaceableAsSpawned(SeamlessInteriorInstance instance, Transform transform)
+        internal static void MarkAdoptedPlaceableAsSpawned(SeamlessInteriorInstance instance, Transform transform)
         {
             var placeable = transform.GetComponent<Il2CppTLD.Placement.Placeable>();
             if (placeable == null || string.IsNullOrEmpty(placeable.m_Guid)) return;

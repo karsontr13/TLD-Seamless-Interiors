@@ -5,29 +5,29 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class SharedWorld
     {
         // What a co-op mod needs from SI: one world per region, with every building's content in it.
 
         internal static string RealActiveSceneName()
         {
-            return ReadReal(() => GameManager.m_ActiveScene);
+            return SeamlessInteriorsMod.ReadReal(() => GameManager.m_ActiveScene);
         }
 
         internal static bool BeginRealView()
         {
-            bool previous = s_BypassSceneView;
-            s_BypassSceneView = true;
+            bool previous = SeamlessInteriorsMod.s_BypassSceneView;
+            SeamlessInteriorsMod.s_BypassSceneView = true;
             return previous;
         }
 
         internal static void EndRealView(bool previous)
         {
-            s_BypassSceneView = previous;
+            SeamlessInteriorsMod.s_BypassSceneView = previous;
         }
 
         // The region the co-op mod shares now; comparing names costs nothing per frame, asking Unity for the scene does.
-        private static string s_SharedRegionName;
+        internal static string s_SharedRegionName;
 
         // ─── Object ids ───
         // Buildings copied from one interior hold the same guids, so a co-op mod is shown an id per building. SI's own stay.
@@ -36,21 +36,21 @@ namespace SeamlessInteriors
         private const string SHARED_GUID_MARKER = "5ea111d5";
         private const float SHARED_GUID_INDEX_INTERVAL_SECONDS = 2f;
 
-        private sealed class SharedGuidEntry
+        internal sealed class SharedGuidEntry
         {
             internal GameObject Owner;
             internal string OwnGuid;
             internal string SharedGuid;
         }
 
-        private static readonly Dictionary<int, SharedGuidEntry> s_SharedGuidEntries = new Dictionary<int, SharedGuidEntry>();
-        private static readonly Dictionary<string, GameObject> s_SharedGuidObjects = new Dictionary<string, GameObject>();
+        internal static readonly Dictionary<int, SharedGuidEntry> s_SharedGuidEntries = new Dictionary<int, SharedGuidEntry>();
+        internal static readonly Dictionary<string, GameObject> s_SharedGuidObjects = new Dictionary<string, GameObject>();
         private static float s_NextSharedGuidIndexTime;
         private const float MISSING_GUID_RETRY_SECONDS = 60f;
         private static readonly Dictionary<string, float> s_MissingGuids = new Dictionary<string, float>();
 
         // Read before the saved content returns, so ids that content or the co-op mod bring later are never changed.
-        private static void RememberAuthoredGuids(SeamlessInteriorInstance instance)
+        internal static void RememberAuthoredGuids(SeamlessInteriorInstance instance)
         {
             if (instance.MasterInterior == null) return;
             instance.AuthoredGuids.Clear();
@@ -87,22 +87,22 @@ namespace SeamlessInteriors
             }
 
             string sharedGuid;
-            if (!TryTakeRememberedSharedGuid(gameObject, ownGuid, out sharedGuid))
+            if (!SharedIdMemory.TryTakeRememberedSharedGuid(gameObject, ownGuid, out sharedGuid))
                 sharedGuid = WorkOutSharedGuid(gameObject, ownGuid);
-            if (sharedGuid != ownGuid) KeepSharedGuid(gameObject, ownGuid, sharedGuid);
+            if (sharedGuid != ownGuid) SharedIdMemory.KeepSharedGuid(gameObject, ownGuid, sharedGuid);
             return sharedGuid;
         }
 
         // A guid the building came with is shown under an id of that building; any other is shown as it is.
-        private static string WorkOutSharedGuid(GameObject gameObject, string ownGuid)
+        internal static string WorkOutSharedGuid(GameObject gameObject, string ownGuid)
         {
             if (ownGuid.StartsWith(SHARED_GUID_MARKER, System.StringComparison.Ordinal)) return ownGuid;
 
-            string buildingId = BuildingOf(gameObject.transform);
+            string buildingId = SeamlessInteriorsMod.BuildingOf(gameObject.transform);
             SeamlessInteriorInstance building;
-            if (buildingId == null || !ActiveInteriors.TryGetValue(buildingId, out building) || !building.AuthoredGuids.Contains(ownGuid))
+            if (buildingId == null || !SeamlessInteriorsMod.ActiveInteriors.TryGetValue(buildingId, out building) || !building.AuthoredGuids.Contains(ownGuid))
                 return ownGuid;
-            return SHARED_GUID_MARKER + GuidFromKey(buildingId + "|" + ownGuid).Substring(SHARED_GUID_MARKER.Length);
+            return SHARED_GUID_MARKER + SeamlessInteriorsMod.GuidFromKey(buildingId + "|" + ownGuid).Substring(SHARED_GUID_MARKER.Length);
         }
 
         internal static GameObject FindBySharedGuid(string guid)
@@ -160,7 +160,7 @@ namespace SeamlessInteriors
 
         private static void IndexRoomGuids()
         {
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (instance == null || instance.MasterInterior == null || instance.Config.ExteriorSceneName != s_SharedRegionName) continue;
                 foreach (ObjectGuid objectGuid in instance.MasterInterior.GetComponentsInChildren<ObjectGuid>(true))
@@ -172,7 +172,7 @@ namespace SeamlessInteriors
         {
             s_SharedGuidEntries.Clear();
             s_SharedGuidObjects.Clear();
-            ForgetSharedGuidMemory();
+            SharedIdMemory.ForgetSharedGuidMemory();
             s_MissingGuids.Clear();
             s_NextSharedGuidIndexTime = 0f;
         }
@@ -185,21 +185,21 @@ namespace SeamlessInteriors
             s_SharedRegionName = region;
             bool regionHasBuildings = false;
 
-            for (int index = 0; index < SupportedInteriors.Count; index++)
+            for (int index = 0; index < SeamlessInteriorsMod.SupportedInteriors.Count; index++)
             {
-                InteriorConfig config = SupportedInteriors[index];
+                InteriorConfig config = SeamlessInteriorsMod.SupportedInteriors[index];
                 if (config == null || config.ExteriorSceneName != region) continue;
                 regionHasBuildings = true;
 
                 SeamlessInteriorInstance instance;
-                if (ActiveInteriors.TryGetValue(config.ResolvedInstanceId, out instance) && instance != null
-                    && IsBuiltForPlay(instance) && instance.ContentHydrated) continue;
+                if (SeamlessInteriorsMod.ActiveInteriors.TryGetValue(config.ResolvedInstanceId, out instance) && instance != null
+                    && SeamlessInteriorsMod.IsBuiltForPlay(instance) && instance.ContentHydrated) continue;
 
                 waitingFor = config.ResolvedInstanceId;
                 return false;
             }
 
-            if (!regionHasBuildings || s_RegionBatchDone) return true;
+            if (!regionHasBuildings || SeamlessInteriorsMod.s_RegionBatchDone) return true;
             waitingFor = "the end of the region load";
             return false;
         }
@@ -218,7 +218,7 @@ namespace SeamlessInteriors
             if (gameObject.activeInHierarchy) return true;
 
             Transform transform = gameObject.transform;
-            if (BuildingOf(transform) != null)
+            if (SeamlessInteriorsMod.BuildingOf(transform) != null)
             {
                 Transform room = transform.root;
                 for (Transform node = transform; node != null && node != room; node = node.parent)
@@ -227,19 +227,19 @@ namespace SeamlessInteriors
             }
 
             for (Transform node = transform; node != null; node = node.parent)
-                if (!node.gameObject.activeSelf && !s_ExternalHideSet.Contains(node.gameObject.GetInstanceID())) return false;
+                if (!node.gameObject.activeSelf && !SeamlessInteriorsMod.s_ExternalHideSet.Contains(node.gameObject.GetInstanceID())) return false;
             return true;
         }
 
         // True while SI has the object's whole room switched off: an animation started then never ends.
         internal static bool IsInHiddenRoom(GameObject gameObject)
         {
-            return !gameObject.activeInHierarchy && BuildingOf(gameObject.transform) != null;
+            return !gameObject.activeInHierarchy && SeamlessInteriorsMod.BuildingOf(gameObject.transform) != null;
         }
 
         private static SeamlessInteriorInstance BuildingStandingAt(Vector3 position)
         {
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (instance == null || instance.Config == null || instance.MasterInterior == null || instance.Config.ExteriorSceneName != s_SharedRegionName) continue;
                 if (instance.Config.IsParked ? instance.IsPositionInParkedRoom(position, 0f) : instance.IsPositionInVolume(position)) return instance;
@@ -253,13 +253,13 @@ namespace SeamlessInteriors
             if (gear == null || gear.m_InPlayerInventory || gear.m_InsideContainer) return;
 
             Transform transform = gear.transform;
-            string currentBuilding = BuildingOf(transform);
+            string currentBuilding = SeamlessInteriorsMod.BuildingOf(transform);
             SeamlessInteriorInstance owner = BuildingStandingAt(transform.position);
 
             if (owner != null && owner.Config.IsParked && currentBuilding != owner.Config.ResolvedInstanceId)
             {
                 transform.SetParent(owner.MasterInterior.transform, true);
-                FreezeGearPhysics(gear);
+                SeamlessInteriorsMod.FreezeGearPhysics(gear);
             }
             else if (owner == null && currentBuilding != null && HasLeftParkedRoom(currentBuilding, transform.position))
             {
@@ -273,7 +273,7 @@ namespace SeamlessInteriors
             if (gameObject == null || !gameObject.activeSelf || PlayerRefs.IsPlayerRoot(gameObject.transform.root)) return;
 
             Transform transform = gameObject.transform;
-            string currentBuilding = BuildingOf(transform);
+            string currentBuilding = SeamlessInteriorsMod.BuildingOf(transform);
             SeamlessInteriorInstance owner = BuildingStandingAt(transform.position);
 
             if (owner != null && currentBuilding != owner.Config.ResolvedInstanceId && (currentBuilding != null || owner.Config.IsParked))
@@ -282,7 +282,7 @@ namespace SeamlessInteriors
                 SharedGuidOf(gameObject);
                 transform.SetParent(owner.MasterInterior.transform, true);
                 var placeable = gameObject.GetComponent<Il2CppTLD.Placement.Placeable>();
-                if (placeable != null && !IsRoomsOwnObject(owner, placeable)) MarkAdoptedPlaceableAsSpawned(owner, transform);
+                if (placeable != null && !SeamlessInteriorsMod.IsRoomsOwnObject(owner, placeable)) SeamlessInteriorsMod.MarkAdoptedPlaceableAsSpawned(owner, transform);
             }
             else if (owner == null && currentBuilding != null && HasLeftParkedRoom(currentBuilding, transform.position))
             {
@@ -294,7 +294,7 @@ namespace SeamlessInteriors
         private static void DetachToRegion(Transform transform)
         {
             transform.SetParent(null, true);
-            var region = RealSceneByName(RealActiveSceneName());
+            var region = SeamlessInteriorsMod.RealSceneByName(RealActiveSceneName());
             if (region.isLoaded) UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(transform.gameObject, region);
         }
 
@@ -302,7 +302,7 @@ namespace SeamlessInteriors
         private static bool HasLeftParkedRoom(string buildingId, Vector3 position)
         {
             SeamlessInteriorInstance instance;
-            return ActiveInteriors.TryGetValue(buildingId, out instance) && instance != null && instance.Config.IsParked
+            return SeamlessInteriorsMod.ActiveInteriors.TryGetValue(buildingId, out instance) && instance != null && instance.Config.IsParked
                 && !instance.IsPositionInParkedRoom(position, 0f);
         }
 
@@ -341,9 +341,9 @@ namespace SeamlessInteriors
             int layer = -1;
             bool hidden = false;
             SeamlessInteriorInstance building = BuildingStandingAt(root.transform.position);
-            if (building != null && PlayerInteriorId != building.Config.ResolvedInstanceId)
+            if (building != null && SeamlessInteriorsMod.PlayerInteriorId != building.Config.ResolvedInstanceId)
             {
-                layer = OutsideInHeldRoomLayer(building.Config.ResolvedInstanceId);
+                layer = SeamlessInteriorsMod.OutsideInHeldRoomLayer(building.Config.ResolvedInstanceId);
                 hidden = layer < 0 && building.Config.IsParked;
             }
 

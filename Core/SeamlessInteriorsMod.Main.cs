@@ -1191,7 +1191,7 @@ namespace SeamlessInteriors
             return NoGarbageMath.SquaredLength(position) > 1f;
         }
 
-        private static bool IsBuiltForPlay(SeamlessInteriorInstance instance)
+        internal static bool IsBuiltForPlay(SeamlessInteriorInstance instance)
         {
             return instance.RunCompleted && !instance.IsCloningRoutineActive && !instance.InteriorPersisted;
         }
@@ -1836,7 +1836,7 @@ namespace SeamlessInteriors
             // The template's own ids, while it still has them (VanillaIndex.cs).
             CaptureVanillaFacts(instance);
 #if SI_MULTIPLAYER
-            if (MultiplayerCompat.IsInstalled) GuardedCall(() => RememberRoomLoot(instance), instance.Config.ResolvedInstanceId, "random sets");
+            if (MultiplayerCompat.IsInstalled) GuardedCall(() => SharedLoot.RememberRoomLoot(instance), instance.Config.ResolvedInstanceId, "random sets");
 #endif
             stepStart = PerfProbe.Step("legacy-check+facts", stepStart);
             s_LoadTrace = trace;
@@ -1917,7 +1917,7 @@ namespace SeamlessInteriors
                 yield return new WaitForSeconds(0.5f);
 
 #if SI_MULTIPLAYER
-            if (MultiplayerCompat.IsInstalled) GuardedCall(() => RememberAuthoredGuids(instance), instance.Config.ResolvedInstanceId, "authored ids");
+            if (MultiplayerCompat.IsInstalled) GuardedCall(() => SharedWorld.RememberAuthoredGuids(instance), instance.Config.ResolvedInstanceId, "authored ids");
 #endif
 
             // Do not enable the renderers yet: lightmap stripping and the environment fix come first.

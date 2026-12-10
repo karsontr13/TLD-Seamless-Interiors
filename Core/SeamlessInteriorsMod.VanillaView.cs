@@ -477,7 +477,7 @@ namespace SeamlessInteriors
 
         private static bool s_SceneViewInstalled;
         private static bool s_ReportedSceneView;
-        private static bool s_BypassSceneView;
+        internal static bool s_BypassSceneView;
         private static int s_DispatchingSceneEvents;
         private static string s_ViewInteriorScene;
         private static string s_ViewRegionScene;
@@ -702,7 +702,7 @@ namespace SeamlessInteriors
         internal static Il2CppSystem.Collections.Generic.List<Campfire> RealCampfires() { return ReadReal(() => FireManager.m_Campfires); }
 
         // The building whose clone holds this transform, null outdoors. Building roots are listed once a frame.
-        private static string BuildingOf(Transform transform)
+        internal static string BuildingOf(Transform transform)
         {
             int frame = Time.frameCount;
             if (frame != s_BuildingRootsFrame)

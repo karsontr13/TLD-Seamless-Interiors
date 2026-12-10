@@ -16,8 +16,8 @@ namespace SeamlessInteriors
         public static float WindowSnowHeavyWeight = 1f;
         public static float WindowSnowBlizzardWeight = 2f;
 
-        private static readonly Dictionary<string, Dictionary<int, float>> s_WindowSnowFrom = new Dictionary<string, Dictionary<int, float>>();
-        private static readonly Dictionary<string, Dictionary<int, float>> s_RoomWindowSnowFrom = new Dictionary<string, Dictionary<int, float>>();
+        internal static readonly Dictionary<string, Dictionary<int, float>> s_WindowSnowFrom = new Dictionary<string, Dictionary<int, float>>();
+        internal static readonly Dictionary<string, Dictionary<int, float>> s_RoomWindowSnowFrom = new Dictionary<string, Dictionary<int, float>>();
 
         private static float WindowSnowWeightOf(Il2Cpp.WeatherStage stage)
         {
@@ -27,7 +27,7 @@ namespace SeamlessInteriors
             return 0f;
         }
 
-        private static float WindowSnowHoursNow()
+        internal static float WindowSnowHoursNow()
         {
             EnsureWindowFrostBonusLoaded();
             return s_WindowSnowHours;
@@ -44,19 +44,19 @@ namespace SeamlessInteriors
             if (!all.TryGetValue(instanceId, out from)) { from = new Dictionary<int, float>(); all[instanceId] = from; }
             from[window] = WindowSnowHoursNow();
 #if SI_MULTIPLAYER
-            ShareWindowChange(roomWindow ? SHARED_ROOM_WINDOW_SNOW : SHARED_BUILDING_WINDOW_SNOW, instanceId, window, true);
+            SharedWindows.ShareWindowChange(roomWindow ? SharedWindows.SHARED_ROOM_WINDOW_SNOW : SharedWindows.SHARED_BUILDING_WINDOW_SNOW, instanceId, window, true);
 #endif
         }
 
         // The setting's clean-all and frost-all: cleared snow, or the record dropped so it reads full again.
-        private static void SetWindowSnowCleared(string instanceId, int window, bool roomWindow, bool cleared)
+        internal static void SetWindowSnowCleared(string instanceId, int window, bool roomWindow, bool cleared)
         {
             if (cleared) { ClearWindowSnow(instanceId, window, roomWindow); return; }
             if (!roomWindow) window = SharedWindowRecord(instanceId, window);
             Dictionary<int, float> from;
             if ((roomWindow ? s_RoomWindowSnowFrom : s_WindowSnowFrom).TryGetValue(instanceId, out from)) from.Remove(window);
 #if SI_MULTIPLAYER
-            ShareWindowChange(roomWindow ? SHARED_ROOM_WINDOW_SNOW : SHARED_BUILDING_WINDOW_SNOW, instanceId, window, false);
+            SharedWindows.ShareWindowChange(roomWindow ? SharedWindows.SHARED_ROOM_WINDOW_SNOW : SharedWindows.SHARED_BUILDING_WINDOW_SNOW, instanceId, window, false);
 #endif
         }
 

@@ -1314,7 +1314,7 @@ namespace SeamlessInteriors
         }
 
         // Anything that changed a pane's record asks for a look on the next frame.
-        private static void MarkWindowCoverDirty() { s_CoverDirty = true; }
+        internal static void MarkWindowCoverDirty() { s_CoverDirty = true; }
 
         // Every frame from OnUpdate: builds one window a frame after entering, then follows the cover once a second.
         private static void TickWindowCoverLayers()

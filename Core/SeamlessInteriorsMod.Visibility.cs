@@ -38,7 +38,7 @@ namespace SeamlessInteriors
         }
 
         // Hiding outside-world objects is decided per object independently of order: an object stays hidden if it is in the hide list of any active clone and is shown if it is in none.
-        private static readonly System.Collections.Generic.HashSet<int> s_ExternalHideSet =
+        internal static readonly System.Collections.Generic.HashSet<int> s_ExternalHideSet =
             new System.Collections.Generic.HashSet<int>();
 
         public static void SyncExternalHiddenObjects()

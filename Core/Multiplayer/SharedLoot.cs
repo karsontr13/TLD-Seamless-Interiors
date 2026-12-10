@@ -16,7 +16,7 @@ namespace SeamlessInteriors
         internal int EnableCount;
     }
 
-    public partial class SeamlessInteriorsMod
+    internal static class SharedLoot
     {
         // Each game picks a room's random sets and rolls its containers' spawn chances by itself. In a shared world every
         // player works both out from the world's id, so all see the same boxes whatever their own game chose.
@@ -25,9 +25,9 @@ namespace SeamlessInteriors
         private const float CERTAIN_SPAWN_CHANCE = 100f;
 
         // Furniture SI switched off because it left its room; nothing worked out here brings it back.
-        private static readonly HashSet<int> s_FurnitureTakenFromRooms = new HashSet<int>();
+        internal static readonly HashSet<int> s_FurnitureTakenFromRooms = new HashSet<int>();
 
-        private static void RememberRoomLoot(SeamlessInteriorInstance instance)
+        internal static void RememberRoomLoot(SeamlessInteriorInstance instance)
         {
             instance.RandomSets.Clear();
             instance.AuthoredOffContainers.Clear();
@@ -45,7 +45,7 @@ namespace SeamlessInteriors
                 if (spawner == null) continue;
                 List<GameObject> candidates;
                 List<int> weights;
-                if (!ReadSpawnerCandidates(spawner, out candidates, out weights) || !HoldsContainer(candidates)) continue;
+                if (!SeamlessInteriorsMod.ReadSpawnerCandidates(spawner, out candidates, out weights) || !HoldsContainer(candidates)) continue;
 
                 string guid = ObjectGuid.MaybeGetGuidFromGameObject(spawner.gameObject);
                 instance.RandomSets.Add(new RoomRandomSet
@@ -53,7 +53,7 @@ namespace SeamlessInteriors
                     Key = string.IsNullOrEmpty(guid) ? setNumber.ToString(CultureInfo.InvariantCulture) : guid,
                     Candidates = candidates,
                     Weights = weights,
-                    EnableCount = ReadEnableCount(spawner, candidates.Count)
+                    EnableCount = SeamlessInteriorsMod.ReadEnableCount(spawner, candidates.Count)
                 });
             }
         }
@@ -72,7 +72,7 @@ namespace SeamlessInteriors
             keptSets = 0;
             var pickedCandidates = new HashSet<int>();
             var keptCandidates = new HashSet<int>();
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (!IsInSharedRegion(instance)) continue;
                 pickedCandidates.Clear();
@@ -89,7 +89,7 @@ namespace SeamlessInteriors
                     pickedSets++;
                 }
                 // Gear a new pick switched on must not fall while the room's colliders are off.
-                if (instance.RandomSets.Count > 0) FreezeGearPhysicsIn(instance.MasterInterior);
+                if (instance.RandomSets.Count > 0) SeamlessInteriorsMod.FreezeGearPhysicsIn(instance.MasterInterior);
 
                 foreach (Container container in instance.MasterInterior.GetComponentsInChildren<Container>(true))
                     SettleSharedSpawnChance(worldId, instance, container, pickedCandidates, keptCandidates);
@@ -125,8 +125,8 @@ namespace SeamlessInteriors
             }
 
             var randomStateBefore = UnityEngine.Random.state;
-            UnityEngine.Random.InitState(StableHash(seedText));
-            try { EnableWeightedPick(candidates, weights, randomSet.EnableCount); }
+            UnityEngine.Random.InitState(SeamlessInteriorsMod.StableHash(seedText));
+            try { SeamlessInteriorsMod.EnableWeightedPick(candidates, weights, randomSet.EnableCount); }
             finally { UnityEngine.Random.state = randomStateBefore; }
 
             foreach (GameObject candidate in randomSet.Candidates)
@@ -139,7 +139,7 @@ namespace SeamlessInteriors
             if (container == null || container.m_SpawnChance >= CERTAIN_SPAWN_CHANCE) return;
             container.m_RolledSpawnChance = true;
             if (IsSearchedOrFilled(container) || IsUnderAny(container.transform, keptCandidates)) return;
-            string guid = SharedGuidOf(container.gameObject);
+            string guid = SharedWorld.SharedGuidOf(container.gameObject);
             if (string.IsNullOrEmpty(guid)) return;
 
             int objectId = container.gameObject.GetInstanceID();
@@ -156,7 +156,7 @@ namespace SeamlessInteriors
 
         private static bool DoesSharedContainerSpawn(string worldId, string guid, float spawnChance)
         {
-            return (uint)StableHash(worldId + "/" + guid) % (uint)CERTAIN_SPAWN_CHANCE < spawnChance;
+            return (uint)SeamlessInteriorsMod.StableHash(worldId + "/" + guid) % (uint)CERTAIN_SPAWN_CHANCE < spawnChance;
         }
 
         private static bool IsUnderAny(Transform transform, HashSet<int> objectIds)
@@ -168,19 +168,19 @@ namespace SeamlessInteriors
 
         private static bool IsInSharedRegion(SeamlessInteriorInstance instance)
         {
-            return instance != null && instance.MasterInterior != null && instance.Config.ExteriorSceneName == s_SharedRegionName;
+            return instance != null && instance.MasterInterior != null && instance.Config.ExteriorSceneName == SharedWorld.s_SharedRegionName;
         }
 
         // A container whose contents the shared record holds was opened by a player, so it stands.
         internal static void ShowRecordedContainers(IDictionary sharedContainers, IDictionary sharedObjects, string furnitureKeyPrefix)
         {
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (!IsInSharedRegion(instance)) continue;
                 foreach (Container container in instance.MasterInterior.GetComponentsInChildren<Container>(true))
                 {
                     if (container == null || container.gameObject.activeSelf) continue;
-                    string guid = SharedGuidOf(container.gameObject);
+                    string guid = SharedWorld.SharedGuidOf(container.gameObject);
                     if (string.IsNullOrEmpty(guid) || !sharedContainers.Contains(guid)) continue;
                     // What the record says about the furniture itself has already been applied.
                     if (sharedObjects.Contains(furnitureKeyPrefix + guid)) continue;
@@ -193,15 +193,15 @@ namespace SeamlessInteriors
         internal static string DescribeRoomContainers()
         {
             var standing = new List<string>();
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (!IsInSharedRegion(instance)) continue;
                 Transform room = instance.MasterInterior.transform;
                 foreach (Container container in instance.MasterInterior.GetComponentsInChildren<Container>(true))
-                    if (container != null && IsSwitchedOnWithin(container.transform, room)) standing.Add(SharedGuidOf(container.gameObject) ?? "");
+                    if (container != null && IsSwitchedOnWithin(container.transform, room)) standing.Add(SharedWorld.SharedGuidOf(container.gameObject) ?? "");
             }
             standing.Sort(System.StringComparer.Ordinal);
-            return $"{standing.Count} room containers stand, fingerprint {StableHash(string.Join("|", standing)):X8}";
+            return $"{standing.Count} room containers stand, fingerprint {SeamlessInteriorsMod.StableHash(string.Join("|", standing)):X8}";
         }
 
         private static bool IsSwitchedOnWithin(Transform transform, Transform room)

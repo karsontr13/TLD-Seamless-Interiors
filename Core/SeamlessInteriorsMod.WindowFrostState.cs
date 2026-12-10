@@ -9,17 +9,17 @@ namespace SeamlessInteriors
     public partial class SeamlessInteriorsMod
     {
         // One cleaned-or-frosted state per window shared by both directions, keyed by shell window index, saved with the game's save and forgotten at the main menu.
-        private static readonly Dictionary<string, Dictionary<int, bool>> s_WindowCleaned
+        internal static readonly Dictionary<string, Dictionary<int, bool>> s_WindowCleaned
             = new Dictionary<string, Dictionary<int, bool>>();
 
         // Room windows with no window outside are recorded by their own room window number in the same file.
-        private static readonly Dictionary<string, Dictionary<int, bool>> s_RoomWindowCleaned
+        internal static readonly Dictionary<string, Dictionary<int, bool>> s_RoomWindowCleaned
             = new Dictionary<string, Dictionary<int, bool>>();
 
         // A cleaned window frosts over again after the configured game hours, decided when it is asked about and deferred while it is being drawn.
-        private static readonly Dictionary<string, Dictionary<int, float>> s_WindowCleanedHour
+        internal static readonly Dictionary<string, Dictionary<int, float>> s_WindowCleanedHour
             = new Dictionary<string, Dictionary<int, float>>();
-        private static readonly Dictionary<string, Dictionary<int, float>> s_RoomWindowCleanedHour
+        internal static readonly Dictionary<string, Dictionary<int, float>> s_RoomWindowCleanedHour
             = new Dictionary<string, Dictionary<int, float>>();
 
         private static MelonPreferences_Entry<float> s_PrefWindowFrostReturnHours;
@@ -45,7 +45,7 @@ namespace SeamlessInteriors
 
         // The hour every window is timed against: game hours played, plus the hours heavy weather
         // has added (see HEAVY WEATHER below).
-        private static float WindowHoursNow()
+        internal static float WindowHoursNow()
         {
             EnsureWindowFrostBonusLoaded();
             return WindowGameHoursNow() + s_WindowFrostBonusHours;
@@ -377,7 +377,7 @@ namespace SeamlessInteriors
 
         // A pretend half drawn by its neighbour's view shares that window's record, so inside and outside
         // agree: the room window behind both reads only the neighbour.
-        private static int SharedWindowRecord(string instanceId, int window)
+        internal static int SharedWindowRecord(string instanceId, int window)
         {
             for (int buildingIndex = 0; buildingIndex < s_OutsideInBuildings.Count; buildingIndex++)
             {
@@ -424,7 +424,7 @@ namespace SeamlessInteriors
             building[window] = cleaned;
             StampWindowCleanedHour(s_WindowCleanedHour, instanceId, window, cleaned);
 #if SI_MULTIPLAYER
-            ShareWindowChange(SHARED_BUILDING_WINDOW_FROST, instanceId, window, cleaned);
+            SharedWindows.ShareWindowChange(SharedWindows.SHARED_BUILDING_WINDOW_FROST, instanceId, window, cleaned);
 #endif
 
             if (s_WindowPortalInstanceId == instanceId)
@@ -462,7 +462,7 @@ namespace SeamlessInteriors
             building[roomWindow] = cleaned;
             StampWindowCleanedHour(s_RoomWindowCleanedHour, instanceId, roomWindow, cleaned);
 #if SI_MULTIPLAYER
-            ShareWindowChange(SHARED_ROOM_WINDOW_FROST, instanceId, roomWindow, cleaned);
+            SharedWindows.ShareWindowChange(SharedWindows.SHARED_ROOM_WINDOW_FROST, instanceId, roomWindow, cleaned);
 #endif
 
             if (s_WindowPortalInstanceId == instanceId) ApplyWindowPane(roomWindow, cleaned);
@@ -550,7 +550,7 @@ namespace SeamlessInteriors
             s_WindowFrostWeatherRate = 1f;
         }
 
-        private static void EnsureWindowStateLoaded(string instanceId)
+        internal static void EnsureWindowStateLoaded(string instanceId)
         {
             // A different save name means everything held here belongs to another playthrough.
             string saveName = SaveGameSystem.m_CurrentSaveName;

@@ -33,7 +33,7 @@ namespace SeamlessInteriors
         private static bool s_BatchEnvironmentPending = false;
 
         // The region's load batch has run; a building built after it finishes on its own (OnDemandBuild.cs).
-        private static bool s_RegionBatchDone = false;
+        internal static bool s_RegionBatchDone = false;
         private const float BATCH_ENVIRONMENT_MAXIMUM_WAIT_SECONDS = 30f;
 
         private IEnumerator TryBatchUpdateEnvironment()

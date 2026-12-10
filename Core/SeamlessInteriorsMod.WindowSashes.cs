@@ -32,7 +32,7 @@ namespace SeamlessInteriors
         private static bool s_WindowSashesFailed;
 
         // Room windows standing open, by building. Written with the window record at the game's save.
-        private static readonly Dictionary<string, HashSet<int>> s_RoomWindowOpen = new Dictionary<string, HashSet<int>>();
+        internal static readonly Dictionary<string, HashSet<int>> s_RoomWindowOpen = new Dictionary<string, HashSet<int>>();
 
         public static bool IsRoomWindowOpen(string instanceId, int roomWindow)
         {
@@ -50,7 +50,7 @@ namespace SeamlessInteriors
             if (!s_RoomWindowOpen.TryGetValue(instanceId, out set)) { set = new HashSet<int>(); s_RoomWindowOpen[instanceId] = set; }
             if (open) set.Add(roomWindow); else set.Remove(roomWindow);
 #if SI_MULTIPLAYER
-            ShareWindowChange(SHARED_ROOM_WINDOW_OPEN, instanceId, roomWindow, open);
+            SharedWindows.ShareWindowChange(SharedWindows.SHARED_ROOM_WINDOW_OPEN, instanceId, roomWindow, open);
 #endif
         }
 
