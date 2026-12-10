@@ -51,7 +51,7 @@ namespace SeamlessInteriors
                 return;
             }
 
-            SeamlessInteriorInstance wanted = SeamlessInteriorsMod.s_IsPlayerInsideClone ? IndoorState.ResolveOccupiedInstance() : null;
+            SeamlessInteriorInstance wanted = PlayerLocation.IsPlayerInside ? IndoorState.ResolveOccupiedInstance() : null;
             if (wanted != null && (wanted.Config == null || !wanted.Config.IsParked)) wanted = null;
 
             Camera main = (wanted == null) ? null : GameManager.GetMainCamera();

@@ -54,7 +54,7 @@ namespace SeamlessInteriors
                 s_ClimbNextTick = real + CLIMB_TICK_SECONDS;
                 SashCloseTargets.KeepSashCloseTargets();
                 foreach (var target in s_ClimbTargets) target.Seen = false;
-                if (SeamlessInteriorsMod.s_IsPlayerInsideClone) KeepInsideClimbs();
+                if (PlayerLocation.IsPlayerInside) KeepInsideClimbs();
                 else KeepOutsideClimbs();
                 for (int index = s_ClimbTargets.Count - 1; index >= 0; index--)
                     if (!s_ClimbTargets[index].Seen || !LiveObjectCheck.IsAlive(s_ClimbTargets[index].GameObject)) DropClimbTarget(index);
@@ -285,7 +285,7 @@ namespace SeamlessInteriors
         // Out on to the ground below the building's own window, facing away from it.
         private static void ClimbOut(string instanceId, int roomWindow)
         {
-            if (!SeamlessInteriorsMod.s_IsPlayerInsideClone || PlayerLocation.PlayerInteriorId != instanceId || WindowPortals.s_WindowPortalInstanceId != instanceId) return;
+            if (!PlayerLocation.IsPlayerInside || PlayerLocation.PlayerInteriorId != instanceId || WindowPortals.s_WindowPortalInstanceId != instanceId) return;
             var instance = FindActiveInstance(instanceId);
             if (instance == null || instance.ExteriorShell == null || roomWindow >= WindowPortals.s_WindowPortalSpot.Count || roomWindow >= WindowPortals.s_WindowPortalWorldOutward.Count) return;
             int spotIndex = WindowPortals.s_WindowPortalSpot[roomWindow];
@@ -341,7 +341,7 @@ namespace SeamlessInteriors
         // In on to the room's floor below its window, facing into the room.
         private static void ClimbIn(string instanceId, int roomWindow, int aperture)
         {
-            if (SeamlessInteriorsMod.s_IsPlayerInsideClone) return;
+            if (PlayerLocation.IsPlayerInside) return;
             var instance = FindActiveInstance(instanceId);
             if (instance == null || !OnDemandBuild.IsBuiltAndReadyForPlay(instance)) return;
             InteriorWindowOpening opening = default(InteriorWindowOpening);

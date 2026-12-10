@@ -26,7 +26,7 @@ namespace SeamlessInteriors
                 if (sashAlive && LiveObjectCheck.IsAlive(closeTarget.GameObject)) continue;
                 DropSashCloseTarget(index);
             }
-            if (!SeamlessInteriorsMod.s_IsPlayerInsideClone || WindowPortals.s_WindowPortalInstanceId == null) return;
+            if (!PlayerLocation.IsPlayerInside || WindowPortals.s_WindowPortalInstanceId == null) return;
             foreach (var sash in WindowSashes.s_WindowSashes)
             {
                 if (!LiveObjectCheck.IsAlive(sash.GameObject) || sash.Opening >= WindowPortals.s_WindowPortalOpenings.Count) continue;

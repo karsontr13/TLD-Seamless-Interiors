@@ -16,7 +16,7 @@ namespace SeamlessInteriors
             PerfProbe.Count(PerfProbe.Hit.CustomizableSafehouse);
 
             // The HUD asks every frame: the door state answers without raycasts.
-            if (SeamlessInteriorsMod.s_IsPlayerInsideClone) __result = true;
+            if (PlayerLocation.IsPlayerInside) __result = true;
         }
     }
 

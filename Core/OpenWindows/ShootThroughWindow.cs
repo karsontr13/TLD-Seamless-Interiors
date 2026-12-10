@@ -191,7 +191,7 @@ namespace SeamlessInteriors
                 Vector3 eye = from + direction * Vector3.Dot(main.transform.position - from, direction);
 
                 BrokenGlass.BreakGlassOnShot(eye, direction, bullet.Range);
-                if (!SeamlessInteriorsMod.s_IsPlayerInsideClone) return;
+                if (!PlayerLocation.IsPlayerInside) return;
                 int best = FindOpenWindowCrossing(eye, direction, bullet.Range, out float distanceAlongRay, out Vector3 hit);
                 if (best < 0) return;
                 if (ShotBlockedInRoom(eye, direction, distanceAlongRay, WindowPortals.s_WindowPortalOpenings[best].PaneRoot)) return;
@@ -320,7 +320,7 @@ namespace SeamlessInteriors
                 Vector3 segmentDirection = new Vector3(segment.x / length, segment.y / length, segment.z / length);
                 bool canBreak = BrokenGlass.IsFastEnoughToBreakGlass(velocity);
                 // Closed glass in the way breaks first, unless an open gap is nearer; then the thing flies on through it.
-                if (canBreak && SeamlessInteriorsMod.s_IsPlayerInsideClone)
+                if (canBreak && PlayerLocation.IsPlayerInside)
                 {
                     int struck = BrokenGlass.FindClosedGlassCrossing(from, segmentDirection, length, out float glassDistance, out Vector3 glassHit, out int part);
                     if (struck >= 0)
@@ -329,7 +329,7 @@ namespace SeamlessInteriors
                         if (nearerOpen < 0 || glassDistance < openDistance) BrokenGlass.BreakRoomGlass(struck, part, glassHit);
                     }
                 }
-                int best = SeamlessInteriorsMod.s_IsPlayerInsideClone ? FindOpenWindowCrossing(from, segmentDirection, length, out float distanceAlongRay, out Vector3 hit) : -1;
+                int best = PlayerLocation.IsPlayerInside ? FindOpenWindowCrossing(from, segmentDirection, length, out float distanceAlongRay, out Vector3 hit) : -1;
                 if (best < 0)
                 {
                     Vector3 inRoom; int roomWindow; OutsideInBuildings.OutsideInBuilding room;

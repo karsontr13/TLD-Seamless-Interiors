@@ -59,7 +59,7 @@ namespace SeamlessInteriors
         // The hold starts the frame after its target was made, once the game has set the target up.
         private static void TickGlassWorkHold(GlassWorkTarget work, KeyCode key)
         {
-            bool roomGone = !SeamlessInteriorsMod.s_IsPlayerInsideClone || WindowPortals.s_WindowPortalInstanceId != work.InstanceId || !LiveObjectCheck.IsAlive(work.GameObject);
+            bool roomGone = !PlayerLocation.IsPlayerInside || WindowPortals.s_WindowPortalInstanceId != work.InstanceId || !LiveObjectCheck.IsAlive(work.GameObject);
             if (roomGone || !Input.GetKey(key))
             {
                 if (work.Hold != null && work.Hold.IsActive) { work.Cancelled = true; work.Hold.CancelHold(); }
@@ -80,7 +80,7 @@ namespace SeamlessInteriors
 
         private static void BeginGlassWork()
         {
-            if (!SeamlessInteriorsMod.s_IsPlayerInsideClone || WindowPortals.s_WindowPortalInstanceId == null || PlayerLocation.PlayerInteriorId != WindowPortals.s_WindowPortalInstanceId) return;
+            if (!PlayerLocation.IsPlayerInside || WindowPortals.s_WindowPortalInstanceId == null || PlayerLocation.PlayerInteriorId != WindowPortals.s_WindowPortalInstanceId) return;
             var playerManager = GameManager.GetPlayerManagerComponent();
             if (playerManager == null || playerManager.m_ItemInHands != null) return;
             int roomWindow = RoomWindowUnderCrosshair(playerManager.GetInteractiveObjectUnderCrosshairs(GLASS_WORK_REACH_METRES));

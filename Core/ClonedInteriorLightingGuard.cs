@@ -217,7 +217,7 @@ namespace SeamlessInteriors
             }
 
             // The volume test missed but the mod says the player is inside a clone: the owner is the nearest open clone, only if the player is actually near it.
-            if (SeamlessInteriorsMod.s_IsPlayerInsideClone
+            if (PlayerLocation.IsPlayerInside
                 && nearestActive != null
                 && nearestDistance <= OWNER_FALLBACK_MAXIMUM_DISTANCE * OWNER_FALLBACK_MAXIMUM_DISTANCE)
             {

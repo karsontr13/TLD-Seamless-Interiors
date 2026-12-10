@@ -279,7 +279,7 @@ namespace SeamlessInteriors
         // Whether there is glass near the player that a throw or a shot could break.
         internal static bool AnyGlassToBreak()
         {
-            if (SeamlessInteriorsMod.s_IsPlayerInsideClone) return WindowPortals.s_WindowPortalOpenings.Count > 0;
+            if (PlayerLocation.IsPlayerInside) return WindowPortals.s_WindowPortalOpenings.Count > 0;
             foreach (var outsideInBuilding in OutsideInBuildings.s_OutsideInBuildings) if (outsideInBuilding != null && outsideInBuilding.Borrowed) return true;
             return false;
         }
@@ -362,7 +362,7 @@ namespace SeamlessInteriors
             SetRoomWindowBrokenParts(instanceId, roomWindow, parts);
             if (buildingWindow >= 0) WindowCover.ClearWindowSnow(instanceId, buildingWindow, false);
             else WindowCover.ClearWindowSnow(instanceId, roomWindow, true);
-            if (instanceId == WindowPortals.s_WindowPortalInstanceId && SeamlessInteriorsMod.s_IsPlayerInsideClone) DropGlassCollidersNow(roomWindow);
+            if (instanceId == WindowPortals.s_WindowPortalInstanceId && PlayerLocation.IsPlayerInside) DropGlassCollidersNow(roomWindow);
             PlayGlassBreakSound(at);
             ModLogger.Info($"[BROKEN-GLASS] {instanceId}: window {roomWindow} struck and broken, parts now {parts}.");
         }
@@ -451,7 +451,7 @@ namespace SeamlessInteriors
         internal static void BreakGlassOnShot(Vector3 eye, Vector3 direction, float range)
         {
             if (!SeamlessInteriorsMod.BreakableGlass) return;
-            if (SeamlessInteriorsMod.s_IsPlayerInsideClone)
+            if (PlayerLocation.IsPlayerInside)
             {
                 int struck = FindClosedGlassCrossing(eye, direction, range, out float glassDistance, out Vector3 glassHit, out int part);
                 if (struck < 0) return;

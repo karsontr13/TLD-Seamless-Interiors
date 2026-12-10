@@ -41,9 +41,9 @@ namespace SeamlessInteriors
 
             PutPausesBackAfterTheGameResumesAudio();
 
-            if (SeamlessInteriorsMod.s_IsPlayerInsideClone != s_SoundSideWasInside)
+            if (PlayerLocation.IsPlayerInside != s_SoundSideWasInside)
             {
-                s_SoundSideWasInside = SeamlessInteriorsMod.s_IsPlayerInsideClone;
+                s_SoundSideWasInside = PlayerLocation.IsPlayerInside;
                 s_SoundSideSince = Time.unscaledTime;
             }
 
@@ -59,7 +59,7 @@ namespace SeamlessInteriors
                 if (string.IsNullOrEmpty(region)) return;
 
                 // Runs before the wait below: while rooms are built the outdoors is paused every frame so it is not heard behind the loading screen.
-                s_RoomsStillLoading = SeamlessInteriorsMod.s_IsPlayerInsideClone && RegionRoomsStillLoading(region)
+                s_RoomsStillLoading = PlayerLocation.IsPlayerInside && RegionRoomsStillLoading(region)
                                       && Time.unscaledTime < s_SoundSideSince + LoadingSoundCheckSeconds;
                 if (s_RoomsStillLoading) s_NextRoomSoundCheckTime = 0f;
                 // Sound-by-sound pausing is off; the game's occlusion filter turns the outdoors down at the door instead.
@@ -77,7 +77,7 @@ namespace SeamlessInteriors
                 if (!anyRoomHere) return;
 
                 KeepRegionSoundStates(region);
-                MakeWindLoopFollowThePlayer(SeamlessInteriorsMod.s_IsPlayerInsideClone);
+                MakeWindLoopFollowThePlayer(PlayerLocation.IsPlayerInside);
                 FollowRoomAmbience(region);
                 QuietFarCarryingSourcesWhileInside();
                 QuietAnimalsWhileInside();
@@ -111,7 +111,7 @@ namespace SeamlessInteriors
 
         private static void QuietFarCarryingSourcesWhileInside()
         {
-            bool inside = SeamlessInteriorsMod.s_IsPlayerInsideClone;
+            bool inside = PlayerLocation.IsPlayerInside;
             var trackers = Il2CppAudio.SimpleAudio.PlayAudioSimpleManager.m_Trackers;
             int count = trackers != null ? trackers.Count : 0;
             float share = inside ? WindShareNow() : 0f;
@@ -235,7 +235,7 @@ namespace SeamlessInteriors
 
         private static void QuietAnimalsWhileInside()
         {
-            bool inside = SeamlessInteriorsMod.s_IsPlayerInsideClone && s_AnimalScaleInside < 0.999f;
+            bool inside = PlayerLocation.IsPlayerInside && s_AnimalScaleInside < 0.999f;
             if (!inside)
             {
                 if (!s_AnimalsQuietened) return;
@@ -494,7 +494,7 @@ namespace SeamlessInteriors
             var trackers = Il2CppAudio.SimpleAudio.PlayAudioSimpleManager.m_Trackers;
             if (trackers == null) return;
 
-            SeamlessInteriorInstance wanted = SeamlessInteriorsMod.s_IsPlayerInsideClone ? IndoorState.ResolveOccupiedInstance() : null;
+            SeamlessInteriorInstance wanted = PlayerLocation.IsPlayerInside ? IndoorState.ResolveOccupiedInstance() : null;
             int count = trackers.Count;
             if (ReferenceEquals(wanted, s_RoomSoundInstance) && count == s_RoomSoundTrackerCount && region == s_RoomSoundRegion) return;
 
@@ -577,7 +577,7 @@ namespace SeamlessInteriors
 
         private static void KeepOutdoorSoundsOut()
         {
-            if (!SeamlessInteriorsMod.s_IsPlayerInsideClone) { LetOutdoorSoundsBackIn(); return; }
+            if (!PlayerLocation.IsPlayerInside) { LetOutdoorSoundsBackIn(); return; }
 
             // While the room is still being built there is no room root to spare yet. Nothing of the
             // room is playing then either: its sounds are started only once it stands.

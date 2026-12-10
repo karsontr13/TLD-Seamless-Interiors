@@ -50,7 +50,7 @@ namespace SeamlessInteriors
         // The game blows a burning torch out outdoors when the wind passes its limit; indoors this does the same beside an open window the wind blows into.
         internal static void MaybeBlowOutTorchAtWindow(TorchItem torch)
         {
-            if (!SeamlessInteriorsMod.s_IsPlayerInsideClone || WindowPortals.s_WindowPortalOpenings.Count == 0) return;
+            if (!PlayerLocation.IsPlayerInside || WindowPortals.s_WindowPortalOpenings.Count == 0) return;
             if (torch.m_State != TorchState.Burning) return;
 
             Vector3 torchPosition = torch.transform.position;

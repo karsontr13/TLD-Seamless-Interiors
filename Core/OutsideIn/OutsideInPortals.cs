@@ -343,7 +343,7 @@ namespace SeamlessInteriors
 
             // Inside the building this system has nothing to say, and leaving it running would
             // fight the mod's own interior/shell swap.
-            if (SeamlessInteriorsMod.s_IsPlayerInsideClone)
+            if (PlayerLocation.IsPlayerInside)
             {
                 OutsideInBuildings.TeardownAllOutsideIn();
                 return;
@@ -3667,7 +3667,7 @@ namespace SeamlessInteriors
             double collidersMilliseconds = lap.Elapsed.TotalMilliseconds - layersMilliseconds;
 
             // Only switch the clone off again if this system switched it on; with several rooms held, a room is also switched off here when the player is known to be standing in a different open room.
-            bool playerIsElsewhere = !SeamlessInteriorsMod.s_IsPlayerInsideClone || PlayerLocation.PlayerIsInAnotherParkedBuilding(s_OutsideInInstance);
+            bool playerIsElsewhere = !PlayerLocation.IsPlayerInside || PlayerLocation.PlayerIsInAnotherParkedBuilding(s_OutsideInInstance);
             if (!playerIsElsewhere && s_OutsideInActivatedClone && s_OutsideInInstance != null)
             {
                 var playerTransform = GameManager.GetPlayerTransform();
@@ -3688,7 +3688,7 @@ namespace SeamlessInteriors
                 Spawning.HideInteriorCompletely(s_OutsideInInstance);
                 // What the watchdog did after closing a room: the outdoor objects hidden on an
                 // open room's account follow the set of open rooms.
-                if (SeamlessInteriorsMod.s_IsPlayerInsideClone)
+                if (PlayerLocation.IsPlayerInside)
                 {
                     Visibility.SyncExternalHiddenObjects();
                     if (ModLogger.IsVerbose)

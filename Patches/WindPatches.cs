@@ -15,7 +15,7 @@ namespace SeamlessInteriors
         {
             if (__instance == null) return;
 
-            bool playerInside = SeamlessInteriorsMod.s_IsPlayerInsideClone;
+            bool playerInside = PlayerLocation.IsPlayerInside;
             if (!playerInside)
             {
                 string savedId = SaveData.GetSavedPlayerInsideInstanceId();
@@ -56,7 +56,7 @@ namespace SeamlessInteriors
 
             if (wind == null) yield break;
 
-            bool playerInside = SeamlessInteriorsMod.s_IsPlayerInsideClone;
+            bool playerInside = PlayerLocation.IsPlayerInside;
             if (!playerInside)
             {
                 string savedId = SaveData.GetSavedPlayerInsideInstanceId();

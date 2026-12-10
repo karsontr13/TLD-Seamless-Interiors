@@ -223,7 +223,7 @@ namespace SeamlessInteriors
                 yield break;
             }
 
-            ModLogger.Info($"[WIND-RESTORE] {winds.Length} Wind components found, insideClone={SeamlessInteriorsMod.s_IsPlayerInsideClone}, occl=({SeamlessInteriorsMod.DescribeAudioOcclusion()})");
+            ModLogger.Info($"[WIND-RESTORE] {winds.Length} Wind components found, insideClone={PlayerLocation.IsPlayerInside}, occl=({SeamlessInteriorsMod.DescribeAudioOcclusion()})");
 
             // Only restart a wind loop that is actually dead; restarting a healthy loop gave a silence followed by an abrupt gust.
             foreach (var wind in winds)
@@ -240,7 +240,7 @@ namespace SeamlessInteriors
             }
 
             // Then put the loop where the player's current inside/outside state says it belongs.
-            SeamlessInteriorsMod.ApplyOutdoorWindForInsideState(SeamlessInteriorsMod.s_IsPlayerInsideClone, "after-load");
+            SeamlessInteriorsMod.ApplyOutdoorWindForInsideState(PlayerLocation.IsPlayerInside, "after-load");
 
             // Diagnostics: watch for the state degrading over the next 10 seconds; verbose logging only.
             if (!ModLogger.IsVerbose) yield break;
@@ -267,7 +267,7 @@ namespace SeamlessInteriors
             Transform playerTransform = GameManager.GetPlayerTransform();
             if (playerTransform == null) yield break;
 
-            bool playerInside = SeamlessInteriorsMod.s_IsPlayerInsideClone;
+            bool playerInside = PlayerLocation.IsPlayerInside;
 
             // Fallback: if the flag was wrongly left false, trust the saved state only once it is corroborated by where the player actually is.
             if (!playerInside)

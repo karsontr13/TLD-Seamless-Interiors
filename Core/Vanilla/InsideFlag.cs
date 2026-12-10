@@ -36,7 +36,7 @@ namespace SeamlessInteriors
 
         public static void TickPlayerInsideCloneFlagGuard()
         {
-            if (!SeamlessInteriorsMod.s_IsPlayerInsideClone)
+            if (!PlayerLocation.IsPlayerInside)
             {
                 s_InsideFlagOutsideConfirmations = 0;
                 return;

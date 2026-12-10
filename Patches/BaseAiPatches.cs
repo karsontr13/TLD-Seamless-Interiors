@@ -9,7 +9,7 @@ namespace SeamlessInteriors
     [HarmonyPatch(typeof(BaseAi), nameof(BaseAi.ProcessFlee))]
     public class BaseAiFleePatch
     {
-        public static void Prefix() { ShootThroughWindow.s_FleeSeesOutdoors = SeamlessInteriorsMod.s_IsPlayerInsideClone; }
+        public static void Prefix() { ShootThroughWindow.s_FleeSeesOutdoors = PlayerLocation.IsPlayerInside; }
         public static void Postfix() { ShootThroughWindow.s_FleeSeesOutdoors = false; }
     }
 }

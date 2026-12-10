@@ -144,7 +144,7 @@ namespace SeamlessInteriors
 
         private static void TickWindowEar(Camera main)
         {
-            if (!SeamlessInteriorsMod.s_IsPlayerInsideClone || !LiveObjectCheck.IsAlive(main) || WindowPortals.s_WindowPortalOpenings.Count == 0) { DropWindowEar(); return; }
+            if (!PlayerLocation.IsPlayerInside || !LiveObjectCheck.IsAlive(main) || WindowPortals.s_WindowPortalOpenings.Count == 0) { DropWindowEar(); return; }
 
             Vector3 eye = main.transform.position;
             int nearest = -1; float nearestDistance = float.MaxValue;

@@ -16,7 +16,7 @@ namespace SeamlessInteriors
             var playerManager = GameManager.GetPlayerManagerComponent();
             if (playerManager == null) return;
 
-            SeamlessInteriorInstance wanted = SeamlessInteriorsMod.s_IsPlayerInsideClone ? ResolveOccupiedInstance() : null;
+            SeamlessInteriorInstance wanted = PlayerLocation.IsPlayerInside ? ResolveOccupiedInstance() : null;
             IndoorSpaceTrigger wantedTrigger = (wanted == null) ? null : GetIndoorTrigger(wanted);
 
             // Already in the right state, which is the case on almost every tick.

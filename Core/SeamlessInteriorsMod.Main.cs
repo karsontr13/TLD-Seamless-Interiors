@@ -772,7 +772,7 @@ namespace SeamlessInteriors
             WindowPortals.TickKeptWindowTargets();
 
             // Draw the real outside view into the interior's windows here, not in OnUpdate: hand-driven renders must come after the game settles its terrain objects; the inside-out and outside-in systems tear each other down in a fixed order across the door.
-            if (s_IsPlayerInsideClone)
+            if (PlayerLocation.IsPlayerInside)
             {
                 OutsideInPortals.TickOutsideInPortals();
                 long viewsStart = PerfProbe.Begin();
@@ -1430,7 +1430,7 @@ namespace SeamlessInteriors
             }
             else if (ModLogger.IsVerbose)
             {
-                ModLogger.Info($"[UNLOAD] The player saved inside ({savedIdOnUnload}), s_IsPlayerInsideClone was preserved.");
+                ModLogger.Info($"[UNLOAD] The player saved inside ({savedIdOnUnload}), PlayerLocation.IsPlayerInside was preserved.");
             }
 
             s_CachedUniStorm = null;

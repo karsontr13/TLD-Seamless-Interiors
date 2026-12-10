@@ -6,7 +6,9 @@ namespace SeamlessInteriors
 {
     internal static class PlayerLocation
     {
-        // Where is the player: every write of SeamlessInteriorsMod.s_IsPlayerInsideClone goes through two functions that also record which building and announce the change through SeamlessInteriorsApi events; handlers that throw are logged and skipped.
+        // Where is the player: the inside flag changes only through MarkPlayerInside and MarkPlayerOutside, which also record which building and announce the change through SeamlessInteriorsApi events; handlers that throw are logged and skipped.
+
+        internal static bool IsPlayerInside { get; private set; }
 
         private static string s_PlayerInteriorId = null;
 
@@ -68,7 +70,7 @@ namespace SeamlessInteriors
         // The building the player is in (its ResolvedInstanceId), or null while outside.
         public static string PlayerInteriorId
         {
-            get { return SeamlessInteriorsMod.s_IsPlayerInsideClone ? s_PlayerInteriorId : null; }
+            get { return IsPlayerInside ? s_PlayerInteriorId : null; }
         }
 
         // The door put the player in ANOTHER parked building, not linked to this one. Neighbors' rooms
@@ -104,7 +106,7 @@ namespace SeamlessInteriors
             if (string.IsNullOrEmpty(instanceId)) return;
 
             string previous = PlayerInteriorId;
-            SeamlessInteriorsMod.s_IsPlayerInsideClone = true;
+            IsPlayerInside = true;
             s_PlayerInteriorId = instanceId;
 
             long stepStart = PerfProbe.Begin();
@@ -129,7 +131,7 @@ namespace SeamlessInteriors
         public static void MarkPlayerOutside(string reason)
         {
             string previous = PlayerInteriorId;
-            SeamlessInteriorsMod.s_IsPlayerInsideClone = false;
+            IsPlayerInside = false;
             s_PlayerInteriorId = null;
 
             if (previous != null)
