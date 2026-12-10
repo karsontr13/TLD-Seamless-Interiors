@@ -39,7 +39,7 @@ namespace SeamlessInteriors
                 Vector3 eye = mainAlive ? main.transform.position : new Vector3(0f, 0f, 0f);
                 for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalOpenings.Count; index++)
                 {
-                    if (!SeamlessInteriorsMod.IsPaneBroken(index)) continue;
+                    if (!BrokenGlass.IsPaneBroken(index)) continue;
                     open++;
                     float brokenDistance = NoGarbageMath.Distance(eye, SeamlessInteriorsMod.s_WindowPortalOpenings[index].GlassCenter);
                     if (brokenDistance < nearestDistance) { nearestDistance = brokenDistance; nearest = SeamlessInteriorsMod.s_WindowPortalOpenings[index].GlassCenter; }
@@ -47,7 +47,7 @@ namespace SeamlessInteriors
                 foreach (var sash in WindowSashes.s_WindowSashes)
                 {
                     // A broken pane is counted once above, whatever its sashes do.
-                    if (!WindowWeather.IsSashOpenToAir(sash) || SeamlessInteriorsMod.IsPaneBroken(sash.Opening)) continue;
+                    if (!WindowWeather.IsSashOpenToAir(sash) || BrokenGlass.IsPaneBroken(sash.Opening)) continue;
                     open++;
                     var opening = SeamlessInteriorsMod.s_WindowPortalOpenings[sash.Opening];
                     float distance = NoGarbageMath.Distance(eye, opening.GlassCenter);

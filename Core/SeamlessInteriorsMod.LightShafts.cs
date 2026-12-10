@@ -96,9 +96,9 @@ namespace SeamlessInteriors
         private static readonly List<int> s_RoomShaftWindow = new List<int>();
 
         // From the window covers' once-a-second look, for the room the player is in.
-        private static void TickSnowedUpWindowShafts()
+        internal static void TickSnowedUpWindowShafts()
         {
-            string room = WindowCoverLayers ? s_WindowPortalInstanceId : null;
+            string room = CoverLayers.WindowCoverLayers ? s_WindowPortalInstanceId : null;
             if (room != s_ShaftWindowsRoom)
             {
                 RestoreSnowedUpShafts();
@@ -117,7 +117,7 @@ namespace SeamlessInteriors
                 int window = s_RoomShaftWindow[index];
                 if (shaft == null || window < 0) continue;
                 float frost, snow;
-                GetRoomPaneCover(window, out frost, out snow);
+                WindowCover.GetRoomPaneCover(window, out frost, out snow);
                 bool snowedUp = (InsideOutShowSnowSlab ? snow : 0f) > SNOWED_UP_WINDOW;
                 int id = shaft.GetInstanceID();
                 bool dimmed = s_DimmedShafts.ContainsKey(id);
@@ -166,7 +166,7 @@ namespace SeamlessInteriors
         {
             if (s_DimmedShafts.Count == 0) return;
             // The covers' look stops once the player leaves the room; the shafts are given back here.
-            if ((WindowCoverLayers ? s_WindowPortalInstanceId : null) != s_ShaftWindowsRoom)
+            if ((CoverLayers.WindowCoverLayers ? s_WindowPortalInstanceId : null) != s_ShaftWindowsRoom)
             {
                 RestoreSnowedUpShafts();
                 s_ShaftWindowsRoom = null;

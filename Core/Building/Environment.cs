@@ -95,7 +95,7 @@ namespace SeamlessInteriors
             RevalidateExteriorShells();
             FixPlaceableManagerSerializeInventoryPatch.PruneCloneEntries("end of load");
             GearLeak.PurgeSavedCopiesOfUnopenedRooms();
-            SeamlessInteriorsMod.PrewarmWindowCovers();
+            CoverLayers.PrewarmWindowCovers();
             SeamlessInteriorsMod.PrewarmBuildingFrostSheet();
             // The first building built in play finds its shell in this: making it then cost 150 ms in one frame.
             if (SeamlessInteriorsMod.IsOnDemandBuildEnabled) SceneObjectIndex.BuildAhead();

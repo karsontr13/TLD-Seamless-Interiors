@@ -1,10 +1,10 @@
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class WindowDriftMesh
     {
         // The game's TRN_SnowPatchMedD_LOD0 snow patch, kept here so the blown-in drift never depends on a loaded scene.
         // Three numbers a vertex (x, y, z), two a texture coordinate, three a triangle.
-        private static readonly float[] DRIFT_PATCH_VERTICES =
+        internal static readonly float[] DRIFT_PATCH_VERTICES =
         {
             -0.39603f, -0.06557f, -0.41644f, -0.49481f, -0.08522f, -0.3644f, -0.35851f, -0.01491f, -0.4535f, -0.26215f, -0.07446f, -0.46984f,
             -0.50196f, -0.00316f, -0.44152f, -0.66381f, -0.12016f, -0.28074f, -0.6802f, -0.07097f, -0.31401f, -0.81563f, -0.11899f, -0.1894f,
@@ -28,7 +28,7 @@ namespace SeamlessInteriors
             0.7513f, -0.13631f, 0.23492f, 0.80879f, -0.09134f, 0.2631f, 0.78938f, -0.16296f, 0.34776f, 0.74784f, -0.11195f, 0.39727f,
         };
 
-        private static readonly float[] DRIFT_PATCH_NORMALS =
+        internal static readonly float[] DRIFT_PATCH_NORMALS =
         {
             -0.377f, -0.3485f, -0.8581f, -0.2238f, -0.6531f, -0.7234f, -0.2107f, 0.3892f, -0.8967f, 0.1101f, -0.7158f, -0.6896f,
             -0.4041f, 0.1975f, -0.8931f, -0.3773f, -0.5475f, -0.7469f, -0.5612f, -0.065f, -0.8251f, -0.8144f, -0.438f, -0.3806f,
@@ -52,7 +52,7 @@ namespace SeamlessInteriors
             0.5699f, -0.7953f, -0.2066f, 0.944f, -0.3264f, -0.0478f, 0.5624f, -0.8268f, 0.0129f, 0.4806f, 0.4548f, 0.7497f,
         };
 
-        private static readonly float[] DRIFT_PATCH_TEXTURE_COORDINATES =
+        internal static readonly float[] DRIFT_PATCH_TEXTURE_COORDINATES =
         {
             1.61893f, 1.60481f, 1.63841f, 1.59341f, 1.60575f, 1.60458f, 1.59701f, 1.6256f, 1.62327f, 1.58782f, 1.65686f, 1.56426f,
             1.64781f, 1.56082f, 1.66754f, 1.53114f, 1.66064f, 1.53032f, 1.64818f, 1.48013f, 1.6371f, 1.55477f, 1.65115f, 1.52989f,
@@ -70,7 +70,7 @@ namespace SeamlessInteriors
             1.38325f, 1.55011f, 1.38952f, 1.54256f,
         };
 
-        private static readonly int[] DRIFT_PATCH_TRIANGLES =
+        internal static readonly int[] DRIFT_PATCH_TRIANGLES =
         {
             0, 1, 2, 3, 0, 2, 2, 1, 4, 4, 1, 5, 4, 5, 6, 6, 5, 7, 6, 7, 8, 9, 8, 7,
             10, 4, 6, 11, 6, 8, 10, 6, 11, 12, 11, 8, 9, 12, 8, 12, 13, 11, 9, 13, 12, 13, 10, 11,

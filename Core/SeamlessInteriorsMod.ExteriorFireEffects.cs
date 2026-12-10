@@ -10,7 +10,7 @@ namespace SeamlessInteriors
         // Exterior fire effects: chimney smoke fed from the stove's fire, window glow at dusk while a fire burns, and ground glow lights outside the windows; nothing here is saved.
 
         private const float EXTERIOR_EFFECTS_TICK_INTERVAL = 1f;
-        private const float EXTERIOR_EFFECTS_FIRE_RESCAN_INTERVAL = 60f;
+        internal const float EXTERIOR_EFFECTS_FIRE_RESCAN_INTERVAL = 60f;
 
         // TodMaterial's night colour on the Wintermute house, and the emissive strength it derives
         // from that colour (the average of the three channels).

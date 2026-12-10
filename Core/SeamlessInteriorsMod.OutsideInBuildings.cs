@@ -10,7 +10,7 @@ namespace SeamlessInteriors
 
         // A blank building is bound when there is none, so nothing here is ever null.
         private static readonly OutsideInBuilding s_OutsideInNone = new OutsideInBuilding();
-        private static OutsideInBuilding s_OutsideIn = s_OutsideInNone;
+        internal static OutsideInBuilding s_OutsideIn = s_OutsideInNone;
         internal static readonly List<OutsideInBuilding> s_OutsideInBuildings = new List<OutsideInBuilding>();
 
         // Buildings whose setup failed, so they are not set up again every frame. Cleared with
@@ -82,7 +82,7 @@ namespace SeamlessInteriors
             public List<Mesh> ResizedFrameOriginals = new List<Mesh>();
             public List<List<GameObject>> LedgeDrifts = new List<List<GameObject>>();
             // The frost and snow seen from outside, by aperture (WindowCoverOutside.cs).
-            public List<WindowCoverLayer> Covers = new List<WindowCoverLayer>();
+            public List<CoverLayers.WindowCoverLayer> Covers = new List<CoverLayers.WindowCoverLayer>();
             public float CoversNextTick;
             public bool CoversLive;
             public int PairedCount;

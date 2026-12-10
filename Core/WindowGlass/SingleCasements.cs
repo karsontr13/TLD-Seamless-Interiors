@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class SingleCasements
     {
         // Single-pane casements: a square one-pane window opens as one casement hinged on its left jamb, standing in the frame's reveal.
 
@@ -12,12 +12,12 @@ namespace SeamlessInteriors
         // The frame is looked for this far round the glass, and this deep.
         private const float SINGLE_FRAME_REACH = 0.25f, SINGLE_FRAME_DEPTH = 0.12f;
 
-        private static bool IsSingleCasementWindow(InteriorWindowOpening opening)
+        internal static bool IsSingleCasementWindow(InteriorWindowOpening opening)
         {
             return WindowSashes.IsWindowModel(opening, SINGLE_CASEMENT_MODELS);
         }
 
-        private static List<WindowSash> BuildSingleCasement(InteriorWindowOpening opening, int index, out string why)
+        internal static List<WindowSash> BuildSingleCasement(InteriorWindowOpening opening, int index, out string why)
         {
             why = null;
             var glassMeshFilter = opening.PaneRoot.GetComponent<MeshFilter>();
@@ -33,7 +33,7 @@ namespace SeamlessInteriors
                 glassMeshFilter.sharedMesh = copy;
             }
             // Textured from the frame's casing beside the left jamb.
-            var sash = BuildHingedSash(opening, index, index, new List<Vector4> { reveal }, true, false, glassMeshFilter, frameMeshFilter,
+            var sash = HallWindows.BuildHingedSash(opening, index, index, new List<Vector4> { reveal }, true, false, glassMeshFilter, frameMeshFilter,
                                        reveal.x - 0.06f, reveal.y, reveal.z, SINGLE_CASEMENT_BAR);
             if (sash == null) { why = "no sash could be built"; return null; }
             return new List<WindowSash> { sash };
@@ -52,7 +52,7 @@ namespace SeamlessInteriors
             return WindowSashes.IsWindowModel(opening, RADAR_GLASS_MODELS) && opening.GlassHeight > opening.GlassWidth * 1.8f;
         }
 
-        private static List<WindowSash> BuildRadarCasement(InteriorWindowOpening opening, int index, out string why)
+        internal static List<WindowSash> BuildRadarCasement(InteriorWindowOpening opening, int index, out string why)
         {
             why = null;
             var glassMeshFilter = opening.PaneRoot.GetComponent<MeshFilter>();
@@ -64,7 +64,7 @@ namespace SeamlessInteriors
             Vector3 glassCenter = opening.GlassCenter, rightDirection = opening.Right, upDirection = opening.Up, outwardDirection = opening.Outward;
             float halfWidth = opening.GlassWidth * 0.5f, halfHeight = opening.GlassHeight * 0.5f;
             var glassWorld = WindowSashes.WorldVerts(glassMeshFilter);
-            int[] glassTris = SharedGlassBaseTriangles(WindowSashes.OriginalGlassMesh(glassMeshFilter.sharedMesh));
+            int[] glassTris = HallWindows.SharedGlassBaseTriangles(WindowSashes.OriginalGlassMesh(glassMeshFilter.sharedMesh));
             float seam = float.MaxValue, minimumRight = float.MaxValue, maximumRight = float.MinValue, maximumUp = float.MinValue;
             for (int triangleStart = 0; triangleStart + 2 < glassTris.Length; triangleStart += 3)
             {
@@ -96,12 +96,12 @@ namespace SeamlessInteriors
             }
             var pane = new Vector4(Mathf.Max(minimumRight, reveal.x), Mathf.Min(maximumRight, reveal.y), transomTop, Mathf.Min(maximumUp, reveal.w));
             // Textured from the casing's flat front 9 cm out from the jamb: nearer, its chamfer streaked the bars.
-            var sash = BuildHingedSash(opening, index, index, new List<Vector4> { pane }, true, false, glassMeshFilter, frameMeshFilter,
+            var sash = HallWindows.BuildHingedSash(opening, index, index, new List<Vector4> { pane }, true, false, glassMeshFilter, frameMeshFilter,
                                        pane.x - 0.11f, pane.y, -halfHeight, SINGLE_CASEMENT_BAR, RADAR_BAR_SPAN);
             if (sash == null) { why = "no sash could be built"; return null; }
             // The bars wear the frame's own material round this window, not its first one.
             var material = FrameMaterialNear(frameMeshFilter, glassCenter, rightDirection, upDirection, outwardDirection, halfWidth, halfHeight);
-            if (material != null) SetSashMaterial(sash, material);
+            if (material != null) HallWindows.SetSashMaterial(sash, material);
             return new List<WindowSash> { sash };
         }
 
@@ -111,7 +111,7 @@ namespace SeamlessInteriors
             if (meshFilter.sharedMesh == null) return false;
             if (meshFilter.sharedMesh.isReadable) return true;
             var renderer = meshFilter.GetComponent<MeshRenderer>();
-            var copy = ReadableCopyFromGpu(meshFilter.sharedMesh, renderer != null ? renderer.sharedMaterials.Length : 1);
+            var copy = SeamlessInteriorsMod.ReadableCopyFromGpu(meshFilter.sharedMesh, renderer != null ? renderer.sharedMaterials.Length : 1);
             if (copy == null) return false;
             meshFilter.sharedMesh = copy;
             return true;

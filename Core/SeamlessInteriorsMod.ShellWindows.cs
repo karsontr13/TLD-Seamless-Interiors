@@ -78,7 +78,7 @@ namespace SeamlessInteriors
         }
 
         // Windows that are not rectangles: one whose outline covers less than this share of its rectangle keeps the outline, and its view and dark backing are cut to it (ShapedViews.cs).
-        private const float SHELL_WINDOW_RECTANGLE_SHARE = 0.8f;
+        internal const float SHELL_WINDOW_RECTANGLE_SHARE = 0.8f;
         private static readonly Dictionary<string, HashSet<int>> s_NotRectangularShellWindows = new Dictionary<string, HashSet<int>>();
 
         // The convex hull round the points (monotone chain), counter-clockwise.
@@ -273,7 +273,7 @@ namespace SeamlessInteriors
             if (odd.Length > 0)
                 ModLogger.Info($"[WINDOW-MEASURE] {shellName}: windows that are not rectangles, their views cut to the glass's own outline (share of their rectangle the outline covers): {odd}.");
             int roomWindows = -1;
-            try { roomWindows = FindInteriorWindowOpenings(instance).Count; } catch (System.Exception exception) { ModLogger.ErrorOnce("[WINDOW-MEASURE] FindInteriorWindowOpenings failed", exception); }
+            try { roomWindows = WindowOpenings.FindInteriorWindowOpenings(instance).Count; } catch (System.Exception exception) { ModLogger.ErrorOnce("[WINDOW-MEASURE] FindInteriorWindowOpenings failed", exception); }
             string verdict = result.Length == 0 ? "NO WINDOWS FOUND"
                            : roomWindows < 0 ? "the room's windows could not be counted"
                            : roomWindows == result.Length ? "same count as the room"
@@ -306,7 +306,7 @@ namespace SeamlessInteriors
 
                 // Only pieces of a believable size count, since one oversize piece drags the middle to one side.
                 Bounds rendererBounds = renderer.bounds;
-                if (rendererBounds.size.x > BAND_ROOM_PIECE_LARGEST || rendererBounds.size.y > BAND_ROOM_PIECE_LARGEST || rendererBounds.size.z > BAND_ROOM_PIECE_LARGEST) { }
+                if (rendererBounds.size.x > WindowOpenings.BAND_ROOM_PIECE_LARGEST || rendererBounds.size.y > WindowOpenings.BAND_ROOM_PIECE_LARGEST || rendererBounds.size.z > WindowOpenings.BAND_ROOM_PIECE_LARGEST) { }
                 else if (!any) { whole = rendererBounds; any = true; } else whole.Encapsulate(rendererBounds);
 
                 // The listed object this renderer belongs to: itself or an ancestor, inside the shell.
@@ -343,19 +343,19 @@ namespace SeamlessInteriors
 
             BuildingWindowOverride byHand;
             float splitWithin = TryGetBuildingWindowOverride(shellName, out byHand) && !float.IsNaN(byHand.GlassSlotJoinWithinCentimeters)
-                ? GlassSlotJoinWithin(byHand) : -1f;
+                ? WindowOpenings.GlassSlotJoinWithin(byHand) : -1f;
 
             var spots = new List<WindowSpot>();
             int glassTriangles = 0;
             for (int ownerIndex = 0; ownerIndex < owners.Count; ownerIndex++)
             {
                 Vector3[] vertices; int[] triangles;
-                if (!TryReadSlot(ownerMesh[ownerIndex], ownerSubmesh[ownerIndex], out vertices, out triangles)) continue;
+                if (!WindowOpenings.TryReadSlot(ownerMesh[ownerIndex], ownerSubmesh[ownerIndex], out vertices, out triangles)) continue;
                 Transform meshTransform = ownerMeshTransforms[ownerIndex];
 
                 // The row asks for the object's panes one by one: cut as the room's slot glass is.
                 var pieces = new List<List<Vector3>>();
-                if (splitWithin > 0f) pieces.AddRange(SplitSlotGlassIntoWindows(vertices, triangles, meshTransform, splitWithin, true));
+                if (splitWithin > 0f) pieces.AddRange(WindowOpenings.SplitSlotGlassIntoWindows(vertices, triangles, meshTransform, splitWithin, true));
                 else
                 {
                     var allGlass = new List<Vector3>();
@@ -376,7 +376,7 @@ namespace SeamlessInteriors
             // Cached before the self-check, since a room whose windows are carried from the building asks for these spots and would otherwise call this measure recursively.
             s_MeasuredShellWindows[shellName] = spots.ToArray();
             int roomWindows = -1;
-            try { roomWindows = FindInteriorWindowOpenings(instance).Count; } catch (System.Exception exception) { ModLogger.ErrorOnce("[WINDOW-MEASURE] FindInteriorWindowOpenings failed", exception); }
+            try { roomWindows = WindowOpenings.FindInteriorWindowOpenings(instance).Count; } catch (System.Exception exception) { ModLogger.ErrorOnce("[WINDOW-MEASURE] FindInteriorWindowOpenings failed", exception); }
             string message = $"[WINDOW-MEASURE] {shellName}: a building with its glass on many objects, measured {spots.Count} windows from the {owners.Count} objects the table names ({glassTriangles} glass triangles, unreadable {unreadable}); the room has {roomWindows}.";
             if (spots.Count == 0 || (roomWindows >= 0 && roomWindows != spots.Count)) ModLogger.Warning(message);
             else ModLogger.Info(message);

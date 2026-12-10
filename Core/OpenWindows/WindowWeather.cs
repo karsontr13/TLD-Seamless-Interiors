@@ -19,7 +19,7 @@ namespace SeamlessInteriors
         // Whether any sash of a room window lets the outdoor air in.
         internal static bool IsOpeningOpenToAir(int openingIndex)
         {
-            if (SeamlessInteriorsMod.IsPaneBroken(openingIndex)) return true;
+            if (BrokenGlass.IsPaneBroken(openingIndex)) return true;
             foreach (var sash in WindowSashes.s_WindowSashes)
                 if (sash.Opening == openingIndex && IsSashOpenToAir(sash)) return true;
             return false;
@@ -56,7 +56,7 @@ namespace SeamlessInteriors
             Vector3 torchPosition = torch.transform.position;
             for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalOpenings.Count; index++)
             {
-                if (!SeamlessInteriorsMod.IsPaneBroken(index)) continue;
+                if (!BrokenGlass.IsPaneBroken(index)) continue;
                 if (NoGarbageMath.Distance(torchPosition, SeamlessInteriorsMod.s_WindowPortalOpenings[index].GlassCenter) > TORCH_WINDOW_REACH_METRES) continue;
                 if (WindMilesPerHourIntoWindow(index) <= torch.m_WindSpeedExtinguish) continue;
                 torch.Extinguish(TorchState.BlownOut);

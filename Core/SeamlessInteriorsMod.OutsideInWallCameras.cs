@@ -393,7 +393,7 @@ namespace SeamlessInteriors
                 for (int deepIndex = 0; deepIndex < materials.Length; deepIndex++)
                 {
                     var material = materials[deepIndex];
-                    if (material == null || !material.name.StartsWith(BACKDROP_MATERIAL_PREFIX)) continue;
+                    if (material == null || !material.name.StartsWith(WindowOpenings.BACKDROP_MATERIAL_PREFIX)) continue;
                     outsideInBuilding.Backdrops.Add(renderer);
                     break;
                 }

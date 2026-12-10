@@ -135,10 +135,10 @@ namespace SeamlessInteriors
                 s_ClimbGaps.Clear();
                 foreach (var sash in WindowSashes.s_WindowSashes)
                     if (sash.Opening == index && WindowWeather.IsSashOpenToAir(sash)) AddSashGap(sash, opening);
-                SeamlessInteriorsMod.AddBrokenPartGaps(instanceId, index, opening, index);
+                BrokenGlass.AddBrokenPartGaps(instanceId, index, opening, index);
                 foreach (var gap in s_ClimbGaps)
                 {
-                    if (!IsClimbable(gap) || MarkClimbTarget(false, instanceId, index, -1, gap) || SeamlessInteriorsMod.RightCleanHoldsOwnTarget(index)) continue;
+                    if (!IsClimbable(gap) || MarkClimbTarget(false, instanceId, index, -1, gap) || WindowClearing.RightCleanHoldsOwnTarget(index)) continue;
                     Vector3 across = ClimbAcross(opening.Up, opening.Outward);
                     Vector3 center = opening.GlassCenter + across * ((gap.Left + gap.Right) * 0.5f) + opening.Up * ((gap.Bottom + gap.Top) * 0.5f);
                     AddClimbTarget(false, instanceId, index, -1, gap, center, -opening.Outward, opening.Up, gap.Right - gap.Left, gap.Top - gap.Bottom);
@@ -169,7 +169,7 @@ namespace SeamlessInteriors
                     foreach (var held in WindowSashes.s_OutsideSashes)
                         if (held.InstanceId == instanceId && held.RoomWindow == roomWindow)
                             foreach (var sash in ShootThroughWindow.SashesOf(held)) AddSashGap(sash, opening);
-                    SeamlessInteriorsMod.AddBrokenPartGaps(instanceId, roomWindow, opening, roomWindow);
+                    BrokenGlass.AddBrokenPartGaps(instanceId, roomWindow, opening, roomWindow);
                     if (s_ClimbGaps.Count == 0) continue;
                     // The room's gap laid on the building's window, scaled to its size; a double window's room window spans both halves, as its view does.
                     bool spansHalves = aperture.ViewWidth > aperture.Width + DOUBLE_WINDOW_VIEW_WIDER_METRES;
@@ -231,16 +231,16 @@ namespace SeamlessInteriors
             hold.AddEventCallback(InteractionEventType.HoldEnd, done);
 
             s_ClimbTargets.Add(target);
-            SeamlessInteriorsMod.s_ExtraCrosshairTargets.Add(gameObject);
+            WindowClearing.s_ExtraCrosshairTargets.Add(gameObject);
         }
 
         // The game's hold does not stop on release by itself: letting go of the interact button stops a climb or a closing.
         private static void CancelReleasedHolds()
         {
             foreach (var target in s_ClimbTargets)
-                if (target.Hold != null && target.Hold.IsActive && SeamlessInteriorsMod.s_RightCleanBorrowedFrom != target && InputManager.GetInteractReleased(target.Hold)) target.Hold.CancelHold();
+                if (target.Hold != null && target.Hold.IsActive && WindowClearing.s_RightCleanBorrowedFrom != target && InputManager.GetInteractReleased(target.Hold)) target.Hold.CancelHold();
             foreach (var closeTarget in SashCloseTargets.s_SashCloseTargets)
-                if (closeTarget.Hold != null && closeTarget.Hold.IsActive && SeamlessInteriorsMod.s_RightCleanBorrowedFrom != closeTarget && InputManager.GetInteractReleased(closeTarget.Hold)) closeTarget.Hold.CancelHold();
+                if (closeTarget.Hold != null && closeTarget.Hold.IsActive && WindowClearing.s_RightCleanBorrowedFrom != closeTarget && InputManager.GetInteractReleased(closeTarget.Hold)) closeTarget.Hold.CancelHold();
         }
 
         // A climb target's own hold text and time, after the right button borrowed it for cleaning.
@@ -254,10 +254,10 @@ namespace SeamlessInteriors
         private static void DropClimbTarget(int index)
         {
             var target = s_ClimbTargets[index];
-            if (SeamlessInteriorsMod.s_RightCleanBorrowedFrom == target && SeamlessInteriorsMod.s_RightCleanTarget != null) SeamlessInteriorsMod.EndRightClean(SeamlessInteriorsMod.s_RightCleanTarget);
+            if (WindowClearing.s_RightCleanBorrowedFrom == target && WindowClearing.s_RightCleanTarget != null) WindowClearing.EndRightClean(WindowClearing.s_RightCleanTarget);
             s_ClimbTargets.RemoveAt(index);
             if (target.GameObject == null) return;
-            SeamlessInteriorsMod.s_ExtraCrosshairTargets.Remove(target.GameObject);
+            WindowClearing.s_ExtraCrosshairTargets.Remove(target.GameObject);
             if (LiveObjectCheck.IsAlive(target.GameObject)) Object.Destroy(target.GameObject);
         }
 
@@ -267,7 +267,7 @@ namespace SeamlessInteriors
             bool full = !target.Cancelled && (target.Hold == null || target.Hold.NormalizedProgress >= CLIMB_FULL_HOLD_SHARE);
             target.Cancelled = false;
             // Started with the right button, the hold cleans the window instead.
-            if (SeamlessInteriorsMod.FinishBorrowedRightClean(target, full)) return;
+            if (WindowClearing.FinishBorrowedRightClean(target, full)) return;
             if (!full) return;
             string instanceId = target.InstanceId;
             int roomWindow = target.RoomWindow, aperture = target.Aperture;

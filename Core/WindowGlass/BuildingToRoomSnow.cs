@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class BuildingToRoomSnow
     {
         // Outdoor snow that touches a window, seen from inside: a fill piece in the building (seen by window cameras) and the drift's flattened back side in the room, built once per room, one window per frame.
         public static bool GlassSnow = true;
@@ -28,12 +28,12 @@ namespace SeamlessInteriors
 
         // The building's snow meshes, read once per room: every readable mesh with a snow material
         // near the shell, outside the room, not the mod's own.
-        private static void QueueGlassSnow(SeamlessInteriorInstance instance, string id)
+        internal static void QueueGlassSnow(SeamlessInteriorInstance instance, string id)
         {
             TeardownGlassSnow();
             if (!GlassSnow || instance == null || instance.ExteriorShell == null || instance.Config == null) return;
             BuildingWindowOverride glassSnowRow;
-            if (!TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out glassSnowRow) || !glassSnowRow.GlassSnow) return;
+            if (!SeamlessInteriorsMod.TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out glassSnowRow) || !glassSnowRow.GlassSnow) return;
 
             s_GlassSnowSources = new List<GlassSnowSource>();
             Bounds area = new Bounds(Environment.ShellPosition(instance), Vector3.zero);
@@ -92,14 +92,14 @@ namespace SeamlessInteriors
                 }
             }
 
-            for (int index = 0; index < s_WindowPortalOpenings.Count; index++) s_GlassSnowQueue.Add(index);
+            for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalOpenings.Count; index++) s_GlassSnowQueue.Add(index);
             FlattenRoomWindowDrifts();
             s_GlassSnowFor = id;
             s_GlassSnowFills = 0; s_GlassSnowDrifts = 0;
         }
 
         // One window a frame, from TickWindowPortals.
-        private static void TickGlassSnow()
+        internal static void TickGlassSnow()
         {
             if (s_GlassSnowQueue.Count == 0 || s_GlassSnowSources == null) return;
             if (!GlassSnow) { TeardownGlassSnow(); return; }
@@ -109,10 +109,10 @@ namespace SeamlessInteriors
             catch (System.Exception exception) { ModLogger.ErrorOnce($"[GLASS-SNOW] Window {index} was skipped", exception); }
 
             if (s_GlassSnowQueue.Count == 0 && (s_GlassSnowFills > 0 || s_GlassSnowDrifts > 0))
-                ModLogger.Info($"[GLASS-SNOW] {s_GlassSnowFor}: snow against the glass on {s_GlassSnowFills} window(s), a drift's back side on {s_GlassSnowDrifts}, of {s_WindowPortalOpenings.Count}.");
+                ModLogger.Info($"[GLASS-SNOW] {s_GlassSnowFor}: snow against the glass on {s_GlassSnowFills} window(s), a drift's back side on {s_GlassSnowDrifts}, of {SeamlessInteriorsMod.s_WindowPortalOpenings.Count}.");
         }
 
-        private static void TeardownGlassSnow()
+        internal static void TeardownGlassSnow()
         {
             for (int index = 0; index < s_GlassSnowMade.Count; index++)
                 if (s_GlassSnowMade[index] != null)
@@ -131,10 +131,10 @@ namespace SeamlessInteriors
         // The window's glass in the building: the room opening carried by the same offset its view uses.
         private static void BuildGlassSnow(int index)
         {
-            if (index >= s_WindowPortalOpenings.Count || index >= s_WindowPortalDelta.Count) return;
-            var opening = s_WindowPortalOpenings[index];
-            float viewStart = index < s_WindowPortalViewStart.Count ? s_WindowPortalViewStart[index] : WINDOW_PORTAL_VIEW_STARTS_OUTSIDE_SHELL_GLASS;
-            Vector3 toBuilding = s_WindowPortalDelta[index] + opening.Outward * viewStart;
+            if (index >= SeamlessInteriorsMod.s_WindowPortalOpenings.Count || index >= SeamlessInteriorsMod.s_WindowPortalDelta.Count) return;
+            var opening = SeamlessInteriorsMod.s_WindowPortalOpenings[index];
+            float viewStart = index < SeamlessInteriorsMod.s_WindowPortalViewStart.Count ? SeamlessInteriorsMod.s_WindowPortalViewStart[index] : SeamlessInteriorsMod.WINDOW_PORTAL_VIEW_STARTS_OUTSIDE_SHELL_GLASS;
+            Vector3 toBuilding = SeamlessInteriorsMod.s_WindowPortalDelta[index] + opening.Outward * viewStart;
             Vector3 acrossAxis = opening.Right, upAxis = opening.Up, outward = opening.Outward;
             float glassWidth = opening.Width, glassHeight = opening.Height;
             Vector3 glassCorner = opening.PortalCenter + toBuilding - acrossAxis * (glassWidth * 0.5f) - upAxis * (glassHeight * 0.5f);
@@ -221,9 +221,9 @@ namespace SeamlessInteriors
 
         private static void FlattenRoomWindowDrifts()
         {
-            for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
+            for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalOpenings.Count; index++)
             {
-                var opening = s_WindowPortalOpenings[index];
+                var opening = SeamlessInteriorsMod.s_WindowPortalOpenings[index];
                 if (opening.PaneRoot == null) continue;
                 float viewStartsOutside = Vector3.Dot(opening.PortalCenter - opening.GlassCenter, opening.Outward);
                 foreach (var meshRenderer in opening.PaneRoot.GetComponentsInChildren<MeshRenderer>(true))

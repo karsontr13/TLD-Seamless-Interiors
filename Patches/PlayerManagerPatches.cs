@@ -119,7 +119,7 @@ namespace SeamlessInteriors
     {
         public static void Postfix(float __0, ref GameObject __result)
         {
-            __result = SeamlessInteriorsMod.CleanTargetBeforeCrosshairHit(__0, __result);
+            __result = WindowClearing.CleanTargetBeforeCrosshairHit(__0, __result);
         }
     }
 }

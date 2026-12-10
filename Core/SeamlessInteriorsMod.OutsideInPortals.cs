@@ -74,7 +74,7 @@ namespace SeamlessInteriors
         }
 
         // How far in front of the portal quad an overlay sits, in meters: enough not to z-fight, near enough not to float off the wall.
-        private const float OUTSIDE_IN_FROST_PROUD_OF_QUAD = 0.005f;
+        internal const float OUTSIDE_IN_FROST_PROUD_OF_QUAD = 0.005f;
 
         // How far outside the room's box a pretend window's eye may still land (it stands in the wall).
         private const float PRETEND_EYE_IN_ROOM = 0.5f;
@@ -83,7 +83,7 @@ namespace SeamlessInteriors
         // to it. Panes are split by glazing bars, so a window is several quads, not one.
         private const float OUTSIDE_IN_FROST_PANE_MARGIN = 0.12f;
 
-        private const string OUTSIDE_IN_FROST_SHADER = "Legacy Shaders/Transparent/Diffuse";
+        internal const string OUTSIDE_IN_FROST_SHADER = "Legacy Shaders/Transparent/Diffuse";
 
         // The frost is drawn with the game's cut-out shader so it takes shadows, with a dark tint 2.5 mm behind it for the clear part of the pane; the shader is found once among the loaded ones.
         private const string OUTSIDE_IN_FROST_SHADOWED_SHADER = "_LongDark/Transparent/Cutout/Diffuse";
@@ -186,7 +186,7 @@ namespace SeamlessInteriors
 
         // Replaces each colour byte through the table, alpha kept; the pixels are copied out and back in one block each,
         // since reading and writing them one by one crosses into the game every time and took over 200 ms.
-        [System.Runtime.CompilerServices.MethodImpl(CoverOptimised)]
+        [System.Runtime.CompilerServices.MethodImpl(CoverLayers.CoverOptimised)]
         private static void RemapPixelColours(Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Color32> pixels, byte[] table)
         {
             var bytes = new byte[pixels.Length * BYTES_PER_PIXEL];
@@ -210,7 +210,7 @@ namespace SeamlessInteriors
 
         // One per aperture, by aperture index, which is also the window's index in s_ShellWindows
         // and therefore its key in the shared cleaned state. Null where a window got no overlay.
-        private static List<GameObject> s_OutsideInFrostOverlays => s_OutsideIn.FrostOverlays;
+        internal static List<GameObject> s_OutsideInFrostOverlays => s_OutsideIn.FrostOverlays;
 
         // The snow drift in the frame seen from outside: the interior's drift renderers per aperture follow the window's shared frost state; the look-in depth applies only to a cleaned window.
         private static List<List<Renderer>> s_OutsideInApertureDrifts => s_OutsideIn.ApertureDrifts;
@@ -223,7 +223,7 @@ namespace SeamlessInteriors
 
         // Where the drift stands relative to the window along the window normal; now measured per window (OUTSIDE_IN_DRIFT_BEHIND_RELIEF), this value is only the fallback.
         internal static float OutsideInDriftOffset { get { return 0f; } }
-        private const float OUTSIDE_IN_DRIFT_LEGACY_OFFSET = -0.0625f;
+        internal const float OUTSIDE_IN_DRIFT_LEGACY_OFFSET = -0.0625f;
         private static float s_OutsideInAppliedDriftOffset { get => s_OutsideIn.AppliedDriftOffset; set => s_OutsideIn.AppliedDriftOffset = value; }
 
         // Each drift is fitted to its own window, measured from the shell mesh: centred on the glass, as wide as the glass plus this overlap, seated on its bottom edge; the overlap is fixed at zero.
@@ -233,7 +233,7 @@ namespace SeamlessInteriors
         // The vertical offset and view depth dials were removed; the bar's missing front face is handled by the bar caps below.
 
         // Each window's glass, measured: min and max along Right (x, y) and along Up (z, w), relative to the pane centre; filled while the frost overlays are built.
-        private static List<Vector4> s_OutsideInGlassRectangles => s_OutsideIn.GlassRectangles;
+        internal static List<Vector4> s_OutsideInGlassRectangles => s_OutsideIn.GlassRectangles;
 
         private const float OUTSIDE_IN_BACKING_BEHIND_QUAD = 0.002f;
         private static float s_OutsideInAppliedRecess { get => s_OutsideIn.AppliedRecess; set => s_OutsideIn.AppliedRecess = value; }
@@ -244,9 +244,9 @@ namespace SeamlessInteriors
         private static List<Renderer> s_OutsideInPaneRenderers => s_OutsideIn.PaneRenderers;
         private static List<Material[]> s_OutsideInPaneSavedMaterials => s_OutsideIn.PaneSavedMaterials;
         private static List<GameObject> s_OutsideInBackings => s_OutsideIn.Backings;          // by aperture
-        private static List<Vector3> s_OutsideInApertureGlass => s_OutsideIn.ApertureGlass;           // interior glass center, by aperture
-        private static List<Vector2> s_OutsideInApertureInteriorSize => s_OutsideIn.ApertureInteriorSize;    // interior opening width, height
-        private static List<InteriorWindowOpening> s_OutsideInApertureOpenings => s_OutsideIn.ApertureOpenings;   // the paired opening, whole
+        internal static List<Vector3> s_OutsideInApertureGlass => s_OutsideIn.ApertureGlass;           // interior glass center, by aperture
+        internal static List<Vector2> s_OutsideInApertureInteriorSize => s_OutsideIn.ApertureInteriorSize;    // interior opening width, height
+        internal static List<InteriorWindowOpening> s_OutsideInApertureOpenings => s_OutsideIn.ApertureOpenings;   // the paired opening, whole
 
         // The interior's window bar has no face toward the outside, so a cap is made at the bar's front or just inside the view's start plane, created when the portals are borrowed and destroyed when returned.
         private static List<GameObject> s_OutsideInBarCaps => s_OutsideIn.BarCaps;   // by aperture, null where none
@@ -291,8 +291,8 @@ namespace SeamlessInteriors
         // A pane already drawing defends its slot; a rival must beat it by this much, the same hysteresis as the inside-out system.
         private const float OUTSIDE_IN_HYSTERESIS = 1.25f;
 
-        private static List<ShellAperture> s_OutsideInApertures => s_OutsideIn.Apertures;
-        private static string s_OutsideInInstanceId { get => s_OutsideIn.InstanceId; set => s_OutsideIn.InstanceId = value; }
+        internal static List<ShellAperture> s_OutsideInApertures => s_OutsideIn.Apertures;
+        internal static string s_OutsideInInstanceId { get => s_OutsideIn.InstanceId; set => s_OutsideIn.InstanceId = value; }
         private static SeamlessInteriorInstance s_OutsideInInstance { get => s_OutsideIn.Instance; set => s_OutsideIn.Instance = value; }
 
         // One slot per simultaneously visible pane: a slot is a camera, a target and a quad, and panes compete for slots by priority with hysteresis; cameras must not share a target.
@@ -311,7 +311,7 @@ namespace SeamlessInteriors
         private static readonly List<OutsideInBuilding> s_OutsideInCandidateBuilding = new List<OutsideInBuilding>();   // whose pane each candidate is
 
         // True from BorrowInteriorForOutsideIn to ReturnInteriorFromOutsideIn; s_OutsideInInstanceId says which building is dressed, this says its portals are live.
-        private static bool s_OutsideInBorrowed { get => s_OutsideIn.Borrowed; set => s_OutsideIn.Borrowed = value; }
+        internal static bool s_OutsideInBorrowed { get => s_OutsideIn.Borrowed; set => s_OutsideIn.Borrowed = value; }
         private static bool s_OutsideInActivatedClone { get => s_OutsideIn.ActivatedClone; set => s_OutsideIn.ActivatedClone = value; }
         private static bool s_OutsideInMaskEdited;
         private static int s_OutsideInSavedMainMask;
@@ -579,12 +579,12 @@ namespace SeamlessInteriors
             // renderers with includeInactive true, so it works before the clone is switched on.
             double lapShellWindows = lapTimer.Elapsed.TotalMilliseconds;
             long openingsStart = PerfProbe.Begin();
-            var allRoomOpenings = FindInteriorWindowOpenings(instance);
+            var allRoomOpenings = WindowOpenings.FindInteriorWindowOpenings(instance);
             openingsStart = PerfProbe.Step("setup-room-openings", openingsStart);
             // The room seen through its windows is squared too, entered or not.
-            SquareHallWindows(allRoomOpenings);
+            HallWindows.SquareHallWindows(allRoomOpenings);
             PerfProbe.Step("setup-hall-windows", openingsStart);
-            var interiorOpenings = WithoutViewOutOnly(allRoomOpenings);
+            var interiorOpenings = WindowOpenings.WithoutViewOutOnly(allRoomOpenings);
             double lapRoomOpenings = lapTimer.Elapsed.TotalMilliseconds;
 
             Transform shell = instance.ExteriorShell.transform;
@@ -700,8 +700,8 @@ namespace SeamlessInteriors
                 }
             }
 
-            SquareHallShell(instance, s_OutsideInApertures, s_OutsideIn.ApertureRoomWindow, allRoomOpenings);
-            SplitGarageShellTransoms(instance, s_OutsideInApertures, s_OutsideIn.ApertureRoomWindow, allRoomOpenings);
+            HallWindows.SquareHallShell(instance, s_OutsideInApertures, s_OutsideIn.ApertureRoomWindow, allRoomOpenings);
+            GarageWindows.SplitGarageShellTransoms(instance, s_OutsideInApertures, s_OutsideIn.ApertureRoomWindow, allRoomOpenings);
             double lapApertures = lapTimer.Elapsed.TotalMilliseconds;
             ModLogger.Info($"[OUTSIDE-IN] {id}: setup laps, ms: building windows {lapShellWindows:F1}, room openings {(lapRoomOpenings - lapShellWindows):F1}, centers {(lapCenters - lapRoomOpenings):F1}, pairing {(lapPairing - lapCenters):F1}, tilt {(lapTilt - lapPairing):F1}, window loop {(lapApertures - lapTilt):F1}; {spots.Length} building windows, {interiorOpenings.Count} room openings.");
 
@@ -752,8 +752,8 @@ namespace SeamlessInteriors
                     return false;
             }
 
-            bool coversWanted = windowIndex > 0 || BeginOutsideCovers(instance);
-            if (coversWanted && windowIndex < s_OutsideInApertures.Count) BuildOutsideCoverWindow(instance, windowIndex++);
+            bool coversWanted = windowIndex > 0 || WindowCoverOutside.BeginOutsideCovers(instance);
+            if (coversWanted && windowIndex < s_OutsideInApertures.Count) WindowCoverOutside.BuildOutsideCoverWindow(instance, windowIndex++);
             if (coversWanted && windowIndex < s_OutsideInApertures.Count) return false;
 
             s_OutsideInAppliedRecess = -1f;     // force ApplyOutsideInRecess on the next tick
@@ -1032,7 +1032,7 @@ namespace SeamlessInteriors
                 {
                     var candidate = s_OutsideInApertures[innerIndex];
                     if (!candidate.Paired || candidate.ViewFollows >= 0) continue;      // a follower is drawn by its leader
-                    if (IsOutsideViewSnowedOver(innerIndex)) continue;
+                    if (WindowCoverOutside.IsOutsideViewSnowedOver(innerIndex)) continue;
 
                     // The player must be outside this pane: a positive distance from pane to eye along Outward means standing in the yard, which also rejects panes on the far side.
                     float eyeDistance = Vector3.Dot(eye - candidate.Center, candidate.Outward);
@@ -1171,7 +1171,7 @@ namespace SeamlessInteriors
 
             // The building's own glass stays until its views have fully faded in and returns the moment they start fading out (ViewFade.cs); asking about a window frosts it when due.
             if (s_OutsideIn.Level <= 0f)
-                for (int index = 0; index < s_OutsideInApertures.Count; index++) IsWindowCleaned(s_OutsideInInstanceId, index);
+                for (int index = 0; index < s_OutsideInApertures.Count; index++) WindowFrostState.IsWindowCleaned(s_OutsideInInstanceId, index);
 
             s_OutsideIn.Level = Mathf.MoveTowards(s_OutsideIn.Level, s_OutsideIn.CamerasOn ? 1f : 0f, OutsideInFadeStep());
             bool live = s_OutsideIn.CamerasOn && s_OutsideIn.Level >= 1f;
@@ -1188,7 +1188,7 @@ namespace SeamlessInteriors
                 var overlay = s_OutsideInFrostOverlays[index];
                 if (overlay == null) continue;
 
-                bool show = live && OutsideInFrostedPane && OutsideOldDressingShows(index, true);
+                bool show = live && OutsideInFrostedPane && WindowCoverOutside.OutsideOldDressingShows(index, true);
 
                 var overlayRenderer = overlay.GetComponent<MeshRenderer>();
                 if (overlayRenderer != null && overlayRenderer.enabled != show) overlayRenderer.enabled = show;
@@ -1208,12 +1208,12 @@ namespace SeamlessInteriors
             {
                 var drifts = s_OutsideInLedgeDrifts[index];
                 if (drifts == null) continue;
-                bool showDrift = InsideOutShowSnowSlab && OutsideOldDressingShows(index, false);
+                bool showDrift = InsideOutShowSnowSlab && WindowCoverOutside.OutsideOldDressingShows(index, false);
                 for (int deepIndex = 0; deepIndex < drifts.Count; deepIndex++)
                     if (drifts[deepIndex] != null && drifts[deepIndex].activeSelf != showDrift) drifts[deepIndex].SetActive(showDrift);
             }
 
-            TickOutsideCovers(live);
+            WindowCoverOutside.TickOutsideCovers(live);
         }
 
         // Draws one pane into one slot. Returns false when the pane turns out not to be worth
@@ -1608,7 +1608,7 @@ namespace SeamlessInteriors
 
             // A band strip knows its frame's depth from the frame's box: the view starts 15 cm past a frame inside the glass, and at the glass where the frame stands outside it.
             if (opening.FrameDepthKnown)
-                return opening.GlassCenter - opening.Outward * (opening.FrameDepthIntoRoom > -BAND_VIEW_PAST_INBOARD_FRAME ? opening.FrameDepthIntoRoom + BAND_VIEW_PAST_INBOARD_FRAME : 0f);
+                return opening.GlassCenter - opening.Outward * (opening.FrameDepthIntoRoom > -WindowOpenings.BAND_VIEW_PAST_INBOARD_FRAME ? opening.FrameDepthIntoRoom + WindowOpenings.BAND_VIEW_PAST_INBOARD_FRAME : 0f);
 
             float reach;
             if (OutsideInCutMode == 2 && TryMeasureRoomFrameReach(opening, true, out reach))
@@ -1644,7 +1644,7 @@ namespace SeamlessInteriors
                 string materialName = renderer.sharedMaterial != null ? renderer.sharedMaterial.name : string.Empty;
                 string objectName = renderer.gameObject.name;
                 if (objectName.StartsWith("SeamlessInteriors_", System.StringComparison.Ordinal)) continue;
-                if (MatchesWindowRole(0, objectName, materialName) || MatchesWindowRole(1, objectName, materialName) || MatchesWindowRole(3, objectName, materialName)) continue;
+                if (WindowOpenings.MatchesWindowRole(0, objectName, materialName) || WindowOpenings.MatchesWindowRole(1, objectName, materialName) || WindowOpenings.MatchesWindowRole(3, objectName, materialName)) continue;
                 if (materialName.IndexOf("FrostedGlass", System.StringComparison.Ordinal) >= 0) continue;
                 if (renderer.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly) continue;
 
@@ -2456,14 +2456,14 @@ namespace SeamlessInteriors
             Vector4 windowGlass = apertureIndex < s_OutsideInGlassRectangles.Count ? s_OutsideInGlassRectangles[apertureIndex]
                                 : new Vector4(-pane.Width * 0.5f, pane.Width * 0.5f, -pane.Height * 0.5f, pane.Height * 0.5f);
             // The snow measures look only around this window; walking the whole shell for each took most of the frame.
-            int[] nearTriangles = shellWorld != null ? TrianglesNearWindow(shellWorld, shellTriangles, pane, windowGlass, RECESS_NEAR_DEPTH) : null;
+            int[] nearTriangles = shellWorld != null ? WindowCoverOutside.TrianglesNearWindow(shellWorld, shellTriangles, pane, windowGlass, RECESS_NEAR_DEPTH) : null;
 
             // A copy of an interior slab looks like a drift from outside only if it is mirrored front to back, seated on the sill and sized to the shell's pane; some rooms have no snow object (see WindowSnow.RoomToBuilding.cs).
             if (s_OutsideInApertureDrifts[apertureIndex].Count == 0)
             {
                 if (pane.Pretend) return;
                 bool liftedBar;
-                var lifted = BuildLiftedWindowSnow(apertureIndex, pane, windowGlass, shellWorld, nearTriangles, out liftedBar);
+                var lifted = RoomToBuildingSnow.BuildLiftedWindowSnow(apertureIndex, pane, windowGlass, shellWorld, nearTriangles, out liftedBar);
                 PerfProbe.Step("recess-lifted-snow", stepStart);
                 if (lifted == null) return;
                 s_OutsideInLedgeDrifts[apertureIndex] = new List<GameObject> { lifted };
@@ -2835,9 +2835,9 @@ namespace SeamlessInteriors
 
         // The shell's own horizontal bar across one window: the heights of its top and underside
         // relative to the pane center. Same test as for the interior's bar, in the shell's frame.
-        [System.Runtime.CompilerServices.MethodImpl(CoverOptimised)]
+        [System.Runtime.CompilerServices.MethodImpl(CoverLayers.CoverOptimised)]
 
-        private static bool TryMeasureShellBar(ShellAperture pane, int[] triangles, Vector3[] shellWorld, out float low, out float high)
+        internal static bool TryMeasureShellBar(ShellAperture pane, int[] triangles, Vector3[] shellWorld, out float low, out float high)
         {
             low = float.MaxValue;
             high = float.MinValue;
@@ -2924,8 +2924,8 @@ namespace SeamlessInteriors
         }
 
         // Where a drift stands comes from the window's own shape: 2 mm behind the bar's front (or the frame's face when there is no bar) and 1 cm past the glass each side.
-        private const float OUTSIDE_IN_DRIFT_BEHIND_RELIEF = 0.002f;
-        private const float OUTSIDE_IN_DRIFT_PAST_GLASS = 0.01f;
+        internal const float OUTSIDE_IN_DRIFT_BEHIND_RELIEF = 0.002f;
+        internal const float OUTSIDE_IN_DRIFT_PAST_GLASS = 0.01f;
 
         // An object's extent along one world direction, measured from an origin: every mesh's local
         // bounds, corner by corner, through its transform. Not Renderer.bounds; see the fit above.
@@ -3011,7 +3011,7 @@ namespace SeamlessInteriors
         }
 
         // The shell's most detailed readable wall mesh, in world space. The arrays are shared: callers only read them.
-        private static bool TryGetShellWorldMesh(SeamlessInteriorInstance instance, out Vector3[] world, out int[] triangles)
+        internal static bool TryGetShellWorldMesh(SeamlessInteriorInstance instance, out Vector3[] world, out int[] triangles)
         {
             world = null; triangles = null;
             if (instance == null || instance.ExteriorShell == null) return false;
@@ -3053,11 +3053,11 @@ namespace SeamlessInteriors
         }
 
         // The drift stands on the glass's bottom edge, raised by this share of the window's sill lip so windows with a rising sill sit right; a by-eye value with a measured lip under it.
-        private const float OUTSIDE_IN_DRIFT_RISES_BY_SHARE_OF_SILL_LIP = 0.45f;
+        internal const float OUTSIDE_IN_DRIFT_RISES_BY_SHARE_OF_SILL_LIP = 0.45f;
 
         // The mean height, above the glass's bottom edge, of the shell's upward-looking faces that
         // lie under the pane's width, within 3 cm outside the glass and no more than 3 cm up.
-        private static bool TryMeasureSillLip(ShellAperture pane, Vector4 glass, Vector3[] world, int[] triangles, out float lip)
+        internal static bool TryMeasureSillLip(ShellAperture pane, Vector4 glass, Vector3[] world, int[] triangles, out float lip)
         {
             lip = 0f;
             if (world == null || triangles == null) return false;
@@ -3086,8 +3086,8 @@ namespace SeamlessInteriors
         }
 
         // How far proud of the glass the thing a drift must stay behind stands: the front of the window's horizontal bar, otherwise the nearest face of its frame.
-        [System.Runtime.CompilerServices.MethodImpl(CoverOptimised)]
-        private static bool TryMeasureWindowRelief(ShellAperture pane, Vector4 glass, Vector3[] world, int[] triangles, out float relief)
+        [System.Runtime.CompilerServices.MethodImpl(CoverLayers.CoverOptimised)]
+        internal static bool TryMeasureWindowRelief(ShellAperture pane, Vector4 glass, Vector3[] world, int[] triangles, out float relief)
         {
             relief = 0f;
             if (world == null || triangles == null) return false;
@@ -3511,7 +3511,7 @@ namespace SeamlessInteriors
 
             if (s_OutsideInFrostMaterial != null) Object.Destroy(s_OutsideInFrostMaterial);
             s_OutsideInFrostMaterial = null;
-            DestroyOutsideCovers();
+            WindowCoverOutside.DestroyOutsideCovers();
         }
 
         // Teardown: give everything back; each step stands alone so one failure does not abandon the rest and leave a half-restored state.

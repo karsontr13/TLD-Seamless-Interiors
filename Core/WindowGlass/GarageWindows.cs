@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class GarageWindows
     {
         // Quonset garage windows: the square two-by-two windows open as a pair of casements from their outer jambs; each casement carries its half of the transom.
 
@@ -12,7 +12,7 @@ namespace SeamlessInteriors
         // The casements' own bars are thinner than the hall's: the glass runs to the jambs here.
         private const float GARAGE_SASH_BAR = 0.03f;
         // The mullion's face is clear this far up from where the bars take their texture.
-        private const float GARAGE_BAR_SPAN = 0.4f;
+        internal const float GARAGE_BAR_SPAN = 0.4f;
         // The transom lies within this of the glass's row seam, on the room side.
         private const float GARAGE_TRANSOM_REACH = 0.07f, GARAGE_TRANSOM_DEPTH = 0.05f;
         // Its top and bottom faces run this far out past the glass; left in the frame, they showed as a thin line across an open window.
@@ -24,7 +24,7 @@ namespace SeamlessInteriors
         private const float GARAGE_KEY_STEPS_PER_METER = 100f;
         private static readonly Dictionary<(int, int, int, int), bool> s_GarageWindowKnown = new Dictionary<(int, int, int, int), bool>();
 
-        private static bool IsGarageWindow(InteriorWindowOpening opening)
+        internal static bool IsGarageWindow(InteriorWindowOpening opening)
         {
             if (!WindowSashes.IsWindowModel(opening, GARAGE_GLASS_MODELS)) return false;
             // Asked every frame from outside; the panes are measured once a window.
@@ -42,9 +42,9 @@ namespace SeamlessInteriors
         }
 
         // The hall's and the garage's windows: hinged sashes on shared glass.
-        internal static bool IsHingedWindow(InteriorWindowOpening opening) { return IsHallWindow(opening) || IsGarageWindow(opening) || IsSingleCasementWindow(opening) || IsRadarUpperCasement(opening); }
+        internal static bool IsHingedWindow(InteriorWindowOpening opening) { return HallWindows.IsHallWindow(opening) || IsGarageWindow(opening) || SingleCasements.IsSingleCasementWindow(opening) || SingleCasements.IsRadarUpperCasement(opening); }
         // The hinged windows that open all their glass at once.
-        internal static bool OpensWhole(InteriorWindowOpening opening) { return IsGarageWindow(opening) || IsSingleCasementWindow(opening); }
+        internal static bool OpensWhole(InteriorWindowOpening opening) { return IsGarageWindow(opening) || SingleCasements.IsSingleCasementWindow(opening); }
 
         // The window's two columns of glass, (left, right, bottom, top) from its centre, and the height where each
         // column's two panes meet. Only a window of four panes, two to a column, counts.
@@ -55,7 +55,7 @@ namespace SeamlessInteriors
             if (glassMeshFilter == null || glassMeshFilter.sharedMesh == null || !glassMeshFilter.sharedMesh.isReadable) return false;
             var mesh = WindowSashes.OriginalGlassMesh(glassMeshFilter.sharedMesh);
             var world = WindowSashes.WorldVerts(glassMeshFilter);
-            var triangles = SharedGlassBaseTriangles(mesh);
+            var triangles = HallWindows.SharedGlassBaseTriangles(mesh);
             Vector3 glassCenter = opening.GlassCenter, rightDirection = opening.Right, upDirection = opening.Up, outwardDirection = opening.Outward;
             float halfWidth = opening.GlassWidth * 0.5f + 0.05f, halfHeight = opening.GlassHeight * 0.5f + 0.05f;
             var rectangles = new List<Vector4>();
@@ -93,7 +93,7 @@ namespace SeamlessInteriors
             return true;
         }
 
-        private static List<WindowSash> BuildGarageSashes(InteriorWindowOpening opening, int index, out string why)
+        internal static List<WindowSash> BuildGarageSashes(InteriorWindowOpening opening, int index, out string why)
         {
             why = null;
             MeshFilter glassMeshFilter;
@@ -116,7 +116,7 @@ namespace SeamlessInteriors
             {
                 var column = onRight ? right : left;
                 // Textured from the mullion's room face, low down.
-                var sash = BuildHingedSash(opening, index, index, new List<Vector4> { column }, true, onRight, glassMeshFilter, frameMeshFilter,
+                var sash = HallWindows.BuildHingedSash(opening, index, index, new List<Vector4> { column }, true, onRight, glassMeshFilter, frameMeshFilter,
                                            left.y, right.x, left.z, GARAGE_SASH_BAR);
                 if (sash == null) continue;
                 CarryTransomHalf(sash, opening, frameMeshFilter, column, (left.y + right.x) * 0.5f, seam);
@@ -193,7 +193,7 @@ namespace SeamlessInteriors
                     pieceRenderer.lightmapIndex = renderer.lightmapIndex;
                     pieceRenderer.lightmapScaleOffset = renderer.lightmapScaleOffset;
                     // The sash's bars wear the transom's material: the frame's first one may be another part's.
-                    if (materials != null && subMeshIndex < materials.Length) SetSashMaterial(sash, materials[subMeshIndex]);
+                    if (materials != null && subMeshIndex < materials.Length) HallWindows.SetSashMaterial(sash, materials[subMeshIndex]);
                 }
             }
             if (hidden.Count > 0) HideFrameTriangles(mesh, sash, hidden);
@@ -202,7 +202,7 @@ namespace SeamlessInteriors
         // The building's own transom becomes a piece of its own, shown while the casements are shut.
         private const float GARAGE_SHELL_TRANSOM_BAND = 0.08f, GARAGE_SHELL_TRANSOM_OUT = 0.1f;
 
-        private static void SplitGarageShellTransoms(SeamlessInteriorInstance instance, List<ShellAperture> apertures, List<int> roomWindows, List<InteriorWindowOpening> roomOpenings)
+        internal static void SplitGarageShellTransoms(SeamlessInteriorInstance instance, List<ShellAperture> apertures, List<int> roomWindows, List<InteriorWindowOpening> roomOpenings)
         {
             try
             {
@@ -218,9 +218,9 @@ namespace SeamlessInteriors
                         var renderer = meshFilter.GetComponent<MeshRenderer>();
                         if (meshFilter.sharedMesh == null || !meshFilter.sharedMesh.isReadable || renderer == null) continue;
                         if (!renderer.bounds.Contains(aperture.Center)) continue;
-                        var made = meshFilter.transform.Find(MULLION_TOP + apertureIndex);
-                        if (made != null) { s_HallMullionTops[MullionTopKey(instance, apertureIndex)] = made.gameObject; split++; break; }
-                        if (SplitShellTransom(meshFilter, renderer, aperture, apertureIndex, MullionTopKey(instance, apertureIndex))) { split++; break; }
+                        var made = meshFilter.transform.Find(HallWindows.MULLION_TOP + apertureIndex);
+                        if (made != null) { HallWindows.s_HallMullionTops[HallWindows.MullionTopKey(instance, apertureIndex)] = made.gameObject; split++; break; }
+                        if (SplitShellTransom(meshFilter, renderer, aperture, apertureIndex, HallWindows.MullionTopKey(instance, apertureIndex))) { split++; break; }
                     }
                 }
                 if (split > 0 && ModLogger.IsVerbose)
@@ -274,7 +274,7 @@ namespace SeamlessInteriors
             Vector3[] local = mesh.vertices;
             Vector2[] sourceTextureCoordinates = mesh.uv;
             Vector2[] sourceSecondTextureCoordinates = mesh.uv2;
-            var holder = new GameObject(MULLION_TOP + aperture);
+            var holder = new GameObject(HallWindows.MULLION_TOP + aperture);
             holder.layer = meshFilter.gameObject.layer;
             holder.transform.SetParent(meshFilter.transform, false);
             var materials = renderer.sharedMaterials;
@@ -309,7 +309,7 @@ namespace SeamlessInteriors
                 pieceRenderer.lightmapIndex = renderer.lightmapIndex;
                 pieceRenderer.lightmapScaleOffset = renderer.lightmapScaleOffset;
             }
-            s_HallMullionTops[key] = holder;
+            HallWindows.s_HallMullionTops[key] = holder;
             return true;
         }
 

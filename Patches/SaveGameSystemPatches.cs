@@ -114,7 +114,7 @@ namespace SeamlessInteriors
                 PerfProbe.End(PerfProbe.Section.SaveJunk, perf);
 
                 // Which windows are frosted and which have been cleaned.
-                SeamlessInteriorsMod.SaveAllWindowStates();
+                WindowFrostState.SaveAllWindowStates();
 
                 // Each building's fires, so a building not built in a session keeps them.
                 FireFiles.SaveAllFireStates();

@@ -35,12 +35,12 @@ namespace SeamlessInteriors
             {
                 if (instance == null || instance.Config == null || instance.Config.ExteriorSceneName != SharedWorld.s_SharedRegionName) continue;
                 string instanceId = instance.Config.ResolvedInstanceId;
-                SeamlessInteriorsMod.EnsureWindowStateLoaded(instanceId);
+                WindowFrostState.EnsureWindowStateLoaded(instanceId);
 
-                ShareCleanedWindows(SHARED_BUILDING_WINDOW_FROST, instanceId, SeamlessInteriorsMod.s_WindowCleaned, SeamlessInteriorsMod.s_WindowCleanedHour);
-                ShareCleanedWindows(SHARED_ROOM_WINDOW_FROST, instanceId, SeamlessInteriorsMod.s_RoomWindowCleaned, SeamlessInteriorsMod.s_RoomWindowCleanedHour);
-                ShareClearedSnow(SHARED_BUILDING_WINDOW_SNOW, instanceId, SeamlessInteriorsMod.s_WindowSnowFrom);
-                ShareClearedSnow(SHARED_ROOM_WINDOW_SNOW, instanceId, SeamlessInteriorsMod.s_RoomWindowSnowFrom);
+                ShareCleanedWindows(SHARED_BUILDING_WINDOW_FROST, instanceId, WindowFrostState.s_WindowCleaned, WindowFrostState.s_WindowCleanedHour);
+                ShareCleanedWindows(SHARED_ROOM_WINDOW_FROST, instanceId, WindowFrostState.s_RoomWindowCleaned, WindowFrostState.s_RoomWindowCleanedHour);
+                ShareClearedSnow(SHARED_BUILDING_WINDOW_SNOW, instanceId, WindowCover.s_WindowSnowFrom);
+                ShareClearedSnow(SHARED_ROOM_WINDOW_SNOW, instanceId, WindowCover.s_RoomWindowSnowFrom);
 
                 HashSet<int> openWindows;
                 if (WindowSashes.s_RoomWindowOpen.TryGetValue(instanceId, out openWindows))
@@ -59,7 +59,7 @@ namespace SeamlessInteriors
             {
                 float cleanedHour;
                 if (!pair.Value || hours == null || !hours.TryGetValue(pair.Key, out cleanedHour)) continue;
-                ShareWindowChange(change, instanceId, pair.Key, true, Mathf.Max(0f, SeamlessInteriorsMod.WindowHoursNow() - cleanedHour));
+                ShareWindowChange(change, instanceId, pair.Key, true, Mathf.Max(0f, WindowFrostState.WindowHoursNow() - cleanedHour));
             }
         }
 
@@ -69,7 +69,7 @@ namespace SeamlessInteriors
             Dictionary<int, float> windows;
             if (!clearedAt.TryGetValue(instanceId, out windows)) return;
             foreach (var pair in windows)
-                ShareWindowChange(change, instanceId, pair.Key, true, Mathf.Max(0f, SeamlessInteriorsMod.WindowSnowHoursNow() - pair.Value) / SeamlessInteriorsMod.WindowSnowLightWeight);
+                ShareWindowChange(change, instanceId, pair.Key, true, Mathf.Max(0f, WindowCover.WindowSnowHoursNow() - pair.Value) / WindowCover.WindowSnowLightWeight);
         }
 
         // A live change has just happened. One read from the shared record is as old as the shared clock says;
@@ -94,7 +94,7 @@ namespace SeamlessInteriors
                 else if (change == SHARED_ROOM_WINDOW_SNOW) ApplySharedSnow(instanceId, window, true, on, age);
                 else if (change == SHARED_ROOM_WINDOW_OPEN) WindowSashes.SetRoomWindowOpen(instanceId, window, on);
                 else return;
-                SeamlessInteriorsMod.MarkWindowCoverDirty();
+                CoverLayers.MarkWindowCoverDirty();
             }
             finally { s_ApplyingSharedWindow = false; }
 
@@ -104,30 +104,30 @@ namespace SeamlessInteriors
         // The newer of this player's own wipe and the shared one counts, so a fire that held the frost off here still does.
         private static void ApplySharedFrost(string instanceId, int window, bool roomWindow, bool cleaned, float age)
         {
-            if (!roomWindow) window = SeamlessInteriorsMod.SharedWindowRecord(instanceId, window);
-            SeamlessInteriorsMod.EnsureWindowStateLoaded(instanceId);
-            var hours = roomWindow ? SeamlessInteriorsMod.s_RoomWindowCleanedHour : SeamlessInteriorsMod.s_WindowCleanedHour;
+            if (!roomWindow) window = WindowFrostState.SharedWindowRecord(instanceId, window);
+            WindowFrostState.EnsureWindowStateLoaded(instanceId);
+            var hours = roomWindow ? WindowFrostState.s_RoomWindowCleanedHour : WindowFrostState.s_WindowCleanedHour;
             float? ownHour = RecordedWindowValue(hours, instanceId, window);
 
-            if (roomWindow) SeamlessInteriorsMod.SetRoomWindowCleaned(instanceId, window, cleaned);
-            else SeamlessInteriorsMod.SetWindowCleaned(instanceId, window, cleaned);
+            if (roomWindow) WindowFrostState.SetRoomWindowCleaned(instanceId, window, cleaned);
+            else WindowFrostState.SetWindowCleaned(instanceId, window, cleaned);
 
             if (!cleaned) return;
-            float sharedHour = SeamlessInteriorsMod.WindowHoursNow() - age;
+            float sharedHour = WindowFrostState.WindowHoursNow() - age;
             hours[instanceId][window] = ownHour.HasValue ? Mathf.Max(ownHour.Value, sharedHour) : sharedHour;
         }
 
         private static void ApplySharedSnow(string instanceId, int window, bool roomWindow, bool cleared, float age)
         {
-            if (!roomWindow) window = SeamlessInteriorsMod.SharedWindowRecord(instanceId, window);
-            SeamlessInteriorsMod.EnsureWindowStateLoaded(instanceId);
-            var clearedAt = roomWindow ? SeamlessInteriorsMod.s_RoomWindowSnowFrom : SeamlessInteriorsMod.s_WindowSnowFrom;
+            if (!roomWindow) window = WindowFrostState.SharedWindowRecord(instanceId, window);
+            WindowFrostState.EnsureWindowStateLoaded(instanceId);
+            var clearedAt = roomWindow ? WindowCover.s_RoomWindowSnowFrom : WindowCover.s_WindowSnowFrom;
             float? ownStart = RecordedWindowValue(clearedAt, instanceId, window);
 
-            SeamlessInteriorsMod.SetWindowSnowCleared(instanceId, window, roomWindow, cleared);
+            WindowCover.SetWindowSnowCleared(instanceId, window, roomWindow, cleared);
 
             if (!cleared) return;
-            float sharedStart = SeamlessInteriorsMod.WindowSnowHoursNow() - age * SeamlessInteriorsMod.WindowSnowLightWeight;
+            float sharedStart = WindowCover.WindowSnowHoursNow() - age * WindowCover.WindowSnowLightWeight;
             clearedAt[instanceId][window] = ownStart.HasValue ? Mathf.Max(ownStart.Value, sharedStart) : sharedStart;
         }
 

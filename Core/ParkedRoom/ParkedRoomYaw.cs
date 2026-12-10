@@ -42,7 +42,7 @@ namespace SeamlessInteriors
             WindowSpot[] spots;
             if (!SeamlessInteriorsMod.TryGetShellWindows(instance, out spots)) return;
 
-            var openings = SeamlessInteriorsMod.WithoutViewOutOnly(SeamlessInteriorsMod.FindInteriorWindowOpenings(instance));
+            var openings = WindowOpenings.WithoutViewOutOnly(WindowOpenings.FindInteriorWindowOpenings(instance));
             if (openings.Count == 0) return;
 
             string id = instance.Config.ResolvedInstanceId;

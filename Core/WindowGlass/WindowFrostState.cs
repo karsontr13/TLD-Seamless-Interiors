@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class WindowFrostState
     {
         // One cleaned-or-frosted state per window shared by both directions, keyed by shell window index, saved with the game's save and forgotten at the main menu.
         internal static readonly Dictionary<string, Dictionary<int, bool>> s_WindowCleaned
@@ -22,7 +22,7 @@ namespace SeamlessInteriors
         internal static readonly Dictionary<string, Dictionary<int, float>> s_RoomWindowCleanedHour
             = new Dictionary<string, Dictionary<int, float>>();
 
-        private static MelonPreferences_Entry<float> s_PrefWindowFrostReturnHours;
+        internal static MelonPreferences_Entry<float> s_PrefWindowFrostReturnHours;
         public static float WindowFrostReturnHours
         {
             get { return s_PrefWindowFrostReturnHours != null ? s_PrefWindowFrostReturnHours.Value : 48f; }
@@ -32,7 +32,7 @@ namespace SeamlessInteriors
         // Asked for every window every frame from outside, so read from the game once a frame.
         private static int s_WindowHoursFrame = -1;
         private static float s_WindowGameHoursNow;
-        private static float WindowGameHoursNow()
+        internal static float WindowGameHoursNow()
         {
             int frame = UnityEngine.Time.frameCount;
             if (frame != s_WindowHoursFrame)
@@ -52,8 +52,8 @@ namespace SeamlessInteriors
         }
 
         // Heavy weather brings the frost back sooner: one saved "bonus hours" number grows by (rate - 1) per game hour of heavy weather, and each window is timed against game hours plus the bonus.
-        private static MelonPreferences_Entry<float> s_PrefWindowFrostHeavySnowRate;
-        private static MelonPreferences_Entry<float> s_PrefWindowFrostBlizzardRate;
+        internal static MelonPreferences_Entry<float> s_PrefWindowFrostHeavySnowRate;
+        internal static MelonPreferences_Entry<float> s_PrefWindowFrostBlizzardRate;
         public static float WindowFrostHeavySnowRate
         {
             get { return s_PrefWindowFrostHeavySnowRate != null ? s_PrefWindowFrostHeavySnowRate.Value : 2f; }
@@ -82,7 +82,7 @@ namespace SeamlessInteriors
             return "windowfrost.json";
         }
 
-        private static void EnsureWindowFrostBonusLoaded()
+        internal static void EnsureWindowFrostBonusLoaded()
         {
             string saveName = SaveGameSystem.m_CurrentSaveName;
             if (saveName == s_WindowFrostBonusSaveName) return;
@@ -91,9 +91,9 @@ namespace SeamlessInteriors
             s_WindowFrostBonusOnDisk = false;
             s_WindowFrostWeatherLastHour = -1f;
             s_WindowFrostWeatherRate = 1f;
-            s_WindowSnowHours = 0f;
-            s_WindowSnowWeight = 0f;
-            ResetWindowDriftWeather();
+            WindowCover.s_WindowSnowHours = 0f;
+            WindowCover.s_WindowSnowWeight = 0f;
+            WindowSnowIngress.ResetWindowDriftWeather();
 
             try
             {
@@ -109,8 +109,8 @@ namespace SeamlessInteriors
                 if (end > colon && float.TryParse(json.Substring(colon + 1, end - colon - 1).Trim(), System.Globalization.NumberStyles.Float,
                                                   System.Globalization.CultureInfo.InvariantCulture, out hours) && hours > 0f)
                     s_WindowFrostBonusHours = hours;
-                s_WindowSnowHours = Mathf.Max(0f, ReadJsonFloat(json, "\"snowHours\"", 0f));
-                ReadWindowDriftWeather(json);
+                WindowCover.s_WindowSnowHours = Mathf.Max(0f, WindowCover.ReadJsonFloat(json, "\"snowHours\"", 0f));
+                WindowSnowIngress.ReadWindowDriftWeather(json);
             }
             catch (System.Exception exception)
             {
@@ -123,17 +123,17 @@ namespace SeamlessInteriors
         {
             if (SaveGameSystem.m_CurrentSaveName != s_WindowFrostBonusSaveName) return;
             // No heavy weather yet and nothing on disk: leave it that way.
-            if (s_WindowFrostBonusHours <= 0f && s_WindowSnowHours <= 0f && !HasWindowDriftWeather() && !s_WindowFrostBonusOnDisk) return;
+            if (s_WindowFrostBonusHours <= 0f && WindowCover.s_WindowSnowHours <= 0f && !WindowSnowIngress.HasWindowDriftWeather() && !s_WindowFrostBonusOnDisk) return;
             string path = GetWindowFrostBonusEntryName();
             if (path == null) return;
             var invariant = System.Globalization.CultureInfo.InvariantCulture;
             SaveStore.Write(path, "{\"v\":1,\"bonusHours\":" + s_WindowFrostBonusHours.ToString("0.###", invariant)
-                                     + ",\"snowHours\":" + s_WindowSnowHours.ToString("0.###", invariant)
-                                     + ",\"driftHours\":[" + WriteWindowDriftWeather() + "]}");
+                                     + ",\"snowHours\":" + WindowCover.s_WindowSnowHours.ToString("0.###", invariant)
+                                     + ",\"driftHours\":[" + WindowSnowIngress.WriteWindowDriftWeather() + "]}");
             s_WindowFrostBonusOnDisk = true;
         }
 
-        private static void TickWindowFrostWeather()
+        internal static void TickWindowFrostWeather()
         {
             if (s_WindowFrostWeatherFailed) return;
             float real = UnityEngine.Time.realtimeSinceStartup;
@@ -146,7 +146,7 @@ namespace SeamlessInteriors
 
                 // A load: whatever the clock does across it is not time spent in this weather.
                 float now = WindowGameHoursNow();
-                if (s_ScreenHeldBlack || now < 0.05f) { s_WindowFrostWeatherLastHour = -1f; return; }
+                if (SeamlessInteriorsMod.s_ScreenHeldBlack || now < 0.05f) { s_WindowFrostWeatherLastHour = -1f; return; }
 
                 float last = s_WindowFrostWeatherLastHour;
                 s_WindowFrostWeatherLastHour = now;
@@ -163,12 +163,12 @@ namespace SeamlessInteriors
                 if (last >= 0f && passed > 0f && passed <= WINDOW_FROST_WEATHER_MAXIMUM_STEP_HOURS && s_WindowFrostWeatherRate > 1f)
                     s_WindowFrostBonusHours += passed * (s_WindowFrostWeatherRate - 1f);
                 // Snow on the windows, counted the same way at the weight that held over those hours.
-                if (last >= 0f && passed > 0f && passed <= WINDOW_FROST_WEATHER_MAXIMUM_STEP_HOURS && s_WindowSnowWeight > 0f)
-                    s_WindowSnowHours += passed * s_WindowSnowWeight;
-                s_WindowSnowWeight = WindowSnowWeightOf(stage);
+                if (last >= 0f && passed > 0f && passed <= WINDOW_FROST_WEATHER_MAXIMUM_STEP_HOURS && WindowCover.s_WindowSnowWeight > 0f)
+                    WindowCover.s_WindowSnowHours += passed * WindowCover.s_WindowSnowWeight;
+                WindowCover.s_WindowSnowWeight = WindowCover.WindowSnowWeightOf(stage);
                 // Snow blown in through open windows, counted per wind direction the same way.
                 bool counted = last >= 0f && passed > 0f && passed <= WINDOW_FROST_WEATHER_MAXIMUM_STEP_HOURS;
-                TickWindowDriftWeather(counted ? passed : 0f, s_WindowSnowWeight);
+                WindowSnowIngress.TickWindowDriftWeather(counted ? passed : 0f, WindowCover.s_WindowSnowWeight);
 
                 if (rate != s_WindowFrostWeatherRate)
                 {
@@ -223,7 +223,7 @@ namespace SeamlessInteriors
             if (after <= 0f || now - hour < after) return false;
             // The cover layers grow the frost in sight, so the record can turn while seen; the old
             // all-at-once frost waits until the window is out of sight.
-            if ((!WindowCoverLayers || !WindowCoverBuildUp) && IsWindowBeingDrawn(instanceId, window, roomWindow)) return false;
+            if ((!CoverLayers.WindowCoverLayers || !CoverLayers.WindowCoverBuildUp) && IsWindowBeingDrawn(instanceId, window, roomWindow)) return false;
 
             building[window] = false;
             at.Remove(window);
@@ -234,26 +234,26 @@ namespace SeamlessInteriors
         // From inside, a window with any part of its opening in the player's view; from outside, a window whose view into the room is showing or fading; others change unseen.
         private static bool IsWindowBeingDrawn(string instanceId, int window, bool roomWindow)
         {
-            if (s_WindowPortalInstanceId == instanceId)
+            if (SeamlessInteriorsMod.s_WindowPortalInstanceId == instanceId)
             {
-                for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
+                for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalOpenings.Count; index++)
                 {
-                    if (roomWindow ? index != window : (index >= s_WindowPortalSpot.Count || s_WindowPortalSpot[index] != window)) continue;
-                    var opening = s_WindowPortalOpenings[index];
+                    if (roomWindow ? index != window : (index >= SeamlessInteriorsMod.s_WindowPortalSpot.Count || SeamlessInteriorsMod.s_WindowPortalSpot[index] != window)) continue;
+                    var opening = SeamlessInteriorsMod.s_WindowPortalOpenings[index];
                     Vector3 corner = opening.PortalCenter - opening.Right * (opening.Width * 0.5f) - opening.Up * (opening.Height * 0.5f);
-                    if (IsWindowOpeningOnScreen(opening, corner)) return true;
+                    if (SeamlessInteriorsMod.IsWindowOpeningOnScreen(opening, corner)) return true;
                 }
                 return false;
             }
             if (roomWindow) return false;
-            for (int buildingIndex = 0; buildingIndex < s_OutsideInBuildings.Count; buildingIndex++)
+            for (int buildingIndex = 0; buildingIndex < SeamlessInteriorsMod.s_OutsideInBuildings.Count; buildingIndex++)
             {
-                var outsideInBuilding = s_OutsideInBuildings[buildingIndex];
+                var outsideInBuilding = SeamlessInteriorsMod.s_OutsideInBuildings[buildingIndex];
                 if (outsideInBuilding.InstanceId != instanceId || outsideInBuilding.Level <= 0f) continue;
-                if (OutsideInPaneLevel(outsideInBuilding, window) > 0f) return true;
+                if (SeamlessInteriorsMod.OutsideInPaneLevel(outsideInBuilding, window) > 0f) return true;
                 // The second pane of a double window is drawn by its leader's view.
                 int leader = window < outsideInBuilding.Apertures.Count ? outsideInBuilding.Apertures[window].ViewFollows : -1;
-                if (leader >= 0 && OutsideInPaneLevel(outsideInBuilding, leader) > 0f) return true;
+                if (leader >= 0 && SeamlessInteriorsMod.OutsideInPaneLevel(outsideInBuilding, leader) > 0f) return true;
             }
             return false;
         }
@@ -264,7 +264,7 @@ namespace SeamlessInteriors
         private static float s_WindowFrostFireTickAt;
         private static bool s_WindowFrostFireFailed;
 
-        private static void TickWindowFrostFires()
+        internal static void TickWindowFrostFires()
         {
             if (s_WindowFrostFireFailed) return;
             float real = UnityEngine.Time.realtimeSinceStartup;
@@ -274,7 +274,7 @@ namespace SeamlessInteriors
             try
             {
                 // A load is switching the rooms on and off behind a black screen; a room still being built is skipped below.
-                if (s_ScreenHeldBlack) return;
+                if (SeamlessInteriorsMod.s_ScreenHeldBlack) return;
                 if (WindowGameHoursNow() < 0.05f) return;
                 float now = WindowHoursNow();
 
@@ -311,7 +311,7 @@ namespace SeamlessInteriors
         private static bool IsFireBurningIn(string instanceId, float real)
         {
             SeamlessInteriorInstance instance;
-            if (!ActiveInteriors.TryGetValue(instanceId, out instance) || instance == null) return false;
+            if (!SeamlessInteriorsMod.ActiveInteriors.TryGetValue(instanceId, out instance) || instance == null) return false;
             if (!instance.RunCompleted || instance.IsCloningRoutineActive || instance.InteriorPersisted || instance.MasterInterior == null) return false;
 
             WindowFrostFires fires;
@@ -323,7 +323,7 @@ namespace SeamlessInteriors
             if (!ReferenceEquals(fires.Room, instance.MasterInterior) || real >= fires.NextScan)
             {
                 fires.Room = instance.MasterInterior;
-                fires.NextScan = real + EXTERIOR_EFFECTS_FIRE_RESCAN_INTERVAL;
+                fires.NextScan = real + SeamlessInteriorsMod.EXTERIOR_EFFECTS_FIRE_RESCAN_INTERVAL;
                 fires.Fires.Clear();
                 foreach (var fire in instance.MasterInterior.GetComponentsInChildren<Il2Cpp.Fire>(true))
                     if (fire != null) fires.Fires.Add(fire);
@@ -347,16 +347,16 @@ namespace SeamlessInteriors
         private static float s_WindowFrostReturnCheckAt;
         private static bool s_WindowFrostReturnFailed;
 
-        private static void TickWindowFrostReturn()
+        internal static void TickWindowFrostReturn()
         {
-            if (s_WindowFrostReturnFailed || s_WindowPortalInstanceId == null || WindowFrostReturnHours <= 0f) return;
+            if (s_WindowFrostReturnFailed || SeamlessInteriorsMod.s_WindowPortalInstanceId == null || WindowFrostReturnHours <= 0f) return;
             float real = UnityEngine.Time.realtimeSinceStartup;
             if (real < s_WindowFrostReturnCheckAt) return;
             s_WindowFrostReturnCheckAt = real + 1f;
             try
             {
-                for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
-                    if (IsWindowPaneCleared(index) && !IsRoomPaneCleaned(s_WindowPortalInstanceId, index)) ApplyWindowPane(index, false);
+                for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalOpenings.Count; index++)
+                    if (SeamlessInteriorsMod.IsWindowPaneCleared(index) && !IsRoomPaneCleaned(SeamlessInteriorsMod.s_WindowPortalInstanceId, index)) SeamlessInteriorsMod.ApplyWindowPane(index, false);
             }
             catch (System.Exception exception)
             {
@@ -366,9 +366,9 @@ namespace SeamlessInteriors
             }
         }
 
-        private static bool WindowCleanedDefault()
+        internal static bool WindowCleanedDefault()
         {
-            return s_PrefClearWindowPanes != null && s_PrefClearWindowPanes.Value;
+            return SeamlessInteriorsMod.s_PrefClearWindowPanes != null && SeamlessInteriorsMod.s_PrefClearWindowPanes.Value;
         }
 
         // Buildings whose file has been read (or found absent) for the save named below.
@@ -379,9 +379,9 @@ namespace SeamlessInteriors
         // agree: the room window behind both reads only the neighbour.
         internal static int SharedWindowRecord(string instanceId, int window)
         {
-            for (int buildingIndex = 0; buildingIndex < s_OutsideInBuildings.Count; buildingIndex++)
+            for (int buildingIndex = 0; buildingIndex < SeamlessInteriorsMod.s_OutsideInBuildings.Count; buildingIndex++)
             {
-                var building = s_OutsideInBuildings[buildingIndex];
+                var building = SeamlessInteriorsMod.s_OutsideInBuildings[buildingIndex];
                 if (building == null || building.InstanceId != instanceId) continue;
                 if (window >= building.Apertures.Count) return window;
                 var pane = building.Apertures[window];
@@ -427,9 +427,9 @@ namespace SeamlessInteriors
             SharedWindows.ShareWindowChange(SharedWindows.SHARED_BUILDING_WINDOW_FROST, instanceId, window, cleaned);
 #endif
 
-            if (s_WindowPortalInstanceId == instanceId)
-                for (int index = 0; index < s_WindowPortalSpot.Count; index++)
-                    if (s_WindowPortalSpot[index] == window) ApplyWindowPane(index, cleaned);
+            if (SeamlessInteriorsMod.s_WindowPortalInstanceId == instanceId)
+                for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalSpot.Count; index++)
+                    if (SeamlessInteriorsMod.s_WindowPortalSpot[index] == window) SeamlessInteriorsMod.ApplyWindowPane(index, cleaned);
         }
 
         // The same two calls for a room window that pairs with no window outside. Only the inside
@@ -465,57 +465,57 @@ namespace SeamlessInteriors
             SharedWindows.ShareWindowChange(SharedWindows.SHARED_ROOM_WINDOW_FROST, instanceId, roomWindow, cleaned);
 #endif
 
-            if (s_WindowPortalInstanceId == instanceId) ApplyWindowPane(roomWindow, cleaned);
+            if (SeamlessInteriorsMod.s_WindowPortalInstanceId == instanceId) SeamlessInteriorsMod.ApplyWindowPane(roomWindow, cleaned);
         }
 
         // Which record a room window follows: its window outside when it has one, its own otherwise.
-        private static bool IsRoomPaneCleaned(string instanceId, int roomWindow)
+        internal static bool IsRoomPaneCleaned(string instanceId, int roomWindow)
         {
-            int window = roomWindow >= 0 && roomWindow < s_WindowPortalSpot.Count ? s_WindowPortalSpot[roomWindow] : -1;
+            int window = roomWindow >= 0 && roomWindow < SeamlessInteriorsMod.s_WindowPortalSpot.Count ? SeamlessInteriorsMod.s_WindowPortalSpot[roomWindow] : -1;
             return window >= 0 ? IsWindowCleaned(instanceId, window) : IsRoomWindowCleaned(instanceId, roomWindow);
         }
 
         // Every window of the building the player is at, from either side of its door.
         public static void SetAllWindowsCleaned(bool cleaned)
         {
-            string instanceId = s_WindowPortalInstanceId ?? s_OutsideInInstanceId;
+            string instanceId = SeamlessInteriorsMod.s_WindowPortalInstanceId ?? SeamlessInteriorsMod.s_OutsideInInstanceId;
             if (instanceId == null) return;
 
-            int windows = System.Math.Max(s_OutsideInApertures.Count, 0);
-            for (int index = 0; index < s_WindowPortalSpot.Count; index++)
-                if (s_WindowPortalSpot[index] + 1 > windows) windows = s_WindowPortalSpot[index] + 1;
+            int windows = System.Math.Max(SeamlessInteriorsMod.s_OutsideInApertures.Count, 0);
+            for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalSpot.Count; index++)
+                if (SeamlessInteriorsMod.s_WindowPortalSpot[index] + 1 > windows) windows = SeamlessInteriorsMod.s_WindowPortalSpot[index] + 1;
 
             for (int window = 0; window < windows; window++)
             {
                 SetWindowCleaned(instanceId, window, cleaned);
-                SetWindowSnowCleared(instanceId, window, false, cleaned);
+                WindowCover.SetWindowSnowCleared(instanceId, window, false, cleaned);
             }
 
             // Interior openings that paired with no shell window keep their own record.
-            if (s_WindowPortalInstanceId == instanceId)
-                for (int index = 0; index < s_WindowPortalSpot.Count; index++)
-                    if (s_WindowPortalSpot[index] < 0)
+            if (SeamlessInteriorsMod.s_WindowPortalInstanceId == instanceId)
+                for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalSpot.Count; index++)
+                    if (SeamlessInteriorsMod.s_WindowPortalSpot[index] < 0)
                     {
                         SetRoomWindowCleaned(instanceId, index, cleaned);
-                        SetWindowSnowCleared(instanceId, index, true, cleaned);
+                        WindowCover.SetWindowSnowCleared(instanceId, index, true, cleaned);
                     }
         }
 
         public static bool AreAllWindowsCleaned()
         {
-            string instanceId = s_WindowPortalInstanceId ?? s_OutsideInInstanceId;
+            string instanceId = SeamlessInteriorsMod.s_WindowPortalInstanceId ?? SeamlessInteriorsMod.s_OutsideInInstanceId;
             if (instanceId == null) return WindowCleanedDefault();
 
-            int windows = s_OutsideInApertures.Count;
-            for (int index = 0; index < s_WindowPortalSpot.Count; index++)
-                if (s_WindowPortalSpot[index] + 1 > windows) windows = s_WindowPortalSpot[index] + 1;
+            int windows = SeamlessInteriorsMod.s_OutsideInApertures.Count;
+            for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalSpot.Count; index++)
+                if (SeamlessInteriorsMod.s_WindowPortalSpot[index] + 1 > windows) windows = SeamlessInteriorsMod.s_WindowPortalSpot[index] + 1;
             if (windows == 0) return WindowCleanedDefault();
 
             for (int window = 0; window < windows; window++)
                 if (!IsWindowCleaned(instanceId, window)) return false;
-            if (s_WindowPortalInstanceId == instanceId)
-                for (int index = 0; index < s_WindowPortalSpot.Count; index++)
-                    if (s_WindowPortalSpot[index] < 0 && !IsRoomWindowCleaned(instanceId, index)) return false;
+            if (SeamlessInteriorsMod.s_WindowPortalInstanceId == instanceId)
+                for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalSpot.Count; index++)
+                    if (SeamlessInteriorsMod.s_WindowPortalSpot[index] < 0 && !IsRoomWindowCleaned(instanceId, index)) return false;
             return true;
         }
 
@@ -533,12 +533,12 @@ namespace SeamlessInteriors
             s_RoomWindowCleaned.Clear();
             s_WindowCleanedHour.Clear();
             s_RoomWindowCleanedHour.Clear();
-            s_WindowSnowFrom.Clear();
-            s_RoomWindowSnowFrom.Clear();
+            WindowCover.s_WindowSnowFrom.Clear();
+            WindowCover.s_RoomWindowSnowFrom.Clear();
             WindowSashes.s_RoomWindowOpen.Clear();
-            s_RoomWindowBrokenParts.Clear();
-            s_RoomWindowDrift.Clear();
-            s_RoomWindowDriftFrom.Clear();
+            BrokenGlass.s_RoomWindowBrokenParts.Clear();
+            WindowSnowIngress.s_RoomWindowDrift.Clear();
+            WindowSnowIngress.s_RoomWindowDriftFrom.Clear();
             s_WindowFrostFires.Clear();
             s_WindowStateLoaded.Clear();
             s_WindowStateSaveName = null;
@@ -561,12 +561,12 @@ namespace SeamlessInteriors
                 s_RoomWindowCleaned.Clear();
                 s_WindowCleanedHour.Clear();
                 s_RoomWindowCleanedHour.Clear();
-                s_WindowSnowFrom.Clear();
-                s_RoomWindowSnowFrom.Clear();
+                WindowCover.s_WindowSnowFrom.Clear();
+                WindowCover.s_RoomWindowSnowFrom.Clear();
                 WindowSashes.s_RoomWindowOpen.Clear();
-                s_RoomWindowBrokenParts.Clear();
-                s_RoomWindowDrift.Clear();
-                s_RoomWindowDriftFrom.Clear();
+                BrokenGlass.s_RoomWindowBrokenParts.Clear();
+                WindowSnowIngress.s_RoomWindowDrift.Clear();
+                WindowSnowIngress.s_RoomWindowDriftFrom.Clear();
                 s_WindowFrostFires.Clear();
                 s_WindowStateLoaded.Clear();
             }
@@ -601,11 +601,11 @@ namespace SeamlessInteriors
 
                 // Absent from files written by older versions: those windows count as fully snowed over.
                 var snowFrom = new Dictionary<int, float>();
-                ReadWindowValues(json, "\"snowFrom\"", snowFrom);
-                if (snowFrom.Count > 0) s_WindowSnowFrom[instanceId] = snowFrom;
+                WindowCover.ReadWindowValues(json, "\"snowFrom\"", snowFrom);
+                if (snowFrom.Count > 0) WindowCover.s_WindowSnowFrom[instanceId] = snowFrom;
                 var roomSnowFrom = new Dictionary<int, float>();
-                ReadWindowValues(json, "\"roomSnowFrom\"", roomSnowFrom);
-                if (roomSnowFrom.Count > 0) s_RoomWindowSnowFrom[instanceId] = roomSnowFrom;
+                WindowCover.ReadWindowValues(json, "\"roomSnowFrom\"", roomSnowFrom);
+                if (roomSnowFrom.Count > 0) WindowCover.s_RoomWindowSnowFrom[instanceId] = roomSnowFrom;
 
                 // Absent from files written by older versions: every window shut.
                 var open = new Dictionary<int, bool>();
@@ -614,21 +614,21 @@ namespace SeamlessInteriors
 
                 // Absent from files written by older versions: every pane whole. Read as window, broken parts.
                 var broken = new Dictionary<int, float>();
-                ReadWindowValues(json, "\"roomBroken\"", broken);
+                WindowCover.ReadWindowValues(json, "\"roomBroken\"", broken);
                 if (broken.Count > 0)
                 {
                     var parts = new Dictionary<int, int>();
                     foreach (var pair in broken) if (pair.Value > 0f) parts[pair.Key] = (int)pair.Value;
-                    s_RoomWindowBrokenParts[instanceId] = parts;
+                    BrokenGlass.s_RoomWindowBrokenParts[instanceId] = parts;
                 }
 
                 // Absent from files written by older versions: no snow blown in.
                 var drift = new Dictionary<int, float>();
-                ReadWindowValues(json, "\"roomDrift\"", drift);
-                if (drift.Count > 0) s_RoomWindowDrift[instanceId] = drift;
+                WindowCover.ReadWindowValues(json, "\"roomDrift\"", drift);
+                if (drift.Count > 0) WindowSnowIngress.s_RoomWindowDrift[instanceId] = drift;
                 var driftFrom = new Dictionary<int, float>();
-                ReadWindowValues(json, "\"roomDriftFrom\"", driftFrom);
-                if (driftFrom.Count > 0) s_RoomWindowDriftFrom[instanceId] = driftFrom;
+                WindowCover.ReadWindowValues(json, "\"roomDriftFrom\"", driftFrom);
+                if (driftFrom.Count > 0) WindowSnowIngress.s_RoomWindowDriftFrom[instanceId] = driftFrom;
 
                 if (ModLogger.IsVerbose)
                     ModLogger.Info($"[WINDOW-LOAD] {instanceId}: state of {building.Count} windows and {room.Count} room-only windows read from the save.");
@@ -723,18 +723,18 @@ namespace SeamlessInteriors
             bool any = s_WindowCleaned.TryGetValue(instanceId, out building) && building.Count > 0;
             bool anyRoom = s_RoomWindowCleaned.TryGetValue(instanceId, out room) && room.Count > 0;
             Dictionary<int, float> snowFrom, roomSnowFrom;
-            bool anySnow = s_WindowSnowFrom.TryGetValue(instanceId, out snowFrom) && snowFrom.Count > 0;
-            bool anyRoomSnow = s_RoomWindowSnowFrom.TryGetValue(instanceId, out roomSnowFrom) && roomSnowFrom.Count > 0;
+            bool anySnow = WindowCover.s_WindowSnowFrom.TryGetValue(instanceId, out snowFrom) && snowFrom.Count > 0;
+            bool anyRoomSnow = WindowCover.s_RoomWindowSnowFrom.TryGetValue(instanceId, out roomSnowFrom) && roomSnowFrom.Count > 0;
             HashSet<int> openSet;
             var openList = new List<int>();
             if (WindowSashes.s_RoomWindowOpen.TryGetValue(instanceId, out openSet)) openList.AddRange(openSet);
             openList.Sort();
             Dictionary<int, int> brokenParts;
             var broken = new Dictionary<int, float>();
-            if (s_RoomWindowBrokenParts.TryGetValue(instanceId, out brokenParts)) foreach (var pair in brokenParts) broken[pair.Key] = pair.Value;
+            if (BrokenGlass.s_RoomWindowBrokenParts.TryGetValue(instanceId, out brokenParts)) foreach (var pair in brokenParts) broken[pair.Key] = pair.Value;
             Dictionary<int, float> drift, driftFrom;
-            bool anyDrift = s_RoomWindowDrift.TryGetValue(instanceId, out drift) && drift.Count > 0;
-            s_RoomWindowDriftFrom.TryGetValue(instanceId, out driftFrom);
+            bool anyDrift = WindowSnowIngress.s_RoomWindowDrift.TryGetValue(instanceId, out drift) && drift.Count > 0;
+            WindowSnowIngress.s_RoomWindowDriftFrom.TryGetValue(instanceId, out driftFrom);
 
             string path = GetWindowStateEntryName(instanceId);
             if (path == null) return;
@@ -768,9 +768,9 @@ namespace SeamlessInteriors
             string json = "{\"v\":1,\"cleaned\":[" + string.Join(",", cleanedList) + "],\"frosted\":[" + string.Join(",", frostedList) + "]"
                         + ",\"roomCleaned\":[" + string.Join(",", roomCleanedList) + "],\"roomFrosted\":[" + string.Join(",", roomFrostedList) + "]"
                         + ",\"cleanedAt\":[" + WriteWindowHours(cleanedList, hours) + "],\"roomCleanedAt\":[" + WriteWindowHours(roomCleanedList, roomHours) + "]"
-                        + ",\"snowFrom\":[" + WriteWindowValues(snowFrom) + "],\"roomSnowFrom\":[" + WriteWindowValues(roomSnowFrom) + "]"
-                        + ",\"roomOpen\":[" + string.Join(",", openList) + "],\"roomBroken\":[" + WriteWindowValues(broken) + "]"
-                        + ",\"roomDrift\":[" + WriteWindowValues(drift) + "],\"roomDriftFrom\":[" + WriteWindowValues(driftFrom) + "]}";
+                        + ",\"snowFrom\":[" + WindowCover.WriteWindowValues(snowFrom) + "],\"roomSnowFrom\":[" + WindowCover.WriteWindowValues(roomSnowFrom) + "]"
+                        + ",\"roomOpen\":[" + string.Join(",", openList) + "],\"roomBroken\":[" + WindowCover.WriteWindowValues(broken) + "]"
+                        + ",\"roomDrift\":[" + WindowCover.WriteWindowValues(drift) + "],\"roomDriftFrom\":[" + WindowCover.WriteWindowValues(driftFrom) + "]}";
             SaveStore.Write(path, json);
 
             if (ModLogger.IsVerbose)

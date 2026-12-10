@@ -5,10 +5,10 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class WindowSnowIngress
     {
         // Snow the wind blows in through an open window gathers on the floor in front of it, from 0 (none) to 1 (a full drift); kept per building by room window.
-        private static readonly Dictionary<string, Dictionary<int, float>> s_RoomWindowDrift = new Dictionary<string, Dictionary<int, float>>();
+        internal static readonly Dictionary<string, Dictionary<int, float>> s_RoomWindowDrift = new Dictionary<string, Dictionary<int, float>>();
 
         // Game hours of heavy snow blown straight in that fill a drift; other snow counts by its window snow weight.
         private const float DRIFT_FULL_HOURS = 6f;
@@ -59,20 +59,20 @@ namespace SeamlessInteriors
         private const int DRIFT_WIND_DIRECTIONS = 16;
         private static readonly float[] s_WindowDriftHours = new float[DRIFT_WIND_DIRECTIONS];
         private static readonly float[] s_WindowDriftRate = new float[DRIFT_WIND_DIRECTIONS];
-        private static readonly Dictionary<string, Dictionary<int, float>> s_RoomWindowDriftFrom = new Dictionary<string, Dictionary<int, float>>();
+        internal static readonly Dictionary<string, Dictionary<int, float>> s_RoomWindowDriftFrom = new Dictionary<string, Dictionary<int, float>>();
 
-        private static void ResetWindowDriftWeather()
+        internal static void ResetWindowDriftWeather()
         {
             for (int index = 0; index < DRIFT_WIND_DIRECTIONS; index++) { s_WindowDriftHours[index] = 0f; s_WindowDriftRate[index] = 0f; }
         }
 
-        private static bool HasWindowDriftWeather()
+        internal static bool HasWindowDriftWeather()
         {
             for (int index = 0; index < DRIFT_WIND_DIRECTIONS; index++) if (s_WindowDriftHours[index] > 0f) return true;
             return false;
         }
 
-        private static void ReadWindowDriftWeather(string json)
+        internal static void ReadWindowDriftWeather(string json)
         {
             int at = json.IndexOf("\"driftHours\"", System.StringComparison.Ordinal);
             int open = at < 0 ? -1 : json.IndexOf('[', at);
@@ -87,7 +87,7 @@ namespace SeamlessInteriors
             }
         }
 
-        private static string WriteWindowDriftWeather()
+        internal static string WriteWindowDriftWeather()
         {
             var invariant = System.Globalization.CultureInfo.InvariantCulture;
             var parts = new string[DRIFT_WIND_DIRECTIONS];
@@ -96,7 +96,7 @@ namespace SeamlessInteriors
         }
 
         // Once a second from the window weather check: the hours passed count at the rate that held over them, then the rate is read again.
-        private static void TickWindowDriftWeather(float passedHours, float snowWeight)
+        internal static void TickWindowDriftWeather(float passedHours, float snowWeight)
         {
             if (passedHours > 0f)
                 for (int index = 0; index < DRIFT_WIND_DIRECTIONS; index++) s_WindowDriftHours[index] += passedHours * s_WindowDriftRate[index];
@@ -123,8 +123,8 @@ namespace SeamlessInteriors
         // The direction a room window faces, rounded to the nearest counted one, or -1 when unpaired.
         private static int DriftDirectionOf(int openingIndex)
         {
-            if (openingIndex < 0 || openingIndex >= s_WindowPortalWorldOutward.Count) return -1;
-            Vector3 outward = s_WindowPortalWorldOutward[openingIndex];
+            if (openingIndex < 0 || openingIndex >= SeamlessInteriorsMod.s_WindowPortalWorldOutward.Count) return -1;
+            Vector3 outward = SeamlessInteriorsMod.s_WindowPortalWorldOutward[openingIndex];
             if (outward.x == 0f && outward.z == 0f) return -1;
             float angle = (float)System.Math.Atan2(outward.x, outward.z);
             int direction = (int)System.Math.Round(angle / (2f * Mathf.PI / DRIFT_WIND_DIRECTIONS));
@@ -151,26 +151,26 @@ namespace SeamlessInteriors
         }
 
         // Every frame from OnUpdate: once a second the drifts grow or melt with the game time passed, and are drawn.
-        private static void TickWindowDrifts()
+        internal static void TickWindowDrifts()
         {
             if (s_DriftFailed) return;
             try
             {
-                string instanceId = s_WindowPortalInstanceId;
-                if (instanceId != s_WindowDriftInstance || (instanceId != null && s_WindowDrifts.Count != s_WindowPortalOpenings.Count))
+                string instanceId = SeamlessInteriorsMod.s_WindowPortalInstanceId;
+                if (instanceId != s_WindowDriftInstance || (instanceId != null && s_WindowDrifts.Count != SeamlessInteriorsMod.s_WindowPortalOpenings.Count))
                 {
                     TeardownWindowDrifts();
                     s_WindowDriftInstance = instanceId;
-                    if (instanceId != null) for (int index = 0; index < s_WindowPortalOpenings.Count; index++) s_WindowDrifts.Add(null);
+                    if (instanceId != null) for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalOpenings.Count; index++) s_WindowDrifts.Add(null);
                 }
-                if (instanceId == null || s_WindowPortalOpenings.Count == 0) return;
+                if (instanceId == null || SeamlessInteriorsMod.s_WindowPortalOpenings.Count == 0) return;
 
                 float real = Time.realtimeSinceStartup;
                 if (real < s_DriftNextTick) return;
                 s_DriftNextTick = real + DRIFT_TICK_SECONDS;
 
-                EnsureWindowStateLoaded(instanceId);
-                float hoursNow = WindowGameHoursNow();
+                WindowFrostState.EnsureWindowStateLoaded(instanceId);
+                float hoursNow = WindowFrostState.WindowGameHoursNow();
                 float passedHours = s_DriftLastHours < 0f ? 0f : hoursNow - s_DriftLastHours;
                 s_DriftLastHours = hoursNow;
                 if (passedHours < 0f || passedHours > DRIFT_LONGEST_STEP_HOURS) passedHours = 0f;
@@ -191,7 +191,7 @@ namespace SeamlessInteriors
             var weather = GameManager.GetWeatherComponent();
             if (!LiveObjectCheck.IsAlive(weather)) return;
             // The room's warmth is only known while the player stands in it.
-            bool warmthKnown = s_IsPlayerInsideClone && PlayerLocation.PlayerInteriorId == instanceId;
+            bool warmthKnown = SeamlessInteriorsMod.s_IsPlayerInsideClone && PlayerLocation.PlayerInteriorId == instanceId;
             float roomCelsius = warmthKnown ? weather.GetCurrentTemperature() : 0f;
 
             Dictionary<int, float> from;
@@ -200,7 +200,7 @@ namespace SeamlessInteriors
                 from = new Dictionary<int, float>();
                 s_RoomWindowDriftFrom[instanceId] = from;
             }
-            for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
+            for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalOpenings.Count; index++)
             {
                 float drift = DriftOf(instanceId, index);
                 float next = drift;
@@ -229,7 +229,7 @@ namespace SeamlessInteriors
         {
             var windowDrift = s_WindowDrifts[index];
             // Gone with its scene: made again below.
-            if (windowDrift != null && !windowDrift.Unplaceable && !LiveObjectCheck.IsAlive(windowDrift.GameObject)) { s_ExtraCrosshairTargets.Remove(windowDrift.GameObject); windowDrift = null; s_WindowDrifts[index] = null; }
+            if (windowDrift != null && !windowDrift.Unplaceable && !LiveObjectCheck.IsAlive(windowDrift.GameObject)) { WindowClearing.s_ExtraCrosshairTargets.Remove(windowDrift.GameObject); windowDrift = null; s_WindowDrifts[index] = null; }
 
             if (drift < DRIFT_SHOWN_FROM)
             {
@@ -262,7 +262,7 @@ namespace SeamlessInteriors
             var windowDrift = new WindowDrift { Opening = index, Unplaceable = true };
             if (!FindDriftAssets()) return windowDrift;
 
-            var opening = s_WindowPortalOpenings[index];
+            var opening = SeamlessInteriorsMod.s_WindowPortalOpenings[index];
             Vector3 inward = new Vector3(-opening.Outward.x, 0f, -opening.Outward.z);
             if (inward.sqrMagnitude < WindowWeather.WIND_DIRECTION_MINIMUM_LENGTH) return windowDrift;
             inward.Normalize();
@@ -308,7 +308,7 @@ namespace SeamlessInteriors
             hold.AddEventCallback(InteractionEventType.HoldEnd, done);
 
             windowDrift.GameObject = gameObject;
-            s_ExtraCrosshairTargets.Add(gameObject);
+            WindowClearing.s_ExtraCrosshairTargets.Add(gameObject);
             windowDrift.Hold = hold;
             windowDrift.FloorPoint = new Vector3(middle.x, floorHeight, middle.z);
             windowDrift.FullScale = new Vector3(fullWidth / bounds.size.x, DRIFT_FULL_HEIGHT_METRES / bounds.size.y, DRIFT_FULL_DEPTH_METRES / bounds.size.z);
@@ -371,17 +371,17 @@ namespace SeamlessInteriors
         // The game's snow patch from the numbers kept in this mod.
         private static Mesh BuildDriftPatch()
         {
-            int vertexCount = DRIFT_PATCH_VERTICES.Length / 3;
+            int vertexCount = WindowDriftMesh.DRIFT_PATCH_VERTICES.Length / 3;
             var vertices = new Vector3[vertexCount];
             var normals = new Vector3[vertexCount];
             var textureCoordinates = new Vector2[vertexCount];
             for (int index = 0; index < vertexCount; index++)
             {
-                vertices[index] = new Vector3(DRIFT_PATCH_VERTICES[index * 3], DRIFT_PATCH_VERTICES[index * 3 + 1], DRIFT_PATCH_VERTICES[index * 3 + 2]);
-                normals[index] = new Vector3(DRIFT_PATCH_NORMALS[index * 3], DRIFT_PATCH_NORMALS[index * 3 + 1], DRIFT_PATCH_NORMALS[index * 3 + 2]);
-                textureCoordinates[index] = new Vector2(DRIFT_PATCH_TEXTURE_COORDINATES[index * 2], DRIFT_PATCH_TEXTURE_COORDINATES[index * 2 + 1]);
+                vertices[index] = new Vector3(WindowDriftMesh.DRIFT_PATCH_VERTICES[index * 3], WindowDriftMesh.DRIFT_PATCH_VERTICES[index * 3 + 1], WindowDriftMesh.DRIFT_PATCH_VERTICES[index * 3 + 2]);
+                normals[index] = new Vector3(WindowDriftMesh.DRIFT_PATCH_NORMALS[index * 3], WindowDriftMesh.DRIFT_PATCH_NORMALS[index * 3 + 1], WindowDriftMesh.DRIFT_PATCH_NORMALS[index * 3 + 2]);
+                textureCoordinates[index] = new Vector2(WindowDriftMesh.DRIFT_PATCH_TEXTURE_COORDINATES[index * 2], WindowDriftMesh.DRIFT_PATCH_TEXTURE_COORDINATES[index * 2 + 1]);
             }
-            var mesh = new Mesh { name = "SI_WindowDrift", vertices = vertices, normals = normals, uv = textureCoordinates, triangles = DRIFT_PATCH_TRIANGLES };
+            var mesh = new Mesh { name = "SI_WindowDrift", vertices = vertices, normals = normals, uv = textureCoordinates, triangles = WindowDriftMesh.DRIFT_PATCH_TRIANGLES };
             mesh.RecalculateBounds();
             return mesh;
         }
@@ -391,7 +391,7 @@ namespace SeamlessInteriors
             foreach (var windowDrift in s_WindowDrifts)
             {
                 if (windowDrift == null || windowDrift.GameObject == null) continue;
-                s_ExtraCrosshairTargets.Remove(windowDrift.GameObject);
+                WindowClearing.s_ExtraCrosshairTargets.Remove(windowDrift.GameObject);
                 if (LiveObjectCheck.IsAlive(windowDrift.GameObject)) Object.Destroy(windowDrift.GameObject);
             }
             s_WindowDrifts.Clear();

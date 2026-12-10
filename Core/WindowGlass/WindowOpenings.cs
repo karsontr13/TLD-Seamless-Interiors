@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class WindowOpenings
     {
         // A window is a four-layer stack (frame, glass, snow, painted backdrop); the portal quad sits between the snow and the frame's outer face so opaque snow occludes the view where it has geometry.
 
@@ -15,7 +15,7 @@ namespace SeamlessInteriors
         // Kept between the quad and whatever bounds it, so neither z-fights.
         private const float PORTAL_PLANE_CLEARANCE = 0.002f;
 
-        private const string GLASS_MATERIAL_PREFIX = "STR_WindowGlassMix";
+        internal const string GLASS_MATERIAL_PREFIX = "STR_WindowGlassMix";
 
         // A bent glass (one object, several panes facing different ways) is split into one window per facing, with the outward side taken from the bend.
         private const float BENT_GLASS_SAME_FACING_COSINE = 0.985f;   // 10 degrees
@@ -174,7 +174,7 @@ namespace SeamlessInteriors
 
         // A many-pane glass (one object for every window of a room): pieces are found as triangles joined at their corners and joined into windows on one wall; a glass with no backdrop nearby is not a window.
         private const float WINDOW_LARGEST = 6f;
-        private const string MANY_PANE_GLASS_MATERIAL_PREFIX = "GLB_GlassWindow";
+        internal const string MANY_PANE_GLASS_MATERIAL_PREFIX = "GLB_GlassWindow";
         // Where the picture of the outdoors stands outside the room's glass for these windows; the view's start does not move with it.
         private const float MANY_PANE_VIEW_OUTSIDE_GLASS = 0.0025f;
         private const float MANY_PANE_SAME_DEPTH = 0.05f;
@@ -189,10 +189,10 @@ namespace SeamlessInteriors
             var filter = glassRenderer.GetComponent<MeshFilter>();
             if (filter == null || filter.sharedMesh == null) return 0;
 
-            // Readable from the mesh, otherwise from the GPU. See TryReadMesh.
+            // Readable from the mesh, otherwise from the GPU. See SeamlessInteriorsMod.TryReadMesh.
             Vector3[] vertices;
             int[] triangles;
-            if (!TryReadMesh(filter.sharedMesh, out vertices, out triangles)) return 0;
+            if (!SeamlessInteriorsMod.TryReadMesh(filter.sharedMesh, out vertices, out triangles)) return 0;
 
             Transform glassTransform = glassRenderer.transform;
             if (triangles.Length < 3) return 0;
@@ -253,7 +253,7 @@ namespace SeamlessInteriors
             if (instance == null || instance.Config == null || string.IsNullOrEmpty(objectName)) return false;
 
             BuildingWindowOverride byHand;
-            if (!TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out byHand)) return false;
+            if (!SeamlessInteriorsMod.TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out byHand)) return false;
             if (byHand.RoomManyPaneObjects == null) return false;
 
             for (int index = 0; index < byHand.RoomManyPaneObjects.Length; index++)
@@ -457,7 +457,7 @@ namespace SeamlessInteriors
                 // The backdrop must be read the same way as the glass (GPU readback when unreadable), or every pane in front of it is discarded.
                 Vector3[] local;
                 int[] unusedTriangles;
-                if (!TryReadMesh(meshFilter.sharedMesh, out local, out unusedTriangles)) continue;
+                if (!SeamlessInteriorsMod.TryReadMesh(meshFilter.sharedMesh, out local, out unusedTriangles)) continue;
                 var corners = new Vector3[local.Length];
                 for (int cornerIndex = 0; cornerIndex < local.Length; cornerIndex++) corners[cornerIndex] = meshRenderer.transform.TransformPoint(local[cornerIndex]);
                 backdrops.Add(meshRenderer); backdropCorners.Add(corners);
@@ -613,7 +613,7 @@ namespace SeamlessInteriors
         private static void PushRoomViewsOut(List<InteriorWindowOpening> openings, SeamlessInteriorInstance instance)
         {
             BuildingWindowOverride row;
-            if (instance == null || instance.Config == null || !TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out row)
+            if (instance == null || instance.Config == null || !SeamlessInteriorsMod.TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out row)
                 || float.IsNaN(row.RoomViewOutsideGlassCentimeters)) return;
             float outside = row.RoomViewOutsideGlassCentimeters * 0.01f;
             for (int index = 0; index < openings.Count; index++)
@@ -685,7 +685,7 @@ namespace SeamlessInteriors
             return index;
         }
 
-        private static readonly Dictionary<int, WindowOpeningsFound> s_WindowOpeningsFound = new Dictionary<int, WindowOpeningsFound>();
+        internal static readonly Dictionary<int, WindowOpeningsFound> s_WindowOpeningsFound = new Dictionary<int, WindowOpeningsFound>();
 
         // A room window whose glass is not a rectangle gets its outline, so its view is cut to the glass (ShapedViews.cs).
         private static void MeasureRoomWindowOutlines(List<InteriorWindowOpening> openings, string id)
@@ -702,19 +702,19 @@ namespace SeamlessInteriors
                 {
                     var filter = renderer != null ? renderer.GetComponent<MeshFilter>() : null;
                     Vector3[] vertices; int[] triangles;
-                    if (filter == null || !TryReadMesh(filter.sharedMesh, out vertices, out triangles)) continue;
+                    if (filter == null || !SeamlessInteriorsMod.TryReadMesh(filter.sharedMesh, out vertices, out triangles)) continue;
                     for (int vertexIndex = 0; vertexIndex < vertices.Length; vertexIndex++)
                     {
                         Vector3 glassOffset = renderer.transform.TransformPoint(vertices[vertexIndex]) - interiorWindowOpening.GlassCenter;
                         corners.Add(new Vector2(Vector3.Dot(glassOffset, interiorWindowOpening.Right), Vector3.Dot(glassOffset, interiorWindowOpening.Up)));
                     }
                 }
-                var hull = OutlineOf(corners);
-                if (hull.Count < 3 || AreaOf(hull) / (boxWidth * boxHeight) >= SHELL_WINDOW_RECTANGLE_SHARE) continue;
+                var hull = SeamlessInteriorsMod.OutlineOf(corners);
+                if (hull.Count < 3 || SeamlessInteriorsMod.AreaOf(hull) / (boxWidth * boxHeight) >= SeamlessInteriorsMod.SHELL_WINDOW_RECTANGLE_SHARE) continue;
                 interiorWindowOpening.Outline = new Vector3[hull.Count];
                 for (int hullIndex = 0; hullIndex < hull.Count; hullIndex++) interiorWindowOpening.Outline[hullIndex] = interiorWindowOpening.GlassCenter + interiorWindowOpening.Right * hull[hullIndex].x + interiorWindowOpening.Up * hull[hullIndex].y;
                 openings[index] = interiorWindowOpening;
-                odd += (odd.Length > 0 ? ", " : "") + index + " (" + (AreaOf(hull) / (boxWidth * boxHeight) * 100f).ToString("F0") + "%)";
+                odd += (odd.Length > 0 ? ", " : "") + index + " (" + (SeamlessInteriorsMod.AreaOf(hull) / (boxWidth * boxHeight) * 100f).ToString("F0") + "%)";
             }
             if (odd.Length > 0)
                 ModLogger.Info($"[WINDOW] {id}: room windows that are not rectangles, their views cut to the glass's own outline (share of their rectangle): {odd}.");
@@ -726,7 +726,7 @@ namespace SeamlessInteriors
         {
             BuildingWindowOverride byHand;
             if (openings == null || instance == null || instance.Config == null) return;
-            if (!TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out byHand) || byHand.RoomGlassViewOutOnly == null) return;
+            if (!SeamlessInteriorsMod.TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out byHand) || byHand.RoomGlassViewOutOnly == null) return;
             // Strips are not windows: glass narrower than this is dropped, and comes after the real windows so no judged number moves.
             const float VIEW_OUT_ONLY_NARROWEST = 0.30f;
             int marked = 0, strips = 0;
@@ -768,11 +768,11 @@ namespace SeamlessInteriors
                 // Room panes the building's row accepts with no backdrop behind them (see
                 // BuildingWindowOverride.RoomWindowsWithoutBackdrop), held for this one scan.
                 BuildingWindowOverride byHand;
-                s_ScanWindowsWithoutBackdrop = instance.Config != null && TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out byHand)
+                s_ScanWindowsWithoutBackdrop = instance.Config != null && SeamlessInteriorsMod.TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out byHand)
                     ? byHand.RoomWindowsWithoutBackdrop : null;
-                s_ScanWindowJoins = instance.Config != null && TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out byHand)
+                s_ScanWindowJoins = instance.Config != null && SeamlessInteriorsMod.TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out byHand)
                     ? byHand.RoomWindowJoins : null;
-                s_ScanManyPaneJoinWithin = instance.Config != null && TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out byHand)
+                s_ScanManyPaneJoinWithin = instance.Config != null && SeamlessInteriorsMod.TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out byHand)
                     && !float.IsNaN(byHand.RoomManyPaneJoinWithinCentimeters) ? byHand.RoomManyPaneJoinWithinCentimeters / 100f : -1f;
                 s_ScanBuildingId = instance.Config != null ? instance.Config.InstanceId : null;
                 long stepStart = PerfProbe.Begin();
@@ -962,7 +962,7 @@ namespace SeamlessInteriors
                 opening.Backdrop = backdropRenderer;
                 opening.Glass = CollectRoleRenderers(paneRoot, 0);
                 opening.Frost = CollectRoleRenderers(paneRoot, 1);
-                HideFrameSnowSlots(paneRoot);
+                CoverLayers.HideFrameSnowSlots(paneRoot);
                 opening.PortalOffsetLocal = sign * (chosen - glassPlane);
                 opening.ClampedIn = clampedIn;
                 opening.ClampedOut = clampedOut;
@@ -1012,7 +1012,7 @@ namespace SeamlessInteriors
             }
 
             BuildingWindowOverride byHand;
-            if (TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out byHand) && byHand.OpeningsWithNoGlass)
+            if (SeamlessInteriorsMod.TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out byHand) && byHand.OpeningsWithNoGlass)
                 TryAddOpeningsWithNoGlass(instance, renderers, result);
             if (byHand != null && byHand.RoomGlassSlotObjects != null)
                 AddRoomGlassSlotOpenings(byHand.RoomGlassSlotObjects, renderers, rootTransform, result, instance.Config.InstanceId, GlassSlotJoinWithin(byHand));
@@ -1121,13 +1121,13 @@ namespace SeamlessInteriors
 
         // One submesh's triangles; an unreadable mesh is read from the GPU, whose index buffer is cut by the
         // submesh's own range.
-        private static bool TryReadSlot(Mesh mesh, int slot, out Vector3[] vertices, out int[] triangles)
+        internal static bool TryReadSlot(Mesh mesh, int slot, out Vector3[] vertices, out int[] triangles)
         {
             vertices = null; triangles = null;
             if (mesh.isReadable) { vertices = mesh.vertices; triangles = mesh.GetTriangles(slot); return true; }
 
             int[] all;
-            if (!TryReadMesh(mesh, out vertices, out all)) return false;
+            if (!SeamlessInteriorsMod.TryReadMesh(mesh, out vertices, out all)) return false;
             var sub = mesh.GetSubMesh(slot);
             if (sub.indexStart < 0 || sub.indexStart + sub.indexCount > all.Length) return false;
             triangles = new int[sub.indexCount];
@@ -1315,7 +1315,7 @@ namespace SeamlessInteriors
                     ? like.PortalCenter + slide
                     : opening.GlassCenter + like.Outward * (row.PictureOutCentimeters * 0.01f);
                 if (!float.IsNaN(row.PictureOutCentimeters))
-                    opening.CoverOut = Mathf.Max(0f, row.PictureOutCentimeters * 0.01f - COVER_BANK_OUTSIDE_NEEDS - 0.002f);
+                    opening.CoverOut = Mathf.Max(0f, row.PictureOutCentimeters * 0.01f - CoverLayers.COVER_BANK_OUTSIDE_NEEDS - 0.002f);
                 if (!float.IsNaN(row.WidthCentimeters))
                 {
                     float glassWidth = row.WidthCentimeters * 0.01f;
@@ -1376,14 +1376,14 @@ namespace SeamlessInteriors
         {
             BuildingWindowOverride byHand;
             if (instance == null || instance.Config == null || sheet.PaneRoot == null || instance.ExteriorShell == null) return false;
-            if (!TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out byHand) || byHand.RoomWindowsFromBuilding == null) return false;
+            if (!SeamlessInteriorsMod.TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out byHand) || byHand.RoomWindowsFromBuilding == null) return false;
             bool named = false;
             for (int index = 0; index < byHand.RoomWindowsFromBuilding.Length && !named; index++)
                 if (byHand.RoomWindowsFromBuilding[index] != null && sheet.PaneRoot.name.StartsWith(byHand.RoomWindowsFromBuilding[index], System.StringComparison.Ordinal)) named = true;
             if (!named) return false;
 
             WindowSpot[] spots;
-            if (!TryGetShellWindows(instance, out spots))
+            if (!SeamlessInteriorsMod.TryGetShellWindows(instance, out spots))
             {
                 ModLogger.Warning($"[WINDOW] {sheet.PaneRoot.name}: its windows were to be taken from the building's, and the building's could not be measured; skipped.");
                 return true;
@@ -1432,12 +1432,12 @@ namespace SeamlessInteriors
         private const float BAND_PICTURE_PAST_OUTBOARD_FRAME = 0.04f; // his: the picture 4 cm past a frame standing outside the glass
         private const float BAND_PICTURE_PAST_INBOARD_FRAME = 0.08f;  // and 8 cm past one standing inside it
         internal const float BAND_VIEW_PAST_INBOARD_FRAME = 0.15f;    // looking in: the view starts 15 cm past a frame inside the glass
-        private const float BAND_ROOM_PIECE_LARGEST = 100f;     // m; no room piece is larger, a sky or a particle system is
+        internal const float BAND_ROOM_PIECE_LARGEST = 100f;     // m; no room piece is larger, a sky or a particle system is
         private static bool TryAddBandOfWindows(SeamlessInteriorInstance instance, InteriorWindowOpening band, List<InteriorWindowOpening> result, ref int wallGroups)
         {
             BuildingWindowOverride byHand;
             if (instance == null || instance.Config == null || band.PaneRoot == null) return false;
-            if (!TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out byHand) || byHand.RoomBands == null) return false;
+            if (!SeamlessInteriorsMod.TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out byHand) || byHand.RoomBands == null) return false;
 
             RoomWindowBand row = null;
             for (int index = 0; index < byHand.RoomBands.Length && row == null; index++)
@@ -1741,10 +1741,10 @@ namespace SeamlessInteriors
         }
 
         // The backdrop is known by its material family (GLB_GlowExt), not by one style's object name; it tells which way a window faces when it has no snow.
-        private const string BACKDROP_MATERIAL_PREFIX = "GLB_GlowExt";
+        internal const string BACKDROP_MATERIAL_PREFIX = "GLB_GlowExt";
 
         // role: 0 glass, 1 snow, 2 frame, 3 backdrop.
-        private static bool MatchesWindowRole(int role, string objectName, string materialName)
+        internal static bool MatchesWindowRole(int role, string objectName, string materialName)
         {
             if (role == 0) return materialName.StartsWith(GLASS_MATERIAL_PREFIX);
             if (role == 1) return objectName.IndexOf("WindowSnow", System.StringComparison.OrdinalIgnoreCase) >= 0;

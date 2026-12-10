@@ -33,7 +33,7 @@ namespace SeamlessInteriors
                 bool open = sash.Shown >= WindowClimb.CLIMB_OPEN_SHOWN && WindowSashes.IsRoomWindowOpen(SeamlessInteriorsMod.s_WindowPortalInstanceId, WindowSashes.StateOf(sash));
                 SashCloseTarget closeTarget = null;
                 foreach (var existing in s_SashCloseTargets) if (existing.Sash == sash) { closeTarget = existing; break; }
-                bool cleaning = SeamlessInteriorsMod.RightCleanHoldsOwnTarget(sash.Opening);
+                bool cleaning = WindowClearing.RightCleanHoldsOwnTarget(sash.Opening);
                 if (closeTarget == null)
                 {
                     if (!open || cleaning) continue;
@@ -52,7 +52,7 @@ namespace SeamlessInteriors
             ShootThroughWindow.PlaceOnSash(sash, gameObject, box, SASH_CLOSE_MARGIN, SASH_CLOSE_DEPTH);
 
             var hold = gameObject.AddComponent<TimedHoldInteraction>();
-            hold.m_DefaultHoverText = new LocalizedString { m_LocalizationID = SeamlessInteriorsMod.CLOSE_WINDOW_HOVER_WITH_CLEAN };
+            hold.m_DefaultHoverText = new LocalizedString { m_LocalizationID = WindowClearing.CLOSE_WINDOW_HOVER_WITH_CLEAN };
             hold.m_DefaultHoldText = new LocalizedString { m_LocalizationID = SASH_CLOSE_HOLD };
             hold.m_DefaultHoldTime = WindowSashes.SASH_OPEN_HOLD_SECONDS;
 
@@ -65,7 +65,7 @@ namespace SeamlessInteriors
             hold.AddEventCallback(InteractionEventType.HoldEnd, done);
 
             s_SashCloseTargets.Add(closeTarget);
-            SeamlessInteriorsMod.s_ExtraCrosshairTargets.Add(gameObject);
+            WindowClearing.s_ExtraCrosshairTargets.Add(gameObject);
             return closeTarget;
         }
 
@@ -75,7 +75,7 @@ namespace SeamlessInteriors
             bool full = !closeTarget.Cancelled && (closeTarget.Hold == null || closeTarget.Hold.NormalizedProgress >= SASH_CLOSE_FULL_HOLD_SHARE);
             closeTarget.Cancelled = false;
             // Started with the right button, the hold cleans the window instead.
-            if (SeamlessInteriorsMod.FinishBorrowedRightClean(closeTarget, full)) return;
+            if (WindowClearing.FinishBorrowedRightClean(closeTarget, full)) return;
             if (!full || SeamlessInteriorsMod.s_WindowPortalInstanceId == null) return;
             int state = WindowSashes.StateOf(closeTarget.Sash);
             if (WindowSashes.IsRoomWindowOpen(SeamlessInteriorsMod.s_WindowPortalInstanceId, state)) WindowSashes.ToggleWindowOpen(state, closeTarget.GameObject);
@@ -93,10 +93,10 @@ namespace SeamlessInteriors
         internal static void DropSashCloseTarget(int index)
         {
             var closeTarget = s_SashCloseTargets[index];
-            if (SeamlessInteriorsMod.s_RightCleanBorrowedFrom == closeTarget && SeamlessInteriorsMod.s_RightCleanTarget != null) SeamlessInteriorsMod.EndRightClean(SeamlessInteriorsMod.s_RightCleanTarget);
+            if (WindowClearing.s_RightCleanBorrowedFrom == closeTarget && WindowClearing.s_RightCleanTarget != null) WindowClearing.EndRightClean(WindowClearing.s_RightCleanTarget);
             s_SashCloseTargets.RemoveAt(index);
             if (closeTarget.GameObject == null) return;
-            SeamlessInteriorsMod.s_ExtraCrosshairTargets.Remove(closeTarget.GameObject);
+            WindowClearing.s_ExtraCrosshairTargets.Remove(closeTarget.GameObject);
             if (LiveObjectCheck.IsAlive(closeTarget.GameObject)) Object.Destroy(closeTarget.GameObject);
         }
     }

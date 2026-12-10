@@ -194,7 +194,7 @@ namespace SeamlessInteriors
                 DoorWindowCleanKey = s_PrefDoorWindowCleanKey?.Value ?? KeyCode.Z;
                 WindowGlassKey = s_PrefWindowGlassKey?.Value ?? KeyCode.X;
                 FrostAndSnowBuildUp = s_PrefWindowFrostSnowBuildUp?.Value ?? true;
-                WindowFrostReturnsAfter = Mathf.Clamp(s_PrefWindowFrostReturnHours?.Value ?? 48f, 0f, 240f);
+                WindowFrostReturnsAfter = Mathf.Clamp(WindowFrostState.s_PrefWindowFrostReturnHours?.Value ?? 48f, 0f, 240f);
                 WindowsStartClean = s_PrefClearWindowPanes?.Value ?? false;
                 SnowInWindowFrames = s_PrefInsideOutShowSnowSlab?.Value ?? true;
                 WindowViewSharpness = Mathf.Clamp(s_PrefWindowPortalResolutionScale?.Value ?? 1f, 0.25f, 1f);
@@ -224,9 +224,9 @@ namespace SeamlessInteriors
                 Set(s_PrefBreakableGlass, BreakableGlass);
                 Set(s_PrefDoorWindowCleanKey, DoorWindowCleanKey);
                 Set(s_PrefWindowGlassKey, WindowGlassKey);
-                if (s_PrefWindowFrostSnowBuildUp != null && s_PrefWindowFrostSnowBuildUp.Value != FrostAndSnowBuildUp) MarkWindowCoverDirty();
+                if (s_PrefWindowFrostSnowBuildUp != null && s_PrefWindowFrostSnowBuildUp.Value != FrostAndSnowBuildUp) CoverLayers.MarkWindowCoverDirty();
                 Set(s_PrefWindowFrostSnowBuildUp, FrostAndSnowBuildUp);
-                Set(s_PrefWindowFrostReturnHours, WindowFrostReturnsAfter);
+                Set(WindowFrostState.s_PrefWindowFrostReturnHours, WindowFrostReturnsAfter);
                 Set(s_PrefClearWindowPanes, WindowsStartClean);
                 Set(s_PrefInsideOutShowSnowSlab, SnowInWindowFrames);
                 Set(s_PrefWindowPortalResolutionScale, WindowViewSharpness);

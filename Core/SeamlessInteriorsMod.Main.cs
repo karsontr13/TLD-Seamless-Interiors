@@ -75,12 +75,12 @@ namespace SeamlessInteriors
         private static MelonPreferences_Entry<bool> s_PrefEnableWindowGroundGlow;
         private static MelonPreferences_Entry<float> s_PrefWindowGroundGlowStrength;
 
-        private static MelonPreferences_Entry<bool> s_PrefEnableWindowPortals;
-        private static MelonPreferences_Entry<bool> s_PrefWindowFrostSnowBuildUp;
+        internal static MelonPreferences_Entry<bool> s_PrefEnableWindowPortals;
+        internal static MelonPreferences_Entry<bool> s_PrefWindowFrostSnowBuildUp;
         private static MelonPreferences_Entry<int> s_PrefWindowPortalLimit;
         private static MelonPreferences_Entry<float> s_PrefWindowPortalResolutionScale;
-        private static MelonPreferences_Entry<bool> s_PrefClearWindowPanes;
-        private static MelonPreferences_Entry<bool> s_PrefCleanWindowsByHand;
+        internal static MelonPreferences_Entry<bool> s_PrefClearWindowPanes;
+        internal static MelonPreferences_Entry<bool> s_PrefCleanWindowsByHand;
         private static MelonPreferences_Entry<bool> s_PrefOpenableWindows;
         internal static bool OpenableWindows => s_PrefOpenableWindows?.Value ?? true;
         private static MelonPreferences_Entry<bool> s_PrefBreakableGlass;
@@ -88,8 +88,8 @@ namespace SeamlessInteriors
         private const float DEFAULT_INDOOR_MOONLIGHT_SHARE = 0.35f;
         private static MelonPreferences_Entry<float> s_PrefIndoorMoonlightShare;
         internal static float IndoorMoonlightShare => Mathf.Clamp01(s_PrefIndoorMoonlightShare?.Value ?? DEFAULT_INDOOR_MOONLIGHT_SHARE);
-        private static MelonPreferences_Entry<KeyCode> s_PrefDoorWindowCleanKey;
-        private static MelonPreferences_Entry<KeyCode> s_PrefWindowGlassKey;
+        internal static MelonPreferences_Entry<KeyCode> s_PrefDoorWindowCleanKey;
+        internal static MelonPreferences_Entry<KeyCode> s_PrefWindowGlassKey;
 
         public static bool IsChimneySmokeEnabled => s_PrefEnableChimneySmoke?.Value ?? true;
         public static bool IsWindowGlowEnabled => s_PrefEnableWindowGlow?.Value ?? true;
@@ -342,7 +342,7 @@ namespace SeamlessInteriors
             );
 
             // How long a cleaned window stays clean (WindowFrostState.cs). New key.
-            s_PrefWindowFrostReturnHours = s_PrefCategory.CreateEntry<float>(
+            WindowFrostState.s_PrefWindowFrostReturnHours = s_PrefCategory.CreateEntry<float>(
                 "WindowFrostReturnHours",
                 48f,
                 "Windows Frost Over Again After",
@@ -351,13 +351,13 @@ namespace SeamlessInteriors
 
             // How much faster the frost returns in heavy weather. New keys. Not on the
             // settings page: tuned by eye, like the frost strengths.
-            s_PrefWindowFrostHeavySnowRate = s_PrefCategory.CreateEntry<float>(
+            WindowFrostState.s_PrefWindowFrostHeavySnowRate = s_PrefCategory.CreateEntry<float>(
                 "WindowFrostHeavySnowRate",
                 2f,
                 "Window Frost Rate In Heavy Snow",
                 "How many times faster a cleaned window frosts over again while it is snowing heavily. 1: no faster."
             );
-            s_PrefWindowFrostBlizzardRate = s_PrefCategory.CreateEntry<float>(
+            WindowFrostState.s_PrefWindowFrostBlizzardRate = s_PrefCategory.CreateEntry<float>(
                 "WindowFrostBlizzardRate",
                 4f,
                 "Window Frost Rate In A Blizzard",
@@ -516,20 +516,20 @@ namespace SeamlessInteriors
             tickStart = PerfProbe.Step("TickJunkFlagView", tickStart);
 
             // The player cleaning one window by hand. (see SeamlessInteriorsMod.WindowClearing.cs)
-            TickWindowClearing();
+            WindowClearing.TickWindowClearing();
             tickStart = PerfProbe.Step("TickWindowClearing", tickStart);
 
             // Heavy weather brings the frost back sooner, and a fire in a building holds it off its
             // cleaned windows. (see SeamlessInteriorsMod.WindowFrostState.cs)
-            TickWindowFrostWeather();
+            WindowFrostState.TickWindowFrostWeather();
             tickStart = PerfProbe.Step("TickWindowFrostWeather", tickStart);
-            TickWindowFrostFires();
+            WindowFrostState.TickWindowFrostFires();
             tickStart = PerfProbe.Step("TickWindowFrostFires", tickStart);
-            TickWindowFrostReturn();
+            WindowFrostState.TickWindowFrostReturn();
             tickStart = PerfProbe.Step("TickWindowFrostReturn", tickStart);
             WindowSashes.TickOutsideOpenWindows();  // open windows seen from outside, taken down first on the way in
             tickStart = PerfProbe.Step("TickOutsideOpenWindows", tickStart);
-            TickWindowCoverLayers();   // the frost and snow drawn on the room's glass
+            CoverLayers.TickWindowCoverLayers();   // the frost and snow drawn on the room's glass
             tickStart = PerfProbe.Step("TickWindowCoverLayers", tickStart);
             WindowSashes.TickWindowSashes();        // windows that open (see SeamlessInteriorsMod.WindowSashes.cs)
             tickStart = PerfProbe.Step("TickWindowSashes", tickStart);
@@ -541,12 +541,12 @@ namespace SeamlessInteriors
             tickStart = PerfProbe.Step("TickThrownIn", tickStart);
             OpenWindowAir.TickOpenWindowAir();       // and the cold and wind they let in (SeamlessInteriorsMod.OpenWindowAir.cs)
             tickStart = PerfProbe.Step("TickOpenWindowAir", tickStart);
-            TickWindowDrifts();        // and the snow the wind blows in through them (SeamlessInteriorsMod.WindowSnowIngress.cs)
+            WindowSnowIngress.TickWindowDrifts();        // and the snow the wind blows in through them (SeamlessInteriorsMod.WindowSnowIngress.cs)
             tickStart = PerfProbe.Step("TickWindowDrifts", tickStart);
-            TickWindowGlassWork();     // taking glass out and putting it back (SeamlessInteriorsMod.WindowGlassItem.cs)
+            WindowGlassItem.TickWindowGlassWork();     // taking glass out and putting it back (SeamlessInteriorsMod.WindowGlassItem.cs)
             WindowClimb.TickWindowClimbs();        // and climbing through them (SeamlessInteriorsMod.WindowClimb.cs)
             tickStart = PerfProbe.Step("TickWindowClimbs", tickStart);
-            TickGlassBreakSound();     // and the sound of glass breaking (SeamlessInteriorsMod.BrokenGlass.cs)
+            BrokenGlass.TickGlassBreakSound();     // and the sound of glass breaking (SeamlessInteriorsMod.BrokenGlass.cs)
 
             // Room objects a building's row hides stay hidden. (see HideRoomObjectsByRow)
             KeepRowHiddenRoomObjectsOff();
@@ -949,7 +949,7 @@ namespace SeamlessInteriors
 
                 // Which windows are frosted is remembered per building, not per save, so it goes
                 // the same way. Every route to a different save passes through here.
-                ForgetAllWindowStates();
+                WindowFrostState.ForgetAllWindowStates();
 
                 // The main menu is where deleted saves first show up as data without an owner; the sweep is tried here and again by the ticker in OnUpdate if the save list is still loading (see SaveDeletion.cs).
                 SaveDeletion.SweepDeletedSaveData("main menu", true);

@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class HallWindows
     {
         // Community Hall windows: the lower three panes tilt in as hoppers and the upper middle one swings in as a casement, after the frame is squared.
 
@@ -17,7 +17,7 @@ namespace SeamlessInteriors
         // The strip on the hinge jamb: this far into the jamb, this far out over the opening.
         private const float HINGE_STRIP_TUCK = 0.006f, HINGE_STRIP_WIDTH = 0.02f;
 
-        private static void SetSashMaterial(WindowSash sash, Material material)
+        internal static void SetSashMaterial(WindowSash sash, Material material)
         {
             sash.GameObject.GetComponent<MeshRenderer>().sharedMaterial = material;
             if (sash.HingeStrip != null) sash.HingeStrip.GetComponent<MeshRenderer>().sharedMaterial = material;
@@ -26,7 +26,7 @@ namespace SeamlessInteriors
         private const float HALL_MULLION_NEAR = 0.19f, HALL_MULLION_FAR = 0.42f;
         private const float HALL_TRANSOM_LOW = -0.37f, HALL_TRANSOM_HIGH = -0.17f;
 
-        private static bool IsHallWindow(InteriorWindowOpening opening) { return WindowSashes.IsWindowModel(opening, HALL_GLASS_MODELS); }
+        internal static bool IsHallWindow(InteriorWindowOpening opening) { return WindowSashes.IsWindowModel(opening, HALL_GLASS_MODELS); }
 
         // ─── SQUARING THE FRAME ───
 
@@ -34,15 +34,15 @@ namespace SeamlessInteriors
         // Buildings copied from it get the squared meshes.
         internal static void PrepareTemplateHallWindows(InteriorConfig config, string baseName)
         {
-            if (s_PrefEnableWindowPortals == null || !s_PrefEnableWindowPortals.Value) return;
+            if (SeamlessInteriorsMod.s_PrefEnableWindowPortals == null || !SeamlessInteriorsMod.s_PrefEnableWindowPortals.Value) return;
             GameObject template;
             if (!Environment.s_PristineTemplates.TryGetValue(baseName, out template) || template == null || !HasHallGlass(template)) return;
 
             try
             {
                 var startedAt = System.Diagnostics.Stopwatch.StartNew();
-                var openings = FindInteriorWindowOpenings(new SeamlessInteriorInstance(config) { MasterInterior = template });
-                s_WindowOpeningsFound.Remove(template.GetInstanceID());
+                var openings = WindowOpenings.FindInteriorWindowOpenings(new SeamlessInteriorInstance(config) { MasterInterior = template });
+                WindowOpenings.s_WindowOpeningsFound.Remove(template.GetInstanceID());
                 SquareHallWindows(openings);
                 ModLogger.Info($"[HALL-WINDOW] {baseName}: the hall windows were prepared on the template in {startedAt.Elapsed.TotalMilliseconds:F0} ms.");
             }
@@ -61,7 +61,7 @@ namespace SeamlessInteriors
 
         // Before the room's covers measure its glass. The frame becomes a readable copy read from the GPU; the
         // glass a copy of its own. Each window's mullions and transom are then made straight, even and symmetric.
-        private static void SquareHallWindows(List<InteriorWindowOpening> openings)
+        internal static void SquareHallWindows(List<InteriorWindowOpening> openings)
         {
             try
             {
@@ -76,7 +76,7 @@ namespace SeamlessInteriors
                 if (!frameMeshFilter.sharedMesh.isReadable)
                 {
                     var renderer = frameMeshFilter.GetComponent<MeshRenderer>();
-                    var copy = ReadableCopyFromGpu(frameMeshFilter.sharedMesh, renderer != null ? renderer.sharedMaterials.Length : 1);
+                    var copy = SeamlessInteriorsMod.ReadableCopyFromGpu(frameMeshFilter.sharedMesh, renderer != null ? renderer.sharedMaterials.Length : 1);
                     if (copy == null)
                     {
                         ModLogger.Warning("[HALL-WINDOW] The frame could not be copied from the GPU.");
@@ -132,7 +132,7 @@ namespace SeamlessInteriors
         // The building's own window frames, seen from outside, are squared like the room's, on copies so the scene's meshes stay the game's.
         private const string HALL_SHELL_WINDOWS = "STR_CommunityHallWindowsA_LOD";
 
-        private static void SquareHallShell(SeamlessInteriorInstance instance, List<ShellAperture> apertures, List<int> roomWindows, List<InteriorWindowOpening> roomOpenings)
+        internal static void SquareHallShell(SeamlessInteriorInstance instance, List<ShellAperture> apertures, List<int> roomWindows, List<InteriorWindowOpening> roomOpenings)
         {
             try
             {
@@ -308,7 +308,7 @@ namespace SeamlessInteriors
         private const float NARROW_PAIR_ROW_TOLERANCE = 0.02f, NARROW_PAIR_MAXIMUM_GAP = 0.1f;
 
         // The narrow window's upper casements meet on the middle with no mullion, so their snow bank is one piece across the gap.
-        private static void JoinNarrowHallUpperPanes(List<float[]> panes)
+        internal static void JoinNarrowHallUpperPanes(List<float[]> panes)
         {
             if (panes == null || panes.Count < 2) return;
             float highestTop = float.MinValue;
@@ -333,10 +333,10 @@ namespace SeamlessInteriors
             panes.Remove(rightPane);
         }
 
-        private const string MULLION_TOP = "SI_MullionTop_";
+        internal const string MULLION_TOP = "SI_MullionTop_";
         // By the building's window: the upper mullion shown outside while its casements are shut.
-        private static readonly Dictionary<string, GameObject> s_HallMullionTops = new Dictionary<string, GameObject>();
-        private static string MullionTopKey(SeamlessInteriorInstance instance, int aperture)
+        internal static readonly Dictionary<string, GameObject> s_HallMullionTops = new Dictionary<string, GameObject>();
+        internal static string MullionTopKey(SeamlessInteriorInstance instance, int aperture)
         {
             return (instance != null && instance.ExteriorShell != null ? instance.ExteriorShell.GetInstanceID() : 0) + ":" + aperture;
         }
@@ -729,9 +729,9 @@ namespace SeamlessInteriors
         private static List<WindowSash> BuildHingedSashesForModel(InteriorWindowOpening opening, int index, out string why)
         {
             why = null;
-            if (IsGarageWindow(opening)) return BuildGarageSashes(opening, index, out why);
-            if (IsSingleCasementWindow(opening)) return BuildSingleCasement(opening, index, out why);
-            if (IsRadarUpperCasement(opening)) return BuildRadarCasement(opening, index, out why);
+            if (GarageWindows.IsGarageWindow(opening)) return GarageWindows.BuildGarageSashes(opening, index, out why);
+            if (SingleCasements.IsSingleCasementWindow(opening)) return SingleCasements.BuildSingleCasement(opening, index, out why);
+            if (SingleCasements.IsRadarUpperCasement(opening)) return SingleCasements.BuildRadarCasement(opening, index, out why);
             MeshFilter glassMeshFilter;
             List<Vector4> lower, upper;
             if (!HallPanes(opening, out glassMeshFilter, out lower, out upper)) { why = "its panes could not be read"; return null; }
@@ -762,8 +762,8 @@ namespace SeamlessInteriors
         }
 
         // A sash over the given panes, hinged on their bottom edge (tilting in) or on a side (swinging in).
-        private static WindowSash BuildHingedSash(InteriorWindowOpening opening, int index, int state, List<Vector4> panes, bool side, bool hingeRight,
-                                                  MeshFilter glassMeshFilter, MeshFilter frameMeshFilter, float mullionLeft, float mullionRight, float mullionBottom, float bar = WindowSashes.SASH_BAR, float barSpan = GARAGE_BAR_SPAN)
+        internal static WindowSash BuildHingedSash(InteriorWindowOpening opening, int index, int state, List<Vector4> panes, bool side, bool hingeRight,
+                                                  MeshFilter glassMeshFilter, MeshFilter frameMeshFilter, float mullionLeft, float mullionRight, float mullionBottom, float bar = WindowSashes.SASH_BAR, float barSpan = GarageWindows.GARAGE_BAR_SPAN)
         {
             Transform paneRoot = opening.PaneRoot;
             string name = "SI_Sash_" + state + (hingeRight ? "R" : "");
@@ -987,7 +987,7 @@ namespace SeamlessInteriors
 
         private static readonly Dictionary<Mesh, SharedGlassCut> s_SharedGlassCuts = new Dictionary<Mesh, SharedGlassCut>();
 
-        private static int[] SharedGlassBaseTriangles(Mesh mesh)
+        internal static int[] SharedGlassBaseTriangles(Mesh mesh)
         {
             SharedGlassCut cut;
             if (s_SharedGlassCuts.TryGetValue(mesh, out cut)) return cut.Base;
@@ -1041,8 +1041,8 @@ namespace SeamlessInteriors
         internal static void FollowHallFrost(WindowSash hopper)
         {
             GameObject frost = null;
-            WindowCoverLayer layer = null;
-            if (WindowCoverLayers && hopper.Opening < s_CoverLayers.Count) layer = s_CoverLayers[hopper.Opening];
+            CoverLayers.WindowCoverLayer layer = null;
+            if (CoverLayers.WindowCoverLayers && hopper.Opening < CoverLayers.s_CoverLayers.Count) layer = CoverLayers.s_CoverLayers[hopper.Opening];
             if (layer != null) frost = layer.FrostGameObject;
             WindowSash casement = null;
             foreach (var windowSash in WindowSashes.s_WindowSashes) if (windowSash != hopper && windowSash.Opening == hopper.Opening && windowSash.HingedPanes != null) casement = windowSash;
@@ -1058,11 +1058,11 @@ namespace SeamlessInteriors
                 if (windowSash != null && windowSash.LowFrost != null && frost != null && windowSash.LowFrost.activeSelf != frost.activeSelf) windowSash.LowFrost.SetActive(frost.activeSelf);
         }
 
-        private static void SplitHallFrost(WindowSash hopper, WindowSash casement, WindowCoverLayer layer)
+        private static void SplitHallFrost(WindowSash hopper, WindowSash casement, CoverLayers.WindowCoverLayer layer)
         {
             var meshFilter = layer.FrostGameObject.GetComponent<MeshFilter>();
             if (meshFilter == null || meshFilter.sharedMesh == null) return;
-            var opening = s_WindowPortalOpenings[hopper.Opening];
+            var opening = SeamlessInteriorsMod.s_WindowPortalOpenings[hopper.Opening];
             Vector3 origin = opening.GlassCenter, upDirection = opening.Up, rightDirection = opening.Right, outwardDirection = opening.Outward;
             var vertices = WindowSashes.CopyVerts(meshFilter.sharedMesh);
             var baseTextureCoordinates = meshFilter.sharedMesh.uv;
@@ -1179,7 +1179,7 @@ namespace SeamlessInteriors
 
         // An open sash carries its panes' part of the cover cut from the building, so it reads as glass from outside
         //.
-        internal static void KeepHallSashCovers(string instanceId, int roomWindow, WindowCoverLayer layer, InteriorWindowOpening opening)
+        internal static void KeepHallSashCovers(string instanceId, int roomWindow, CoverLayers.WindowCoverLayer layer, InteriorWindowOpening opening)
         {
             OutsideSash kept = null;
             foreach (var held in WindowSashes.s_OutsideSashes)
@@ -1199,7 +1199,7 @@ namespace SeamlessInteriors
                     if (gameObject != null && gameObject.activeSelf != layer.FrostGameObject.activeSelf) gameObject.SetActive(layer.FrostGameObject.activeSelf);
         }
 
-        private static void MakeHallSashCovers(OutsideSash held, WindowCoverLayer layer, OutsideOpenCut cut, InteriorWindowOpening opening)
+        private static void MakeHallSashCovers(OutsideSash held, CoverLayers.WindowCoverLayer layer, OutsideOpenCut cut, InteriorWindowOpening opening)
         {
             if (cut.Own == null || layer.Panes == null) return;
             Vector3[] vertices = WindowSashes.CopyVerts(cut.Own);
@@ -1263,7 +1263,7 @@ namespace SeamlessInteriors
 
         // The cover quad without the cells of its lower row (mask 1, the hoppers) and its upper middle pane (mask 2;
         // on a narrow window the whole upper row, the strip between its panes with it).
-        internal static void CutHallOutsideFrost(WindowCoverLayer layer, int mask, bool whole = false, bool upper = false)
+        internal static void CutHallOutsideFrost(CoverLayers.WindowCoverLayer layer, int mask, bool whole = false, bool upper = false)
         {
             if (layer.Panes == null || (layer.Panes.Count < 2 && !whole && !upper)) return;
             var meshFilter = layer.FrostGameObject.GetComponent<MeshFilter>();
@@ -1353,9 +1353,9 @@ namespace SeamlessInteriors
         private const float HALL_SASH_TARGET_GAP = 0.01f;
 
         // The low row's hold target over its panes, in front of the window's own; on the narrow window it only cleans.
-        private static void AddHallLowRowTarget(int index)
+        internal static void AddHallLowRowTarget(int index)
         {
-            var opening = s_WindowPortalOpenings[index];
+            var opening = SeamlessInteriorsMod.s_WindowPortalOpenings[index];
             MeshFilter glassMeshFilter;
             List<Vector4> lower, upper;
             if (!HallPanes(opening, out glassMeshFilter, out lower, out upper) || lower.Count == 0) return;
@@ -1366,22 +1366,22 @@ namespace SeamlessInteriors
                 bottom = Mathf.Min(bottom, pane.z); top = Mathf.Max(top, pane.w);
             }
             Vector3 centre = opening.GlassCenter + opening.Right * ((left + right) * 0.5f) + opening.Up * ((bottom + top) * 0.5f)
-                           - opening.Outward * (CLEAN_TARGET_PROUD + CLEAN_TARGET_DEPTH + HALL_SASH_TARGET_GAP);
-            AddCleanTarget(true, index, centre, opening.Outward, opening.Up, right - left, top - bottom);
+                           - opening.Outward * (WindowClearing.CLEAN_TARGET_PROUD + WindowClearing.CLEAN_TARGET_DEPTH + HALL_SASH_TARGET_GAP);
+            WindowClearing.AddCleanTarget(true, index, centre, opening.Outward, opening.Up, right - left, top - bottom);
         }
 
         // The casement's hold target, in front of the window's own over its pane.
-        private static void AddHallCasementTarget(int index)
+        internal static void AddHallCasementTarget(int index)
         {
-            var opening = s_WindowPortalOpenings[index];
+            var opening = SeamlessInteriorsMod.s_WindowPortalOpenings[index];
             MeshFilter glassMeshFilter;
             List<Vector4> lower, upper;
             if (!HallPanes(opening, out glassMeshFilter, out lower, out upper)) return;
             // The narrow window's pair is held as one, over both its upper panes.
             var pane = upper.Count == 2 ? new Vector4(upper[0].x, upper[1].y, Mathf.Min(upper[0].z, upper[1].z), Mathf.Max(upper[0].w, upper[1].w)) : upper[1];
             Vector3 centre = opening.GlassCenter + opening.Right * ((pane.x + pane.y) * 0.5f) + opening.Up * ((pane.z + pane.w) * 0.5f)
-                           - opening.Outward * (CLEAN_TARGET_PROUD + CLEAN_TARGET_DEPTH + HALL_SASH_TARGET_GAP);
-            var target = AddCleanTarget(true, index, centre, opening.Outward, opening.Up, pane.y - pane.x, pane.w - pane.z);
+                           - opening.Outward * (WindowClearing.CLEAN_TARGET_PROUD + WindowClearing.CLEAN_TARGET_DEPTH + HALL_SASH_TARGET_GAP);
+            var target = WindowClearing.AddCleanTarget(true, index, centre, opening.Outward, opening.Up, pane.y - pane.x, pane.w - pane.z);
             if (target != null) target.StateId = index + CASEMENT_STATE;
         }
     }
