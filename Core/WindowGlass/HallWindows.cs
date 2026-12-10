@@ -108,9 +108,7 @@ namespace SeamlessInteriors
                     MeshFilter unused;
                     List<Vector4> lower, upper;
                     if (HallPanes(interiorWindowOpening, out unused, out lower, out upper) && lower.Count == 2)
-                        moved += SquareNarrowWindow(interiorWindowOpening.GlassCenter, interiorWindowOpening.Right, interiorWindowOpening.Up, interiorWindowOpening.Outward, interiorWindowOpening.GlassWidth, interiorWindowOpening.GlassHeight,
-                            new[] { frameWorld, glassWorld }, new[] { frameLocal, glassLocal }, new[] { toFrame, toGlass },
-                            new[] { frameTris, null }, new[] { frameTextureCoordinate, null }, (set, index) => set == 1, NARROW_UPPER_GLASS_IN, caps, null);
+                        moved += SquareNarrowWindow(new WindowBasis { Center = interiorWindowOpening.GlassCenter, Right = interiorWindowOpening.Right, Up = interiorWindowOpening.Up, Outward = interiorWindowOpening.Outward }, interiorWindowOpening.GlassWidth, interiorWindowOpening.GlassHeight, new[] { frameWorld, glassWorld }, new[] { frameLocal, glassLocal }, new[] { toFrame, toGlass }, new[] { frameTris, null }, new[] { frameTextureCoordinate, null }, (set, index) => set == 1, NARROW_UPPER_GLASS_IN, caps, null);
                     else moved += SquareHallWindow(interiorWindowOpening, frameWorld, glassWorld, frameLocal, glassLocal, toFrame, toGlass);
                 }
                 frameMeshFilter.sharedMesh.vertices = frameLocal;
@@ -164,8 +162,7 @@ namespace SeamlessInteriors
                     foreach (int apertureIndex in big)
                     {
                         var aperture = apertures[apertureIndex];
-                        moved += SquareWindowGrid(aperture.Center, aperture.Right, aperture.Up, aperture.Outward * -1f, aperture.Width, aperture.Height,
-                                                  new[] { world }, new[] { local }, new[] { toLocal });
+                        moved += SquareWindowGrid(new WindowBasis { Center = aperture.Center, Right = aperture.Right, Up = aperture.Up, Outward = aperture.Outward * -1f }, aperture.Width, aperture.Height, new[] { world }, new[] { local }, new[] { toLocal });
                     }
                     // The narrow ones lose their upper mullion outside too; only the meshes with their own frame faces.
                     var caps = new List<MullionCap>();
@@ -182,8 +179,7 @@ namespace SeamlessInteriors
                         {
                             var aperture = apertures[apertureIndex];
                             var pieces = isLodZero ? new List<MullionPiece>() : null;
-                            moved += SquareNarrowWindow(aperture.Center, aperture.Right, aperture.Up, aperture.Outward * -1f, aperture.Width, aperture.Height,
-                                new[] { world }, new[] { local }, new[] { toLocal }, new[] { triangles }, new[] { textureCoordinates }, (set, index) => glass.Contains(index), 0f, caps, pieces);
+                            moved += SquareNarrowWindow(new WindowBasis { Center = aperture.Center, Right = aperture.Right, Up = aperture.Up, Outward = aperture.Outward * -1f }, aperture.Width, aperture.Height, new[] { world }, new[] { local }, new[] { toLocal }, new[] { triangles }, new[] { textureCoordinates }, (set, index) => glass.Contains(index), 0f, caps, pieces);
                             if (pieces != null && pieces.Count > 0) AddMullionTop(meshFilter, pieces[0], apertureIndex, MullionTopKey(instance, apertureIndex));
                         }
                         meshFilter.sharedMesh.uv = textureCoordinates;
@@ -217,14 +213,12 @@ namespace SeamlessInteriors
         private static int SquareHallWindow(InteriorWindowOpening opening, Vector3[] frameWorld, Vector3[] glassWorld,
                                             Vector3[] frameLocal, Vector3[] glassLocal, Matrix4x4 toFrame, Matrix4x4 toGlass)
         {
-            return SquareWindowGrid(opening.GlassCenter, opening.Right, opening.Up, opening.Outward, opening.GlassWidth, opening.GlassHeight,
-                new[] { frameWorld, glassWorld }, new[] { frameLocal, glassLocal }, new[] { toFrame, toGlass });
+            return SquareWindowGrid(new WindowBasis { Center = opening.GlassCenter, Right = opening.Right, Up = opening.Up, Outward = opening.Outward }, opening.GlassWidth, opening.GlassHeight, new[] { frameWorld, glassWorld }, new[] { frameLocal, glassLocal }, new[] { toFrame, toGlass });
         }
 
         // The three-column window at c: O points to the side its frame faces are on (into the room inside, out of
         // the building for the shell's), width and height its glass's. Points of each mesh set are moved in local.
-        private static int SquareWindowGrid(Vector3 center, Vector3 rightDirection, Vector3 upDirection, Vector3 outwardDirection, float width, float height,
-                                            Vector3[][] worlds, Vector3[][] locals, Matrix4x4[] toLocals)
+        private static int SquareWindowGrid(WindowBasis basis, float width, float height, Vector3[][] worlds, Vector3[][] locals, Matrix4x4[] toLocals)
         {
             float halfWidth = width * 0.5f + 0.05f, halfHeight = height * 0.5f + 0.08f;
             var pts = new List<HallPoint>();
@@ -233,8 +227,8 @@ namespace SeamlessInteriors
                 var world = worlds[set];
                 for (int innerIndex = 0; innerIndex < world.Length; innerIndex++)
                 {
-                    Vector3 cornerOffset = world[innerIndex] - center;
-                    float rightCoordinate = Vector3.Dot(cornerOffset, rightDirection), upCoordinate = Vector3.Dot(cornerOffset, upDirection), outwardCoordinate = Vector3.Dot(cornerOffset, outwardDirection);
+                    Vector3 cornerOffset = world[innerIndex] - basis.Center;
+                    float rightCoordinate = Vector3.Dot(cornerOffset, basis.Right), upCoordinate = Vector3.Dot(cornerOffset, basis.Up), outwardCoordinate = Vector3.Dot(cornerOffset, basis.Outward);
                     if (Mathf.Abs(rightCoordinate) < halfWidth && Mathf.Abs(upCoordinate) < halfHeight && outwardCoordinate > -0.09f && outwardCoordinate < 0.035f)
                         pts.Add(new HallPoint { Set = set, Index = innerIndex, Right = rightCoordinate, Up = upCoordinate, Outward = outwardCoordinate });
                 }
@@ -291,7 +285,7 @@ namespace SeamlessInteriors
                     upCoordinate = transomAt + side.x / side.y;
                 }
                 if (rightCoordinate == hallPoint.Right && upCoordinate == hallPoint.Up) continue;
-                Vector3 world = center + rightDirection * rightCoordinate + upDirection * upCoordinate + outwardDirection * hallPoint.Outward;
+                Vector3 world = basis.Center + basis.Right * rightCoordinate + basis.Up * upCoordinate + basis.Outward * hallPoint.Outward;
                 locals[hallPoint.Set][hallPoint.Index] = toLocals[hallPoint.Set].MultiplyPoint3x4(world);
                 moved++;
             }
@@ -380,12 +374,10 @@ namespace SeamlessInteriors
 
         // Squares the mullion on the window's middle and levels the transom; the mullion's upper part is taken down
         // to the transom's top, its texture kept to scale, and the cut end is given to caps.
-        private static int SquareNarrowWindow(Vector3 center, Vector3 rightDirection, Vector3 upDirection, Vector3 outwardDirection, float width, float height,
-                                              Vector3[][] worlds, Vector3[][] locals, Matrix4x4[] toLocals, int[][] triangles, Vector2[][] uvs,
-                                              System.Func<int, int, bool> isGlass, float upperGlassIn, List<MullionCap> caps, List<MullionPiece> pieces)
+        private static int SquareNarrowWindow(WindowBasis basis, float width, float height, Vector3[][] worlds, Vector3[][] locals, Matrix4x4[] toLocals, int[][] triangles, Vector2[][] uvs, System.Func<int, int, bool> isGlass, float upperGlassIn, List<MullionCap> caps, List<MullionPiece> pieces)
         {
-            CollectNarrowWindowPoints(width, height, worlds, center, rightDirection, upDirection, outwardDirection, out List<HallPoint> pts, out Dictionary<int, int>[] hoursByWindow);
-            CollectMullionTriangles(worlds, triangles, hoursByWindow, pts, isGlass, out HashSet<int> tall, out List<int> tallTris);
+            CollectNarrowWindowPoints(width, height, worlds, basis, out List<HallPoint> pts, out Dictionary<int, int>[] pointByVertex);
+            CollectMullionTriangles(worlds, triangles, pointByVertex, pts, isGlass, out HashSet<int> tall, out List<int> tallTris);
             Vector2 mid = FitMullionCentreLine(tall, pts);
             System.Func<HallPoint, bool> inMid = hallPoint => Mathf.Abs(hallPoint.Right - (mid.x + mid.y * hallPoint.Up)) < NARROW_MULLION_ZONE;
             System.Func<HallPoint, bool> inTransom = hallPoint => hallPoint.Up > NARROW_TRANSOM_LOW && hallPoint.Up < NARROW_TRANSOM_HIGH;
@@ -420,38 +412,38 @@ namespace SeamlessInteriors
                 return Vector2.Lerp(textureCoordinates[otherHallPoint.Index], textureCoordinates[hallPoint.Index], share);
             };
 
-            KeepPieceAboveTransom(pieces, tallTris, uvs, pts, transomAt, center, rightDirection, newRightCoordinates, upDirection, transomTop, outwardDirection, partner, textureCoordinateAtTransom);
+            KeepPieceAboveTransom(pieces, tallTris, uvs, pts, transomAt, basis, newRightCoordinates, transomTop, partner, textureCoordinateAtTransom);
 
-            CapShortenedMullion(tall, pts, transomAt, textureCoordinateAtTransom, uvs, tallTris, newRightCoordinates, center, rightDirection, upDirection, transomTop, outwardDirection, caps);
+            CapShortenedMullion(tall, pts, transomAt, textureCoordinateAtTransom, uvs, tallTris, newRightCoordinates, basis, transomTop, caps);
 
             int moved = 0;
             for (int index = 0; index < pts.Count; index++)
             {
                 var hallPoint = pts[index];
                 if (newRightCoordinates[index] == hallPoint.Right && newUpCoordinates[index] == hallPoint.Up) continue;
-                locals[hallPoint.Set][hallPoint.Index] = toLocals[hallPoint.Set].MultiplyPoint3x4(center + rightDirection * newRightCoordinates[index] + upDirection * newUpCoordinates[index] + outwardDirection * hallPoint.Outward);
+                locals[hallPoint.Set][hallPoint.Index] = toLocals[hallPoint.Set].MultiplyPoint3x4(basis.Center + basis.Right * newRightCoordinates[index] + basis.Up * newUpCoordinates[index] + basis.Outward * hallPoint.Outward);
                 moved++;
             }
             return moved;
         }
 
         // The corners of every mesh that lie in this window's space, with their window coordinates.
-        private static void CollectNarrowWindowPoints(float width, float height, Vector3[][] worlds, Vector3 center, Vector3 rightDirection, Vector3 upDirection, Vector3 outwardDirection, out List<HallPoint> pts, out Dictionary<int, int>[] hoursByWindow)
+        private static void CollectNarrowWindowPoints(float width, float height, Vector3[][] worlds, WindowBasis basis, out List<HallPoint> pts, out Dictionary<int, int>[] pointByVertex)
         {
             float halfWidth = width * 0.5f + 0.05f, halfHeight = height * 0.5f + 0.1f;
             pts = new List<HallPoint>();
-            hoursByWindow = new Dictionary<int, int>[worlds.Length];
+            pointByVertex = new Dictionary<int, int>[worlds.Length];
             for (int set = 0; set < worlds.Length; set++)
             {
-                hoursByWindow[set] = new Dictionary<int, int>();
+                pointByVertex[set] = new Dictionary<int, int>();
                 var world = worlds[set];
                 for (int innerIndex = 0; innerIndex < world.Length; innerIndex++)
                 {
-                    Vector3 cornerOffset = world[innerIndex] - center;
-                    float rightCoordinate = Vector3.Dot(cornerOffset, rightDirection), upCoordinate = Vector3.Dot(cornerOffset, upDirection), outwardCoordinate = Vector3.Dot(cornerOffset, outwardDirection);
+                    Vector3 cornerOffset = world[innerIndex] - basis.Center;
+                    float rightCoordinate = Vector3.Dot(cornerOffset, basis.Right), upCoordinate = Vector3.Dot(cornerOffset, basis.Up), outwardCoordinate = Vector3.Dot(cornerOffset, basis.Outward);
                     if (Mathf.Abs(rightCoordinate) < halfWidth && Mathf.Abs(upCoordinate) < halfHeight && outwardCoordinate > -0.12f && outwardCoordinate < 0.06f)
                     {
-                        hoursByWindow[set][innerIndex] = pts.Count;
+                        pointByVertex[set][innerIndex] = pts.Count;
                         pts.Add(new HallPoint { Set = set, Index = innerIndex, Right = rightCoordinate, Up = upCoordinate, Outward = outwardCoordinate });
                     }
                 }
@@ -459,7 +451,7 @@ namespace SeamlessInteriors
         }
 
         // The long triangles near the middle, which make up the mullion.
-        private static void CollectMullionTriangles(Vector3[][] worlds, int[][] triangles, Dictionary<int, int>[] hoursByWindow, List<HallPoint> pts, System.Func<int, int, bool> isGlass, out HashSet<int> tall, out List<int> tallTris)
+        private static void CollectMullionTriangles(Vector3[][] worlds, int[][] triangles, Dictionary<int, int>[] pointByVertex, List<HallPoint> pts, System.Func<int, int, bool> isGlass, out HashSet<int> tall, out List<int> tallTris)
         {
             // The mullion: its long triangles near the middle. Some lean 8 cm and widen as they rise (window 2), so
             // its centre line is taken from its own ends, not from the window's middle.
@@ -472,7 +464,7 @@ namespace SeamlessInteriors
                 for (int deepIndex = 0; deepIndex + 2 < triangleIndices.Length; deepIndex += 3)
                 {
                     int firstPointIndex, secondPointIndex, thirdPointIndex;
-                    if (!hoursByWindow[set].TryGetValue(triangleIndices[deepIndex], out firstPointIndex) || !hoursByWindow[set].TryGetValue(triangleIndices[deepIndex + 1], out secondPointIndex) || !hoursByWindow[set].TryGetValue(triangleIndices[deepIndex + 2], out thirdPointIndex)) continue;
+                    if (!pointByVertex[set].TryGetValue(triangleIndices[deepIndex], out firstPointIndex) || !pointByVertex[set].TryGetValue(triangleIndices[deepIndex + 1], out secondPointIndex) || !pointByVertex[set].TryGetValue(triangleIndices[deepIndex + 2], out thirdPointIndex)) continue;
                     var firstHallPoint = pts[firstPointIndex]; var secondHallPoint = pts[secondPointIndex]; var thirdHallPoint = pts[thirdPointIndex];
                     if (Mathf.Abs(firstHallPoint.Right) > NARROW_MULLION_REACH || Mathf.Abs(secondHallPoint.Right) > NARROW_MULLION_REACH || Mathf.Abs(thirdHallPoint.Right) > NARROW_MULLION_REACH) continue;
                     if (Mathf.Max(firstHallPoint.Up, Mathf.Max(secondHallPoint.Up, thirdHallPoint.Up)) - Mathf.Min(firstHallPoint.Up, Mathf.Min(secondHallPoint.Up, thirdHallPoint.Up)) < 1f) continue;
@@ -558,7 +550,7 @@ namespace SeamlessInteriors
         }
 
         // Keeps the mullion above the transom as a piece of its own.
-        private static void KeepPieceAboveTransom(List<MullionPiece> pieces, List<int> tallTris, Vector2[][] uvs, List<HallPoint> pts, float transomAt, Vector3 center, Vector3 rightDirection, float[] newRightCoordinates, Vector3 upDirection, float transomTop, Vector3 outwardDirection, Dictionary<int, int> partner, System.Func<int, Vector2> textureCoordinateAtTransom)
+        private static void KeepPieceAboveTransom(List<MullionPiece> pieces, List<int> tallTris, Vector2[][] uvs, List<HallPoint> pts, float transomAt, WindowBasis basis, float[] newRightCoordinates, float transomTop, Dictionary<int, int> partner, System.Func<int, Vector2> textureCoordinateAtTransom)
         {
             // The part above the transom, kept as a piece of its own and shown while the casements are shut, since from outside the frame needs its mullion.
             if (pieces != null && tallTris.Count > 0 && uvs[pts[tallTris[0]].Set] != null)
@@ -570,7 +562,7 @@ namespace SeamlessInteriors
                     var hallPoint = pts[index];
                     bool up = hallPoint.Up > transomAt;
                     int innerIndex;
-                    piece.World.Add(center + rightDirection * newRightCoordinates[index] + upDirection * (up ? hallPoint.Up : transomTop) + outwardDirection * hallPoint.Outward);
+                    piece.World.Add(basis.Center + basis.Right * newRightCoordinates[index] + basis.Up * (up ? hallPoint.Up : transomTop) + basis.Outward * hallPoint.Outward);
                     piece.Uv.Add(up ? uvs[hallPoint.Set][hallPoint.Index] : (partner.TryGetValue(index, out innerIndex) ? textureCoordinateAtTransom(innerIndex) : uvs[hallPoint.Set][hallPoint.Index]));
                 }
                 pieces.Add(piece);
@@ -578,7 +570,7 @@ namespace SeamlessInteriors
         }
 
         // Gives the shortened faces their texture and closes the cut end.
-        private static void CapShortenedMullion(HashSet<int> tall, List<HallPoint> pts, float transomAt, System.Func<int, Vector2> textureCoordinateAtTransom, Vector2[][] uvs, List<int> tallTris, float[] newRightCoordinates, Vector3 center, Vector3 rightDirection, Vector3 upDirection, float transomTop, Vector3 outwardDirection, List<MullionCap> caps)
+        private static void CapShortenedMullion(HashSet<int> tall, List<HallPoint> pts, float transomAt, System.Func<int, Vector2> textureCoordinateAtTransom, Vector2[][] uvs, List<int> tallTris, float[] newRightCoordinates, WindowBasis basis, float transomTop, List<MullionCap> caps)
         {
             // The shortened faces keep their texture's scale: each top point's mapping is taken back along its edge.
             var cap = new MullionCap();
@@ -592,7 +584,7 @@ namespace SeamlessInteriors
                 var hallPoint = pts[index];
                 if (hallPoint.Up <= transomAt) continue;
                 string key = Mathf.RoundToInt(newRightCoordinates[index] * 1000f) + "|" + Mathf.RoundToInt(hallPoint.Outward * 1000f);
-                if (capKeys.Add(key)) { cap.World.Add(center + rightDirection * newRightCoordinates[index] + upDirection * transomTop + outwardDirection * hallPoint.Outward); if (cap.Vertex < 0) cap.Vertex = hallPoint.Index; }
+                if (capKeys.Add(key)) { cap.World.Add(basis.Center + basis.Right * newRightCoordinates[index] + basis.Up * transomTop + basis.Outward * hallPoint.Outward); if (cap.Vertex < 0) cap.Vertex = hallPoint.Index; }
             }
             if (cap.World.Count >= 3) caps.Add(cap);
         }
@@ -844,7 +836,7 @@ namespace SeamlessInteriors
             sash.SashMesh = BuildSegmentedSashMesh(paneRoot, origin, rightDirection, upDirection, outwardDirection, bays, minimumUp, maximumUp, backOutward, frontOutward, bar);
             // Textured from the left mullion's face, its middle half: the transom's strip is narrow and edged with
             // painted lines, which streaked the bars.
-            LayBarFacesOnFrame(sash.SashMesh, paneRoot, frameMeshFilter, origin, rightDirection, upDirection, outwardDirection, mullionLeft + 0.02f, mullionBottom + 0.06f, bar != WindowSashes.SASH_BAR ? barSpan : 0f);
+            LayBarFacesOnFrame(sash.SashMesh, paneRoot, frameMeshFilter, new SashAxes { Origin = origin, First = rightDirection, Second = upDirection, Outward = outwardDirection }, mullionLeft + 0.02f, mullionBottom + 0.06f, bar != WindowSashes.SASH_BAR ? barSpan : 0f);
             sash.GameObject.AddComponent<MeshFilter>().sharedMesh = sash.SashMesh;
             var frameRenderer = frameMeshFilter.GetComponent<MeshRenderer>();
             var sashRenderer = sash.GameObject.AddComponent<MeshRenderer>();
@@ -869,7 +861,7 @@ namespace SeamlessInteriors
                 stripMesh.triangles = stris.ToArray();
                 stripMesh.RecalculateNormals();
                 stripMesh.RecalculateBounds();
-                LayBarFacesOnFrame(stripMesh, paneRoot, frameMeshFilter, origin, rightDirection, upDirection, outwardDirection, mullionLeft + 0.02f, mullionBottom + 0.06f, bar != WindowSashes.SASH_BAR ? barSpan : 0f);
+                LayBarFacesOnFrame(stripMesh, paneRoot, frameMeshFilter, new SashAxes { Origin = origin, First = rightDirection, Second = upDirection, Outward = outwardDirection }, mullionLeft + 0.02f, mullionBottom + 0.06f, bar != WindowSashes.SASH_BAR ? barSpan : 0f);
                 sash.HingeStrip = new GameObject("SI_HingeStrip");
                 sash.HingeStrip.layer = sash.GameObject.layer;
                 sash.HingeStrip.transform.SetParent(paneRoot, false);
@@ -905,9 +897,9 @@ namespace SeamlessInteriors
 
         // Each face of each bar laid on the frame's face from (a0, b0), along it and across it by the face's own
         // size: wrapping the texture across a narrow strip tore it inside faces.
-        private static void LayBarFacesOnFrame(Mesh sashMesh, Transform paneRoot, MeshFilter frameMeshFilter, Vector3 origin, Vector3 firstAxis, Vector3 secondAxis, Vector3 outwardDirection, float firstAxisStart, float secondAxisStart, float span = 0f)
+        private static void LayBarFacesOnFrame(Mesh sashMesh, Transform paneRoot, MeshFilter frameMeshFilter, SashAxes axes, float firstAxisStart, float secondAxisStart, float span = 0f)
         {
-            var frame = new FrameFaces(frameMeshFilter, origin, firstAxis, secondAxis, outwardDirection);
+            var frame = new FrameFaces(frameMeshFilter, axes.Origin, axes.First, axes.Second, axes.Outward);
             int triangle;
             Vector2 baseTextureCoordinate = Vector2.zero, perSecondAxis = Vector2.zero, perFirstAxis = Vector2.zero;
             // Taken from one face: where the sample's step across reached the next face, the texture jumped and
@@ -924,23 +916,23 @@ namespace SeamlessInteriors
             }
             var local = sashMesh.vertices;
             var world = new Vector3[local.Length];
-            for (int index = 0; index < local.Length; index++) world[index] = paneRoot.TransformPoint(local[index]) - origin;
+            for (int index = 0; index < local.Length; index++) world[index] = paneRoot.TransformPoint(local[index]) - axes.Origin;
             var textureCoordinates = new Vector2[local.Length];
             // Continuous: each piece starts where the one before it ended, wrapped within the mullion's clear lower part, and
             // whole: a wrap inside a piece stretched it.
             float lowestFirst = float.MaxValue, lowestSecond = float.MaxValue;
-            for (int index = 0; index < world.Length; index++) { lowestFirst = Mathf.Min(lowestFirst, Vector3.Dot(world[index], firstAxis)); lowestSecond = Mathf.Min(lowestSecond, Vector3.Dot(world[index], secondAxis)); }
+            for (int index = 0; index < world.Length; index++) { lowestFirst = Mathf.Min(lowestFirst, Vector3.Dot(world[index], axes.First)); lowestSecond = Mathf.Min(lowestSecond, Vector3.Dot(world[index], axes.Second)); }
             // 24 points a box, 4 a face; a box runs along whichever of A and B it is longer in.
             for (int bar = 0; bar * 24 < local.Length; bar++)
             {
                 float firstGroupMinimum = float.MaxValue, firstGroupMaximum = float.MinValue, secondGroupMinimum = float.MaxValue, secondGroupMaximum = float.MinValue;
                 for (int innerIndex = bar * 24; innerIndex < bar * 24 + 24; innerIndex++)
                 {
-                    float firstAxisValue = Vector3.Dot(world[innerIndex], firstAxis), secondAxisValue = Vector3.Dot(world[innerIndex], secondAxis);
+                    float firstAxisValue = Vector3.Dot(world[innerIndex], axes.First), secondAxisValue = Vector3.Dot(world[innerIndex], axes.Second);
                     firstGroupMinimum = Mathf.Min(firstGroupMinimum, firstAxisValue); firstGroupMaximum = Mathf.Max(firstGroupMaximum, firstAxisValue); secondGroupMinimum = Mathf.Min(secondGroupMinimum, secondAxisValue); secondGroupMaximum = Mathf.Max(secondGroupMaximum, secondAxisValue);
                 }
                 bool alongA = firstGroupMaximum - firstGroupMinimum > secondGroupMaximum - secondGroupMinimum;
-                Vector3 along = alongA ? firstAxis : secondAxis, cross = alongA ? secondAxis : firstAxis;
+                Vector3 along = alongA ? axes.First : axes.Second, cross = alongA ? axes.Second : axes.First;
                 float lowerBound = alongA ? firstGroupMinimum : secondGroupMinimum;
                 if (span > 0f)
                 {
@@ -957,15 +949,15 @@ namespace SeamlessInteriors
                     {
                         float alongValue = Vector3.Dot(world[faceStart + cornerIndex], along), crossValue = Vector3.Dot(world[faceStart + cornerIndex], cross);
                         firstMinimum = Mathf.Min(firstMinimum, alongValue); firstMaximum = Mathf.Max(firstMaximum, alongValue); thirdMinimum = Mathf.Min(thirdMinimum, crossValue); thirdMaximum = Mathf.Max(thirdMaximum, crossValue);
-                        depthMinimum = Mathf.Min(depthMinimum, Vector3.Dot(world[faceStart + cornerIndex], outwardDirection));
+                        depthMinimum = Mathf.Min(depthMinimum, Vector3.Dot(world[faceStart + cornerIndex], axes.Outward));
                     }
                     bool alongVaries = firstMaximum - firstMinimum > 0.001f, crossVaries = thirdMaximum - thirdMinimum > 0.001f;
                     for (int cornerIndex = 0; cornerIndex < 4; cornerIndex++)
                     {
                         Vector3 corner = world[faceStart + cornerIndex];
                         float alongDistance, crossDistance;
-                        if (alongVaries) { alongDistance = Vector3.Dot(corner, along) - lowerBound; crossDistance = crossVaries ? Vector3.Dot(corner, cross) - thirdMinimum : Vector3.Dot(corner, outwardDirection) - depthMinimum; }
-                        else { alongDistance = Vector3.Dot(corner, cross) - thirdMinimum; crossDistance = Vector3.Dot(corner, outwardDirection) - depthMinimum; }
+                        if (alongVaries) { alongDistance = Vector3.Dot(corner, along) - lowerBound; crossDistance = crossVaries ? Vector3.Dot(corner, cross) - thirdMinimum : Vector3.Dot(corner, axes.Outward) - depthMinimum; }
+                        else { alongDistance = Vector3.Dot(corner, cross) - thirdMinimum; crossDistance = Vector3.Dot(corner, axes.Outward) - depthMinimum; }
                         textureCoordinates[faceStart + cornerIndex] = baseTextureCoordinate + perSecondAxis * alongDistance + perFirstAxis * crossDistance;
                     }
                 }

@@ -1651,9 +1651,9 @@ namespace SeamlessInteriors
                     if (rendererBounds.size.y < band.Height * 0.6f || rendererBounds.size.y > band.Height * 2f) continue;
                     float wide = Mathf.Max(rendererBounds.size.x, rendererBounds.size.z);
                     if (wide < width * 0.8f || wide > width * 4f) continue;
-                    int position = -1;
-                    for (int deepIndex = 0; deepIndex < frameAcross.Count && position < 0; deepIndex++) if (Mathf.Abs(frameAcross[deepIndex] - across) < width * 0.5f) position = deepIndex;
-                    if (position < 0) { frameAcross.Add(across); frameDepth.Add(depthIn); }
+                    int foundIndex = -1;
+                    for (int deepIndex = 0; deepIndex < frameAcross.Count && foundIndex < 0; deepIndex++) if (Mathf.Abs(frameAcross[deepIndex] - across) < width * 0.5f) foundIndex = deepIndex;
+                    if (foundIndex < 0) { frameAcross.Add(across); frameDepth.Add(depthIn); }
                 }
             framesFound = frameAcross.Count == row.Windows;
             if (framesFound)

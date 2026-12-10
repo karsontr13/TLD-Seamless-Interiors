@@ -156,28 +156,28 @@ namespace SeamlessInteriors
                     if (vertexAttributeDescriptor.stream != 0) return null;
                     int size = FormatSize(vertexAttributeDescriptor.format) * vertexAttributeDescriptor.dimension;
                     if (size <= 0) return null;
-                    int givenPosition = offset;
+                    int attributeOffset = offset;
                     if (vertexAttributeDescriptor.attribute == VertexAttribute.Position)
                     {
                         if (vertexAttributeDescriptor.format != VertexAttributeFormat.Float32 || vertexAttributeDescriptor.dimension < 3) return null;
-                        for (int innerIndex = 0; innerIndex < count; innerIndex++) position[innerIndex] = new Vector3(ReadValue(raw, innerIndex * stride + givenPosition, vertexAttributeDescriptor.format), ReadValue(raw, innerIndex * stride + givenPosition + 4, vertexAttributeDescriptor.format), ReadValue(raw, innerIndex * stride + givenPosition + 8, vertexAttributeDescriptor.format));
+                        for (int innerIndex = 0; innerIndex < count; innerIndex++) position[innerIndex] = new Vector3(ReadValue(raw, innerIndex * stride + attributeOffset, vertexAttributeDescriptor.format), ReadValue(raw, innerIndex * stride + attributeOffset + 4, vertexAttributeDescriptor.format), ReadValue(raw, innerIndex * stride + attributeOffset + 8, vertexAttributeDescriptor.format));
                     }
                     else if (vertexAttributeDescriptor.attribute == VertexAttribute.Normal && vertexAttributeDescriptor.dimension >= 3)
                     {
                         int step = FormatSize(vertexAttributeDescriptor.format);
                         normals = new Vector3[count];
-                        for (int innerIndex = 0; innerIndex < count; innerIndex++) normals[innerIndex] = new Vector3(ReadValue(raw, innerIndex * stride + givenPosition, vertexAttributeDescriptor.format), ReadValue(raw, innerIndex * stride + givenPosition + step, vertexAttributeDescriptor.format), ReadValue(raw, innerIndex * stride + givenPosition + 2 * step, vertexAttributeDescriptor.format));
+                        for (int innerIndex = 0; innerIndex < count; innerIndex++) normals[innerIndex] = new Vector3(ReadValue(raw, innerIndex * stride + attributeOffset, vertexAttributeDescriptor.format), ReadValue(raw, innerIndex * stride + attributeOffset + step, vertexAttributeDescriptor.format), ReadValue(raw, innerIndex * stride + attributeOffset + 2 * step, vertexAttributeDescriptor.format));
                     }
                     else if (vertexAttributeDescriptor.attribute == VertexAttribute.Color && vertexAttributeDescriptor.format == VertexAttributeFormat.UNorm8 && vertexAttributeDescriptor.dimension == 4)
                     {
                         colors = new Color32[count];
-                        for (int innerIndex = 0; innerIndex < count; innerIndex++) { int byteOffset = innerIndex * stride + givenPosition; colors[innerIndex] = new Color32(raw[byteOffset], raw[byteOffset + 1], raw[byteOffset + 2], raw[byteOffset + 3]); }
+                        for (int innerIndex = 0; innerIndex < count; innerIndex++) { int byteOffset = innerIndex * stride + attributeOffset; colors[innerIndex] = new Color32(raw[byteOffset], raw[byteOffset + 1], raw[byteOffset + 2], raw[byteOffset + 3]); }
                     }
                     else if ((vertexAttributeDescriptor.attribute == VertexAttribute.TexCoord0 || vertexAttributeDescriptor.attribute == VertexAttribute.TexCoord1) && vertexAttributeDescriptor.dimension >= 2)
                     {
                         int step = FormatSize(vertexAttributeDescriptor.format);
                         var textureCoordinates = new Vector2[count];
-                        for (int innerIndex = 0; innerIndex < count; innerIndex++) textureCoordinates[innerIndex] = new Vector2(ReadValue(raw, innerIndex * stride + givenPosition, vertexAttributeDescriptor.format), ReadValue(raw, innerIndex * stride + givenPosition + step, vertexAttributeDescriptor.format));
+                        for (int innerIndex = 0; innerIndex < count; innerIndex++) textureCoordinates[innerIndex] = new Vector2(ReadValue(raw, innerIndex * stride + attributeOffset, vertexAttributeDescriptor.format), ReadValue(raw, innerIndex * stride + attributeOffset + step, vertexAttributeDescriptor.format));
                         if (vertexAttributeDescriptor.attribute == VertexAttribute.TexCoord0) firstTextureCoordinates = textureCoordinates; else secondTextureCoordinates = textureCoordinates;
                     }
                     offset += size;
@@ -242,16 +242,16 @@ namespace SeamlessInteriors
             return 0;
         }
 
-        private static float ReadValue(byte[] raw, int position, VertexAttributeFormat format)
+        private static float ReadValue(byte[] raw, int byteOffset, VertexAttributeFormat format)
         {
             switch (format)
             {
-                case VertexAttributeFormat.Float32: return System.BitConverter.ToSingle(raw, position);
-                case VertexAttributeFormat.Float16: return HalfToFloat(raw[position] | (raw[position + 1] << 8));
-                case VertexAttributeFormat.UNorm8: return raw[position] / 255f;
-                case VertexAttributeFormat.SNorm8: return Mathf.Max((sbyte)raw[position] / 127f, -1f);
-                case VertexAttributeFormat.UNorm16: return System.BitConverter.ToUInt16(raw, position) / 65535f;
-                case VertexAttributeFormat.SNorm16: return Mathf.Max(System.BitConverter.ToInt16(raw, position) / 32767f, -1f);
+                case VertexAttributeFormat.Float32: return System.BitConverter.ToSingle(raw, byteOffset);
+                case VertexAttributeFormat.Float16: return HalfToFloat(raw[byteOffset] | (raw[byteOffset + 1] << 8));
+                case VertexAttributeFormat.UNorm8: return raw[byteOffset] / 255f;
+                case VertexAttributeFormat.SNorm8: return Mathf.Max((sbyte)raw[byteOffset] / 127f, -1f);
+                case VertexAttributeFormat.UNorm16: return System.BitConverter.ToUInt16(raw, byteOffset) / 65535f;
+                case VertexAttributeFormat.SNorm16: return Mathf.Max(System.BitConverter.ToInt16(raw, byteOffset) / 32767f, -1f);
             }
             return 0f;
         }

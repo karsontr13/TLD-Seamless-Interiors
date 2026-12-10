@@ -367,7 +367,7 @@ namespace SeamlessInteriors
             if (postRight - postLeft < 0.02f || postLeft - glassLeft < 0.2f || glassRight - postRight < 0.2f) { why = "not two panes"; return null; }
             float seam = (postLeft + postRight) * 0.5f;
 
-            if (!TryFindPostFace(paneRoot, glassMeshFilter, origin, firstAxis, secondAxis, outwardDirection, postLeft, postRight, glassBottom, glassTop, ref why, seam, out MeshFilter frameMeshFilter, out float face, out Vector2 frameTextureCoordinate)) return null;
+            if (!TryFindPostFace(paneRoot, glassMeshFilter, new SashAxes { Origin = origin, First = firstAxis, Second = secondAxis, Outward = outwardDirection }, postLeft, postRight, glassBottom, glassTop, ref why, seam, out MeshFilter frameMeshFilter, out float face, out Vector2 frameTextureCoordinate)) return null;
 
             // Over the frame round the moving pane by a few centimetres, so no gap shows at its edges.
             const float OVER = 0.03f;
@@ -385,19 +385,19 @@ namespace SeamlessInteriors
             sash.SashMesh = BuildSashMesh(paneRoot, origin, secondAxis, firstAxis, outwardDirection, sash.EdgeLeft, sash.EdgeRight, sash.EdgeBottom, sash.RailTop, backOffset, frontOffset);
             // Each bar is laid on the post's face as the frame textures it, along and across, so it carries the
             // frame's grain and wear: one point was a flat colour, and one line of it streaked.
-            LayBarsOnFrame(sash.SashMesh, paneRoot, frameMeshFilter, origin, firstAxis, secondAxis, outwardDirection, postLeft, postRight, sash.EdgeLeft + 0.04f, frameTextureCoordinate);
+            LayBarsOnFrame(sash.SashMesh, paneRoot, frameMeshFilter, new SashAxes { Origin = origin, First = firstAxis, Second = secondAxis, Outward = outwardDirection }, postLeft, postRight, sash.EdgeLeft + 0.04f, frameTextureCoordinate);
             sash.GameObject.AddComponent<MeshFilter>().sharedMesh = sash.SashMesh;
             var frameRenderer = frameMeshFilter.GetComponent<MeshRenderer>();
             var sashRenderer = sash.GameObject.AddComponent<MeshRenderer>();
             sashRenderer.sharedMaterial = frameRenderer.sharedMaterial;
             sashRenderer.lightProbeUsage = frameRenderer.lightProbeUsage;
 
-            HangMovingPaneOnSash(sash, glassMeshFilter, glassRenderer, origin, firstAxis, seam, secondAxis, outwardDirection);
+            HangMovingPaneOnSash(sash, glassMeshFilter, glassRenderer, new SashAxes { Origin = origin, First = firstAxis, Second = secondAxis, Outward = outwardDirection }, seam);
             return sash;
         }
 
         // The frame's room face on the post between the panes and its texture spot.
-        private static bool TryFindPostFace(Transform paneRoot, MeshFilter glassMeshFilter, Vector3 origin, Vector3 firstAxis, Vector3 secondAxis, Vector3 outwardDirection, float postLeft, float postRight, float glassBottom, float glassTop, ref string why, float seam, out MeshFilter frameMeshFilter, out float face, out Vector2 frameTextureCoordinate)
+        private static bool TryFindPostFace(Transform paneRoot, MeshFilter glassMeshFilter, SashAxes axes, float postLeft, float postRight, float glassBottom, float glassTop, ref string why, float seam, out MeshFilter frameMeshFilter, out float face, out Vector2 frameTextureCoordinate)
         {
             frameMeshFilter = default;
             face = default;
@@ -411,37 +411,37 @@ namespace SeamlessInteriors
                 {
                     if (meshFilter == glassMeshFilter || meshFilter.transform.IsChildOf(paneRoot) || meshFilter.sharedMesh == null || !meshFilter.sharedMesh.isReadable || meshFilter.name.StartsWith("SI_") || meshFilter.name.Contains("Glass")) continue;
                     var renderer = meshFilter.GetComponent<MeshRenderer>();
-                    if (renderer == null || !renderer.bounds.Contains(origin)) continue;
+                    if (renderer == null || !renderer.bounds.Contains(axes.Origin)) continue;
                     var worldVertices = WorldVerts(meshFilter);
                     Vector2[] uvs = meshFilter.sharedMesh.uv;
                     for (int innerIndex = 0; innerIndex < worldVertices.Length; innerIndex++)
                     {
-                        Vector3 cornerOffset = NoGarbageMath.Sub(worldVertices[innerIndex], origin);
-                        float acrossCoordinate = NoGarbageMath.Dot(cornerOffset, firstAxis), heightCoordinate = NoGarbageMath.Dot(cornerOffset, secondAxis), depthCoordinate = NoGarbageMath.Dot(cornerOffset, outwardDirection);
+                        Vector3 cornerOffset = NoGarbageMath.Sub(worldVertices[innerIndex], axes.Origin);
+                        float acrossCoordinate = NoGarbageMath.Dot(cornerOffset, axes.First), heightCoordinate = NoGarbageMath.Dot(cornerOffset, axes.Second), depthCoordinate = NoGarbageMath.Dot(cornerOffset, axes.Outward);
                         if (acrossCoordinate < postLeft - 0.005f || acrossCoordinate > postRight + 0.005f || heightCoordinate < glassBottom - 0.02f || heightCoordinate > glassTop + 0.02f || depthCoordinate > 0.01f || depthCoordinate < -0.15f) continue;
                         if (depthCoordinate < face) { face = depthCoordinate; frameMeshFilter = meshFilter; frameTextureCoordinate = innerIndex < uvs.Length ? uvs[innerIndex] : Vector2.zero; }
                     }
                 }
             if (frameMeshFilter == null) { why = "no frame post between the panes"; return false; }
             // A corner's colour lay on the texture's dark outline; the post's middle is the frame's.
-            frameTextureCoordinate = FaceTextureCoordinateAt(frameMeshFilter, origin, firstAxis, secondAxis, outwardDirection, new Vector2(seam, (glassBottom + glassTop) * 0.5f), frameTextureCoordinate);
+            frameTextureCoordinate = FaceTextureCoordinateAt(frameMeshFilter, axes, new Vector2(seam, (glassBottom + glassTop) * 0.5f), frameTextureCoordinate);
             return true;
         }
 
         // Splits the glass at the seam and puts the moving pane on the sash.
-        private static void HangMovingPaneOnSash(WindowSash sash, MeshFilter glassMeshFilter, MeshRenderer glassRenderer, Vector3 origin, Vector3 firstAxis, float seam, Vector3 secondAxis, Vector3 outwardDirection)
+        private static void HangMovingPaneOnSash(WindowSash sash, MeshFilter glassMeshFilter, MeshRenderer glassRenderer, SashAxes axes, float seam)
         {
             sash.GlassMf = glassMeshFilter;
             sash.GlassRenderer = glassRenderer;
             sash.GlassOwn = glassMeshFilter.sharedMesh;
-            sash.GlassUpper = CutMeshAtSeam(sash.GlassOwn, glassMeshFilter.transform, origin, firstAxis, seam, true);
-            sash.GlassLower = CutMeshAtSeam(sash.GlassOwn, glassMeshFilter.transform, origin, firstAxis, seam, false);
-            KeepInsideSash(sash.GlassLower, glassMeshFilter.transform, origin, secondAxis, firstAxis, sash);
+            sash.GlassUpper = CutMeshAtSeam(sash.GlassOwn, glassMeshFilter.transform, axes.Origin, axes.First, seam, true);
+            sash.GlassLower = CutMeshAtSeam(sash.GlassOwn, glassMeshFilter.transform, axes.Origin, axes.First, seam, false);
+            KeepInsideSash(sash.GlassLower, glassMeshFilter.transform, axes.Origin, axes.Second, axes.First, sash);
             glassMeshFilter.sharedMesh = sash.GlassUpper;
             var lowGlassGameObject = new GameObject("SI_SashGlass");
             lowGlassGameObject.layer = glassMeshFilter.gameObject.layer;
             lowGlassGameObject.transform.SetParent(sash.GameObject.transform, false);
-            lowGlassGameObject.transform.position = glassMeshFilter.transform.position + outwardDirection * sash.SashMid;
+            lowGlassGameObject.transform.position = glassMeshFilter.transform.position + axes.Outward * sash.SashMid;
             lowGlassGameObject.transform.rotation = glassMeshFilter.transform.rotation;
             lowGlassGameObject.transform.localScale = glassMeshFilter.transform.localScale;
             lowGlassGameObject.AddComponent<MeshFilter>().sharedMesh = sash.GlassLower;
@@ -451,10 +451,9 @@ namespace SeamlessInteriors
 
         // Each bar is laid on the frame's face using the frame's own texture coordinates so it carries the frame's grain and wear.
         // Returns the frame's faces it read, so a caller that needs them again does not read the mesh twice.
-        private static FrameFaces LayBarsOnFrame(Mesh sashMesh, Transform paneRoot, MeshFilter frameMeshFilter, Vector3 origin, Vector3 firstAxis, Vector3 secondAxis, Vector3 outwardDirection,
-                                                 float postLow, float postHigh, float secondAxisStart, Vector2 fallback)
+        private static FrameFaces LayBarsOnFrame(Mesh sashMesh, Transform paneRoot, MeshFilter frameMeshFilter, SashAxes axes, float postLow, float postHigh, float secondAxisStart, Vector2 fallback)
         {
-            var frame = new FrameFaces(frameMeshFilter, origin, firstAxis, secondAxis, outwardDirection);
+            var frame = new FrameFaces(frameMeshFilter, axes.Origin, axes.First, axes.Second, axes.Outward);
             float postIn = postLow + 0.005f;
             int triangle;
             Vector2 originTextureCoordinate = frame.TextureCoordinateAt(new Vector2(postIn, secondAxisStart), fallback, out triangle);
@@ -466,19 +465,19 @@ namespace SeamlessInteriors
             // BuildSashMesh: 24 points a bar; the two rails first (along B), then the two stiles (along A).
             for (int bar = 0; bar * 24 < local.Length; bar++)
             {
-                Vector3 along = bar < 2 ? secondAxis : firstAxis, crossAxis = bar < 2 ? firstAxis : secondAxis;
+                Vector3 along = bar < 2 ? axes.Second : axes.First, crossAxis = bar < 2 ? axes.First : axes.Second;
                 float lowestAlong = float.MaxValue, lowestAcross = float.MaxValue;
                 for (int innerIndex = bar * 24; innerIndex < bar * 24 + 24; innerIndex++)
                 {
-                    Vector3 cornerOffset = paneRoot.TransformPoint(local[innerIndex]) - origin;
+                    Vector3 cornerOffset = paneRoot.TransformPoint(local[innerIndex]) - axes.Origin;
                     lowestAlong = Mathf.Min(lowestAlong, Vector3.Dot(cornerOffset, along));
-                    lowestAcross = Mathf.Min(lowestAcross, Vector3.Dot(cornerOffset, crossAxis) + Vector3.Dot(cornerOffset, outwardDirection));
+                    lowestAcross = Mathf.Min(lowestAcross, Vector3.Dot(cornerOffset, crossAxis) + Vector3.Dot(cornerOffset, axes.Outward));
                 }
                 for (int innerIndex = bar * 24; innerIndex < bar * 24 + 24; innerIndex++)
                 {
-                    Vector3 cornerOffset = paneRoot.TransformPoint(local[innerIndex]) - origin;
+                    Vector3 cornerOffset = paneRoot.TransformPoint(local[innerIndex]) - axes.Origin;
                     // A face spans the bar's length and one of its width or depth; the other is fixed on it.
-                    float alongDistance = Vector3.Dot(cornerOffset, along) - lowestAlong, crossDistance = Vector3.Dot(cornerOffset, crossAxis) + Vector3.Dot(cornerOffset, outwardDirection) - lowestAcross;
+                    float alongDistance = Vector3.Dot(cornerOffset, along) - lowestAlong, crossDistance = Vector3.Dot(cornerOffset, crossAxis) + Vector3.Dot(cornerOffset, axes.Outward) - lowestAcross;
                     barTextureCoordinate[innerIndex] = originTextureCoordinate + perSecondAxis * alongDistance + perFirstAxis * Mathf.Repeat(crossDistance, postSpan);
                 }
             }
@@ -524,10 +523,10 @@ namespace SeamlessInteriors
         }
 
         // The texture point on the room-most face of the mesh at (a, b), or fallback when no face lies there.
-        private static Vector2 FaceTextureCoordinateAt(MeshFilter meshFilter, Vector3 origin, Vector3 firstAxis, Vector3 secondAxis, Vector3 outwardDirection, Vector2 point, Vector2 fallback)
+        private static Vector2 FaceTextureCoordinateAt(MeshFilter meshFilter, SashAxes axes, Vector2 point, Vector2 fallback)
         {
             int triangle;
-            return new FrameFaces(meshFilter, origin, firstAxis, secondAxis, outwardDirection).TextureCoordinateAt(point, fallback, out triangle);
+            return new FrameFaces(meshFilter, axes.Origin, axes.First, axes.Second, axes.Outward).TextureCoordinateAt(point, fallback, out triangle);
         }
 
         // cutFrame: the frame's rail gives up its room half so the sash can pass it. Off for the view from
@@ -818,7 +817,7 @@ namespace SeamlessInteriors
             // A frame beside the glass gives its own texture and the material of the part the rail is in.
             if (frameBeside && railLow < railHigh)
             {
-                var faces = LayBarsOnFrame(sash.SashMesh, paneRoot, frameMeshFilter, origin, upDirection, rightDirection, outwardDirection, railLow, railHigh, left + 0.04f, Vector2.zero);
+                var faces = LayBarsOnFrame(sash.SashMesh, paneRoot, frameMeshFilter, new SashAxes { Origin = origin, First = upDirection, Second = rightDirection, Outward = outwardDirection }, railLow, railHigh, left + 0.04f, Vector2.zero);
                 int triangle;
                 faces.TextureCoordinateAt(new Vector2(seam, (left + right) * 0.5f), Vector2.zero, out triangle);
                 sashMaterial = faces.MaterialOf(triangle, frameRenderer, sashMaterial);
@@ -1213,9 +1212,9 @@ namespace SeamlessInteriors
         }
 
         // The texture point at (a, b) of a rectangle quad, from its four corners' points.
-        internal static Vector2 QuadTextureCoordinate(float[] firstCoordinates, float[] secondCoordinates, Vector2[] cornerTextureCoordinates, float firstMinimum, float firstMaximum, float secondMinimum, float secondMaximum, float stepTime, float secondTarget)
+        internal static Vector2 QuadTextureCoordinate(float[] firstCoordinates, float[] secondCoordinates, Vector2[] cornerTextureCoordinates, float firstMinimum, float firstMaximum, float secondMinimum, float secondMaximum, float firstTarget, float secondTarget)
         {
-            float firstFraction = (stepTime - firstMinimum) / (firstMaximum - firstMinimum), secondFraction = (secondTarget - secondMinimum) / (secondMaximum - secondMinimum);
+            float firstFraction = (firstTarget - firstMinimum) / (firstMaximum - firstMinimum), secondFraction = (secondTarget - secondMinimum) / (secondMaximum - secondMinimum);
             Vector2 textureCoordinateLowLow = Vector2.zero, textureCoordinateHighLow = Vector2.zero, textureCoordinateLowHigh = Vector2.zero, textureCoordinateHighHigh = Vector2.zero;
             for (int index = 0; index < 4; index++)
             {

@@ -202,6 +202,9 @@
     <Compile Include="Core\Multiplayer\RoomRandomSet.cs" />
     <Compile Include="Core\InteriorRegistry.cs" />
     <Compile Include="Core\ModLogger.cs" />
+    <Compile Include="Model\Windows\SnowBank.cs" />
+    <Compile Include="Model\Windows\SashAxes.cs" />
+    <Compile Include="Model\Windows\WindowBasis.cs" />
     <Compile Include="Core\RegionLifecycle.cs" />
     <Compile Include="Core\Building\InteriorBuilder.cs" />
     <Compile Include="Core\LoadingScreen.cs" />

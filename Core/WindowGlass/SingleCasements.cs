@@ -100,7 +100,7 @@ namespace SeamlessInteriors
                                        pane.x - 0.11f, pane.y, -halfHeight, SINGLE_CASEMENT_BAR, RADAR_BAR_SPAN);
             if (sash == null) { why = "no sash could be built"; return null; }
             // The bars wear the frame's own material round this window, not its first one.
-            var material = FrameMaterialNear(frameMeshFilter, glassCenter, rightDirection, upDirection, outwardDirection, halfWidth, halfHeight);
+            var material = FrameMaterialNear(frameMeshFilter, new WindowBasis { Center = glassCenter, Right = rightDirection, Up = upDirection, Outward = outwardDirection }, halfWidth, halfHeight);
             if (material != null) HallWindows.SetSashMaterial(sash, material);
             return new List<WindowSash> { sash };
         }
@@ -118,7 +118,7 @@ namespace SeamlessInteriors
         }
 
         // The material of the submesh with the most triangles round the window.
-        private static Material FrameMaterialNear(MeshFilter frameMeshFilter, Vector3 center, Vector3 rightDirection, Vector3 upDirection, Vector3 outwardDirection, float halfWidth, float halfHeight)
+        private static Material FrameMaterialNear(MeshFilter frameMeshFilter, WindowBasis basis, float halfWidth, float halfHeight)
         {
             var renderer = frameMeshFilter.GetComponent<MeshRenderer>();
             if (renderer == null) return null;
@@ -130,8 +130,8 @@ namespace SeamlessInteriors
                 int count = 0;
                 foreach (int index in frameMeshFilter.sharedMesh.GetTriangles(subMeshIndex))
                 {
-                    Vector3 cornerOffset = world[index] - center;
-                    if (Mathf.Abs(Vector3.Dot(cornerOffset, rightDirection)) < halfWidth + 0.15f && Mathf.Abs(Vector3.Dot(cornerOffset, upDirection)) < halfHeight + 0.15f && Mathf.Abs(Vector3.Dot(cornerOffset, outwardDirection)) < 0.15f) count++;
+                    Vector3 cornerOffset = world[index] - basis.Center;
+                    if (Mathf.Abs(Vector3.Dot(cornerOffset, basis.Right)) < halfWidth + 0.15f && Mathf.Abs(Vector3.Dot(cornerOffset, basis.Up)) < halfHeight + 0.15f && Mathf.Abs(Vector3.Dot(cornerOffset, basis.Outward)) < 0.15f) count++;
                 }
                 if (count > bestCount) { bestCount = count; best = subMeshIndex; }
             }

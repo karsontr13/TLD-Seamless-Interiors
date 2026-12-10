@@ -976,7 +976,7 @@ namespace SeamlessInteriors
                 float sideLeft = CoverHash(seed, 1) > 0.45f ? 1f : -0.6f, sideRight = CoverHash(seed, 2) > 0.45f ? 1f : -0.6f;
                 float textureOffsetX = CoverHash(seed, 11) * 7f, textureOffsetY = CoverHash(seed, 12) * 7f;
                 int noiseBase = paneIndex * (columns * (rows + 2));
-                ComputeBankTops(columnCount, paneWidth, paneHeight, sideLeft, sideRight, seed, snow, layer, noiseBase, rows, columns, fullTop, roll, tops, flat, paneBottom, paneLeft);
+                ComputeBankTops(new SnowBank { Layer = layer, PaneLeft = paneLeft, PaneBottom = paneBottom, PaneWidth = paneWidth, ColumnCount = columnCount, Columns = columns, Rows = rows, NoiseBase = noiseBase, Tops = tops }, paneHeight, sideLeft, sideRight, seed, snow, fullTop, roll, flat);
 
                 int front = vertexCursor;
                 for (int innerIndex = 0; innerIndex <= columnCount; innerIndex++)
@@ -1010,7 +1010,7 @@ namespace SeamlessInteriors
                             triangles[triangleCursor++] = rowStart; triangles[triangleCursor++] = nextRowStart; triangles[triangleCursor++] = rowStart + 1; triangles[triangleCursor++] = rowStart + 1; triangles[triangleCursor++] = nextRowStart; triangles[triangleCursor++] = nextRowStart + 1;
                         }
 
-                AddBankEndCaps(columnCount, paneLeft, paneWidth, ref vertexCursor, vertices, layer, paneBottom, uvs, textureOffsetX, textureOffsetY, rows, tops, noiseBase, columns, triangles, ref triangleCursor);
+                AddBankEndCaps(new SnowBank { Layer = layer, PaneLeft = paneLeft, PaneBottom = paneBottom, PaneWidth = paneWidth, ColumnCount = columnCount, Columns = columns, Rows = rows, NoiseBase = noiseBase, Tops = tops }, ref vertexCursor, vertices, uvs, textureOffsetX, textureOffsetY, triangles, ref triangleCursor);
 
                 // Folded to one point: nothing to draw.
                 if (flat)
@@ -1028,43 +1028,43 @@ namespace SeamlessInteriors
         }
 
         // The height of the snow bank at each column of a pane.
-        private static void ComputeBankTops(int columnCount, float paneWidth, float paneHeight, float sideLeft, float sideRight, int seed, float snow, WindowCoverLayer layer, int noiseBase, int rows, int columns, float fullTop, float roll, float[] tops, bool flat, float paneBottom, float paneLeft)
+        private static void ComputeBankTops(SnowBank bank, float paneHeight, float sideLeft, float sideRight, int seed, float snow, float fullTop, float roll, bool flat)
         {
-            for (int innerIndex = 0; innerIndex <= columnCount; innerIndex++)
+            for (int innerIndex = 0; innerIndex <= bank.ColumnCount; innerIndex++)
             {
-                float columnFraction = (float)innerIndex / columnCount, scaledX = columnFraction * paneWidth / paneHeight;
-                float leftEdgeFalloff = CoverSmooth(1f - columnFraction * paneWidth / BANK_SIDE_WIDTH), rightEdgeFalloff = CoverSmooth(1f - (1f - columnFraction) * paneWidth / BANK_SIDE_WIDTH);
+                float columnFraction = (float)innerIndex / bank.ColumnCount, scaledX = columnFraction * bank.PaneWidth / paneHeight;
+                float leftEdgeFalloff = CoverSmooth(1f - columnFraction * bank.PaneWidth / BANK_SIDE_WIDTH), rightEdgeFalloff = CoverSmooth(1f - (1f - columnFraction) * bank.PaneWidth / BANK_SIDE_WIDTH);
                 // Sampled along the snow amount too, so the bank rises unevenly instead of just scaling up.
                 float shape = (leftEdgeFalloff * sideLeft + rightEdgeFalloff * sideRight) * BANK_SIDE_RISE
                             + (CoverFbm(scaledX * 1.4f + seed, snow * BANK_DRIFT, 3) - 0.5f) * 1.8f
                             + (CoverFbm(scaledX * 9f + seed, 3.5f + snow * BANK_DRIFT * 2f, 2) - 0.5f) * 0.15f;
                 // Even a full pane keeps small gaps along its top.
-                float gap = layer.BankNoise[noiseBase + (rows + 1) * columns + innerIndex];
+                float gap = bank.Layer.BankNoise[bank.NoiseBase + (bank.Rows + 1) * bank.Columns + innerIndex];
                 float level = snow * (fullTop + 0.03f - gap) + shape * roll;
                 float cap = fullTop - gap * snow;
-                tops[innerIndex] = flat ? paneBottom : paneBottom + ClampToUnit(level < cap ? level : cap) * paneHeight;
-                if (layer.Outline != null && !flat) tops[innerIndex] = Mathf.Max(paneBottom, Mathf.Min(tops[innerIndex], WindowPortals.OutlineTop(layer.Outline, paneLeft + paneWidth * innerIndex / columnCount, tops[innerIndex])));
+                bank.Tops[innerIndex] = flat ? bank.PaneBottom : bank.PaneBottom + ClampToUnit(level < cap ? level : cap) * paneHeight;
+                if (bank.Layer.Outline != null && !flat) bank.Tops[innerIndex] = Mathf.Max(bank.PaneBottom, Mathf.Min(bank.Tops[innerIndex], WindowPortals.OutlineTop(bank.Layer.Outline, bank.PaneLeft + bank.PaneWidth * innerIndex / bank.ColumnCount, bank.Tops[innerIndex])));
             }
         }
 
         // Closes both ends of a pane's snow bank.
-        private static void AddBankEndCaps(int columnCount, float paneLeft, float paneWidth, ref int vertexCursor, Vector3[] vertices, WindowCoverLayer layer, float paneBottom, Vector2[] uvs, float textureOffsetX, float textureOffsetY, int rows, float[] tops, int noiseBase, int columns, int[] triangles, ref int triangleCursor)
+        private static void AddBankEndCaps(SnowBank bank, ref int vertexCursor, Vector3[] vertices, Vector2[] uvs, float textureOffsetX, float textureOffsetY, int[] triangles, ref int triangleCursor)
         {
             // End caps, both windings so they show from either side.
             for (int capIndex = 0; capIndex < 2; capIndex++)
             {
-                int index = capIndex == 0 ? 0 : columnCount;
-                float columnX = paneLeft + paneWidth * index / columnCount;
+                int index = capIndex == 0 ? 0 : bank.ColumnCount;
+                float columnX = bank.PaneLeft + bank.PaneWidth * index / bank.ColumnCount;
                 int capStart = vertexCursor;
-                vertices[vertexCursor] = CoverPoint(layer, columnX, paneBottom, layer.BankStandOff); uvs[vertexCursor++] = BankTextureCoordinate(textureOffsetX, textureOffsetY, 0f, paneBottom);
-                for (int innerIndex = 0; innerIndex <= rows; innerIndex++)
+                vertices[vertexCursor] = CoverPoint(bank.Layer, columnX, bank.PaneBottom, bank.Layer.BankStandOff); uvs[vertexCursor++] = BankTextureCoordinate(textureOffsetX, textureOffsetY, 0f, bank.PaneBottom);
+                for (int innerIndex = 0; innerIndex <= bank.Rows; innerIndex++)
                 {
                     float bankHeight, bankOutward;
-                    BankProfile(layer, tops[index], paneBottom, innerIndex, layer.BankNoise[noiseBase + innerIndex * columns + index], out bankHeight, out bankOutward);
-                    vertices[vertexCursor] = CoverPoint(layer, columnX, bankHeight, bankOutward); uvs[vertexCursor++] = BankTextureCoordinate(textureOffsetX, textureOffsetY, bankOutward, bankHeight);
+                    BankProfile(bank.Layer, bank.Tops[index], bank.PaneBottom, innerIndex, bank.Layer.BankNoise[bank.NoiseBase + innerIndex * bank.Columns + index], out bankHeight, out bankOutward);
+                    vertices[vertexCursor] = CoverPoint(bank.Layer, columnX, bankHeight, bankOutward); uvs[vertexCursor++] = BankTextureCoordinate(textureOffsetX, textureOffsetY, bankOutward, bankHeight);
                 }
                 if (triangles != null)
-                    for (int innerIndex = 1; innerIndex <= rows; innerIndex++)
+                    for (int innerIndex = 1; innerIndex <= bank.Rows; innerIndex++)
                     {
                         triangles[triangleCursor++] = capStart; triangles[triangleCursor++] = capStart + innerIndex + 1; triangles[triangleCursor++] = capStart + innerIndex;
                         triangles[triangleCursor++] = capStart; triangles[triangleCursor++] = capStart + innerIndex; triangles[triangleCursor++] = capStart + innerIndex + 1;

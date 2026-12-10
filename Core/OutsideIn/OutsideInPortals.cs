@@ -2216,12 +2216,12 @@ namespace SeamlessInteriors
             {
                 int sourceIndex = sources[apertureIndex];
                 if (sourceIndex < 0) continue;
-                var from = s_OutsideInApertures[sourceIndex]; var targetItem = s_OutsideInApertures[apertureIndex];
+                var from = s_OutsideInApertures[sourceIndex]; var targetAperture = s_OutsideInApertures[apertureIndex];
                 Vector4 fromRectangle = s_OutsideInGlassRectangles[sourceIndex], toRectangle = s_OutsideInGlassRectangles[apertureIndex];
                 float fromWidth = fromRectangle.y - fromRectangle.x, fromHeight = fromRectangle.w - fromRectangle.z;
                 if (fromWidth < 0.01f || fromHeight < 0.01f) { sources[apertureIndex] = -1; continue; }
 
-                if (!TryCarryFrostPerPane(instance, apertureIndex, targetItem, sourceIndex, count, layoutVertices, layoutTextureCoordinates, from, carriedVertices, carriedTextureCoordinates)) continue;
+                if (!TryCarryFrostPerPane(instance, apertureIndex, targetAperture, sourceIndex, count, layoutVertices, layoutTextureCoordinates, from, carriedVertices, carriedTextureCoordinates)) continue;
 
                 var carried = new Vector3[layoutVertices[sourceIndex].Length];
                 for (int innerIndex = 0; innerIndex < carried.Length; innerIndex++)
@@ -2229,7 +2229,7 @@ namespace SeamlessInteriors
                     Vector3 fromCenter = layoutVertices[sourceIndex][innerIndex] - from.Center;
                     float across = (Vector3.Dot(fromCenter, from.Right) - fromRectangle.x) / fromWidth;
                     float upward = (Vector3.Dot(fromCenter, from.Up) - fromRectangle.z) / fromHeight;
-                    carried[innerIndex] = targetItem.Center + targetItem.Right * Mathf.Lerp(toRectangle.x, toRectangle.y, across) + targetItem.Up * Mathf.Lerp(toRectangle.z, toRectangle.w, upward);
+                    carried[innerIndex] = targetAperture.Center + targetAperture.Right * Mathf.Lerp(toRectangle.x, toRectangle.y, across) + targetAperture.Up * Mathf.Lerp(toRectangle.z, toRectangle.w, upward);
                 }
                 carriedVertices[apertureIndex] = carried;
             }
@@ -2290,10 +2290,10 @@ namespace SeamlessInteriors
         }
 
         // Lays frost once per pane on a window with several panes.
-        private static bool TryCarryFrostPerPane(SeamlessInteriorInstance instance, int apertureIndex, ShellAperture targetItem, int sourceIndex, int count, Vector3[][] layoutVertices, Vector2[][] layoutTextureCoordinates, ShellAperture from, Vector3[][] carriedVertices, Vector2[][] carriedTextureCoordinates)
+        private static bool TryCarryFrostPerPane(SeamlessInteriorInstance instance, int apertureIndex, ShellAperture targetAperture, int sourceIndex, int count, Vector3[][] layoutVertices, Vector2[][] layoutTextureCoordinates, ShellAperture from, Vector3[][] carriedVertices, Vector2[][] carriedTextureCoordinates)
         {
             // Glass in several panes wears the frost once per pane: each pane shows a pane-shaped part of a source window's largest frost piece, taking turns among sources and piece edges.
-            List<FrostPane> toPanes = ExtraGlassPanes(instance, apertureIndex, targetItem);
+            List<FrostPane> toPanes = ExtraGlassPanes(instance, apertureIndex, targetAperture);
             if (toPanes != null)
             {
                 var paneSources = new List<int> { sourceIndex };
@@ -2342,12 +2342,12 @@ namespace SeamlessInteriors
                     for (int cornerIndex = 0; cornerIndex < 4; cornerIndex++)
                     {
                         float acrossFraction = cornerIndex == 1 || cornerIndex == 2 ? 1f : 0f, upFraction = cornerIndex >= 2 ? 1f : 0f;
-                        corner[cornerIndex] = targetItem.Center + targetItem.Right * Mathf.Lerp(rectangle.x, rectangle.y, acrossFraction) + targetItem.Up * Mathf.Lerp(rectangle.z, rectangle.w, upFraction);
+                        corner[cornerIndex] = targetAperture.Center + targetAperture.Right * Mathf.Lerp(rectangle.x, rectangle.y, acrossFraction) + targetAperture.Up * Mathf.Lerp(rectangle.z, rectangle.w, upFraction);
                         Vector2 place = new Vector2(partLeft + partWidth * acrossFraction, partBottom + partHeight * upFraction);
                         cornerTextureCoordinate[cornerIndex] = firstTextureCoordinate + textureCoordinateAcross * (place.x - firstPlace.x) + textureCoordinateUp * (place.y - firstPlace.y);
                     }
                     // Wound to face out of the building, as the glass's own triangles are.
-                    bool facesOut = Vector3.Dot(Vector3.Cross(corner[1] - corner[0], corner[2] - corner[0]), targetItem.Outward) > 0f;
+                    bool facesOut = Vector3.Dot(Vector3.Cross(corner[1] - corner[0], corner[2] - corner[0]), targetAperture.Outward) > 0f;
                     int[] order = facesOut ? new[] { 0, 1, 2, 0, 2, 3 } : new[] { 0, 2, 1, 0, 3, 2 };
                     for (int deepIndex = 0; deepIndex < order.Length; deepIndex++) { paneVerts.Add(corner[order[deepIndex]]); paneTextureCoordinateList.Add(cornerTextureCoordinate[order[deepIndex]]); }
                 }
@@ -3601,7 +3601,7 @@ namespace SeamlessInteriors
                 if (made) continue;
 
                 var from = s_OutsideInApertures[want.FromWindow];
-                var targetItem = s_OutsideInApertures[want.ToWindow];
+                var targetAperture = s_OutsideInApertures[want.ToWindow];
                 Vector3 overFrom = from.BaseCenter + from.Up * (from.BaseHeight * 0.5f);
                 Transform source = null; float best = 1f;
                 for (int innerIndex = 0; innerIndex < parts.Length; innerIndex++)
@@ -3618,14 +3618,14 @@ namespace SeamlessInteriors
                 }
 
                 // Turned as the one window faces from the other; straight opposite walls turn about up.
-                Quaternion turn = Vector3.Dot(from.Outward, targetItem.Outward) < -0.99f
+                Quaternion turn = Vector3.Dot(from.Outward, targetAperture.Outward) < -0.99f
                     ? Quaternion.AngleAxis(180f, Vector3.up)
-                    : Quaternion.FromToRotation(from.Outward, targetItem.Outward);
+                    : Quaternion.FromToRotation(from.Outward, targetAperture.Outward);
                 var copy = Object.Instantiate(source.gameObject, source.parent);
                 copy.name = name;
                 copy.transform.rotation = turn * source.rotation;
                 copy.transform.localScale = source.localScale;
-                copy.transform.position = targetItem.BaseCenter + targetItem.Right * (want.AcrossCentimeters / 100f) + targetItem.Up * (want.UpCentimeters / 100f) + targetItem.Outward * (want.OutCentimeters / 100f);
+                copy.transform.position = targetAperture.BaseCenter + targetAperture.Right * (want.AcrossCentimeters / 100f) + targetAperture.Up * (want.UpCentimeters / 100f) + targetAperture.Outward * (want.OutCentimeters / 100f);
                 MatchCopiedDriftFade(copy, parts, want.SourceObject);
                 if (ModLogger.IsVerbose)
                     ModLogger.Info($"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: the game's '{source.name}' over window {want.FromWindow} copied over window {want.ToWindow}.");
