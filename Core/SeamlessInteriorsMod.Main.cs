@@ -118,6 +118,31 @@ namespace SeamlessInteriors
         public override void OnInitializeMelon()
         {
             s_PrefCategory = MelonPreferences.CreateCategory("SeamlessInteriors", "Seamless Interiors Settings");
+            RegisterSaveAndLoadingPreferences();
+            RegisterExteriorFirePreferences();
+            RegisterWindowViewPreferences();
+            RegisterWindowUsePreferences();
+            WindowFrostState.RegisterPreferences(s_PrefCategory);
+            OutsideInPortals.RegisterPreferences(s_PrefCategory);
+            OutsideInBuildings.RegisterPreferences(s_PrefCategory);
+            WindowPortals.RegisterPreferences(s_PrefCategory);
+            RegisterLoggingAndDoorPreferences();
+
+            // The in-game settings page has to be added before the game builds its custom-mode menu.
+            TryRegisterSettingsPage();
+
+            // Removes the timestamped fire dump files from the data folder.
+            FireDiagnostics.CleanUpOldFireDumps();
+
+            // Flush the settings to disk right away, otherwise new keys reach MelonPreferences.cfg only on a clean shutdown.
+            MelonPreferences.Save();
+
+            LogSettings();
+        }
+
+        // Lighting mode, loot, save data and how buildings are loaded.
+        private static void RegisterSaveAndLoadingPreferences()
+        {
             s_PrefInteriorLightingMode = s_PrefCategory.CreateEntry<int>(
                 "InteriorLightingMode",
                 0,
@@ -194,7 +219,11 @@ namespace SeamlessInteriors
                 "Apply Removed Objects From Pre-Mod Save",
                 "Switches off scene furniture the pre-mod save records as removed, so a stripped interior is imported stripped. Turn off if furniture that should be there is coming in dark."
             );
+        }
 
+        // Chimney smoke and the window glow seen from outside while a fire burns.
+        private static void RegisterExteriorFirePreferences()
+        {
             s_PrefEnableChimneySmoke = s_PrefCategory.CreateEntry<bool>(
                 "EnableChimneySmoke",
                 true,
@@ -236,7 +265,11 @@ namespace SeamlessInteriors
                 "Window Ground Glow Strength",
                 "Brightness multiplier for the light the windows throw onto the ground."
             );
+        }
 
+        // What the windows show and how it is drawn.
+        private static void RegisterWindowViewPreferences()
+        {
             s_PrefEnableWindowPortals = s_PrefCategory.CreateEntry<bool>(
                 "EnableWindowPortals",
                 true,
@@ -252,7 +285,7 @@ namespace SeamlessInteriors
                 "On: frost grows back over a cleaned window and snow piles up against it while it snows. Off: windows wear the game's own painted frost until cleaned, and a cleaned window frosts over again all at once."
             );
 
-            // New key replacing "MaxWindowPortals", which was a legacy atlas grid size and far too low; a changed meaning or scale needs a new key because a default only applies when the key is absent.
+            // The key's meaning differs from the older "MaxWindowPortals", so it has a name of its own.
             s_PrefWindowPortalLimit = s_PrefCategory.CreateEntry<int>(
                 "WindowPortalLimit",
                 10,     // The Pleasant Valley farmhouse shows more than 8 at once. An existing file keeps its own number.
@@ -264,7 +297,7 @@ namespace SeamlessInteriors
 
             OutsideInWallCameras.RegisterPreferences(s_PrefCategory);
 
-            // New key, replacing the WindowPortalTileSize pixel count, for the same reason as above.
+            // A fraction of the screen's resolution, not a pixel count.
             s_PrefWindowPortalResolutionScale = s_PrefCategory.CreateEntry<float>(
                 "WindowPortalResolutionScale",
                 1f,
@@ -272,15 +305,19 @@ namespace SeamlessInteriors
                 "Resolution of the view through a window, as a fraction of the game's own. 1 matches the screen exactly, so a window looks as sharp as standing in the doorway next to it. Lower it to reclaim frame rate."
             );
 
-            // Frosted by default, under a new key, since the old "ClearWindowPanes" default was a development convenience; a window is clear once something cleans it, recorded per window per save.
+            // A window is clear once something cleans it, recorded per window per save.
             s_PrefClearWindowPanes = s_PrefCategory.CreateEntry<bool>(
                 "WindowsStartCleaned",
                 false,
                 "Windows Start Cleaned",
                 "Off, the default: windows are frosted over and carry a snow drift, as in the base game, until they are cleaned. On: every window nobody has touched starts clean, from both sides."
             );
+        }
 
-            // The player's own way to clean one window (WindowClearing.cs). New key.
+        // Cleaning, opening, breaking and mending windows, and the moonlight through them.
+        private static void RegisterWindowUsePreferences()
+        {
+            // The player's own way to clean one window (WindowClearing.cs).
             s_PrefCleanWindowsByHand = s_PrefCategory.CreateEntry<bool>(
                 "CleanWindowsByHand",
                 true,
@@ -296,7 +333,7 @@ namespace SeamlessInteriors
                 "Hold the interact button on a window that opens to open or shut it: cold air and wind come in, and you can shoot or throw through it. Off: every window stays shut, as in the base game."
             );
 
-            // A door's own collider covers its window (WindowClearing.cs). New key.
+            // A door's own collider covers its window (WindowClearing.cs).
             s_PrefDoorWindowCleanKey = s_PrefCategory.CreateEntry<KeyCode>(
                 "DoorWindowCleanKey",
                 KeyCode.Z,
@@ -320,21 +357,18 @@ namespace SeamlessInteriors
                 "How bright the moonlight falling in through the windows is inside a building, as a share of its strength outside. The view out of the window keeps the full moonlight."
             );
 
-            // Taking glass out of a window and putting it back (WindowGlassItem.cs). New key.
+            // Taking glass out of a window and putting it back (WindowGlassItem.cs).
             s_PrefWindowGlassKey = s_PrefCategory.CreateEntry<KeyCode>(
                 "WindowGlassKey",
                 KeyCode.X,
                 "Window Glass Key",
                 "Hold this key at a room window: with a prybar or a knife it takes out whole glass, with Window Glass in your pack it mends a broken window. None turns it off."
             );
+        }
 
-            WindowFrostState.RegisterPreferences(s_PrefCategory);
-
-
-            OutsideInPortals.RegisterPreferences(s_PrefCategory);
-            OutsideInBuildings.RegisterPreferences(s_PrefCategory);
-            WindowPortals.RegisterPreferences(s_PrefCategory);
-
+        // Verbose logging, door transitions and the performance report.
+        private static void RegisterLoggingAndDoorPreferences()
+        {
             s_PrefVerboseLogging = s_PrefCategory.CreateEntry<bool>(
                 "VerboseLogging",
                 false,
@@ -366,21 +400,13 @@ namespace SeamlessInteriors
                 "Writes a performance summary to the log every 5 seconds: frame time, what the mod spends it on, and how much each object search costs against how full every building is. Turn this on if you are reporting frame drops."
             );
 
-            // The scene stats the probe writes on start need a loaded region, so the state is
-            // applied without them here; the first report follows five seconds into the game.
+            // Applied without the scene stats, which need a loaded region.
             PerfProbe.On = s_PrefEnablePerfProbe.Value;
+        }
 
-            // The in-game settings page, when ModSettings is installed (ModSettingsPage.cs). It has to be
-            // added before the game builds its custom-mode menu, which is why it is here and not later.
-            TryRegisterSettingsPage();
-
-            // The timestamped fire dumps earlier versions left behind, one per save and one
-            // per load, go in one pass here.
-            FireDiagnostics.CleanUpOldFireDumps();
-
-            // Flush the settings to disk right away, otherwise new keys reach MelonPreferences.cfg only on a clean shutdown.
-            MelonPreferences.Save();
-
+        // Writes the settings in force to the log.
+        private static void LogSettings()
+        {
             ModLogger.Info($"[SETTINGS] Interior Lighting Mode: {(IsDarkAtmosphereMode ? "Dark Atmosphere" : "Outdoor Lighting")}");
             ModLogger.Info($"[SETTINGS] Initial Loot Roll: {(IsInitialLootRollEnabled ? "ON" : "OFF")}");
             ModLogger.Info($"[SETTINGS] Gear Save Filter: {(IsGearSaveFilterEnabled ? "ON" : "OFF")}");
