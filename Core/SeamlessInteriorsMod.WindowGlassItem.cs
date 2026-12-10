@@ -274,10 +274,4 @@ namespace SeamlessInteriors
             if (IsAliveDirect(work.GameObject)) Object.Destroy(work.GameObject);
         }
     }
-
-    [HarmonyLib.HarmonyPatch(typeof(GearItem), nameof(GearItem.Awake))]
-    public class WindowGlassItemAwakePatch
-    {
-        public static void Postfix(GearItem __instance) { SeamlessInteriorsMod.DressWindowGlassItem(__instance); }
-    }
 }

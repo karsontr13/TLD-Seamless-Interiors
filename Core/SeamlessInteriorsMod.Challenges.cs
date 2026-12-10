@@ -126,24 +126,4 @@ namespace SeamlessInteriors
             ModLogger.Info($"[CHALLENGE] {challenge}: SI building '{scene}' -> {(string.IsNullOrEmpty(result) ? "(not listed)" : result)}");
         }
     }
-
-    [HarmonyPatch(typeof(Action_NomadRequirements), nameof(Action_NomadRequirements.GetCurrentSceneKey))]
-    internal static class NomadSceneKeyPatch
-    {
-        private static void Postfix(Action_NomadRequirements __instance, ref string __result)
-        {
-            try { SeamlessInteriorsMod.NomadSceneKey(__instance, ref __result); }
-            catch (Exception exception) { ModLogger.ErrorOnce("[CHALLENGE] Nomad", exception); }
-        }
-    }
-
-    [HarmonyPatch(typeof(Action_WhiteoutGearRequirements), nameof(Action_WhiteoutGearRequirements.OnUpdate))]
-    internal static class WhiteoutStockpilePatch
-    {
-        private static void Prefix(Action_WhiteoutGearRequirements __instance)
-        {
-            try { SeamlessInteriorsMod.WhiteoutStockpile(__instance); }
-            catch (Exception exception) { ModLogger.ErrorOnce("[CHALLENGE] Whiteout", exception); }
-        }
-    }
 }

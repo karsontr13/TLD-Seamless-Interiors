@@ -577,26 +577,4 @@ namespace SeamlessInteriors
             }
         }
     }
-
-    // Times a whole door interaction, including every other patch on it.
-    [HarmonyPatch(typeof(Il2Cpp.LoadScene), nameof(Il2Cpp.LoadScene.PerformInteraction))]
-    internal static class PortalTimingPatch
-    {
-        private static long[] s_Before;
-
-        [HarmonyPriority(Priority.First)]
-        private static void Prefix(out long __state)
-        {
-            __state = SeamlessInteriorsMod.PerfProbe.Begin();
-            s_Before = SeamlessInteriorsMod.PerfProbe.SnapshotTicks();
-        }
-
-        [HarmonyPriority(Priority.Last)]
-        private static void Postfix(long __state)
-        {
-            SeamlessInteriorsMod.PerfProbe.End(SeamlessInteriorsMod.PerfProbe.Section.Portal, __state);
-            SeamlessInteriorsMod.PerfProbe.LogDoor(s_Before, __state);
-            s_Before = null;
-        }
-    }
 }

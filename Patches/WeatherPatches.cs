@@ -21,4 +21,11 @@ namespace SeamlessInteriors
             return false;
         }
     }
+
+    // ProcessFlee asks the native method directly, past the managed hook in PlaceContext.
+    [HarmonyPatch(typeof(Weather), nameof(Weather.IsIndoorEnvironment))]
+    public class FleeSeesOutdoorsPatch
+    {
+        public static void Postfix(ref bool __result) { if (SeamlessInteriorsMod.s_FleeSeesOutdoors) __result = false; }
+    }
 }

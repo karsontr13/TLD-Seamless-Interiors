@@ -681,7 +681,6 @@ namespace SeamlessInteriors
             return playerManager != null && playerManager.m_ItemInHands == null;
         }
 
-
         private static void DestroyCleanTargets()
         {
             if (s_RightCleanTarget != null) StopCleanSound(s_RightCleanTarget);
@@ -728,15 +727,6 @@ namespace SeamlessInteriors
                 return target;
             }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[WINDOW-CLEAN] CleanTargetBeforeCrosshairHit failed", exception); return found; }
-        }
-    }
-
-    [HarmonyLib.HarmonyPatch(typeof(PlayerManager), nameof(PlayerManager.GetInteractiveObjectUnderCrosshairs))]
-    public class CleanTargetCrosshairPatch
-    {
-        public static void Postfix(float __0, ref GameObject __result)
-        {
-            __result = SeamlessInteriorsMod.CleanTargetBeforeCrosshairHit(__0, __result);
         }
     }
 }
