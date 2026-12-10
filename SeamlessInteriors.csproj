@@ -274,6 +274,13 @@
     <Compile Include="Core\SeamlessInteriorsMod.WindowFit.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.BoxSectors.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.BuildingWindowOverrides.cs" />
+    <Compile Include="Model\Windows\BuildingWindowOverride.cs" />
+    <Compile Include="Model\Windows\RoomHandOpening.cs" />
+    <Compile Include="Model\Windows\RoomWindowViewOut.cs" />
+    <Compile Include="Model\Windows\RoomWindowViewOutHide.cs" />
+    <Compile Include="Model\Windows\CopiedShellDrift.cs" />
+    <Compile Include="Model\Windows\OutsideInHandGroup.cs" />
+    <Compile Include="Model\Windows\RoomWindowBand.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.WindowPortals.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.WindowViewFog.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.ViewMotionVectors.cs" />
