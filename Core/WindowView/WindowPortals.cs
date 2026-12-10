@@ -665,8 +665,50 @@ namespace SeamlessInteriors
             bool shellReadable = OutsideInPortals.TryGetShellWorldMesh(instance, out shellWorld, out shellTriangles);
             var viewStartReport = new System.Text.StringBuilder();
 
+            PairRoomOpeningsWithShellSpots(spots, shell, buildingDelta, shellName, instance, out List<Vector3> fitShellCenters, out List<Vector3> fitShellOutward, out Vector3 fitSlide, out bool fitted, out int[] roomToShell);
+
+            for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
+            {
+                var opening = s_WindowPortalOpenings[index];
+
+                int best = fitted ? roomToShell[index] : -1;
+                if (best < 0)
+                {
+                    // A room window with no pane on the building takes the slide the paired windows agree on; fitSlide runs from the building's window to the room's, hence the minus.
+                    if (fitted) s_WindowPortalDelta[index] = buildingDelta - fitSlide + ViewOutOffset(shellName, index, opening.Outward);
+                    continue;
+                }
+
+                taken[best] = true;
+                Vector3 pairedWorld = shell.TransformPoint(new Vector3(spots[best].X, spots[best].Y, spots[best].Z));
+
+                Vector3 viewWorld = WidenToDoubleWindow(pairedWorld, opening, spots, best, fitShellOutward, roomToShell, fitShellCenters, taken);
+                // A hand move applies to a paired window as well; no row moved one before.
+                s_WindowPortalDelta[index] = viewWorld - opening.UnpushedPortalCenter + ViewOutOffset(shellName, index, opening.Outward);
+                s_WindowPortalSpot[index] = best;
+                s_WindowPortalWorldOutward[index] = fitShellOutward[best];
+                s_WindowPortalPairedCount++;
+
+                MeasureViewStart(shellReadable, shell, spots, best, shellWorld, shellTriangles, pairedWorld, index, viewStartReport);
+            }
+
+            if (ModLogger.IsVerbose)
+                ModLogger.Info($"[WINPORTAL] {shellName}: how far each window's frame stands out from its glass, in cm: {viewStartReport}(? = could not be measured, 4.0 used). The view out of each window starts half a millimeter PAST that (halfway to anything hung just beyond it), or half a millimeter short of a shutter closed nearer than the frame, shown in brackets.");
+
+            if (ModLogger.IsVerbose)
+                ModLogger.Info($"[WINPORTAL] {shellName}: {s_WindowPortalPairedCount} of {s_WindowPortalOpenings.Count} room windows matched to a window on the outside of the building.");
+
+            AlignViewStartsInWallGroups(spots);
+
+            // (see SeamlessInteriorsMod.WindowOpenings.cs)
+            WindowOpenings.LogWallGroupOffsets(shellName, s_WindowPortalOpenings, s_WindowPortalDelta);
+        }
+
+        // Pairs the room's windows with the building's windows, hand-set pairs included.
+        private static void PairRoomOpeningsWithShellSpots(WindowSpot[] spots, Transform shell, Vector3 buildingDelta, string shellName, SeamlessInteriorInstance instance, out List<Vector3> fitShellCenters, out List<Vector3> fitShellOutward, out Vector3 fitSlide, out bool fitted, out int[] roomToShell)
+        {
             // The whole building's windows are paired at once, with the same fit the view from outside uses (WindowPairing.cs).
-            var fitShellCenters = new List<Vector3>(spots.Length); var fitShellOutward = new List<Vector3>(spots.Length);
+            fitShellCenters = new List<Vector3>(spots.Length); fitShellOutward = new List<Vector3>(spots.Length);
             for (int spotIndex = 0; spotIndex < spots.Length; spotIndex++)
             {
                 fitShellCenters.Add(shell.TransformPoint(new Vector3(spots[spotIndex].X, spots[spotIndex].Y, spots[spotIndex].Z)));
@@ -688,12 +730,12 @@ namespace SeamlessInteriors
                 if (s_WindowPortalOpenings[index].ViewOutOnly) continue;
                 fitRooms.Add(index); fitOnlyCenters.Add(fitRoomCenters[index]); fitOnlyOutward.Add(fitRoomOutward[index]);
             }
-            int[] fitOnlyToShell; Vector3 fitSlide;
+            int[] fitOnlyToShell; 
             BuildingWindowOverride pairRow;
-            bool fitted = BuildingWindowOverrides.TryGetBuildingWindowOverride(shellName, out pairRow) && !float.IsNaN(pairRow.PairInPlaceWithinCentimeters)
+            fitted = BuildingWindowOverrides.TryGetBuildingWindowOverride(shellName, out pairRow) && !float.IsNaN(pairRow.PairInPlaceWithinCentimeters)
                 ? WindowPairing.PairWindowsInPlace(fitOnlyCenters, fitOnlyOutward, fitShellCenters, fitShellOutward, pairRow.PairInPlaceWithinCentimeters / 100f, out fitOnlyToShell, out fitSlide)
                 : WindowPairing.FitWindowPattern(fitOnlyCenters, fitOnlyOutward, fitShellCenters, fitShellOutward, out fitOnlyToShell, out fitSlide);
-            int[] roomToShell = new int[s_WindowPortalOpenings.Count];
+            roomToShell = new int[s_WindowPortalOpenings.Count];
             for (int index = 0; index < roomToShell.Length; index++) roomToShell[index] = -1;
             if (fitted && fitOnlyToShell != null) for (int deepIndex = 0; deepIndex < fitRooms.Count && deepIndex < fitOnlyToShell.Length; deepIndex++) roomToShell[fitRooms[deepIndex]] = fitOnlyToShell[deepIndex];
 
@@ -710,82 +752,68 @@ namespace SeamlessInteriors
                 Vector3 handSlide;
                 if (WindowPairing.MeanSlideOf(fitRoomCenters, fitShellCenters, roomToShell, out handSlide)) { fitSlide = handSlide; fitted = true; }
             }
+        }
 
-            for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
+        // One wide room window over two building panes looks out through their shared middle.
+        private static Vector3 WidenToDoubleWindow(Vector3 pairedWorld, InteriorWindowOpening opening, WindowSpot[] spots, int best, List<Vector3> fitShellOutward, int[] roomToShell, List<Vector3> fitShellCenters, bool[] taken)
+        {
+            // A double window: one wide room window and two panes outside; the room window is carried onto the middle of the two panes.
+            Vector3 viewWorld = pairedWorld;
+            if (opening.Width > spots[best].Width * OutsideInPortals.DOUBLE_WINDOW_ROOM_WIDER_BY)
             {
-                var opening = s_WindowPortalOpenings[index];
-
-                int best = fitted ? roomToShell[index] : -1;
-                if (best < 0)
+                Vector3 outwardHere = fitShellOutward[best];
+                Vector3 rightHere = Vector3.Cross(Vector3.up, -outwardHere).normalized;
+                int partner = -1; float bestMiss = OutsideInPortals.DOUBLE_WINDOW_WIDTH_AGREES_WITHIN;
+                for (int spotIndex = 0; spotIndex < spots.Length; spotIndex++)
                 {
-                    // A room window with no pane on the building takes the slide the paired windows agree on; fitSlide runs from the building's window to the room's, hence the minus.
-                    if (fitted) s_WindowPortalDelta[index] = buildingDelta - fitSlide + ViewOutOffset(shellName, index, opening.Outward);
-                    continue;
+                    if (spotIndex == best) continue;
+                    bool pairedElsewhere = false;
+                    for (int roomIndex = 0; roomIndex < roomToShell.Length && !pairedElsewhere; roomIndex++) pairedElsewhere = roomToShell[roomIndex] == spotIndex;
+                    if (pairedElsewhere) continue;
+                    if (Vector3.Dot(fitShellOutward[spotIndex], outwardHere) < 0.999f) continue;
+                    Vector3 between = fitShellCenters[spotIndex] - pairedWorld;
+                    if (Mathf.Abs(Vector3.Dot(between, outwardHere)) > OutsideInPortals.DOUBLE_WINDOW_SAME_PLANE || Mathf.Abs(between.y) > OutsideInPortals.DOUBLE_WINDOW_SAME_PLANE) continue;
+                    float miss = Mathf.Abs(Mathf.Abs(Vector3.Dot(between, rightHere)) + (spots[best].Width + spots[spotIndex].Width) * 0.5f - opening.Width);
+                    if (miss >= bestMiss) continue;
+                    bestMiss = miss; partner = spotIndex;
                 }
-
-                taken[best] = true;
-                Vector3 pairedWorld = shell.TransformPoint(new Vector3(spots[best].X, spots[best].Y, spots[best].Z));
-
-                // A double window: one wide room window and two panes outside; the room window is carried onto the middle of the two panes.
-                Vector3 viewWorld = pairedWorld;
-                if (opening.Width > spots[best].Width * OutsideInPortals.DOUBLE_WINDOW_ROOM_WIDER_BY)
+                if (partner >= 0)
                 {
-                    Vector3 outwardHere = fitShellOutward[best];
-                    Vector3 rightHere = Vector3.Cross(Vector3.up, -outwardHere).normalized;
-                    int partner = -1; float bestMiss = OutsideInPortals.DOUBLE_WINDOW_WIDTH_AGREES_WITHIN;
-                    for (int spotIndex = 0; spotIndex < spots.Length; spotIndex++)
-                    {
-                        if (spotIndex == best) continue;
-                        bool pairedElsewhere = false;
-                        for (int roomIndex = 0; roomIndex < roomToShell.Length && !pairedElsewhere; roomIndex++) pairedElsewhere = roomToShell[roomIndex] == spotIndex;
-                        if (pairedElsewhere) continue;
-                        if (Vector3.Dot(fitShellOutward[spotIndex], outwardHere) < 0.999f) continue;
-                        Vector3 between = fitShellCenters[spotIndex] - pairedWorld;
-                        if (Mathf.Abs(Vector3.Dot(between, outwardHere)) > OutsideInPortals.DOUBLE_WINDOW_SAME_PLANE || Mathf.Abs(between.y) > OutsideInPortals.DOUBLE_WINDOW_SAME_PLANE) continue;
-                        float miss = Mathf.Abs(Mathf.Abs(Vector3.Dot(between, rightHere)) + (spots[best].Width + spots[spotIndex].Width) * 0.5f - opening.Width);
-                        if (miss >= bestMiss) continue;
-                        bestMiss = miss; partner = spotIndex;
-                    }
-                    if (partner >= 0)
-                    {
-                        float across = Vector3.Dot(fitShellCenters[partner] - pairedWorld, rightHere);
-                        float left = Mathf.Min(-spots[best].Width * 0.5f, across - spots[partner].Width * 0.5f);
-                        float right = Mathf.Max(spots[best].Width * 0.5f, across + spots[partner].Width * 0.5f);
-                        viewWorld = pairedWorld + rightHere * ((left + right) * 0.5f);
-                        taken[partner] = true;
-                    }
-                }
-                // A hand move applies to a paired window as well; no row moved one before.
-                s_WindowPortalDelta[index] = viewWorld - opening.UnpushedPortalCenter + ViewOutOffset(shellName, index, opening.Outward);
-                s_WindowPortalSpot[index] = best;
-                s_WindowPortalWorldOutward[index] = fitShellOutward[best];
-                s_WindowPortalPairedCount++;
-
-                if (shellReadable)
-                {
-                    Vector3 pairedOutward = shell.TransformDirection(new Vector3(spots[best].NormalX, 0f, spots[best].NormalZ)).normalized;
-                    float relief = MeasureShellFrameRelief(shellWorld, shellTriangles, pairedWorld, pairedOutward, spots[best].Width, spots[best].Height);
-                    float cover = relief > 0f
-                                ? MeasureShellCoverInwardFace(shellWorld, shellTriangles, pairedWorld, pairedOutward, spots[best].Width, spots[best].Height, relief)
-                                : -1f;
-                    if (relief > 0f && cover > 0f) s_WindowPortalViewStart[index] = cover + WINDOW_PORTAL_VIEW_CLEARS_FRAME_BY;
-                    else if (relief > 0f)
-                    {
-                        float start = relief + WINDOW_PORTAL_VIEW_PAST_FRAME_BY;
-                        float next = MeasureShellNextBeyondFrame(shellWorld, shellTriangles, pairedWorld, pairedOutward, spots[best].Width, spots[best].Height, relief);
-                        if (next > 0f && next - start < WINDOW_PORTAL_VIEW_PAST_FRAME_BY) start = relief + (next - relief) * 0.5f;
-                        s_WindowPortalViewStart[index] = start;
-                    }
-                    viewStartReport.Append(relief > 0f ? (cover > 0f ? $"{relief * 100f:F1}(shutter {cover * 100f:F1}) " : $"{relief * 100f:F1} ") : "? ");
+                    float across = Vector3.Dot(fitShellCenters[partner] - pairedWorld, rightHere);
+                    float left = Mathf.Min(-spots[best].Width * 0.5f, across - spots[partner].Width * 0.5f);
+                    float right = Mathf.Max(spots[best].Width * 0.5f, across + spots[partner].Width * 0.5f);
+                    viewWorld = pairedWorld + rightHere * ((left + right) * 0.5f);
+                    taken[partner] = true;
                 }
             }
+            return viewWorld;
+        }
 
-            if (ModLogger.IsVerbose)
-                ModLogger.Info($"[WINPORTAL] {shellName}: how far each window's frame stands out from its glass, in cm: {viewStartReport}(? = could not be measured, 4.0 used). The view out of each window starts half a millimeter PAST that (halfway to anything hung just beyond it), or half a millimeter short of a shutter closed nearer than the frame, shown in brackets.");
+        // How far in front of the glass the view out starts, past the building's frame.
+        private static void MeasureViewStart(bool shellReadable, Transform shell, WindowSpot[] spots, int best, Vector3[] shellWorld, int[] shellTriangles, Vector3 pairedWorld, int index, System.Text.StringBuilder viewStartReport)
+        {
+            if (shellReadable)
+            {
+                Vector3 pairedOutward = shell.TransformDirection(new Vector3(spots[best].NormalX, 0f, spots[best].NormalZ)).normalized;
+                float relief = MeasureShellFrameRelief(shellWorld, shellTriangles, pairedWorld, pairedOutward, spots[best].Width, spots[best].Height);
+                float cover = relief > 0f
+                            ? MeasureShellCoverInwardFace(shellWorld, shellTriangles, pairedWorld, pairedOutward, spots[best].Width, spots[best].Height, relief)
+                            : -1f;
+                if (relief > 0f && cover > 0f) s_WindowPortalViewStart[index] = cover + WINDOW_PORTAL_VIEW_CLEARS_FRAME_BY;
+                else if (relief > 0f)
+                {
+                    float start = relief + WINDOW_PORTAL_VIEW_PAST_FRAME_BY;
+                    float next = MeasureShellNextBeyondFrame(shellWorld, shellTriangles, pairedWorld, pairedOutward, spots[best].Width, spots[best].Height, relief);
+                    if (next > 0f && next - start < WINDOW_PORTAL_VIEW_PAST_FRAME_BY) start = relief + (next - relief) * 0.5f;
+                    s_WindowPortalViewStart[index] = start;
+                }
+                viewStartReport.Append(relief > 0f ? (cover > 0f ? $"{relief * 100f:F1}(shutter {cover * 100f:F1}) " : $"{relief * 100f:F1} ") : "? ");
+            }
+        }
 
-            if (ModLogger.IsVerbose)
-                ModLogger.Info($"[WINPORTAL] {shellName}: {s_WindowPortalPairedCount} of {s_WindowPortalOpenings.Count} room windows matched to a window on the outside of the building.");
-
+        // The windows of one wall group start their views at the same depth.
+        private static void AlignViewStartsInWallGroups(WindowSpot[] spots)
+        {
             // The windows of one wall group look out past the outermost of their building panes, so every member's view starts where the group's outermost pane does.
             for (int wallGroupNumber = 1; ; wallGroupNumber++)
             {
@@ -806,9 +834,6 @@ namespace SeamlessInteriors
                     s_WindowPortalViewStart[innerIndex] += outermost - (spot.X * spot.NormalX + spot.Z * spot.NormalZ);
                 }
             }
-
-            // (see SeamlessInteriorsMod.WindowOpenings.cs)
-            WindowOpenings.LogWallGroupOffsets(shellName, s_WindowPortalOpenings, s_WindowPortalDelta);
         }
 
         // Clearing a pane: SetWindowPaneCleared switches off the renderers of one window's glass and frost (not the objects, which carry colliders).
@@ -1743,6 +1768,32 @@ namespace SeamlessInteriors
             s_PaintedPanesOnlyId = null;
             s_WindowPortalWasDrawn.Clear();
 
+            RemoveWindowPortalGlass();
+
+            // Put the glass and frost back on every pane, not only the cleared ones, since the clone outlives the portal system and the snow slab lever can hide slabs on uncleared panes.
+            for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
+            {
+                SetRenderersEnabled(s_WindowPortalOpenings[index].Glass, true);
+                SetRenderersEnabled(s_WindowPortalOpenings[index].Frost, true);
+            }
+            s_WindowPortalSnowSlabApplied = true;
+            s_WindowPaneCleared.Clear();
+            s_WindowPortalSpot.Clear();
+            s_WindowPortalWorldOutward.Clear();
+            s_WindowPortalViewStart.Clear();
+            s_WindowPortalDelta.Clear();
+            s_WindowPortalPairedCount = 0;
+
+            DestroyWindowPortalRenderObjects();
+
+            s_WindowPortalSlotCount = 0;
+            s_WindowPortalInstanceId = null;
+            s_WindowPortalKeepsOwnGlass = false;
+        }
+
+        // Gives the room's glass its own material back and destroys the made panes.
+        private static void RemoveWindowPortalGlass()
+        {
             // The glass gets its own material back first. The clone outlives the portal system, so a
             // pane left wearing ours would keep a destroyed material for the rest of the save.
             for (int index = 0; index < s_WindowPortalFrostedGlass.Count && index < s_WindowPortalFrostedGlassSaved.Count; index++)
@@ -1765,21 +1816,11 @@ namespace SeamlessInteriors
                 Object.Destroy(made);
             }
             s_WindowPortalMadeGlass.Clear();
+        }
 
-            // Put the glass and frost back on every pane, not only the cleared ones, since the clone outlives the portal system and the snow slab lever can hide slabs on uncleared panes.
-            for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
-            {
-                SetRenderersEnabled(s_WindowPortalOpenings[index].Glass, true);
-                SetRenderersEnabled(s_WindowPortalOpenings[index].Frost, true);
-            }
-            s_WindowPortalSnowSlabApplied = true;
-            s_WindowPaneCleared.Clear();
-            s_WindowPortalSpot.Clear();
-            s_WindowPortalWorldOutward.Clear();
-            s_WindowPortalViewStart.Clear();
-            s_WindowPortalDelta.Clear();
-            s_WindowPortalPairedCount = 0;
-
+        // Destroys the view quads, cameras and materials, keeping the targets for the next visit.
+        private static void DestroyWindowPortalRenderObjects()
+        {
             for (int index = 0; index < s_WindowPortalQuads.Count; index++)
             {
                 var quad = s_WindowPortalQuads[index];
@@ -1822,10 +1863,6 @@ namespace SeamlessInteriors
                     if (s_WindowPortalSlotMaterials[index] != null) Object.Destroy(s_WindowPortalSlotMaterials[index]);
                 s_WindowPortalSlotMaterials = null;
             }
-
-            s_WindowPortalSlotCount = 0;
-            s_WindowPortalInstanceId = null;
-            s_WindowPortalKeepsOwnGlass = false;
         }
     }
 }

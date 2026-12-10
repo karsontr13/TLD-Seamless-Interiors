@@ -137,8 +137,74 @@ namespace SeamlessInteriors
             if (BuildingWindowOverrides.TryGetBuildingWindowOverride(shellName, out byHand) && byHand.ShellGlassObjects != null && byHand.ShellGlassObjects.Length > 0)
                 return MeasureShellWindowsByObject(instance, shellName, byHand.ShellGlassObjects);
 
+            FindShellGlassMesh(instance, out Mesh mesh, out Transform meshTransform, out int submesh, out int unreadable);
+
+            if (mesh == null)
+            {
+                ModLogger.Warning($"[WINDOW-MEASURE] {shellName}: no readable glass in the building's mesh (unreadable: {unreadable}) - this building gets no window views.");
+                return new WindowSpot[0];
+            }
+
+            Vector3[] vertices = mesh.vertices;
+            int[] triangles = mesh.GetTriangles(submesh);
+
+            // Into the shell ROOT's space, and the shell's middle, which tells an outside face from an
+            // inner one where the glass has both.
+            var local = new Vector3[vertices.Length];
+            Vector3 middle = Vector3.zero;
+            for (int index = 0; index < vertices.Length; index++) { local[index] = shellTransform.InverseTransformPoint(meshTransform.TransformPoint(vertices[index])); middle += local[index]; }
+            if (vertices.Length > 0) middle /= vertices.Length;
+
+            List<ShellWindowCluster> clusters = ClusterShellGlassTriangles(triangles, local, middle);
+
+            var result = new WindowSpot[clusters.Count];
+            var notRectangular = new HashSet<int>();
+            var outlines = new Dictionary<int, Vector3[]>();
+            string odd = "";
+            for (int clusterIndex = 0; clusterIndex < clusters.Count; clusterIndex++)
+            {
+                var shellWindowCluster = clusters[clusterIndex];
+                float box = (shellWindowCluster.UHi - shellWindowCluster.ULo) * (shellWindowCluster.VHi - shellWindowCluster.VLo);
+                var hull = OutlineOf(shellWindowCluster.Corners);
+                float outline = AreaOf(hull);
+                if (box > 1e-4f && outline / box < SHELL_WINDOW_RECTANGLE_SHARE)
+                {
+                    notRectangular.Add(clusterIndex);
+                    Vector3 hullRight = Vector3.Cross(Vector3.up, shellWindowCluster.Normal);
+                    var corners = new Vector3[hull.Count];
+                    for (int hullIndex = 0; hullIndex < hull.Count; hullIndex++) corners[hullIndex] = shellWindowCluster.Normal * shellWindowCluster.Plane + hullRight * hull[hullIndex].x + Vector3.up * hull[hullIndex].y;
+                    outlines[clusterIndex] = corners;
+                    odd += (odd.Length > 0 ? ", " : "") + clusterIndex + " (" + (outline / box * 100f).ToString("F0") + "%)";
+                }
+                Vector3 right = Vector3.Cross(Vector3.up, shellWindowCluster.Normal);
+                Vector3 center = shellWindowCluster.Normal * shellWindowCluster.Plane + right * ((shellWindowCluster.ULo + shellWindowCluster.UHi) * 0.5f) + Vector3.up * ((shellWindowCluster.VLo + shellWindowCluster.VHi) * 0.5f);
+                result[clusterIndex] = new WindowSpot(center.x, center.y, center.z, shellWindowCluster.Normal.x, shellWindowCluster.Normal.z, shellWindowCluster.UHi - shellWindowCluster.ULo, shellWindowCluster.VHi - shellWindowCluster.VLo);
+            }
+
+            // THE SELF-CHECK, once per shell. Compare with the room's windows, found independently.
+            s_MeasuredShellWindows[shellName] = result;       // see MeasureShellWindowsByObject
+            s_NotRectangularShellWindows[shellName] = notRectangular;
+            s_ShellWindowOutlines[shellName] = outlines;
+            if (odd.Length > 0)
+                ModLogger.Info($"[WINDOW-MEASURE] {shellName}: windows that are not rectangles, their views cut to the glass's own outline (share of their rectangle the outline covers): {odd}.");
+            int roomWindows = -1;
+            try { roomWindows = WindowOpenings.FindInteriorWindowOpenings(instance).Count; } catch (System.Exception exception) { ModLogger.ErrorOnce("[WINDOW-MEASURE] FindInteriorWindowOpenings failed", exception); }
+            string verdict = result.Length == 0 ? "NO WINDOWS FOUND"
+                           : roomWindows < 0 ? "the room's windows could not be counted"
+                           : roomWindows == result.Length ? "same count as the room"
+                           : $"DIFFERENT FROM THE ROOM (the room has {roomWindows})";
+            string message = $"[WINDOW-MEASURE] {shellName}: measured {result.Length} windows from the building's mesh ({triangles.Length / 3} glass triangles, '{meshTransform.gameObject.name}'), {verdict}.";
+            if (result.Length == 0 || (roomWindows >= 0 && roomWindows != result.Length)) ModLogger.Warning(message);
+            else ModLogger.Info(message);
+
+            return result;
+        }
+
+        // The most detailed readable mesh of the shell that carries a glass submesh.
+        private static void FindShellGlassMesh(SeamlessInteriorInstance instance, out Mesh mesh, out Transform meshTransform, out int submesh, out int unreadable)
+        {
             // The most detailed readable mesh that carries a glass submesh.
-            Mesh mesh = null; Transform meshTransform = null; int submesh = -1, bestTriangles = 0, unreadable = 0;
+            mesh = null; meshTransform = null; submesh = -1; int bestTriangles = 0; unreadable = 0;
             var renderers = instance.ExteriorShell.GetComponentsInChildren<MeshRenderer>(true);
             for (int index = 0; index < renderers.Length; index++)
             {
@@ -161,23 +227,11 @@ namespace SeamlessInteriors
                     if (count > bestTriangles) { bestTriangles = count; mesh = filter.sharedMesh; meshTransform = filter.transform; submesh = deepIndex; }
                 }
             }
+        }
 
-            if (mesh == null)
-            {
-                ModLogger.Warning($"[WINDOW-MEASURE] {shellName}: no readable glass in the building's mesh (unreadable: {unreadable}) - this building gets no window views.");
-                return new WindowSpot[0];
-            }
-
-            Vector3[] vertices = mesh.vertices;
-            int[] triangles = mesh.GetTriangles(submesh);
-
-            // Into the shell ROOT's space, and the shell's middle, which tells an outside face from an
-            // inner one where the glass has both.
-            var local = new Vector3[vertices.Length];
-            Vector3 middle = Vector3.zero;
-            for (int index = 0; index < vertices.Length; index++) { local[index] = shellTransform.InverseTransformPoint(meshTransform.TransformPoint(vertices[index])); middle += local[index]; }
-            if (vertices.Length > 0) middle /= vertices.Length;
-
+        // Groups the outward glass triangles into one cluster per window.
+        private static List<ShellWindowCluster> ClusterShellGlassTriangles(int[] triangles, Vector3[] local, Vector3 middle)
+        {
             var clusters = new List<ShellWindowCluster>();
             for (int triangleStart = 0; triangleStart + 2 < triangles.Length; triangleStart += 3)
             {
@@ -241,48 +295,7 @@ namespace SeamlessInteriors
                     shellWindowCluster.Corners.AddRange(otherShellWindowCluster.Corners);
                     clusters.RemoveAt(innerIndex);
                 }
-
-            var result = new WindowSpot[clusters.Count];
-            var notRectangular = new HashSet<int>();
-            var outlines = new Dictionary<int, Vector3[]>();
-            string odd = "";
-            for (int clusterIndex = 0; clusterIndex < clusters.Count; clusterIndex++)
-            {
-                var shellWindowCluster = clusters[clusterIndex];
-                float box = (shellWindowCluster.UHi - shellWindowCluster.ULo) * (shellWindowCluster.VHi - shellWindowCluster.VLo);
-                var hull = OutlineOf(shellWindowCluster.Corners);
-                float outline = AreaOf(hull);
-                if (box > 1e-4f && outline / box < SHELL_WINDOW_RECTANGLE_SHARE)
-                {
-                    notRectangular.Add(clusterIndex);
-                    Vector3 hullRight = Vector3.Cross(Vector3.up, shellWindowCluster.Normal);
-                    var corners = new Vector3[hull.Count];
-                    for (int hullIndex = 0; hullIndex < hull.Count; hullIndex++) corners[hullIndex] = shellWindowCluster.Normal * shellWindowCluster.Plane + hullRight * hull[hullIndex].x + Vector3.up * hull[hullIndex].y;
-                    outlines[clusterIndex] = corners;
-                    odd += (odd.Length > 0 ? ", " : "") + clusterIndex + " (" + (outline / box * 100f).ToString("F0") + "%)";
-                }
-                Vector3 right = Vector3.Cross(Vector3.up, shellWindowCluster.Normal);
-                Vector3 center = shellWindowCluster.Normal * shellWindowCluster.Plane + right * ((shellWindowCluster.ULo + shellWindowCluster.UHi) * 0.5f) + Vector3.up * ((shellWindowCluster.VLo + shellWindowCluster.VHi) * 0.5f);
-                result[clusterIndex] = new WindowSpot(center.x, center.y, center.z, shellWindowCluster.Normal.x, shellWindowCluster.Normal.z, shellWindowCluster.UHi - shellWindowCluster.ULo, shellWindowCluster.VHi - shellWindowCluster.VLo);
-            }
-
-            // THE SELF-CHECK, once per shell. Compare with the room's windows, found independently.
-            s_MeasuredShellWindows[shellName] = result;       // see MeasureShellWindowsByObject
-            s_NotRectangularShellWindows[shellName] = notRectangular;
-            s_ShellWindowOutlines[shellName] = outlines;
-            if (odd.Length > 0)
-                ModLogger.Info($"[WINDOW-MEASURE] {shellName}: windows that are not rectangles, their views cut to the glass's own outline (share of their rectangle the outline covers): {odd}.");
-            int roomWindows = -1;
-            try { roomWindows = WindowOpenings.FindInteriorWindowOpenings(instance).Count; } catch (System.Exception exception) { ModLogger.ErrorOnce("[WINDOW-MEASURE] FindInteriorWindowOpenings failed", exception); }
-            string verdict = result.Length == 0 ? "NO WINDOWS FOUND"
-                           : roomWindows < 0 ? "the room's windows could not be counted"
-                           : roomWindows == result.Length ? "same count as the room"
-                           : $"DIFFERENT FROM THE ROOM (the room has {roomWindows})";
-            string message = $"[WINDOW-MEASURE] {shellName}: measured {result.Length} windows from the building's mesh ({triangles.Length / 3} glass triangles, '{meshTransform.gameObject.name}'), {verdict}.";
-            if (result.Length == 0 || (roomWindows >= 0 && roomWindows != result.Length)) ModLogger.Warning(message);
-            else ModLogger.Info(message);
-
-            return result;
+            return clusters;
         }
 
         // A building whose glass is spread over many objects: the table names the objects, each one window with all its outward glass in one rectangle; the middle that tells outside from inside faces is the whole shell's.

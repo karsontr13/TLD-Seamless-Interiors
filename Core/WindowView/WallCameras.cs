@@ -212,84 +212,11 @@ namespace SeamlessInteriors
             var offsets = new List<Vector3>(WindowPortals.s_WindowPortalOpenings.Count);
             for (int index = 0; index < WindowPortals.s_WindowPortalOpenings.Count; index++) offsets.Add(WindowPortals.s_WindowPortalDelta[index]);
 
-            // The building's hand-made groups first. A window is taken by the first group naming it;
-            // one facing another way than the group's first window is left to the rules.
-            var taken = new bool[WindowPortals.s_WindowPortalOpenings.Count];
-            int handMade = 0;
-            SeamlessInteriorInstance rowInstance;
-            BuildingWindowOverride row;
-            if (WindowHandGroups && id != null && InteriorRegistry.ActiveInteriors.TryGetValue(id, out rowInstance) && rowInstance != null && rowInstance.Config != null
-                && BuildingWindowOverrides.TryGetBuildingWindowOverride(rowInstance.Config.ExteriorShellPrefabName, out row) && row.ViewOutGroups != null)
-            {
-                for (int handGroupIndex = 0; handGroupIndex < row.ViewOutGroups.Length; handGroupIndex++)
-                {
-                    var hand = row.ViewOutGroups[handGroupIndex];
-                    if (hand == null) continue;
-                    WallGroup group = null;
-                    foreach (int windowIndex in hand)
-                    {
-                        if (windowIndex < 0 || windowIndex >= WindowPortals.s_WindowPortalOpenings.Count || taken[windowIndex]) continue;
-                        if (group == null) group = new WallGroup { Outward = WindowPortals.s_WindowPortalOpenings[windowIndex].Outward, Hand = true };
-                        else if (Vector3.Dot(group.Outward, WindowPortals.s_WindowPortalOpenings[windowIndex].Outward) < WALL_SAME_FACING) continue;
-                        group.Members.Add(windowIndex);
-                        taken[windowIndex] = true;
-                    }
-                    if (group == null) continue;
-                    group.HandIndex = handGroupIndex;
-                    if (row.ViewOutGroupSidewaysCentimeters != null && handGroupIndex < row.ViewOutGroupSidewaysCentimeters.Length) group.SidewaysCentimeters = row.ViewOutGroupSidewaysCentimeters[handGroupIndex];
-                    s_WallGroups.Add(group);
-                    handMade++;
-                }
-            }
+            AddHandMadeWallGroups(id, out bool[] taken, out int handMade);
 
-            var groupingOrder = WallGroupingOrder(WindowPortals.s_WindowPortalOpenings.Count, index => !taken[index], index => WindowPortals.s_WindowPortalOpenings[index].Outward,
-                                                  index => Vector3.Dot(WindowPortals.s_WindowPortalOpenings[index].PortalCenter, WindowPortals.s_WindowPortalOpenings[index].Outward), index => offsets[index]);
-            foreach (int index in groupingOrder)
-            {
-                var opening = WindowPortals.s_WindowPortalOpenings[index];
-                WallGroup home = null;
-                // A window that is not a rectangle stays alone, on its own camera (ShapedViews.cs).
-                for (int groupIndex = 0; groupIndex < s_WallGroups.Count && home == null && opening.Outline == null; groupIndex++)
-                {
-                    var group = s_WallGroups[groupIndex];
-                    if (group.Hand) continue;
-                    if (WindowPortals.s_WindowPortalOpenings[group.Members[0]].Outline != null) continue;
-                    if (Vector3.Dot(group.Outward, opening.Outward) < WALL_SAME_FACING) continue;
-                    bool agrees = true;
-                    for (int memberIndex = 0; memberIndex < group.Members.Count && agrees; memberIndex++)
-                    {
-                        Vector3 apart = offsets[group.Members[memberIndex]] - offsets[index];
-                        float along = Vector3.Dot(apart, group.Outward);
-                        float plane = Vector3.Dot(WindowPortals.s_WindowPortalOpenings[group.Members[memberIndex]].PortalCenter - opening.PortalCenter, group.Outward);
-                        agrees = Mathf.Abs(plane) <= WallSamePlane
-                              && Mathf.Abs(along) <= WALL_SAME_OFFSET_ALONG
-                              && (apart - group.Outward * along).magnitude <= WALL_SAME_OFFSET_ACROSS;
-                    }
-                    if (agrees) home = group;
-                }
-                if (home == null)
-                {
-                    home = new WallGroup { Outward = opening.Outward };
-                    s_WallGroups.Add(home);
-                }
-                home.Members.Add(index);
-            }
+            AddRuleWallGroups(taken, offsets);
 
-            // A window alone in its group keeps the per-window camera, whose picture starts at the glass and needs no hiding of building pieces.
-            foreach (var group in s_WallGroups)
-            {
-                if (group.Members.Count != 1) continue;
-                group.Alone = true;
-                int memberIndex = group.Members[0];
-                var old = WindowPortals.s_WindowPortalQuads[memberIndex];
-                if (old != null)
-                {
-                    var oldFilter = old.GetComponent<MeshFilter>();
-                    if (oldFilter != null && oldFilter.sharedMesh != null) Object.Destroy(oldFilter.sharedMesh);
-                    Object.Destroy(old);
-                }
-                WindowPortals.s_WindowPortalQuads[memberIndex] = WindowPortals.CreateWindowPortalQuad(WindowPortals.s_WindowPortalOpenings[memberIndex]);
-            }
+            GiveLoneWindowsOwnQuads();
 
             var report = new System.Text.StringBuilder();
             for (int groupIndex = 0; groupIndex < s_WallGroups.Count; groupIndex++)
@@ -322,6 +249,97 @@ namespace SeamlessInteriors
                 Camera.onPreCull += s_WallShellPreCull;
                 Camera.onPostRender += s_WallShellPostRender;
                 s_WallShellHooked = true;
+            }
+        }
+
+        // The building's hand-made wall groups.
+        private static void AddHandMadeWallGroups(string id, out bool[] taken, out int handMade)
+        {
+            // The building's hand-made groups first. A window is taken by the first group naming it;
+            // one facing another way than the group's first window is left to the rules.
+            taken = new bool[WindowPortals.s_WindowPortalOpenings.Count];
+            handMade = 0;
+            SeamlessInteriorInstance rowInstance;
+            BuildingWindowOverride row;
+            if (WindowHandGroups && id != null && InteriorRegistry.ActiveInteriors.TryGetValue(id, out rowInstance) && rowInstance != null && rowInstance.Config != null
+                && BuildingWindowOverrides.TryGetBuildingWindowOverride(rowInstance.Config.ExteriorShellPrefabName, out row) && row.ViewOutGroups != null)
+            {
+                for (int handGroupIndex = 0; handGroupIndex < row.ViewOutGroups.Length; handGroupIndex++)
+                {
+                    var hand = row.ViewOutGroups[handGroupIndex];
+                    if (hand == null) continue;
+                    WallGroup group = null;
+                    foreach (int windowIndex in hand)
+                    {
+                        if (windowIndex < 0 || windowIndex >= WindowPortals.s_WindowPortalOpenings.Count || taken[windowIndex]) continue;
+                        if (group == null) group = new WallGroup { Outward = WindowPortals.s_WindowPortalOpenings[windowIndex].Outward, Hand = true };
+                        else if (Vector3.Dot(group.Outward, WindowPortals.s_WindowPortalOpenings[windowIndex].Outward) < WALL_SAME_FACING) continue;
+                        group.Members.Add(windowIndex);
+                        taken[windowIndex] = true;
+                    }
+                    if (group == null) continue;
+                    group.HandIndex = handGroupIndex;
+                    if (row.ViewOutGroupSidewaysCentimeters != null && handGroupIndex < row.ViewOutGroupSidewaysCentimeters.Length) group.SidewaysCentimeters = row.ViewOutGroupSidewaysCentimeters[handGroupIndex];
+                    s_WallGroups.Add(group);
+                    handMade++;
+                }
+            }
+        }
+
+        // Groups the remaining windows that share a wall and nearly the same offset.
+        private static void AddRuleWallGroups(bool[] taken, List<Vector3> offsets)
+        {
+            var groupingOrder = WallGroupingOrder(WindowPortals.s_WindowPortalOpenings.Count, index => !taken[index], index => WindowPortals.s_WindowPortalOpenings[index].Outward,
+                                                  index => Vector3.Dot(WindowPortals.s_WindowPortalOpenings[index].PortalCenter, WindowPortals.s_WindowPortalOpenings[index].Outward), index => offsets[index]);
+            foreach (int index in groupingOrder)
+            {
+                var opening = WindowPortals.s_WindowPortalOpenings[index];
+                WallGroup home = null;
+                // A window that is not a rectangle stays alone, on its own camera (ShapedViews.cs).
+                for (int groupIndex = 0; groupIndex < s_WallGroups.Count && home == null && opening.Outline == null; groupIndex++)
+                {
+                    var group = s_WallGroups[groupIndex];
+                    if (group.Hand) continue;
+                    if (WindowPortals.s_WindowPortalOpenings[group.Members[0]].Outline != null) continue;
+                    if (Vector3.Dot(group.Outward, opening.Outward) < WALL_SAME_FACING) continue;
+                    bool agrees = true;
+                    for (int memberIndex = 0; memberIndex < group.Members.Count && agrees; memberIndex++)
+                    {
+                        Vector3 apart = offsets[group.Members[memberIndex]] - offsets[index];
+                        float along = Vector3.Dot(apart, group.Outward);
+                        float plane = Vector3.Dot(WindowPortals.s_WindowPortalOpenings[group.Members[memberIndex]].PortalCenter - opening.PortalCenter, group.Outward);
+                        agrees = Mathf.Abs(plane) <= WallSamePlane
+                              && Mathf.Abs(along) <= WALL_SAME_OFFSET_ALONG
+                              && (apart - group.Outward * along).magnitude <= WALL_SAME_OFFSET_ACROSS;
+                    }
+                    if (agrees) home = group;
+                }
+                if (home == null)
+                {
+                    home = new WallGroup { Outward = opening.Outward };
+                    s_WallGroups.Add(home);
+                }
+                home.Members.Add(index);
+            }
+        }
+
+        // A window alone in its group goes back to its own view surface.
+        private static void GiveLoneWindowsOwnQuads()
+        {
+            // A window alone in its group keeps the per-window camera, whose picture starts at the glass and needs no hiding of building pieces.
+            foreach (var group in s_WallGroups)
+            {
+                if (group.Members.Count != 1) continue;
+                group.Alone = true;
+                int memberIndex = group.Members[0];
+                var old = WindowPortals.s_WindowPortalQuads[memberIndex];
+                if (old != null)
+                {
+                    var oldFilter = old.GetComponent<MeshFilter>();
+                    if (oldFilter != null && oldFilter.sharedMesh != null) Object.Destroy(oldFilter.sharedMesh);
+                    Object.Destroy(old);
+                }
+                WindowPortals.s_WindowPortalQuads[memberIndex] = WindowPortals.CreateWindowPortalQuad(WindowPortals.s_WindowPortalOpenings[memberIndex]);
             }
         }
 

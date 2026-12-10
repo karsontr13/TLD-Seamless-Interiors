@@ -241,6 +241,42 @@ namespace SeamlessInteriors
                 maps[index] = OutsideInBuildingToRoom(views[index], out viewFitAcross, out viewFitUp);
                 fits[index] = new Vector2(viewFitAcross, viewFitUp);
             }
+            int handMade = AddHandMadeViewInGroups(outsideInBuilding, apertureCount, valid, views);
+
+            AddRuleViewInGroups(apertureCount, valid, outsideInBuilding, views, maps, fits);
+
+            int grouped = 0, alone = 0;
+            var report = new System.Text.StringBuilder();
+            for (int groupIndex = 0; groupIndex < outsideInBuilding.WallGroups.Count; groupIndex++)
+            {
+                var group = outsideInBuilding.WallGroups[groupIndex];
+                // Averaged field by field: the members agree to within the allowances above.
+                var mean = Matrix4x4.identity;
+                float memberWeight = 1f / group.Members.Count;
+                mean.m00 = 0f; mean.m11 = 0f; mean.m22 = 0f;
+                foreach (int memberIndex in group.Members)
+                {
+                    var memberMap = maps[memberIndex];
+                    mean.m00 += memberMap.m00 * memberWeight; mean.m01 += memberMap.m01 * memberWeight; mean.m02 += memberMap.m02 * memberWeight; mean.m03 += memberMap.m03 * memberWeight;
+                    mean.m10 += memberMap.m10 * memberWeight; mean.m11 += memberMap.m11 * memberWeight; mean.m12 += memberMap.m12 * memberWeight; mean.m13 += memberMap.m13 * memberWeight;
+                    mean.m20 += memberMap.m20 * memberWeight; mean.m21 += memberMap.m21 * memberWeight; mean.m22 += memberMap.m22 * memberWeight; mean.m23 += memberMap.m23 * memberWeight;
+                }
+                group.BuildingToRoom = mean;
+                group.FitAcross = 0f; group.FitUp = 0f;
+                foreach (int memberIndex in group.Members) { group.FitAcross += fits[memberIndex].x * memberWeight; group.FitUp += fits[memberIndex].y * memberWeight; }
+                if (group.Members.Count > 1) { grouped++; report.Append(grouped).Append(": ").Append(string.Join(",", group.Members)).Append(group.HideByName != null ? " (by hand, screen camera); " : "; "); }
+                else alone++;
+            }
+            outsideInBuilding.WallBuiltFit = OutsideInPortals.OutsideInViewFit; outsideInBuilding.WallBuiltToward = OutsideInPortals.OutsideInViewTowardViewer;
+            outsideInBuilding.WallBuiltPaired = outsideInBuilding.PairedCount; outsideInBuilding.WallBuiltCount = apertureCount;
+            outsideInBuilding.WallBuiltAcross = OutsideInWallSameAcross; outsideInBuilding.WallBuiltAlong = OutsideInWallSameAlong; outsideInBuilding.WallBuiltPlane = WallCameras.WallSamePlane; outsideInBuilding.WallBuiltSorted = WallCameras.WallGroupingSorted;
+            outsideInBuilding.WallBuiltHand = OutsideInHandGroups;
+            ModLogger.Info($"[WALL-CAMERA-IN] {outsideInBuilding.InstanceId}: views into the room from outside: {grouped} wall cameras for grouped panes, {alone} panes alone on their own camera ({handMade} by hand from the building's row; allowance {OutsideInWallSameAcross * 100f:F1} cm sideways, {OutsideInWallSameAlong * 100f:F1} cm along, plane {WallCameras.WallSamePlane * 100f:F1} cm, {(WallCameras.WallGroupingSorted ? "sorted" : "by index")}; {(OutsideInWallMode == 0 ? "plane cameras" : "screen-aligned cameras, cut at the glass " + (OutsideInWallCutAtGlass ? "on" : "off"))}). Groups (pane numbers): {report}");
+        }
+
+        // The building's hand-made groups of windows seen from outside.
+        private static int AddHandMadeViewInGroups(OutsideInBuildings.OutsideInBuilding outsideInBuilding, int apertureCount, bool[] valid, ShellAperture[] views)
+        {
             // The building's hand-made groups first; the rules then group what is left.
             int handMade = 0;
             BuildingWindowOverride row;
@@ -263,7 +299,12 @@ namespace SeamlessInteriors
                     handMade++;
                 }
             }
+            return handMade;
+        }
 
+        // Groups the remaining windows that share a wall and nearly the same view into the room.
+        private static void AddRuleViewInGroups(int apertureCount, bool[] valid, OutsideInBuildings.OutsideInBuilding outsideInBuilding, ShellAperture[] views, Matrix4x4[] maps, Vector2[] fits)
+        {
             var groupingOrder = WallCameras.WallGroupingOrder(apertureCount, index => valid[index] && outsideInBuilding.ApertureWallGroup[index] < 0, index => views[index].Outward, index => Vector3.Dot(views[index].Center, views[index].Outward),
                                                   index => new Vector3(maps[index].m03, maps[index].m13, maps[index].m23));
             foreach (int index in groupingOrder)
@@ -299,34 +340,6 @@ namespace SeamlessInteriors
                 outsideInBuilding.WallGroups[home].Members.Add(index);
                 outsideInBuilding.ApertureWallGroup[index] = home;
             }
-
-            int grouped = 0, alone = 0;
-            var report = new System.Text.StringBuilder();
-            for (int groupIndex = 0; groupIndex < outsideInBuilding.WallGroups.Count; groupIndex++)
-            {
-                var group = outsideInBuilding.WallGroups[groupIndex];
-                // Averaged field by field: the members agree to within the allowances above.
-                var mean = Matrix4x4.identity;
-                float memberWeight = 1f / group.Members.Count;
-                mean.m00 = 0f; mean.m11 = 0f; mean.m22 = 0f;
-                foreach (int memberIndex in group.Members)
-                {
-                    var memberMap = maps[memberIndex];
-                    mean.m00 += memberMap.m00 * memberWeight; mean.m01 += memberMap.m01 * memberWeight; mean.m02 += memberMap.m02 * memberWeight; mean.m03 += memberMap.m03 * memberWeight;
-                    mean.m10 += memberMap.m10 * memberWeight; mean.m11 += memberMap.m11 * memberWeight; mean.m12 += memberMap.m12 * memberWeight; mean.m13 += memberMap.m13 * memberWeight;
-                    mean.m20 += memberMap.m20 * memberWeight; mean.m21 += memberMap.m21 * memberWeight; mean.m22 += memberMap.m22 * memberWeight; mean.m23 += memberMap.m23 * memberWeight;
-                }
-                group.BuildingToRoom = mean;
-                group.FitAcross = 0f; group.FitUp = 0f;
-                foreach (int memberIndex in group.Members) { group.FitAcross += fits[memberIndex].x * memberWeight; group.FitUp += fits[memberIndex].y * memberWeight; }
-                if (group.Members.Count > 1) { grouped++; report.Append(grouped).Append(": ").Append(string.Join(",", group.Members)).Append(group.HideByName != null ? " (by hand, screen camera); " : "; "); }
-                else alone++;
-            }
-            outsideInBuilding.WallBuiltFit = OutsideInPortals.OutsideInViewFit; outsideInBuilding.WallBuiltToward = OutsideInPortals.OutsideInViewTowardViewer;
-            outsideInBuilding.WallBuiltPaired = outsideInBuilding.PairedCount; outsideInBuilding.WallBuiltCount = apertureCount;
-            outsideInBuilding.WallBuiltAcross = OutsideInWallSameAcross; outsideInBuilding.WallBuiltAlong = OutsideInWallSameAlong; outsideInBuilding.WallBuiltPlane = WallCameras.WallSamePlane; outsideInBuilding.WallBuiltSorted = WallCameras.WallGroupingSorted;
-            outsideInBuilding.WallBuiltHand = OutsideInHandGroups;
-            ModLogger.Info($"[WALL-CAMERA-IN] {outsideInBuilding.InstanceId}: views into the room from outside: {grouped} wall cameras for grouped panes, {alone} panes alone on their own camera ({handMade} by hand from the building's row; allowance {OutsideInWallSameAcross * 100f:F1} cm sideways, {OutsideInWallSameAlong * 100f:F1} cm along, plane {WallCameras.WallSamePlane * 100f:F1} cm, {(WallCameras.WallGroupingSorted ? "sorted" : "by index")}; {(OutsideInWallMode == 0 ? "plane cameras" : "screen-aligned cameras, cut at the glass " + (OutsideInWallCutAtGlass ? "on" : "off"))}). Groups (pane numbers): {report}");
         }
 
         internal static void DestroyOutsideInWall(OutsideInBuildings.OutsideInBuilding outsideInBuilding)
