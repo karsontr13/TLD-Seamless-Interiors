@@ -460,7 +460,7 @@ namespace SeamlessInteriors
         private static string DescribeSlot(SlotData slot)
         {
             try { return string.IsNullOrEmpty(slot.m_InternalName) ? slot.m_Filename : slot.m_InternalName; }
-            catch { return "?"; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-IDENTITY] DescribeSlot failed", exception); return "?"; }
         }
 
         private static string NewSaveTag()
@@ -495,7 +495,7 @@ namespace SeamlessInteriors
                 var timeOfDay = GameManager.GetTimeOfDayComponent();
                 return timeOfDay != null ? timeOfDay.GetHoursPlayedNotPaused() : 0f;
             }
-            catch { return 0f; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-IDENTITY] GetHoursPlayedSafe failed", exception); return 0f; }
         }
     }
 }

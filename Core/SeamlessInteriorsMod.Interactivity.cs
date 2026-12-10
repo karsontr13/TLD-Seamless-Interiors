@@ -529,7 +529,7 @@ namespace SeamlessInteriors
                 if (placeable != null)
                 {
                     try { placeableState = Il2CppTLD.Placement.PlaceableManager.GetPlacementState(placeable).ToString(); }
-                    catch { placeableState = "unreadable"; }
+                    catch (System.Exception exception) { ModLogger.ErrorOnce("[DIAG] DiagnoseNearbyItems failed", exception); placeableState = "unreadable"; }
                     if (placeable.m_Invalidated) placeableState += " (invalidated)";
                 }
 

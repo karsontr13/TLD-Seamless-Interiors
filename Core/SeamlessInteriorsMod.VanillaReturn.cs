@@ -56,7 +56,7 @@ namespace SeamlessInteriors
         private static long SlotTicks(string saveName)
         {
             try { return SaveGameSlots.GetTimestampForSlot(saveName).Ticks; }
-            catch { return 0; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[UNINSTALL] SlotTicks failed", exception); return 0; }
         }
 
         // Export: which buildings the base game now holds, and under which key.

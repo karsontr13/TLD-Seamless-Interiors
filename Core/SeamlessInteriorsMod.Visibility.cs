@@ -674,7 +674,7 @@ namespace SeamlessInteriors
                 var list = Il2Cpp.GearManager.m_Gear;
                 return list != null ? list.Count : -1;
             }
-            catch { return -1; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-LOAD-FIX] CountGameGear failed", exception); return -1; }
         }
 
         private static int CountGamePlaceables()
@@ -684,7 +684,7 @@ namespace SeamlessInteriors
                 var placeables = Il2CppTLD.Placement.PlaceableManager.s_Placeables;
                 return placeables != null ? placeables.Count : -1;
             }
-            catch { return -1; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-LOAD-FIX] CountGamePlaceables failed", exception); return -1; }
         }
 
         // An unreadable count counts as a change, so the sweep falls back to its old schedule.

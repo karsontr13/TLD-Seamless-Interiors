@@ -25,7 +25,7 @@ namespace SeamlessInteriors
                 gear.DisablePhysics();
                 return true;
             }
-            catch { return false; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[GEAR-LEAK] FreezeGearPhysics failed", exception); return false; }
         }
 
         internal static int FreezeGearPhysicsIn(GameObject root)

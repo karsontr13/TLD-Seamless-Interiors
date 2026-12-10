@@ -324,7 +324,7 @@ namespace SeamlessInteriors
         private static string GetCurrentModeName()
         {
             try { return Il2Cpp.ExperienceModeManager.GetCurrentExperienceModeType().ToString(); }
-            catch { return "bilinmiyor"; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[LOOT-ROLL] GetCurrentModeName failed", exception); return "unknown"; }
         }
 
         private static int CountActiveGear(GameObject interiorRoot)

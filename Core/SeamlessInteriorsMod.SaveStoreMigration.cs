@@ -107,7 +107,7 @@ namespace SeamlessInteriors
         private static string[] ListLegacyFiles(string saveName)
         {
             try { return Directory.GetFiles(ModPaths.DataDirectory(), saveName + "_*"); }
-            catch { return new string[0]; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-STORE] ListLegacyFiles failed", exception); return new string[0]; }
         }
 
         // Building data files; uninstall records, exports and backups stay where they are.

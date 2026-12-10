@@ -141,7 +141,7 @@ namespace SeamlessInteriors
                 var timeOfDay = GameManager.GetTimeOfDayComponent();
                 return timeOfDay != null && timeOfDay.GetHoursPlayedNotPaused() < 0.05f;
             }
-            catch { return false; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[LEGACY] IsBrandNewGame failed", exception); return false; }
         }
 
         // Is an existing marker still an answer? Yes, except a "new-game" marker, which is honoured only while the game really is still new.
@@ -172,7 +172,7 @@ namespace SeamlessInteriors
         private static string ReadLegacyMarkerResult(string markerPath)
         {
             try { return ExtractString(SaveStore.Read(markerPath), "\"result\":\"", "\""); }
-            catch { return null; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[LEGACY] ReadLegacyMarkerResult failed", exception); return null; }
         }
 
         // For the F6 dump: the marker's verdict.
@@ -273,7 +273,7 @@ namespace SeamlessInteriors
 
             Il2CppSystem.Collections.Generic.List<string> keys;
             try { keys = SaveGameSlots.GetSceneKeysForCurrentSaveSlot(); }
-            catch { return null; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[LEGACY] FindLastUnclaimedInstancedKey failed", exception); return null; }
             if (keys == null) return null;
 
             string prefix = baseName + "_";
@@ -348,7 +348,7 @@ namespace SeamlessInteriors
                 if (absent) return null;
                 return guessed ? null : key;
             }
-            catch { absent = false; return null; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[LEGACY] IndexedLegacyKey failed", exception); absent = false; return null; }
         }
 
         // Region records already read, so buildings sharing a scene do not each parse the whole record again.

@@ -463,7 +463,7 @@ namespace SeamlessInteriors
 
             bool answer;
             try { answer = IsInteriorLoadedAsCloneTemplate(sceneName); }
-            catch { answer = false; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[VANILLA-SPACE] IsTemplateSceneCached failed", exception); answer = false; }
 
             s_TemplateCheckFrame = frame;
             s_TemplateCheckScene = sceneName;
@@ -640,7 +640,7 @@ namespace SeamlessInteriors
                 s_RealSceneFrame = frame;
                 s_BypassSceneView = true;
                 try { s_RealSceneIsRegion = s_EnteredSpace != null && GameManager.m_ActiveScene == s_ViewRegionScene; }
-                catch { s_RealSceneIsRegion = false; }
+                catch (System.Exception exception) { ModLogger.ErrorOnce("[VANILLA-SPACE] IsSceneViewActive failed", exception); s_RealSceneIsRegion = false; }
                 finally { s_BypassSceneView = false; }
             }
             return s_RealSceneIsRegion;

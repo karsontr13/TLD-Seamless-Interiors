@@ -88,7 +88,7 @@ namespace SeamlessInteriors
         private static Il2Cpp.JunkManager TryGetJunkManager()
         {
             try { return GameManager.GetJunkManager(); }
-            catch { return null; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[JUNK] TryGetJunkManager failed", exception); return null; }
         }
 
         private static bool IsCustomizingSafehouse()
@@ -98,7 +98,7 @@ namespace SeamlessInteriors
                 var safehouseManager = GameManager.GetSafehouseManager();
                 return IsAliveDirect(safehouseManager) && safehouseManager.IsCustomizing();
             }
-            catch { return false; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[JUNK] IsCustomizingSafehouse failed", exception); return false; }
         }
 
         // Every frame, from OnUpdate. Outside customizing mode - nearly always - this is

@@ -140,7 +140,7 @@ namespace SeamlessInteriors
                     var field = Il2CppInterop.Runtime.IL2CPP.il2cpp_class_get_field_from_name(Il2CppInterop.Runtime.Il2CppClassPointerStore<Object>.NativeClassPtr, "m_CachedPtr");
                     if (field != System.IntPtr.Zero) s_CachedPointerOffset = (int)Il2CppInterop.Runtime.IL2CPP.il2cpp_field_get_offset(field);
                 }
-                catch { s_CachedPointerOffset = -1; }
+                catch (System.Exception exception) { ModLogger.ErrorOnce("[NO-GARBAGE-MATH] IsAlive failed", exception); s_CachedPointerOffset = -1; }
             }
             if (s_CachedPointerOffset <= 0) return targetObject != null;
             return System.Runtime.InteropServices.Marshal.ReadIntPtr(targetObject.Pointer, s_CachedPointerOffset) != System.IntPtr.Zero;

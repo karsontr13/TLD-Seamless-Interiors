@@ -615,7 +615,7 @@ namespace SeamlessInteriors
 
             string json;
             try { json = SaveStore.Read(path); }
-            catch { yield break; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] RestoreSpawnedPlaceablesRoutine failed", exception); yield break; }
 
             var elements = SplitJsonArray(json);
             if (elements.Count == 0) yield break;
@@ -1201,7 +1201,7 @@ namespace SeamlessInteriors
                 placeableEntry.active = activeText != null && activeText.Trim().StartsWith("true");
                 return placeableEntry;
             }
-            catch { return null; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] ParseEntry failed", exception); return null; }
         }
 
         private static string ExtractString(string source, string prefix, string suffix)
@@ -1591,7 +1591,7 @@ namespace SeamlessInteriors
                 if (!string.IsNullOrEmpty(modGuid)) return modGuid;
                 return objectGuid.PDID;
             }
-            catch { return null; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] GetFireKey failed", exception); return null; }
         }
 
         private const string FIRE_REC_PAYLOAD = "\"m_SearializedFire\":\"";
@@ -2045,7 +2045,7 @@ namespace SeamlessInteriors
                 gearSaveEntry.active = (activeText == null) || activeText.Trim().StartsWith("true");
                 return gearSaveEntry;
             }
-            catch { return null; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] ParseGearEntry failed", exception); return null; }
         }
 
         // Prefab names Addressables could not resolve are remembered, so each dead name is paid for once per session.

@@ -32,7 +32,7 @@ namespace SeamlessInteriors
             // Only at the main menu: no playthrough is loaded there, so nothing can be
             // half-written, and it is the one screen where saves are deleted.
             try { if (!GameManager.IsMainMenuActive()) return; }
-            catch { return; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DELETE] TickDeletedSaveSweep failed", exception); return; }
 
             SweepDeletedSaveData("main menu", false);
         }
@@ -263,10 +263,10 @@ namespace SeamlessInteriors
             var names = new List<string>();
 
             string dataDirectory;
-            try { dataDirectory = ModPaths.DataDirectory(); } catch { return names; }
+            try { dataDirectory = ModPaths.DataDirectory(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DELETE] CollectSaveNamesWithData failed", exception); return names; }
 
             string[] paths;
-            try { paths = Directory.GetFiles(dataDirectory); } catch { return names; }
+            try { paths = Directory.GetFiles(dataDirectory); } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DELETE] CollectSaveNamesWithData failed", exception); return names; }
 
             foreach (string path in paths)
             {

@@ -33,7 +33,7 @@ namespace SeamlessInteriors
         public static bool IsCloneTemplateScene(string sceneName)
         {
             try { return SeamlessInteriorsMod.IsInteriorLoadedAsCloneTemplate(sceneName); }
-            catch { return false; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[API] IsCloneTemplateScene failed", exception); return false; }
         }
 
         // The vanilla interior scene behind an id, or null when the id is not one of this mod's
@@ -61,7 +61,7 @@ namespace SeamlessInteriors
                     if (config != null && !ids.Contains(config.ResolvedInstanceId)) ids.Add(config.ResolvedInstanceId);
                 return ids.ToArray();
             }
-            catch { return new string[0]; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[API] GetInteriorIds failed", exception); return new string[0]; }
         }
 
         // False while the mod is still building the interiors of the region that just loaded; scan only after it turns true.
@@ -70,7 +70,7 @@ namespace SeamlessInteriors
             get
             {
                 try { return !SeamlessInteriorsMod.IsAnyCloningActive() && !SeamlessInteriorsMod.s_ScreenHeldBlack; }
-                catch { return true; }
+                catch (System.Exception exception) { ModLogger.ErrorOnce("[API] GetInteriorIds failed", exception); return true; }
             }
         }
 
@@ -82,7 +82,7 @@ namespace SeamlessInteriors
                 SeamlessInteriorInstance instance;
                 return TryGetInstance(interiorId, out instance) && SeamlessInteriorsMod.IsBuiltAndReadyForPlay(instance);
             }
-            catch { return false; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[API] IsInteriorBuilt failed", exception); return false; }
         }
 
         // Builds the building ahead of the others; false when it cannot be built now (its region is not loaded). Poll IsInteriorBuilt for the result.
@@ -93,7 +93,7 @@ namespace SeamlessInteriors
                 SeamlessInteriorInstance instance;
                 return TryGetInstance(interiorId, out instance) && SeamlessInteriorsMod.RequestPriorityBuild(instance);
             }
-            catch { return false; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[API] RequestInteriorBuild failed", exception); return false; }
         }
 
         public static bool IsInteriorOpen(string interiorId)
@@ -105,7 +105,7 @@ namespace SeamlessInteriors
                        && instance.MasterInterior != null
                        && instance.MasterInterior.activeInHierarchy;
             }
-            catch { return false; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[API] IsInteriorOpen failed", exception); return false; }
         }
 
         // The root every object of the building hangs under, or null before it is built.
@@ -116,7 +116,7 @@ namespace SeamlessInteriors
                 SeamlessInteriorInstance instance;
                 return TryGetInstance(interiorId, out instance) ? instance.MasterInterior : null;
             }
-            catch { return null; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[API] GetInteriorRoot failed", exception); return null; }
         }
 
         // The building whose volume holds this world position, or null. Where volumes overlap
@@ -139,7 +139,7 @@ namespace SeamlessInteriors
                 }
                 return closedMatch;
             }
-            catch { return null; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[API] GetInteriorIdAt failed", exception); return null; }
         }
 
         // The building an object belongs to (its clone, or the building it stands in); null outdoors.
@@ -153,7 +153,7 @@ namespace SeamlessInteriors
 
                 return GetInteriorIdAt(go.transform.position);
             }
-            catch { return null; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[API] GetInteriorIdOf failed", exception); return null; }
         }
 
         // Part of a building whose clone is closed right now: its Update does not run and it is
@@ -166,7 +166,7 @@ namespace SeamlessInteriors
                 SeamlessInteriorInstance owner = SeamlessInteriorsMod.FindInstanceOwning(go.transform);
                 return owner != null && owner.MasterInterior != null && !owner.MasterInterior.activeInHierarchy;
             }
-            catch { return false; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[API] IsInClosedInterior failed", exception); return false; }
         }
 
         // ─── For this assembly ───

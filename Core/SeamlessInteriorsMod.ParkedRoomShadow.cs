@@ -118,8 +118,8 @@ namespace SeamlessInteriors
         {
             if (s_RendererSettersResolved) return;
             s_RendererSettersResolved = true;
-            try { s_SetShadowCastingNative = Il2CppInterop.Runtime.IL2CPP.ResolveICall<RendererIntSetter>("UnityEngine.Renderer::set_shadowCastingMode"); } catch { s_SetShadowCastingNative = null; }
-            try { s_SetRendererEnabledNative = Il2CppInterop.Runtime.IL2CPP.ResolveICall<RendererBoolSetter>("UnityEngine.Renderer::set_enabled"); } catch { s_SetRendererEnabledNative = null; }
+            try { s_SetShadowCastingNative = Il2CppInterop.Runtime.IL2CPP.ResolveICall<RendererIntSetter>("UnityEngine.Renderer::set_shadowCastingMode"); } catch (System.Exception exception) { ModLogger.ErrorOnce("[ROOM-SHADOW] ResolveRendererSetters failed", exception); s_SetShadowCastingNative = null; }
+            try { s_SetRendererEnabledNative = Il2CppInterop.Runtime.IL2CPP.ResolveICall<RendererBoolSetter>("UnityEngine.Renderer::set_enabled"); } catch (System.Exception exception) { ModLogger.ErrorOnce("[ROOM-SHADOW] ResolveRendererSetters failed", exception); s_SetRendererEnabledNative = null; }
             if (s_DebugBounds)
                 ModLogger.Info($"[ROOM-SHADOW] Direct engine switches: shadow casting {(s_SetShadowCastingNative != null ? "found" : "not found, setter used")}, renderer on/off {(s_SetRendererEnabledNative != null ? "found" : "not found, setter used")}.");
         }
@@ -138,7 +138,7 @@ namespace SeamlessInteriors
                     var field = Il2CppInterop.Runtime.IL2CPP.il2cpp_class_get_field_from_name(Il2CppInterop.Runtime.Il2CppClassPointerStore<Object>.NativeClassPtr, "m_CachedPtr");
                     if (field != System.IntPtr.Zero) s_CachedPointerOffset = (int)Il2CppInterop.Runtime.IL2CPP.il2cpp_field_get_offset(field);
                 }
-                catch { s_CachedPointerOffset = -1; }
+                catch (System.Exception exception) { ModLogger.ErrorOnce("[ROOM-SHADOW] IsAliveDirect failed", exception); s_CachedPointerOffset = -1; }
             }
             if (s_CachedPointerOffset <= 0) return targetObject != null;
             return System.Runtime.InteropServices.Marshal.ReadIntPtr(targetObject.Pointer, s_CachedPointerOffset) != System.IntPtr.Zero;

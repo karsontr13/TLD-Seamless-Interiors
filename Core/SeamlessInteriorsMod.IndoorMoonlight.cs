@@ -23,7 +23,7 @@ namespace SeamlessInteriors
                 var weatherSystem = GameManager.GetUniStorm();
                 s_IndoorMoonlight = weatherSystem != null ? weatherSystem.m_MoonLight : null;
             }
-            catch { s_IndoorMoonlight = null; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[INDOOR-MOONLIGHT] BeginIndoorMoonlight failed", exception); s_IndoorMoonlight = null; }
             if (!IsAliveDirect(s_IndoorMoonlight)) { s_IndoorMoonlight = null; return; }
 
             if (s_IndoorMoonlightPreCull == null)
@@ -91,8 +91,8 @@ namespace SeamlessInteriors
         {
             if (s_LightIntensityCallsResolved) return;
             s_LightIntensityCallsResolved = true;
-            try { s_GetLightIntensityNative = Il2CppInterop.Runtime.IL2CPP.ResolveICall<LightFloatGetter>("UnityEngine.Light::get_intensity"); } catch { s_GetLightIntensityNative = null; }
-            try { s_SetLightIntensityNative = Il2CppInterop.Runtime.IL2CPP.ResolveICall<LightFloatSetter>("UnityEngine.Light::set_intensity"); } catch { s_SetLightIntensityNative = null; }
+            try { s_GetLightIntensityNative = Il2CppInterop.Runtime.IL2CPP.ResolveICall<LightFloatGetter>("UnityEngine.Light::get_intensity"); } catch (System.Exception exception) { ModLogger.ErrorOnce("[INDOOR-MOONLIGHT] ResolveLightIntensityCalls failed", exception); s_GetLightIntensityNative = null; }
+            try { s_SetLightIntensityNative = Il2CppInterop.Runtime.IL2CPP.ResolveICall<LightFloatSetter>("UnityEngine.Light::set_intensity"); } catch (System.Exception exception) { ModLogger.ErrorOnce("[INDOOR-MOONLIGHT] ResolveLightIntensityCalls failed", exception); s_SetLightIntensityNative = null; }
         }
 
         private static float GetLightIntensityDirect(Light light)

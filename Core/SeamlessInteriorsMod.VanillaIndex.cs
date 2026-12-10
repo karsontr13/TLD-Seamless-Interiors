@@ -508,7 +508,7 @@ namespace SeamlessInteriors
                             }
                     }
                 }
-                catch { /* a damaged line is skipped, the rest of the building still reads */ }
+                catch (System.Exception exception) { ModLogger.ErrorOnce("[UNINSTALL] ReadFacts failed", exception); /* a damaged line is skipped, the rest of the building still reads */ }
             }
             return result;
         }

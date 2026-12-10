@@ -340,7 +340,7 @@ namespace SeamlessInteriors
                 // read from it). The value is used for identity only.
                 string currentSerialized;
                 try { currentSerialized = SerializeComponent(component, typeTag); }
-                catch { continue; }
+                catch (System.Exception exception) { ModLogger.ErrorOnce("[STATE-LOAD] ApplyStates failed", exception); continue; }
 
                 string uniqueKey = BuildStateKey(typeTag, interiorTransform, component, currentSerialized);
 

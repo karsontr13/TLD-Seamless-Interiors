@@ -727,7 +727,7 @@ namespace SeamlessInteriors
                 if (Physics.Raycast(ray, out gameHit, range, CROSSHAIR_RAY_MASK) && gameHit.distance < hit.distance) return found;
                 return target;
             }
-            catch { return found; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[WINDOW-CLEAN] CleanTargetBeforeCrosshairHit failed", exception); return found; }
         }
     }
 

@@ -64,7 +64,7 @@ namespace SeamlessInteriors
 
             string guid = null;
             try { guid = placeable.m_Guid; }
-            catch { return false; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[CARRIED-DECOR] IsCarriedDecoration failed", exception); return false; }
 
             return IsCarriedDecoration(guid);
         }
@@ -186,7 +186,7 @@ namespace SeamlessInteriors
                 if (Il2CppTLD.Placement.PlaceableManager.s_IsDeserializing) return;
                 if (SaveGameSystem.IsRestoreInProgress() || SaveGameSystem.IsSceneRestoreInProgress()) return;
             }
-            catch { return; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[CARRIED-DECOR] TickCarriedDecorationGuard failed", exception); return; }
 
             GameObject beingPlaced = null;
             try

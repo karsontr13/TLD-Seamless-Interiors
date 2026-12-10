@@ -419,7 +419,7 @@ namespace SeamlessInteriors
         private static bool ReadJunkCleared(string entryName)
         {
             try { return SaveStore.Exists(entryName) && SaveStore.Read(entryName).Replace(" ", "").Contains("\"cleared\":true"); }
-            catch { return false; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[UNINSTALL] ReadJunkCleared failed", exception); return false; }
         }
 
         // Gear: the payload's world position replaced by the clone-local one the file records.
