@@ -393,13 +393,7 @@ namespace SeamlessInteriors
                         {
                             // Very far: do not even raycast, just make sure it is closed.
                             interval = WATCHDOG_SKIP_INTERVAL;
-                            if (instance.MasterInterior != null && instance.MasterInterior.activeSelf
-                                && !OutsideInPortals.OutsideInHoldsCloneOpen(instance))
-                            {
-                                // Takes the player's inside state along only when the player is
-                                // recorded in THIS building (see PlayerLocation.ExitInteriorState).
-                                PlayerLocation.ExitInteriorState(instance, "watchdog: building too far away", false);
-                            }
+                            HideFarInterior(instance);
                         }
                         else if (distance > WATCHDOG_NEAR_DISTANCE)
                         {
@@ -431,45 +425,13 @@ namespace SeamlessInteriors
                                     var repair = RestoreInteriorItemCollidersSliced(instance, repairResult);
                                     while (repair.MoveNext()) yield return repair.Current;
 
-                                    int fixedColliders = repairResult[0];
-                                    if (fixedColliders > 0)
-                                    {
-                                        // Something did break: go back to the shortest interval.
-                                        interactivityRepairInterval = Interactivity.INTERACTIVITY_REPAIR_INTERVAL;
-                                        quietRepairs = 0;
-                                        ModLogger.Info($"[INTERACTION-REPAIR] {instance.Config.ResolvedInstanceId}: {fixedColliders} disabled item colliders were re-enabled.");
-                                    }
-                                    else
-                                    {
-                                        // Quiet: widen the interval step by step.
-                                        quietRepairs++;
-                                        interactivityRepairInterval = Mathf.Min(
-                                            interactivityRepairInterval * 1.5f,
-                                            INTERACTIVITY_REPAIR_MAXIMUM_INTERVAL);
-                                    }
+                                    AdjustRepairInterval(repairResult, ref interactivityRepairInterval, ref quietRepairs, instance);
 
                                     // The repair spanned frames; the test below needs a fresh player.
                                     playerTransform = GameManager.GetPlayerTransform();
                                 }
 
-                                // Clone scene open but the player looks outside by both the raycast and the volume test: a door transition was left half-finished; several consecutive confirmations are awaited.
-                                if (playerTransform != null && instance.MasterInterior != null && instance.MasterInterior.activeSelf)
-                                {
-                                    bool looksOutside = PlayerLocation.PlayerIsInAnotherParkedBuilding(instance)
-                                                        || (!instance.IsPositionInside(playerTransform.position)
-                                                            && !instance.IsPositionInVolume(playerTransform.position, 2.0f));
-
-                                    outsideConfirmations = looksOutside ? outsideConfirmations + 1 : 0;
-
-                                    if (outsideConfirmations >= FORCE_HIDE_CONFIRMATIONS
-                                        && !OutsideInPortals.OutsideInHoldsCloneOpen(instance))
-                                    {
-                                        outsideConfirmations = 0;
-                                        ModLogger.Info($"[WATCHDOG] {instance.Config.ResolvedInstanceId}: the player is outside but the clone scene was left open, closing it.");
-
-                                        PlayerLocation.ExitInteriorState(instance, "watchdog: player outside", false);
-                                    }
-                                }
+                                HideInteriorIfPlayerLooksOutside(playerTransform, instance, ref outsideConfirmations);
                             }
                             else
                             {
@@ -489,6 +451,62 @@ namespace SeamlessInteriors
                     quietRepairs = 0;
 
                     yield return new WaitForSeconds(WATCHDOG_NEAR_INTERVAL);
+                }
+            }
+        }
+
+        // Closes the clone of a building far from the player, unless a window view holds it open.
+        private static void HideFarInterior(SeamlessInteriorInstance instance)
+        {
+            if (instance.MasterInterior != null && instance.MasterInterior.activeSelf
+                && !OutsideInPortals.OutsideInHoldsCloneOpen(instance))
+            {
+                // Takes the player's inside state along only when the player is
+                // recorded in THIS building (see PlayerLocation.ExitInteriorState).
+                PlayerLocation.ExitInteriorState(instance, "watchdog: building too far away", false);
+            }
+        }
+
+        // Shortens the repair interval after a fix and widens it while nothing breaks.
+        private static void AdjustRepairInterval(int[] repairResult, ref float interactivityRepairInterval, ref int quietRepairs, SeamlessInteriorInstance instance)
+        {
+            int fixedColliders = repairResult[0];
+            if (fixedColliders > 0)
+            {
+                // Something did break: go back to the shortest interval.
+                interactivityRepairInterval = Interactivity.INTERACTIVITY_REPAIR_INTERVAL;
+                quietRepairs = 0;
+                ModLogger.Info($"[INTERACTION-REPAIR] {instance.Config.ResolvedInstanceId}: {fixedColliders} disabled item colliders were re-enabled.");
+            }
+            else
+            {
+                // Quiet: widen the interval step by step.
+                quietRepairs++;
+                interactivityRepairInterval = Mathf.Min(
+                    interactivityRepairInterval * 1.5f,
+                    INTERACTIVITY_REPAIR_MAXIMUM_INTERVAL);
+            }
+        }
+
+        // Closes the clone after the player has been seen outside it several times in a row.
+        private static void HideInteriorIfPlayerLooksOutside(Transform playerTransform, SeamlessInteriorInstance instance, ref int outsideConfirmations)
+        {
+            // Clone scene open but the player looks outside by both the raycast and the volume test: a door transition was left half-finished; several consecutive confirmations are awaited.
+            if (playerTransform != null && instance.MasterInterior != null && instance.MasterInterior.activeSelf)
+            {
+                bool looksOutside = PlayerLocation.PlayerIsInAnotherParkedBuilding(instance)
+                                    || (!instance.IsPositionInside(playerTransform.position)
+                                        && !instance.IsPositionInVolume(playerTransform.position, 2.0f));
+
+                outsideConfirmations = looksOutside ? outsideConfirmations + 1 : 0;
+
+                if (outsideConfirmations >= FORCE_HIDE_CONFIRMATIONS
+                    && !OutsideInPortals.OutsideInHoldsCloneOpen(instance))
+                {
+                    outsideConfirmations = 0;
+                    ModLogger.Info($"[WATCHDOG] {instance.Config.ResolvedInstanceId}: the player is outside but the clone scene was left open, closing it.");
+
+                    PlayerLocation.ExitInteriorState(instance, "watchdog: player outside", false);
                 }
             }
         }

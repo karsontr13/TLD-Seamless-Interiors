@@ -80,106 +80,14 @@ namespace SeamlessInteriors
 
             float squaredRadius = LEAKED_GEAR_MATCH_RADIUS * LEAKED_GEAR_MATCH_RADIUS;
 
-            // LOOSE CANDIDATES FIRST. Copies only come back with a load, so on nearly every
-            // door there are none and the clone's own index below is never built.
-            var candidates = new List<LeakCandidate>();
-
-            foreach (var gear in SceneScan.GearAll())
-            {
-                if (gear == null || gear.gameObject == null) continue;
-
-                Vector3 position = gear.transform.position;
-                bool judgedAsLifted = false;
-                bool outside = hasFilter && !filter.Contains(position);
-
-                // Fell out of the world (see FreezeGearPhysics): such a copy is matched by identity only.
-                bool fellOut = outside && position.y < filter.min.y - FELL_OUT_DEPTH;
-                if (outside && !fellOut)
-                {
-                    // A building co-located when the game last saved and parked now has leaked copies at the old spot, so such items are judged as if lifted by ParkOffset.
-                    if (!instance.Config.IsParked) continue;
-                    // Carried the way the room was: up, and turned if the room has since been
-                    // turned to its shell (ParkedRoomYaw.ParkedInteriorPoint; with no turn it is pos + ParkOffset).
-                    Vector3 lifted = ParkedRoomYaw.ParkedInteriorPoint(instance, position);
-                    if (!filter.Contains(lifted)) continue;
-                    position = lifted;
-                    judgedAsLifted = true;
-                }
-
-                // Saved by a version that still stretched this room: matched at the unstretched spot too.
-                Vector3 oldPosition = position;
-                bool hasOld = judgedAsLifted && TryUndoPreParkStretch(instance, position, out oldPosition);
-
-                // Already clone content: this is the copy we are keeping.
-                if (gear.transform.IsChildOf(masterTransform)) continue;
-
-                // Switched-off loose items are not leaked loot and may be parked by the game on purpose; only live copies are removed.
-                if (!gear.gameObject.activeInHierarchy) continue;
-
-                // Never touch anything on the player, in their inventory, or under the game's placement root.
-                if (SeamlessInteriorsMod.IsPlayerOrInventory(gear.transform)) continue;
-                if (SeamlessInteriorsMod.IsUnderPlacementRoot(gear.transform)) continue;
-
-                // Another building's clone owns this one.
-                if (Spawning.BelongsToAnotherInstance(instance, gear.transform)) continue;
-
-                candidates.Add(new LeakCandidate { Gear = gear, Position = position, Lifted = judgedAsLifted, HasOldPosition = hasOld, OldPosition = oldPosition, FellOut = fellOut });
-            }
+            List<LeakCandidate> candidates = CollectLooseGearCandidates(hasFilter, filter, instance, masterTransform);
 
             if (candidates.Count == 0) return 0;
 
             var owned = InteriorScan.Gear(instance.MasterInterior);
             if (owned.Length == 0) return 0;
 
-            var ownedGuids = new HashSet<string>();
-            var ownedCells = new Dictionary<long, List<DedupEntry>>();
-            // The game's own item id: a copy carries it too, however far it has fallen.
-            var ownedIds = new Dictionary<int, string>();
-
-            // Judges copies left where a parked room used to stand against the room's switched-off items, by name and place only; whatever lies there is a ghost.
-            var ownedOffCells = new Dictionary<long, List<DedupEntry>>();
-
-            foreach (var gear in owned)
-            {
-                if (gear == null || gear.gameObject == null) continue;
-
-                // Only items actually standing in the building count: items the player picked up are switched off but still in the hierarchy, and their guids must not enter this set.
-                if (!gear.gameObject.activeSelf || !SaveData.IsHierarchyActiveUpTo(gear.transform, masterTransform))
-                {
-                    // Remembered apart, by name and place only, for ONE use below: a copy left
-                    // where a parked room used to stand. See ownedOffCells.
-                    if (instance.Config.IsParked && !SaveData.IsInsideContainer(gear.transform, masterTransform))
-                    {
-                        DedupEntry off;
-                        off.name = Spawning.CleanGearName(gear.gameObject.name);
-                        off.Position = gear.transform.position;
-                        long offCell = LeakCellKey(off.Position);
-                        List<DedupEntry> offBucket;
-                        if (!ownedOffCells.TryGetValue(offCell, out offBucket)) { offBucket = new List<DedupEntry>(2); ownedOffCells[offCell] = offBucket; }
-                        offBucket.Add(off);
-                    }
-                    continue;
-                }
-                if (SaveData.IsInsideContainer(gear.transform, masterTransform)) continue;
-
-                var ownedGuid = gear.GetComponent<Il2Cpp.ObjectGuid>();
-                if (!string.IsNullOrEmpty(SeamlessInteriorsMod.ModGuid(ownedGuid)))
-                    ownedGuids.Add(SeamlessInteriorsMod.ModGuid(ownedGuid));
-
-                DedupEntry entry;
-                entry.name = Spawning.CleanGearName(gear.gameObject.name);
-                entry.Position = gear.transform.position;
-                if (gear.m_InstanceID != 0) ownedIds[gear.m_InstanceID] = entry.name;
-
-                long cell = LeakCellKey(entry.Position);
-                List<DedupEntry> bucket;
-                if (!ownedCells.TryGetValue(cell, out bucket))
-                {
-                    bucket = new List<DedupEntry>(2);
-                    ownedCells[cell] = bucket;
-                }
-                bucket.Add(entry);
-            }
+            IndexOwnedGear(owned, masterTransform, instance, out HashSet<string> ownedGuids, out Dictionary<long, List<DedupEntry>> ownedCells, out Dictionary<int, string> ownedIds, out Dictionary<long, List<DedupEntry>> ownedOffCells);
 
             int purged = 0;
 
@@ -246,6 +154,111 @@ namespace SeamlessInteriors
             }
 
             return purged;
+        }
+
+        // Loose gear in or below the building's bounds that could be a leaked copy.
+        private static List<LeakCandidate> CollectLooseGearCandidates(bool hasFilter, Bounds filter, SeamlessInteriorInstance instance, Transform masterTransform)
+        {
+            // LOOSE CANDIDATES FIRST. Copies only come back with a load, so on nearly every
+            // door there are none and the clone's own index below is never built.
+            var candidates = new List<LeakCandidate>();
+
+            foreach (var gear in SceneScan.GearAll())
+            {
+                if (gear == null || gear.gameObject == null) continue;
+
+                Vector3 position = gear.transform.position;
+                bool judgedAsLifted = false;
+                bool outside = hasFilter && !filter.Contains(position);
+
+                // Fell out of the world (see FreezeGearPhysics): such a copy is matched by identity only.
+                bool fellOut = outside && position.y < filter.min.y - FELL_OUT_DEPTH;
+                if (outside && !fellOut)
+                {
+                    // A building co-located when the game last saved and parked now has leaked copies at the old spot, so such items are judged as if lifted by ParkOffset.
+                    if (!instance.Config.IsParked) continue;
+                    // Carried the way the room was: up, and turned if the room has since been
+                    // turned to its shell (ParkedRoomYaw.ParkedInteriorPoint; with no turn it is pos + ParkOffset).
+                    Vector3 lifted = ParkedRoomYaw.ParkedInteriorPoint(instance, position);
+                    if (!filter.Contains(lifted)) continue;
+                    position = lifted;
+                    judgedAsLifted = true;
+                }
+
+                // Saved by a version that still stretched this room: matched at the unstretched spot too.
+                Vector3 oldPosition = position;
+                bool hasOld = judgedAsLifted && TryUndoPreParkStretch(instance, position, out oldPosition);
+
+                // Already clone content: this is the copy we are keeping.
+                if (gear.transform.IsChildOf(masterTransform)) continue;
+
+                // Switched-off loose items are not leaked loot and may be parked by the game on purpose; only live copies are removed.
+                if (!gear.gameObject.activeInHierarchy) continue;
+
+                // Never touch anything on the player, in their inventory, or under the game's placement root.
+                if (SeamlessInteriorsMod.IsPlayerOrInventory(gear.transform)) continue;
+                if (SeamlessInteriorsMod.IsUnderPlacementRoot(gear.transform)) continue;
+
+                // Another building's clone owns this one.
+                if (Spawning.BelongsToAnotherInstance(instance, gear.transform)) continue;
+
+                candidates.Add(new LeakCandidate { Gear = gear, Position = position, Lifted = judgedAsLifted, HasOldPosition = hasOld, OldPosition = oldPosition, FellOut = fellOut });
+            }
+            return candidates;
+        }
+
+        // Indexes the clone's own gear by guid, game id and place.
+        private static void IndexOwnedGear(Il2Cpp.GearItem[] owned, Transform masterTransform, SeamlessInteriorInstance instance, out HashSet<string> ownedGuids, out Dictionary<long, List<DedupEntry>> ownedCells, out Dictionary<int, string> ownedIds, out Dictionary<long, List<DedupEntry>> ownedOffCells)
+        {
+            ownedGuids = new HashSet<string>();
+            ownedCells = new Dictionary<long, List<DedupEntry>>();
+            // The game's own item id: a copy carries it too, however far it has fallen.
+            ownedIds = new Dictionary<int, string>();
+
+            // Judges copies left where a parked room used to stand against the room's switched-off items, by name and place only; whatever lies there is a ghost.
+            ownedOffCells = new Dictionary<long, List<DedupEntry>>();
+
+            foreach (var gear in owned)
+            {
+                if (gear == null || gear.gameObject == null) continue;
+
+                // Only items actually standing in the building count: items the player picked up are switched off but still in the hierarchy, and their guids must not enter this set.
+                if (!gear.gameObject.activeSelf || !SaveData.IsHierarchyActiveUpTo(gear.transform, masterTransform))
+                {
+                    // Remembered apart, by name and place only, for ONE use below: a copy left
+                    // where a parked room used to stand. See ownedOffCells.
+                    if (instance.Config.IsParked && !SaveData.IsInsideContainer(gear.transform, masterTransform))
+                    {
+                        DedupEntry off;
+                        off.name = Spawning.CleanGearName(gear.gameObject.name);
+                        off.Position = gear.transform.position;
+                        long offCell = LeakCellKey(off.Position);
+                        List<DedupEntry> offBucket;
+                        if (!ownedOffCells.TryGetValue(offCell, out offBucket)) { offBucket = new List<DedupEntry>(2); ownedOffCells[offCell] = offBucket; }
+                        offBucket.Add(off);
+                    }
+                    continue;
+                }
+                if (SaveData.IsInsideContainer(gear.transform, masterTransform)) continue;
+
+                var ownedGuid = gear.GetComponent<Il2Cpp.ObjectGuid>();
+                if (!string.IsNullOrEmpty(SeamlessInteriorsMod.ModGuid(ownedGuid)))
+                    ownedGuids.Add(SeamlessInteriorsMod.ModGuid(ownedGuid));
+
+                DedupEntry entry;
+                entry.name = Spawning.CleanGearName(gear.gameObject.name);
+                entry.Position = gear.transform.position;
+                if (gear.m_InstanceID != 0) ownedIds[gear.m_InstanceID] = entry.name;
+
+                long cell = LeakCellKey(entry.Position);
+                List<DedupEntry> bucket;
+                if (!ownedCells.TryGetValue(cell, out bucket))
+                {
+                    bucket = new List<DedupEntry>(2);
+                    ownedCells[cell] = bucket;
+                }
+                bucket.Add(entry);
+            }
         }
 
         // Old saves still hold copies for rooms not yet opened, so at the end of a load each unfilled room is checked against its own gear file and matching loose items are removed.

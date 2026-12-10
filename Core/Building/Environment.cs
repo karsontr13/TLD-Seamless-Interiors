@@ -134,24 +134,7 @@ namespace SeamlessInteriors
             GameObject pristine;
             if (s_PristineTemplates.TryGetValue(baseName, out pristine) && pristine != null)
             {
-                // Deep copy of the scene as it loaded, so this building rolls its own loot from full lists.
-                long copyStart = PerfProbe.Begin();
-                IsCopyingCloneTemplate = true;
-                try { instance.MasterInterior = UnityEngine.Object.Instantiate(pristine); }
-                finally { IsCopyingCloneTemplate = false; }
-                instance.MasterInterior.name = $"Master_{instance.Config.ResolvedInstanceId}_Interior";
-                instance.MasterInterior.SetActive(false);
-
-                // Untouched since the load, so its renderer states are the ones the scene shipped.
-                instance.SceneDisabledRenderers = CollectDisabledRenderers(instance.MasterInterior);
-
-                var exteriorScene = SceneRootView.RealSceneByName(instance.Config.ExteriorSceneName);
-                if (exteriorScene.isLoaded)
-                    UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(instance.MasterInterior, exteriorScene);
-
-                if (ModLogger.IsVerbose)
-                    ModLogger.Info($"[CLONE] {instance.Config.ResolvedInstanceId}: template '{baseName}' copied (Instantiate).");
-                PerfProbe.Step("copy-template", copyStart);
+                CopyPristineTemplate(instance, pristine, baseName);
 
                 yield break;
             }
@@ -160,7 +143,6 @@ namespace SeamlessInteriors
             // Loading an interior scene overwrites the global LightmapSettings.
             var cachedLightmaps = UnityEngine.LightmapSettings.lightmaps;
             var cachedLightProbes = UnityEngine.LightmapSettings.lightProbes;
-            // ---------------------------------------------------------------
 
             // During play the load is given a low background priority, so Unity spreads the scene's integration over many short frames.
             bool duringPlay = !SeamlessInteriorsMod.s_ScreenHeldBlack && !OnDemandBuild.IsDoorBuildHoldingScreen;
@@ -204,7 +186,6 @@ namespace SeamlessInteriors
             instance.SceneDisabledRenderers = CollectDisabledRenderers(instance.MasterInterior);
 
             // The merged lightmaps are already set in both modes - do not touch them.
-            // ------------------------------------------------------------------------------------
 
             // Pin the active scene back to the outdoor one.
             if (exteriorScene2.isLoaded)
@@ -227,6 +208,29 @@ namespace SeamlessInteriors
                 s_PristineTemplates[baseName] = snapshot;
                 PerfProbe.Step("snapshot-copy", snapshotStart);
             }
+        }
+
+        // Copies the untouched snapshot of an already loaded interior into this building.
+        private static void CopyPristineTemplate(SeamlessInteriorInstance instance, GameObject pristine, string baseName)
+        {
+            // Deep copy of the scene as it loaded, so this building rolls its own loot from full lists.
+            long copyStart = PerfProbe.Begin();
+            IsCopyingCloneTemplate = true;
+            try { instance.MasterInterior = UnityEngine.Object.Instantiate(pristine); }
+            finally { IsCopyingCloneTemplate = false; }
+            instance.MasterInterior.name = $"Master_{instance.Config.ResolvedInstanceId}_Interior";
+            instance.MasterInterior.SetActive(false);
+
+            // Untouched since the load, so its renderer states are the ones the scene shipped.
+            instance.SceneDisabledRenderers = CollectDisabledRenderers(instance.MasterInterior);
+
+            var exteriorScene = SceneRootView.RealSceneByName(instance.Config.ExteriorSceneName);
+            if (exteriorScene.isLoaded)
+                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(instance.MasterInterior, exteriorScene);
+
+            if (ModLogger.IsVerbose)
+                ModLogger.Info($"[CLONE] {instance.Config.ResolvedInstanceId}: template '{baseName}' copied (Instantiate).");
+            PerfProbe.Step("copy-template", copyStart);
         }
 
         // BOTH MODES merge the interior lightmaps into the outdoor array, keeping the outdoor
@@ -896,63 +900,7 @@ namespace SeamlessInteriors
                     if (instance.MasterInterior == null) yield break;
                     stripStart = PerfProbe.Begin();
                 }
-                if (transform == null || transform.gameObject == null) continue;
-
-                string transformName = transform.name;
-
-                // Light shafts: no need to list them in a config, they are removed mod-wide.
-                if (s_LightShaftObjects.Contains(transformName) || s_LightShaftObjects.Contains(WithoutCopyNumber(transformName)))
-                {
-                    // Light shaft objects are never destroyed, only deactivated: destroying them leaves gimbles calling SetPropertyBlock on destroyed renderers every frame.
-                    transform.gameObject.SetActive(false);
-                    continue;
-                }
-
-                // Exact name match, so "OBJ_TrailerWindow" does not also match its parent "OBJ_TrailerWindow_Prefab".
-                bool shouldDestroy = destroySet.Contains(transformName);
-
-                // The dark-mode lighting objects are kept in BOTH modes and switched by
-                // LightingModeSwitch.ApplyLightingMode, so F8 can change mode live.
-                if ((shouldDestroy || disableSet.Contains(transformName)) && darkModeProtectedFromDestroy.Contains(transformName))
-                {
-                    instance.DarkOnlyObjects.Add(transform.gameObject);
-                    instance.DarkOnlyWasActive.Add(transform.gameObject.activeSelf);
-                    continue;
-                }
-
-                // Light containers such as WindowLight / WindowLightGroup are emptied, never
-                // destroyed, in either mode. See StripLightContainer for why.
-                if (shouldDestroy && s_DarkModeLightContainers.Contains(transformName))
-                {
-                    StripLightContainer(transform.gameObject);
-                    shouldDestroy = false;
-                }
-
-                if (shouldDestroy)
-                {
-                    // Anything a lighting manager still uses is switched off, never destroyed, in every building, because destroyed entries make the manager throw every frame.
-                    if (LightingManagersUse(transform, ref lightingManagerParts, instance))
-                    {
-                        transform.gameObject.SetActive(false);
-                        keptForLightingManagers++;
-                        continue;
-                    }
-
-                    UnityEngine.Object.Destroy(transform.gameObject);
-                    continue;
-                }
-
-                // Is this object's name in the config's Disable list?
-                bool shouldDisable = disableSet.Contains(transformName);
-
-                // Protected objects are not disabled in dark mode either (the FarmHouse basement's DarkLightingManager_Prefab would lose all its lighting).
-                if (shouldDisable && darkMode && darkModeProtectedFromDestroy.Contains(transformName))
-                    shouldDisable = false;
-
-                if (shouldDisable)
-                {
-                    transform.gameObject.SetActive(false);
-                }
+                StripCloneObject(transform, destroySet, disableSet, darkModeProtectedFromDestroy, instance, ref lightingManagerParts, ref keptForLightingManagers, darkMode);
             }
 
             if (keptForLightingManagers > 0)
@@ -966,7 +914,95 @@ namespace SeamlessInteriors
             }
             stripStart = PerfProbe.Begin();
 
-            // --- SHADER AND REFLECTION FIXES ---
+            ScopeCloneProbesAndLights(instance);
+
+            RemoveStrayCamerasAndListeners(instance);
+
+            PerfProbe.Step("strip-lights-cameras", stripStart);
+            if (spreadOverFrames)
+            {
+                yield return null;
+                if (instance.MasterInterior == null) yield break;
+            }
+            stripStart = PerfProbe.Begin();
+
+            HideCloneCollisionHelpers(instance);
+
+            if (spreadOverFrames)
+            {
+                yield return null;
+                if (instance.MasterInterior == null) yield break;
+            }
+
+            // Enable the interior lighting managers that arrive disabled in dark mode, after the Destroy/Disable steps so they are not closed again.
+            LightingModeSwitch.ApplyLightingMode(instance, darkMode);
+        }
+
+        // Removes, switches off or keeps one object of the clone, following the config's lists.
+        private static void StripCloneObject(Transform transform, HashSet<string> destroySet, HashSet<string> disableSet, HashSet<string> darkModeProtectedFromDestroy, SeamlessInteriorInstance instance, ref List<Transform> lightingManagerParts, ref int keptForLightingManagers, bool darkMode)
+        {
+            if (transform == null || transform.gameObject == null) return;
+
+            string transformName = transform.name;
+
+            // Light shafts: no need to list them in a config, they are removed mod-wide.
+            if (s_LightShaftObjects.Contains(transformName) || s_LightShaftObjects.Contains(WithoutCopyNumber(transformName)))
+            {
+                // Light shaft objects are never destroyed, only deactivated: destroying them leaves gimbles calling SetPropertyBlock on destroyed renderers every frame.
+                transform.gameObject.SetActive(false);
+                return;
+            }
+
+            // Exact name match, so "OBJ_TrailerWindow" does not also match its parent "OBJ_TrailerWindow_Prefab".
+            bool shouldDestroy = destroySet.Contains(transformName);
+
+            // The dark-mode lighting objects are kept in BOTH modes and switched by
+            // LightingModeSwitch.ApplyLightingMode, so F8 can change mode live.
+            if ((shouldDestroy || disableSet.Contains(transformName)) && darkModeProtectedFromDestroy.Contains(transformName))
+            {
+                instance.DarkOnlyObjects.Add(transform.gameObject);
+                instance.DarkOnlyWasActive.Add(transform.gameObject.activeSelf);
+                return;
+            }
+
+            // Light containers such as WindowLight / WindowLightGroup are emptied, never
+            // destroyed, in either mode. See StripLightContainer for why.
+            if (shouldDestroy && s_DarkModeLightContainers.Contains(transformName))
+            {
+                StripLightContainer(transform.gameObject);
+                shouldDestroy = false;
+            }
+
+            if (shouldDestroy)
+            {
+                // Anything a lighting manager still uses is switched off, never destroyed, in every building, because destroyed entries make the manager throw every frame.
+                if (LightingManagersUse(transform, ref lightingManagerParts, instance))
+                {
+                    transform.gameObject.SetActive(false);
+                    keptForLightingManagers++;
+                    return;
+                }
+
+                UnityEngine.Object.Destroy(transform.gameObject);
+                return;
+            }
+
+            // Is this object's name in the config's Disable list?
+            bool shouldDisable = disableSet.Contains(transformName);
+
+            // Protected objects are not disabled in dark mode either (the FarmHouse basement's DarkLightingManager_Prefab would lose all its lighting).
+            if (shouldDisable && darkMode && darkModeProtectedFromDestroy.Contains(transformName))
+                shouldDisable = false;
+
+            if (shouldDisable)
+            {
+                transform.gameObject.SetActive(false);
+            }
+        }
+
+        // Keeps reflection probes for dark mode only, removes directional lights and caps big point lights.
+        private static void ScopeCloneProbesAndLights(SeamlessInteriorInstance instance)
+        {
 
             // Reflection probes are kept in both modes, scoped so they cannot reach the outside;
             // LightingModeSwitch.ApplyLightingMode switches them on only in dark mode. LightProbeGroups stay too.
@@ -979,7 +1015,6 @@ namespace SeamlessInteriors
                 instance.DarkOnlyProbes.Add(probe);
             }
 
-            // --- CLEAN UP LIGHT BLEEDING ---
             var allLights = instance.MasterInterior.GetComponentsInChildren<Light>(true);
             foreach (var light in allLights)
             {
@@ -1002,10 +1037,12 @@ namespace SeamlessInteriors
                     instance.BigPointLightWasEnabled.Add(light.enabled);
                 }
             }
-            // ---------------------------------------------------
+        }
 
+        // Removes the clone's cameras and audio listeners.
+        private static void RemoveStrayCamerasAndListeners(SeamlessInteriorInstance instance)
+        {
             // A stray scene camera (HuntingLodgeA's Root/Art/Geo/Camera) takes over the screen. A RenderTextureGrabber's
-            // camera draws into a texture and stays: without it the trader radio's "Trade" and "End Call" are blank.
             var textureCameras = new HashSet<int>();
             foreach (var grabber in instance.MasterInterior.GetComponentsInChildren<RenderTextureGrabber>(true))
                 if (grabber != null && grabber.m_Camera != null) textureCameras.Add(grabber.m_Camera.GetInstanceID());
@@ -1013,15 +1050,11 @@ namespace SeamlessInteriors
                 if (camera != null && !textureCameras.Contains(camera.GetInstanceID())) UnityEngine.Object.Destroy(camera);
             foreach (var listener in instance.MasterInterior.GetComponentsInChildren<AudioListener>(true))
                 if (listener != null) UnityEngine.Object.Destroy(listener);
+        }
 
-            PerfProbe.Step("strip-lights-cameras", stripStart);
-            if (spreadOverFrames)
-            {
-                yield return null;
-                if (instance.MasterInterior == null) yield break;
-            }
-            stripStart = PerfProbe.Begin();
-
+        // Un-batches the clone's renderers and hides its collision-only geometry.
+        private static void HideCloneCollisionHelpers(SeamlessInteriorInstance instance)
+        {
             // Static batching fix and collision-only geometry: hides renderers on the collision-only layer or wearing Unity's Default-Material, which show as white shapes in the outdoor scene.
             int collideOnlyHidden = 0;
             foreach (var meshRenderer in instance.MasterInterior.GetComponentsInChildren<MeshRenderer>(true))
@@ -1047,16 +1080,6 @@ namespace SeamlessInteriors
             {
                 ModLogger.Info($"[CLONE-HIDE] {instance.Config.ResolvedInstanceId}: {collideOnlyHidden} collision helpers that were never meant to be seen were hidden, which is what an interior scene's own camera does with them.");
             }
-            // ---------------------------------
-
-            if (spreadOverFrames)
-            {
-                yield return null;
-                if (instance.MasterInterior == null) yield break;
-            }
-
-            // Enable the interior lighting managers that arrive disabled in dark mode, after the Destroy/Disable steps so they are not closed again.
-            LightingModeSwitch.ApplyLightingMode(instance, darkMode);
         }
 
         // Places the clone exactly on top of its exterior shell (position, rotation, scale).
@@ -1404,6 +1427,24 @@ namespace SeamlessInteriors
                 }
             }
 
+            List<System.Tuple<int, int, int, int>> rectangles = DecomposeIntoRectangles(width, height, grid, used, gridMinimumX, gridMinimumZ);
+
+            List<Bounds> subBounds = MeasureRectangleBounds(occupiedCells, rectangles, valid, rootTransform);
+
+            // 6. Merge rectangles that are tiny and overlap a large neighbour.
+            // (Greedy decomposition can produce needless small fragments.)
+            subBounds = MergeSmallBounds(subBounds);
+
+            // Fallback when no region was found at all.
+            if (subBounds.Count == 0)
+                subBounds.Add(new Bounds(new Vector3(0, 2f, 0), new Vector3(25f, 18f, 25f)));
+
+            return subBounds;
+        }
+
+        // Splits the occupied grid cells into as few rectangles as a greedy pass finds.
+        private static List<System.Tuple<int, int, int, int>> DecomposeIntoRectangles(int width, int height, bool[,] grid, bool[,] used, int gridMinimumX, int gridMinimumZ)
+        {
             // 4. Greedy rectangle decomposition: split the occupied cells into maximal rectangles.
             var rectangles = new List<System.Tuple<int, int, int, int>>(); // x0, z0, x1, z1 (inclusive)
 
@@ -1442,7 +1483,12 @@ namespace SeamlessInteriors
                     rectangles.Add(new System.Tuple<int, int, int, int>(gridMinimumX + columnIndex, gridMinimumZ + rowIndex, gridMinimumX + maximumX, gridMinimumZ + maximumZ));
                 }
             }
+            return rectangles;
+        }
 
+        // Tight local bounds around the renderers of each rectangle, dropping nearly empty ones.
+        private static List<Bounds> MeasureRectangleBounds(HashSet<long> occupiedCells, List<System.Tuple<int, int, int, int>> rectangles, List<RendererCell> valid, Transform rootTransform)
+        {
             // Step 5: tight bounds per rectangle from a cell-to-rectangle map, walking the renderer list once instead of once per rectangle.
             var cellToRectangle = new Dictionary<long, int>(occupiedCells.Count);
             for (int rectangleIndex = 0; rectangleIndex < rectangles.Count; rectangleIndex++)
@@ -1504,15 +1550,6 @@ namespace SeamlessInteriors
                 regionBounds.SetMinMax(rectangleMinimumCorners[rectangleIndex], rectangleMaximumCorners[rectangleIndex]);
                 subBounds.Add(regionBounds);
             }
-
-            // 6. Merge rectangles that are tiny and overlap a large neighbour.
-            // (Greedy decomposition can produce needless small fragments.)
-            subBounds = MergeSmallBounds(subBounds);
-
-            // Fallback when no region was found at all.
-            if (subBounds.Count == 0)
-                subBounds.Add(new Bounds(new Vector3(0, 2f, 0), new Vector3(25f, 18f, 25f)));
-
             return subBounds;
         }
 

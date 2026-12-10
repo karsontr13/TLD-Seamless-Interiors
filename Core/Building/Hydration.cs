@@ -148,14 +148,7 @@ namespace SeamlessInteriors
             int offAfterPlace = offStart, offAfterGear = offStart;
             int offAfterContainers = offStart, offAfterState = offStart;
 
-            // Step 0: second chance for an undecided pre-mod probe, now that every sibling building has been through Run().
-            HydrateStep(instance, "0/7 legacy save check");
-            if (instance.LegacyImport == LegacyImportState.Unknown)
-                GuardedCall(() => LegacyImport.ProbeLegacySave(instance, true), id, "legacy save probe");
-
-            // Objects other mods made placeable after the clone was built: before anything moves.
-            GuardedCall(() => SeamlessInteriorsMod.StabilizeRuntimeGuids(instance), id, "stable ids");
-            GuardedCall(() => ModExceptions.ApplySafehouseCustomizationPlusMoves(instance), id, "SC+ tasima");
+            PrepareHydration(instance, id);
 
             // Step 1: one-time import of the player's pre-mod history; only writes the mod's own files, which the restore calls then read.
             bool importedNow = false;
@@ -224,6 +217,33 @@ namespace SeamlessInteriors
             offAfterContainers = CountInactivePlaceables(instance);
             if (instance.MasterInterior == null) { instance.HydrationInProgress = false; instance.HydrationRoutine = null; yield break; }
 
+            RestoreStateAndFinish(instance, id, out stateMilliseconds, ref stepStart, out offAfterState);
+            visualMilliseconds = Time.realtimeSinceStartup - stepStart;
+
+            int offEnd = CountInactivePlaceables(instance);
+
+            float milliseconds = (Time.realtimeSinceStartup - startedAt) * 1000f;
+            ModLogger.Info($"[HYDRATE] {id}: content loaded ({(spread ? "spread" : "immediate")}, {milliseconds:F0} ms) | import={importMilliseconds * 1000f:F0} furniture={placeMilliseconds * 1000f:F0} items={gearMilliseconds * 1000f:F0} containers={containersMilliseconds * 1000f:F0} state={stateMilliseconds * 1000f:F0} visibility={visualMilliseconds * 1000f:F0} ms");
+
+            ModLogger.Info($"[HYDRATE] {id}: disabled placeable count step by step - start={offStart} after furniture={offAfterPlace} after gear={offAfterGear} after containers={offAfterContainers} after state={offAfterState} end={offEnd}");
+        }
+
+        // Second pre-mod save check and the ids and moves other mods need before restoring.
+        private static void PrepareHydration(SeamlessInteriorInstance instance, string id)
+        {
+            // Step 0: second chance for an undecided pre-mod probe, now that every sibling building has been through Run().
+            HydrateStep(instance, "0/7 legacy save check");
+            if (instance.LegacyImport == LegacyImportState.Unknown)
+                GuardedCall(() => LegacyImport.ProbeLegacySave(instance, true), id, "legacy save probe");
+
+            // Objects other mods made placeable after the clone was built: before anything moves.
+            GuardedCall(() => SeamlessInteriorsMod.StabilizeRuntimeGuids(instance), id, "stable ids");
+            GuardedCall(() => ModExceptions.ApplySafehouseCustomizationPlusMoves(instance), id, "SC+ tasima");
+        }
+
+        // Restores broken and junk state, marks the building filled and shows the new objects.
+        private static void RestoreStateAndFinish(SeamlessInteriorInstance instance, string id, out float stateMilliseconds, ref float stepStart, out int offAfterState)
+        {
             // ─── 6. Broken / harvested / opened objects, and cleared junk ───
             HydrateStep(instance, "6/7 broken or harvested objects and junk state");
             GuardedCall(() => InteractiveState.RestoreInteractiveState(instance), id, "state");
@@ -246,14 +266,6 @@ namespace SeamlessInteriors
                 GuardedCall(() => Spawning.SetInteriorItemsVisible(instance, true), id, "visibility");
                 GuardedCall(() => Interactivity.RestoreInteriorItemColliders(instance), id, "collider");
             }
-            visualMilliseconds = Time.realtimeSinceStartup - stepStart;
-
-            int offEnd = CountInactivePlaceables(instance);
-
-            float milliseconds = (Time.realtimeSinceStartup - startedAt) * 1000f;
-            ModLogger.Info($"[HYDRATE] {id}: content loaded ({(spread ? "spread" : "immediate")}, {milliseconds:F0} ms) | import={importMilliseconds * 1000f:F0} furniture={placeMilliseconds * 1000f:F0} items={gearMilliseconds * 1000f:F0} containers={containersMilliseconds * 1000f:F0} state={stateMilliseconds * 1000f:F0} visibility={visualMilliseconds * 1000f:F0} ms");
-
-            ModLogger.Info($"[HYDRATE] {id}: disabled placeable count step by step - start={offStart} after furniture={offAfterPlace} after gear={offAfterGear} after containers={offAfterContainers} after state={offAfterState} end={offEnd}");
         }
 
         // One log line per step before the work, so a native crash can be traced to the step that was running.

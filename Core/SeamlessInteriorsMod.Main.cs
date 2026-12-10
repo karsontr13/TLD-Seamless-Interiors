@@ -1404,46 +1404,9 @@ namespace SeamlessInteriors
                 if (sceneName == config.ExteriorSceneName) { unloadedSupportedExterior = true; break; }
             }
 
-            if (unloadedSupportedExterior || !SceneScan.InLoadPhase)
-            {
-                SceneScan.InvalidateAll();
-                PlayerRefs.Reset();
-                Environment.PruneStrippedMaterialCache();
-            }
-            else
-            {
-                SceneScan.InvalidateVolatile();
-            }
+            InvalidateCachesOnUnload(unloadedSupportedExterior);
 
-            // A queued gear restore describes the region being torn down and is dropped so it is not replayed into the next one.
-            if (unloadedSupportedExterior)
-                PreventGearManagerDuplicationPatch.DiscardDeferred();
-
-            // Builds asked for in the region being torn down, and its one-time load batch, go with it (OnDemandBuild.cs).
-            if (unloadedSupportedExterior)
-            {
-                OnDemandBuild.ResetPriorityBuild();
-                Environment.ForgetRegionBatch();
-                FrozenTime.ResetClosedInteriorClock();
-            }
-
-            // The game's "junk cleared" flag goes back to the region's own value before the
-            // next scene's restore reads it. (see SeamlessInteriorsMod.Junk.cs)
-            if (unloadedSupportedExterior)
-                Junk.EndJunkFlagView();
-
-            // The chimneys and shell renderers the exterior fire effects were driving go with the
-            // region. (see SeamlessInteriorsMod.ExteriorFireEffects.cs)
-            if (unloadedSupportedExterior)
-                ExteriorFireEffects.ForgetExteriorFireEffects();
-
-            // The shells measured for window dressing go with the region.
-            if (unloadedSupportedExterior)
-                OutsideInPortals.ForgetShellWorldMeshes();
-
-            // The region records read for pre-mod save lookups go with the region.
-            if (unloadedSupportedExterior)
-                LegacyImport.ForgetLegacyRegionSaves();
+            ForgetUnloadedRegionState(unloadedSupportedExterior);
 
             // Reset the light ownership state: nobody owns it in the new scene, the outside
             // world writes.
@@ -1483,76 +1446,134 @@ namespace SeamlessInteriors
                 {
                     if (instance.RunCompleted && instance.MasterInterior != null)
                     {
-                        // PERSIST: keep the finished clone alive across the scene change so
-                        // it does not have to be rebuilt from scratch on the way back.
-                        UnityEngine.Object.DontDestroyOnLoad(instance.MasterInterior);
-                        instance.MasterInterior.SetActive(false);
-                        instance.InteriorPersisted = true;
-
-                        if (ModLogger.IsVerbose)
-                            ModLogger.Info($"[PERSIST] {instance.Config.InteriorSceneBaseName} moved to DontDestroyOnLoad.");
-
-                        // Scene-bound references are dead; only the clone itself survives.
-                        instance.ExteriorShell = null;
-                        instance.ExteriorEffects = null;
-                        instance.WatchdogStarted = false;
-
-                        // Those objects belonged to the region being torn down, so the next show pass must look again instead of trusting dead references.
-                        instance.HiddenOutsiders.Clear();
-                        instance.OutsidersRecorded = false;
-
-                        // Retire the running watchdog by bumping WatchdogGeneration, so it does not keep ticking in the next scene next to a second one.
-                        instance.WatchdogGeneration++;
-
-                        if (instance.CustomKillers != null) instance.CustomKillers.Clear();
-                        instance.BuildQueued = false;
-
-                        // NOTE: ResetWeatherParticles will take an instance parameter later.
-                        // ResetWeatherParticles(instance);
+                        KeepFinishedInteriorAlive(instance);
                         continue;
                     }
 
-                    instance.RunCompleted = false;
-                    instance.ExteriorShell = null;
-                    instance.ExteriorEffects = null;
-                    instance.MasterInterior = null;
-                    instance.InteriorTrigger = null;
-                    instance.SceneDisabledRenderers.Clear();
-                    instance.WatchdogStarted = false;
-                    instance.WatchdogGeneration++;
-                    instance.InteriorPersisted = false;
-
-                    // The clone is gone and its contents with it, so the next Run() has to fill it again (the persist path deliberately does not reset this).
-                    instance.ContentHydrated = false;
-                    instance.HydrationInProgress = false;
-                    instance.FiresRestored = false;
-                    instance.BuildQueued = false;
-                    instance.SpawnedPlaceableGuids.Clear();
-                    instance.LegacyRemovedGuids.Clear();
-                    instance.SpawnedShouldBeActive.Clear();
-                    instance.ClearOrphans();
-                    instance.ClearLightingModeParts();
-                    instance.LegacyImport = LegacyImportState.Unknown;
-                    instance.LegacySource = LegacySourceKind.None;
-                    instance.LegacySourceId = null;
-                    instance.LegacyRawBlob = null;
-
-                    // The clone was destroyed, so the references to the hidden junk objects are dead and the new clone takes its state from the save file.
-                    instance.JunkCleared = false;
-                    instance.JunkClearedObjects.Clear();
-
-                    // See the persist path above: the objects this list names went with the
-                    // old scene.
-                    instance.HiddenOutsiders.Clear();
-                    instance.OutsidersRecorded = false;
-
-                    if (instance.CustomKillers != null) instance.CustomKillers.Clear();
-                    // ResetWeatherParticles(instance);
+                    ForgetDestroyedInterior(instance);
                 }
             }
 
             // Clear the template snapshots: a load cut short by this unload never reached its own cleanup.
             Environment.DestroyPristineTemplates();
+        }
+
+        // Drops the cached scene references that the unload makes stale.
+        private static void InvalidateCachesOnUnload(bool unloadedSupportedExterior)
+        {
+            if (unloadedSupportedExterior || !SceneScan.InLoadPhase)
+            {
+                SceneScan.InvalidateAll();
+                PlayerRefs.Reset();
+                Environment.PruneStrippedMaterialCache();
+            }
+            else
+            {
+                SceneScan.InvalidateVolatile();
+            }
+        }
+
+        // Forgets what belonged to the region being torn down.
+        private static void ForgetUnloadedRegionState(bool unloadedSupportedExterior)
+        {
+            // A queued gear restore describes the region being torn down and is dropped so it is not replayed into the next one.
+            if (unloadedSupportedExterior)
+                PreventGearManagerDuplicationPatch.DiscardDeferred();
+
+            // Builds asked for in the region being torn down, and its one-time load batch, go with it (OnDemandBuild.cs).
+            if (unloadedSupportedExterior)
+            {
+                OnDemandBuild.ResetPriorityBuild();
+                Environment.ForgetRegionBatch();
+                FrozenTime.ResetClosedInteriorClock();
+            }
+
+            // The game's "junk cleared" flag goes back to the region's own value before the
+            // next scene's restore reads it. (see SeamlessInteriorsMod.Junk.cs)
+            if (unloadedSupportedExterior)
+                Junk.EndJunkFlagView();
+
+            // The chimneys and shell renderers the exterior fire effects were driving go with the
+            // region. (see SeamlessInteriorsMod.ExteriorFireEffects.cs)
+            if (unloadedSupportedExterior)
+                ExteriorFireEffects.ForgetExteriorFireEffects();
+
+            // The shells measured for window dressing go with the region.
+            if (unloadedSupportedExterior)
+                OutsideInPortals.ForgetShellWorldMeshes();
+
+            // The region records read for pre-mod save lookups go with the region.
+            if (unloadedSupportedExterior)
+                LegacyImport.ForgetLegacyRegionSaves();
+        }
+
+        // Moves a finished clone out of the scene so it survives the unload.
+        private static void KeepFinishedInteriorAlive(SeamlessInteriorInstance instance)
+        {
+            // PERSIST: keep the finished clone alive across the scene change so
+            // it does not have to be rebuilt from scratch on the way back.
+            UnityEngine.Object.DontDestroyOnLoad(instance.MasterInterior);
+            instance.MasterInterior.SetActive(false);
+            instance.InteriorPersisted = true;
+
+            if (ModLogger.IsVerbose)
+                ModLogger.Info($"[PERSIST] {instance.Config.InteriorSceneBaseName} moved to DontDestroyOnLoad.");
+
+            // Scene-bound references are dead; only the clone itself survives.
+            instance.ExteriorShell = null;
+            instance.ExteriorEffects = null;
+            instance.WatchdogStarted = false;
+
+            // Those objects belonged to the region being torn down, so the next show pass must look again instead of trusting dead references.
+            instance.HiddenOutsiders.Clear();
+            instance.OutsidersRecorded = false;
+
+            // Retire the running watchdog by bumping WatchdogGeneration, so it does not keep ticking in the next scene next to a second one.
+            instance.WatchdogGeneration++;
+
+            if (instance.CustomKillers != null) instance.CustomKillers.Clear();
+            instance.BuildQueued = false;
+
+        }
+
+        // Resets a building whose unfinished clone is destroyed with the scene.
+        private static void ForgetDestroyedInterior(SeamlessInteriorInstance instance)
+        {
+            instance.RunCompleted = false;
+            instance.ExteriorShell = null;
+            instance.ExteriorEffects = null;
+            instance.MasterInterior = null;
+            instance.InteriorTrigger = null;
+            instance.SceneDisabledRenderers.Clear();
+            instance.WatchdogStarted = false;
+            instance.WatchdogGeneration++;
+            instance.InteriorPersisted = false;
+
+            // The clone is gone and its contents with it, so the next Run() has to fill it again (the persist path deliberately does not reset this).
+            instance.ContentHydrated = false;
+            instance.HydrationInProgress = false;
+            instance.FiresRestored = false;
+            instance.BuildQueued = false;
+            instance.SpawnedPlaceableGuids.Clear();
+            instance.LegacyRemovedGuids.Clear();
+            instance.SpawnedShouldBeActive.Clear();
+            instance.ClearOrphans();
+            instance.ClearLightingModeParts();
+            instance.LegacyImport = LegacyImportState.Unknown;
+            instance.LegacySource = LegacySourceKind.None;
+            instance.LegacySourceId = null;
+            instance.LegacyRawBlob = null;
+
+            // The clone was destroyed, so the references to the hidden junk objects are dead and the new clone takes its state from the save file.
+            instance.JunkCleared = false;
+            instance.JunkClearedObjects.Clear();
+
+            // See the persist path above: the objects this list names went with the
+            // old scene.
+            instance.HiddenOutsiders.Clear();
+            instance.OutsidersRecorded = false;
+
+            if (instance.CustomKillers != null) instance.CustomKillers.Clear();
         }
 
 
@@ -1669,6 +1690,34 @@ namespace SeamlessInteriors
                 }
             }
 
+            RefreshPersistedInteriorBounds(instance);
+
+            instance.InteriorPersisted = false;
+
+            // Put this clone's fires back in front of FireManager: the persist path does not go through Run(), and a fire not in its lists is left out of the next save.
+            SaveData.RegisterCloneFiresWithManager();
+
+            // In the persist flow the clone survives, so the junk state is re-synchronised from the save file.
+            Junk.RestoreJunkState(instance);
+
+            // A persisted clone normally still holds its content, so this is a no-op except when the player never went near the building and is put straight back inside.
+            if (playerSavedInside)
+                Hydration.EnsureHydratedNow(instance, "persisted + player saved inside");
+
+            Visibility.InitializeVisibilityAndWatchdog(instance);
+
+            // Release the loading screen and the shared scan window on the persist path, which does not go through Run(); Environment.TryBatchUpdateEnvironment is avoided because its orphan cleanup would destroy objects the game is still restoring.
+            MelonCoroutines.Start(ReleaseLoadingScreenAfterPersist(instance.Config.ExteriorSceneName));
+
+            PutPlayerBackAfterPersist(instance);
+
+            if (ModLogger.IsVerbose)
+                ModLogger.Info($"[PERSIST] Clone interior reattached to {instance.Config.ExteriorSceneName}: {instance.Config.InteriorSceneBaseName}");
+        }
+
+        // Finds the kept clone's trigger again and refreshes its bounds and weather killers.
+        private static void RefreshPersistedInteriorBounds(SeamlessInteriorInstance instance)
+        {
             // The trigger reference was lost with the old scene; recover it from the clone.
             if (instance.InteriorTrigger == null && instance.MasterInterior != null)
             {
@@ -1692,24 +1741,11 @@ namespace SeamlessInteriors
             InteriorWeather.SetupWeatherParticleKillersOnly(instance, interiorBounds);
 
             Safehouse.ApplySafehouseCustomizationFix(instance);
+        }
 
-            instance.InteriorPersisted = false;
-
-            // Put this clone's fires back in front of FireManager: the persist path does not go through Run(), and a fire not in its lists is left out of the next save.
-            SaveData.RegisterCloneFiresWithManager();
-
-            // In the persist flow the clone survives, so the junk state is re-synchronised from the save file.
-            Junk.RestoreJunkState(instance);
-
-            // A persisted clone normally still holds its content, so this is a no-op except when the player never went near the building and is put straight back inside.
-            if (playerSavedInside)
-                Hydration.EnsureHydratedNow(instance, "persisted + player saved inside");
-
-            Visibility.InitializeVisibilityAndWatchdog(instance);
-
-            // Release the loading screen and the shared scan window on the persist path, which does not go through Run(); Environment.TryBatchUpdateEnvironment is avoided because its orphan cleanup would destroy objects the game is still restoring.
-            MelonCoroutines.Start(ReleaseLoadingScreenAfterPersist(instance.Config.ExteriorSceneName));
-
+        // Puts a player inside the kept clone at the saved spot, or lifts them above the floor.
+        private static void PutPlayerBackAfterPersist(SeamlessInteriorInstance instance)
+        {
             // After a persist the player may be below the floor - correct with the saved position.
             Transform fixedPlayerTransform = GameManager.GetPlayerTransform();
             if (fixedPlayerTransform != null && instance.MasterInterior != null && instance.MasterInterior.activeSelf)
@@ -1746,9 +1782,6 @@ namespace SeamlessInteriors
                     }
                 }
             }
-
-            if (ModLogger.IsVerbose)
-                ModLogger.Info($"[PERSIST] Clone interior reattached to {instance.Config.ExteriorSceneName}: {instance.Config.InteriorSceneBaseName}");
         }
 
         // The full clone pipeline for one building: load the interior scene, clone it, align it with the shell, roll the loot, restore the saved data and hand it to the visibility watchdog.

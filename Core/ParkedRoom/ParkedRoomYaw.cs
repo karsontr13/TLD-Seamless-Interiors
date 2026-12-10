@@ -63,10 +63,33 @@ namespace SeamlessInteriors
 
             float transformYaw = Mathf.DeltaAngle(room.eulerAngles.y, shell.eulerAngles.y);
 
-            int bestMatched = 0;
+            FindBestParkedYaw(openings, spots, roomNormals, shellNormals, pivot, shellCenters, transformYaw, out int bestMatched, out float bestMeanSquaredDistance, out float bestYaw);
+
+            // All but one of the windows both sides have, and never fewer than two: one window fixes
+            // a yaw but cannot tell it from a wrong one.
+            int needed = Mathf.Max(2, Mathf.Min(openings.Count, spots.Length) - 1);
+            if (bestMatched < needed)
+            {
+                ModLogger.Warning($"[ROOM-TURN] {id}: room NOT turned to match its building. The best angle, {bestYaw:F1} degrees, lined up only {bestMatched} windows (needed {needed}; the room has {openings.Count}, the building {spots.Length}).");
+                return;
+            }
+
+            room.rotation = Quaternion.AngleAxis(bestYaw, Vector3.up) * room.rotation;
+            instance.ParkedYawCorrection = bestYaw;
+
+            // The refusal above is always logged. A turn that went through is routine, and is said
+            // only with Verbose Logging on (F7).
+            if (ModLogger.IsVerbose)
+                ModLogger.Info($"[ROOM-TURN] {id}: room turned {bestYaw:F1} degrees to match its building, {bestMatched} windows lined up (the room has {openings.Count}, the building {spots.Length}), on average {Mathf.Sqrt(bestMeanSquaredDistance):F2} m from their twins; comparing the two objects' rotations alone would give {transformYaw:F1} degrees.");
+        }
+
+        // Tries every turn that puts a room window onto a shell window and keeps the best one.
+        private static void FindBestParkedYaw(List<InteriorWindowOpening> openings, WindowSpot[] spots, Vector3[] roomNormals, Vector3[] shellNormals, Vector3 pivot, Vector3[] shellCenters, float transformYaw, out int bestMatched, out float bestMeanSquaredDistance, out float bestYaw)
+        {
+            bestMatched = 0;
             bool bestAgrees = false;
-            float bestMeanSquaredDistance = float.MaxValue;
-            float bestYaw = 0f;
+            bestMeanSquaredDistance = float.MaxValue;
+            bestYaw = 0f;
             var tried = new List<float>();
 
             for (int index = 0; index < openings.Count; index++)
@@ -105,23 +128,6 @@ namespace SeamlessInteriors
                     }
                 }
             }
-
-            // All but one of the windows both sides have, and never fewer than two: one window fixes
-            // a yaw but cannot tell it from a wrong one.
-            int needed = Mathf.Max(2, Mathf.Min(openings.Count, spots.Length) - 1);
-            if (bestMatched < needed)
-            {
-                ModLogger.Warning($"[ROOM-TURN] {id}: room NOT turned to match its building. The best angle, {bestYaw:F1} degrees, lined up only {bestMatched} windows (needed {needed}; the room has {openings.Count}, the building {spots.Length}).");
-                return;
-            }
-
-            room.rotation = Quaternion.AngleAxis(bestYaw, Vector3.up) * room.rotation;
-            instance.ParkedYawCorrection = bestYaw;
-
-            // The refusal above is always logged. A turn that went through is routine, and is said
-            // only with Verbose Logging on (F7).
-            if (ModLogger.IsVerbose)
-                ModLogger.Info($"[ROOM-TURN] {id}: room turned {bestYaw:F1} degrees to match its building, {bestMatched} windows lined up (the room has {openings.Count}, the building {spots.Length}), on average {Mathf.Sqrt(bestMeanSquaredDistance):F2} m from their twins; comparing the two objects' rotations alone would give {transformYaw:F1} degrees.");
         }
 
         // Scores a proposed yaw: cost is the mean squared distance of matched windows, refine the mean remaining angle between matched normals.

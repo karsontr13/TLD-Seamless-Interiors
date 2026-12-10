@@ -360,70 +360,7 @@ namespace SeamlessInteriors
             }
             else
             {
-                Vector3 terrainPosition = terrain.transform.position;
-                Bounds targetBounds;
-
-                // For an exact hole shape: look for a hidden "TerrainHoleBox" object
-                // inside the prefab.
-                Transform customHoleTransform = null;
-                if (instance.MasterInterior != null)
-                     customHoleTransform = instance.MasterInterior.transform.Find("TerrainHoleBox");
-
-                var rectangles = TurnedHoleRectangles(instance.Config);
-                if (rectangles.Count > 0)
-                {
-                    // The heightmap block read back has to cover every turned rectangle.
-                    float cell = 2f * terrainData.size.x / (terrainData.heightmapResolution - 1);   // rounding slack
-                    targetBounds = default;
-                    for (int deepIndex = 0; deepIndex < rectangles.Count; deepIndex++)
-                    {
-                        Vector3 size = rectangles[deepIndex].Size;
-                        float yawRadians = rectangles[deepIndex].Yaw * Mathf.Deg2Rad;
-                        float absoluteCosine = Mathf.Abs(Mathf.Cos(yawRadians)), asn = Mathf.Abs(Mathf.Sin(yawRadians));
-                        var rectangleBounds = new Bounds(rectangles[deepIndex].Offset, new Vector3(absoluteCosine * size.x + asn * size.z + cell, 1f, asn * size.x + absoluteCosine * size.z + cell));
-                        if (deepIndex == 0) targetBounds = rectangleBounds; else targetBounds.Encapsulate(rectangleBounds);
-                    }
-                }
-                else if (instance.Config.TerrainHoleSize != Vector3.zero)
-                {
-                    // Option 1: the config gives world-space values directly.
-                    // TerrainHoleOffset is used as the world-space centre here.
-                    targetBounds = new Bounds(instance.Config.TerrainHoleOffset, instance.Config.TerrainHoleSize);
-                    if (instance.Config.TerrainHoleYaw.HasValue)
-                    {
-                        // The heightmap block read back has to cover the turned rectangle.
-                        Vector3 size = instance.Config.TerrainHoleSize;
-                        float yawRadians = instance.Config.TerrainHoleYaw.Value * Mathf.Deg2Rad;
-                        float absoluteCosine = Mathf.Abs(Mathf.Cos(yawRadians)), asn = Mathf.Abs(Mathf.Sin(yawRadians));
-                        float cell = 2f * terrainData.size.x / (terrainData.heightmapResolution - 1);   // rounding slack
-                        targetBounds = new Bounds(instance.Config.TerrainHoleOffset, new Vector3(absoluteCosine * size.x + asn * size.z + cell, size.y, asn * size.x + absoluteCosine * size.z + cell));
-                    }
-                }
-                else if (customHoleTransform != null)
-                {
-                    BoxCollider box = customHoleTransform.GetComponent<BoxCollider>();
-                    if (box != null) targetBounds = box.bounds;
-                    else targetBounds = new Bounds(customHoleTransform.position, customHoleTransform.localScale);
-                }
-                else return; // unreachable: IsTerrainHoleWanted already filtered this out
-
-                // World bounds -> normalized terrain coords -> heightmap indices.
-                float normalizedXMinimum = (targetBounds.min.x - terrainPosition.x) / terrainData.size.x;
-                float normalizedZMinimum = (targetBounds.min.z - terrainPosition.z) / terrainData.size.z;
-                float normalizedXMaximum = (targetBounds.max.x - terrainPosition.x) / terrainData.size.x;
-                float normalizedZMaximum = (targetBounds.max.z - terrainPosition.z) / terrainData.size.z;
-
-                xBase = Mathf.RoundToInt(normalizedXMinimum * (terrainData.heightmapResolution - 1));
-                yBase = Mathf.RoundToInt(normalizedZMinimum * (terrainData.heightmapResolution - 1));
-
-                width = Mathf.RoundToInt((normalizedXMaximum - normalizedXMinimum) * (terrainData.heightmapResolution - 1));
-                height = Mathf.RoundToInt((normalizedZMaximum - normalizedZMinimum) * (terrainData.heightmapResolution - 1));
-
-                // Keep the rect inside the heightmap.
-                xBase = Mathf.Clamp(xBase, 0, terrainData.heightmapResolution - 1);
-                yBase = Mathf.Clamp(yBase, 0, terrainData.heightmapResolution - 1);
-                width = Mathf.Clamp(width, 1, terrainData.heightmapResolution - xBase);
-                height = Mathf.Clamp(height, 1, terrainData.heightmapResolution - yBase);
+                if (!TryComputeTerrainHoleRect(terrain, instance, terrainData, ref xBase, ref yBase, ref width, ref height)) return;
             }
 
             int totalElements = width * height;
@@ -452,40 +389,7 @@ namespace SeamlessInteriors
                         TerrainHoleCache[key] = newCache;
                     }
 
-                    // Sink by 10m rather than a very deep -30f.
-                    float targetNormalizedY = Mathf.Clamp01(((terrain.transform.position.y - 10f) - terrain.transform.position.y) / terrainData.size.y);
-
-                    var rectangles = TurnedHoleRectangles(instance.Config);
-                    if (rectangles.Count > 0)
-                    {
-                        // Turned rectangles, each sunk just below its floor: only the samples under the building.
-                        Vector3 targetPoint = terrain.transform.position;
-                        int resolution = terrainData.heightmapResolution;
-                        foreach (var rectangle in rectangles)
-                        {
-                            Vector3 center = rectangle.Offset, size = rectangle.Size;
-                            float yawRad = rectangle.Yaw * Mathf.Deg2Rad, cos = Mathf.Cos(yawRad), sin = Mathf.Sin(yawRad);
-                            float floorNormalized = Mathf.Clamp01((center.y - targetPoint.y) / terrainData.size.y);
-                            for (int row = 0; row < height; row++)
-                                for (int columnIndex = 0; columnIndex < width; columnIndex++)
-                                {
-                                    float deltaX = targetPoint.x + (xBase + columnIndex) / (float)(resolution - 1) * terrainData.size.x - center.x;
-                                    float deltaZ = targetPoint.z + (yBase + row) / (float)(resolution - 1) * terrainData.size.z - center.z;
-                                    float localX = deltaX * cos - deltaZ * sin, localZ = deltaX * sin + deltaZ * cos;
-                                    if (Mathf.Abs(localX) > size.x * 0.5f || Mathf.Abs(localZ) > size.z * 0.5f) continue;
-                                    int index = row * width + columnIndex;
-                                    if (data[index] > floorNormalized) data[index] = floorNormalized;
-                                }
-                        }
-                    }
-                    else
-                    {
-                        // Only lower - never raise ground that is already below the target.
-                        for (int index = 0; index < totalElements; index++)
-                        {
-                            if (data[index] > targetNormalizedY) data[index] = targetNormalizedY;
-                        }
-                    }
+                    SinkTerrainUnderBuilding(terrain, terrainData, instance, height, width, xBase, yBase, data, totalElements);
                 }
                 else
                 {
@@ -503,6 +407,115 @@ namespace SeamlessInteriors
             SetHeightsDelayLODNative(terrainData, xBase, yBase, heights);
             terrain.ApplyDelayedHeightmapModification();
             IsTerrainHoleActive[key] = makeHole;
+        }
+
+        // The block of the heightmap that the building's hole covers.
+        private static bool TryComputeTerrainHoleRect(Terrain terrain, SeamlessInteriorInstance instance, TerrainData terrainData, ref int xBase, ref int yBase, ref int width, ref int height)
+        {
+            Vector3 terrainPosition = terrain.transform.position;
+            Bounds targetBounds;
+
+            // For an exact hole shape: look for a hidden "TerrainHoleBox" object
+            // inside the prefab.
+            Transform customHoleTransform = null;
+            if (instance.MasterInterior != null)
+                 customHoleTransform = instance.MasterInterior.transform.Find("TerrainHoleBox");
+
+            var rectangles = TurnedHoleRectangles(instance.Config);
+            if (rectangles.Count > 0)
+            {
+                // The heightmap block read back has to cover every turned rectangle.
+                float cell = 2f * terrainData.size.x / (terrainData.heightmapResolution - 1);   // rounding slack
+                targetBounds = default;
+                for (int deepIndex = 0; deepIndex < rectangles.Count; deepIndex++)
+                {
+                    Vector3 size = rectangles[deepIndex].Size;
+                    float yawRadians = rectangles[deepIndex].Yaw * Mathf.Deg2Rad;
+                    float absoluteCosine = Mathf.Abs(Mathf.Cos(yawRadians)), absoluteSine = Mathf.Abs(Mathf.Sin(yawRadians));
+                    var rectangleBounds = new Bounds(rectangles[deepIndex].Offset, new Vector3(absoluteCosine * size.x + absoluteSine * size.z + cell, 1f, absoluteSine * size.x + absoluteCosine * size.z + cell));
+                    if (deepIndex == 0) targetBounds = rectangleBounds; else targetBounds.Encapsulate(rectangleBounds);
+                }
+            }
+            else if (instance.Config.TerrainHoleSize != Vector3.zero)
+            {
+                // Option 1: the config gives world-space values directly.
+                // TerrainHoleOffset is used as the world-space centre here.
+                targetBounds = new Bounds(instance.Config.TerrainHoleOffset, instance.Config.TerrainHoleSize);
+                if (instance.Config.TerrainHoleYaw.HasValue)
+                {
+                    // The heightmap block read back has to cover the turned rectangle.
+                    Vector3 size = instance.Config.TerrainHoleSize;
+                    float yawRadians = instance.Config.TerrainHoleYaw.Value * Mathf.Deg2Rad;
+                    float absoluteCosine = Mathf.Abs(Mathf.Cos(yawRadians)), absoluteSine = Mathf.Abs(Mathf.Sin(yawRadians));
+                    float cell = 2f * terrainData.size.x / (terrainData.heightmapResolution - 1);   // rounding slack
+                    targetBounds = new Bounds(instance.Config.TerrainHoleOffset, new Vector3(absoluteCosine * size.x + absoluteSine * size.z + cell, size.y, absoluteSine * size.x + absoluteCosine * size.z + cell));
+                }
+            }
+            else if (customHoleTransform != null)
+            {
+                BoxCollider box = customHoleTransform.GetComponent<BoxCollider>();
+                if (box != null) targetBounds = box.bounds;
+                else targetBounds = new Bounds(customHoleTransform.position, customHoleTransform.localScale);
+            }
+            else return false; // unreachable: IsTerrainHoleWanted already filtered this out
+
+            // World bounds -> normalized terrain coords -> heightmap indices.
+            float normalizedXMinimum = (targetBounds.min.x - terrainPosition.x) / terrainData.size.x;
+            float normalizedZMinimum = (targetBounds.min.z - terrainPosition.z) / terrainData.size.z;
+            float normalizedXMaximum = (targetBounds.max.x - terrainPosition.x) / terrainData.size.x;
+            float normalizedZMaximum = (targetBounds.max.z - terrainPosition.z) / terrainData.size.z;
+
+            xBase = Mathf.RoundToInt(normalizedXMinimum * (terrainData.heightmapResolution - 1));
+            yBase = Mathf.RoundToInt(normalizedZMinimum * (terrainData.heightmapResolution - 1));
+
+            width = Mathf.RoundToInt((normalizedXMaximum - normalizedXMinimum) * (terrainData.heightmapResolution - 1));
+            height = Mathf.RoundToInt((normalizedZMaximum - normalizedZMinimum) * (terrainData.heightmapResolution - 1));
+
+            // Keep the rect inside the heightmap.
+            xBase = Mathf.Clamp(xBase, 0, terrainData.heightmapResolution - 1);
+            yBase = Mathf.Clamp(yBase, 0, terrainData.heightmapResolution - 1);
+            width = Mathf.Clamp(width, 1, terrainData.heightmapResolution - xBase);
+            height = Mathf.Clamp(height, 1, terrainData.heightmapResolution - yBase);
+            return true;
+        }
+
+        // Lowers the heights under the building, by its turned rectangles when it has them.
+        private static unsafe void SinkTerrainUnderBuilding(Terrain terrain, TerrainData terrainData, SeamlessInteriorInstance instance, int height, int width, int xBase, int yBase, float* data, int totalElements)
+        {
+            // Sink by 10m rather than a very deep -30f.
+            float targetNormalizedY = Mathf.Clamp01(((terrain.transform.position.y - 10f) - terrain.transform.position.y) / terrainData.size.y);
+
+            var rectangles = TurnedHoleRectangles(instance.Config);
+            if (rectangles.Count > 0)
+            {
+                // Turned rectangles, each sunk just below its floor: only the samples under the building.
+                Vector3 targetPoint = terrain.transform.position;
+                int resolution = terrainData.heightmapResolution;
+                foreach (var rectangle in rectangles)
+                {
+                    Vector3 center = rectangle.Offset, size = rectangle.Size;
+                    float yawRad = rectangle.Yaw * Mathf.Deg2Rad, cos = Mathf.Cos(yawRad), sin = Mathf.Sin(yawRad);
+                    float floorNormalized = Mathf.Clamp01((center.y - targetPoint.y) / terrainData.size.y);
+                    for (int row = 0; row < height; row++)
+                        for (int columnIndex = 0; columnIndex < width; columnIndex++)
+                        {
+                            float deltaX = targetPoint.x + (xBase + columnIndex) / (float)(resolution - 1) * terrainData.size.x - center.x;
+                            float deltaZ = targetPoint.z + (yBase + row) / (float)(resolution - 1) * terrainData.size.z - center.z;
+                            float localX = deltaX * cos - deltaZ * sin, localZ = deltaX * sin + deltaZ * cos;
+                            if (Mathf.Abs(localX) > size.x * 0.5f || Mathf.Abs(localZ) > size.z * 0.5f) continue;
+                            int index = row * width + columnIndex;
+                            if (data[index] > floorNormalized) data[index] = floorNormalized;
+                        }
+                }
+            }
+            else
+            {
+                // Only lower - never raise ground that is already below the target.
+                for (int index = 0; index < totalElements; index++)
+                {
+                    if (data[index] > targetNormalizedY) data[index] = targetNormalizedY;
+                }
+            }
         }
 
         // TerrainData.GetHeights / SetHeightsDelayLOD are invoked on the native methods, with the heightmap handled only as a pointer, since not every Il2CppInterop version can wrap a 2D array.
