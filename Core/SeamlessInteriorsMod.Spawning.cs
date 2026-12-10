@@ -464,7 +464,7 @@ namespace SeamlessInteriors
 
         // Gives every item in a clone a stable, unique id derived from the building and
         // the item's local position, so the save system can tell copies apart.
-        private static void GenerateDeterministicPDIDs(GameObject interiorRoot, string baseName)
+        internal static void GenerateDeterministicPDIDs(GameObject interiorRoot, string baseName)
         {
             if (interiorRoot == null) return;
             var allGear = InteriorScan.Gear(interiorRoot);
@@ -662,7 +662,7 @@ namespace SeamlessInteriors
             }
         }
 
-        private static bool IsUnderAnyMasterInterior(Transform transform)
+        internal static bool IsUnderAnyMasterInterior(Transform transform)
         {
             if (transform == null) return false;
             foreach (var instance in ActiveInteriors.Values)
@@ -750,7 +750,7 @@ namespace SeamlessInteriors
             }
 
             // What mods built in here (an Architect wall): no shrunk volume, it is often built right against the walls.
-            foreach (var root in ModOwnedRoots())
+            foreach (var root in PlaceContext.ModOwnedRoots())
             {
                 if (root == null || (hasFilter && !filter.Contains(root.position))) continue;
                 if (!instance.IsPositionInVolume(root.position) || BelongsToAnotherInstance(instance, root)) continue;

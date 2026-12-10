@@ -277,7 +277,7 @@ namespace SeamlessInteriors
             }
             if (s_PaintedPanesOnlyId != null) EndPaintedPanesOnly();
 
-            SeamlessInteriorInstance instance = s_IsPlayerInsideClone ? ResolveOccupiedInstance() : null;
+            SeamlessInteriorInstance instance = s_IsPlayerInsideClone ? IndoorState.ResolveOccupiedInstance() : null;
 
             // Every frame: existence by LiveObjectCheck.IsAlive, since Unity's "==" leaves garbage (NoGarbageMath.cs).
             if (instance == null || !LiveObjectCheck.IsAlive(instance.MasterInterior) || !LiveObjectCheck.IsAlive(instance.ExteriorShell))
@@ -1458,7 +1458,7 @@ namespace SeamlessInteriors
 
         private static void TickPaintedPanesOnly()
         {
-            SeamlessInteriorInstance instance = s_IsPlayerInsideClone ? ResolveOccupiedInstance() : null;
+            SeamlessInteriorInstance instance = s_IsPlayerInsideClone ? IndoorState.ResolveOccupiedInstance() : null;
             string id = instance != null && instance.MasterInterior != null && instance.Config != null
                         && instance.Config.ParkOffset != Vector3.zero ? instance.Config.ResolvedInstanceId : null;
             if (id == s_PaintedPanesOnlyId) return;

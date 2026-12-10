@@ -460,20 +460,20 @@ namespace SeamlessInteriors
         {
             // Template scene loads stay between this mod and MelonLoader; mods see the interior scene
             // and only its fires, and cannot save under its name (see SeamlessInteriorsMod.VanillaView.cs).
-            InstallSceneEventShield(this);
-            InstallSceneView();
+            VanillaView.InstallSceneEventShield(this);
+            VanillaView.InstallSceneView();
 
             // FindObjectsOfType searches from mods find only the player's place (SeamlessInteriorsMod.ObjectView.cs),
             // and their components elsewhere keep running in their own place (SeamlessInteriorsMod.PlaceContext.cs).
-            InstallObjectView();
-            InstallPlaceContext(HarmonyInstance);
+            ObjectView.InstallObjectView();
+            PlaceContext.InstallPlaceContext(HarmonyInstance);
 
             // The two cases no vanilla answer can cover (see Compat/ModExceptions.cs).
             ModExceptions.Install(HarmonyInstance);
             MultiplayerCompat.Install(HarmonyInstance);
 
             // Which mods' scene load hooks a building's load will run (SeamlessInteriorsMod.SceneLoadReplay.cs).
-            ReportBuildingLoadHooks();
+            SceneLoadReplay.ReportBuildingLoadHooks();
         }
 
         public override void OnUpdate()
@@ -635,7 +635,7 @@ namespace SeamlessInteriors
                     if (shiftHeld)
                     {
                         string screenText;
-                        string logLine = DescribeIndoorState(out screenText);
+                        string logLine = VanillaView.DescribeIndoorState(out screenText);
                         if (logLine != null)
                         {
                             ModLogger.Info($"[HEAT] (Shift+F10) {logLine}");
@@ -688,8 +688,8 @@ namespace SeamlessInteriors
             TickOnDemandBuilds(position);
 
             // The game's own indoor space follows the building the player is recorded in; a load may build it late.
-            SyncVanillaIndoorSpace();
-            TickIndoorReadout();
+            VanillaView.SyncVanillaIndoorSpace();
+            VanillaView.TickIndoorReadout();
 
             // Inside a building the player gets the vanilla indoor capsule (SeamlessInteriorsMod.IndoorMovement.cs).
             TickIndoorPlayerCapsule();
@@ -697,7 +697,7 @@ namespace SeamlessInteriors
             // Other mods' components where the player is not run in their own place's context.
             // (see SeamlessInteriorsMod.PlaceContext.cs)
             perf = PerfProbe.Begin();
-            TickPlaceContext();
+            PlaceContext.TickPlaceContext();
             PerfProbe.End(PerfProbe.Section.PlaceContext, perf);
 
             // Window light shafts follow the time of day, as the interior's lighting manager makes them do.
@@ -706,11 +706,11 @@ namespace SeamlessInteriors
 
             // Safety net for "sheltered from wind and stuck at indoor temperature while standing in the open" (see InsideFlag.cs).
             perf = PerfProbe.Begin();
-            TickPlayerInsideCloneFlagGuard();
+            InsideFlag.TickPlayerInsideCloneFlagGuard();
             PerfProbe.End(PerfProbe.Section.FlagGuard, perf);
 
             // Tell the game the player is in an indoor space, after the guard above so a flag it just cleared releases the registration on the same tick (see IndoorState.cs).
-            TickIndoorSpaceRegistration();
+            IndoorState.TickIndoorSpaceRegistration();
 
             // Keep the sound engine's scene and interior states at the region's own values and play the room's own sounds, once a second (see RoomSound).
             RoomSound.TickRoomSound();
@@ -841,7 +841,7 @@ namespace SeamlessInteriors
             RestoreOutsideInCollisionNow();
         }
 
-        private static bool IsLoadStateAuthoritative()
+        internal static bool IsLoadStateAuthoritative()
         {
             if (!s_LoadStateAuthorityActive) return false;
 
@@ -1003,7 +1003,7 @@ namespace SeamlessInteriors
 
             // A mod loaded this scene while the player was inside a building. Like a vanilla door,
             // it puts the player somewhere itself, so the saved state must not pull them back in.
-            if (TakeModSceneLoad(sceneName) && !string.IsNullOrEmpty(savedInsideId))
+            if (VanillaView.TakeModSceneLoad(sceneName) && !string.IsNullOrEmpty(savedInsideId))
             {
                 ModLogger.Info($"[MOD-TRANSITION] The saved 'player is inside {savedInsideId}' state was not used: the mod that loaded the scene decides where the player goes.");
                 ClearSavedPlayerInsideState();
@@ -1014,13 +1014,13 @@ namespace SeamlessInteriors
             // arrives inside the building, as if they had saved there.
             if (isSupportedExteriorScene && !string.IsNullOrEmpty(s_PendingArrivalInstance))
             {
-                if (SceneOwnsInstanceId(sceneName, s_PendingArrivalInstance)) savedInsideId = s_PendingArrivalInstance;
+                if (InsideFlag.SceneOwnsInstanceId(sceneName, s_PendingArrivalInstance)) savedInsideId = s_PendingArrivalInstance;
                 else { s_PendingArrivalInstance = null; s_PendingArrivalPoint = null; }
             }
 
             // Stale entry from another save: if no building in this region answers to the saved id, it cannot describe where the player stands now; tested only in a real region scene.
             if (isSupportedExteriorScene && !string.IsNullOrEmpty(savedInsideId)
-                && !SceneOwnsInstanceId(sceneName, savedInsideId))
+                && !InsideFlag.SceneOwnsInstanceId(sceneName, savedInsideId))
             {
                 ModLogger.Info($"[STALE-SAVE] The saved 'player inside' entry ({savedInsideId}) does not belong to this region ({sceneName}) - left over from another save, cleared.");
                 ClearSavedPlayerInsideState();
@@ -1037,7 +1037,7 @@ namespace SeamlessInteriors
             s_LoadStateAuthorityExpireTime = Time.time + LOAD_STATE_AUTHORITY_WINDOW;
 
             // If the player saved inside a clone scene, set the inside flags immediately (Wind.Start and other patches read them), only in the region scene that owns the saved building.
-            if (isSupportedExteriorScene && SceneOwnsInstanceId(sceneName, savedInsideId))
+            if (isSupportedExteriorScene && InsideFlag.SceneOwnsInstanceId(sceneName, savedInsideId))
             {
                 MarkPlayerInside(savedInsideId, "erken bayrak: icerde kaydedilmis");
                 SetAudioOcclusion(true);
@@ -1419,10 +1419,10 @@ namespace SeamlessInteriors
 
             // What mods made while a building of this region was loaded for them goes with the region.
             if (unloadedSupportedExterior)
-                ForgetBuildingLoads();
+                SceneLoadReplay.ForgetBuildingLoads();
 
             // A mod-triggered load takes the player out of the building, whatever the save says.
-            string savedIdOnUnload = IsModSceneLoadPending() ? "" : GetSavedPlayerInsideInstanceId();
+            string savedIdOnUnload = VanillaView.IsModSceneLoadPending() ? "" : GetSavedPlayerInsideInstanceId();
             if (string.IsNullOrEmpty(savedIdOnUnload))
             {
                 MarkPlayerOutside("scene unloaded: " + sceneName);
@@ -1605,7 +1605,7 @@ namespace SeamlessInteriors
                 elapsed += 0.5f;
             }
 
-            var exteriorScene = RealSceneByName(instance.Config.ExteriorSceneName);
+            var exteriorScene = SceneRootView.RealSceneByName(instance.Config.ExteriorSceneName);
             if (exteriorScene.isLoaded && instance.MasterInterior != null)
             {
                 UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(instance.MasterInterior, exteriorScene);
@@ -1834,7 +1834,7 @@ namespace SeamlessInteriors
             trace?.End("legacy-save");
 
             // The template's own ids, while it still has them (VanillaIndex.cs).
-            CaptureVanillaFacts(instance);
+            VanillaIndex.CaptureVanillaFacts(instance);
 #if SI_MULTIPLAYER
             if (MultiplayerCompat.IsInstalled) GuardedCall(() => SharedLoot.RememberRoomLoot(instance), instance.Config.ResolvedInstanceId, "random sets");
 #endif
@@ -1857,7 +1857,7 @@ namespace SeamlessInteriors
             // spawn chance roll below so what they spawn rolls with the rest (SeamlessInteriorsMod.SceneLoadReplay.cs).
             trace?.Begin();
             if (!HasPersistedLootRecord(instance))
-                LoadBuildingContentForMods(instance);
+                SceneLoadReplay.LoadBuildingContentForMods(instance);
             stepStart = PerfProbe.Step("content-for-mods", stepStart);
             trace?.End("content-for-mods");
             trace?.Begin();
@@ -1958,7 +1958,7 @@ namespace SeamlessInteriors
             instance.BuildQueued = false;
             FinishPriorityBuild(instance);
             GuardedCall(() => ClaimWaitingMoves(instance), instance.Config.ResolvedInstanceId, "moved object handover");
-            UpdateVanillaFacts(instance);
+            VanillaIndex.UpdateVanillaFacts(instance);
             stepStart = PerfProbe.Step("handover+facts", stepStart);
 
             // Check whether all instances are ready; if so, run the batched environment fix.

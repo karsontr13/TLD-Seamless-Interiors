@@ -69,7 +69,7 @@ namespace SeamlessInteriors
         private static void TickOpenWindowCooling(int open)
         {
             // Follows the space the player is in; another space starts again from no change.
-            IndoorSpaceTrigger space = s_EnteredSpaceId != null && s_EnteredSpaceId == s_WindowPortalInstanceId ? s_EnteredSpace : null;
+            IndoorSpaceTrigger space = VanillaView.s_EnteredSpaceId != null && VanillaView.s_EnteredSpaceId == s_WindowPortalInstanceId ? VanillaView.s_EnteredSpace : null;
             if (!NoGarbageMath.SameObject(space, s_OpenAirSpace))   // Unity's != and == leave garbage (NoGarbageMath.cs)
             {
                 if (LiveObjectCheck.IsAlive(s_OpenAirSpace)) s_OpenAirSpace.m_TemperatureDeltaCelsius = 0f;

@@ -10,7 +10,7 @@ using UnityEngine.SceneManagement;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class SceneLoadReplay
     {
         // Building load events: for other mods, walking into a building is its interior scene loading and walking out is it unloading; their patches on the vanilla load hooks run then.
 
@@ -19,7 +19,7 @@ namespace SeamlessInteriors
 
         // During a building load: the region's roots before it. Newer ones are the building's, at scene coordinates
         // until adopted, and the root view shows them (House Lights looks for the switches it just placed, issue #7).
-        private static HashSet<int> s_LoadRootsBefore;
+        internal static HashSet<int> s_LoadRootsBefore;
         private const string MOD_FIRST_CONTENT = "SI_ModFirstContent";
         private const float ADOPT_INSIDE_PADDING = 2f;
         private static readonly object[] s_NoArgs = new object[0];
@@ -98,7 +98,7 @@ namespace SeamlessInteriors
             s_PendingLoadId = null;
             if (instance == null || instance.MasterInterior == null) return;
 
-            if (!IsSceneViewActive())
+            if (!VanillaView.IsSceneViewActive())
             {
                 s_PendingLoadId = instance.Config.ResolvedInstanceId;
                 return;
@@ -130,11 +130,11 @@ namespace SeamlessInteriors
         {
             string id = s_PendingLoadId;
             if (id == null) return;
-            if (id != s_EnteredSpaceId) { s_PendingLoadId = null; return; }
-            if (!IsSceneViewActive()) return;
+            if (id != VanillaView.s_EnteredSpaceId) { s_PendingLoadId = null; return; }
+            if (!VanillaView.IsSceneViewActive()) return;
 
             SeamlessInteriorInstance instance;
-            if (ActiveInteriors.TryGetValue(id, out instance)) LoadBuildingForMods(instance);
+            if (SeamlessInteriorsMod.ActiveInteriors.TryGetValue(id, out instance)) LoadBuildingForMods(instance);
             else s_PendingLoadId = null;
         }
 
@@ -157,7 +157,7 @@ namespace SeamlessInteriors
             }
 
             SeamlessInteriorInstance instance;
-            if (ActiveInteriors.TryGetValue(record.BuildingId, out instance) && instance != null && instance.MasterInterior != null)
+            if (SeamlessInteriorsMod.ActiveInteriors.TryGetValue(record.BuildingId, out instance) && instance != null && instance.MasterInterior != null)
             {
                 Transform visit = instance.MasterInterior.transform.Find(MOD_VISIT_CONTENT);
                 if (visit != null) UnityEngine.Object.Destroy(visit.gameObject);
@@ -186,17 +186,17 @@ namespace SeamlessInteriors
             if (!HasForeignPatches(s_QualitySettingsHook)) return;
 
             long perf = PerfProbe.Begin();
-            PlaceSnapshot previousPlace = s_TickPlace;
-            float previousDelta = s_TickDeltaTime;
+            PlaceSnapshot previousPlace = PlaceContext.s_TickPlace;
+            float previousDelta = PlaceContext.s_TickDeltaTime;
             float delta = Time.deltaTime;
-            s_TickDeltaTime = delta;
-            s_TickPlace = new PlaceSnapshot
+            PlaceContext.s_TickDeltaTime = delta;
+            PlaceContext.s_TickPlace = new PlaceSnapshot
             {
                 Building = instance.Config.ResolvedInstanceId,
                 Indoor = true,
                 Scene = instance.Config.InteriorSceneBaseName,
                 Region = instance.Config.ExteriorSceneName,
-                Temperature = IndoorBaseTemperature()
+                Temperature = PlaceContext.IndoorBaseTemperature()
             };
 
             int ran = 0, created = 0, sceneLocal = 0;
@@ -207,12 +207,12 @@ namespace SeamlessInteriors
             }
             finally
             {
-                s_TickPlace = previousPlace;
-                s_TickDeltaTime = previousDelta;
+                PlaceContext.s_TickPlace = previousPlace;
+                PlaceContext.s_TickDeltaTime = previousDelta;
             }
 
             // New items get the same kind of fixed id as the template's, so a reload rolls into the same save keys.
-            if (created > 0) GenerateDeterministicPDIDs(instance.MasterInterior, instance.Config.ResolvedInstanceId);
+            if (created > 0) SeamlessInteriorsMod.GenerateDeterministicPDIDs(instance.MasterInterior, instance.Config.ResolvedInstanceId);
             PerfProbe.End(PerfProbe.Section.ModFirstBuild, perf);
 
             string line = $"{LOAD_TAG} {instance.Config.ResolvedInstanceId}: loaded for mods at first build - {ran} patches ran, " +
@@ -233,12 +233,12 @@ namespace SeamlessInteriors
             // Objects made without a parent go to the active scene, the region.
             Scene scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
             var before = new HashSet<int>();
-            foreach (GameObject root in RealRootObjects(scene))
+            foreach (GameObject root in SceneRootView.RealRootObjects(scene))
                 if (root != null) before.Add(root.GetInstanceID());
 
             s_ReplayRecord = record;
             s_LoadRootsBefore = before;
-            InvalidateRootViewCache();
+            SceneRootView.InvalidateRootViewCache();
             try
             {
                 // Vanilla order: the scene's own hook, then each object's Awake.
@@ -249,7 +249,7 @@ namespace SeamlessInteriors
             {
                 s_ReplayRecord = null;
                 s_LoadRootsBefore = null;
-                InvalidateRootViewCache();
+                SceneRootView.InvalidateRootViewCache();
             }
 
             AdoptCreatedRoots(instance, scene, before, record, out created, out sceneLocal);
@@ -264,7 +264,7 @@ namespace SeamlessInteriors
             sceneLocal = 0;
             Transform container = null;
 
-            foreach (GameObject root in RealRootObjects(scene))
+            foreach (GameObject root in SceneRootView.RealRootObjects(scene))
             {
                 if (root == null || before.Contains(root.GetInstanceID()) || root == instance.MasterInterior) continue;
 
@@ -491,15 +491,15 @@ namespace SeamlessInteriors
             if (s_ActiveRecorderTried) return;
             s_ActiveRecorderTried = true;
 
-            ConstructorInfo hookCtor = GetHookConstructor();
+            ConstructorInfo hookCtor = VanillaView.GetHookConstructor();
             if (hookCtor == null) return;
 
             try
             {
-                s_ActiveRecorderHooks.Add(HookWith(hookCtor, typeof(GameObject).GetMethod("SetActive", BindingFlags.Public | BindingFlags.Instance,
-                                                                                         null, new[] { typeof(bool) }, null), typeof(SeamlessInteriorsMod), nameof(SetActiveRecorder)));
-                MethodInfo setter = PropertyAccessor(typeof(GameObject), "active", BindingFlags.Instance, true);
-                if (setter != null) s_ActiveRecorderHooks.Add(HookWith(hookCtor, setter, typeof(SeamlessInteriorsMod), nameof(ActiveSetterRecorder)));
+                s_ActiveRecorderHooks.Add(VanillaView.HookWith(hookCtor, typeof(GameObject).GetMethod("SetActive", BindingFlags.Public | BindingFlags.Instance,
+                                                                                         null, new[] { typeof(bool) }, null), typeof(SceneLoadReplay), nameof(SetActiveRecorder)));
+                MethodInfo setter = VanillaView.PropertyAccessor(typeof(GameObject), "active", BindingFlags.Instance, true);
+                if (setter != null) s_ActiveRecorderHooks.Add(VanillaView.HookWith(hookCtor, setter, typeof(SceneLoadReplay), nameof(ActiveSetterRecorder)));
             }
             catch (Exception exception)
             {

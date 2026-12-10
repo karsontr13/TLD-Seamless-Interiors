@@ -4,11 +4,11 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class IndoorState
     {
         // Tells the game the player went indoors: registers the clone's IndoorSpaceTrigger with the player manager, following the inside flag every tick so missed enters and exits are corrected.
 
-        private static IndoorSpaceTrigger s_RegisteredIndoorTrigger = null;
+        internal static IndoorSpaceTrigger s_RegisteredIndoorTrigger = null;
         private static string s_RegisteredIndoorInstanceId = null;
 
         public static void TickIndoorSpaceRegistration()
@@ -16,7 +16,7 @@ namespace SeamlessInteriors
             var playerManager = GameManager.GetPlayerManagerComponent();
             if (playerManager == null) return;
 
-            SeamlessInteriorInstance wanted = s_IsPlayerInsideClone ? ResolveOccupiedInstance() : null;
+            SeamlessInteriorInstance wanted = SeamlessInteriorsMod.s_IsPlayerInsideClone ? ResolveOccupiedInstance() : null;
             IndoorSpaceTrigger wantedTrigger = (wanted == null) ? null : GetIndoorTrigger(wanted);
 
             // Already in the right state, which is the case on almost every tick.
@@ -71,7 +71,7 @@ namespace SeamlessInteriors
             SeamlessInteriorInstance onlyOpen = null;
             int openCount = 0;
 
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (instance == null || instance.MasterInterior == null) continue;
                 if (!instance.MasterInterior.activeInHierarchy) continue;
@@ -84,7 +84,7 @@ namespace SeamlessInteriors
             if (openCount == 1) return onlyOpen;
 
             Vector3 playerPosition = GameManager.GetPlayerTransform().position;
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (instance == null || instance.MasterInterior == null) continue;
                 if (!instance.MasterInterior.activeInHierarchy) continue;

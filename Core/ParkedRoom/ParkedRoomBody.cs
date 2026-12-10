@@ -16,7 +16,7 @@ namespace SeamlessInteriors
             if (s_ParkedRoomBodyFaulted) return;
             try
             {
-                SeamlessInteriorInstance wanted = SeamlessInteriorsMod.s_IsPlayerInsideClone ? SeamlessInteriorsMod.ResolveOccupiedInstance() : null;
+                SeamlessInteriorInstance wanted = SeamlessInteriorsMod.s_IsPlayerInsideClone ? IndoorState.ResolveOccupiedInstance() : null;
                 if (wanted != null && (wanted.Config == null || !wanted.Config.IsParked)) wanted = null;
 
                 // Almost every tick outdoors: nothing in force and nothing wanted.

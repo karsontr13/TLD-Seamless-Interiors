@@ -55,7 +55,7 @@ namespace SeamlessInteriors
             // Played without the mod after "Prepare the save for uninstall": the game's record is the truth
             // now, under the key the export wrote (VanillaReturn.cs).
             string reimportKey, reimportRaw;
-            if (TryTakeReimportKey(instance, out reimportKey) && TryLoadSlotString(saveName, reimportKey, false, out reimportRaw))
+            if (VanillaReturn.TryTakeReimportKey(instance, out reimportKey) && TryLoadSlotString(saveName, reimportKey, false, out reimportRaw))
             {
                 instance.LegacySource = LegacySourceKind.Name;
                 instance.LegacySourceId = reimportKey;
@@ -323,7 +323,7 @@ namespace SeamlessInteriors
             absent = false;
             try
             {
-                var facts = FindVanillaFacts(instance.Config.ResolvedInstanceId);
+                var facts = VanillaIndex.FindVanillaFacts(instance.Config.ResolvedInstanceId);
                 if (facts == null || facts.Doors.Count == 0) return null;
                 var region = LegacyRegionSaveOf(saveName, facts.Region ?? instance.Config.ExteriorSceneName);
                 bool guessed;
@@ -345,7 +345,7 @@ namespace SeamlessInteriors
             if (s_LegacyRegionSaves.TryGetValue(cacheKey, out regionSave)) return regionSave;
 
             long readStart = PerfProbe.Begin();
-            regionSave = RegionSaveOf(saveName, region, new Dictionary<string, RegionSave>());
+            regionSave = VanillaExport.RegionSaveOf(saveName, region, new Dictionary<string, RegionSave>());
             PerfProbe.Step("legacy-region-record", readStart);
             if (regionSave.Doors != null) s_LegacyRegionSaves[cacheKey] = regionSave;
             return regionSave;
@@ -379,7 +379,7 @@ namespace SeamlessInteriors
             return false;
         }
 
-        private static int CountInstancesSharingScene(SeamlessInteriorInstance instance)
+        internal static int CountInstancesSharingScene(SeamlessInteriorInstance instance)
         {
             int count = 0;
             foreach (var config in SupportedInteriors)
@@ -430,7 +430,7 @@ namespace SeamlessInteriors
         }
 
         // Reads one entry out of the current save slot as a raw string; scene data is stored as a JSON string or as the object itself depending on version, so both are tried.
-        private static bool TryLoadSlotString(string saveName, string id, bool byGuid, out string raw)
+        internal static bool TryLoadSlotString(string saveName, string id, bool byGuid, out string raw)
         {
             raw = null;
             if (string.IsNullOrEmpty(saveName) || string.IsNullOrEmpty(id)) return false;
@@ -706,7 +706,7 @@ namespace SeamlessInteriors
         private const float RANDOM_SPAWN_OBJECT_MATCH_RADIUS = 0.35f;
 
         // Pulls one nested "...Serialized" string out of a SceneSaveGameFormat blob without deserializing the whole thing, unescaping it on the way out.
-        private static string ExtractNestedJsonField(string blob, string fieldName)
+        internal static string ExtractNestedJsonField(string blob, string fieldName)
         {
             string marker = "\"" + fieldName + "\"";
             int index = blob.IndexOf(marker, System.StringComparison.Ordinal);
@@ -1038,7 +1038,7 @@ namespace SeamlessInteriors
         {
             if (string.IsNullOrEmpty(saveFormat.m_FireManagerSerialized) || instance.MasterInterior == null) return;
 
-            var registered = RealFires();
+            var registered = VanillaView.RealFires();
             foreach (var fire in instance.MasterInterior.GetComponentsInChildren<Il2Cpp.Fire>(true))
                 if (fire != null && (registered == null || !registered.Contains(fire))) Il2Cpp.FireManager.AddFire(fire);
 
@@ -1241,7 +1241,7 @@ namespace SeamlessInteriors
         // ─── JSON helpers ──────────────────────────────────────────────────────
 
         // Splits a top-level JSON array into element strings without deserializing, aware of quotes and escapes.
-        private static List<string> SplitJsonArray(string json)
+        internal static List<string> SplitJsonArray(string json)
         {
             var result = new List<string>();
             if (string.IsNullOrEmpty(json)) return result;
@@ -1322,7 +1322,7 @@ namespace SeamlessInteriors
         }
 
         // Aggregate lists are either arrays of objects or arrays of serialized strings; a string element is unwrapped so the caller sees the object text.
-        private static string UnwrapJsonStringElement(string element)
+        internal static string UnwrapJsonStringElement(string element)
         {
             if (string.IsNullOrEmpty(element) || element[0] != '"') return element;
 

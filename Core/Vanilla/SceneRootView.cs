@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class SceneRootView
     {
         // Scene root view: mods walking the loaded scenes find what a vanilla game has loaded, never the interior scenes SI emptied into its clones.
 
@@ -31,23 +31,23 @@ namespace SeamlessInteriors
         private delegate int RootCountOriginal(ref Scene self);
 
         // All or nothing: a scene count that disagreed with GetSceneAt would be worse than no view.
-        private static void InstallSceneRootView(ConstructorInfo hookCtor)
+        internal static void InstallSceneRootView(ConstructorInfo hookCtor)
         {
             try
             {
                 const BindingFlags statics = BindingFlags.Public | BindingFlags.Static;
                 const BindingFlags instance = BindingFlags.Public | BindingFlags.Instance;
 
-                s_RootViewHooks.Add(HookWith(hookCtor, PropertyAccessor(typeof(SceneManager), "sceneCount", BindingFlags.Static, false), typeof(SeamlessInteriorsMod), nameof(SceneCountView)));
-                s_RootViewHooks.Add(HookWith(hookCtor, typeof(SceneManager).GetMethod("GetSceneAt", statics, null, new[] { typeof(int) }, null), typeof(SeamlessInteriorsMod), nameof(SceneAtView)));
-                s_RootViewHooks.Add(HookWith(hookCtor, typeof(SceneManager).GetMethod("GetSceneByName", statics, null, new[] { typeof(string) }, null), typeof(SeamlessInteriorsMod), nameof(SceneByNameView)));
-                s_RootViewHooks.Add(HookWith(hookCtor, typeof(Scene).GetMethod("GetRootGameObjects", instance, null, Type.EmptyTypes, null), typeof(SeamlessInteriorsMod), nameof(RootsView)));
-                s_RootViewHooks.Add(HookWith(hookCtor, typeof(Scene).GetMethod("GetRootGameObjects", instance, null,
-                    new[] { typeof(Il2CppSystem.Collections.Generic.List<GameObject>) }, null), typeof(SeamlessInteriorsMod), nameof(RootsListView)));
-                s_RootViewHooks.Add(HookWith(hookCtor, PropertyAccessor(typeof(Scene), "rootCount", BindingFlags.Instance, false), typeof(SeamlessInteriorsMod), nameof(RootCountView)));
+                s_RootViewHooks.Add(VanillaView.HookWith(hookCtor, VanillaView.PropertyAccessor(typeof(SceneManager), "sceneCount", BindingFlags.Static, false), typeof(SceneRootView), nameof(SceneCountView)));
+                s_RootViewHooks.Add(VanillaView.HookWith(hookCtor, typeof(SceneManager).GetMethod("GetSceneAt", statics, null, new[] { typeof(int) }, null), typeof(SceneRootView), nameof(SceneAtView)));
+                s_RootViewHooks.Add(VanillaView.HookWith(hookCtor, typeof(SceneManager).GetMethod("GetSceneByName", statics, null, new[] { typeof(string) }, null), typeof(SceneRootView), nameof(SceneByNameView)));
+                s_RootViewHooks.Add(VanillaView.HookWith(hookCtor, typeof(Scene).GetMethod("GetRootGameObjects", instance, null, Type.EmptyTypes, null), typeof(SceneRootView), nameof(RootsView)));
+                s_RootViewHooks.Add(VanillaView.HookWith(hookCtor, typeof(Scene).GetMethod("GetRootGameObjects", instance, null,
+                    new[] { typeof(Il2CppSystem.Collections.Generic.List<GameObject>) }, null), typeof(SceneRootView), nameof(RootsListView)));
+                s_RootViewHooks.Add(VanillaView.HookWith(hookCtor, VanillaView.PropertyAccessor(typeof(Scene), "rootCount", BindingFlags.Instance, false), typeof(SceneRootView), nameof(RootCountView)));
 
-                MethodInfo loaded = PropertyAccessor(typeof(SceneManager), "loadedSceneCount", BindingFlags.Static, false);
-                if (loaded != null) s_RootViewHooks.Add(HookWith(hookCtor, loaded, typeof(SeamlessInteriorsMod), nameof(LoadedSceneCountView)));
+                MethodInfo loaded = VanillaView.PropertyAccessor(typeof(SceneManager), "loadedSceneCount", BindingFlags.Static, false);
+                if (loaded != null) s_RootViewHooks.Add(VanillaView.HookWith(hookCtor, loaded, typeof(SceneRootView), nameof(LoadedSceneCountView)));
 
                 ModLogger.Info("[SCENE-ROOT-VIEW] Installed: mods see the loaded scenes and their top-level objects as in the vanilla game.");
             }
@@ -66,14 +66,14 @@ namespace SeamlessInteriors
 
         // ─── SI's own reads, past the view ───
 
-        internal static int RealSceneCount() { return ReadReal(() => SceneManager.sceneCount); }
-        internal static Scene RealSceneAt(int index) { return ReadReal(() => SceneManager.GetSceneAt(index)); }
-        internal static Scene RealSceneByName(string name) { return ReadReal(() => SceneManager.GetSceneByName(name)); }
+        internal static int RealSceneCount() { return VanillaView.ReadReal(() => SceneManager.sceneCount); }
+        internal static Scene RealSceneAt(int index) { return VanillaView.ReadReal(() => SceneManager.GetSceneAt(index)); }
+        internal static Scene RealSceneByName(string name) { return VanillaView.ReadReal(() => SceneManager.GetSceneByName(name)); }
 
         internal static GameObject[] RealRootObjects(Scene scene)
         {
             if (!scene.IsValid() || !scene.isLoaded) return s_NoRoots;
-            Il2CppReferenceArray<GameObject> roots = ReadReal(() => scene.GetRootGameObjects());
+            Il2CppReferenceArray<GameObject> roots = VanillaView.ReadReal(() => scene.GetRootGameObjects());
             return roots != null ? (GameObject[])roots : s_NoRoots;
         }
 
@@ -163,12 +163,12 @@ namespace SeamlessInteriors
         // Only another mod's call is answered from the view; a failure switches the view off for the session.
         private static bool RootViewApplies(string hook)
         {
-            if (s_BypassSceneView || s_RootViewFailed || ActiveInteriors.Count == 0) return false;
+            if (VanillaView.s_BypassSceneView || s_RootViewFailed || SeamlessInteriorsMod.ActiveInteriors.Count == 0) return false;
 
             try
             {
                 long perf = PerfProbe.Begin();
-                string caller = ModCaller(hook, true);
+                string caller = ObjectView.ModCaller(hook, true);
                 PerfProbe.Scanned(PerfProbe.Scan.ViewCaller, 0, perf);
                 if (caller == null) return false;
 
@@ -190,15 +190,15 @@ namespace SeamlessInteriors
         // The building whose interior mods see: the one SI runs mod code for, else the player's while the view is on.
         private static string RootViewBuilding()
         {
-            if (InPlaceTick) return s_TickPlace.Building;
-            return IsSceneViewActive() ? s_EnteredSpaceId : null;
+            if (PlaceContext.InPlaceTick) return PlaceContext.s_TickPlace.Building;
+            return VanillaView.IsSceneViewActive() ? VanillaView.s_EnteredSpaceId : null;
         }
 
         private static SeamlessInteriorInstance RootViewInstance()
         {
             string id = RootViewBuilding();
             SeamlessInteriorInstance instance;
-            if (id == null || !ActiveInteriors.TryGetValue(id, out instance) || instance == null || instance.MasterInterior == null) return null;
+            if (id == null || !SeamlessInteriorsMod.ActiveInteriors.TryGetValue(id, out instance) || instance == null || instance.MasterInterior == null) return null;
             return instance;
         }
 
@@ -222,8 +222,8 @@ namespace SeamlessInteriors
             SeamlessInteriorInstance inside = RootViewInstance();
             string subScenes = inside != null ? inside.Config.ExteriorSceneName + "_" : null;
 
-            bool previous = s_BypassSceneView;
-            s_BypassSceneView = true;
+            bool previous = VanillaView.s_BypassSceneView;
+            VanillaView.s_BypassSceneView = true;
             try
             {
                 int count = SceneManager.sceneCount;
@@ -231,14 +231,14 @@ namespace SeamlessInteriors
                 {
                     Scene scene = SceneManager.GetSceneAt(index);
                     string name = scene.name;
-                    if (name != null && IsInteriorLoadedAsCloneTemplate(name)) continue;
+                    if (name != null && SeamlessInteriorsMod.IsInteriorLoadedAsCloneTemplate(name)) continue;
                     if (subScenes != null && name != null && name.StartsWith(subScenes, StringComparison.Ordinal)) continue;
                     s_VisibleScenes.Add(scene);
                 }
             }
             finally
             {
-                s_BypassSceneView = previous;
+                VanillaView.s_BypassSceneView = previous;
             }
             return s_VisibleScenes;
         }
@@ -257,20 +257,20 @@ namespace SeamlessInteriors
 
             // A building load adds roots between two questions in one frame: no cache while it runs.
             GameObject[] view;
-            if (s_LoadRootsBefore == null && s_RootsCache.TryGetValue(scene.handle, out view)) return view;
+            if (SceneLoadReplay.s_LoadRootsBefore == null && s_RootsCache.TryGetValue(scene.handle, out view)) return view;
 
             // Asked before the bypass: with it on, the scene view reads as off and every building as outdoors.
             SeamlessInteriorInstance inside = RootViewInstance();
             long perf = PerfProbe.Begin();
-            bool previous = s_BypassSceneView;
-            s_BypassSceneView = true;
+            bool previous = VanillaView.s_BypassSceneView;
+            VanillaView.s_BypassSceneView = true;
             try
             {
                 view = BuildRootsView(scene, real, inside);
             }
             finally
             {
-                s_BypassSceneView = previous;
+                VanillaView.s_BypassSceneView = previous;
             }
             PerfProbe.Scanned(PerfProbe.Scan.RootView, real.Length, perf);
 
@@ -283,9 +283,9 @@ namespace SeamlessInteriors
         private static GameObject[] BuildRootsView(Scene scene, GameObject[] real, SeamlessInteriorInstance inside)
         {
             string name = scene.name;
-            if (name != null && IsInteriorLoadedAsCloneTemplate(name)) return real.Length == 0 ? null : s_NoRoots;
+            if (name != null && SeamlessInteriorsMod.IsInteriorLoadedAsCloneTemplate(name)) return real.Length == 0 ? null : s_NoRoots;
 
-            RefreshObjectViewRoots(inside);
+            ObjectView.RefreshObjectViewRoots(inside);
             var roots = new List<GameObject>(real.Length);
 
             if (inside == null)
@@ -293,7 +293,7 @@ namespace SeamlessInteriors
                 bool removed = false;
                 foreach (GameObject root in real)
                 {
-                    if (root != null && s_ViewCloneRoots.ContainsKey(root.transform.GetInstanceID())) { removed = true; continue; }
+                    if (root != null && ObjectView.s_ViewCloneRoots.ContainsKey(root.transform.GetInstanceID())) { removed = true; continue; }
                     roots.Add(root);
                 }
                 return removed ? roots.ToArray() : null;
@@ -310,9 +310,9 @@ namespace SeamlessInteriors
             {
                 if (root == null) continue;
                 int id = root.transform.GetInstanceID();
-                if (s_ViewCloneRoots.ContainsKey(id)) continue;
-                if (s_ViewSystemRoots.Contains(id) || inside.IsPositionInVolume(root.transform.position)
-                    || s_LoadRootsBefore != null && !s_LoadRootsBefore.Contains(root.GetInstanceID())) roots.Add(root);
+                if (ObjectView.s_ViewCloneRoots.ContainsKey(id)) continue;
+                if (ObjectView.s_ViewSystemRoots.Contains(id) || inside.IsPositionInVolume(root.transform.position)
+                    || SceneLoadReplay.s_LoadRootsBefore != null && !SceneLoadReplay.s_LoadRootsBefore.Contains(root.GetInstanceID())) roots.Add(root);
             }
             return roots.ToArray();
         }

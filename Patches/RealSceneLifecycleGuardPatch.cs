@@ -29,8 +29,8 @@ namespace SeamlessInteriors
         }
 
         [HarmonyLib.HarmonyPriority(HarmonyLib.Priority.First)]
-        private static void Prefix() { SeamlessInteriorsMod.EnterUnitySceneCallback(); }
+        private static void Prefix() { VanillaView.EnterUnitySceneCallback(); }
 
-        private static void Finalizer() { SeamlessInteriorsMod.ExitUnitySceneCallback(); }
+        private static void Finalizer() { VanillaView.ExitUnitySceneCallback(); }
     }
 }

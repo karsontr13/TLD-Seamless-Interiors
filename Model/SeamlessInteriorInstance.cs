@@ -437,7 +437,7 @@ namespace SeamlessInteriors
                     continue;
 
                 // 4. And through what mods built in the world (an Architect wall): not the building's own geometry.
-                if (SeamlessInteriorsMod.IsModOwnedRoot(colliderTransform.root))
+                if (PlaceContext.IsModOwnedRoot(colliderTransform.root))
                     continue;
 
                 // Is the FIRST valid object hit part of MasterInterior?

@@ -13,7 +13,7 @@ namespace SeamlessInteriors
     {
         private static void Postfix(IndoorSpaceTrigger __instance, Collider __0)
         {
-            try { SeamlessInteriorsMod.NoteForeignTriggerEvent(__instance, __0, true); }
+            try { VanillaView.NoteForeignTriggerEvent(__instance, __0, true); }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[VANILLA-SPACE] Noting a trigger enter failed", exception); }
         }
     }
@@ -23,7 +23,7 @@ namespace SeamlessInteriors
     {
         private static void Postfix(IndoorSpaceTrigger __instance, Collider __0)
         {
-            try { SeamlessInteriorsMod.NoteForeignTriggerEvent(__instance, __0, false); }
+            try { VanillaView.NoteForeignTriggerEvent(__instance, __0, false); }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[VANILLA-SPACE] Noting a trigger exit failed", exception); }
         }
     }

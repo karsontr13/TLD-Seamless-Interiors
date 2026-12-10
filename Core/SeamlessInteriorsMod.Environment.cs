@@ -144,7 +144,7 @@ namespace SeamlessInteriors
                 // Untouched since the load, so its renderer states are the ones the scene shipped.
                 instance.SceneDisabledRenderers = CollectDisabledRenderers(instance.MasterInterior);
 
-                var exteriorScene = RealSceneByName(instance.Config.ExteriorSceneName);
+                var exteriorScene = SceneRootView.RealSceneByName(instance.Config.ExteriorSceneName);
                 if (exteriorScene.isLoaded)
                     UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(instance.MasterInterior, exteriorScene);
 
@@ -167,7 +167,7 @@ namespace SeamlessInteriors
             if (duringPlay) UnityEngine.Application.backgroundLoadingPriority = UnityEngine.ThreadPriority.Low;
 
             // All three scenes are requested at once and awaited together, so Addressables overlaps the loads instead of serializing them behind the load lock.
-            RefreshSceneEventShield();
+            VanillaView.RefreshSceneEventShield();
             // During play they come one after another, so each scene's activation lands in a frame of its own.
             var mainSceneOperation =UnityEngine.AddressableAssets.Addressables.LoadSceneAsync(baseName, UnityEngine.SceneManagement.LoadSceneMode.Additive);
             if (duringPlay) while (!mainSceneOperation.IsDone) yield return null;
@@ -193,7 +193,7 @@ namespace SeamlessInteriors
             instance.MasterInterior = new GameObject($"Master_{instance.Config.ResolvedInstanceId}_Interior");
             instance.MasterInterior.SetActive(false);
 
-            var exteriorScene2 = RealSceneByName(instance.Config.ExteriorSceneName);
+            var exteriorScene2 = SceneRootView.RealSceneByName(instance.Config.ExteriorSceneName);
             UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(instance.MasterInterior, exteriorScene2);
 
             // Reparent the roots of all three scenes under MasterInterior; the now empty scenes are left behind.
@@ -260,7 +260,7 @@ namespace SeamlessInteriors
             foreach (var loadedScene in loadedScenes)
             {
                 if (!loadedScene.isLoaded) continue;
-                GameObject[] sceneRoots = RealRootObjects(loadedScene);
+                GameObject[] sceneRoots = SceneRootView.RealRootObjects(loadedScene);
                 ModExceptions.ApplySafehouseCustomizationPlus(loadedScene, sceneRoots);
                 foreach (GameObject rootGameObject in sceneRoots)
                 {
@@ -276,7 +276,7 @@ namespace SeamlessInteriors
             var cachedLightmaps = UnityEngine.LightmapSettings.lightmaps;
             var cachedLightProbes = UnityEngine.LightmapSettings.lightProbes;
 
-            RefreshSceneEventShield();
+            VanillaView.RefreshSceneEventShield();
             var mainSceneOperation = UnityEngine.AddressableAssets.Addressables.LoadSceneAsync(baseName, UnityEngine.SceneManagement.LoadSceneMode.Additive);
             var sandboxSceneOperation = UnityEngine.AddressableAssets.Addressables.LoadSceneAsync(baseName + "_SANDBOX", UnityEngine.SceneManagement.LoadSceneMode.Additive);
             var downloadableContentSceneOperation = UnityEngine.AddressableAssets.Addressables.LoadSceneAsync(baseName + "_DLC01", UnityEngine.SceneManagement.LoadSceneMode.Additive);
@@ -292,7 +292,7 @@ namespace SeamlessInteriors
             if (mainScene.isLoaded) UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(template, mainScene);
             MoveSceneRootsUnder(template, mainScene, sandboxSceneOperation.Result.Scene, downloadableContentSceneOperation.Result.Scene);
 
-            var exteriorScene = RealSceneByName(regionSceneName);
+            var exteriorScene = SceneRootView.RealSceneByName(regionSceneName);
             if (exteriorScene.isLoaded) UnityEngine.SceneManagement.SceneManager.SetActiveScene(exteriorScene);
             s_PristineTemplates[baseName] = template;
             TakeTemplateOffGameLists(template, baseName);
@@ -402,7 +402,7 @@ namespace SeamlessInteriors
             var allRenderers = SceneScan.RenderersActive();
 
             // What mods built there (an Architect wall rebuilt by its own load) is the building's content, not scenery.
-            var modOwned = SeamlessInteriorsMod.ModOwnedRootIds();
+            var modOwned = PlaceContext.ModOwnedRootIds();
 
             foreach (var renderer in allRenderers)
             {
@@ -1716,7 +1716,7 @@ namespace SeamlessInteriors
             if (string.IsNullOrEmpty(instance.Config.ExteriorShellPrefabName)) return false;
 
             // Parked clones of other regions have no shell to look for.
-            if (RealSceneName(instance.MasterInterior.scene) != instance.Config.ExteriorSceneName) return false;
+            if (VanillaView.RealSceneName(instance.MasterInterior.scene) != instance.Config.ExteriorSceneName) return false;
 
             // No shell stays no shell: the groups are only ever switched off during a load.
             GameObject old = instance.ExteriorShell;
@@ -1745,7 +1745,7 @@ namespace SeamlessInteriors
             if (!wasActive) instance.MasterInterior.SetActive(true);
             try
             {
-                if (s_Instance != null) s_Instance.AutoResolveOverlappingExternalObjects(instance);
+                if (VanillaView.s_Instance != null) VanillaView.s_Instance.AutoResolveOverlappingExternalObjects(instance);
             }
             finally
             {

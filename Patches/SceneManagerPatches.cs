@@ -14,17 +14,17 @@ namespace SeamlessInteriors
     internal static class SceneLoadedViewGuardPatch
     {
         [HarmonyLib.HarmonyPriority(HarmonyLib.Priority.First)]
-        private static void Prefix() { SeamlessInteriorsMod.EnterUnitySceneCallback(); }
+        private static void Prefix() { VanillaView.EnterUnitySceneCallback(); }
 
-        private static void Finalizer() { SeamlessInteriorsMod.ExitUnitySceneCallback(); }
+        private static void Finalizer() { VanillaView.ExitUnitySceneCallback(); }
     }
 
     [HarmonyLib.HarmonyPatch(typeof(UnityEngine.SceneManagement.SceneManager), "Internal_SceneUnloaded")]
     internal static class SceneUnloadedViewGuardPatch
     {
         [HarmonyLib.HarmonyPriority(HarmonyLib.Priority.First)]
-        private static void Prefix() { SeamlessInteriorsMod.EnterUnitySceneCallback(); }
+        private static void Prefix() { VanillaView.EnterUnitySceneCallback(); }
 
-        private static void Finalizer() { SeamlessInteriorsMod.ExitUnitySceneCallback(); }
+        private static void Finalizer() { VanillaView.ExitUnitySceneCallback(); }
     }
 }

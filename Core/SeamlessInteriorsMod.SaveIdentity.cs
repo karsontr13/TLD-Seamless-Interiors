@@ -435,7 +435,7 @@ namespace SeamlessInteriors
         }
 
         // The slot carries a couple of names depending on how it was created; any matching is enough, and a slot naming itself nothing is accepted.
-        private static bool SlotBelongsToSave(SlotData slot, string saveName)
+        internal static bool SlotBelongsToSave(SlotData slot, string saveName)
         {
             string internalName = null;
             string fileName = null;

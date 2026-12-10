@@ -122,7 +122,7 @@ namespace SeamlessInteriors
             stepStart = PerfProbe.Step("inside-events", stepStart);
 
             // After the events: the game's own indoor space follows (see SeamlessInteriorsMod.VanillaView.cs).
-            SyncVanillaIndoorSpace();
+            VanillaView.SyncVanillaIndoorSpace();
             PerfProbe.Step("inside-game-space", stepStart);
         }
 
@@ -140,7 +140,7 @@ namespace SeamlessInteriors
                 SeamlessInteriorsApi.RaisePlayerExitedInterior(previous);
             }
 
-            SyncVanillaIndoorSpace();
+            VanillaView.SyncVanillaIndoorSpace();
         }
 
         // Leaving a building: closes the clone, puts the shell back, restores outside objects, lifts audio occlusion and clears the inside state; playerIsLeaving says the caller knows the player left.
@@ -229,7 +229,7 @@ namespace SeamlessInteriors
                 SetAudioOcclusion(false);
 
                 // At the main menu the saved entry belongs to the save the player just left and must survive.
-                string activeScene = RealSceneName(UnityEngine.SceneManagement.SceneManager.GetActiveScene());
+                string activeScene = VanillaView.RealSceneName(UnityEngine.SceneManagement.SceneManager.GetActiveScene());
                 if (string.IsNullOrEmpty(activeScene) || activeScene.StartsWith("MainMenu", System.StringComparison.Ordinal)) return;
 
                 ModLogger.Info($"[DOORLESS-EXIT] {id}: the building is not in the loaded region, so the saved 'player is inside' state was cleared.");
@@ -264,7 +264,7 @@ namespace SeamlessInteriors
         public static bool IsExteriorSceneLoaded(SeamlessInteriorInstance instance)
         {
             if (instance == null || string.IsNullOrEmpty(instance.Config.ExteriorSceneName)) return false;
-            return RealSceneByName(instance.Config.ExteriorSceneName).isLoaded;
+            return SceneRootView.RealSceneByName(instance.Config.ExteriorSceneName).isLoaded;
         }
     }
 }

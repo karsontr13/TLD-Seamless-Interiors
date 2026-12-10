@@ -27,7 +27,7 @@ namespace SeamlessInteriors
             if (SeamlessInteriorsMod.IsUnderAnyMasterInteriorPublic(placeable.transform)) return false;
 
             // 2) Still sitting in a freshly loaded interior scene before the clone has adopted its roots: asks "is it a template" (IsInteriorLoadedAsCloneTemplate), not "is it named like one".
-            if (SeamlessInteriorsMod.IsInteriorLoadedAsCloneTemplate(SeamlessInteriorsMod.RealSceneName(placeable.gameObject.scene)))
+            if (SeamlessInteriorsMod.IsInteriorLoadedAsCloneTemplate(VanillaView.RealSceneName(placeable.gameObject.scene)))
                 return false;
 
             return true;

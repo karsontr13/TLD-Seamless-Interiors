@@ -51,11 +51,11 @@ namespace SeamlessInteriors
         {
             if (s_SCPlusMelon == null || roots == null || roots.Length == 0) return;
 
-            string name = SeamlessInteriorsMod.RealSceneName(scene) ?? "";
+            string name = VanillaView.RealSceneName(scene) ?? "";
             int before = CountDecorations(roots);
             try
             {
-                SeamlessInteriorsMod.WithRealSceneView(() => s_SCPlusMelon.OnSceneWasInitialized(scene.buildIndex, name));
+                VanillaView.WithRealSceneView(() => s_SCPlusMelon.OnSceneWasInitialized(scene.buildIndex, name));
             }
             catch (Exception exception)
             {
@@ -197,7 +197,7 @@ namespace SeamlessInteriors
                 var perRegion = new Dictionary<string, List<string>>();
                 foreach (var room in rooms)
                 {
-                    VanillaRoomFacts vanillaRoomFacts = SeamlessInteriorsMod.FindVanillaFacts(room.Key);
+                    VanillaRoomFacts vanillaRoomFacts = VanillaIndex.FindVanillaFacts(room.Key);
                     if (vanillaRoomFacts == null || !vanillaRoomFacts.HasTransform || string.IsNullOrEmpty(room.Value)) continue;
 
                     string interiorKey = s_SCPlusTag + "_" + room.Value;
@@ -571,7 +571,7 @@ namespace SeamlessInteriors
                 if (capture == null || gameplayScene == null || auroraAuthority == null)
                     throw new MissingMemberException("Weather Overhaul's expected members not found (the version may have changed).");
 
-                SeamlessInteriorsMod.EnsureIndoorEnvironmentHook();
+                PlaceContext.EnsureIndoorEnvironmentHook();
                 harmony.Patch(capture, prefix: OwnMethod(nameof(SkyViewEnter)), finalizer: OwnMethod(nameof(SkyViewExit)));
                 harmony.Patch(gameplayScene, prefix: OwnMethod(nameof(RegionViewEnter)), finalizer: OwnMethod(nameof(RegionViewExit)));
                 harmony.Patch(auroraAuthority, prefix: OwnMethod(nameof(RegionViewEnter)), finalizer: OwnMethod(nameof(RegionViewExit)));
@@ -617,14 +617,14 @@ namespace SeamlessInteriors
         // snapshot sees the region's open air. Wetness and temperature still read the real indoor state.
         private static void SkyViewEnter()
         {
-            SeamlessInteriorsMod.s_WeatherRegionView++;
-            SeamlessInteriorsMod.s_WeatherOutdoorView++;
+            PlaceContext.s_WeatherRegionView++;
+            PlaceContext.s_WeatherOutdoorView++;
         }
 
         private static void SkyViewExit()
         {
-            SeamlessInteriorsMod.s_WeatherRegionView--;
-            SeamlessInteriorsMod.s_WeatherOutdoorView--;
+            PlaceContext.s_WeatherRegionView--;
+            PlaceContext.s_WeatherOutdoorView--;
             if (!s_ReportedWeather && SeamlessInteriorsMod.PlayerInteriorId != null)
             {
                 s_ReportedWeather = true;
@@ -635,12 +635,12 @@ namespace SeamlessInteriors
         // Checks that compare the active scene with the snapshot's must read the same region.
         private static void RegionViewEnter()
         {
-            SeamlessInteriorsMod.s_WeatherRegionView++;
+            PlaceContext.s_WeatherRegionView++;
         }
 
         private static void RegionViewExit()
         {
-            SeamlessInteriorsMod.s_WeatherRegionView--;
+            PlaceContext.s_WeatherRegionView--;
         }
 
         // Both act on the whole region (blood moon animals, shared world) while the player is inside a building.

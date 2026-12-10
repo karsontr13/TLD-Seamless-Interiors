@@ -33,7 +33,7 @@ namespace SeamlessInteriors
             if (instance == null || instance.Config == null) return false;
             if (instance.InteriorPersisted) return instance.RunCompleted;
             if (instance.RunCompleted && !instance.IsCloningRoutineActive) return true;
-            if (!IsExteriorSceneLoaded(instance) || s_Instance == null) return false;
+            if (!IsExteriorSceneLoaded(instance) || VanillaView.s_Instance == null) return false;
 
             if (!ReferenceEquals(s_PriorityBuildInstance, instance))
             {
@@ -46,7 +46,7 @@ namespace SeamlessInteriors
             if (!instance.IsCloningRoutineActive)
             {
                 instance.BuildQueued = true;
-                MelonCoroutines.Start(s_Instance.Run(instance));
+                MelonCoroutines.Start(VanillaView.s_Instance.Run(instance));
             }
             return true;
         }
@@ -79,7 +79,7 @@ namespace SeamlessInteriors
                 if (!NeedsTemplate(regionSceneName, baseName)) continue;
 
                 while (IsLoadingInteriorScene) yield return null;
-                if (!RealSceneByName(regionSceneName).isLoaded) break;
+                if (!SceneRootView.RealSceneByName(regionSceneName).isLoaded) break;
                 // A build of this type took the lock first and keeps its own copy.
                 if (s_PristineTemplates.TryGetValue(baseName, out existing) && existing != null) continue;
 
@@ -144,7 +144,7 @@ namespace SeamlessInteriors
             if (s_RegionBatchDone && IsAnyCloningActive() && Time.unscaledDeltaTime > s_LongestFrameWhileBuilding)
                 s_LongestFrameWhileBuilding = Time.unscaledDeltaTime;
 
-            if (!IsOnDemandBuildEnabled || s_ScreenHeldBlack || s_Instance == null) return;
+            if (!IsOnDemandBuildEnabled || s_ScreenHeldBlack || VanillaView.s_Instance == null) return;
             if (Time.time < s_NextOnDemandBuildCheck) return;
             s_NextOnDemandBuildCheck = Time.time + ON_DEMAND_BUILD_CHECK_INTERVAL;
 
@@ -173,7 +173,7 @@ namespace SeamlessInteriors
             nearest.BuildQueued = true;
             s_LongestFrameWhileBuilding = 0f;
             ModLogger.Info($"[ON-DEMAND] {nearest.Config.ResolvedInstanceId} is {nearestDistance:F0} m away, building it.");
-            MelonCoroutines.Start(s_Instance.Run(nearest));
+            MelonCoroutines.Start(VanillaView.s_Instance.Run(nearest));
         }
 
         // The kept template of a house type tells which furniture comes from it. A hidden record shows nothing,

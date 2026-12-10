@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class VanillaView
     {
         // ─── VANILLA VIEW ───
         // The player's building is a real game indoor space, entered and left at the doors like any other.
@@ -17,8 +17,8 @@ namespace SeamlessInteriors
 
         private const string VANILLA_SPACE_OBJECT = "SI_IndoorSpace";
 
-        private static IndoorSpaceTrigger s_EnteredSpace;
-        private static string s_EnteredSpaceId;
+        internal static IndoorSpaceTrigger s_EnteredSpace;
+        internal static string s_EnteredSpaceId;
         private static bool s_ReportedFirstSpace;
         private static bool s_WarnedSpaceRefused;
 
@@ -52,12 +52,12 @@ namespace SeamlessInteriors
             space.m_TriggerID = "SI_" + instance.Config.ResolvedInstanceId;
         }
 
-        // Brings the game's indoor space in line with PlayerInteriorId; returns at once when nothing changed.
+        // Brings the game's indoor space in line with SeamlessInteriorsMod.PlayerInteriorId; returns at once when nothing changed.
         internal static void SyncVanillaIndoorSpace()
         {
-            TickPendingBuildingLoad();
+            SceneLoadReplay.TickPendingBuildingLoad();
 
-            string wanted = PlayerInteriorId;
+            string wanted = SeamlessInteriorsMod.PlayerInteriorId;
             bool enteredAlive = s_EnteredSpace != null;
             if (wanted == s_EnteredSpaceId && (wanted == null || enteredAlive)) return;
 
@@ -84,7 +84,7 @@ namespace SeamlessInteriors
 
                 ForgetSpaceOnPlayer(s_EnteredSpace);
                 // Its interior unloads for mods (SeamlessInteriorsMod.SceneLoadReplay.cs).
-                UnloadBuildingForMods();
+                SceneLoadReplay.UnloadBuildingForMods();
                 if (ModLogger.IsVerbose) ModLogger.Info($"[VANILLA-SPACE] {s_EnteredSpaceId}: the player left the game's indoor space.");
                 s_EnteredSpace = null;
                 s_EnteredSpaceId = null;
@@ -93,7 +93,7 @@ namespace SeamlessInteriors
             if (wanted == null) return;
 
             SeamlessInteriorInstance instance;
-            if (!ActiveInteriors.TryGetValue(wanted, out instance) || instance == null || instance.MasterInterior == null) return;
+            if (!SeamlessInteriorsMod.ActiveInteriors.TryGetValue(wanted, out instance) || instance == null || instance.MasterInterior == null) return;
 
             // Not built yet during a load; OnUpdate asks again next frame.
             Transform spaceTransform = instance.MasterInterior.transform.Find(VANILLA_SPACE_OBJECT);
@@ -111,7 +111,7 @@ namespace SeamlessInteriors
             MakeSureSpaceTaken(space, wanted);
 
             // With the view on, the interior loads for mods as a vanilla door would load it.
-            LoadBuildingForMods(instance);
+            SceneLoadReplay.LoadBuildingForMods(instance);
         }
 
         // ─── INDOOR READOUT ───
@@ -155,7 +155,7 @@ namespace SeamlessInteriors
             screenText = $"base {baseTemperature.ToString("F1", inv)} C | indoor value {indoor.ToString("F1", inv)} C (base {extra})\n" +
                          $"without fires {withoutFires} C | felt now {felt} C\n" +
                          $"space {space} | indoorEnvironment {indoorEnvironment} | {modScene}";
-            return $"building={PlayerInteriorId ?? "outside"} space={space}({spaces}) indoorEnvironment={indoorEnvironment} {modScene} | " +
+            return $"building={SeamlessInteriorsMod.PlayerInteriorId ?? "outside"} space={space}({spaces}) indoorEnvironment={indoorEnvironment} {modScene} | " +
                    $"base={baseTemperature.ToString("F1", inv)} indoorValue={indoor.ToString("F1", inv)} (added to base {extra}) " +
                    $"withoutFires={withoutFires} felt={felt} | " +
                    $"blizzard={weather.m_CurrentBlizzardDegreesDrop.ToString("F1", inv)} windChill={weather.m_CurrentWindChill.ToString("F1", inv)}";
@@ -267,7 +267,7 @@ namespace SeamlessInteriors
             for (int index = list.Count - 1; index >= 0; index--)
             {
                 IndoorSpaceTrigger entry = list[index];
-                if (entry == null || IsSameObject(entry, s_EnteredSpace) || IsSameObject(entry, s_RegisteredIndoorTrigger)) continue;
+                if (entry == null || IsSameObject(entry, s_EnteredSpace) || IsSameObject(entry, IndoorState.s_RegisteredIndoorTrigger)) continue;
                 if (BuildingOf(entry.transform) != null) continue;
                 Collider collider = entry.GetComponent<Collider>();
                 if (collider != null && collider.enabled && (collider.ClosestPoint(position) - position).sqrMagnitude <= REGION_SPACE_INSIDE_METRES * REGION_SPACE_INSIDE_METRES) continue;
@@ -315,7 +315,7 @@ namespace SeamlessInteriors
         private static FieldInfo s_ActionDelegate;
         private static FieldInfo s_ActionOneShot;
 
-        private static SeamlessInteriorsMod s_Instance;
+        internal static SeamlessInteriorsMod s_Instance;
         private static readonly object[] s_ShieldedSnapshots = new object[3];
         private static bool s_ShieldFailed;
         private static bool s_ReportedShield;
@@ -464,7 +464,7 @@ namespace SeamlessInteriors
             if (frame == s_TemplateCheckFrame && sceneName == s_TemplateCheckScene) return s_TemplateCheckAnswer;
 
             bool answer;
-            try { answer = IsInteriorLoadedAsCloneTemplate(sceneName); }
+            try { answer = SeamlessInteriorsMod.IsInteriorLoadedAsCloneTemplate(sceneName); }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[VANILLA-SPACE] IsTemplateSceneCached failed", exception); answer = false; }
 
             s_TemplateCheckFrame = frame;
@@ -504,15 +504,15 @@ namespace SeamlessInteriors
                 MethodInfo activeScene = PropertyAccessor(typeof(GameManager), "m_ActiveScene", BindingFlags.Static, false);
                 if (indoorScene == null || activeScene == null) throw new MissingMethodException("Weather.IsIndoorScene or GameManager.m_ActiveScene not found.");
 
-                s_IndoorSceneHook = HookWith(hookCtor, indoorScene, typeof(SeamlessInteriorsMod), nameof(IsIndoorSceneView));
-                s_ActiveSceneHook = HookWith(hookCtor, activeScene, typeof(SeamlessInteriorsMod), nameof(ActiveSceneView));
+                s_IndoorSceneHook = HookWith(hookCtor, indoorScene, typeof(VanillaView), nameof(IsIndoorSceneView));
+                s_ActiveSceneHook = HookWith(hookCtor, activeScene, typeof(VanillaView), nameof(ActiveSceneView));
                 s_SceneViewInstalled = true;
 
                 string sceneNameNote = "";
                 try
                 {
                     MethodInfo sceneName = PropertyAccessor(typeof(UnityEngine.SceneManagement.Scene), "name", BindingFlags.Instance, false);
-                    s_SceneNameHook = HookWith(hookCtor, sceneName, typeof(SeamlessInteriorsMod), nameof(SceneNameView));
+                    s_SceneNameHook = HookWith(hookCtor, sceneName, typeof(VanillaView), nameof(SceneNameView));
                 }
                 catch (Exception exception)
                 {
@@ -529,25 +529,25 @@ namespace SeamlessInteriors
 
             InstallWorldView(hookCtor);
             InstallSaveNameGuard(hookCtor);
-            InstallSceneRootView(hookCtor);
+            SceneRootView.InstallSceneRootView(hookCtor);
         }
 
         // MonoMod is reached by reflection: its constructors cannot be bound from a net472 project.
-        private static ConstructorInfo GetHookConstructor()
+        internal static ConstructorInfo GetHookConstructor()
         {
             Type hookType = Type.GetType("MonoMod.RuntimeDetour.Hook, MonoMod.RuntimeDetour");
             return hookType != null ? hookType.GetConstructor(new[] { typeof(MethodBase), typeof(MethodInfo) }) : null;
         }
 
         // Points managed calls of target at a static method of owner; throws when either is missing.
-        private static object HookWith(ConstructorInfo hookCtor, MethodBase target, Type owner, string replacement)
+        internal static object HookWith(ConstructorInfo hookCtor, MethodBase target, Type owner, string replacement)
         {
             MethodInfo method = owner.GetMethod(replacement, BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static);
             if (target == null || method == null) throw new MissingMethodException(replacement + ": target not found.");
             return hookCtor.Invoke(new object[] { target, method });
         }
 
-        private static MethodInfo PropertyAccessor(Type type, string name, BindingFlags scope, bool setter)
+        internal static MethodInfo PropertyAccessor(Type type, string name, BindingFlags scope, bool setter)
         {
             PropertyInfo property = type.GetProperty(name, BindingFlags.Public | scope);
             if (property == null) return null;
@@ -577,16 +577,16 @@ namespace SeamlessInteriors
         // While SI runs a component for another place (see SeamlessInteriorsMod.PlaceContext.cs), that place answers.
         private static bool IsIndoorSceneView(Func<Weather, bool> originalFunction, Weather self)
         {
-            if (s_WeatherRegionView > 0) return originalFunction(self);
-            if (InPlaceTick) return s_TickPlace.Indoor;
+            if (PlaceContext.s_WeatherRegionView > 0) return originalFunction(self);
+            if (PlaceContext.InPlaceTick) return PlaceContext.s_TickPlace.Indoor;
             return originalFunction(self) || IsSceneViewActive();
         }
 
         private static string ActiveSceneView(Func<string> originalFunction)
         {
             string real = originalFunction();
-            if (s_WeatherRegionView > 0) return real;
-            if (InPlaceTick) return real != null && real == s_TickPlace.Region ? s_TickPlace.Scene : real;
+            if (PlaceContext.s_WeatherRegionView > 0) return real;
+            if (PlaceContext.InPlaceTick) return real != null && real == PlaceContext.s_TickPlace.Region ? PlaceContext.s_TickPlace.Scene : real;
             return real != null && real == s_ViewRegionScene && IsSceneViewActive() ? s_ViewInteriorScene : real;
         }
 
@@ -594,8 +594,8 @@ namespace SeamlessInteriors
         private static string SceneNameView(SceneNameOriginal originalFunction, ref UnityEngine.SceneManagement.Scene self)
         {
             string real = originalFunction(ref self);
-            if (s_WeatherRegionView > 0) return real;
-            if (InPlaceTick) return real != null && real == s_TickPlace.Region ? s_TickPlace.Scene : real;
+            if (PlaceContext.s_WeatherRegionView > 0) return real;
+            if (PlaceContext.InPlaceTick) return real != null && real == PlaceContext.s_TickPlace.Region ? PlaceContext.s_TickPlace.Scene : real;
             return real != null && real == s_ViewRegionScene && IsSceneViewActive() ? s_ViewInteriorScene : real;
         }
 
@@ -630,7 +630,7 @@ namespace SeamlessInteriors
         }
 
         // Off during scene events and Unity's scene callbacks, and whenever the region is not the active scene.
-        private static bool IsSceneViewActive()
+        internal static bool IsSceneViewActive()
         {
             if (s_ViewInteriorScene == null || s_DispatchingSceneEvents > 0 || s_InUnitySceneCallbacks > 0 || s_BypassSceneView) return false;
 
@@ -671,9 +671,9 @@ namespace SeamlessInteriors
         {
             try
             {
-                s_FiresHook = HookWith(hookCtor, PropertyAccessor(typeof(FireManager), "m_Fires", BindingFlags.Static, false), typeof(SeamlessInteriorsMod), nameof(FiresView));
-                s_WoodStovesHook = HookWith(hookCtor, PropertyAccessor(typeof(FireManager), "m_WoodStoves", BindingFlags.Static, false), typeof(SeamlessInteriorsMod), nameof(WoodStovesView));
-                s_CampfiresHook = HookWith(hookCtor, PropertyAccessor(typeof(FireManager), "m_Campfires", BindingFlags.Static, false), typeof(SeamlessInteriorsMod), nameof(CampfiresView));
+                s_FiresHook = HookWith(hookCtor, PropertyAccessor(typeof(FireManager), "m_Fires", BindingFlags.Static, false), typeof(VanillaView), nameof(FiresView));
+                s_WoodStovesHook = HookWith(hookCtor, PropertyAccessor(typeof(FireManager), "m_WoodStoves", BindingFlags.Static, false), typeof(VanillaView), nameof(WoodStovesView));
+                s_CampfiresHook = HookWith(hookCtor, PropertyAccessor(typeof(FireManager), "m_Campfires", BindingFlags.Static, false), typeof(VanillaView), nameof(CampfiresView));
                 ModLogger.Info("[WORLD-VIEW] Installed: in FireManager's fire lists, mods see only the fires of the place the player is in, as in the vanilla game.");
             }
             catch (Exception exception)
@@ -709,7 +709,7 @@ namespace SeamlessInteriors
             {
                 s_BuildingRootsFrame = frame;
                 s_BuildingRoots.Clear();
-                foreach (var pair in ActiveInteriors)
+                foreach (var pair in SeamlessInteriorsMod.ActiveInteriors)
                     if (pair.Value != null && pair.Value.MasterInterior != null)
                         s_BuildingRoots[pair.Value.MasterInterior.GetInstanceID()] = pair.Key;
             }
@@ -727,9 +727,9 @@ namespace SeamlessInteriors
 
             internal Il2CppSystem.Collections.Generic.List<T> Filter(Il2CppSystem.Collections.Generic.List<T> real)
             {
-                if (real == null || s_BypassSceneView || s_WorldViewFailed || ActiveInteriors.Count == 0) return real;
+                if (real == null || s_BypassSceneView || s_WorldViewFailed || SeamlessInteriorsMod.ActiveInteriors.Count == 0) return real;
 
-                string building = ViewBuilding();
+                string building = PlaceContext.ViewBuilding();
                 int frame = Time.frameCount;
                 if (m_View != null && m_Frame == frame && m_Building == building) return m_View;
 
@@ -774,9 +774,9 @@ namespace SeamlessInteriors
                 MethodInfo loadScene = typeof(GameManager).GetMethod("LoadScene", BindingFlags.Public | BindingFlags.Static, null, twoStrings, null);
                 MethodInfo setFilename = PropertyAccessor(typeof(SceneTransitionData), "m_SceneSaveFilenameCurrent", BindingFlags.Instance, true);
 
-                s_SaveGameHook = HookWith(hookCtor, saveGame, typeof(SeamlessInteriorsMod), nameof(SaveGameGuard));
-                s_LoadSceneHook = HookWith(hookCtor, loadScene, typeof(SeamlessInteriorsMod), nameof(LoadSceneGuard));
-                s_SaveFilenameHook = HookWith(hookCtor, setFilename, typeof(SeamlessInteriorsMod), nameof(SaveFilenameGuard));
+                s_SaveGameHook = HookWith(hookCtor, saveGame, typeof(VanillaView), nameof(SaveGameGuard));
+                s_LoadSceneHook = HookWith(hookCtor, loadScene, typeof(VanillaView), nameof(LoadSceneGuard));
+                s_SaveFilenameHook = HookWith(hookCtor, setFilename, typeof(VanillaView), nameof(SaveFilenameGuard));
                 ModLogger.Info("[SAVE-NAME] Installed: when a mod hands an interior scene's name to the save, the loaded region's name is written instead.");
             }
             catch (Exception exception)
@@ -841,7 +841,7 @@ namespace SeamlessInteriors
                 string loaded = ReadReal(() => GameManager.m_ActiveScene);
                 if (string.IsNullOrEmpty(loaded) || loaded == name) return name;
 
-                foreach (var instance in ActiveInteriors.Values)
+                foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
                 {
                     if (instance == null || instance.Config == null) continue;
                     if (instance.Config.InteriorSceneBaseName != name || instance.Config.ExteriorSceneName != loaded) continue;

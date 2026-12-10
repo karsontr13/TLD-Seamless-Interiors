@@ -34,7 +34,7 @@ namespace SeamlessInteriors
             try
             {
                 if (!string.IsNullOrEmpty(name) && name == SaveGameSystem.m_CurrentSaveName)
-                    SeamlessInteriorsMod.RecordSiDiskSave(name);
+                    VanillaReturn.RecordSiDiskSave(name);
             }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-COMMIT] Recording the disk save failed", exception); }
         }
@@ -50,7 +50,7 @@ namespace SeamlessInteriors
             {
                 if (string.IsNullOrEmpty(name)) return;
                 ModLogger.Info($"[SAVE-COMMIT] RestoreGame '{name}' (ModData ready: {SaveStore.Prepare()}).");
-                SeamlessInteriorsMod.CheckPlayedWithoutSi(name);
+                VanillaReturn.CheckPlayedWithoutSi(name);
             }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-COMMIT] The played-without-mod check failed", exception); }
         }
@@ -139,7 +139,7 @@ namespace SeamlessInteriors
         [HarmonyLib.HarmonyPriority(HarmonyLib.Priority.Last)]
         public static void Postfix(Il2Cpp.SlotData __0)
         {
-            try { SeamlessInteriorsMod.WriteVanillaExportIfArmed(__0); }
+            try { VanillaExport.WriteVanillaExportIfArmed(__0); }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[UNINSTALL] Error", exception); }
         }
     }

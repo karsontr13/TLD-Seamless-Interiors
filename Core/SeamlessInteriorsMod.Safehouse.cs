@@ -109,7 +109,7 @@ namespace SeamlessInteriors
         // A building of the region being played is being built; a real indoor scene loading elsewhere is not one.
         public static bool IsCloningInActiveRegion()
         {
-            string region = ReadReal(() => GameManager.m_ActiveScene);
+            string region = VanillaView.ReadReal(() => GameManager.m_ActiveScene);
             foreach (var instance in ActiveInteriors.Values)
             {
                 if (instance == null || !instance.IsCloningRoutineActive || instance.Config == null) continue;
@@ -123,7 +123,7 @@ namespace SeamlessInteriors
         public static bool AreAllInstancesReady()
         {
             if (IsTemplatePrewarmPending) return false;
-            string region = ReadReal(() => GameManager.m_ActiveScene);
+            string region = VanillaView.ReadReal(() => GameManager.m_ActiveScene);
             foreach (var instance in ActiveInteriors.Values)
             {
                 if (instance == null) continue;

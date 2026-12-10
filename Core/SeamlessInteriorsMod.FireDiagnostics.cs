@@ -22,7 +22,7 @@ namespace SeamlessInteriors
                 int managerTotal = 0, managerDead = 0;
                 try
                 {
-                    var all = RealFires();
+                    var all = VanillaView.RealFires();
                     if (all != null)
                     {
                         managerTotal = all.Count;
@@ -76,7 +76,7 @@ namespace SeamlessInteriors
             try { life = fire.GetRemainingLifeTimeSeconds().ToString("F1"); } catch (System.Exception exception) { ModLogger.ErrorOnce("[FIRE-DIAG] fire.GetRemainingLifeTimeSeconds failed", exception); }
             try { elapsed = fire.m_ElapsedOnTODSeconds.ToString("F1"); } catch (System.Exception exception) { ModLogger.ErrorOnce("[FIRE-DIAG] fire.m_ElapsedOnTODSeconds.ToString failed", exception); }
             try { state = fire.m_FireState.ToString(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[FIRE-DIAG] fire.m_FireState.ToString failed", exception); }
-            try { registered = RealFires().Contains(fire).ToString(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[FIRE-DIAG] RealFires failed", exception); }
+            try { registered = VanillaView.RealFires().Contains(fire).ToString(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[FIRE-DIAG] RealFires failed", exception); }
             try { activeSelf = fire.gameObject.activeSelf.ToString(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[FIRE-DIAG] fire.gameObject.activeSelf.ToString failed", exception); }
             try { parent = fire.transform.parent != null ? fire.transform.parent.name : "ROOT"; } catch (System.Exception exception) { ModLogger.ErrorOnce("[FIRE-DIAG] fire.transform.parent failed", exception); }
 

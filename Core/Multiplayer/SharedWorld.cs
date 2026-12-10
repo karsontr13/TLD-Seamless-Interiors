@@ -11,19 +11,19 @@ namespace SeamlessInteriors
 
         internal static string RealActiveSceneName()
         {
-            return SeamlessInteriorsMod.ReadReal(() => GameManager.m_ActiveScene);
+            return VanillaView.ReadReal(() => GameManager.m_ActiveScene);
         }
 
         internal static bool BeginRealView()
         {
-            bool previous = SeamlessInteriorsMod.s_BypassSceneView;
-            SeamlessInteriorsMod.s_BypassSceneView = true;
+            bool previous = VanillaView.s_BypassSceneView;
+            VanillaView.s_BypassSceneView = true;
             return previous;
         }
 
         internal static void EndRealView(bool previous)
         {
-            SeamlessInteriorsMod.s_BypassSceneView = previous;
+            VanillaView.s_BypassSceneView = previous;
         }
 
         // The region the co-op mod shares now; comparing names costs nothing per frame, asking Unity for the scene does.
@@ -91,7 +91,7 @@ namespace SeamlessInteriors
         {
             if (ownGuid.StartsWith(SHARED_GUID_MARKER, System.StringComparison.Ordinal)) return ownGuid;
 
-            string buildingId = SeamlessInteriorsMod.BuildingOf(gameObject.transform);
+            string buildingId = VanillaView.BuildingOf(gameObject.transform);
             SeamlessInteriorInstance building;
             if (buildingId == null || !SeamlessInteriorsMod.ActiveInteriors.TryGetValue(buildingId, out building) || !building.AuthoredGuids.Contains(ownGuid))
                 return ownGuid;
@@ -211,7 +211,7 @@ namespace SeamlessInteriors
             if (gameObject.activeInHierarchy) return true;
 
             Transform transform = gameObject.transform;
-            if (SeamlessInteriorsMod.BuildingOf(transform) != null)
+            if (VanillaView.BuildingOf(transform) != null)
             {
                 Transform room = transform.root;
                 for (Transform node = transform; node != null && node != room; node = node.parent)
@@ -227,7 +227,7 @@ namespace SeamlessInteriors
         // True while SI has the object's whole room switched off: an animation started then never ends.
         internal static bool IsInHiddenRoom(GameObject gameObject)
         {
-            return !gameObject.activeInHierarchy && SeamlessInteriorsMod.BuildingOf(gameObject.transform) != null;
+            return !gameObject.activeInHierarchy && VanillaView.BuildingOf(gameObject.transform) != null;
         }
 
         private static SeamlessInteriorInstance BuildingStandingAt(Vector3 position)
@@ -246,7 +246,7 @@ namespace SeamlessInteriors
             if (gear == null || gear.m_InPlayerInventory || gear.m_InsideContainer) return;
 
             Transform transform = gear.transform;
-            string currentBuilding = SeamlessInteriorsMod.BuildingOf(transform);
+            string currentBuilding = VanillaView.BuildingOf(transform);
             SeamlessInteriorInstance owner = BuildingStandingAt(transform.position);
 
             if (owner != null && owner.Config.IsParked && currentBuilding != owner.Config.ResolvedInstanceId)
@@ -266,7 +266,7 @@ namespace SeamlessInteriors
             if (gameObject == null || !gameObject.activeSelf || PlayerRefs.IsPlayerRoot(gameObject.transform.root)) return;
 
             Transform transform = gameObject.transform;
-            string currentBuilding = SeamlessInteriorsMod.BuildingOf(transform);
+            string currentBuilding = VanillaView.BuildingOf(transform);
             SeamlessInteriorInstance owner = BuildingStandingAt(transform.position);
 
             if (owner != null && currentBuilding != owner.Config.ResolvedInstanceId && (currentBuilding != null || owner.Config.IsParked))
@@ -287,7 +287,7 @@ namespace SeamlessInteriors
         private static void DetachToRegion(Transform transform)
         {
             transform.SetParent(null, true);
-            var region = SeamlessInteriorsMod.RealSceneByName(RealActiveSceneName());
+            var region = SceneRootView.RealSceneByName(RealActiveSceneName());
             if (region.isLoaded) UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(transform.gameObject, region);
         }
 

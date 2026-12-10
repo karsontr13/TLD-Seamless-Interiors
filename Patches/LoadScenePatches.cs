@@ -172,7 +172,7 @@ namespace SeamlessInteriors
             {
                 SeamlessInteriorInstance only = null;
                 int count = 0;
-                string doorRegion = SeamlessInteriorsMod.RealSceneName(__instance.gameObject.scene);
+                string doorRegion = VanillaView.RealSceneName(__instance.gameObject.scene);
                 foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
                 {
                     if (instance.MasterInterior == null || !IsRegionScene(doorRegion, instance.Config.ExteriorSceneName)) continue;
@@ -315,7 +315,7 @@ namespace SeamlessInteriors
 
             Vector3 spawnPosition = SnapToGround(spawnAfterInside());
             GameManager.GetPlayerManagerComponent().TeleportPlayer(spawnPosition, facingAt(spawnPosition));
-            SeamlessInteriorsMod.LeaveRegionIndoorSpacesNotAt(spawnPosition);
+            VanillaView.LeaveRegionIndoorSpacesNotAt(spawnPosition);
             PerfProbe.End(PerfProbe.Section.PortalMarkInside, perf);
 
             // After the teleport the player is already in the building: apply the particle killers on the spot, since the watchdog stands back after NotifyPortalUsed.
@@ -341,7 +341,7 @@ namespace SeamlessInteriors
             // world's ground is the reference.
             spawnPosition = SnapToGround(spawnPosition);
             GameManager.GetPlayerManagerComponent().TeleportPlayer(spawnPosition, facing);
-            SeamlessInteriorsMod.LeaveRegionIndoorSpacesNotAt(spawnPosition);
+            VanillaView.LeaveRegionIndoorSpacesNotAt(spawnPosition);
 
             SeamlessInteriorsMod.ApplyParticleKillers(instance, false);
 
@@ -515,8 +515,8 @@ namespace SeamlessInteriors
                 for (int sceneIndex = 0; sceneIndex < UnityEngine.SceneManagement.SceneManager.sceneCount; sceneIndex++)
                 {
                     var scene = UnityEngine.SceneManagement.SceneManager.GetSceneAt(sceneIndex);
-                    if (!scene.isLoaded || !IsRegionScene(SeamlessInteriorsMod.RealSceneName(scene), instance.Config.ExteriorSceneName)) continue;
-                    foreach (GameObject root in SeamlessInteriorsMod.RealRootObjects(scene))
+                    if (!scene.isLoaded || !IsRegionScene(VanillaView.RealSceneName(scene), instance.Config.ExteriorSceneName)) continue;
+                    foreach (GameObject root in SceneRootView.RealRootObjects(scene))
                     {
                         if (root == null || (instance.MasterInterior != null && root == instance.MasterInterior)) continue;
                         Transform transform = FindNamedNearest(root.transform, door.m_ExitPointName, outdoorDoorPosition);
@@ -617,7 +617,7 @@ namespace SeamlessInteriors
             string target = door.m_SceneToLoad;
             if (string.IsNullOrEmpty(target) || LeadsToARegion(target)) return false;
 
-            string here = SeamlessInteriorsMod.RealSceneName(door.gameObject.scene);
+            string here = VanillaView.RealSceneName(door.gameObject.scene);
             // only from an interior scene: a region (or its _SANDBOX part) keeps its own doors
             if (string.IsNullOrEmpty(here) || LeadsToARegion(here.Split('_')[0])) return false;
             InteriorConfig pick = null;
@@ -778,7 +778,7 @@ namespace SeamlessInteriors
         private static System.Collections.IEnumerator BuildThenUseDoorRoutine(SeamlessInteriorInstance instance, LoadScene door)
         {
             string instanceId = instance.Config.ResolvedInstanceId;
-            string region = SeamlessInteriorsMod.RealSceneName(door.gameObject.scene);
+            string region = VanillaView.RealSceneName(door.gameObject.scene);
             float startedAt = Time.realtimeSinceStartup;
             ModLogger.Info($"[DOOR-BUILD] {instanceId} is not built yet: building it behind a black screen before the door is used.");
 
@@ -791,7 +791,7 @@ namespace SeamlessInteriors
             float giveUpAt = Time.realtimeSinceStartup + DOOR_BUILD_MAXIMUM_WAIT_SECONDS;
             while (!SeamlessInteriorsMod.IsBuiltAndReadyForPlay(instance) && Time.realtimeSinceStartup < giveUpAt)
             {
-                if (door == null || SeamlessInteriorsMod.RealSceneName(door.gameObject.scene) != region) break;
+                if (door == null || VanillaView.RealSceneName(door.gameObject.scene) != region) break;
                 yield return null;
             }
 
@@ -805,7 +805,7 @@ namespace SeamlessInteriors
             s_DoorBuildBusy = false;
 
             // The region changed under the wait: the new region's own loading screen owns the fade.
-            if (door == null || SeamlessInteriorsMod.RealSceneName(door.gameObject.scene) != region) yield break;
+            if (door == null || VanillaView.RealSceneName(door.gameObject.scene) != region) yield break;
 
             bool built = SeamlessInteriorsMod.IsBuiltAndReadyForPlay(instance);
             if (built)

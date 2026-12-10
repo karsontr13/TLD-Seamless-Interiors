@@ -258,7 +258,7 @@ namespace SeamlessInteriors
                 {
                     PrepareForUninstall = false;
                     RefreshGUI();
-                    RequestVanillaExport();
+                    VanillaExport.RequestVanillaExport();
                 }
             }
 

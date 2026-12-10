@@ -26,7 +26,7 @@ namespace SeamlessInteriors
             return $"{typeTag}|p:{component.gameObject.name}|{localPosition.x:F2},{localPosition.y:F2},{localPosition.z:F2}";
         }
 
-        private static string ExtractGuidFromSerialized(string serialized)
+        internal static string ExtractGuidFromSerialized(string serialized)
         {
             if (string.IsNullOrEmpty(serialized)) return null;
 
@@ -95,12 +95,12 @@ namespace SeamlessInteriors
 
         // Type tags. CollectStates/ApplyStates already know which type they scan;
         // passing the tag down lets the cast happen exactly ONCE.
-        private const string TAG_BREAKDOWN = "BD";
-        private const string TAG_HARVESTABLE = "HV";
+        internal const string TAG_BREAKDOWN = "BD";
+        internal const string TAG_HARVESTABLE = "HV";
         private const string TAG_SMASHABLE = "SM";
-        private const string TAG_OPENCLOSE = "OC";
+        internal const string TAG_OPENCLOSE = "OC";
         private const string TAG_LOCK = "LK";
-        private const string TAG_BROKENDECO = "BR";
+        internal const string TAG_BROKENDECO = "BR";
         // Toilet tanks: the game's WaterSourceManager matches them before the clone exists, so they refilled.
         private const string TAG_WATERSOURCE = "WS";
 
@@ -222,7 +222,7 @@ namespace SeamlessInteriors
         }
 
         // The serialized payloads are stored as JSON strings, so they have to be escaped.
-        private static string EscapeJson(string text)
+        internal static string EscapeJson(string text)
         {
             return text.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\r", "\\r");
         }
@@ -377,7 +377,7 @@ namespace SeamlessInteriors
 
         // Minimal reader for the {"k":...,"d":...} entry list. A real JSON parser is not
         // worth pulling in for a file this mod writes itself.
-        private static Dictionary<string, string> ParseStateFile(string json)
+        internal static Dictionary<string, string> ParseStateFile(string json)
         {
             var result = new Dictionary<string, string>();
             int index = 0;
@@ -409,7 +409,7 @@ namespace SeamlessInteriors
 
         // Finds the closing quote, skipping escaped quotes (an odd number of preceding
         // backslashes means the quote itself is escaped).
-        private static int FindClosingQuote(string text, int start)
+        internal static int FindClosingQuote(string text, int start)
         {
             int index = start;
             while (index < text.Length)

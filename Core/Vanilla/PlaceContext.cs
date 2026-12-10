@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class PlaceContext
     {
         // Place context: components other mods put on world objects run as in the vanilla game; where the player is not, SI runs them once a second with that place's indoor state, scene and temperature.
 
@@ -33,8 +33,8 @@ namespace SeamlessInteriors
         private static readonly Dictionary<string, float> s_PlaceTemperatures = new Dictionary<string, float>();
         private static readonly Dictionary<string, PlaceSnapshot> s_PlaceSnapshots = new Dictionary<string, PlaceSnapshot>();
         private static readonly Dictionary<int, bool> s_RegionSceneHandles = new Dictionary<int, bool>();
-        private static PlaceSnapshot s_TickPlace;
-        private static float s_TickDeltaTime;
+        internal static PlaceSnapshot s_TickPlace;
+        internal static float s_TickDeltaTime;
         private static string s_ContextPlace;
         private static string s_ContextRegion;
         private static int s_PlaceVisitIndex;
@@ -47,7 +47,7 @@ namespace SeamlessInteriors
         {
             try
             {
-                var created = new HarmonyLib.HarmonyMethod(typeof(SeamlessInteriorsMod).GetMethod(nameof(ModComponentCreated), BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static));
+                var created = new HarmonyLib.HarmonyMethod(typeof(PlaceContext).GetMethod(nameof(ModComponentCreated), BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static));
                 var names = new List<string>();
                 int ownershipOnly = 0;
                 foreach (MelonBase melon in MelonBase.RegisteredMelons)
@@ -89,13 +89,13 @@ namespace SeamlessInteriors
 
                 if (names.Count > 0)
                 {
-                    ConstructorInfo hookCtor = GetHookConstructor();
+                    ConstructorInfo hookCtor = VanillaView.GetHookConstructor();
                     if (hookCtor == null) throw new InvalidOperationException("MonoMod not found.");
                     EnsureIndoorEnvironmentHook();
-                    s_TemperatureHook = HookWith(hookCtor, typeof(Weather).GetMethod("GetCurrentTemperature", BindingFlags.Public | BindingFlags.Instance, null, Type.EmptyTypes, null), typeof(SeamlessInteriorsMod), nameof(TemperatureInPlace));
-                    s_TemperatureNoHeatHook = HookWith(hookCtor, typeof(Weather).GetMethod("GetCurrentTemperatureWithoutHeatSources", BindingFlags.Public | BindingFlags.Instance, null, Type.EmptyTypes, null), typeof(SeamlessInteriorsMod), nameof(TemperatureInPlace));
-                    s_DeltaTimeHook = HookWith(hookCtor, PropertyAccessor(typeof(Time), "deltaTime", BindingFlags.Static, false), typeof(SeamlessInteriorsMod), nameof(DeltaTimeInPlace));
-                    s_WindOcclusionHook = HookWith(hookCtor, typeof(Wind).GetMethod("IsPositionOccludedFromWind", BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(Vector3) }, null), typeof(SeamlessInteriorsMod), nameof(WindOccludedInPlace));
+                    s_TemperatureHook = VanillaView.HookWith(hookCtor, typeof(Weather).GetMethod("GetCurrentTemperature", BindingFlags.Public | BindingFlags.Instance, null, Type.EmptyTypes, null), typeof(PlaceContext), nameof(TemperatureInPlace));
+                    s_TemperatureNoHeatHook = VanillaView.HookWith(hookCtor, typeof(Weather).GetMethod("GetCurrentTemperatureWithoutHeatSources", BindingFlags.Public | BindingFlags.Instance, null, Type.EmptyTypes, null), typeof(PlaceContext), nameof(TemperatureInPlace));
+                    s_DeltaTimeHook = VanillaView.HookWith(hookCtor, VanillaView.PropertyAccessor(typeof(Time), "deltaTime", BindingFlags.Static, false), typeof(PlaceContext), nameof(DeltaTimeInPlace));
+                    s_WindOcclusionHook = VanillaView.HookWith(hookCtor, typeof(Wind).GetMethod("IsPositionOccludedFromWind", BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(Vector3) }, null), typeof(PlaceContext), nameof(WindOccludedInPlace));
                 }
 
                 s_PlaceContextInstalled = true;
@@ -139,13 +139,13 @@ namespace SeamlessInteriors
         // ─── Context seen by mod code SI runs ───
 
         // The building mod code is shown: the one SI is running a component for, otherwise the player's.
-        private static string ViewBuilding()
+        internal static string ViewBuilding()
         {
             if (s_TickPlace != null) return s_TickPlace.Building;
-            return s_EnteredSpace != null ? s_EnteredSpaceId : null;
+            return VanillaView.s_EnteredSpace != null ? VanillaView.s_EnteredSpaceId : null;
         }
 
-        private static bool InPlaceTick { get { return s_TickPlace != null && !s_BypassSceneView; } }
+        internal static bool InPlaceTick { get { return s_TickPlace != null && !VanillaView.s_BypassSceneView; } }
 
         // Weather Overhaul's sky view (see Compat/ModExceptions.cs): real scene names and, in a building, open air.
         internal static int s_WeatherRegionView;
@@ -155,14 +155,14 @@ namespace SeamlessInteriors
         internal static void EnsureIndoorEnvironmentHook()
         {
             if (s_IndoorEnvironmentHook != null) return;
-            ConstructorInfo hookCtor = GetHookConstructor();
+            ConstructorInfo hookCtor = VanillaView.GetHookConstructor();
             if (hookCtor == null) throw new InvalidOperationException("MonoMod not found.");
-            s_IndoorEnvironmentHook = HookWith(hookCtor, typeof(Weather).GetMethod("IsIndoorEnvironment", BindingFlags.Public | BindingFlags.Instance, null, Type.EmptyTypes, null), typeof(SeamlessInteriorsMod), nameof(IndoorEnvironmentInPlace));
+            s_IndoorEnvironmentHook = VanillaView.HookWith(hookCtor, typeof(Weather).GetMethod("IsIndoorEnvironment", BindingFlags.Public | BindingFlags.Instance, null, Type.EmptyTypes, null), typeof(PlaceContext), nameof(IndoorEnvironmentInPlace));
         }
 
         private static bool IndoorEnvironmentInPlace(Func<Weather, bool> originalFunction, Weather self)
         {
-            if (s_WeatherOutdoorView > 0 && s_EnteredSpace != null) return false;
+            if (s_WeatherOutdoorView > 0 && VanillaView.s_EnteredSpace != null) return false;
             return InPlaceTick ? s_TickPlace.Indoor : originalFunction(self);
         }
 
@@ -187,7 +187,7 @@ namespace SeamlessInteriors
         // Only rooms the game itself runs: a closed room's components are run by the place tick above.
         private static bool IsInsideSwitchedOnInterior(Vector3 position)
         {
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (instance == null || !instance.RunCompleted || instance.InteriorPersisted) continue;
                 GameObject master = instance.MasterInterior;
@@ -204,8 +204,8 @@ namespace SeamlessInteriors
             if (!s_PlaceContextInstalled) return;
             FlushNewModComponents();
 
-            string region = ReadReal(() => GameManager.m_ActiveScene);
-            if (ActiveInteriors.Count == 0 || !IsRegionWithBuildings(region))
+            string region = VanillaView.ReadReal(() => GameManager.m_ActiveScene);
+            if (SeamlessInteriorsMod.ActiveInteriors.Count == 0 || !IsRegionWithBuildings(region))
             {
                 ReleaseModComponents();
                 return;
@@ -218,7 +218,7 @@ namespace SeamlessInteriors
                 s_PlaceTemperatures.Clear();
             }
 
-            string place = LiveObjectCheck.IsAlive(s_EnteredSpace) ? s_EnteredSpaceId : REGION_PLACE;   // Unity's != leaves garbage (NoGarbageMath.cs)
+            string place = LiveObjectCheck.IsAlive(VanillaView.s_EnteredSpace) ? VanillaView.s_EnteredSpaceId : REGION_PLACE;   // Unity's != leaves garbage (NoGarbageMath.cs)
             SamplePlaceTemperature(place);
 
             if (place != s_ContextPlace)
@@ -277,9 +277,9 @@ namespace SeamlessInteriors
 
                 Transform root = behaviour.transform.root;
                 if (!seen.Add(root.GetInstanceID())) continue;
-                if (BuildingOf(root) != null || PlayerRefs.IsPlayerRoot(root)) continue;
+                if (VanillaView.BuildingOf(root) != null || PlayerRefs.IsPlayerRoot(root)) continue;
                 if (root.GetComponent<GearItem>() != null || root.GetComponent<Il2CppTLD.Placement.Placeable>() != null) continue;
-                if (RealSceneName(root.gameObject.scene) == "DontDestroyOnLoad") continue;
+                if (VanillaView.RealSceneName(root.gameObject.scene) == "DontDestroyOnLoad") continue;
                 roots.Add(root);
             }
 
@@ -315,7 +315,7 @@ namespace SeamlessInteriors
         private static bool IsRegionWithBuildings(string region)
         {
             if (string.IsNullOrEmpty(region)) return false;
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
                 if (instance != null && instance.Config != null && instance.Config.ExteriorSceneName == region) return true;
             return false;
         }
@@ -371,7 +371,7 @@ namespace SeamlessInteriors
         {
             Transform stop = null;
             SeamlessInteriorInstance instance;
-            if (where != REGION_PLACE && ActiveInteriors.TryGetValue(where, out instance) && instance != null && instance.MasterInterior != null)
+            if (where != REGION_PLACE && SeamlessInteriorsMod.ActiveInteriors.TryGetValue(where, out instance) && instance != null && instance.MasterInterior != null)
                 stop = instance.MasterInterior.transform;
 
             for (; transform != null && transform != stop; transform = transform.parent)
@@ -406,16 +406,16 @@ namespace SeamlessInteriors
         private static string PlaceOf(MonoBehaviour behaviour)
         {
             Transform root = behaviour.transform.root;
-            string building = BuildingOf(root);
+            string building = VanillaView.BuildingOf(root);
             if (building != null) return building;
 
             UnityEngine.SceneManagement.Scene scene = behaviour.gameObject.scene;
             if (!scene.IsValid() || !IsRegionScene(scene)) return null;
 
             SeamlessInteriorInstance inside;
-            if (LiveObjectCheck.IsAlive(s_EnteredSpace) && ActiveInteriors.TryGetValue(s_EnteredSpaceId, out inside) && inside != null
+            if (LiveObjectCheck.IsAlive(VanillaView.s_EnteredSpace) && SeamlessInteriorsMod.ActiveInteriors.TryGetValue(VanillaView.s_EnteredSpaceId, out inside) && inside != null
                 && inside.IsPositionInVolume(root.position))
-                return s_EnteredSpaceId;
+                return VanillaView.s_EnteredSpaceId;
             return REGION_PLACE;
         }
 
@@ -424,7 +424,7 @@ namespace SeamlessInteriors
             bool isRegion;
             if (s_RegionSceneHandles.TryGetValue(scene.handle, out isRegion)) return isRegion;
 
-            string name = RealSceneName(scene);
+            string name = VanillaView.RealSceneName(scene);
             isRegion = name != null && (name == s_ContextRegion || name.StartsWith(s_ContextRegion + "_"));
             s_RegionSceneHandles[scene.handle] = isRegion;
             return isRegion;
@@ -446,7 +446,7 @@ namespace SeamlessInteriors
 
             snapshot = new PlaceSnapshot { Building = where == REGION_PLACE ? null : where, Indoor = where != REGION_PLACE, Scene = s_ContextRegion, Region = s_ContextRegion };
             SeamlessInteriorInstance instance;
-            if (snapshot.Building != null && ActiveInteriors.TryGetValue(where, out instance) && instance != null
+            if (snapshot.Building != null && SeamlessInteriorsMod.ActiveInteriors.TryGetValue(where, out instance) && instance != null
                 && !string.IsNullOrEmpty(instance.Config.InteriorSceneBaseName))
                 snapshot.Scene = instance.Config.InteriorSceneBaseName;
 
@@ -458,7 +458,7 @@ namespace SeamlessInteriors
             return snapshot;
         }
 
-        private static float IndoorBaseTemperature()
+        internal static float IndoorBaseTemperature()
         {
             Weather weather = GameManager.GetWeatherComponent();
             return weather != null ? weather.m_IndoorTemperatureCelsius : 0f;

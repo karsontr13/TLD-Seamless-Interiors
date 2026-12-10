@@ -10,7 +10,7 @@ using UnityEngine;
 namespace SeamlessInteriors
 {
     // Prepares a save for uninstall: writes every building's data into the game's save under the key the base game reads for that interior scene.
-    public partial class SeamlessInteriorsMod
+    internal static class VanillaExport
     {
         private static bool s_VanillaExportArmed;
 
@@ -37,7 +37,7 @@ namespace SeamlessInteriors
             }
         }
 
-        private static string GetExportFilePath(string saveName, string id, string suffix)
+        internal static string GetExportFilePath(string saveName, string id, string suffix)
         {
             return Path.Combine(ModPaths.DataDirectory(), saveName + "_" + id + suffix);
         }
@@ -45,11 +45,11 @@ namespace SeamlessInteriors
         // SaveSceneData postfix (last), after the mod's own files and SC+'s records were written for this save.
         public static void WriteVanillaExportIfArmed(SlotData slot)
         {
-            UpdateAllVanillaFacts();
+            VanillaIndex.UpdateAllVanillaFacts();
 
             if (!s_VanillaExportArmed || slot == null) return;
             string saveName = SaveGameSystem.m_CurrentSaveName;
-            if (string.IsNullOrEmpty(saveName) || !SlotBelongsToSave(slot, saveName)) return;
+            if (string.IsNullOrEmpty(saveName) || !SeamlessInteriorsMod.SlotBelongsToSave(slot, saveName)) return;
             s_VanillaExportArmed = false;
 
             int written = 0, failed = 0;
@@ -59,7 +59,7 @@ namespace SeamlessInteriors
             var fireCache = new Dictionary<string, Dictionary<string, string>>();
             var regionCache = new Dictionary<string, RegionSave>();
 
-            foreach (var config in SupportedInteriors)
+            foreach (var config in SeamlessInteriorsMod.SupportedInteriors)
             {
                 string id = config.ResolvedInstanceId;
 
@@ -70,10 +70,10 @@ namespace SeamlessInteriors
                 {
                     VanillaRoomFacts facts = null;
                     SeamlessInteriorInstance live;
-                    if (ActiveInteriors.TryGetValue(id, out live) && live != null && live.VanillaFacts != null && live.VanillaFacts.HasTransform)
+                    if (SeamlessInteriorsMod.ActiveInteriors.TryGetValue(id, out live) && live != null && live.VanillaFacts != null && live.VanillaFacts.HasTransform)
                         facts = live.VanillaFacts;
-                    if (facts == null) facts = FindVanillaFacts(id);
-                    BorrowSceneFacts(facts);
+                    if (facts == null) facts = VanillaIndex.FindVanillaFacts(id);
+                    VanillaIndex.BorrowSceneFacts(facts);
                     if (facts == null || !facts.HasTransform || string.IsNullOrEmpty(facts.Key))
                     {
                         int missingCount;
@@ -138,7 +138,7 @@ namespace SeamlessInteriors
             ModExceptions.ExportSafehouseCustomizationPlus(exported, saveName);
 
             // Which buildings the game now holds, for a reinstall after playing without the mod (VanillaReturn.cs).
-            RecordVanillaExport(saveName, exported);
+            VanillaReturn.RecordVanillaExport(saveName, exported);
 
             var message = new StringBuilder($"Seamless Interiors: {written} buildings are ready for the base game.");
             if (failed > 0) message.Append($" {failed} could not be written (see the log).");
@@ -158,7 +158,7 @@ namespace SeamlessInteriors
         {
             // Every region the mod has buildings in; one the player never visited has no record and is skipped.
             var regions = new HashSet<string>();
-            foreach (var config in SupportedInteriors) regions.Add(config.ExteriorSceneName);
+            foreach (var config in SeamlessInteriorsMod.SupportedInteriors) regions.Add(config.ExteriorSceneName);
 
             foreach (string region in regions)
             {
@@ -169,7 +169,7 @@ namespace SeamlessInteriors
                     if (!SaveGameSlots.TryLoadDataFromSlot<SceneSaveGameFormat>(saveName, region, out saveFormat) || saveFormat == null)
                     {
                         saveFormat = null;
-                        if (TryLoadSlotString(saveName, region, false, out raw)) saveFormat = Utils.DeserializeObject<SceneSaveGameFormat>(raw);
+                        if (SeamlessInteriorsMod.TryLoadSlotString(saveName, region, false, out raw)) saveFormat = Utils.DeserializeObject<SceneSaveGameFormat>(raw);
                     }
                     if (saveFormat == null || string.IsNullOrEmpty(saveFormat.m_ContainerManagerSerialized)) continue;
 
@@ -179,14 +179,14 @@ namespace SeamlessInteriors
                     // Every SI building of the region, exported or not: their clones all leave records.
                     var rooms = new List<VanillaRoomFacts>();
                     var interiorIds = new HashSet<string>();
-                    foreach (var config in SupportedInteriors)
+                    foreach (var config in SeamlessInteriorsMod.SupportedInteriors)
                     {
                         if (config.ExteriorSceneName != region) continue;
                         SeamlessInteriorInstance live;
-                        VanillaRoomFacts vanillaRoomFacts = ActiveInteriors.TryGetValue(config.ResolvedInstanceId, out live) && live != null ? live.VanillaFacts : null;
-                        if (vanillaRoomFacts == null) vanillaRoomFacts = FindVanillaFacts(config.ResolvedInstanceId);
+                        VanillaRoomFacts vanillaRoomFacts = SeamlessInteriorsMod.ActiveInteriors.TryGetValue(config.ResolvedInstanceId, out live) && live != null ? live.VanillaFacts : null;
+                        if (vanillaRoomFacts == null) vanillaRoomFacts = VanillaIndex.FindVanillaFacts(config.ResolvedInstanceId);
                         if (vanillaRoomFacts == null) continue;
-                        BorrowSceneFacts(vanillaRoomFacts);
+                        VanillaIndex.BorrowSceneFacts(vanillaRoomFacts);
                         rooms.Add(vanillaRoomFacts);
                         foreach (var containerFact in vanillaRoomFacts.Containers) interiorIds.Add(containerFact.Guid);
                     }
@@ -218,7 +218,7 @@ namespace SeamlessInteriors
         private static bool IsCloneContainerRecord(ContainerSaveData containerSaveData, string region, List<VanillaRoomFacts> rooms, HashSet<string> interiorIds)
         {
             if (!string.IsNullOrEmpty(containerSaveData.m_Guid) && (containerSaveData.m_Guid.EndsWith("_CLONE") || interiorIds.Contains(containerSaveData.m_Guid))) return true;
-            string name = CleanGearName(containerSaveData.m_PrefabName ?? "");
+            string name = SeamlessInteriorsMod.CleanGearName(containerSaveData.m_PrefabName ?? "");
             foreach (var vanillaRoomFacts in rooms)
             {
                 if (vanillaRoomFacts.Region != region || !vanillaRoomFacts.HasTransform || !vanillaRoomFacts.ContainsLocal(vanillaRoomFacts.ToLocal(containerSaveData.m_Position), 0.5f)) continue;
@@ -239,7 +239,7 @@ namespace SeamlessInteriors
             string path = GetExportFilePath(saveName, id, "_vanilla_before_export.json");
             if (File.Exists(path)) return;
             string raw;
-            if (TryLoadSlotString(saveName, key, false, out raw) && !string.IsNullOrEmpty(raw))
+            if (SeamlessInteriorsMod.TryLoadSlotString(saveName, key, false, out raw) && !string.IsNullOrEmpty(raw))
             {
                 try { File.WriteAllText(path, raw); } catch (System.Exception exception) { ModLogger.ErrorOnce("[UNINSTALL] File.WriteAllText failed", exception); }
             }
@@ -247,7 +247,7 @@ namespace SeamlessInteriors
 
         // ─── The key the base game reads ───
         // An instanced scene is saved as "<scene>_<door guid>", any other as "<scene>".
-        private static string ResolveVanillaSceneKey(SeamlessInteriorInstance instance)
+        internal static string ResolveVanillaSceneKey(SeamlessInteriorInstance instance)
         {
             string scene = instance.Config.InteriorSceneBaseName;
             if (string.IsNullOrEmpty(scene)) return null;
@@ -255,7 +255,7 @@ namespace SeamlessInteriors
             string over = instance.Config.LegacySceneKeyOverride;
             if (!string.IsNullOrEmpty(over)) return over;
 
-            bool shared = CountInstancesSharingScene(instance) > 1;
+            bool shared = SeamlessInteriorsMod.CountInstancesSharingScene(instance) > 1;
             LoadScene door = FindVanillaEntryDoor(instance, shared);
             if (door != null) return door.m_SceneCanBeInstanced ? scene + "_" + door.m_GUID : scene;
 
@@ -282,7 +282,7 @@ namespace SeamlessInteriors
                 if (loadScene == null || loadScene.gameObject == null || loadScene.m_SceneToLoad != wanted || string.IsNullOrEmpty(loadScene.m_GUID)) continue;
 
                 // A cellar door sits inside the parent building's clone.
-                if (IsUnderAnyMasterInterior(loadScene.transform))
+                if (SeamlessInteriorsMod.IsUnderAnyMasterInterior(loadScene.transform))
                 {
                     if (anyInClone == null) anyInClone = loadScene;
                     continue;
@@ -390,10 +390,10 @@ namespace SeamlessInteriors
         {
             var records = new Dictionary<string, PlaceableEntry>();
             if (!SaveStore.Exists(entryName)) return records;
-            foreach (var element in SplitJsonArray(SaveStore.Read(entryName)))
+            foreach (var element in SeamlessInteriorsMod.SplitJsonArray(SaveStore.Read(entryName)))
             {
-                var placeableEntry = ParseEntry(element);
-                if (placeableEntry == null || string.IsNullOrEmpty(placeableEntry.guid) || placeableEntry.guid == StableGuidMarker) continue;
+                var placeableEntry = SeamlessInteriorsMod.ParseEntry(element);
+                if (placeableEntry == null || string.IsNullOrEmpty(placeableEntry.guid) || placeableEntry.guid == SeamlessInteriorsMod.StableGuidMarker) continue;
                 records[placeableEntry.guid] = placeableEntry;
             }
             return records;
@@ -403,9 +403,9 @@ namespace SeamlessInteriors
         {
             var result = new List<SpawnRecord>();
             if (!SaveStore.Exists(entryName)) return result;
-            foreach (var element in SplitJsonArray(SaveStore.Read(entryName)))
+            foreach (var element in SeamlessInteriorsMod.SplitJsonArray(SaveStore.Read(entryName)))
             {
-                var spawnRecord = new SpawnRecord { Guid = ExtractString(element, "\"g\":\"", "\""), Data = ExtractEscapedField(element, "d"), Element = element };
+                var spawnRecord = new SpawnRecord { Guid = SeamlessInteriorsMod.ExtractString(element, "\"g\":\"", "\""), Data = SeamlessInteriorsMod.ExtractEscapedField(element, "d"), Element = element };
                 if (string.IsNullOrEmpty(spawnRecord.Guid) || string.IsNullOrEmpty(spawnRecord.Data)) continue;
                 spawnRecord.HasPosition = TryReadTopVector(spawnRecord.Data, "m_Position", out spawnRecord.Position);
                 result.Add(spawnRecord);
@@ -425,12 +425,12 @@ namespace SeamlessInteriors
             var items = new List<string>();
             if (SaveStore.Exists(entryName))
             {
-                foreach (var gearSaveEntry in ParseGearFile(SaveStore.Read(entryName)))
+                foreach (var gearSaveEntry in SeamlessInteriorsMod.ParseGearFile(SaveStore.Read(entryName)))
                 {
                     if (gearSaveEntry == null || string.IsNullOrEmpty(gearSaveEntry.name) || string.IsNullOrEmpty(gearSaveEntry.serialized)) continue;
                     string serializedGear = SetTopVector(gearSaveEntry.serialized, "m_Position", FormatVector(gearSaveEntry.position));
                     serializedGear = SetTopVector(serializedGear, "m_Rotation", FormatQuaternion(gearSaveEntry.rotation));
-                    items.Add($"{{\"m_PrefabName\":\"{EscapeJson(CleanGearPrefabName(gearSaveEntry.name))}\",\"m_SearializedGear\":\"{EscapeJson(serializedGear)}\"}}");
+                    items.Add($"{{\"m_PrefabName\":\"{SeamlessInteriorsMod.EscapeJson(SeamlessInteriorsMod.CleanGearPrefabName(gearSaveEntry.name))}\",\"m_SearializedGear\":\"{SeamlessInteriorsMod.EscapeJson(serializedGear)}\"}}");
                 }
             }
             count = items.Count;
@@ -454,12 +454,12 @@ namespace SeamlessInteriors
                 else where.Add(containerFact.Position);
             }
             var claimed = new bool[facts.Containers.Count];
-            float squaredRadius = CONTAINER_RESTORE_RADIUS * CONTAINER_RESTORE_RADIUS;
+            float squaredRadius = SeamlessInteriorsMod.CONTAINER_RESTORE_RADIUS * SeamlessInteriorsMod.CONTAINER_RESTORE_RADIUS;
 
             var items = new List<string>();
             if (SaveStore.Exists(entryName))
             {
-                foreach (var rec in ParseContainerFile(SaveStore.Read(entryName)))
+                foreach (var rec in SeamlessInteriorsMod.ParseContainerFile(SaveStore.Read(entryName)))
                 {
                     if (!rec.hasPosition || string.IsNullOrEmpty(rec.data)) continue;
 
@@ -492,9 +492,9 @@ namespace SeamlessInteriors
 
                     var builder = new StringBuilder();
                     builder.Append("{\"m_Position\":").Append(FormatVector(rec.position));
-                    builder.Append(",\"m_PrefabName\":\"").Append(EscapeJson(name ?? "")).Append('"');
-                    builder.Append(",\"m_SearializedContainer\":\"").Append(EscapeJson(data)).Append('"');
-                    if (!string.IsNullOrEmpty(guid)) builder.Append(",\"m_Guid\":\"").Append(EscapeJson(guid)).Append('"');
+                    builder.Append(",\"m_PrefabName\":\"").Append(SeamlessInteriorsMod.EscapeJson(name ?? "")).Append('"');
+                    builder.Append(",\"m_SearializedContainer\":\"").Append(SeamlessInteriorsMod.EscapeJson(data)).Append('"');
+                    if (!string.IsNullOrEmpty(guid)) builder.Append(",\"m_Guid\":\"").Append(SeamlessInteriorsMod.EscapeJson(guid)).Append('"');
                     builder.Append('}');
                     items.Add(builder.ToString());
                 }
@@ -518,13 +518,13 @@ namespace SeamlessInteriors
             foreach (var spawnRecord in spawnRecords)
             {
                 if (!done.Add(spawnRecord.Guid)) continue;
-                items.Add($"{{\"m_Guid\":\"{EscapeJson(spawnRecord.Guid)}\",\"m_Serialized\":{spawnRecord.Data}}}");
+                items.Add($"{{\"m_Guid\":\"{SeamlessInteriorsMod.EscapeJson(spawnRecord.Guid)}\",\"m_Serialized\":{spawnRecord.Data}}}");
                 placed++;
 
                 // Curing box / photo state, keyed by the id the game recreates the object with.
-                string curingState = ReadEscapedField(spawnRecord.Element, "\"cs\":\"");
+                string curingState = SeamlessInteriorsMod.ReadEscapedField(spawnRecord.Element, "\"cs\":\"");
                 if (!string.IsNullOrEmpty(curingState)) curingStates.Add(SetTopString(curingState, "m_GUID", spawnRecord.Guid));
-                string photoState = ReadEscapedField(spawnRecord.Element, "\"fp\":\"");
+                string photoState = SeamlessInteriorsMod.ReadEscapedField(spawnRecord.Element, "\"fp\":\"");
                 if (!string.IsNullOrEmpty(photoState)) photoStates.Add(SetTopString(photoState, "m_GUID", spawnRecord.Guid));
             }
 
@@ -537,12 +537,12 @@ namespace SeamlessInteriors
                     PlaceableEntry placeableEntry;
                     if (!placeRecords.TryGetValue(placeableFact.Guid, out placeableEntry) || !placeableEntry.active)
                     {
-                        items.Add($"{{\"m_Guid\":\"{EscapeJson(placeableFact.Guid)}\",\"m_State\":\"Removed\"}}");
+                        items.Add($"{{\"m_Guid\":\"{SeamlessInteriorsMod.EscapeJson(placeableFact.Guid)}\",\"m_State\":\"Removed\"}}");
                         removed++;
                         continue;
                     }
                     Vector3 scale = placeableEntry.scale == Vector3.zero ? Vector3.one : placeableEntry.scale;
-                    items.Add($"{{\"m_Guid\":\"{EscapeJson(placeableFact.Guid)}\",\"m_Serialized\":{{\"m_ActiveSelf\":true," +
+                    items.Add($"{{\"m_Guid\":\"{SeamlessInteriorsMod.EscapeJson(placeableFact.Guid)}\",\"m_Serialized\":{{\"m_ActiveSelf\":true," +
                               $"\"m_Name\":{JsonString(placeableFact.Name)},\"m_Addressable\":{JsonString(placeableFact.Addressable)}," +
                               $"\"m_Position\":{FormatVector(placeableEntry.position)},\"m_Rotation\":{FormatQuaternion(placeableEntry.rotation)},\"m_Scale\":{FormatVector(scale)}}}}}");
                     placed++;
@@ -566,7 +566,7 @@ namespace SeamlessInteriors
 
             if (SaveStore.Exists(entryName))
             {
-                foreach (var pair in ParseStateFile(SaveStore.Read(entryName)))
+                foreach (var pair in SeamlessInteriorsMod.ParseStateFile(SaveStore.Read(entryName)))
                 {
                     int bar = pair.Key.IndexOf('|');
                     string tag = bar > 0 ? pair.Key.Substring(0, bar) : pair.Key;
@@ -580,15 +580,15 @@ namespace SeamlessInteriors
 
                     switch (tag)
                     {
-                        case TAG_BREAKDOWN: breakDownEntries.Add(JsonString(data)); break;
-                        case TAG_HARVESTABLE: harvestableEntries.Add(JsonString(data)); break;
-                        case TAG_OPENCLOSE: openCloserEntries.Add(JsonString(data)); break;
-                        case TAG_BROKENDECO:
+                        case SeamlessInteriorsMod.TAG_BREAKDOWN: breakDownEntries.Add(JsonString(data)); break;
+                        case SeamlessInteriorsMod.TAG_HARVESTABLE: harvestableEntries.Add(JsonString(data)); break;
+                        case SeamlessInteriorsMod.TAG_OPENCLOSE: openCloserEntries.Add(JsonString(data)); break;
+                        case SeamlessInteriorsMod.TAG_BROKENDECO:
                             {
-                                string guid = ExtractGuidFromSerialized(data);
+                                string guid = SeamlessInteriorsMod.ExtractGuidFromSerialized(data);
                                 if (string.IsNullOrEmpty(guid)) break;
                                 string state = data.Contains("\"Repaired\"") ? "Repaired" : "Broken";
-                                brokenDecorations.Add($"{{\"m_State\":\"{state}\",\"m_ItemId\":\"{EscapeJson(guid)}\"}}");
+                                brokenDecorations.Add($"{{\"m_State\":\"{state}\",\"m_ItemId\":\"{SeamlessInteriorsMod.EscapeJson(guid)}\"}}");
                                 break;
                             }
                     }
@@ -602,7 +602,7 @@ namespace SeamlessInteriors
             return breakDownEntries.Count + harvestableEntries.Count + openCloserEntries.Count + brokenDecorations.Count;
         }
 
-        private static RegionSave RegionSaveOf(string saveName, string region, Dictionary<string, RegionSave> cache)
+        internal static RegionSave RegionSaveOf(string saveName, string region, Dictionary<string, RegionSave> cache)
         {
             RegionSave result;
             if (cache.TryGetValue(region, out result)) return result;
@@ -611,18 +611,18 @@ namespace SeamlessInteriors
             try
             {
                 string raw;
-                if (!TryLoadSlotString(saveName, region, false, out raw)) return result;
-                result.Choices = ReadVariantChoices(ExtractNestedJsonField(raw, "m_RandomSpawnObjectManagerSerialized"));
+                if (!SeamlessInteriorsMod.TryLoadSlotString(saveName, region, false, out raw)) return result;
+                result.Choices = VanillaIndex.ReadVariantChoices(SeamlessInteriorsMod.ExtractNestedJsonField(raw, "m_RandomSpawnObjectManagerSerialized"));
 
                 // {"strings":["{\"m_Position\":[..],\"m_GUID\":\"..\",..}", ..]}
                 result.Doors = new List<KeyValuePair<Vector3, string>>();
-                string triggers = ExtractNestedJsonField(raw, "m_LoadSceneTriggersSerialized");
+                string triggers = SeamlessInteriorsMod.ExtractNestedJsonField(raw, "m_LoadSceneTriggersSerialized");
                 if (!string.IsNullOrEmpty(triggers))
-                    foreach (var element in SplitJsonArray(ExtractJsonArrayOf(triggers, "strings")))
+                    foreach (var element in SeamlessInteriorsMod.SplitJsonArray(ExtractJsonArrayOf(triggers, "strings")))
                     {
-                        string door = UnwrapJsonStringElement(element);
+                        string door = SeamlessInteriorsMod.UnwrapJsonStringElement(element);
                         Vector3 position;
-                        string guid = ExtractString(door ?? "", "\"m_GUID\":\"", "\"");
+                        string guid = SeamlessInteriorsMod.ExtractString(door ?? "", "\"m_GUID\":\"", "\"");
                         if (!string.IsNullOrEmpty(guid) && TryReadTopVector(door, "m_Position", out position))
                             result.Doors.Add(new KeyValuePair<Vector3, string>(position, guid));
                     }
@@ -663,8 +663,8 @@ namespace SeamlessInteriors
             try
             {
                 string raw;
-                if (!TryLoadSlotString(saveName, region, false, out raw)) return result;
-                string blob = ExtractNestedJsonField(raw, "m_FireManagerSerialized");
+                if (!SeamlessInteriorsMod.TryLoadSlotString(saveName, region, false, out raw)) return result;
+                string blob = SeamlessInteriorsMod.ExtractNestedJsonField(raw, "m_FireManagerSerialized");
                 if (string.IsNullOrEmpty(blob)) return result;
                 var list = Utils.DeserializeObject<FireSaveList>(blob);
                 if (list == null || list.m_SerializedFires == null) return result;
@@ -703,7 +703,7 @@ namespace SeamlessInteriors
 
         private static string JsonString(string value)
         {
-            return "\"" + EscapeJson(value ?? "") + "\"";
+            return "\"" + SeamlessInteriorsMod.EscapeJson(value ?? "") + "\"";
         }
 
         private static string FormatFloat(float inputValue)
@@ -776,7 +776,7 @@ namespace SeamlessInteriors
             int start = FindTopField(json, field);
             if (start >= 0 && start < json.Length && json[start] == '"')
             {
-                int end = FindClosingQuote(json, start + 1);
+                int end = SeamlessInteriorsMod.FindClosingQuote(json, start + 1);
                 if (end > 0) return json.Substring(0, start) + JsonString(value) + json.Substring(end + 1);
             }
             int brace = json.IndexOf('{');

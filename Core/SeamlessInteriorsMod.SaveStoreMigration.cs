@@ -19,7 +19,7 @@ namespace SeamlessInteriors
             if (importingSession == null) ImportLegacySaveData(saveName);
             else if (importingSession != SaveStore.SessionToken) MoveImportedLegacyFilesAside(saveName);
 
-            ApplyPendingSetAside(saveName);
+            VanillaReturn.ApplyPendingSetAside(saveName);
         }
 
         // Copies the save's old SeamlessInteriorsData files and PlayerPrefs records into ModData.
@@ -114,7 +114,7 @@ namespace SeamlessInteriors
         private static bool IsImportableLegacyFile(string fileName)
         {
             if (IsStagedLegacyFile(fileName)) return false;
-            if (fileName.EndsWith(VanillaStateFileSuffix, StringComparison.OrdinalIgnoreCase)) return false;
+            if (fileName.EndsWith(VanillaReturn.VanillaStateFileSuffix, StringComparison.OrdinalIgnoreCase)) return false;
             if (fileName.EndsWith("_vanilla_export.json", StringComparison.OrdinalIgnoreCase)) return false;
             if (fileName.EndsWith("_before_export.json", StringComparison.OrdinalIgnoreCase)) return false;
             if (fileName.Contains(".okunamadi_") || fileName.Contains(".unreadable_") || fileName.Contains(".before_reinstall_")) return false;

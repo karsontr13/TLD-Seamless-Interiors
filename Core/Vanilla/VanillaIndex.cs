@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class VanillaIndex
     {
         // ─── Taken in Run, while the clone still holds the untouched scene template ───
         public static void CaptureVanillaFacts(SeamlessInteriorInstance instance)
@@ -35,7 +35,7 @@ namespace SeamlessInteriors
                     var containerFact = new ContainerFact
                     {
                         Guid = SceneGuidOf(container.GetComponent<ObjectGuid>()),
-                        Name = CleanGearName(container.gameObject.name),
+                        Name = SeamlessInteriorsMod.CleanGearName(container.gameObject.name),
                         Position = root.InverseTransformPoint(container.transform.position),
                         Rotation = Quaternion.Inverse(root.rotation) * container.transform.rotation
                     };
@@ -53,15 +53,15 @@ namespace SeamlessInteriors
                 foreach (var placeable in InteriorScan.Placeables(instance.MasterInterior))
                 {
                     if (placeable == null || string.IsNullOrEmpty(placeable.m_Guid) || vanillaRoomFacts.Placeables.ContainsKey(placeable.m_Guid)) continue;
-                    if (HasStableGuid(placeable) || IsSpawnedPlaceable(instance, placeable)) continue;
+                    if (SeamlessInteriorsMod.HasStableGuid(placeable) || SeamlessInteriorsMod.IsSpawnedPlaceable(instance, placeable)) continue;
                     var data = placeable.Serialize();
                     string serialized = data != null ? Utils.SerializeObject(data) : null;
                     if (string.IsNullOrEmpty(serialized)) continue;
                     vanillaRoomFacts.Placeables[placeable.m_Guid] = new PlaceableFact
                     {
                         Guid = placeable.m_Guid,
-                        Name = ExtractString(serialized, "\"m_Name\":\"", "\""),
-                        Addressable = ExtractString(serialized, "\"m_Addressable\":\"", "\"")
+                        Name = SeamlessInteriorsMod.ExtractString(serialized, "\"m_Name\":\"", "\""),
+                        Addressable = SeamlessInteriorsMod.ExtractString(serialized, "\"m_Addressable\":\"", "\"")
                     };
                 }
 
@@ -69,7 +69,7 @@ namespace SeamlessInteriors
                 {
                     if (fire == null) continue;
                     var stove = StoveAbove(fire.transform);
-                    string guid = GetFireKey(fire);
+                    string guid = SeamlessInteriorsMod.GetFireKey(fire);
                     if (stove == null || string.IsNullOrEmpty(guid)) continue;
                     vanillaRoomFacts.Fires.Add(new FireFact
                     {
@@ -107,7 +107,7 @@ namespace SeamlessInteriors
             vanillaRoomFacts.WorldToLocal = root.worldToLocalMatrix;
             vanillaRoomFacts.InverseRotation = Quaternion.Inverse(root.rotation);
             vanillaRoomFacts.HasTransform = true;
-            vanillaRoomFacts.Key = ResolveVanillaSceneKey(instance);
+            vanillaRoomFacts.Key = VanillaExport.ResolveVanillaSceneKey(instance);
             if (string.IsNullOrEmpty(vanillaRoomFacts.Key)) return;
             if (vanillaRoomFacts.Doors.Count == 0 && string.IsNullOrEmpty(instance.Config.LegacySceneKeyOverride)) CaptureDoorFacts(instance, vanillaRoomFacts);
             BorrowSceneFacts(vanillaRoomFacts);
@@ -152,11 +152,11 @@ namespace SeamlessInteriors
         public static void BorrowSceneFacts(VanillaRoomFacts vanillaRoomFacts)
         {
             if (vanillaRoomFacts == null || vanillaRoomFacts.SceneIds.Count > 0 || vanillaRoomFacts.Containers.Count > 0 || vanillaRoomFacts.Placeables.Count > 0) return;
-            foreach (var config in SupportedInteriors)
+            foreach (var config in SeamlessInteriorsMod.SupportedInteriors)
             {
                 if (config.InteriorSceneBaseName != vanillaRoomFacts.Scene || config.ResolvedInstanceId == vanillaRoomFacts.Id) continue;
                 SeamlessInteriorInstance other;
-                VanillaRoomFacts source = ActiveInteriors.TryGetValue(config.ResolvedInstanceId, out other) && other != null ? other.VanillaFacts : null;
+                VanillaRoomFacts source = SeamlessInteriorsMod.ActiveInteriors.TryGetValue(config.ResolvedInstanceId, out other) && other != null ? other.VanillaFacts : null;
                 if (source == null || source.Placeables.Count == 0) source = FindVanillaFacts(config.ResolvedInstanceId);
                 if (source == null || (source.Placeables.Count == 0 && source.Containers.Count == 0)) continue;
 
@@ -170,7 +170,7 @@ namespace SeamlessInteriors
 
         public static void UpdateAllVanillaFacts()
         {
-            foreach (var instance in ActiveInteriors.Values) UpdateVanillaFacts(instance);
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values) UpdateVanillaFacts(instance);
         }
 
         // This machine's index first (it comes from the game as it is now), then the one shipped with the mod.
@@ -236,7 +236,7 @@ namespace SeamlessInteriors
             {
                 LoadScene loadScene = doors[index];
                 if (loadScene == null || loadScene.gameObject == null || loadScene.m_SceneToLoad != vanillaRoomFacts.Scene || string.IsNullOrEmpty(loadScene.m_GUID)) continue;
-                if (IsUnderAnyMasterInterior(loadScene.transform)) continue;
+                if (SeamlessInteriorsMod.IsUnderAnyMasterInterior(loadScene.transform)) continue;
                 mine.Add(loadScene);
                 float distance = Vector3.Distance(loadScene.transform.position, instance.Config.FallbackPosition);
                 if (distance < nearestDistance) { nearestDistance = distance; nearest = loadScene; }
@@ -265,13 +265,13 @@ namespace SeamlessInteriors
         private static void VariantOf(Transform transform, out string pdid, out string name)
         {
             pdid = null; name = null;
-            if (s_VariantCandidates == null || s_VariantCandidatesGeneration != s_SceneGeneration)
+            if (s_VariantCandidates == null || s_VariantCandidatesGeneration != SeamlessInteriorsMod.s_SceneGeneration)
             {
                 s_VariantCandidates = new Dictionary<int, KeyValuePair<string, string>>();
-                s_VariantCandidatesGeneration = s_SceneGeneration;
+                s_VariantCandidatesGeneration = SeamlessInteriorsMod.s_SceneGeneration;
                 foreach (var randomSpawnObject in Object.FindObjectsOfType<RandomSpawnObject>(true))
                 {
-                    if (randomSpawnObject == null || randomSpawnObject.m_ObjectList == null || IsUnderAnyMasterInterior(randomSpawnObject.transform)) continue;
+                    if (randomSpawnObject == null || randomSpawnObject.m_ObjectList == null || SeamlessInteriorsMod.IsUnderAnyMasterInterior(randomSpawnObject.transform)) continue;
                     string id = SceneGuidOf(randomSpawnObject.GetComponent<ObjectGuid>());
                     if (id == null) continue;
                     foreach (var gameObject in randomSpawnObject.m_ObjectList)
@@ -314,7 +314,7 @@ namespace SeamlessInteriors
         {
             if (objectGuid == null) return null;
             string sceneGuid = null;
-            try { sceneGuid = !string.IsNullOrEmpty(ModGuid(objectGuid)) ? ModGuid(objectGuid) : objectGuid.PDID; } catch (System.Exception exception) { ModLogger.ErrorOnce("[UNINSTALL] ModGuid failed", exception); }
+            try { sceneGuid = !string.IsNullOrEmpty(SeamlessInteriorsMod.ModGuid(objectGuid)) ? SeamlessInteriorsMod.ModGuid(objectGuid) : objectGuid.PDID; } catch (System.Exception exception) { ModLogger.ErrorOnce("[UNINSTALL] SeamlessInteriorsMod.ModGuid failed", exception); }
             if (!string.IsNullOrEmpty(sceneGuid) && sceneGuid.EndsWith("_CLONE")) sceneGuid = sceneGuid.Substring(0, sceneGuid.Length - "_CLONE".Length);
             return string.IsNullOrEmpty(sceneGuid) ? null : sceneGuid;
         }

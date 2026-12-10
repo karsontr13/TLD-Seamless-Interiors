@@ -1168,7 +1168,7 @@ namespace SeamlessInteriors
 
         // Minimal reader for one placeable record. The mod writes these files itself, so a
         // full JSON library is not worth pulling in.
-        private static PlaceableEntry ParseEntry(string block)
+        internal static PlaceableEntry ParseEntry(string block)
         {
             try
             {
@@ -1195,7 +1195,7 @@ namespace SeamlessInteriors
             catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] ParseEntry failed", exception); return null; }
         }
 
-        private static string ExtractString(string source, string prefix, string suffix)
+        internal static string ExtractString(string source, string prefix, string suffix)
         {
             int index = source.IndexOf(prefix);
             if (index < 0) return null;
@@ -1278,7 +1278,7 @@ namespace SeamlessInteriors
         {
             Vector3 playerPosition;
             if (!TryGetPlacedPlayerPosition(out playerPosition)) return false;
-            string region = ReadReal(() => GameManager.m_ActiveScene);
+            string region = VanillaView.ReadReal(() => GameManager.m_ActiveScene);
             foreach (var instance in ActiveInteriors.Values)
             {
                 if (instance == null || instance.Config == null || instance.FiresRestored || !IsBuiltForPlay(instance)) continue;
@@ -1320,7 +1320,7 @@ namespace SeamlessInteriors
         private static int RestoreAllCloneFireStates(string blob)
         {
             // Only the loaded region's buildings: a clone kept for another region has live fires of its own.
-            string region = ReadReal(() => GameManager.m_ActiveScene);
+            string region = VanillaView.ReadReal(() => GameManager.m_ActiveScene);
             KeepRegionFireFallback(region, blob);
 
             Dictionary<string, string> blobRecords = ReadRegionFireFallback(region);
@@ -1362,7 +1362,7 @@ namespace SeamlessInteriors
 
         private static int PruneDuplicateFires()
         {
-            var managerFires = RealFires();
+            var managerFires = VanillaView.RealFires();
             if (managerFires == null || managerFires.Count < 2) return 0;
 
             var live = new List<Il2Cpp.Fire>(managerFires.Count);
@@ -1434,7 +1434,7 @@ namespace SeamlessInteriors
             }
 
             if (removed > 0)
-                ModLogger.Info($"[FIRE-DEDUP] {removed} overlapping duplicate fires cleaned up, {RealFires().Count} fires left in FireManager.");
+                ModLogger.Info($"[FIRE-DEDUP] {removed} overlapping duplicate fires cleaned up, {VanillaView.RealFires().Count} fires left in FireManager.");
 
             return removed;
         }
@@ -1669,15 +1669,15 @@ namespace SeamlessInteriors
                 // to be in the list.
                 var allFires = instance.MasterInterior.GetComponentsInChildren<Il2Cpp.Fire>(true);
                 foreach (var fire in allFires)
-                    if (fire != null && !RealFires().Contains(fire)) { Il2Cpp.FireManager.AddFire(fire); added++; }
+                    if (fire != null && !VanillaView.RealFires().Contains(fire)) { Il2Cpp.FireManager.AddFire(fire); added++; }
 
                 var allWoodStoves = instance.MasterInterior.GetComponentsInChildren<Il2Cpp.WoodStove>(true);
                 foreach (var woodStove in allWoodStoves)
-                    if (woodStove != null && !RealWoodStoves().Contains(woodStove)) { Il2Cpp.FireManager.AddWoodStove(woodStove); added++; }
+                    if (woodStove != null && !VanillaView.RealWoodStoves().Contains(woodStove)) { Il2Cpp.FireManager.AddWoodStove(woodStove); added++; }
 
                 var allCampfires = instance.MasterInterior.GetComponentsInChildren<Il2Cpp.Campfire>(true);
                 foreach (var campfire in allCampfires)
-                    if (campfire != null && !RealCampfires().Contains(campfire)) { Il2Cpp.FireManager.AddCampfire(campfire); added++; }
+                    if (campfire != null && !VanillaView.RealCampfires().Contains(campfire)) { Il2Cpp.FireManager.AddCampfire(campfire); added++; }
             }
 
             return added;
@@ -1687,7 +1687,7 @@ namespace SeamlessInteriors
         // never switched on throws and the whole region's fire data is lost from the save.
         public static void PrepareFiresForSave()
         {
-            var fires = RealFires();
+            var fires = VanillaView.RealFires();
             if (fires == null) return;
 
             int woken = 0, dropped = 0;
@@ -1948,7 +1948,7 @@ namespace SeamlessInteriors
         // Marks the start of a record in the gear save file; it cannot occur inside an escaped data body.
         private const string GEAR_ENTRY_MARKER = "{\"name\":\"";
 
-        private static List<GearSaveEntry> ParseGearFile(string json)
+        internal static List<GearSaveEntry> ParseGearFile(string json)
         {
             var result = new List<GearSaveEntry>();
             int index = 0;
@@ -2034,7 +2034,7 @@ namespace SeamlessInteriors
         private static readonly HashSet<string> s_WarmedGearPrefabs = new HashSet<string>();
 
         // Strips "(Clone)" and any " (2)" suffix to get the Addressables key.
-        private static string CleanGearPrefabName(string raw)
+        internal static string CleanGearPrefabName(string raw)
         {
             string cleanName = raw.Replace("(Clone)", "").Trim();
             int parenIndex = cleanName.LastIndexOf(" (");
@@ -2532,12 +2532,12 @@ namespace SeamlessInteriors
         }
 
         // Tolerance for calling two container positions the same object; it only absorbs float round-tripping.
-        private const float CONTAINER_RESTORE_RADIUS = 0.25f;
+        internal const float CONTAINER_RESTORE_RADIUS = 0.25f;
 
         // Looser radius for the "same prefab, nearest one" fallback.
         private const float CONTAINER_RESTORE_NAME_RADIUS = 3.0f;
 
-        private static List<ContainerRecord> ParseContainerFile(string json)
+        internal static List<ContainerRecord> ParseContainerFile(string json)
         {
             var result = new List<ContainerRecord>();
 
@@ -2569,7 +2569,7 @@ namespace SeamlessInteriors
         }
 
         // Reads one escaped string field out of a JSON object, quote- and escape-aware.
-        private static string ExtractEscapedField(string element, string field)
+        internal static string ExtractEscapedField(string element, string field)
         {
             string marker = "\"" + field + "\":\"";
             int index = element.IndexOf(marker, System.StringComparison.Ordinal);

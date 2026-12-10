@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class InsideFlag
     {
         // The "player is inside a clone" flag drives the wind shelter, occlusion and indoor temperature patches; a guard clears it when no clone is open, together with the saved state that would restore it.
 
@@ -23,7 +23,7 @@ namespace SeamlessInteriors
         {
             if (string.IsNullOrEmpty(instanceId)) return false;
 
-            foreach (var config in SupportedInteriors)
+            foreach (var config in SeamlessInteriorsMod.SupportedInteriors)
             {
                 if (config == null) continue;
                 if (config.ExteriorSceneName == sceneName && config.ResolvedInstanceId == instanceId)
@@ -36,7 +36,7 @@ namespace SeamlessInteriors
 
         public static void TickPlayerInsideCloneFlagGuard()
         {
-            if (!s_IsPlayerInsideClone)
+            if (!SeamlessInteriorsMod.s_IsPlayerInsideClone)
             {
                 s_InsideFlagOutsideConfirmations = 0;
                 return;
@@ -46,33 +46,33 @@ namespace SeamlessInteriors
             s_NextInsideFlagCheckTime = Time.time + INSIDE_FLAG_CHECK_INTERVAL;
 
             // Not at the main menu and never against a save that is not loaded: there the in-memory flag may go quietly, but the save's own record may not be wiped.
-            if (Il2Cpp.GameManager.IsMainMenuActive() || ActiveInteriors.Count == 0)
+            if (Il2Cpp.GameManager.IsMainMenuActive() || SeamlessInteriorsMod.ActiveInteriors.Count == 0)
             {
                 s_InsideFlagOutsideConfirmations = 0;
                 if (Il2Cpp.GameManager.IsMainMenuActive())
                 {
-                    MarkPlayerOutside("main menu");
-                    SetAudioOcclusion(false);
+                    SeamlessInteriorsMod.MarkPlayerOutside("main menu");
+                    SeamlessInteriorsMod.SetAudioOcclusion(false);
                 }
                 return;
             }
 
             // A door transition owns the flag for a moment after it runs.
-            if (Time.time - s_LastPortalUseTime <= PORTAL_SUPPRESS_WINDOW)
+            if (Time.time - SeamlessInteriorsMod.s_LastPortalUseTime <= SeamlessInteriorsMod.PORTAL_SUPPRESS_WINDOW)
             {
                 s_InsideFlagOutsideConfirmations = 0;
                 return;
             }
 
             // Right after a load the saved state outranks everything else, since the clone the player saved in may not be built yet.
-            if (IsLoadStateAuthoritative() || IsCloningNearPlayer() || s_ScreenHeldBlack)
+            if (SeamlessInteriorsMod.IsLoadStateAuthoritative() || SeamlessInteriorsMod.IsCloningNearPlayer() || SeamlessInteriorsMod.s_ScreenHeldBlack)
             {
                 s_InsideFlagOutsideConfirmations = 0;
                 return;
             }
 
             // The deciding test is not geometric: entering a building opens its clone, so with every clone closed the player cannot be inside it.
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 // A building being built far away is switched on unseen, with nobody inside it.
                 if (instance == null || instance.IsCloningRoutineActive) continue;
@@ -88,7 +88,7 @@ namespace SeamlessInteriors
             Transform playerTransform = Il2Cpp.GameManager.GetPlayerTransform();
             if (playerTransform != null)
             {
-                foreach (var instance in ActiveInteriors.Values)
+                foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
                 {
                     if (instance == null || !instance.IsPositionInParkedRoom(playerTransform.position, 2f)) continue;
 
@@ -107,12 +107,12 @@ namespace SeamlessInteriors
             if (s_InsideFlagOutsideConfirmations < INSIDE_FLAG_CONFIRMATIONS) return;
             s_InsideFlagOutsideConfirmations = 0;
 
-            MarkPlayerOutside("takili bayrak bekcisi");
-            SetAudioOcclusion(false);
+            SeamlessInteriorsMod.MarkPlayerOutside("takili bayrak bekcisi");
+            SeamlessInteriorsMod.SetAudioOcclusion(false);
 
             // The saved entry is what keeps bringing the flag back on every scene load, so
             // it goes too. The player is outside; that is what the save should say.
-            ClearSavedPlayerInsideState();
+            SeamlessInteriorsMod.ClearSavedPlayerInsideState();
 
             ModLogger.Info("[INSIDE-FLAG] The 'player inside' flag was left on while no clone scene was open - cleared (wind shelter and indoor temperature are back to normal).");
         }

@@ -13,7 +13,7 @@ namespace SeamlessInteriors
     {
         public static bool Prefix(GameManager __instance)
         {
-            string sceneName = SeamlessInteriorsMod.RealSceneName(__instance.gameObject.scene);
+            string sceneName = VanillaView.RealSceneName(__instance.gameObject.scene);
             // Base name of the _SANDBOX / _DLC01 variants too: LakeCabinC_SANDBOX's manager slipped through.
             string baseName = SeamlessInteriorsMod.GetInteriorBaseName(sceneName);
 

@@ -173,7 +173,7 @@ namespace SeamlessInteriors
             BuildParticleKillerSlices(instance, particleKillerGameObject, localBounds);
 
             // The box stays a plain volume: the doors, not physics, move the player in and out.
-            CreateVanillaIndoorSpace(instance);
+            VanillaView.CreateVanillaIndoorSpace(instance);
         }
 
         // Unregisters an instance's particle killer from the weather manager.

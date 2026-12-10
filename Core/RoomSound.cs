@@ -55,7 +55,7 @@ namespace SeamlessInteriors
                 if (GameAudioManager.Instance == null) return;
                 // The region is the scene the game really has loaded, never a loading-screen interior
                 // reached from it: only a region has rooms of this mod's listed under its name.
-                string region = SeamlessInteriorsMod.ReadReal(() => GameManager.m_ActiveScene);
+                string region = VanillaView.ReadReal(() => GameManager.m_ActiveScene);
                 if (string.IsNullOrEmpty(region)) return;
 
                 // Runs before the wait below: while rooms are built the outdoors is paused every frame so it is not heard behind the loading screen.
@@ -358,7 +358,7 @@ namespace SeamlessInteriors
                 if (inRoom) continue;
 
                 // The region's own scenes are the region and its add-ons (AirfieldRegion_SANDBOX, ...).
-                string owner = SeamlessInteriorsMod.RealSceneName(state.gameObject.scene);
+                string owner = VanillaView.RealSceneName(state.gameObject.scene);
                 if (owner == null || !owner.StartsWith(region, System.StringComparison.Ordinal)) continue;
 
                 if (value != found) { found = value; distinct++; }
@@ -494,7 +494,7 @@ namespace SeamlessInteriors
             var trackers = Il2CppAudio.SimpleAudio.PlayAudioSimpleManager.m_Trackers;
             if (trackers == null) return;
 
-            SeamlessInteriorInstance wanted = SeamlessInteriorsMod.s_IsPlayerInsideClone ? SeamlessInteriorsMod.ResolveOccupiedInstance() : null;
+            SeamlessInteriorInstance wanted = SeamlessInteriorsMod.s_IsPlayerInsideClone ? IndoorState.ResolveOccupiedInstance() : null;
             int count = trackers.Count;
             if (ReferenceEquals(wanted, s_RoomSoundInstance) && count == s_RoomSoundTrackerCount && region == s_RoomSoundRegion) return;
 
@@ -581,7 +581,7 @@ namespace SeamlessInteriors
 
             // While the room is still being built there is no room root to spare yet. Nothing of the
             // room is playing then either: its sounds are started only once it stands.
-            SeamlessInteriorInstance room = SeamlessInteriorsMod.ResolveOccupiedInstance();
+            SeamlessInteriorInstance room = IndoorState.ResolveOccupiedInstance();
             Transform roomRoot = room != null && room.MasterInterior != null ? room.MasterInterior.transform : null;
 
             // With no answer while a room is open the player is between rooms; wait one check before pausing.

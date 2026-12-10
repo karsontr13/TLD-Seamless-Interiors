@@ -70,7 +70,7 @@ namespace SeamlessInteriors
             if (!IsSupportedExteriorSceneLoaded()) return false;
 
             string activeBase = GetInteriorBaseName(
-                RealSceneName(UnityEngine.SceneManagement.SceneManager.GetActiveScene()));
+                VanillaView.RealSceneName(UnityEngine.SceneManagement.SceneManager.GetActiveScene()));
 
             return activeBase != interiorBase;
         }
@@ -87,10 +87,10 @@ namespace SeamlessInteriors
 
             try
             {
-                int count = RealSceneCount();
+                int count = SceneRootView.RealSceneCount();
                 for (int index = 0; index < count; index++)
                 {
-                    string name = RealSceneName(RealSceneAt(index));
+                    string name = VanillaView.RealSceneName(SceneRootView.RealSceneAt(index));
                     if (string.IsNullOrEmpty(name)) continue;
 
                     foreach (var config in SupportedInteriors)

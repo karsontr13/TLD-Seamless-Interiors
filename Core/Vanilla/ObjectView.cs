@@ -10,7 +10,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class ObjectView
     {
         // Object view: mods searching with FindObjectsOfType find what a vanilla scene holds (inside a building its clone and the game's systems, outdoors no buildings); SI and the game see all.
 
@@ -30,9 +30,9 @@ namespace SeamlessInteriors
         private static readonly Dictionary<Assembly, bool> s_PlumbingAssemblies = new Dictionary<Assembly, bool>();
 
         private static int s_ViewRootsFrame = -1;
-        private static readonly Dictionary<int, string> s_ViewCloneRoots = new Dictionary<int, string>();
+        internal static readonly Dictionary<int, string> s_ViewCloneRoots = new Dictionary<int, string>();
         private static readonly HashSet<int> s_ViewRegionScenes = new HashSet<int>();
-        private static readonly HashSet<int> s_ViewSystemRoots = new HashSet<int>();
+        internal static readonly HashSet<int> s_ViewSystemRoots = new HashSet<int>();
         private static string s_ViewSystemRootsRegion;
         private static int s_ViewSystemRootsScene;
 
@@ -90,10 +90,10 @@ namespace SeamlessInteriors
         private static IntPtr FindObjectsView(IntPtr type, byte includeInactive)
         {
             IntPtr found = s_FindOriginal(type, includeInactive);
-            if (found == IntPtr.Zero || s_ObjectViewFailed || s_BypassSceneView || ActiveInteriors.Count == 0) return found;
+            if (found == IntPtr.Zero || s_ObjectViewFailed || VanillaView.s_BypassSceneView || SeamlessInteriorsMod.ActiveInteriors.Count == 0) return found;
 
-            bool previous = s_BypassSceneView;
-            s_BypassSceneView = true;
+            bool previous = VanillaView.s_BypassSceneView;
+            VanillaView.s_BypassSceneView = true;
             try
             {
                 return ObjectViewOf(type, found);
@@ -106,7 +106,7 @@ namespace SeamlessInteriors
             }
             finally
             {
-                s_BypassSceneView = previous;
+                VanillaView.s_BypassSceneView = previous;
             }
         }
 
@@ -128,9 +128,9 @@ namespace SeamlessInteriors
             PerfProbe.Scanned(PerfProbe.Scan.ViewCaller, count, perf);
             if (caller == null) return found;
 
-            string building = ViewBuilding();
+            string building = PlaceContext.ViewBuilding();
             SeamlessInteriorInstance inside = null;
-            if (building != null && (!ActiveInteriors.TryGetValue(building, out inside) || inside == null)) return found;
+            if (building != null && (!SeamlessInteriorsMod.ActiveInteriors.TryGetValue(building, out inside) || inside == null)) return found;
 
             perf = PerfProbe.Begin();
             RefreshObjectViewRoots(inside);
@@ -180,14 +180,14 @@ namespace SeamlessInteriors
             return inside.IsPositionInVolume(root.position);
         }
 
-        private static void RefreshObjectViewRoots(SeamlessInteriorInstance inside)
+        internal static void RefreshObjectViewRoots(SeamlessInteriorInstance inside)
         {
             int frame = Time.frameCount;
             if (frame != s_ViewRootsFrame)
             {
                 s_ViewRootsFrame = frame;
                 s_ViewCloneRoots.Clear();
-                foreach (var pair in ActiveInteriors)
+                foreach (var pair in SeamlessInteriorsMod.ActiveInteriors)
                     if (pair.Value != null && pair.Value.MasterInterior != null)
                         s_ViewCloneRoots[pair.Value.MasterInterior.transform.GetInstanceID()] = pair.Key;
             }
@@ -198,11 +198,11 @@ namespace SeamlessInteriors
             string region = inside.Config.ExteriorSceneName;
             s_ViewRegionScenes.Clear();
             UnityEngine.SceneManagement.Scene regionScene = default(UnityEngine.SceneManagement.Scene);
-            int sceneCount = RealSceneCount();
+            int sceneCount = SceneRootView.RealSceneCount();
             for (int index = 0; index < sceneCount; index++)
             {
-                var scene = RealSceneAt(index);
-                string name = RealSceneName(scene);
+                var scene = SceneRootView.RealSceneAt(index);
+                string name = VanillaView.RealSceneName(scene);
                 if (name != region && (name == null || !name.StartsWith(region + "_"))) continue;
                 s_ViewRegionScenes.Add(scene.handle);
                 if (name == region) regionScene = scene;
@@ -213,7 +213,7 @@ namespace SeamlessInteriors
             s_ViewSystemRootsRegion = region;
             s_ViewSystemRootsScene = regionScene.handle;
             s_ViewSystemRoots.Clear();
-            foreach (GameObject root in RealRootObjects(regionScene))
+            foreach (GameObject root in SceneRootView.RealRootObjects(regionScene))
             {
                 string name = root.name;
                 if (name.StartsWith("SCRIPT_") || name.StartsWith("Skill_")) s_ViewSystemRoots.Add(root.transform.GetInstanceID());
@@ -228,7 +228,7 @@ namespace SeamlessInteriors
         }
 
         // Same walk past any of SI's view hooks; with toolsSeeAll, debugging tools get the real world too.
-        private static string ModCaller(string hook, bool toolsSeeAll)
+        internal static string ModCaller(string hook, bool toolsSeeAll)
         {
             var trace = new StackTrace(false);
             bool pastHook = false;

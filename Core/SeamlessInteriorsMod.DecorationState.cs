@@ -45,7 +45,7 @@ namespace SeamlessInteriors
             ApplyPhotoState(gameObject, ReadEscapedField(element, "\"fp\":\""));
         }
 
-        private static string ReadEscapedField(string element, string key)
+        internal static string ReadEscapedField(string element, string key)
         {
             int index = element.IndexOf(key, System.StringComparison.Ordinal);
             if (index < 0) return null;

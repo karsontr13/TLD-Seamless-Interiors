@@ -7,10 +7,10 @@ using System.Text;
 namespace SeamlessInteriors
 {
     // Reinstalling after the export: if the slot's timestamp changed without SI, exported buildings' files are set aside and re-imported from the base game's record.
-    public partial class SeamlessInteriorsMod
+    internal static class VanillaReturn
     {
         // Per save: "seen|ticks", "X|id|key" exported, "R|id|key" to re-import; kept as a file because it is written after the game's disk save.
-        private const string VanillaStateFileSuffix = "_vanilla_state.txt";
+        internal const string VanillaStateFileSuffix = "_vanilla_state.txt";
 
         private static string GetVanillaStatePath(string saveName)
         {
@@ -53,7 +53,7 @@ namespace SeamlessInteriors
         }
 
         // Export: which buildings the base game now holds, and under which key.
-        private static void RecordVanillaExport(string saveName, List<VanillaRoomFacts> exported)
+        internal static void RecordVanillaExport(string saveName, List<VanillaRoomFacts> exported)
         {
             var vanillaState = ReadVanillaState(saveName) ?? new VanillaState();
             vanillaState.Exported.Clear();
@@ -117,7 +117,7 @@ namespace SeamlessInteriors
             // Old files not yet imported into ModData are renamed, so they are never imported.
             foreach (string suffix in s_ReturnSuffixes)
             {
-                string filePath = GetExportFilePath(saveName, id, suffix);
+                string filePath = VanillaExport.GetExportFilePath(saveName, id, suffix);
                 try
                 {
                     if (File.Exists(filePath)) File.Move(filePath, filePath + ".before_reinstall_" + stamp);
@@ -139,7 +139,7 @@ namespace SeamlessInteriors
         }
 
         // Called when ModData has loaded a save.
-        private static void ApplyPendingSetAside(string saveName)
+        internal static void ApplyPendingSetAside(string saveName)
         {
             if (s_PendingSetAsideIds.Count == 0) return;
             if (saveName == s_PendingSetAsideSave)
@@ -157,7 +157,7 @@ namespace SeamlessInteriors
                 if (text == null) continue;
                 try
                 {
-                    File.WriteAllText(GetExportFilePath(saveName, id, suffix) + ".before_reinstall_" + stamp, text);
+                    File.WriteAllText(VanillaExport.GetExportFilePath(saveName, id, suffix) + ".before_reinstall_" + stamp, text);
                     SaveStore.Delete(entryName);
                 }
                 catch (System.Exception exception)
