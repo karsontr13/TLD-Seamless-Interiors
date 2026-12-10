@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class ShootThroughWindow
     {
         // A shot through an open window lands outside: a rifle or revolver bullet is moved to where its line crosses the open window and carried to the building's window; bodies are carried the step before they cross.
 
@@ -20,14 +20,14 @@ namespace SeamlessInteriors
         private static WeaponSource s_ShotSource;
 
         // The nearest open window part this line crosses within maxT, or -1.
-        private static int FindOpenWindowCrossing(Vector3 from, Vector3 direction, float maximumDistance, out float hitDistance, out Vector3 hit)
+        internal static int FindOpenWindowCrossing(Vector3 from, Vector3 direction, float maximumDistance, out float hitDistance, out Vector3 hit)
         {
             // On the fields: runs per projectile per frame while a window is open, and Unity's math leaves garbage (NoGarbageMath.cs).
             int best = -1; hitDistance = float.MaxValue; hit = new Vector3(0f, 0f, 0f);
-            foreach (var sash in s_WindowSashes)
+            foreach (var sash in WindowSashes.s_WindowSashes)
             {
-                if (sash.Shown <= 0.5f || sash.Opening >= s_WindowPortalDelta.Count) continue;
-                var opening = s_WindowPortalOpenings[sash.Opening];
+                if (sash.Shown <= 0.5f || sash.Opening >= SeamlessInteriorsMod.s_WindowPortalDelta.Count) continue;
+                var opening = SeamlessInteriorsMod.s_WindowPortalOpenings[sash.Opening];
                 float facing = NoGarbageMath.Dot(direction, opening.Outward);
                 if (facing < 0.05f) continue;
                 float distanceAlongRay = NoGarbageMath.Dot(NoGarbageMath.Sub(opening.GlassCenter, from), opening.Outward) / facing;
@@ -37,22 +37,22 @@ namespace SeamlessInteriors
                 Vector3 fromGlass = NoGarbageMath.Sub(crossingPoint, opening.GlassCenter);
                 float rightCoordinate = NoGarbageMath.Dot(fromGlass, sash.Right);
                 float upCoordinate = NoGarbageMath.Dot(fromGlass, sash.Up);
-                if (!InBays(rightCoordinate, sash.Bays, sash.EdgeLeft, sash.EdgeRight, 0f) || upCoordinate < sash.EdgeBottom || upCoordinate > sash.EdgeBottom + sash.Slide * sash.Shown) continue;
+                if (!WindowSashes.InBays(rightCoordinate, sash.Bays, sash.EdgeLeft, sash.EdgeRight, 0f) || upCoordinate < sash.EdgeBottom || upCoordinate > sash.EdgeBottom + sash.Slide * sash.Shown) continue;
                 best = sash.Opening; hitDistance = distanceAlongRay; hit = crossingPoint;
             }
-            int broken = FindBrokenPaneCrossing(from, direction, maximumDistance, ref hitDistance, ref hit);
+            int broken = SeamlessInteriorsMod.FindBrokenPaneCrossing(from, direction, maximumDistance, ref hitDistance, ref hit);
             return broken >= 0 ? broken : best;
         }
 
         // How far a thing crossing window `opening` is carried: to just outside the building's own glass.
         private static Vector3 WindowCrossingShift(int opening)
         {
-            float viewStart = opening < s_WindowPortalViewStart.Count ? s_WindowPortalViewStart[opening] : WINDOW_PORTAL_VIEW_STARTS_OUTSIDE_SHELL_GLASS;
-            return s_WindowPortalDelta[opening] + s_WindowPortalOpenings[opening].Outward * (viewStart + SHOT_PAST_SHELL_GLASS);
+            float viewStart = opening < SeamlessInteriorsMod.s_WindowPortalViewStart.Count ? SeamlessInteriorsMod.s_WindowPortalViewStart[opening] : SeamlessInteriorsMod.WINDOW_PORTAL_VIEW_STARTS_OUTSIDE_SHELL_GLASS;
+            return SeamlessInteriorsMod.s_WindowPortalDelta[opening] + SeamlessInteriorsMod.s_WindowPortalOpenings[opening].Outward * (viewStart + SHOT_PAST_SHELL_GLASS);
         }
 
         // From outside in: a stone, torch or flare thrown at an open window lands in the room, continuing from just inside the room's glass.
-        private const float THROWN_IN_PAST_ROOM_GLASS = 0.2f;
+        internal const float THROWN_IN_PAST_ROOM_GLASS = 0.2f;
         // A room seen from outside has no collision, so it is made solid while a thrown object comes to rest and the object is then laid at rest as gear lies.
         private const float THROWN_IN_STILL_SPEED = 0.05f;
         private const float THROWN_IN_STILL_SECONDS = 0.5f;
@@ -60,14 +60,14 @@ namespace SeamlessInteriors
         private static readonly System.Collections.Generic.List<Rigidbody> s_ThrownIn = new System.Collections.Generic.List<Rigidbody>();
         private static readonly System.Collections.Generic.List<float> s_ThrownInSince = new System.Collections.Generic.List<float>();
         private static readonly System.Collections.Generic.List<float> s_ThrownInStill = new System.Collections.Generic.List<float>();
-        private static OutsideInBuilding s_ThrownInRoom;
+        private static SeamlessInteriorsMod.OutsideInBuilding s_ThrownInRoom;
 
         internal static bool RoomHeldSolidForThrownIn(GameObject interior)
         {
             return s_ThrownIn.Count > 0 && s_ThrownInRoom != null && s_ThrownInRoom.Instance != null && s_ThrownInRoom.Instance.MasterInterior == interior;
         }
 
-        private static void HoldRoomSolidFor(OutsideInBuilding outsideInBuilding, Rigidbody rigidbody)
+        private static void HoldRoomSolidFor(SeamlessInteriorsMod.OutsideInBuilding outsideInBuilding, Rigidbody rigidbody)
         {
             if (!s_ThrownIn.Contains(rigidbody)) { s_ThrownIn.Add(rigidbody); s_ThrownInSince.Add(Time.time); s_ThrownInStill.Add(-1f); }
             s_ThrownInRoom = outsideInBuilding;
@@ -76,7 +76,7 @@ namespace SeamlessInteriors
         }
 
         // The view in draws only the room's layer, so a thrown flare's renderers join the room's layer and record; only parts with no solid collider move while in flight.
-        private static void ShowThrownInView(OutsideInBuilding outsideInBuilding, Rigidbody rigidbody, bool atRest)
+        private static void ShowThrownInView(SeamlessInteriorsMod.OutsideInBuilding outsideInBuilding, Rigidbody rigidbody, bool atRest)
         {
             if (outsideInBuilding == null || rigidbody == null) return;
             foreach (var renderer in rigidbody.GetComponentsInChildren<Renderer>(true))
@@ -98,7 +98,7 @@ namespace SeamlessInteriors
         }
 
         // Every frame.
-        private static void TickThrownIn()
+        internal static void TickThrownIn()
         {
             if (s_ThrownIn.Count == 0) return;
             // Unity's null tests, math and Time.time leave garbage per call (NoGarbageMath.cs): read once, on the fields.
@@ -127,15 +127,15 @@ namespace SeamlessInteriors
             if (s_ThrownIn.Count == 0) s_ThrownInRoom = null;
         }
 
-        private static bool FindOutsideOpenWindowCrossing(Vector3 from, Vector3 direction, float maximumDistance, out Vector3 inRoom, out int roomWindow, out OutsideInBuilding room)
+        private static bool FindOutsideOpenWindowCrossing(Vector3 from, Vector3 direction, float maximumDistance, out Vector3 inRoom, out int roomWindow, out SeamlessInteriorsMod.OutsideInBuilding room)
         {
             inRoom = Vector3.zero; roomWindow = -1; room = null;
             float bestDistance = float.MaxValue;
-            foreach (var held in s_OutsideSashes)
+            foreach (var held in WindowSashes.s_OutsideSashes)
             foreach (var sash in SashesOf(held))
             {
                 if (sash.Shown <= 0.5f) continue;
-                foreach (var outsideInBuilding in s_OutsideInBuildings)
+                foreach (var outsideInBuilding in SeamlessInteriorsMod.s_OutsideInBuildings)
                 {
                     if (outsideInBuilding == null || !outsideInBuilding.Borrowed || outsideInBuilding.InstanceId != held.InstanceId) continue;
                     if (outsideInBuilding.Instance == null || outsideInBuilding.Instance.Config == null || !outsideInBuilding.Instance.Config.IsParked) continue;
@@ -152,7 +152,7 @@ namespace SeamlessInteriors
                         Vector3 crossingPoint = from + direction * distanceAlongRay + aperture.Delta;
                         float rightCoordinate = Vector3.Dot(crossingPoint - opening.GlassCenter, sash.Right);
                         float upCoordinate = Vector3.Dot(crossingPoint - opening.GlassCenter, sash.Up);
-                        if (!InBays(rightCoordinate, sash.Bays, sash.EdgeLeft, sash.EdgeRight, 0f) || upCoordinate < sash.EdgeBottom || upCoordinate > sash.EdgeBottom + sash.Slide * sash.Shown) continue;
+                        if (!WindowSashes.InBays(rightCoordinate, sash.Bays, sash.EdgeLeft, sash.EdgeRight, 0f) || upCoordinate < sash.EdgeBottom || upCoordinate > sash.EdgeBottom + sash.Slide * sash.Shown) continue;
                         bestDistance = distanceAlongRay;
                         roomWindow = held.RoomWindow;
                         room = outsideInBuilding;
@@ -165,13 +165,13 @@ namespace SeamlessInteriors
 
         private static bool AnyWindowOpenForShots()
         {
-            foreach (var held in s_OutsideSashes) foreach (var sash in SashesOf(held)) if (sash.Shown > 0.5f) return true;
-            foreach (var sash in s_WindowSashes) if (sash.Shown > 0.5f) return true;
-            return AnyPaneBroken();
+            foreach (var held in WindowSashes.s_OutsideSashes) foreach (var sash in SashesOf(held)) if (sash.Shown > 0.5f) return true;
+            foreach (var sash in WindowSashes.s_WindowSashes) if (sash.Shown > 0.5f) return true;
+            return SeamlessInteriorsMod.AnyPaneBroken();
         }
 
         // The hall's casement opens on its own, apart from the first sash.
-        private static System.Collections.Generic.IEnumerable<WindowSash> SashesOf(OutsideSash held)
+        internal static System.Collections.Generic.IEnumerable<WindowSash> SashesOf(OutsideSash held)
         {
             if (held.Extra != null) { foreach (var windowSash in held.Extra) if (windowSash != null) yield return windowSash; }
             else if (held.Sash != null) yield return held.Sash;
@@ -180,7 +180,7 @@ namespace SeamlessInteriors
         internal static void MaybeSendShotThroughWindow(vp_Bullet bullet)
         {
             s_ShotAi = null;
-            if (s_ShotThroughFailed || bullet == null || (!AnyWindowOpenForShots() && !AnyGlassToBreak())) return;
+            if (s_ShotThroughFailed || bullet == null || (!AnyWindowOpenForShots() && !SeamlessInteriorsMod.AnyGlassToBreak())) return;
             try
             {
                 Camera main = GameManager.GetMainCamera();
@@ -190,11 +190,11 @@ namespace SeamlessInteriors
                 // The line is judged from the eye, since the muzzle may already stand past the glass.
                 Vector3 eye = from + direction * Vector3.Dot(main.transform.position - from, direction);
 
-                BreakGlassOnShot(eye, direction, bullet.Range);
-                if (!s_IsPlayerInsideClone) return;
+                SeamlessInteriorsMod.BreakGlassOnShot(eye, direction, bullet.Range);
+                if (!SeamlessInteriorsMod.s_IsPlayerInsideClone) return;
                 int best = FindOpenWindowCrossing(eye, direction, bullet.Range, out float distanceAlongRay, out Vector3 hit);
                 if (best < 0) return;
-                if (ShotBlockedInRoom(eye, direction, distanceAlongRay, s_WindowPortalOpenings[best].PaneRoot)) return;
+                if (ShotBlockedInRoom(eye, direction, distanceAlongRay, SeamlessInteriorsMod.s_WindowPortalOpenings[best].PaneRoot)) return;
 
                 bulletTransform.position = hit + WindowCrossingShift(best);
                 bullet.Range = Mathf.Max(bullet.Range - distanceAlongRay, 1f);
@@ -274,7 +274,7 @@ namespace SeamlessInteriors
         }
 
         // The game's glass colliders taken out of open windows, to put back when they shut.
-        private static readonly System.Collections.Generic.List<Collider> s_ShotGlassOff = new System.Collections.Generic.List<Collider>();
+        internal static readonly System.Collections.Generic.List<Collider> s_ShotGlassOff = new System.Collections.Generic.List<Collider>();
 
         // An arrow, stone or flare crossing an open window, or about to this step, is carried outside.
         // launch: the speed to judge by while the thing has none of its own yet. True once carried.
@@ -283,7 +283,7 @@ namespace SeamlessInteriors
             // Called for every arrow, stone and flare each physics step: Unity's null tests and math leave
             // garbage, so LiveObjectCheck.IsAlive and NoGarbageMath.cs until something actually crosses.
             if (s_ShotThroughFailed || !LiveObjectCheck.IsAlive(projectile)) return false;
-            if (!AnyWindowOpenForShots() && !AnyGlassToBreak()) return false;
+            if (!AnyWindowOpenForShots() && !SeamlessInteriorsMod.AnyGlassToBreak()) return false;
             try
             {
                 var rigidbody = projectile.GetComponent<Rigidbody>();
@@ -318,27 +318,27 @@ namespace SeamlessInteriors
                 float length = NoGarbageMath.Length(segment);
                 if (length < 0.01f) return false;
                 Vector3 segmentDirection = new Vector3(segment.x / length, segment.y / length, segment.z / length);
-                bool canBreak = IsFastEnoughToBreakGlass(velocity);
+                bool canBreak = SeamlessInteriorsMod.IsFastEnoughToBreakGlass(velocity);
                 // Closed glass in the way breaks first, unless an open gap is nearer; then the thing flies on through it.
-                if (canBreak && s_IsPlayerInsideClone)
+                if (canBreak && SeamlessInteriorsMod.s_IsPlayerInsideClone)
                 {
-                    int struck = FindClosedGlassCrossing(from, segmentDirection, length, out float glassDistance, out Vector3 glassHit, out int part);
+                    int struck = SeamlessInteriorsMod.FindClosedGlassCrossing(from, segmentDirection, length, out float glassDistance, out Vector3 glassHit, out int part);
                     if (struck >= 0)
                     {
                         int nearerOpen = FindOpenWindowCrossing(from, segmentDirection, length, out float openDistance, out Vector3 openHit);
-                        if (nearerOpen < 0 || glassDistance < openDistance) BreakRoomGlass(struck, part, glassHit);
+                        if (nearerOpen < 0 || glassDistance < openDistance) SeamlessInteriorsMod.BreakRoomGlass(struck, part, glassHit);
                     }
                 }
-                int best = s_IsPlayerInsideClone ? FindOpenWindowCrossing(from, segmentDirection, length, out float distanceAlongRay, out Vector3 hit) : -1;
+                int best = SeamlessInteriorsMod.s_IsPlayerInsideClone ? FindOpenWindowCrossing(from, segmentDirection, length, out float distanceAlongRay, out Vector3 hit) : -1;
                 if (best < 0)
                 {
-                    Vector3 inRoom; int roomWindow; OutsideInBuilding room;
+                    Vector3 inRoom; int roomWindow; SeamlessInteriorsMod.OutsideInBuilding room;
                     if (!FindOutsideOpenWindowCrossing(from, segmentDirection, length, out inRoom, out roomWindow, out room))
                     {
-                        if (!FindOutsideGlassCrossing(from, segmentDirection, length, out inRoom, out roomWindow, out room, out int aperture, out int breakPart, out float glassDistance)) return false;
+                        if (!SeamlessInteriorsMod.FindOutsideGlassCrossing(from, segmentDirection, length, out inRoom, out roomWindow, out room, out int aperture, out int breakPart, out float glassDistance)) return false;
                         if (breakPart != 0 && !canBreak) return false;
-                        if (breakPart != 0) BreakGlassPart(room.InstanceId, roomWindow, aperture, breakPart, NoGarbageMath.AddScaled(from, segmentDirection, glassDistance));
-                        if (IsPretendPaneKey(roomWindow)) return false;
+                        if (breakPart != 0) SeamlessInteriorsMod.BreakGlassPart(room.InstanceId, roomWindow, aperture, breakPart, NoGarbageMath.AddScaled(from, segmentDirection, glassDistance));
+                        if (SeamlessInteriorsMod.IsPretendPaneKey(roomWindow)) return false;
                     }
                     HoldRoomSolidFor(room, rigidbody);
                     Vector3 inShift = inRoom - current;
@@ -389,7 +389,7 @@ namespace SeamlessInteriors
         }
 
         // Every frame.
-        private static void TickThrownThroughWindows()
+        internal static void TickThrownThroughWindows()
         {
             for (int index = s_Thrown.Count - 1; index >= 0; index--)
             {
@@ -403,27 +403,27 @@ namespace SeamlessInteriors
         }
 
         // Every frame after the sashes: while a window is open the glass collider is off and the raised sash carries a box of its own; shut, the glass is given back.
-        private static void TickShotWindowColliders()
+        internal static void TickShotWindowColliders()
         {
             if (s_ShotThroughFailed) return;
             try
             {
                 var wantOff = new System.Collections.Generic.List<Collider>();
-                foreach (var sash in s_WindowSashes)
+                foreach (var sash in WindowSashes.s_WindowSashes)
                 {
                     if (!LiveObjectCheck.IsAlive(sash.GameObject)) continue;   // Unity's null tests leave garbage (NoGarbageMath.cs)
                     KeepSashBlock(sash);
                     // A broken pane stops nothing: its sash's block goes with the glass.
-                    bool broken = IsSashPaneBroken(sash);
+                    bool broken = SeamlessInteriorsMod.IsSashPaneBroken(sash);
                     var block = sash.GameObject.transform.Find("SI_SashBlock");
                     if (LiveObjectCheck.IsAlive(block) && block.gameObject.activeSelf == broken) block.gameObject.SetActive(!broken);
                     // The hall's glass is one for the whole building: its collider stays, the open pane is crossed by the redirect.
-                    if ((sash.Shown <= 0.01f && !IsPaneBroken(sash.Opening)) || sash.SharedGlass || sash.Opening >= s_WindowPortalOpenings.Count) continue;
-                    AddGlassColliders(s_WindowPortalOpenings[sash.Opening].Glass, wantOff);
+                    if ((sash.Shown <= 0.01f && !SeamlessInteriorsMod.IsPaneBroken(sash.Opening)) || sash.SharedGlass || sash.Opening >= SeamlessInteriorsMod.s_WindowPortalOpenings.Count) continue;
+                    AddGlassColliders(SeamlessInteriorsMod.s_WindowPortalOpenings[sash.Opening].Glass, wantOff);
                 }
                 // A broken window with no sash at all.
-                for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
-                    if (IsPaneBroken(index) && !HasSharedGlass(index)) AddGlassColliders(s_WindowPortalOpenings[index].Glass, wantOff);
+                for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalOpenings.Count; index++)
+                    if (SeamlessInteriorsMod.IsPaneBroken(index) && !SeamlessInteriorsMod.HasSharedGlass(index)) AddGlassColliders(SeamlessInteriorsMod.s_WindowPortalOpenings[index].Glass, wantOff);
                 for (int index = s_ShotGlassOff.Count - 1; index >= 0; index--)
                 {
                     var collider = s_ShotGlassOff[index];
@@ -444,7 +444,7 @@ namespace SeamlessInteriors
             }
         }
 
-        private static void AddGlassColliders(System.Collections.Generic.List<Renderer> glass, System.Collections.Generic.List<Collider> wantOff)
+        internal static void AddGlassColliders(System.Collections.Generic.List<Renderer> glass, System.Collections.Generic.List<Collider> wantOff)
         {
             if (glass == null) return;
             foreach (var renderer in glass)
@@ -466,9 +466,9 @@ namespace SeamlessInteriors
         private const float SASH_BLOCK_DEPTH = 0.03f;
 
         // A box over the sash's pane as a child of the sash, so it rides with it; grown by margin round its edges.
-        private static void PlaceOnSash(WindowSash sash, GameObject gameObject, BoxCollider box, float margin, float depth)
+        internal static void PlaceOnSash(WindowSash sash, GameObject gameObject, BoxCollider box, float margin, float depth)
         {
-            var opening = s_WindowPortalOpenings[sash.Opening];
+            var opening = SeamlessInteriorsMod.s_WindowPortalOpenings[sash.Opening];
             float top = sash.RailTop > sash.Seam ? sash.RailTop : sash.Seam + 0.03f;
             gameObject.transform.SetParent(sash.GameObject.transform, false);
             Vector3 shut = opening.GlassCenter + sash.Right * ((sash.EdgeLeft + sash.EdgeRight) * 0.5f)
@@ -492,7 +492,7 @@ namespace SeamlessInteriors
         }
 
         // Something in the room between the eye and the window takes the shot itself.
-        private static bool ShotBlockedInRoom(Vector3 eye, Vector3 direction, float distance, Transform window)
+        internal static bool ShotBlockedInRoom(Vector3 eye, Vector3 direction, float distance, Transform window)
         {
             Transform player = GameManager.GetPlayerTransform();
             var hits = Physics.RaycastAll(eye, direction, distance, Utils.m_WeaponProjectileCollisionLayerMask, QueryTriggerInteraction.Ignore);

@@ -18,7 +18,7 @@ namespace SeamlessInteriors
         private const string CLEAN_WINDOW_HOLD = "Cleaning";
         private const string OPEN_WINDOW_HOVER = "Open window", CLOSE_WINDOW_HOVER = "Close window";
         // The second line under a window's open and close text.
-        private const string OPEN_WINDOW_HOVER_WITH_CLEAN = OPEN_WINDOW_HOVER + RIGHT_CLEAN_HINT, CLOSE_WINDOW_HOVER_WITH_CLEAN = CLOSE_WINDOW_HOVER + RIGHT_CLEAN_HINT;
+        internal const string OPEN_WINDOW_HOVER_WITH_CLEAN = OPEN_WINDOW_HOVER + RIGHT_CLEAN_HINT, CLOSE_WINDOW_HOVER_WITH_CLEAN = CLOSE_WINDOW_HOVER + RIGHT_CLEAN_HINT;
         private const string RIGHT_CLEAN_HINT = "\nHold right mouse to clean";
 
         // The cleaning sound follows the progress ring: a cloth loop at a quarter level that fades over the hold's last quarter second and stops at once on release.
@@ -85,7 +85,7 @@ namespace SeamlessInteriors
                         if (!cleanTarget.Inside && WindowCoverLayers && !frosted) { float frostCover, snowCover; GetWindowCover(s_OutsideInInstanceId, cleanTarget.Index, false, out frostCover, out snowCover); frosted = frostCover >= 0.2f || (snowCover > 0.02f && !IsApertureBroken(cleanTarget.Index)); }
                         // An open window's snow outside can be wiped from inside.
                         bool sash = IsSashTarget(cleanTarget);
-                        if (sash && !frosted && IsAnySashOpen(cleanTarget.Index)) { float frostCover, snowCover; GetRoomPaneCover(cleanTarget.Index, out frostCover, out snowCover); frosted = snowCover > 0.02f; }
+                        if (sash && !frosted && WindowSashes.IsAnySashOpen(cleanTarget.Index)) { float frostCover, snowCover; GetRoomPaneCover(cleanTarget.Index, out frostCover, out snowCover); frosted = snowCover > 0.02f; }
                         // A window that opens keeps its target, frosted or not.
                         bool shown = frosted || sash;
                         if (cleanTarget.GameObject.activeSelf != shown) cleanTarget.GameObject.SetActive(shown);
@@ -443,7 +443,7 @@ namespace SeamlessInteriors
             // On a window that opens, the interact hold opens or shuts it; the right button cleans.
             if (IsSashTarget(target) && !target.RightHeld)
             {
-                ToggleWindowOpen(TargetState(target), target.GameObject);
+                WindowSashes.ToggleWindowOpen(TargetState(target), target.GameObject);
                 SetSashHoldText(target);
                 return;
             }
@@ -460,7 +460,7 @@ namespace SeamlessInteriors
                     id = s_WindowPortalInstanceId;
                     SetWindowPaneCleared(target.Index, true);
                     // Through an open window the snow outside is in reach too.
-                    if (IsAnySashOpen(target.Index))
+                    if (WindowSashes.IsAnySashOpen(target.Index))
                     {
                         int window = target.Index < s_WindowPortalSpot.Count ? s_WindowPortalSpot[target.Index] : -1;
                         if (window >= 0) ClearWindowSnow(id, window, false);
@@ -491,7 +491,7 @@ namespace SeamlessInteriors
             }
         }
 
-        private static bool IsSashTarget(CleanTarget target) { return target.Inside && !target.CleanOnly && SashOfState(TargetState(target)) != null; }
+        private static bool IsSashTarget(CleanTarget target) { return target.Inside && !target.CleanOnly && WindowSashes.SashOfState(TargetState(target)) != null; }
 
         private static int TargetState(CleanTarget target) { return target.StateId >= 0 ? target.StateId : target.Index; }
 
@@ -499,22 +499,22 @@ namespace SeamlessInteriors
         private static void SetSashHoldText(CleanTarget target)
         {
             if (target.Hold == null || target.RightHeld) return;
-            bool open = IsRoomWindowOpen(s_WindowPortalInstanceId, TargetState(target));
+            bool open = WindowSashes.IsRoomWindowOpen(s_WindowPortalInstanceId, TargetState(target));
             string text = open ? "Closing" : "Opening";
             if (target.Hold.HoldText != text) target.Hold.HoldText = text;
             string hover = open ? CLOSE_WINDOW_HOVER_WITH_CLEAN : OPEN_WINDOW_HOVER_WITH_CLEAN;
             SetTargetHover(target, hover);
-            if (target.Hold.HoldTime != SASH_OPEN_HOLD_SECONDS) target.Hold.HoldTime = SASH_OPEN_HOLD_SECONDS;
+            if (target.Hold.HoldTime != WindowSashes.SASH_OPEN_HOLD_SECONDS) target.Hold.HoldTime = WindowSashes.SASH_OPEN_HOLD_SECONDS;
         }
 
         // The right button cleans: pressed on a frosted window with nothing in hand it starts the window's own hold, so the game's ring fills as for the interact button.
         private const float RIGHT_CLEAN_REACH = 2.5f;
         private const int RIGHT_MOUSE_BUTTON = 1;
-        private static CleanTarget s_RightCleanTarget;
+        internal static CleanTarget s_RightCleanTarget;
         private static int s_RightCleanStartFrame;
         // The hold the right button runs: the window's own, or one borrowed from a climb or sash-close target in front of it.
         private static TimedHoldInteraction s_RightCleanHold;
-        private static object s_RightCleanBorrowedFrom;
+        internal static object s_RightCleanBorrowedFrom;
         private static System.Action s_RightCleanRestore;
 
         private static void TickRightClickClean()
@@ -566,7 +566,7 @@ namespace SeamlessInteriors
 
         // A right-button clean running on a window's own target: the game runs only the hold under the crosshair,
         // so no target may come up in front of it until the clean ends.
-        private static bool RightCleanHoldsOwnTarget(int roomWindow)
+        internal static bool RightCleanHoldsOwnTarget(int roomWindow)
         {
             var target = s_RightCleanTarget;
             return target != null && target.Inside && target.Index == roomWindow && s_RightCleanBorrowedFrom == null;
@@ -582,29 +582,29 @@ namespace SeamlessInteriors
         private static CleanTarget CleanTargetInFrontOf(GameObject underCrosshair, out TimedHoldInteraction hold, out object borrowedFrom, out System.Action restore)
         {
             hold = null; borrowedFrom = null; restore = null;
-            foreach (var climbTarget in s_ClimbTargets)
+            foreach (var climbTarget in WindowClimb.s_ClimbTargets)
             {
                 if (climbTarget.GameObject != underCrosshair || climbTarget.FromOutside) continue;
                 var cleanTarget = SashCleanTargetOf(climbTarget.RoomWindow);
                 if (cleanTarget == null) return null;
                 hold = climbTarget.Hold; borrowedFrom = climbTarget;
-                restore = () => RestoreClimbHold(climbTarget);
+                restore = () => WindowClimb.RestoreClimbHold(climbTarget);
                 return cleanTarget;
             }
-            foreach (var closeTarget in s_SashCloseTargets)
+            foreach (var closeTarget in SashCloseTargets.s_SashCloseTargets)
             {
                 if (closeTarget.GameObject != underCrosshair) continue;
                 var cleanTarget = SashCleanTargetOf(closeTarget.Sash.Opening);
                 if (cleanTarget == null) return null;
                 hold = closeTarget.Hold; borrowedFrom = closeTarget;
-                restore = () => RestoreSashCloseHold(closeTarget);
+                restore = () => SashCloseTargets.RestoreSashCloseHold(closeTarget);
                 return cleanTarget;
             }
             return null;
         }
 
         // A borrowed right-button hold ran out: the window behind it is cleaned when the hold was full.
-        private static bool FinishBorrowedRightClean(object borrowedFrom, bool full)
+        internal static bool FinishBorrowedRightClean(object borrowedFrom, bool full)
         {
             var target = s_RightCleanTarget;
             if (target == null || borrowedFrom == null || s_RightCleanBorrowedFrom != borrowedFrom) return false;
@@ -615,7 +615,7 @@ namespace SeamlessInteriors
         }
 
         // After a right-button hold the held target's own texts and time come back.
-        private static void EndRightClean(CleanTarget target)
+        internal static void EndRightClean(CleanTarget target)
         {
             if (target == null || !target.RightHeld) return;
             target.RightHeld = false;
@@ -686,7 +686,7 @@ namespace SeamlessInteriors
         private const int CROSSHAIR_RAY_MASK = 0x83F9040;
 
         // Other walk-through targets of this mod the crosshair must find the same way (window climbs, blown-in snow).
-        private static readonly List<GameObject> s_ExtraCrosshairTargets = new List<GameObject>();
+        internal static readonly List<GameObject> s_ExtraCrosshairTargets = new List<GameObject>();
 
         internal static GameObject CleanTargetBeforeCrosshairHit(float range, GameObject found)
         {

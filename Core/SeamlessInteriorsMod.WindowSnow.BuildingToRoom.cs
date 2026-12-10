@@ -274,7 +274,7 @@ namespace SeamlessInteriors
         }
 
         // The flat snow on the glass: marching squares over the glass's own rectangle.
-        private class GlassSnowFill
+        internal class GlassSnowFill
         {
             private readonly Vector3 m_Origin, m_AcrossAxis, m_UpAxis, m_Out;
             private readonly float m_Width, m_Height;

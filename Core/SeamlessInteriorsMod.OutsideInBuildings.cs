@@ -11,7 +11,7 @@ namespace SeamlessInteriors
         // A blank building is bound when there is none, so nothing here is ever null.
         private static readonly OutsideInBuilding s_OutsideInNone = new OutsideInBuilding();
         private static OutsideInBuilding s_OutsideIn = s_OutsideInNone;
-        private static readonly List<OutsideInBuilding> s_OutsideInBuildings = new List<OutsideInBuilding>();
+        internal static readonly List<OutsideInBuilding> s_OutsideInBuildings = new List<OutsideInBuilding>();
 
         // Buildings whose setup failed, so they are not set up again every frame. Cleared with
         // everything else.
@@ -45,7 +45,7 @@ namespace SeamlessInteriors
             return -1;
         }
 
-        private sealed class OutsideInBuilding
+        internal sealed class OutsideInBuilding
         {
             // Decided each frame by ChooseOutsideInHeldRooms, acted on by the tick.
             public bool WantHeld;

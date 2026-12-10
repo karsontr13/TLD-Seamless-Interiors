@@ -104,13 +104,13 @@ namespace SeamlessInteriors
             Wind wind = GameManager.GetWindComponent();
             Vector3 travel = LiveObjectCheck.IsAlive(wind) ? wind.m_CurrentDirection : Vector3.zero;
             float flatLength = (float)System.Math.Sqrt(travel.x * travel.x + travel.z * travel.z);
-            float windShare = flatLength < WIND_DIRECTION_MINIMUM_LENGTH ? 0f : Mathf.Clamp01(wind.m_CurrentMPH / DRIFT_FULL_WIND_MILES_PER_HOUR);
+            float windShare = flatLength < WindowWeather.WIND_DIRECTION_MINIMUM_LENGTH ? 0f : Mathf.Clamp01(wind.m_CurrentMPH / DRIFT_FULL_WIND_MILES_PER_HOUR);
             for (int index = 0; index < DRIFT_WIND_DIRECTIONS; index++)
             {
                 if (snowWeight <= 0f || windShare <= 0f) { s_WindowDriftRate[index] = 0f; continue; }
                 Vector3 outward = DriftDirectionOutward(index);
                 float alignment = -(travel.x * outward.x + travel.z * outward.z) / flatLength;
-                s_WindowDriftRate[index] = alignment < WIND_INTO_WINDOW_MINIMUM_ALIGNMENT ? 0f : snowWeight * windShare;
+                s_WindowDriftRate[index] = alignment < WindowWeather.WIND_INTO_WINDOW_MINIMUM_ALIGNMENT ? 0f : snowWeight * windShare;
             }
         }
 
@@ -204,7 +204,7 @@ namespace SeamlessInteriors
             {
                 float drift = DriftOf(instanceId, index);
                 float next = drift;
-                bool open = IsOpeningOpenToAir(index);
+                bool open = WindowWeather.IsOpeningOpenToAir(index);
 
                 // Everything blown in since this window was last brought up to date, here or while nobody was.
                 int direction = DriftDirectionOf(index);
@@ -264,7 +264,7 @@ namespace SeamlessInteriors
 
             var opening = s_WindowPortalOpenings[index];
             Vector3 inward = new Vector3(-opening.Outward.x, 0f, -opening.Outward.z);
-            if (inward.sqrMagnitude < WIND_DIRECTION_MINIMUM_LENGTH) return windowDrift;
+            if (inward.sqrMagnitude < WindowWeather.WIND_DIRECTION_MINIMUM_LENGTH) return windowDrift;
             inward.Normalize();
             Vector3 across = Vector3.Cross(Vector3.up, inward);
             Transform root = opening.PaneRoot != null ? opening.PaneRoot.root : null;

@@ -258,7 +258,7 @@ namespace SeamlessInteriors
             return bestPairs > 0;
         }
 
-        private sealed class PatternSearch
+        internal sealed class PatternSearch
         {
             public List<Vector3> RoomCenters, RoomOutward, ShellCenters, ShellOutward;
             public int[] Current, Best;

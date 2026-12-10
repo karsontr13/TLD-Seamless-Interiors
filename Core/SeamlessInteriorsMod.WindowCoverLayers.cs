@@ -38,7 +38,7 @@ namespace SeamlessInteriors
         private const float COVER_ROOM_SIDE_FROST_IN = 0.014f, COVER_ROOM_SIDE_STAND_OFF = 0.0005f;
         private const float COVER_ROOM_SIDE_DEPTH = 0.007f, COVER_ROOM_SIDE_REACH = 0.005f;
 
-        private class WindowCoverLayer
+        internal class WindowCoverLayer
         {
             public int Opening, Seed;
             public int FrostSize = COVER_FROST_SIZE;
@@ -86,9 +86,9 @@ namespace SeamlessInteriors
             public long PrepareMilliseconds;
         }
 
-        private static readonly List<WindowCoverLayer> s_CoverLayers = new List<WindowCoverLayer>();
-        private static string s_CoverLayersInstance;
-        private static int s_CoverLayersBuilt;
+        internal static readonly List<WindowCoverLayer> s_CoverLayers = new List<WindowCoverLayer>();
+        internal static string s_CoverLayersInstance;
+        internal static int s_CoverLayersBuilt;
         private static float s_CoverNextTick;
         private static bool s_CoverDirty;
         // The room the layers failed in; another room or save tries again.
@@ -322,7 +322,7 @@ namespace SeamlessInteriors
 
         // A window's frost tables, packed: 11 bytes a pixel. Read only once made,
         // so windows of the same size, seed and shape share one set.
-        private sealed class CoverTables
+        internal sealed class CoverTables
         {
             public byte[] Vein, Grain, HazeGain, GlassAlpha, GlassR, GlassG, GlassB;
             public ushort[] VeinTime, HazeTime;
@@ -406,7 +406,7 @@ namespace SeamlessInteriors
 
         // Frost ferns: stems grow in from every edge with side branches, each pixel noting when growth reaches it.
         // Runs off the main thread, so plain managed code only.
-        private class FrostSketch
+        internal class FrostSketch
         {
             public int Size;
             public float Aspect;
@@ -1333,7 +1333,7 @@ namespace SeamlessInteriors
                 string id = WindowCoverLayers ? s_WindowPortalInstanceId : null;
                 // The raised sash made for the view from outside holds the glass cut in half until it is
                 // taken down; measured then, the lower pane got no frost.
-                if (id != null && id != s_CoverLayersInstance && HasOutsideSashes(id)) return;
+                if (id != null && id != s_CoverLayersInstance && WindowSashes.HasOutsideSashes(id)) return;
                 if (id != s_CoverLayersInstance || (id != null && s_CoverLayers.Count != s_WindowPortalOpenings.Count))
                 {
                     TeardownWindowCoverLayers();

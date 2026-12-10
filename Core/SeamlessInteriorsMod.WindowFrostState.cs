@@ -535,7 +535,7 @@ namespace SeamlessInteriors
             s_RoomWindowCleanedHour.Clear();
             s_WindowSnowFrom.Clear();
             s_RoomWindowSnowFrom.Clear();
-            s_RoomWindowOpen.Clear();
+            WindowSashes.s_RoomWindowOpen.Clear();
             s_RoomWindowBrokenParts.Clear();
             s_RoomWindowDrift.Clear();
             s_RoomWindowDriftFrom.Clear();
@@ -563,7 +563,7 @@ namespace SeamlessInteriors
                 s_RoomWindowCleanedHour.Clear();
                 s_WindowSnowFrom.Clear();
                 s_RoomWindowSnowFrom.Clear();
-                s_RoomWindowOpen.Clear();
+                WindowSashes.s_RoomWindowOpen.Clear();
                 s_RoomWindowBrokenParts.Clear();
                 s_RoomWindowDrift.Clear();
                 s_RoomWindowDriftFrom.Clear();
@@ -610,7 +610,7 @@ namespace SeamlessInteriors
                 // Absent from files written by older versions: every window shut.
                 var open = new Dictionary<int, bool>();
                 ReadWindowList(json, "\"roomOpen\"", true, open);
-                if (open.Count > 0) s_RoomWindowOpen[instanceId] = new HashSet<int>(open.Keys);
+                if (open.Count > 0) WindowSashes.s_RoomWindowOpen[instanceId] = new HashSet<int>(open.Keys);
 
                 // Absent from files written by older versions: every pane whole. Read as window, broken parts.
                 var broken = new Dictionary<int, float>();
@@ -727,7 +727,7 @@ namespace SeamlessInteriors
             bool anyRoomSnow = s_RoomWindowSnowFrom.TryGetValue(instanceId, out roomSnowFrom) && roomSnowFrom.Count > 0;
             HashSet<int> openSet;
             var openList = new List<int>();
-            if (s_RoomWindowOpen.TryGetValue(instanceId, out openSet)) openList.AddRange(openSet);
+            if (WindowSashes.s_RoomWindowOpen.TryGetValue(instanceId, out openSet)) openList.AddRange(openSet);
             openList.Sort();
             Dictionary<int, int> brokenParts;
             var broken = new Dictionary<int, float>();

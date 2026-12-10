@@ -956,7 +956,7 @@ namespace SeamlessInteriors
         private static void DisableInteriorCollisionForOutsideIn(GameObject interior)
         {
             // No Clear() here: this runs every frame and the record must accumulate so teardown can restore everything; the room stays solid while something thrown in settles.
-            if (RoomHeldSolidForThrownIn(interior)) return;
+            if (ShootThroughWindow.RoomHeldSolidForThrownIn(interior)) return;
             var colliders = interior.GetComponentsInChildren<Collider>(true);
             for (int index = 0; index < colliders.Length; index++)
             {

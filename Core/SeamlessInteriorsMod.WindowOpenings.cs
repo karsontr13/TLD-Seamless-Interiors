@@ -1630,7 +1630,7 @@ namespace SeamlessInteriors
                 }
 
                 Transform sheetTransform = sheet.transform;
-                var world = WorldVerts(filter);
+                var world = WindowSashes.WorldVerts(filter);
                 var pieces = PieceBounds(world, parent);
 
                 foreach (var pair in pieces)
@@ -1678,7 +1678,7 @@ namespace SeamlessInteriors
                         Vector3[] wallPoints;
                         if (!wallPointsByFilter.TryGetValue(filterId, out wallPoints))
                         {
-                            wallPoints = WorldVerts(wallFilter);
+                            wallPoints = WindowSashes.WorldVerts(wallFilter);
                             wallPointsByFilter[filterId] = wallPoints;
                         }
                         for (int vertexIndex = 0; vertexIndex < wallPoints.Length; vertexIndex++)

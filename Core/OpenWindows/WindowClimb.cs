@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class WindowClimb
     {
         // An open window can be climbed through: a hold on the gap its open sash leaves moves the player to the other side behind the door's fade.
         private const float CLIMB_HOLD_SECONDS = 1.5f;
@@ -30,20 +30,20 @@ namespace SeamlessInteriors
         private const float CLIMB_FALL_SPRAIN_MINIMUM_DROP_METRES = 2.5f;
         private const string CLIMB_FALL_SPRAIN_CAUSE = "GAMEPLAY_Fall";
         // A sash at least this far open leaves room to climb through.
-        private const float CLIMB_OPEN_SHOWN = 0.95f;
+        internal const float CLIMB_OPEN_SHOWN = 0.95f;
         private const float CLIMB_TICK_SECONDS = 0.25f;
 
         // A gap that moved or grew by more than this gets its target made again.
         private const float CLIMB_GAP_CHANGE_METRES = 0.01f;
 
-        private static readonly List<ClimbTarget> s_ClimbTargets = new List<ClimbTarget>();
+        internal static readonly List<ClimbTarget> s_ClimbTargets = new List<ClimbTarget>();
 
         private static readonly List<ClimbGap> s_ClimbGaps = new List<ClimbGap>();
         private static float s_ClimbNextTick;
         private static bool s_ClimbFailed;
 
         // Every frame from OnUpdate; four times a second the targets follow which windows stand open near the player.
-        private static void TickWindowClimbs()
+        internal static void TickWindowClimbs()
         {
             if (s_ClimbFailed) return;
             try
@@ -52,9 +52,9 @@ namespace SeamlessInteriors
                 float real = Time.realtimeSinceStartup;
                 if (real < s_ClimbNextTick) return;
                 s_ClimbNextTick = real + CLIMB_TICK_SECONDS;
-                KeepSashCloseTargets();
+                SashCloseTargets.KeepSashCloseTargets();
                 foreach (var target in s_ClimbTargets) target.Seen = false;
-                if (s_IsPlayerInsideClone) KeepInsideClimbs();
+                if (SeamlessInteriorsMod.s_IsPlayerInsideClone) KeepInsideClimbs();
                 else KeepOutsideClimbs();
                 for (int index = s_ClimbTargets.Count - 1; index >= 0; index--)
                     if (!s_ClimbTargets[index].Seen || !LiveObjectCheck.IsAlive(s_ClimbTargets[index].GameObject)) DropClimbTarget(index);
@@ -63,13 +63,13 @@ namespace SeamlessInteriors
             {
                 s_ClimbFailed = true;
                 try { for (int index = s_ClimbTargets.Count - 1; index >= 0; index--) DropClimbTarget(index); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[WINDOW-CLIMB] DropClimbTarget failed", cleanupException); }
-                try { for (int index = s_SashCloseTargets.Count - 1; index >= 0; index--) DropSashCloseTarget(index); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[WINDOW-CLIMB] DropSashCloseTarget failed", cleanupException); }
+                try { for (int index = SashCloseTargets.s_SashCloseTargets.Count - 1; index >= 0; index--) SashCloseTargets.DropSashCloseTarget(index); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[WINDOW-CLIMB] DropSashCloseTarget failed", cleanupException); }
                 ModLogger.ErrorOnce("[WINDOW-CLIMB] Turned off after an error", exception);
             }
         }
 
         // Across the window towards its right as seen from the room; the same rule outside keeps the two sides' gaps in step.
-        private static Vector3 ClimbAcross(Vector3 up, Vector3 outward) { return Vector3.Cross(up, outward).normalized; }
+        internal static Vector3 ClimbAcross(Vector3 up, Vector3 outward) { return Vector3.Cross(up, outward).normalized; }
 
         private static void AddSashGap(WindowSash sash, InteriorWindowOpening opening)
         {
@@ -104,7 +104,7 @@ namespace SeamlessInteriors
         }
 
         // Gaps under one state key make one gap, their joined rectangle.
-        private static void JoinClimbGap(int stateKey, float left, float right, float bottom, float top)
+        internal static void JoinClimbGap(int stateKey, float left, float right, float bottom, float top)
         {
             for (int index = 0; index < s_ClimbGaps.Count; index++)
             {
@@ -125,20 +125,20 @@ namespace SeamlessInteriors
 
         private static void KeepInsideClimbs()
         {
-            string instanceId = s_WindowPortalInstanceId;
+            string instanceId = SeamlessInteriorsMod.s_WindowPortalInstanceId;
             if (instanceId == null || PlayerLocation.PlayerInteriorId != instanceId) return;
-            for (int index = 0; index < s_WindowPortalOpenings.Count; index++)
+            for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalOpenings.Count; index++)
             {
                 // Only a window paired to the building's own has a place outside to land.
-                if (index >= s_WindowPortalSpot.Count || s_WindowPortalSpot[index] < 0) continue;
-                var opening = s_WindowPortalOpenings[index];
+                if (index >= SeamlessInteriorsMod.s_WindowPortalSpot.Count || SeamlessInteriorsMod.s_WindowPortalSpot[index] < 0) continue;
+                var opening = SeamlessInteriorsMod.s_WindowPortalOpenings[index];
                 s_ClimbGaps.Clear();
-                foreach (var sash in s_WindowSashes)
-                    if (sash.Opening == index && IsSashOpenToAir(sash)) AddSashGap(sash, opening);
-                AddBrokenPartGaps(instanceId, index, opening, index);
+                foreach (var sash in WindowSashes.s_WindowSashes)
+                    if (sash.Opening == index && WindowWeather.IsSashOpenToAir(sash)) AddSashGap(sash, opening);
+                SeamlessInteriorsMod.AddBrokenPartGaps(instanceId, index, opening, index);
                 foreach (var gap in s_ClimbGaps)
                 {
-                    if (!IsClimbable(gap) || MarkClimbTarget(false, instanceId, index, -1, gap) || RightCleanHoldsOwnTarget(index)) continue;
+                    if (!IsClimbable(gap) || MarkClimbTarget(false, instanceId, index, -1, gap) || SeamlessInteriorsMod.RightCleanHoldsOwnTarget(index)) continue;
                     Vector3 across = ClimbAcross(opening.Up, opening.Outward);
                     Vector3 center = opening.GlassCenter + across * ((gap.Left + gap.Right) * 0.5f) + opening.Up * ((gap.Bottom + gap.Top) * 0.5f);
                     AddClimbTarget(false, instanceId, index, -1, gap, center, -opening.Outward, opening.Up, gap.Right - gap.Left, gap.Top - gap.Bottom);
@@ -151,7 +151,7 @@ namespace SeamlessInteriors
 
         private static void KeepOutsideClimbs()
         {
-            foreach (var outsideInBuilding in s_OutsideInBuildings)
+            foreach (var outsideInBuilding in SeamlessInteriorsMod.s_OutsideInBuildings)
             {
                 if (outsideInBuilding == null || !outsideInBuilding.Borrowed) continue;
                 if (outsideInBuilding.Instance == null || outsideInBuilding.Instance.Config == null || !outsideInBuilding.Instance.Config.IsParked) continue;
@@ -166,10 +166,10 @@ namespace SeamlessInteriors
                     var opening = outsideInBuilding.ApertureOpenings[apertureIndex];
                     s_ClimbGaps.Clear();
                     // The open sash held for the view from outside, and the broken glass.
-                    foreach (var held in s_OutsideSashes)
+                    foreach (var held in WindowSashes.s_OutsideSashes)
                         if (held.InstanceId == instanceId && held.RoomWindow == roomWindow)
-                            foreach (var sash in SashesOf(held)) AddSashGap(sash, opening);
-                    AddBrokenPartGaps(instanceId, roomWindow, opening, roomWindow);
+                            foreach (var sash in ShootThroughWindow.SashesOf(held)) AddSashGap(sash, opening);
+                    SeamlessInteriorsMod.AddBrokenPartGaps(instanceId, roomWindow, opening, roomWindow);
                     if (s_ClimbGaps.Count == 0) continue;
                     // The room's gap laid on the building's window, scaled to its size; a double window's room window spans both halves, as its view does.
                     bool spansHalves = aperture.ViewWidth > aperture.Width + DOUBLE_WINDOW_VIEW_WIDER_METRES;
@@ -231,20 +231,20 @@ namespace SeamlessInteriors
             hold.AddEventCallback(InteractionEventType.HoldEnd, done);
 
             s_ClimbTargets.Add(target);
-            s_ExtraCrosshairTargets.Add(gameObject);
+            SeamlessInteriorsMod.s_ExtraCrosshairTargets.Add(gameObject);
         }
 
         // The game's hold does not stop on release by itself: letting go of the interact button stops a climb or a closing.
         private static void CancelReleasedHolds()
         {
             foreach (var target in s_ClimbTargets)
-                if (target.Hold != null && target.Hold.IsActive && s_RightCleanBorrowedFrom != target && InputManager.GetInteractReleased(target.Hold)) target.Hold.CancelHold();
-            foreach (var closeTarget in s_SashCloseTargets)
-                if (closeTarget.Hold != null && closeTarget.Hold.IsActive && s_RightCleanBorrowedFrom != closeTarget && InputManager.GetInteractReleased(closeTarget.Hold)) closeTarget.Hold.CancelHold();
+                if (target.Hold != null && target.Hold.IsActive && SeamlessInteriorsMod.s_RightCleanBorrowedFrom != target && InputManager.GetInteractReleased(target.Hold)) target.Hold.CancelHold();
+            foreach (var closeTarget in SashCloseTargets.s_SashCloseTargets)
+                if (closeTarget.Hold != null && closeTarget.Hold.IsActive && SeamlessInteriorsMod.s_RightCleanBorrowedFrom != closeTarget && InputManager.GetInteractReleased(closeTarget.Hold)) closeTarget.Hold.CancelHold();
         }
 
         // A climb target's own hold text and time, after the right button borrowed it for cleaning.
-        private static void RestoreClimbHold(ClimbTarget target)
+        internal static void RestoreClimbHold(ClimbTarget target)
         {
             if (target.Hold == null) return;
             target.Hold.HoldText = target.FromOutside ? CLIMB_IN_HOLD_TEXT : CLIMB_OUT_HOLD_TEXT;
@@ -254,10 +254,10 @@ namespace SeamlessInteriors
         private static void DropClimbTarget(int index)
         {
             var target = s_ClimbTargets[index];
-            if (s_RightCleanBorrowedFrom == target && s_RightCleanTarget != null) EndRightClean(s_RightCleanTarget);
+            if (SeamlessInteriorsMod.s_RightCleanBorrowedFrom == target && SeamlessInteriorsMod.s_RightCleanTarget != null) SeamlessInteriorsMod.EndRightClean(SeamlessInteriorsMod.s_RightCleanTarget);
             s_ClimbTargets.RemoveAt(index);
             if (target.GameObject == null) return;
-            s_ExtraCrosshairTargets.Remove(target.GameObject);
+            SeamlessInteriorsMod.s_ExtraCrosshairTargets.Remove(target.GameObject);
             if (LiveObjectCheck.IsAlive(target.GameObject)) Object.Destroy(target.GameObject);
         }
 
@@ -267,7 +267,7 @@ namespace SeamlessInteriors
             bool full = !target.Cancelled && (target.Hold == null || target.Hold.NormalizedProgress >= CLIMB_FULL_HOLD_SHARE);
             target.Cancelled = false;
             // Started with the right button, the hold cleans the window instead.
-            if (FinishBorrowedRightClean(target, full)) return;
+            if (SeamlessInteriorsMod.FinishBorrowedRightClean(target, full)) return;
             if (!full) return;
             string instanceId = target.InstanceId;
             int roomWindow = target.RoomWindow, aperture = target.Aperture;
@@ -277,7 +277,7 @@ namespace SeamlessInteriors
 
         private static SeamlessInteriorInstance FindActiveInstance(string instanceId)
         {
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
                 if (instance != null && instance.Config != null && instance.Config.ResolvedInstanceId == instanceId) return instance;
             return null;
         }
@@ -285,21 +285,21 @@ namespace SeamlessInteriors
         // Out on to the ground below the building's own window, facing away from it.
         private static void ClimbOut(string instanceId, int roomWindow)
         {
-            if (!s_IsPlayerInsideClone || PlayerLocation.PlayerInteriorId != instanceId || s_WindowPortalInstanceId != instanceId) return;
+            if (!SeamlessInteriorsMod.s_IsPlayerInsideClone || PlayerLocation.PlayerInteriorId != instanceId || SeamlessInteriorsMod.s_WindowPortalInstanceId != instanceId) return;
             var instance = FindActiveInstance(instanceId);
-            if (instance == null || instance.ExteriorShell == null || roomWindow >= s_WindowPortalSpot.Count || roomWindow >= s_WindowPortalWorldOutward.Count) return;
-            int spotIndex = s_WindowPortalSpot[roomWindow];
+            if (instance == null || instance.ExteriorShell == null || roomWindow >= SeamlessInteriorsMod.s_WindowPortalSpot.Count || roomWindow >= SeamlessInteriorsMod.s_WindowPortalWorldOutward.Count) return;
+            int spotIndex = SeamlessInteriorsMod.s_WindowPortalSpot[roomWindow];
             WindowSpot[] spots;
-            if (spotIndex < 0 || !TryGetShellWindows(instance, out spots) || spotIndex >= spots.Length) return;
+            if (spotIndex < 0 || !SeamlessInteriorsMod.TryGetShellWindows(instance, out spots) || spotIndex >= spots.Length) return;
 
             var spot = spots[spotIndex];
             Vector3 windowCenter = instance.ExteriorShell.transform.TransformPoint(new Vector3(spot.X, spot.Y, spot.Z));
-            Vector3 outward = s_WindowPortalWorldOutward[roomWindow];
+            Vector3 outward = SeamlessInteriorsMod.s_WindowPortalWorldOutward[roomWindow];
             Vector3 sillPoint = windowCenter - Vector3.up * (spot.Height * 0.5f) + outward * CLIMB_LANDING_METRES;
             Vector3 landing = FirstSurfaceBelow(sillPoint);
             float dropInMeters = sillPoint.y - landing.y;
 
-            NotifyPortalUsed();
+            SeamlessInteriorsMod.NotifyPortalUsed();
             PortalMagicPatch.LeaveRoomTo(instance, landing, Quaternion.LookRotation(outward, Vector3.up), "climbed out of a window");
             if (dropInMeters >= CLIMB_FALL_SPRAIN_MINIMUM_DROP_METRES) SprainAnkleAfterWindowFall(dropInMeters);
         }
@@ -341,12 +341,12 @@ namespace SeamlessInteriors
         // In on to the room's floor below its window, facing into the room.
         private static void ClimbIn(string instanceId, int roomWindow, int aperture)
         {
-            if (s_IsPlayerInsideClone) return;
+            if (SeamlessInteriorsMod.s_IsPlayerInsideClone) return;
             var instance = FindActiveInstance(instanceId);
             if (instance == null || !OnDemandBuild.IsBuiltAndReadyForPlay(instance)) return;
             InteriorWindowOpening opening = default(InteriorWindowOpening);
             bool found = false;
-            foreach (var outsideInBuilding in s_OutsideInBuildings)
+            foreach (var outsideInBuilding in SeamlessInteriorsMod.s_OutsideInBuildings)
             {
                 if (outsideInBuilding == null || outsideInBuilding.InstanceId != instanceId || aperture < 0 || aperture >= outsideInBuilding.ApertureOpenings.Count) continue;
                 opening = outsideInBuilding.ApertureOpenings[aperture];
@@ -359,7 +359,7 @@ namespace SeamlessInteriors
             Vector3 sillPoint = opening.GlassCenter - opening.Up * (opening.Height * 0.5f) + inward * CLIMB_LANDING_METRES;
             Quaternion facing = Quaternion.LookRotation(inward, Vector3.up);
 
-            NotifyPortalUsed();
+            SeamlessInteriorsMod.NotifyPortalUsed();
             PortalMagicPatch.EnterRoomAt(instance, () => FirstSurfaceBelow(sillPoint), spawnPosition => facing, "climbed in through a window");
         }
     }

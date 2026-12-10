@@ -26,7 +26,7 @@ namespace SeamlessInteriors
         private const float HALL_MULLION_NEAR = 0.19f, HALL_MULLION_FAR = 0.42f;
         private const float HALL_TRANSOM_LOW = -0.37f, HALL_TRANSOM_HIGH = -0.17f;
 
-        private static bool IsHallWindow(InteriorWindowOpening opening) { return IsWindowModel(opening, HALL_GLASS_MODELS); }
+        private static bool IsHallWindow(InteriorWindowOpening opening) { return WindowSashes.IsWindowModel(opening, HALL_GLASS_MODELS); }
 
         // ─── SQUARING THE FRAME ───
 
@@ -55,7 +55,7 @@ namespace SeamlessInteriors
         private static bool HasHallGlass(GameObject root)
         {
             foreach (var child in root.GetComponentsInChildren<Transform>(true))
-                if (StartsWithModel(child.name, HALL_GLASS_MODELS)) return true;
+                if (WindowSashes.StartsWithModel(child.name, HALL_GLASS_MODELS)) return true;
             return false;
         }
 
@@ -92,8 +92,8 @@ namespace SeamlessInteriors
                     glassMeshFilter.sharedMesh = copy;
                 }
 
-                var frameWorld = WorldVerts(frameMeshFilter);
-                var glassWorld = WorldVerts(glassMeshFilter);
+                var frameWorld = WindowSashes.WorldVerts(frameMeshFilter);
+                var glassWorld = WindowSashes.WorldVerts(glassMeshFilter);
                 // Plain arrays: the game's array type is copied on the way into a call, and the changes were lost.
                 Vector3[] frameLocal = frameMeshFilter.sharedMesh.vertices;
                 Vector3[] glassLocal = glassMeshFilter.sharedMesh.vertices;
@@ -158,7 +158,7 @@ namespace SeamlessInteriors
                         copy.name = meshFilter.sharedMesh.name + "_SI";
                         meshFilter.sharedMesh = copy;
                     }
-                    var world = WorldVerts(meshFilter);
+                    var world = WindowSashes.WorldVerts(meshFilter);
                     Vector3[] local = meshFilter.sharedMesh.vertices;
                     var toLocal = meshFilter.transform.worldToLocalMatrix;
                     foreach (int apertureIndex in big)
@@ -372,7 +372,7 @@ namespace SeamlessInteriors
         }
 
         // Every frame from the open windows' tick: the top stands while the window's casements are shut.
-        private static void ShowMullionTop(SeamlessInteriorInstance instance, int aperture, bool shut)
+        internal static void ShowMullionTop(SeamlessInteriorInstance instance, int aperture, bool shut)
         {
             GameObject top;
             if (s_HallMullionTops.TryGetValue(MullionTopKey(instance, aperture), out top) && top != null && top.activeSelf != shut) top.SetActive(shut);
@@ -657,8 +657,8 @@ namespace SeamlessInteriors
             lower = new List<Vector4>(); upper = new List<Vector4>();
             glassMeshFilter = opening.PaneRoot != null ? opening.PaneRoot.GetComponent<MeshFilter>() : null;
             if (glassMeshFilter == null || glassMeshFilter.sharedMesh == null || !glassMeshFilter.sharedMesh.isReadable) return false;
-            var mesh = OriginalGlassMesh(glassMeshFilter.sharedMesh);
-            var world = WorldVerts(glassMeshFilter);
+            var mesh = WindowSashes.OriginalGlassMesh(glassMeshFilter.sharedMesh);
+            var world = WindowSashes.WorldVerts(glassMeshFilter);
             var triangles = SharedGlassBaseTriangles(mesh);
             Vector3 glassCenter = opening.GlassCenter, rightDirection = opening.Right, upDirection = opening.Up, outwardDirection = opening.Outward;
             float halfWidth = opening.GlassWidth * 0.5f + 0.05f, halfHeight = opening.GlassHeight * 0.5f + 0.05f;
@@ -704,8 +704,8 @@ namespace SeamlessInteriors
         private static HashSet<int> GlassTrianglesIn(MeshFilter glassMeshFilter, InteriorWindowOpening opening, List<Vector4> rectangles)
         {
             var found = new HashSet<int>();
-            var world = WorldVerts(glassMeshFilter);
-            var triangles = SharedGlassBaseTriangles(OriginalGlassMesh(glassMeshFilter.sharedMesh));
+            var world = WindowSashes.WorldVerts(glassMeshFilter);
+            var triangles = SharedGlassBaseTriangles(WindowSashes.OriginalGlassMesh(glassMeshFilter.sharedMesh));
             Vector3 glassCenter = opening.GlassCenter, rightDirection = opening.Right, upDirection = opening.Up, outwardDirection = opening.Outward;
             for (int triangleStart = 0; triangleStart + 2 < triangles.Length; triangleStart += 3)
             {
@@ -719,11 +719,11 @@ namespace SeamlessInteriors
 
         // ─── THE HINGED SASHES ───
 
-        private static List<WindowSash> BuildHallSashes(InteriorWindowOpening opening, int index, out string why)
+        internal static List<WindowSash> BuildHallSashes(InteriorWindowOpening opening, int index, out string why)
         {
-            s_SashBuildWorldVertices = new Dictionary<int, CachedWorldVertices>();
+            WindowSashes.s_SashBuildWorldVertices = new Dictionary<int, CachedWorldVertices>();
             try { return BuildHingedSashesForModel(opening, index, out why); }
-            finally { s_SashBuildWorldVertices = null; }
+            finally { WindowSashes.s_SashBuildWorldVertices = null; }
         }
 
         private static List<WindowSash> BuildHingedSashesForModel(InteriorWindowOpening opening, int index, out string why)
@@ -763,21 +763,21 @@ namespace SeamlessInteriors
 
         // A sash over the given panes, hinged on their bottom edge (tilting in) or on a side (swinging in).
         private static WindowSash BuildHingedSash(InteriorWindowOpening opening, int index, int state, List<Vector4> panes, bool side, bool hingeRight,
-                                                  MeshFilter glassMeshFilter, MeshFilter frameMeshFilter, float mullionLeft, float mullionRight, float mullionBottom, float bar = SASH_BAR, float barSpan = GARAGE_BAR_SPAN)
+                                                  MeshFilter glassMeshFilter, MeshFilter frameMeshFilter, float mullionLeft, float mullionRight, float mullionBottom, float bar = WindowSashes.SASH_BAR, float barSpan = GARAGE_BAR_SPAN)
         {
             Transform paneRoot = opening.PaneRoot;
             string name = "SI_Sash_" + state + (hingeRight ? "R" : "");
             if (paneRoot.Find(name) != null) return null;
             Vector3 origin = opening.GlassCenter, rightDirection = opening.Right, upDirection = opening.Up, outwardDirection = opening.Outward;
-            float frontOutward = -SASH_DEPTH_GAP, backOutward = frontOutward - HINGED_SASH_DEPTH;
+            float frontOutward = -WindowSashes.SASH_DEPTH_GAP, backOutward = frontOutward - HINGED_SASH_DEPTH;
             var bays = new float[panes.Count * 2];
             float minimumUp = float.MaxValue, maximumUp = float.MinValue;
             for (int innerIndex = 0; innerIndex < panes.Count; innerIndex++)
             {
-                bays[innerIndex * 2] = panes[innerIndex].x + SASH_INSET; bays[innerIndex * 2 + 1] = panes[innerIndex].y - SASH_INSET;
+                bays[innerIndex * 2] = panes[innerIndex].x + WindowSashes.SASH_INSET; bays[innerIndex * 2 + 1] = panes[innerIndex].y - WindowSashes.SASH_INSET;
                 minimumUp = Mathf.Min(minimumUp, panes[innerIndex].z); maximumUp = Mathf.Max(maximumUp, panes[innerIndex].w);
             }
-            minimumUp += SASH_INSET; maximumUp -= SASH_INSET;
+            minimumUp += WindowSashes.SASH_INSET; maximumUp -= WindowSashes.SASH_INSET;
 
             var sash = new WindowSash
             {
@@ -800,7 +800,7 @@ namespace SeamlessInteriors
             sash.SashMesh = BuildSegmentedSashMesh(paneRoot, origin, rightDirection, upDirection, outwardDirection, bays, minimumUp, maximumUp, backOutward, frontOutward, bar);
             // Textured from the left mullion's face, its middle half: the transom's strip is narrow and edged with
             // painted lines, which streaked the bars.
-            LayBarFacesOnFrame(sash.SashMesh, paneRoot, frameMeshFilter, origin, rightDirection, upDirection, outwardDirection, mullionLeft + 0.02f, mullionBottom + 0.06f, bar != SASH_BAR ? barSpan : 0f);
+            LayBarFacesOnFrame(sash.SashMesh, paneRoot, frameMeshFilter, origin, rightDirection, upDirection, outwardDirection, mullionLeft + 0.02f, mullionBottom + 0.06f, bar != WindowSashes.SASH_BAR ? barSpan : 0f);
             sash.GameObject.AddComponent<MeshFilter>().sharedMesh = sash.SashMesh;
             var frameRenderer = frameMeshFilter.GetComponent<MeshRenderer>();
             var sashRenderer = sash.GameObject.AddComponent<MeshRenderer>();
@@ -814,18 +814,18 @@ namespace SeamlessInteriors
                 float into = side && hingeRight ? -1f : 1f;
                 float stripStart = edge - HINGE_STRIP_TUCK * into, stripEnd = edge + HINGE_STRIP_WIDTH * into;
                 float lowerBound = Mathf.Min(stripStart, stripEnd), upperBound = Mathf.Max(stripStart, stripEnd);
-                if (side) AddSashBar(barVertices, barTextureCoordinates, stris, lowerBound, upperBound, minimumUp, maximumUp, backOutward + 0.002f, -0.001f);
-                else AddSashBar(barVertices, barTextureCoordinates, stris, bays[0], bays[bays.Length - 1], lowerBound, upperBound, backOutward + 0.002f, -0.001f);
+                if (side) WindowSashes.AddSashBar(barVertices, barTextureCoordinates, stris, lowerBound, upperBound, minimumUp, maximumUp, backOutward + 0.002f, -0.001f);
+                else WindowSashes.AddSashBar(barVertices, barTextureCoordinates, stris, bays[0], bays[bays.Length - 1], lowerBound, upperBound, backOutward + 0.002f, -0.001f);
                 var local = new Vector3[barVertices.Count];
                 for (int innerIndex = 0; innerIndex < local.Length; innerIndex++) local[innerIndex] = paneRoot.InverseTransformPoint(origin + rightDirection * barVertices[innerIndex].x + upDirection * barVertices[innerIndex].y + outwardDirection * barVertices[innerIndex].z);
-                WindSashFaces(local, stris);
+                WindowSashes.WindSashFaces(local, stris);
                 var stripMesh = new Mesh { name = "SI_HingeStrip" };
                 stripMesh.vertices = local;
                 stripMesh.uv = barTextureCoordinates.ToArray();
                 stripMesh.triangles = stris.ToArray();
                 stripMesh.RecalculateNormals();
                 stripMesh.RecalculateBounds();
-                LayBarFacesOnFrame(stripMesh, paneRoot, frameMeshFilter, origin, rightDirection, upDirection, outwardDirection, mullionLeft + 0.02f, mullionBottom + 0.06f, bar != SASH_BAR ? barSpan : 0f);
+                LayBarFacesOnFrame(stripMesh, paneRoot, frameMeshFilter, origin, rightDirection, upDirection, outwardDirection, mullionLeft + 0.02f, mullionBottom + 0.06f, bar != WindowSashes.SASH_BAR ? barSpan : 0f);
                 sash.HingeStrip = new GameObject("SI_HingeStrip");
                 sash.HingeStrip.layer = sash.GameObject.layer;
                 sash.HingeStrip.transform.SetParent(paneRoot, false);
@@ -839,7 +839,7 @@ namespace SeamlessInteriors
             sash.GlassMf = glassMeshFilter;
             sash.GlassRenderer = glassMeshFilter.GetComponent<MeshRenderer>();
             var own = GlassTrianglesIn(glassMeshFilter, opening, panes);
-            var baseMesh = OriginalGlassMesh(glassMeshFilter.sharedMesh);
+            var baseMesh = WindowSashes.OriginalGlassMesh(glassMeshFilter.sharedMesh);
             var baseTris = SharedGlassBaseTriangles(baseMesh);
             var ownTris = new List<int>();
             foreach (int triangleStart in own) { ownTris.Add(baseTris[triangleStart]); ownTris.Add(baseTris[triangleStart + 1]); ownTris.Add(baseTris[triangleStart + 2]); }
@@ -855,7 +855,7 @@ namespace SeamlessInteriors
             lowGlassGameObject.AddComponent<MeshFilter>().sharedMesh = sash.GlassLower;
             sash.LowGlass = lowGlassGameObject.AddComponent<MeshRenderer>();
             sash.HingedPanes = panes;
-            FollowGlass(sash);
+            WindowSashes.FollowGlass(sash);
             return sash;
         }
 
@@ -863,7 +863,7 @@ namespace SeamlessInteriors
         // size: wrapping the texture across a narrow strip tore it inside faces.
         private static void LayBarFacesOnFrame(Mesh sashMesh, Transform paneRoot, MeshFilter frameMeshFilter, Vector3 origin, Vector3 firstAxis, Vector3 secondAxis, Vector3 outwardDirection, float firstAxisStart, float secondAxisStart, float span = 0f)
         {
-            var frame = new FrameFaces(frameMeshFilter, origin, firstAxis, secondAxis, outwardDirection);
+            var frame = new WindowSashes.FrameFaces(frameMeshFilter, origin, firstAxis, secondAxis, outwardDirection);
             int triangle;
             Vector2 baseTextureCoordinate = Vector2.zero, perSecondAxis = Vector2.zero, perFirstAxis = Vector2.zero;
             // Taken from one face: where the sample's step across reached the next face, the texture jumped and
@@ -934,7 +934,7 @@ namespace SeamlessInteriors
         private const float HINGED_BAR_PIECE = 0.2f;
 
         private static Mesh BuildSegmentedSashMesh(Transform paneRoot, Vector3 origin, Vector3 rightDirection, Vector3 upDirection, Vector3 outwardDirection,
-                                                   float[] bays, float minimumUp, float maximumUp, float backOutward, float frontOutward, float barWidth = SASH_BAR)
+                                                   float[] bays, float minimumUp, float maximumUp, float backOutward, float frontOutward, float barWidth = WindowSashes.SASH_BAR)
         {
             var vertices = new List<Vector3>();
             var uvs = new List<Vector2>();
@@ -947,8 +947,8 @@ namespace SeamlessInteriors
                 for (int pieceIndex = 0; pieceIndex < pieces; pieceIndex++)
                 {
                     float pieceStart = Mathf.Lerp(from, to, pieceIndex / (float)pieces), pieceEnd = Mathf.Lerp(from, to, (pieceIndex + 1) / (float)pieces);
-                    if (alongR) AddSashBar(vertices, uvs, triangles, pieceStart, pieceEnd, startUp, endUp, backOutward, frontOutward);
-                    else AddSashBar(vertices, uvs, triangles, startRight, endRight, pieceStart, pieceEnd, backOutward, frontOutward);
+                    if (alongR) WindowSashes.AddSashBar(vertices, uvs, triangles, pieceStart, pieceEnd, startUp, endUp, backOutward, frontOutward);
+                    else WindowSashes.AddSashBar(vertices, uvs, triangles, startRight, endRight, pieceStart, pieceEnd, backOutward, frontOutward);
                 }
             };
             for (int bayIndex = 0; bayIndex + 1 < bays.Length; bayIndex += 2)
@@ -962,7 +962,7 @@ namespace SeamlessInteriors
             var local = new Vector3[vertices.Count];
             for (int index = 0; index < local.Length; index++)
                 local[index] = paneRoot.InverseTransformPoint(origin + rightDirection * vertices[index].x + upDirection * vertices[index].y + outwardDirection * vertices[index].z);
-            WindSashFaces(local, triangles);
+            WindowSashes.WindSashFaces(local, triangles);
             var mesh = new Mesh { name = "SI_Sash" };
             mesh.vertices = local;
             mesh.uv = uvs.ToArray();
@@ -973,7 +973,7 @@ namespace SeamlessInteriors
         }
 
         // Turned about its hinge by its share of the way open.
-        private static void PlaceHingedSash(WindowSash sash, float shown)
+        internal static void PlaceHingedSash(WindowSash sash, float shown)
         {
             Transform paneRoot = sash.PaneRoot;
             Vector3 hinge = paneRoot.TransformPoint(sash.HingeLocal), axis = paneRoot.TransformDirection(sash.HingeAxisLocal);
@@ -1003,7 +1003,7 @@ namespace SeamlessInteriors
             ApplySharedGlass(mesh, cut);
         }
 
-        private static void ShowSharedGlass(WindowSash sash)
+        internal static void ShowSharedGlass(WindowSash sash)
         {
             Mesh done = null;
             foreach (var pair in s_SharedGlassCuts)
@@ -1032,25 +1032,25 @@ namespace SeamlessInteriors
         // The window's frost quad is cut round its moving panes; each sash carries its panes' part.
 
         // The window's first hinged sash cuts the frost for all of them (the narrow windows have no hopper).
-        private static bool IsFirstHingedSash(WindowSash sash)
+        internal static bool IsFirstHingedSash(WindowSash sash)
         {
-            foreach (var windowSash in s_WindowSashes) if (windowSash.HingedPanes != null && windowSash.Opening == sash.Opening) return windowSash == sash;
+            foreach (var windowSash in WindowSashes.s_WindowSashes) if (windowSash.HingedPanes != null && windowSash.Opening == sash.Opening) return windowSash == sash;
             return false;
         }
 
-        private static void FollowHallFrost(WindowSash hopper)
+        internal static void FollowHallFrost(WindowSash hopper)
         {
             GameObject frost = null;
             WindowCoverLayer layer = null;
             if (WindowCoverLayers && hopper.Opening < s_CoverLayers.Count) layer = s_CoverLayers[hopper.Opening];
             if (layer != null) frost = layer.FrostGameObject;
             WindowSash casement = null;
-            foreach (var windowSash in s_WindowSashes) if (windowSash != hopper && windowSash.Opening == hopper.Opening && windowSash.HingedPanes != null) casement = windowSash;
+            foreach (var windowSash in WindowSashes.s_WindowSashes) if (windowSash != hopper && windowSash.Opening == hopper.Opening && windowSash.HingedPanes != null) casement = windowSash;
 
             if (frost != hopper.TrackedFrost)
             {
-                DropSashFrost(hopper);
-                if (casement != null) DropSashFrost(casement);
+                WindowSashes.DropSashFrost(hopper);
+                if (casement != null) WindowSashes.DropSashFrost(casement);
                 hopper.TrackedFrost = frost;
                 if (frost != null) SplitHallFrost(hopper, casement, layer);
             }
@@ -1064,7 +1064,7 @@ namespace SeamlessInteriors
             if (meshFilter == null || meshFilter.sharedMesh == null) return;
             var opening = s_WindowPortalOpenings[hopper.Opening];
             Vector3 origin = opening.GlassCenter, upDirection = opening.Up, rightDirection = opening.Right, outwardDirection = opening.Outward;
-            var vertices = CopyVerts(meshFilter.sharedMesh);
+            var vertices = WindowSashes.CopyVerts(meshFilter.sharedMesh);
             var baseTextureCoordinates = meshFilter.sharedMesh.uv;
             if (vertices.Length != 4 || baseTextureCoordinates.Length != 4) return;
             Transform transform = meshFilter.transform;
@@ -1107,7 +1107,7 @@ namespace SeamlessInteriors
                     {
                         float upSnapped = upCoordinates[deepIndex] - firstMinimum < firstMaximum - upCoordinates[deepIndex] ? upStart : upEnd, rightSnapped = rightCoordinates[deepIndex] - secondMinimum < secondMaximum - rightCoordinates[deepIndex] ? rightStart : rightEnd;
                         cells.Points.Add(new Vector3(upSnapped, rightSnapped, 0f));
-                        cells.Uvs.Add(QuadTextureCoordinate(upCoordinates, rightCoordinates, baseTextureCoordinates, firstMinimum, firstMaximum, secondMinimum, secondMaximum, upSnapped, rightSnapped));
+                        cells.Uvs.Add(WindowSashes.QuadTextureCoordinate(upCoordinates, rightCoordinates, baseTextureCoordinates, firstMinimum, firstMaximum, secondMinimum, secondMaximum, upSnapped, rightSnapped));
                     }
                     foreach (int deepIndex in ownTris) cells.Tris.Add(first + deepIndex);
                 }
@@ -1134,59 +1134,59 @@ namespace SeamlessInteriors
 
         // Seen from outside: the borrowed room gets both the hopper and the casement turned as their states say, and the building's cover loses the cells of open panes.
 
-        private static bool KeepOutsideHallSashes(string instanceId, int roomWindow, InteriorWindowOpening opening, out bool waitingForBuildTurn)
+        internal static bool KeepOutsideHallSashes(string instanceId, int roomWindow, InteriorWindowOpening opening, out bool waitingForBuildTurn)
         {
             waitingForBuildTurn = false;
             OutsideSash kept = null;
-            foreach (var held in s_OutsideSashes)
+            foreach (var held in WindowSashes.s_OutsideSashes)
                 if (held.InstanceId == instanceId && held.RoomWindow == roomWindow) { kept = held; break; }
             if (kept == null)
             {
-                kept = new OutsideSash { InstanceId = instanceId, RoomWindow = roomWindow, RetryAt = FirstOutsideSashAttemptTime(opening, roomWindow) };
-                s_OutsideSashes.Add(kept);
+                kept = new OutsideSash { InstanceId = instanceId, RoomWindow = roomWindow, RetryAt = WindowSashes.FirstOutsideSashAttemptTime(opening, roomWindow) };
+                WindowSashes.s_OutsideSashes.Add(kept);
             }
             kept.Wanted = true;
             if (kept.Sash == null && Time.realtimeSinceStartup >= kept.RetryAt)
             {
-                if (!TryTakeOutsideSashBuildTurn()) { waitingForBuildTurn = true; return false; }
+                if (!WindowSashes.TryTakeOutsideSashBuildTurn()) { waitingForBuildTurn = true; return false; }
                 string failureReason;
                 var builtSashes = BuildHallSashes(opening, roomWindow, out failureReason);
                 if (builtSashes != null && builtSashes.Count > 0)
                 {
                     kept.Sash = builtSashes[0];
                     kept.Extra = builtSashes;
-                    ForgetOutsideSashFailures(opening, roomWindow);
+                    WindowSashes.ForgetOutsideSashFailures(opening, roomWindow);
                 }
-                else kept.RetryAt = NextOutsideSashAttemptTime(instanceId, opening, roomWindow, failureReason);
+                else kept.RetryAt = WindowSashes.NextOutsideSashAttemptTime(instanceId, opening, roomWindow, failureReason);
             }
             if (kept.Extra == null) return false;
             foreach (var windowSash in kept.Extra)
             {
                 if (windowSash.GameObject == null) continue;
-                float target = IsRoomWindowOpen(instanceId, StateOf(windowSash)) ? 1f : 0f;
-                if (windowSash.Shown != target) { windowSash.Shown = target; PlaceSash(windowSash); }
+                float target = WindowSashes.IsRoomWindowOpen(instanceId, WindowSashes.StateOf(windowSash)) ? 1f : 0f;
+                if (windowSash.Shown != target) { windowSash.Shown = target; WindowSashes.PlaceSash(windowSash); }
             }
             return true;
         }
 
-        private static void TeardownOutsideSash(OutsideSash held)
+        internal static void TeardownOutsideSash(OutsideSash held)
         {
-            if (held.Extra != null) foreach (var windowSash in held.Extra) TeardownSash(windowSash);
-            else if (held.Sash != null) TeardownSash(held.Sash);
+            if (held.Extra != null) foreach (var windowSash in held.Extra) WindowSashes.TeardownSash(windowSash);
+            else if (held.Sash != null) WindowSashes.TeardownSash(held.Sash);
             held.Extra = null;
             held.Sash = null;
         }
 
         // An open sash carries its panes' part of the cover cut from the building, so it reads as glass from outside
         //.
-        private static void KeepHallSashCovers(string instanceId, int roomWindow, WindowCoverLayer layer, InteriorWindowOpening opening)
+        internal static void KeepHallSashCovers(string instanceId, int roomWindow, WindowCoverLayer layer, InteriorWindowOpening opening)
         {
             OutsideSash kept = null;
-            foreach (var held in s_OutsideSashes)
+            foreach (var held in WindowSashes.s_OutsideSashes)
                 if (held.InstanceId == instanceId && held.RoomWindow == roomWindow) { kept = held; break; }
             if (kept == null || kept.Extra == null) return;
             OutsideOpenCut cut;
-            int mask = s_OutsideOpenCuts.TryGetValue(layer, out cut) ? cut.Mask : 0;
+            int mask = WindowSashes.s_OutsideOpenCuts.TryGetValue(layer, out cut) ? cut.Mask : 0;
             if (kept.CoverFor != layer.FrostGameObject || kept.CoverMask != mask)
             {
                 DropHallSashCovers(kept);
@@ -1202,7 +1202,7 @@ namespace SeamlessInteriors
         private static void MakeHallSashCovers(OutsideSash held, WindowCoverLayer layer, OutsideOpenCut cut, InteriorWindowOpening opening)
         {
             if (cut.Own == null || layer.Panes == null) return;
-            Vector3[] vertices = CopyVerts(cut.Own);
+            Vector3[] vertices = WindowSashes.CopyVerts(cut.Own);
             Vector2[] baseTextureCoordinates = cut.Own.uv;
             if (vertices.Length != 4 || baseTextureCoordinates.Length != 4) return;
             int[] quadTris = cut.Own.triangles;
@@ -1220,7 +1220,7 @@ namespace SeamlessInteriors
             foreach (var windowSash in held.Extra)
             {
                 if (windowSash.GameObject == null || windowSash.HingedPanes == null) continue;
-                bool casement = StateOf(windowSash) >= CASEMENT_STATE;
+                bool casement = WindowSashes.StateOf(windowSash) >= CASEMENT_STATE;
                 if ((cut.Mask & (casement ? 2 : 1)) == 0) continue;
                 var cells = new FrostCells();
                 Transform paneRoot = windowSash.PaneRoot;
@@ -1234,12 +1234,12 @@ namespace SeamlessInteriors
                     {
                         bool low = upCoordinates[deepIndex] - firstMinimum < firstMaximum - upCoordinates[deepIndex], left = rightCoordinates[deepIndex] - secondMinimum < secondMaximum - rightCoordinates[deepIndex];
                         cells.Points.Add(new Vector3(low ? pane.z : pane.w, left ? pane.x : pane.y, 0f));
-                        cells.Uvs.Add(QuadTextureCoordinate(upCoordinates, rightCoordinates, baseTextureCoordinates, firstMinimum, firstMaximum, secondMinimum, secondMaximum, low ? match[2] : match[3], left ? match[0] : match[1]));
+                        cells.Uvs.Add(WindowSashes.QuadTextureCoordinate(upCoordinates, rightCoordinates, baseTextureCoordinates, firstMinimum, firstMaximum, secondMinimum, secondMaximum, low ? match[2] : match[3], left ? match[0] : match[1]));
                     }
                     foreach (int deepIndex in quadTris) cells.Tris.Add(first + deepIndex);
                 }
                 if (cells.Points.Count == 0) continue;
-                float depth = windowSash.SashMid + SASH_COVER_PROUD;
+                float depth = windowSash.SashMid + WindowSashes.SASH_COVER_PROUD;
                 var mesh = cells.ToMesh(point => paneRoot.InverseTransformPoint(origin + upDirection * point.x + rightDirection * point.y + outwardDirection * depth));
                 var gameObject = new GameObject("SI_SashCover");
                 gameObject.layer = windowSash.GameObject.layer;
@@ -1254,7 +1254,7 @@ namespace SeamlessInteriors
             }
         }
 
-        private static void DropHallSashCovers(OutsideSash held)
+        internal static void DropHallSashCovers(OutsideSash held)
         {
             if (held.HallCovers != null) foreach (var gameObject in held.HallCovers) if (gameObject != null) Object.Destroy(gameObject);
             if (held.HallCoverMeshes != null) foreach (var mesh in held.HallCoverMeshes) if (mesh != null) Object.Destroy(mesh);
@@ -1263,12 +1263,12 @@ namespace SeamlessInteriors
 
         // The cover quad without the cells of its lower row (mask 1, the hoppers) and its upper middle pane (mask 2;
         // on a narrow window the whole upper row, the strip between its panes with it).
-        private static void CutHallOutsideFrost(WindowCoverLayer layer, int mask, bool whole = false, bool upper = false)
+        internal static void CutHallOutsideFrost(WindowCoverLayer layer, int mask, bool whole = false, bool upper = false)
         {
             if (layer.Panes == null || (layer.Panes.Count < 2 && !whole && !upper)) return;
             var meshFilter = layer.FrostGameObject.GetComponent<MeshFilter>();
             if (meshFilter == null || meshFilter.sharedMesh == null) return;
-            var vertices = CopyVerts(meshFilter.sharedMesh);
+            var vertices = WindowSashes.CopyVerts(meshFilter.sharedMesh);
             var baseTextureCoordinates = meshFilter.sharedMesh.uv;
             if (vertices.Length != 4 || baseTextureCoordinates.Length != 4) return;
             // Panes: (left, right, bottom, top, lower row 1/0) about the layer's centre.
@@ -1339,14 +1339,14 @@ namespace SeamlessInteriors
                     {
                         float upSnapped = upCoordinates[deepIndex] - firstMinimum < firstMaximum - upCoordinates[deepIndex] ? upStart : upEnd, rightSnapped = rightCoordinates[deepIndex] - secondMinimum < secondMaximum - rightCoordinates[deepIndex] ? rightStart : rightEnd;
                         kept.Points.Add(new Vector3(upSnapped, rightSnapped, 0f));
-                        kept.Uvs.Add(QuadTextureCoordinate(upCoordinates, rightCoordinates, baseTextureCoordinates, firstMinimum, firstMaximum, secondMinimum, secondMaximum, upSnapped, rightSnapped));
+                        kept.Uvs.Add(WindowSashes.QuadTextureCoordinate(upCoordinates, rightCoordinates, baseTextureCoordinates, firstMinimum, firstMaximum, secondMinimum, secondMaximum, upSnapped, rightSnapped));
                     }
                     foreach (int deepIndex in ownTris) kept.Tris.Add(first + deepIndex);
                 }
             var cut = new OutsideOpenCut { Frost = layer.FrostGameObject, Own = meshFilter.sharedMesh, Mask = mask };
             cut.Cut = kept.ToMesh(point => transform.InverseTransformPoint(origin + upDirection * point.x + rightDirection * point.y + outwardDirection * plane));
             meshFilter.sharedMesh = cut.Cut;
-            s_OutsideOpenCuts[layer] = cut;
+            WindowSashes.s_OutsideOpenCuts[layer] = cut;
         }
 
         // A sash's own target stands this far in front of the window's, so the crosshair finds it first.

@@ -10,7 +10,7 @@ namespace SeamlessInteriors
     {
         // First, so that other mods judge the bullet's line from where it leaves the window, not from inside the parked room.
         [HarmonyPriority(Priority.First)]
-        public static void Prefix(vp_Bullet __instance) { SeamlessInteriorsMod.MaybeSendShotThroughWindow(__instance); }
-        public static void Postfix() { SeamlessInteriorsMod.AfterShotThroughWindow(); }
+        public static void Prefix(vp_Bullet __instance) { ShootThroughWindow.MaybeSendShotThroughWindow(__instance); }
+        public static void Postfix() { ShootThroughWindow.AfterShotThroughWindow(); }
     }
 }

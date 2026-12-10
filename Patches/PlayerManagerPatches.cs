@@ -109,8 +109,8 @@ namespace SeamlessInteriors
         public static void Prefix(PlayerManager __instance, out GearItem __state) { __state = __instance.m_ThrownItem; }
         public static void Postfix(PlayerManager __instance, GearItem __state)
         {
-            SeamlessInteriorsMod.FollowThrownThroughWindow(__state);
-            if (__instance.m_ThrownItem != __state) SeamlessInteriorsMod.FollowThrownThroughWindow(__instance.m_ThrownItem);
+            ShootThroughWindow.FollowThrownThroughWindow(__state);
+            if (__instance.m_ThrownItem != __state) ShootThroughWindow.FollowThrownThroughWindow(__instance.m_ThrownItem);
         }
     }
 

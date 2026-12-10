@@ -8,6 +8,6 @@ namespace SeamlessInteriors
     [HarmonyPatch(typeof(FlareGunRoundItem), nameof(FlareGunRoundItem.FixedUpdate))]
     public class FlareThroughWindowPatch
     {
-        public static void Prefix(FlareGunRoundItem __instance) { SeamlessInteriorsMod.MaybeCarryProjectileThroughWindow(__instance); }
+        public static void Prefix(FlareGunRoundItem __instance) { ShootThroughWindow.MaybeCarryProjectileThroughWindow(__instance); }
     }
 }

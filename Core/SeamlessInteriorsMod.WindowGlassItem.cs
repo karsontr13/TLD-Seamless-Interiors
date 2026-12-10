@@ -88,7 +88,7 @@ namespace SeamlessInteriors
 
             bool installing = IsPaneBroken(roomWindow);
             if (installing && !HasWindowGlass()) { ShowGlassWorkMessage(GLASS_NEEDS_PANE_MESSAGE); return; }
-            if (!installing && IsAnySashOpen(roomWindow)) { ShowGlassWorkMessage(GLASS_WINDOW_OPEN_MESSAGE); return; }
+            if (!installing && WindowSashes.IsAnySashOpen(roomWindow)) { ShowGlassWorkMessage(GLASS_WINDOW_OPEN_MESSAGE); return; }
             if (!installing && !HasGlassRemovingTool()) { ShowGlassWorkMessage(GLASS_NEEDS_TOOL_MESSAGE); return; }
             AddGlassWorkTarget(roomWindow, installing);
         }
@@ -99,9 +99,9 @@ namespace SeamlessInteriors
             if (underCrosshair == null) return -1;
             foreach (var cleanTarget in s_CleanTargets)
                 if (cleanTarget.Inside && cleanTarget.GameObject == underCrosshair) return cleanTarget.Index;
-            foreach (var climbTarget in s_ClimbTargets)
+            foreach (var climbTarget in WindowClimb.s_ClimbTargets)
                 if (!climbTarget.FromOutside && climbTarget.GameObject == underCrosshair) return climbTarget.RoomWindow;
-            foreach (var closeTarget in s_SashCloseTargets)
+            foreach (var closeTarget in SashCloseTargets.s_SashCloseTargets)
                 if (closeTarget.GameObject == underCrosshair && closeTarget.Sash != null) return closeTarget.Sash.Opening;
             return -1;
         }

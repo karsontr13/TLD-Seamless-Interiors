@@ -17,7 +17,7 @@ namespace SeamlessInteriors
         private const float WINDOW_PORTAL_MINIMUM_EYE_DISTANCE = 0.05f;
 
         // Fallback distance outside the shell's glass where the view out starts; the real value is measured per window (MeasureShellFrameRelief).
-        private const float WINDOW_PORTAL_VIEW_STARTS_OUTSIDE_SHELL_GLASS = 0.04f;
+        internal const float WINDOW_PORTAL_VIEW_STARTS_OUTSIDE_SHELL_GLASS = 0.04f;
 
         // The view starts this far before the frame's own outer face (negative = before), so that face is never in the plane.
         private const float WINDOW_PORTAL_VIEW_CLEARS_FRAME_BY = -0.0005f;
@@ -76,7 +76,7 @@ namespace SeamlessInteriors
         }
 
         // How far outside the shell's glass each opening's view out starts, by opening.
-        private static readonly List<float> s_WindowPortalViewStart = new List<float>();
+        internal static readonly List<float> s_WindowPortalViewStart = new List<float>();
 
         // How far a shell window's frame stands proud of its glass: the proudest outward face within 20 cm of the glass, counted only when at least four faces share its centimetre.
         private const float SHELL_FRAME_SEARCH_SIDE = 0.20f;
@@ -204,7 +204,7 @@ namespace SeamlessInteriors
         private static Material[] s_WindowPortalSlotMaterials;
         private static int s_WindowPortalSlotCount;
 
-        private static string s_WindowPortalInstanceId = null;
+        internal static string s_WindowPortalInstanceId = null;
         // The row's RoomGlassKeepsOwnMaterial for the building set up now: its glass is not frosted.
         private static bool s_WindowPortalKeepsOwnGlass;
         internal static List<InteriorWindowOpening> s_WindowPortalOpenings = new List<InteriorWindowOpening>();
@@ -224,10 +224,10 @@ namespace SeamlessInteriors
 
         // For each interior opening, the index of the shell window it paired with, or -1. That index
         // is the window's identity in the shared cleaned state (see WindowFrostState.cs).
-        private static readonly List<int> s_WindowPortalSpot = new List<int>();
+        internal static readonly List<int> s_WindowPortalSpot = new List<int>();
 
         // For each interior opening, the world direction out of its paired building window, or zero when unpaired.
-        private static readonly List<Vector3> s_WindowPortalWorldOutward = new List<Vector3>();
+        internal static readonly List<Vector3> s_WindowPortalWorldOutward = new List<Vector3>();
 
         // Frost on the glass seen from inside: an uncleared pane shows its glass (with a mod-owned material) and optionally its snow slab, at a strength kept in a preference.
         private static MelonPreferences_Entry<float> s_PrefInsideOutFrostStrength;
@@ -251,7 +251,7 @@ namespace SeamlessInteriors
         private static readonly List<Material[]> s_WindowPortalFrostedGlassSaved = new List<Material[]>();
 
         // The interior's windows are not where the shell's windows are, so each opening has its own delta to its paired exterior pane (from the s_ShellWindows table in ExteriorFireEffects.cs).
-        private static List<Vector3> s_WindowPortalDelta = new List<Vector3>();
+        internal static List<Vector3> s_WindowPortalDelta = new List<Vector3>();
         private static int s_WindowPortalPairedCount;
 
         // Scratch, reused every frame so the per-frame path allocates nothing.
@@ -1559,7 +1559,7 @@ namespace SeamlessInteriors
         {
             var meshFilter = opening.PaneRoot != null ? opening.PaneRoot.GetComponent<MeshFilter>() : null;
             if (meshFilter == null || meshFilter.sharedMesh == null || !meshFilter.sharedMesh.isReadable || opening.GlassWidth < 0.05f || opening.GlassHeight < 0.05f) return null;
-            var world = WorldVerts(meshFilter);
+            var world = WindowSashes.WorldVerts(meshFilter);
             int[] triangles = meshFilter.sharedMesh.triangles;
             Vector3 glassCenter = opening.GlassCenter, rightDirection = opening.Right, upDirection = opening.Up, outwardDirection = opening.Outward;
             float halfWidth = opening.GlassWidth * 0.5f + 0.02f, halfHeight = opening.GlassHeight * 0.5f + 0.02f;

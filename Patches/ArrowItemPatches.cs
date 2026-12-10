@@ -8,7 +8,7 @@ namespace SeamlessInteriors
     [HarmonyPatch(typeof(ArrowItem), nameof(ArrowItem.FixedUpdate))]
     public class ArrowThroughWindowPatch
     {
-        public static void Prefix(ArrowItem __instance) { SeamlessInteriorsMod.MaybeCarryProjectileThroughWindow(__instance); }
+        public static void Prefix(ArrowItem __instance) { ShootThroughWindow.MaybeCarryProjectileThroughWindow(__instance); }
     }
 
     [HarmonyPatch(typeof(ArrowItem), nameof(ArrowItem.Fire))]
@@ -16,13 +16,13 @@ namespace SeamlessInteriors
     {
         public static void Postfix(ArrowItem __instance)
         {
-            SeamlessInteriorsMod.MaybeCarryProjectileThroughWindow(__instance);
+            ShootThroughWindow.MaybeCarryProjectileThroughWindow(__instance);
         }
     }
 
     [HarmonyPatch(typeof(ArrowItem), nameof(ArrowItem.LateUpdate))]
     public class ArrowThroughWindowLatePatch
     {
-        public static void Prefix(ArrowItem __instance) { SeamlessInteriorsMod.MaybeCarryProjectileThroughWindow(__instance); }
+        public static void Prefix(ArrowItem __instance) { ShootThroughWindow.MaybeCarryProjectileThroughWindow(__instance); }
     }
 }

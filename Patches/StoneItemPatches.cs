@@ -8,6 +8,6 @@ namespace SeamlessInteriors
     [HarmonyPatch(typeof(StoneItem), nameof(StoneItem.FixedUpdate))]
     public class StoneThroughWindowPatch
     {
-        public static void Prefix(StoneItem __instance) { SeamlessInteriorsMod.MaybeCarryProjectileThroughWindow(__instance); }
+        public static void Prefix(StoneItem __instance) { ShootThroughWindow.MaybeCarryProjectileThroughWindow(__instance); }
     }
 }

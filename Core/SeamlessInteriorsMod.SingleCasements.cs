@@ -14,7 +14,7 @@ namespace SeamlessInteriors
 
         private static bool IsSingleCasementWindow(InteriorWindowOpening opening)
         {
-            return IsWindowModel(opening, SINGLE_CASEMENT_MODELS);
+            return WindowSashes.IsWindowModel(opening, SINGLE_CASEMENT_MODELS);
         }
 
         private static List<WindowSash> BuildSingleCasement(InteriorWindowOpening opening, int index, out string why)
@@ -47,9 +47,9 @@ namespace SeamlessInteriors
         private const float RADAR_BAR_SPAN = 1.2f;
 
         // The tall narrow ones only, by their glass's proportions.
-        private static bool IsRadarUpperCasement(InteriorWindowOpening opening)
+        internal static bool IsRadarUpperCasement(InteriorWindowOpening opening)
         {
-            return IsWindowModel(opening, RADAR_GLASS_MODELS) && opening.GlassHeight > opening.GlassWidth * 1.8f;
+            return WindowSashes.IsWindowModel(opening, RADAR_GLASS_MODELS) && opening.GlassHeight > opening.GlassWidth * 1.8f;
         }
 
         private static List<WindowSash> BuildRadarCasement(InteriorWindowOpening opening, int index, out string why)
@@ -63,8 +63,8 @@ namespace SeamlessInteriors
             // The glass's two panes, stacked: the upper one, inside the frame's reveal and above the transom.
             Vector3 glassCenter = opening.GlassCenter, rightDirection = opening.Right, upDirection = opening.Up, outwardDirection = opening.Outward;
             float halfWidth = opening.GlassWidth * 0.5f, halfHeight = opening.GlassHeight * 0.5f;
-            var glassWorld = WorldVerts(glassMeshFilter);
-            int[] glassTris = SharedGlassBaseTriangles(OriginalGlassMesh(glassMeshFilter.sharedMesh));
+            var glassWorld = WindowSashes.WorldVerts(glassMeshFilter);
+            int[] glassTris = SharedGlassBaseTriangles(WindowSashes.OriginalGlassMesh(glassMeshFilter.sharedMesh));
             float seam = float.MaxValue, minimumRight = float.MaxValue, maximumRight = float.MinValue, maximumUp = float.MinValue;
             for (int triangleStart = 0; triangleStart + 2 < glassTris.Length; triangleStart += 3)
             {
@@ -88,7 +88,7 @@ namespace SeamlessInteriors
             if (FindRoomFrame(opening, glassMeshFilter, out reveal) != frameMeshFilter) reveal = new Vector4(minimumRight, maximumRight, seam, maximumUp);
             // The transom's top: the frame's highest point just round the seam.
             float transomTop = seam;
-            foreach (var framePoint in WorldVerts(frameMeshFilter))
+            foreach (var framePoint in WindowSashes.WorldVerts(frameMeshFilter))
             {
                 Vector3 cornerOffset = framePoint - glassCenter;
                 float rightCoordinate = Vector3.Dot(cornerOffset, rightDirection), upCoordinate = Vector3.Dot(cornerOffset, upDirection), outwardCoordinate = Vector3.Dot(cornerOffset, outwardDirection);
@@ -123,7 +123,7 @@ namespace SeamlessInteriors
             var renderer = frameMeshFilter.GetComponent<MeshRenderer>();
             if (renderer == null) return null;
             var materials = renderer.sharedMaterials;
-            var world = WorldVerts(frameMeshFilter);
+            var world = WindowSashes.WorldVerts(frameMeshFilter);
             int best = -1, bestCount = 0;
             for (int subMeshIndex = 0; subMeshIndex < frameMeshFilter.sharedMesh.subMeshCount && subMeshIndex < materials.Length; subMeshIndex++)
             {
@@ -156,7 +156,7 @@ namespace SeamlessInteriors
                 string meshName = meshFilter.name;
                 if (meshName.Contains("Glass") || meshName.Contains("Frost") || meshName.Contains("Snow") || meshName.Contains("Glow") || meshName.Contains("Shadow")) continue;
                 if (!renderer.bounds.Intersects(new Bounds(glassCenter, new Vector3(halfWidth + halfHeight, halfWidth + halfHeight, halfWidth + halfHeight) * 2f))) continue;
-                var world = WorldVerts(meshFilter);
+                var world = WindowSashes.WorldVerts(meshFilter);
                 int count = 0;
                 float left = float.MinValue, right = float.MaxValue, bottom = float.MinValue, top = float.MaxValue;
                 foreach (var worldPoint in world)

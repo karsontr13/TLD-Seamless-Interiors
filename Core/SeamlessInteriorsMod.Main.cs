@@ -527,24 +527,24 @@ namespace SeamlessInteriors
             tickStart = PerfProbe.Step("TickWindowFrostFires", tickStart);
             TickWindowFrostReturn();
             tickStart = PerfProbe.Step("TickWindowFrostReturn", tickStart);
-            TickOutsideOpenWindows();  // open windows seen from outside, taken down first on the way in
+            WindowSashes.TickOutsideOpenWindows();  // open windows seen from outside, taken down first on the way in
             tickStart = PerfProbe.Step("TickOutsideOpenWindows", tickStart);
             TickWindowCoverLayers();   // the frost and snow drawn on the room's glass
             tickStart = PerfProbe.Step("TickWindowCoverLayers", tickStart);
-            TickWindowSashes();        // windows that open (see SeamlessInteriorsMod.WindowSashes.cs)
+            WindowSashes.TickWindowSashes();        // windows that open (see SeamlessInteriorsMod.WindowSashes.cs)
             tickStart = PerfProbe.Step("TickWindowSashes", tickStart);
-            TickShotWindowColliders(); // and their glass let shots through while open (SeamlessInteriorsMod.ShootThroughWindow.cs)
+            ShootThroughWindow.TickShotWindowColliders(); // and their glass let shots through while open (SeamlessInteriorsMod.ShootThroughWindow.cs)
             tickStart = PerfProbe.Step("TickShotWindowColliders", tickStart);
-            TickThrownThroughWindows(); // and thrown torches and flares out
+            ShootThroughWindow.TickThrownThroughWindows(); // and thrown torches and flares out
             tickStart = PerfProbe.Step("TickThrownThroughWindows", tickStart);
-            TickThrownIn();            // and what was thrown in from outside settles on a solid floor
+            ShootThroughWindow.TickThrownIn();            // and what was thrown in from outside settles on a solid floor
             tickStart = PerfProbe.Step("TickThrownIn", tickStart);
-            TickOpenWindowAir();       // and the cold and wind they let in (SeamlessInteriorsMod.OpenWindowAir.cs)
+            OpenWindowAir.TickOpenWindowAir();       // and the cold and wind they let in (SeamlessInteriorsMod.OpenWindowAir.cs)
             tickStart = PerfProbe.Step("TickOpenWindowAir", tickStart);
             TickWindowDrifts();        // and the snow the wind blows in through them (SeamlessInteriorsMod.WindowSnowIngress.cs)
             tickStart = PerfProbe.Step("TickWindowDrifts", tickStart);
             TickWindowGlassWork();     // taking glass out and putting it back (SeamlessInteriorsMod.WindowGlassItem.cs)
-            TickWindowClimbs();        // and climbing through them (SeamlessInteriorsMod.WindowClimb.cs)
+            WindowClimb.TickWindowClimbs();        // and climbing through them (SeamlessInteriorsMod.WindowClimb.cs)
             tickStart = PerfProbe.Step("TickWindowClimbs", tickStart);
             TickGlassBreakSound();     // and the sound of glass breaking (SeamlessInteriorsMod.BrokenGlass.cs)
 

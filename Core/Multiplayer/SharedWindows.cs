@@ -43,7 +43,7 @@ namespace SeamlessInteriors
                 ShareClearedSnow(SHARED_ROOM_WINDOW_SNOW, instanceId, SeamlessInteriorsMod.s_RoomWindowSnowFrom);
 
                 HashSet<int> openWindows;
-                if (SeamlessInteriorsMod.s_RoomWindowOpen.TryGetValue(instanceId, out openWindows))
+                if (WindowSashes.s_RoomWindowOpen.TryGetValue(instanceId, out openWindows))
                     foreach (int window in openWindows) ShareWindowChange(SHARED_ROOM_WINDOW_OPEN, instanceId, window, true);
             }
         }
@@ -92,7 +92,7 @@ namespace SeamlessInteriors
                 else if (change == SHARED_ROOM_WINDOW_FROST) ApplySharedFrost(instanceId, window, true, on, age);
                 else if (change == SHARED_BUILDING_WINDOW_SNOW) ApplySharedSnow(instanceId, window, false, on, age);
                 else if (change == SHARED_ROOM_WINDOW_SNOW) ApplySharedSnow(instanceId, window, true, on, age);
-                else if (change == SHARED_ROOM_WINDOW_OPEN) SeamlessInteriorsMod.SetRoomWindowOpen(instanceId, window, on);
+                else if (change == SHARED_ROOM_WINDOW_OPEN) WindowSashes.SetRoomWindowOpen(instanceId, window, on);
                 else return;
                 SeamlessInteriorsMod.MarkWindowCoverDirty();
             }
