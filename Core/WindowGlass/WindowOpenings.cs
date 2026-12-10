@@ -1,4 +1,5 @@
 ﻿using MelonLoader;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -816,48 +817,14 @@ namespace SeamlessInteriors
             var backdropBelowByObject = new Dictionary<int, bool>();
 
             // Loose panes first: a parent holding glass on more than one wall is a house, not a window; its panes are joined into windows by where they stand.
-            var loosePanes = new HashSet<int>();
-            {
-                var byRoot = new Dictionary<int, List<MeshRenderer>>();
-                var rootNames = new Dictionary<int, string>();
-                foreach (var candidate in renderers)
-                {
-                    if (candidate == null || candidate.sharedMaterial == null) continue;
-                    if (!candidate.sharedMaterial.name.StartsWith(GLASS_MATERIAL_PREFIX)) continue;
-                    if (!candidate.gameObject.activeSelf) continue;   // switched off by the game; see the loop below
-                    // A row's many-pane sheet is cut by its own geometry below, not read as one piece.
-                    if (IsRoomManyPaneObject(instance, candidate.gameObject.name)) continue;
-                    Transform root = FindWindowRoot(candidate.transform, rootTransform, backdropBelowByObject);
-                    if (root == null) continue;
-                    List<MeshRenderer> under;
-                    if (!byRoot.TryGetValue(root.GetInstanceID(), out under)) { under = new List<MeshRenderer>(); byRoot[root.GetInstanceID()] = under; rootNames[root.GetInstanceID()] = root.name; }
-                    under.Add(candidate);
-                }
-                foreach (var pair in byRoot)
-                {
-                    List<MeshRenderer> under = pair.Value;
-                    if (under.Count < LOOSE_PANES_AT_LEAST) continue;
-                    GlassPiece first = null; bool otherWall = false;
-                    for (int innerIndex = 0; innerIndex < under.Count && !otherWall; innerIndex++)
-                    {
-                        GlassPiece piece = GlassPieceOf(under[innerIndex]);
-                        if (piece == null) continue;
-                        if (first == null) first = piece;
-                        else if (Vector3.Dot(first.Normal, piece.Normal) < LOOSE_PANES_DIFFERENT_WALL_COSINE) otherWall = true;
-                    }
-                    if (!otherWall) continue;
-                    for (int innerIndex = 0; innerIndex < under.Count; innerIndex++) loosePanes.Add(under[innerIndex].GetInstanceID());
-                    TryAddLoosePaneOpenings(under, renderers, result, rootNames[pair.Key]);
-                }
-            }
+            HashSet<int> loosePanes = AddLoosePaneOpenings(instance, rootTransform, renderers, backdropBelowByObject, result);
 
             int wallGroups = 0;
             foreach (var glassRenderer in renderers)
             {
                 if (glassRenderer == null) continue;
                 if (loosePanes.Contains(glassRenderer.GetInstanceID())) continue;
-                // Glass the game itself keeps switched off is no window: Milton house A's sheet copies
-                // every pane in one 13 m mesh and was read as an 11 m window mid-room.
+                // Glass the game itself keeps switched off is no window.
                 if (!glassRenderer.gameObject.activeSelf) continue;
                 // A sheet named by a row is read whether or not the mesh is readable and cut into windows by its own geometry.
                 if (IsRoomManyPaneObject(instance, glassRenderer.gameObject.name))
@@ -895,108 +862,11 @@ namespace SeamlessInteriors
                 if (glassSize.y < glassSize.x && glassSize.y < glassSize.z) axis = 1;
                 else if (glassSize.z < glassSize.x && glassSize.z < glassSize.y) axis = 2;
 
-                // Outward comes from the glass-to-snow vector, since the snow always sits outboard of the glass; a centroid comparison fails for a window near the room's middle.
-                float sign;
-                if (hasSnow)
-                {
-                    sign = (snow.center[axis] - glass.center[axis]) >= 0f ? 1f : -1f;
-                }
-                else if (hasBackdrop)
-                {
-                    // No snow: the backdrop is also always outboard, so it answers the same
-                    // question a little less precisely.
-                    sign = (backdrop.center[axis] - glass.center[axis]) >= 0f ? 1f : -1f;
-                }
-                else
-                {
-                    // Nothing to orient against: skip rather than guess, since a portal facing into the room renders the world backwards.
-                    if (ModLogger.IsVerbose)
-                        ModLogger.Info($"[WINDOW] {paneRoot.name}: could not tell which way it faces (no snow and no backdrop), skipped.");
-                    continue;
-                }
+                if (!TryFindOutwardSign(paneRoot, glass, hasSnow, snow, hasBackdrop, backdrop, axis, out float sign)) continue;
 
-                float glassPlane = glass.center[axis];
-                float target = glassPlane + sign * PORTAL_DEFAULT_OFFSET_FROM_GLASS;
+                float chosen = ChoosePortalPlane(paneRoot, glass, hasSnow, snow, hasFrame, frame, hasBackdrop, backdrop, axis, sign, out bool clampedIn, out bool clampedOut);
 
-                // Clamp into what this pane has: erring inwards only loses snow, erring outwards slices through a drift or pushes the quad past the wall.
-                float inner = glassPlane + sign * PORTAL_PLANE_CLEARANCE;
-                if (hasSnow)
-                {
-                    float snowOuter = sign > 0f ? snow.max[axis] : snow.min[axis];
-                    inner = snowOuter + sign * PORTAL_PLANE_CLEARANCE;
-                }
-
-                bool hasOuterLimit = false;
-                float outer = 0f;
-                if (hasFrame)
-                {
-                    float frameOuter = sign > 0f ? frame.max[axis] : frame.min[axis];
-                    outer = frameOuter - sign * PORTAL_PLANE_CLEARANCE;
-                    hasOuterLimit = true;
-                }
-                if (hasBackdrop)
-                {
-                    float backdropInner = sign > 0f ? backdrop.min[axis] : backdrop.max[axis];
-                    float candidate = backdropInner - sign * PORTAL_PLANE_CLEARANCE;
-                    if (!hasOuterLimit || (sign > 0f ? candidate < outer : candidate > outer))
-                    {
-                        outer = candidate;
-                        hasOuterLimit = true;
-                    }
-                }
-
-                float chosen = target;
-                bool clampedIn = false, clampedOut = false;
-                if (hasOuterLimit && (sign > 0f ? chosen > outer : chosen < outer)) { chosen = outer; clampedIn = true; }
-                if (sign > 0f ? chosen < inner : chosen > inner) { chosen = inner; clampedOut = true; }
-
-                // A pane whose limits cross cannot be satisfied; fall back to the default and warn so the building gets a look.
-                if (clampedIn && clampedOut)
-                {
-                    chosen = target;
-                    ModLogger.Warning($"[WINDOW] {paneRoot.name}: the snow and the frame overlap, fell back to the fixed distance.");
-                }
-
-                var opening = new InteriorWindowOpening();
-                opening.PaneRoot = paneRoot;
-                opening.Backdrop = backdropRenderer;
-                opening.Glass = CollectRoleRenderers(paneRoot, 0);
-                opening.Frost = CollectRoleRenderers(paneRoot, 1);
-                CoverLayers.HideFrameSnowSlots(paneRoot);
-                opening.PortalOffsetLocal = sign * (chosen - glassPlane);
-                opening.ClampedIn = clampedIn;
-                opening.ClampedOut = clampedOut;
-                opening.HadFrame = hasFrame;
-                opening.HadSnow = hasSnow;
-
-                // Local to world: the in-plane axes are the two that are not the normal, and "up" is the one closest to world up, not decided by index order.
-                int rightAxis = (axis + 1) % 3, upAxis = (axis + 2) % 3;
-                Vector3 candidate0 = Vector3.zero; candidate0[rightAxis] = 1f;
-                Vector3 candidate1 = Vector3.zero; candidate1[upAxis] = 1f;
-                float firstAxisUpAlignment = Mathf.Abs(Vector3.Dot(rootTransform.TransformDirection(candidate0).normalized, Vector3.up));
-                float secondAxisUpAlignment = Mathf.Abs(Vector3.Dot(rootTransform.TransformDirection(candidate1).normalized, Vector3.up));
-                if (firstAxisUpAlignment > secondAxisUpAlignment) { int swap = rightAxis; rightAxis = upAxis; upAxis = swap; }   // a1 is the up axis
-
-                Vector3 localGlassCentre = glass.center;
-                Vector3 localPortalCentre = glass.center;
-                localPortalCentre[axis] = chosen;
-
-                Vector3 localNormal = Vector3.zero; localNormal[axis] = sign;
-                Vector3 localRight = Vector3.zero; localRight[rightAxis] = 1f;
-                Vector3 localUp = Vector3.zero; localUp[upAxis] = 1f;
-
-                opening.GlassCenter = rootTransform.TransformPoint(localGlassCentre);
-                opening.PortalCenter = rootTransform.TransformPoint(localPortalCentre);
-                opening.Outward = rootTransform.TransformDirection(localNormal).normalized;
-                opening.Up = rootTransform.TransformDirection(localUp).normalized;
-
-                // Right is derived so that cross(Right, Up) is Outward, which an off-axis projection assumes; otherwise the view is mirrored.
-                opening.Right = Vector3.Cross(opening.Up, opening.Outward).normalized;
-
-                // Sizes go through the transform too: the clone's scale is non-uniform, so a
-                // local extent is not a world extent.
-                opening.Width = (rootTransform.TransformVector(localRight * glassSize[rightAxis])).magnitude;
-                opening.Height = (rootTransform.TransformVector(localUp * glassSize[upAxis])).magnitude;
+                InteriorWindowOpening opening = DescribeOpening(paneRoot, rootTransform, glass, backdropRenderer, axis, sign, chosen, clampedIn, clampedOut, hasFrame, hasSnow);
 
                 // Not a window: it does not stand upright or is larger than any window; a grouping mistake should cost a missing view.
                 if (TryAddBandOfWindows(instance, opening, result, ref wallGroups)) continue;
@@ -1011,13 +881,7 @@ namespace SeamlessInteriors
                 result.Add(opening);
             }
 
-            BuildingWindowOverride byHand;
-            if (BuildingWindowOverrides.TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out byHand) && byHand.OpeningsWithNoGlass)
-                TryAddOpeningsWithNoGlass(instance, renderers, result);
-            if (byHand != null && byHand.RoomGlassSlotObjects != null)
-                AddRoomGlassSlotOpenings(byHand.RoomGlassSlotObjects, renderers, rootTransform, result, instance.Config.InstanceId, GlassSlotJoinWithin(byHand));
-            if (byHand != null && byHand.RoomOpeningsByHand != null)
-                AddRoomOpeningsByHand(byHand.RoomOpeningsByHand, result, instance.Config.InstanceId);
+            AddHandSetOpenings(instance, rootTransform, renderers, result);
 
             if (ModLogger.IsVerbose)
             {
@@ -1027,6 +891,177 @@ namespace SeamlessInteriors
             }
 
             return result;
+        }
+
+        // Joins the panes of a parent that holds glass on several walls, and returns the panes used.
+        private static HashSet<int> AddLoosePaneOpenings(SeamlessInteriorInstance instance, Transform rootTransform, Il2CppArrayBase<MeshRenderer> renderers, Dictionary<int, bool> backdropBelowByObject, List<InteriorWindowOpening> result)
+        {
+            var loosePanes = new HashSet<int>();
+            var byRoot = new Dictionary<int, List<MeshRenderer>>();
+            var rootNames = new Dictionary<int, string>();
+            foreach (var candidate in renderers)
+            {
+                if (candidate == null || candidate.sharedMaterial == null) continue;
+                if (!candidate.sharedMaterial.name.StartsWith(GLASS_MATERIAL_PREFIX)) continue;
+                if (!candidate.gameObject.activeSelf) continue;   // switched off by the game; see the loop below
+                // A row's many-pane sheet is cut by its own geometry below, not read as one piece.
+                if (IsRoomManyPaneObject(instance, candidate.gameObject.name)) continue;
+                Transform root = FindWindowRoot(candidate.transform, rootTransform, backdropBelowByObject);
+                if (root == null) continue;
+                List<MeshRenderer> under;
+                if (!byRoot.TryGetValue(root.GetInstanceID(), out under)) { under = new List<MeshRenderer>(); byRoot[root.GetInstanceID()] = under; rootNames[root.GetInstanceID()] = root.name; }
+                under.Add(candidate);
+            }
+            foreach (var pair in byRoot)
+            {
+                List<MeshRenderer> under = pair.Value;
+                if (under.Count < LOOSE_PANES_AT_LEAST) continue;
+                GlassPiece first = null; bool otherWall = false;
+                for (int innerIndex = 0; innerIndex < under.Count && !otherWall; innerIndex++)
+                {
+                    GlassPiece piece = GlassPieceOf(under[innerIndex]);
+                    if (piece == null) continue;
+                    if (first == null) first = piece;
+                    else if (Vector3.Dot(first.Normal, piece.Normal) < LOOSE_PANES_DIFFERENT_WALL_COSINE) otherWall = true;
+                }
+                if (!otherWall) continue;
+                for (int innerIndex = 0; innerIndex < under.Count; innerIndex++) loosePanes.Add(under[innerIndex].GetInstanceID());
+                TryAddLoosePaneOpenings(under, renderers, result, rootNames[pair.Key]);
+            }
+            return loosePanes;
+        }
+
+        // Which way along its thinnest axis the pane faces, told by the snow or the backdrop.
+        private static bool TryFindOutwardSign(Transform paneRoot, Bounds glass, bool hasSnow, Bounds snow, bool hasBackdrop, Bounds backdrop, int axis, out float sign)
+        {
+            sign = 0f;
+            // Outward comes from the glass-to-snow vector, since the snow always sits outboard of the glass; a centroid comparison fails for a window near the room's middle.
+                        if (hasSnow)
+            {
+                sign = (snow.center[axis] - glass.center[axis]) >= 0f ? 1f : -1f;
+            }
+            else if (hasBackdrop)
+            {
+                // No snow: the backdrop is also always outboard, so it answers the same
+                // question a little less precisely.
+                sign = (backdrop.center[axis] - glass.center[axis]) >= 0f ? 1f : -1f;
+            }
+            else
+            {
+                // Nothing to orient against: skip rather than guess, since a portal facing into the room renders the world backwards.
+                if (ModLogger.IsVerbose)
+                    ModLogger.Info($"[WINDOW] {paneRoot.name}: could not tell which way it faces (no snow and no backdrop), skipped.");
+                return false;
+            }
+            return true;
+        }
+
+        // Where along the axis the portal stands: the fixed distance, clamped between the snow and the frame.
+        private static float ChoosePortalPlane(Transform paneRoot, Bounds glass, bool hasSnow, Bounds snow, bool hasFrame, Bounds frame, bool hasBackdrop, Bounds backdrop, int axis, float sign, out bool clampedIn, out bool clampedOut)
+        {
+            float glassPlane = glass.center[axis];
+            float target = glassPlane + sign * PORTAL_DEFAULT_OFFSET_FROM_GLASS;
+
+            // Clamp into what this pane has: erring inwards only loses snow, erring outwards slices through a drift or pushes the quad past the wall.
+            float inner = glassPlane + sign * PORTAL_PLANE_CLEARANCE;
+            if (hasSnow)
+            {
+                float snowOuter = sign > 0f ? snow.max[axis] : snow.min[axis];
+                inner = snowOuter + sign * PORTAL_PLANE_CLEARANCE;
+            }
+
+            bool hasOuterLimit = false;
+            float outer = 0f;
+            if (hasFrame)
+            {
+                float frameOuter = sign > 0f ? frame.max[axis] : frame.min[axis];
+                outer = frameOuter - sign * PORTAL_PLANE_CLEARANCE;
+                hasOuterLimit = true;
+            }
+            if (hasBackdrop)
+            {
+                float backdropInner = sign > 0f ? backdrop.min[axis] : backdrop.max[axis];
+                float candidate = backdropInner - sign * PORTAL_PLANE_CLEARANCE;
+                if (!hasOuterLimit || (sign > 0f ? candidate < outer : candidate > outer))
+                {
+                    outer = candidate;
+                    hasOuterLimit = true;
+                }
+            }
+
+            float chosen = target;
+            clampedIn = false;
+            clampedOut = false;
+            if (hasOuterLimit && (sign > 0f ? chosen > outer : chosen < outer)) { chosen = outer; clampedIn = true; }
+            if (sign > 0f ? chosen < inner : chosen > inner) { chosen = inner; clampedOut = true; }
+
+            // A pane whose limits cross cannot be satisfied; fall back to the default and warn so the building gets a look.
+            if (clampedIn && clampedOut)
+            {
+                chosen = target;
+                ModLogger.Warning($"[WINDOW] {paneRoot.name}: the snow and the frame overlap, fell back to the fixed distance.");
+            }
+            return chosen;
+        }
+
+        // Builds the opening from the pane's bounds: its renderers, world axes and size.
+        private static InteriorWindowOpening DescribeOpening(Transform paneRoot, Transform rootTransform, Bounds glass, Renderer backdropRenderer, int axis, float sign, float chosen, bool clampedIn, bool clampedOut, bool hasFrame, bool hasSnow)
+        {
+            float glassPlane = glass.center[axis];
+            Vector3 glassSize = glass.size;
+            var opening = new InteriorWindowOpening();
+            opening.PaneRoot = paneRoot;
+            opening.Backdrop = backdropRenderer;
+            opening.Glass = CollectRoleRenderers(paneRoot, 0);
+            opening.Frost = CollectRoleRenderers(paneRoot, 1);
+            CoverLayers.HideFrameSnowSlots(paneRoot);
+            opening.PortalOffsetLocal = sign * (chosen - glassPlane);
+            opening.ClampedIn = clampedIn;
+            opening.ClampedOut = clampedOut;
+            opening.HadFrame = hasFrame;
+            opening.HadSnow = hasSnow;
+
+            // Local to world: the in-plane axes are the two that are not the normal, and "up" is the one closest to world up, not decided by index order.
+            int rightAxis = (axis + 1) % 3, upAxis = (axis + 2) % 3;
+            Vector3 firstInPlaneAxis = Vector3.zero; firstInPlaneAxis[rightAxis] = 1f;
+            Vector3 secondInPlaneAxis = Vector3.zero; secondInPlaneAxis[upAxis] = 1f;
+            float firstAxisUpAlignment = Mathf.Abs(Vector3.Dot(rootTransform.TransformDirection(firstInPlaneAxis).normalized, Vector3.up));
+            float secondAxisUpAlignment = Mathf.Abs(Vector3.Dot(rootTransform.TransformDirection(secondInPlaneAxis).normalized, Vector3.up));
+            if (firstAxisUpAlignment > secondAxisUpAlignment) { int swap = rightAxis; rightAxis = upAxis; upAxis = swap; }   // the first axis is the up one
+
+            Vector3 localGlassCentre = glass.center;
+            Vector3 localPortalCentre = glass.center;
+            localPortalCentre[axis] = chosen;
+
+            Vector3 localNormal = Vector3.zero; localNormal[axis] = sign;
+            Vector3 localRight = Vector3.zero; localRight[rightAxis] = 1f;
+            Vector3 localUp = Vector3.zero; localUp[upAxis] = 1f;
+
+            opening.GlassCenter = rootTransform.TransformPoint(localGlassCentre);
+            opening.PortalCenter = rootTransform.TransformPoint(localPortalCentre);
+            opening.Outward = rootTransform.TransformDirection(localNormal).normalized;
+            opening.Up = rootTransform.TransformDirection(localUp).normalized;
+
+            // Right is derived so that cross(Right, Up) is Outward, which an off-axis projection assumes; otherwise the view is mirrored.
+            opening.Right = Vector3.Cross(opening.Up, opening.Outward).normalized;
+
+            // Sizes go through the transform too: the clone's scale is non-uniform, so a
+            // local extent is not a world extent.
+            opening.Width = (rootTransform.TransformVector(localRight * glassSize[rightAxis])).magnitude;
+            opening.Height = (rootTransform.TransformVector(localUp * glassSize[upAxis])).magnitude;
+            return opening;
+        }
+
+        // Adds the openings the building's window row sets by hand.
+        private static void AddHandSetOpenings(SeamlessInteriorInstance instance, Transform rootTransform, Il2CppArrayBase<MeshRenderer> renderers, List<InteriorWindowOpening> result)
+        {
+            BuildingWindowOverride byHand;
+            if (BuildingWindowOverrides.TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out byHand) && byHand.OpeningsWithNoGlass)
+                TryAddOpeningsWithNoGlass(instance, renderers, result);
+            if (byHand != null && byHand.RoomGlassSlotObjects != null)
+                AddRoomGlassSlotOpenings(byHand.RoomGlassSlotObjects, renderers, rootTransform, result, instance.Config.InstanceId, GlassSlotJoinWithin(byHand));
+            if (byHand != null && byHand.RoomOpeningsByHand != null)
+                AddRoomOpeningsByHand(byHand.RoomOpeningsByHand, result, instance.Config.InstanceId);
         }
 
         // "Parent/prefix" also asks for the parent's name: same-named windows of a switched-off room ride along
