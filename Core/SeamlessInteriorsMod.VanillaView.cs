@@ -647,7 +647,7 @@ namespace SeamlessInteriors
         }
 
         // SI's own reads of the real game state, past every view.
-        private static T ReadReal<T>(Func<T> read)
+        internal static T ReadReal<T>(Func<T> read)
         {
             bool previous = s_BypassSceneView;
             s_BypassSceneView = true;

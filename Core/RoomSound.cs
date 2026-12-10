@@ -4,7 +4,8 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    // The sounds of the room the player is in: the sound engine's states, the wind loop and the room's own emitters.
+    internal static class RoomSound
     {
         // The sound engine's global Scene and InteriorStates must keep the region's own values, indoors and out; the occlusion filter says "indoors".
 
@@ -13,7 +14,7 @@ namespace SeamlessInteriors
 
         // Play_WindIndoors and Play_WindOutdoors.
         private const uint IndoorWindEvent = 3922582288;
-        private const uint OutdoorWindEvent = 2660556499;
+        internal const uint OutdoorWindEvent = 2660556499;
         // Door fade times in milliseconds; fields rather than constants so they can be changed while the game runs.
         private static int s_OutdoorsFadeOutMilliseconds = 250;
         private static int s_OutdoorsFadeInMilliseconds = 1000;
@@ -21,7 +22,7 @@ namespace SeamlessInteriors
         // The old rule, kept only so the two can be compared in the running game.
         private static bool s_PauseOutdoorSoundsInside = false;
 
-        private static float s_NextRoomSoundCheckTime = 0f;
+        internal static float s_NextRoomSoundCheckTime = 0f;
         private static bool s_SoundSideWasInside = false;
         private static float s_SoundSideSince = 0f;
         private static bool s_RoomsStillLoading = false;
@@ -40,9 +41,9 @@ namespace SeamlessInteriors
 
             PutPausesBackAfterTheGameResumesAudio();
 
-            if (s_IsPlayerInsideClone != s_SoundSideWasInside)
+            if (SeamlessInteriorsMod.s_IsPlayerInsideClone != s_SoundSideWasInside)
             {
-                s_SoundSideWasInside = s_IsPlayerInsideClone;
+                s_SoundSideWasInside = SeamlessInteriorsMod.s_IsPlayerInsideClone;
                 s_SoundSideSince = Time.unscaledTime;
             }
 
@@ -54,19 +55,19 @@ namespace SeamlessInteriors
                 if (GameAudioManager.Instance == null) return;
                 // The region is the scene the game really has loaded, never a loading-screen interior
                 // reached from it: only a region has rooms of this mod's listed under its name.
-                string region = ReadReal(() => GameManager.m_ActiveScene);
+                string region = SeamlessInteriorsMod.ReadReal(() => GameManager.m_ActiveScene);
                 if (string.IsNullOrEmpty(region)) return;
 
                 // Runs before the wait below: while rooms are built the outdoors is paused every frame so it is not heard behind the loading screen.
-                s_RoomsStillLoading = s_IsPlayerInsideClone && RegionRoomsStillLoading(region)
+                s_RoomsStillLoading = SeamlessInteriorsMod.s_IsPlayerInsideClone && RegionRoomsStillLoading(region)
                                       && Time.unscaledTime < s_SoundSideSince + LoadingSoundCheckSeconds;
                 if (s_RoomsStillLoading) s_NextRoomSoundCheckTime = 0f;
                 // Sound-by-sound pausing is off; the game's occlusion filter turns the outdoors down at the door instead.
                 if (s_PauseOutdoorSoundsInside) KeepOutdoorSoundsOut(); else LetOutdoorSoundsBackIn();
 
-                // Wait only for this region's rooms; ActiveInteriors still holds the previous region's rooms after travelling.
+                // Wait only for this region's rooms; SeamlessInteriorsMod.ActiveInteriors still holds the previous region's rooms after travelling.
                 bool anyRoomHere = false;
-                foreach (var instance in ActiveInteriors.Values)
+                foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
                 {
                     if (instance == null || instance.Config == null) continue;
                     if (instance.Config.ExteriorSceneName != region) continue;
@@ -76,7 +77,7 @@ namespace SeamlessInteriors
                 if (!anyRoomHere) return;
 
                 KeepRegionSoundStates(region);
-                MakeWindLoopFollowThePlayer(s_IsPlayerInsideClone);
+                MakeWindLoopFollowThePlayer(SeamlessInteriorsMod.s_IsPlayerInsideClone);
                 FollowRoomAmbience(region);
                 QuietFarCarryingSourcesWhileInside();
                 QuietAnimalsWhileInside();
@@ -110,7 +111,7 @@ namespace SeamlessInteriors
 
         private static void QuietFarCarryingSourcesWhileInside()
         {
-            bool inside = s_IsPlayerInsideClone;
+            bool inside = SeamlessInteriorsMod.s_IsPlayerInsideClone;
             var trackers = Il2CppAudio.SimpleAudio.PlayAudioSimpleManager.m_Trackers;
             int count = trackers != null ? trackers.Count : 0;
             float share = inside ? WindShareNow() : 0f;
@@ -181,7 +182,7 @@ namespace SeamlessInteriors
             if (s_SoundHoldFailed) return;
             try
             {
-                if (s_ScreenHeldBlack)
+                if (SeamlessInteriorsMod.s_ScreenHeldBlack)
                 {
                     if (!s_SoundHeldForBlackScreen)
                     {
@@ -234,7 +235,7 @@ namespace SeamlessInteriors
 
         private static void QuietAnimalsWhileInside()
         {
-            bool inside = s_IsPlayerInsideClone && s_AnimalScaleInside < 0.999f;
+            bool inside = SeamlessInteriorsMod.s_IsPlayerInsideClone && s_AnimalScaleInside < 0.999f;
             if (!inside)
             {
                 if (!s_AnimalsQuietened) return;
@@ -282,7 +283,7 @@ namespace SeamlessInteriors
 
         private static bool RegionRoomsStillLoading(string region)
         {
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (instance == null || instance.Config == null) continue;
                 if (instance.Config.ExteriorSceneName == region && (instance.BuildQueued || instance.IsCloningRoutineActive)) return true;
@@ -349,7 +350,7 @@ namespace SeamlessInteriors
                 if (!onStart) continue;
 
                 bool inRoom = false;
-                foreach (var instance in ActiveInteriors.Values)
+                foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
                 {
                     if (instance == null || instance.MasterInterior == null) continue;
                     if (state.transform.IsChildOf(instance.MasterInterior.transform)) { inRoom = true; break; }
@@ -357,7 +358,7 @@ namespace SeamlessInteriors
                 if (inRoom) continue;
 
                 // The region's own scenes are the region and its add-ons (AirfieldRegion_SANDBOX, ...).
-                string owner = RealSceneName(state.gameObject.scene);
+                string owner = SeamlessInteriorsMod.RealSceneName(state.gameObject.scene);
                 if (owner == null || !owner.StartsWith(region, System.StringComparison.Ordinal)) continue;
 
                 if (value != found) { found = value; distinct++; }
@@ -444,7 +445,7 @@ namespace SeamlessInteriors
                     // No paused outdoor loop to go back to, for example a save loaded inside a room.
                     // Starting one afresh is the only way left; it acts at most three times a side.
                     s_WindLoopFailures++;
-                    ForceRestartWindAudio(wind, "outdoor-loop-after-leaving");
+                    SeamlessInteriorsMod.ForceRestartWindAudio(wind, "outdoor-loop-after-leaving");
                 }
                 return;
             }
@@ -493,7 +494,7 @@ namespace SeamlessInteriors
             var trackers = Il2CppAudio.SimpleAudio.PlayAudioSimpleManager.m_Trackers;
             if (trackers == null) return;
 
-            SeamlessInteriorInstance wanted = s_IsPlayerInsideClone ? ResolveOccupiedInstance() : null;
+            SeamlessInteriorInstance wanted = SeamlessInteriorsMod.s_IsPlayerInsideClone ? SeamlessInteriorsMod.ResolveOccupiedInstance() : null;
             int count = trackers.Count;
             if (ReferenceEquals(wanted, s_RoomSoundInstance) && count == s_RoomSoundTrackerCount && region == s_RoomSoundRegion) return;
 
@@ -505,7 +506,7 @@ namespace SeamlessInteriors
 
             // A room is found by its root. One that hangs under something else is left as it was.
             s_RoomSoundRoots.Clear();
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (instance == null || instance.MasterInterior == null) continue;
                 Transform root = instance.MasterInterior.transform;
@@ -576,17 +577,17 @@ namespace SeamlessInteriors
 
         private static void KeepOutdoorSoundsOut()
         {
-            if (!s_IsPlayerInsideClone) { LetOutdoorSoundsBackIn(); return; }
+            if (!SeamlessInteriorsMod.s_IsPlayerInsideClone) { LetOutdoorSoundsBackIn(); return; }
 
             // While the room is still being built there is no room root to spare yet. Nothing of the
             // room is playing then either: its sounds are started only once it stands.
-            SeamlessInteriorInstance room = ResolveOccupiedInstance();
+            SeamlessInteriorInstance room = SeamlessInteriorsMod.ResolveOccupiedInstance();
             Transform roomRoot = room != null && room.MasterInterior != null ? room.MasterInterior.transform : null;
 
             // With no answer while a room is open the player is between rooms; wait one check before pausing.
             if (roomRoot == null)
             {
-                foreach (var other in ActiveInteriors.Values)
+                foreach (var other in SeamlessInteriorsMod.ActiveInteriors.Values)
                     if (other != null && other.MasterInterior != null && other.MasterInterior.activeInHierarchy) return;
             }
             GameObject player = GameManager.GetPlayerObject();

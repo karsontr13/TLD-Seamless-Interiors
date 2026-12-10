@@ -302,7 +302,7 @@ namespace SeamlessInteriors
                 yield break;
             }
 
-            // Indoors: make sure a wind loop exists; which loop plays is decided in MakeWindLoopFollowThePlayer (RoomSound.cs).
+            // Indoors: make sure a wind loop exists; which loop plays is decided in RoomSound.MakeWindLoopFollowThePlayer.
             ApplyOutdoorWindForInsideState(true, "post-run");
 
             if (ModLogger.IsVerbose) ModLogger.Info($"[WIND-POST-RUN] The player is inside; the outdoor wind loop was set by the indoor rule, id={wind.m_WindLoopAudioInstance}");

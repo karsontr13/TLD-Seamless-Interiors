@@ -32,11 +32,11 @@ namespace SeamlessInteriors
             long stepStart = PerfProbe.Begin();
             // Runs outside the occlusion balance guard because the wind loop has no counter and must follow the player on every call.
             ApplyOutdoorWindForInsideState(occlude, occlude ? "enter" : "exit");
-            try { MakeWindLoopFollowThePlayer(occlude); }
+            try { RoomSound.MakeWindLoopFollowThePlayer(occlude); }
             catch (System.Exception exception) { ModLogger.Info($"[ROOM-SOUND] wind loop: {exception.Message}"); }
             // The room's own sounds and the outdoor pause follow on the next frame, not up to a
             // second later: on the way out the room must not be heard outdoors.
-            s_NextRoomSoundCheckTime = 0f;
+            RoomSound.s_NextRoomSoundCheckTime = 0f;
             stepStart = PerfProbe.Step("audio-wind-loop", stepStart);
             LogRoomSoundscape(occlude ? "enter" : "exit");
             stepStart = PerfProbe.Step("audio-verbose-room-report", stepStart);
@@ -115,7 +115,7 @@ namespace SeamlessInteriors
             }
         }
 
-        // Makes sure a wind loop exists; the indoor loop is handled in MakeWindLoopFollowThePlayer (RoomSound.cs).
+        // Makes sure a wind loop exists; the indoor loop is handled in RoomSound.MakeWindLoopFollowThePlayer.
         public static void ApplyOutdoorWindForInsideState(bool inside, string tag)
         {
             // The game's own wind: a scene search for it ran on every door and cost tens of milliseconds.

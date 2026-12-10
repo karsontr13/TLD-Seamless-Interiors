@@ -712,8 +712,8 @@ namespace SeamlessInteriors
             // Tell the game the player is in an indoor space, after the guard above so a flag it just cleared releases the registration on the same tick (see IndoorState.cs).
             TickIndoorSpaceRegistration();
 
-            // Keep the sound engine's scene and interior states at the region's own values and play the room's own sounds, once a second (see RoomSound.cs).
-            TickRoomSound();
+            // Keep the sound engine's scene and interior states at the region's own values and play the room's own sounds, once a second (see RoomSound).
+            RoomSound.TickRoomSound();
 
             // Give the player the indoor body while the flag says inside and hand the outdoor one back, after the guard (see ParkedRoomBody.cs).
             TickParkedRoomBody();

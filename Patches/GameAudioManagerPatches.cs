@@ -12,7 +12,7 @@ namespace SeamlessInteriors
 
         public static void Postfix(bool __state)
         {
-            if (__state) SeamlessInteriorsMod.OnGameAudioResumed();
+            if (__state) RoomSound.OnGameAudioResumed();
         }
     }
 }

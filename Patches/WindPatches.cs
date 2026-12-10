@@ -72,7 +72,7 @@ namespace SeamlessInteriors
                 yield break;
             }
 
-            // Indoors: make sure a wind loop exists; this call never stops one (see MakeWindLoopFollowThePlayer in RoomSound.cs).
+            // Indoors: make sure a wind loop exists; this call never stops one (see RoomSound.MakeWindLoopFollowThePlayer).
             SeamlessInteriorsMod.ApplyOutdoorWindForInsideState(true, "wind-start-postfix");
 
             if (ModLogger.IsVerbose)

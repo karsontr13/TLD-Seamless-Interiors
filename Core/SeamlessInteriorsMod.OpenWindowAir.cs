@@ -113,7 +113,7 @@ namespace SeamlessInteriors
             float far = NoGarbageMath.Clamp01((distance - OPEN_AIR_SOUND_FULL_WITHIN) / (OPEN_AIR_SOUND_GONE_AT - OPEN_AIR_SOUND_FULL_WITHIN));
             float target = 1f - far * far * (3f - 2f * far);
 
-            bool starting = s_OpenAirWindId == 0 || AkSoundEngine.GetEventIDFromPlayingID(s_OpenAirWindId) != OutdoorWindEvent;
+            bool starting = s_OpenAirWindId == 0 || AkSoundEngine.GetEventIDFromPlayingID(s_OpenAirWindId) != RoomSound.OutdoorWindEvent;
             if (starting) s_OpenAirGain = 0f;   // a new loop rises from silence
             float gain = s_OpenAirGain < 0f ? target : NoGarbageMath.Lerp(s_OpenAirGain, target, 1f - (float)System.Math.Exp(-Time.unscaledDeltaTime / OPEN_AIR_SOUND_GLIDE_SECONDS));
             Camera main = GameManager.GetMainCamera();
@@ -122,7 +122,7 @@ namespace SeamlessInteriors
                 AkSoundEngine.SetGameObjectOutputBusVolume(s_OpenAirEmitter, listener.gameObject, gain);
             s_OpenAirGain = gain;
 
-            if (starting) s_OpenAirWindId = AkSoundEngine.PostEvent(OutdoorWindEvent, s_OpenAirEmitter);
+            if (starting) s_OpenAirWindId = AkSoundEngine.PostEvent(RoomSound.OutdoorWindEvent, s_OpenAirEmitter);
         }
 
         private static void StopOpenWindowSound()

@@ -66,7 +66,7 @@ namespace SeamlessInteriors
         }
 
         // Which building the player is standing in: an open clone, with the volume test choosing between a building and its sub-interior during the transition.
-        private static SeamlessInteriorInstance ResolveOccupiedInstance()
+        internal static SeamlessInteriorInstance ResolveOccupiedInstance()
         {
             SeamlessInteriorInstance onlyOpen = null;
             int openCount = 0;
