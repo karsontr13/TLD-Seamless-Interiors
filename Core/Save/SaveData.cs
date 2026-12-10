@@ -696,6 +696,14 @@ namespace SeamlessInteriors
 
             if (applied > 0) SceneScan.InvalidateVolatile();
 
+            ReportSpawnedPlaceableRestore(instance, applied, elements, carried, failedNames);
+
+            done?.Invoke(applied);
+        }
+
+        // Logs how many placed decorations came back and which did not.
+        private static void ReportSpawnedPlaceableRestore(SeamlessInteriorInstance instance, int applied, List<string> elements, int carried, List<string> failedNames)
+        {
             // Logged unconditionally, since a silent shortfall of the player's furniture looks like vanished items; the carried count tells the two apart.
             ModLogger.Info($"[SPAWN-PLACEABLE-LOAD] {instance.Config.ResolvedInstanceId}: {applied}/{elements.Count} placed objects restored{(carried > 0 ? $" ({carried} in the player's backpack, skipped)." : ".")}");
 
@@ -709,8 +717,6 @@ namespace SeamlessInteriors
                 }
                 ModLogger.Warning($"[SPAWN-PLACEABLE-LOAD] {instance.Config.ResolvedInstanceId}: {failedNames.Count} objects in total could not be restored.");
             }
-
-            done?.Invoke(applied);
         }
 
         // Repairing the player's own objects: anything the file says should be standing but is found switched off is switched back on, and "hidden" means every renderer off, since LOD objects always have all but one off.
@@ -1866,8 +1872,45 @@ namespace SeamlessInteriors
                 entries.Add(BuildGearEntryJson(gear, interiorTransform));
             }
 
+            AppendStrayGear(instance, ref skippedCount, interiorTransform, entries, savedPositions, out int extraCount);
+
+            entries.AddRange(instance.OrphanGearEntries);
+            string json = "[\n" + string.Join(",\n", entries) + "\n]";
+            SaveStore.Write(path, json);
+
+            // Reported at normal level: these items were lying outside the clone and were just written into this building's file.
+            if (extraCount > 0)
+                ModLogger.Info($"[GEAR-SAVE] {instance.Config.ResolvedInstanceId}: {extraCount} items from outside the clone were adopted.");
+
+            // Saved = items standing in the world. Skipped = container contents, items the
+            // player took and eliminated loot candidates (see ShouldPersistGear).
+            if (ModLogger.IsVerbose)
+            {
+                ModLogger.Info($"[GEAR-TEST] {instance.Config.InteriorSceneBaseName}: {entries.Count} items saved ({extraCount} extra), {skippedCount} skipped (in a container/taken/filtered out): {path}");
+
+                foreach (var gear in allGear)
+                {
+                    if (gear == null || gear.gameObject == null) continue;
+
+                    if (ShouldPersistGear(gear, interiorTransform))
+                    {
+                        ModLogger.Info($"[GEAR-TEST]   -> {gear.gameObject.name} pos={gear.transform.position}");
+                    }
+                    else
+                    {
+                        string parentName = gear.transform.parent != null ? gear.transform.parent.name : "ROOT";
+                        bool inContainer = IsInsideContainer(gear.transform, interiorTransform);
+                        ModLogger.Info($"[GEAR-SKIP]   XX {gear.gameObject.name} parent={parentName} inContainer={inContainer} active={gear.gameObject.activeSelf}");
+                    }
+                }
+            }
+        }
+
+        // Adds the loose gear inside the building that is not a child of the room.
+        private static void AppendStrayGear(SeamlessInteriorInstance instance, ref int skippedCount, Transform interiorTransform, List<string> entries, HashSet<string> savedPositions, out int extraCount)
+        {
             // Gear inside the bounds but not a child (dropped items, items on a stove): the scene scan is shared, a coarse bounds pre-filter drops almost every object, and the clone is toggled only for a borderline candidate.
-            int extraCount = 0;
+            extraCount = 0;
             Transform masterTransform = instance.MasterInterior.transform;
 
             Bounds filter;
@@ -1919,37 +1962,6 @@ namespace SeamlessInteriors
                 }
 
                 if (!wasGearActive) instance.MasterInterior.SetActive(false);
-            }
-
-            entries.AddRange(instance.OrphanGearEntries);
-            string json = "[\n" + string.Join(",\n", entries) + "\n]";
-            SaveStore.Write(path, json);
-
-            // Reported at normal level: these items were lying outside the clone and were just written into this building's file.
-            if (extraCount > 0)
-                ModLogger.Info($"[GEAR-SAVE] {instance.Config.ResolvedInstanceId}: {extraCount} items from outside the clone were adopted.");
-
-            // Saved = items standing in the world. Skipped = container contents, items the
-            // player took and eliminated loot candidates (see ShouldPersistGear).
-            if (ModLogger.IsVerbose)
-            {
-                ModLogger.Info($"[GEAR-TEST] {instance.Config.InteriorSceneBaseName}: {entries.Count} items saved ({extraCount} extra), {skippedCount} skipped (in a container/taken/filtered out): {path}");
-
-                foreach (var gear in allGear)
-                {
-                    if (gear == null || gear.gameObject == null) continue;
-
-                    if (ShouldPersistGear(gear, interiorTransform))
-                    {
-                        ModLogger.Info($"[GEAR-TEST]   -> {gear.gameObject.name} pos={gear.transform.position}");
-                    }
-                    else
-                    {
-                        string parentName = gear.transform.parent != null ? gear.transform.parent.name : "ROOT";
-                        bool inContainer = IsInsideContainer(gear.transform, interiorTransform);
-                        ModLogger.Info($"[GEAR-SKIP]   XX {gear.gameObject.name} parent={parentName} inContainer={inContainer} active={gear.gameObject.activeSelf}");
-                    }
-                }
             }
         }
 
@@ -2181,29 +2193,7 @@ namespace SeamlessInteriors
             if (ghostCount > 0)
                 ModLogger.Info($"[GEAR-RESTORE] {instance.Config.InteriorSceneBaseName}: {ghostCount} disabled (ghost) records skipped - container contents/taken items/filtered-out loot.");
 
-            // NOTE: the cleanup below MUST run even when savedEntries ends up empty -
-            // otherwise the raw loot from the scene template stays in place.
-
-            // Delete every existing GearItem in the clone before restoring (DestroyImmediate, since Destroy is deferred); container contents are left to RestoreContainerData.
-            var existingGear = InteriorScan.Gear(instance.MasterInterior);
-            int deletedCount = 0;
-            foreach (var gear in existingGear)
-            {
-                if (gear == null || gear.gameObject == null) continue;
-                if (SeamlessInteriorsMod.IsGearSaveFilterEnabled && IsInsideContainer(gear.transform, interiorTransform)) continue;
-
-                UnityEngine.Object.DestroyImmediate(gear.gameObject);
-                deletedCount++;
-            }
-
-            // Loose gear in the room is never destroyed here; exact copies of recorded items are removed by identity after the restore (PurgeLeakedCloneGearDuplicates).
-
-            // DestroyImmediate changed the hierarchy INSTANTLY: the shared scan cache now
-            // holds dead references and has to be refreshed.
-            SceneScan.InvalidateVolatile();
-
-            if (ModLogger.IsVerbose)
-                ModLogger.Info($"[GEAR-RESTORE] {instance.Config.InteriorSceneBaseName}: {deletedCount} existing gear items deleted (duplicate prevention).");
+            DestroyTemplateGear(instance, interiorTransform);
 
             // Warm the asset cache first: asking for the distinct prefab names asynchronously turns almost all cold synchronous loads into warm ones; the handles are not released.
             if (spread)
@@ -2255,6 +2245,34 @@ namespace SeamlessInteriors
             instance.OrphanGearEntries.AddRange(unspawned);
 
             ModLogger.Info($"[GEAR-RESTORE] {instance.Config.InteriorSceneBaseName}: {restoredCount} gear items restored ({statefulCount} with state data), {failedCount} could not be created and were kept in the save (total records: {savedEntries.Count}){(firstFailure != null ? $"; first failure {firstFailure}" : "")}");
+        }
+
+        // Removes the gear the scene copy came with, before the saved gear is spawned.
+        private static void DestroyTemplateGear(SeamlessInteriorInstance instance, Transform interiorTransform)
+        {
+            // NOTE: the cleanup below MUST run even when savedEntries ends up empty -
+            // otherwise the raw loot from the scene template stays in place.
+
+            // Delete every existing GearItem in the clone before restoring (DestroyImmediate, since Destroy is deferred); container contents are left to RestoreContainerData.
+            var existingGear = InteriorScan.Gear(instance.MasterInterior);
+            int deletedCount = 0;
+            foreach (var gear in existingGear)
+            {
+                if (gear == null || gear.gameObject == null) continue;
+                if (SeamlessInteriorsMod.IsGearSaveFilterEnabled && IsInsideContainer(gear.transform, interiorTransform)) continue;
+
+                UnityEngine.Object.DestroyImmediate(gear.gameObject);
+                deletedCount++;
+            }
+
+            // Loose gear in the room is never destroyed here; exact copies of recorded items are removed by identity after the restore (PurgeLeakedCloneGearDuplicates).
+
+            // DestroyImmediate changed the hierarchy INSTANTLY: the shared scan cache now
+            // holds dead references and has to be refreshed.
+            SceneScan.InvalidateVolatile();
+
+            if (ModLogger.IsVerbose)
+                ModLogger.Info($"[GEAR-RESTORE] {instance.Config.InteriorSceneBaseName}: {deletedCount} existing gear items deleted (duplicate prevention).");
         }
 
         private const string INSTANTIATE_AND_DESERIALIZE_METHOD_NAME = "InstantiateAndDeserializeGearItem";
@@ -2395,6 +2413,16 @@ namespace SeamlessInteriors
             // The entry point stands at head height: lowered onto the floor now, or once its colliders are on.
             if (relocated && !TrySettleOnRoomFloor(instance, spawned)) instance.GearToSettle.Add(spawned);
 
+            RestoreGearModGuid(entry, spawned);
+
+            if (ModLogger.IsVerbose)
+                ModLogger.Info($"[GEAR-RESTORE] SPAWNED: {entry.name} worldPos={worldPosition} stateful={(!string.IsNullOrEmpty(entry.serialized))}");
+            return spawned;
+        }
+
+        // Gives the spawned gear the guid it was saved with.
+        private static void RestoreGearModGuid(GearSaveEntry entry, GameObject spawned)
+        {
             // The GUID has to be restored too, otherwise the item is seen as a new
             // object on the next save.
             if (!string.IsNullOrEmpty(entry.guid))
@@ -2403,10 +2431,6 @@ namespace SeamlessInteriors
                 if (guidComponent == null) guidComponent = spawned.AddComponent<Il2Cpp.ObjectGuid>();
                 SeamlessInteriorsMod.SetModGuid(guidComponent, entry.guid);
             }
-
-            if (ModLogger.IsVerbose)
-                ModLogger.Info($"[GEAR-RESTORE] SPAWNED: {entry.name} worldPos={worldPosition} stateful={(!string.IsNullOrEmpty(entry.serialized))}");
-            return spawned;
         }
 
         // Onto the highest surface of the room under the item; false while the room has no live collider there.

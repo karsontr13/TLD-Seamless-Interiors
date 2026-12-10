@@ -809,115 +809,18 @@ namespace SeamlessInteriors
 
             // Build the clone's container table in exactly the order SaveContainerData
             // and RestoreContainerData use, so the keys line up.
-            var containers = instance.MasterInterior.GetComponentsInChildren<Container>(true);
-            var nameCounter = new Dictionary<string, int>();
-            var keys = new string[containers.Length];
-            var localPositions = new Vector3[containers.Length];
-            var guids = new string[containers.Length];
-            var claimed = new bool[containers.Length];
-
-            for (int index = 0; index < containers.Length; index++)
-            {
-                var container = containers[index];
-                if (container == null) { keys[index] = null; continue; }
-
-                string cname = container.gameObject.name;
-                int otherIndex;
-                if (!nameCounter.TryGetValue(cname, out otherIndex)) otherIndex = 0;
-                nameCounter[cname] = otherIndex + 1;
-
-                keys[index] = $"{cname}###{otherIndex}";
-                localPositions[index] = interiorTransform.InverseTransformPoint(container.transform.position);
-
-                var guidComponent = container.GetComponent<ObjectGuid>();
-                string guid = (guidComponent != null) ? SeamlessInteriorsMod.ModGuid(guidComponent) : null;
-                // CloneContainerGuidFixPatch appends "_CLONE" so the clone's containers
-                // do not mirror the originals; strip it back off for matching.
-                if (!string.IsNullOrEmpty(guid) && guid.EndsWith("_CLONE"))
-                    guid = guid.Substring(0, guid.Length - "_CLONE".Length);
-                guids[index] = guid;
-            }
-
-            // Clean object names, for the prefab-name fallback below.
-            var names = new string[containers.Length];
-            for (int index = 0; index < containers.Length; index++)
-                names[index] = (containers[index] != null) ? Spawning.CleanGearName(containers[index].gameObject.name) : null;
+            DescribeCloneContainers(instance, interiorTransform, out Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppArrayBase<Container> containers, out string[] keys, out Vector3[] localPositions, out string[] guids, out bool[] claimed, out string[] names);
 
             var entries = new List<string>();
             int byGuid = 0, byPosition = 0, byName = 0, missed = 0;
 
             for (int savedContainerIndex = 0; savedContainerIndex < list.m_SerializedContainers.Count; savedContainerIndex++)
             {
-                ContainerSaveData csd = list.m_SerializedContainers[savedContainerIndex];
-                if (csd == null) continue;
-                if (string.IsNullOrEmpty(csd.m_SearializedContainer)) continue;
+                ContainerSaveData savedContainer = list.m_SerializedContainers[savedContainerIndex];
+                if (savedContainer == null) continue;
+                if (string.IsNullOrEmpty(savedContainer.m_SearializedContainer)) continue;
 
-                int target = -1;
-
-                // 1) Guid: exact and position independent.
-                if (!string.IsNullOrEmpty(csd.m_Guid))
-                {
-                    for (int innerIndex = 0; innerIndex < containers.Length; innerIndex++)
-                    {
-                        if (claimed[innerIndex] || keys[innerIndex] == null) continue;
-                        if (guids[innerIndex] == csd.m_Guid) { target = innerIndex; break; }
-                    }
-                    if (target >= 0) byGuid++;
-                }
-
-                // 2) Position: the furniture has already been moved into the saved layout, so this is an almost exact comparison.
-                if (target < 0)
-                {
-                    float bestSquaredDistance = CONTAINER_MATCH_RADIUS * CONTAINER_MATCH_RADIUS;
-                    for (int innerIndex = 0; innerIndex < containers.Length; innerIndex++)
-                    {
-                        if (claimed[innerIndex] || keys[innerIndex] == null) continue;
-                        float squaredDistance = (localPositions[innerIndex] - csd.m_Position).sqrMagnitude;
-                        if (squaredDistance < bestSquaredDistance) { bestSquaredDistance = squaredDistance; target = innerIndex; }
-                    }
-                    if (target >= 0) byPosition++;
-                }
-
-                // 3) Same prefab, nearest one: a last resort so contents are not lost.
-                if (target < 0 && !string.IsNullOrEmpty(csd.m_PrefabName))
-                {
-                    string wanted = Spawning.CleanGearName(csd.m_PrefabName);
-                    float bestSquaredDistance = CONTAINER_NAME_MATCH_RADIUS * CONTAINER_NAME_MATCH_RADIUS;
-                    for (int innerIndex = 0; innerIndex < containers.Length; innerIndex++)
-                    {
-                        if (claimed[innerIndex] || keys[innerIndex] == null) continue;
-                        if (!string.Equals(names[innerIndex], wanted, System.StringComparison.Ordinal)) continue;
-
-                        float squaredDistance = (localPositions[innerIndex] - csd.m_Position).sqrMagnitude;
-                        if (squaredDistance < bestSquaredDistance) { bestSquaredDistance = squaredDistance; target = innerIndex; }
-                    }
-                    if (target >= 0) byName++;
-                }
-
-                if (target < 0)
-                {
-                    // The first few misses are logged with the closest thing the clone has, so a mismatch can be diagnosed from the log.
-                    if (missed < CONTAINER_MISS_SAMPLES)
-                    {
-                        int nearest = -1;
-                        float nearestSquaredDistance = float.MaxValue;
-                        for (int innerIndex = 0; innerIndex < containers.Length; innerIndex++)
-                        {
-                            if (keys[innerIndex] == null) continue;
-                            float squaredDistance = (localPositions[innerIndex] - csd.m_Position).sqrMagnitude;
-                            if (squaredDistance < nearestSquaredDistance) { nearestSquaredDistance = squaredDistance; nearest = innerIndex; }
-                        }
-
-                        string near = (nearest >= 0)
-                            ? $"nearest clone container='{names[nearest]}' distance={Mathf.Sqrt(nearestSquaredDistance):F2}m guid='{guids[nearest] ?? "-"}'"
-                            : "the clone has no containers";
-
-                        ModLogger.Info($"[LEGACY-CONTAINER] NO MATCH prefab='{csd.m_PrefabName}' guid='{csd.m_Guid}' pos={csd.m_Position} | {near}");
-                    }
-
-                    missed++;
-                    continue;
-                }
+                if (!TryMatchLegacyContainer(savedContainer, containers, claimed, keys, guids, ref byGuid, localPositions, ref byPosition, names, ref byName, ref missed, out int target)) continue;
 
                 claimed[target] = true;
 
@@ -926,7 +829,7 @@ namespace SeamlessInteriors
                 Vector3 localPosition = localPositions[target];
                 entries.Add($"{{\"key\":\"{InteractiveState.EscapeJson(keys[target])}\",\"n\":\"{InteractiveState.EscapeJson(names[target] ?? "")}\"," +
                             $"\"px\":{localPosition.x:R},\"py\":{localPosition.y:R},\"pz\":{localPosition.z:R}," +
-                            $"\"data\":\"{InteractiveState.EscapeJson(csd.m_SearializedContainer)}\"}}");
+                            $"\"data\":\"{InteractiveState.EscapeJson(savedContainer.m_SearializedContainer)}\"}}");
             }
 
             int matched = byGuid + byPosition + byName;
@@ -949,6 +852,117 @@ namespace SeamlessInteriors
 
             SaveStore.Write(path, "[\n" + string.Join(",\n", entries) + "\n]");
             return matched;
+        }
+
+        // The key, position, guid and prefab name of every container in the copy.
+        private static void DescribeCloneContainers(SeamlessInteriorInstance instance, Transform interiorTransform, out Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppArrayBase<Container> containers, out string[] keys, out Vector3[] localPositions, out string[] guids, out bool[] claimed, out string[] names)
+        {
+            containers = instance.MasterInterior.GetComponentsInChildren<Container>(true);
+            var nameCounter = new Dictionary<string, int>();
+            keys = new string[containers.Length];
+            localPositions = new Vector3[containers.Length];
+            guids = new string[containers.Length];
+            claimed = new bool[containers.Length];
+
+            for (int index = 0; index < containers.Length; index++)
+            {
+                var container = containers[index];
+                if (container == null) { keys[index] = null; continue; }
+
+                string containerName = container.gameObject.name;
+                int otherIndex;
+                if (!nameCounter.TryGetValue(containerName, out otherIndex)) otherIndex = 0;
+                nameCounter[containerName] = otherIndex + 1;
+
+                keys[index] = $"{containerName}###{otherIndex}";
+                localPositions[index] = interiorTransform.InverseTransformPoint(container.transform.position);
+
+                var guidComponent = container.GetComponent<ObjectGuid>();
+                string guid = (guidComponent != null) ? SeamlessInteriorsMod.ModGuid(guidComponent) : null;
+                // CloneContainerGuidFixPatch appends "_CLONE" so the clone's containers
+                // do not mirror the originals; strip it back off for matching.
+                if (!string.IsNullOrEmpty(guid) && guid.EndsWith("_CLONE"))
+                    guid = guid.Substring(0, guid.Length - "_CLONE".Length);
+                guids[index] = guid;
+            }
+
+            // Clean object names, for the prefab-name fallback below.
+            names = new string[containers.Length];
+            for (int index = 0; index < containers.Length; index++)
+                names[index] = (containers[index] != null) ? Spawning.CleanGearName(containers[index].gameObject.name) : null;
+        }
+
+        // Finds the copy's container for a vanilla record: by guid, position, then name.
+        private static bool TryMatchLegacyContainer(ContainerSaveData savedContainer, Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppArrayBase<Container> containers, bool[] claimed, string[] keys, string[] guids, ref int byGuid, Vector3[] localPositions, ref int byPosition, string[] names, ref int byName, ref int missed, out int target)
+        {
+            target = default;
+            target = -1;
+
+            // 1) Guid: exact and position independent.
+            if (!string.IsNullOrEmpty(savedContainer.m_Guid))
+            {
+                for (int innerIndex = 0; innerIndex < containers.Length; innerIndex++)
+                {
+                    if (claimed[innerIndex] || keys[innerIndex] == null) continue;
+                    if (guids[innerIndex] == savedContainer.m_Guid) { target = innerIndex; break; }
+                }
+                if (target >= 0) byGuid++;
+            }
+
+            // 2) Position: the furniture has already been moved into the saved layout, so this is an almost exact comparison.
+            if (target < 0)
+            {
+                float bestSquaredDistance = CONTAINER_MATCH_RADIUS * CONTAINER_MATCH_RADIUS;
+                for (int innerIndex = 0; innerIndex < containers.Length; innerIndex++)
+                {
+                    if (claimed[innerIndex] || keys[innerIndex] == null) continue;
+                    float squaredDistance = (localPositions[innerIndex] - savedContainer.m_Position).sqrMagnitude;
+                    if (squaredDistance < bestSquaredDistance) { bestSquaredDistance = squaredDistance; target = innerIndex; }
+                }
+                if (target >= 0) byPosition++;
+            }
+
+            // 3) Same prefab, nearest one: a last resort so contents are not lost.
+            if (target < 0 && !string.IsNullOrEmpty(savedContainer.m_PrefabName))
+            {
+                string wanted = Spawning.CleanGearName(savedContainer.m_PrefabName);
+                float bestSquaredDistance = CONTAINER_NAME_MATCH_RADIUS * CONTAINER_NAME_MATCH_RADIUS;
+                for (int innerIndex = 0; innerIndex < containers.Length; innerIndex++)
+                {
+                    if (claimed[innerIndex] || keys[innerIndex] == null) continue;
+                    if (!string.Equals(names[innerIndex], wanted, System.StringComparison.Ordinal)) continue;
+
+                    float squaredDistance = (localPositions[innerIndex] - savedContainer.m_Position).sqrMagnitude;
+                    if (squaredDistance < bestSquaredDistance) { bestSquaredDistance = squaredDistance; target = innerIndex; }
+                }
+                if (target >= 0) byName++;
+            }
+
+            if (target < 0)
+            {
+                // The first few misses are logged with the closest thing the clone has, so a mismatch can be diagnosed from the log.
+                if (missed < CONTAINER_MISS_SAMPLES)
+                {
+                    int nearest = -1;
+                    float nearestSquaredDistance = float.MaxValue;
+                    for (int innerIndex = 0; innerIndex < containers.Length; innerIndex++)
+                    {
+                        if (keys[innerIndex] == null) continue;
+                        float squaredDistance = (localPositions[innerIndex] - savedContainer.m_Position).sqrMagnitude;
+                        if (squaredDistance < nearestSquaredDistance) { nearestSquaredDistance = squaredDistance; nearest = innerIndex; }
+                    }
+
+                    string near = (nearest >= 0)
+                        ? $"nearest clone container='{names[nearest]}' distance={Mathf.Sqrt(nearestSquaredDistance):F2}m guid='{guids[nearest] ?? "-"}'"
+                        : "the clone has no containers";
+
+                    ModLogger.Info($"[LEGACY-CONTAINER] NO MATCH prefab='{savedContainer.m_PrefabName}' guid='{savedContainer.m_Guid}' pos={savedContainer.m_Position} | {near}");
+                }
+
+                missed++;
+                return false;
+            }
+            return true;
         }
 
         // How close a vanilla container position must be to a clone container's local position to count as the same object.
@@ -1122,62 +1136,7 @@ namespace SeamlessInteriors
                     // Never touch something the player is holding or carrying.
                     if (inClone && SeamlessInteriorsMod.IsPlayerOrInventory(target.transform)) continue;
 
-                    // (c) Things no longer in the building: the template copy of a chair the player picked up or broke down is switched off.
-                    if (state == Il2CppTLD.Placement.PlacementState.Removed ||
-                        state == Il2CppTLD.Placement.PlacementState.OnPlayer)
-                    {
-                        if (!SeamlessInteriorsMod.IsLegacyRemovedHandlingEnabled) continue;
-
-                        if (inClone)
-                        {
-                            target.gameObject.SetActive(false);
-                            target.m_Invalidated = true;
-                            instance.LegacyRemovedGuids.Add(info.m_Guid);
-                            removedCount++;
-
-                            if (ModLogger.IsVerbose)
-                                ModLogger.Info($"[LEGACY-PLACEABLE] REMOVED: '{target.gameObject.name}' guid={info.m_Guid}");
-                        }
-                        else
-                        {
-                            missingRemovals++;
-                        }
-                        continue;
-                    }
-
-                    var data = info.m_Serialized;
-                    if (data == null) continue;
-
-                    if (inClone)
-                    {
-                        // (a) Template furniture the player moved.
-                        target.transform.position = interiorTransform.TransformPoint(data.m_Position);
-                        target.transform.rotation = interiorTransform.rotation * data.m_Rotation;
-                        if (data.m_Scale != Vector3.zero) target.transform.localScale = data.m_Scale;
-                        target.gameObject.SetActive(data.m_ActiveSelf);
-
-                        // Stays invalidated: the clone's own furniture is the mod's
-                        // business, never the vanilla placement save's.
-                        target.m_Invalidated = true;
-                        movedCount++;
-                        applied++;
-                    }
-                    else
-                    {
-                        // (b) Furniture the player put down. Persist it verbatim - the
-                        // position is already clone-local, so nothing is converted here.
-                        string serialized = Utils.SerializeObject(data);
-                        if (!string.IsNullOrEmpty(serialized))
-                        {
-                            spawnEntries.Add($"{{\"g\":\"{InteractiveState.EscapeJson(info.m_Guid)}\",\"d\":\"{InteractiveState.EscapeJson(serialized)}\"}}");
-
-                            // Mark it as the player's own from the moment it is imported, so later passes never mistake it for scene furniture.
-                            instance.SpawnedPlaceableGuids.Add(info.m_Guid);
-
-                            spawnCount++;
-                            applied++;
-                        }
-                    }
+                    if (!TryApplyLegacyPlaceable(state, inClone, target, instance, info, ref removedCount, ref missingRemovals, interiorTransform, ref movedCount, ref applied, spawnEntries, ref spawnCount)) continue;
                 }
                 catch (System.Exception exception)
                 {
@@ -1208,6 +1167,68 @@ namespace SeamlessInteriors
                 ModLogger.Warning($"[LEGACY-PLACEABLE] {instance.Config.ResolvedInstanceId}: the placement list in the old save holds {list.Count} records but none of them carries a position (all 'removed'). The placements in the original scene were never written to the game's save - furniture positions cannot be imported.");
 
             if (onDone != null) onDone(applied);
+        }
+
+        // Removes, moves or records one piece of furniture from the vanilla placement list.
+        private static bool TryApplyLegacyPlaceable(Il2CppTLD.Placement.PlacementState state, bool inClone, Il2CppTLD.Placement.Placeable target, SeamlessInteriorInstance instance, Il2CppTLD.Placement.PlaceableInfoSaveData info, ref int removedCount, ref int missingRemovals, Transform interiorTransform, ref int movedCount, ref int applied, List<string> spawnEntries, ref int spawnCount)
+        {
+            // (c) Things no longer in the building: the template copy of a chair the player picked up or broke down is switched off.
+            if (state == Il2CppTLD.Placement.PlacementState.Removed ||
+                state == Il2CppTLD.Placement.PlacementState.OnPlayer)
+            {
+                if (!SeamlessInteriorsMod.IsLegacyRemovedHandlingEnabled) return false;
+
+                if (inClone)
+                {
+                    target.gameObject.SetActive(false);
+                    target.m_Invalidated = true;
+                    instance.LegacyRemovedGuids.Add(info.m_Guid);
+                    removedCount++;
+
+                    if (ModLogger.IsVerbose)
+                        ModLogger.Info($"[LEGACY-PLACEABLE] REMOVED: '{target.gameObject.name}' guid={info.m_Guid}");
+                }
+                else
+                {
+                    missingRemovals++;
+                }
+                return false;
+            }
+
+            var data = info.m_Serialized;
+            if (data == null) return false;
+
+            if (inClone)
+            {
+                // (a) Template furniture the player moved.
+                target.transform.position = interiorTransform.TransformPoint(data.m_Position);
+                target.transform.rotation = interiorTransform.rotation * data.m_Rotation;
+                if (data.m_Scale != Vector3.zero) target.transform.localScale = data.m_Scale;
+                target.gameObject.SetActive(data.m_ActiveSelf);
+
+                // Stays invalidated: the clone's own furniture is the mod's
+                // business, never the vanilla placement save's.
+                target.m_Invalidated = true;
+                movedCount++;
+                applied++;
+            }
+            else
+            {
+                // (b) Furniture the player put down. Persist it verbatim - the
+                // position is already clone-local, so nothing is converted here.
+                string serialized = Utils.SerializeObject(data);
+                if (!string.IsNullOrEmpty(serialized))
+                {
+                    spawnEntries.Add($"{{\"g\":\"{InteractiveState.EscapeJson(info.m_Guid)}\",\"d\":\"{InteractiveState.EscapeJson(serialized)}\"}}");
+
+                    // Mark it as the player's own from the moment it is imported, so later passes never mistake it for scene furniture.
+                    instance.SpawnedPlaceableGuids.Add(info.m_Guid);
+
+                    spawnCount++;
+                    applied++;
+                }
+            }
+            return true;
         }
 
         // ─── Marker ────────────────────────────────────────────────────────────

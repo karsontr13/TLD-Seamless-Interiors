@@ -140,6 +140,12 @@ namespace SeamlessInteriors
             // Which buildings the game now holds, for a reinstall after playing without the mod (VanillaReturn.cs).
             VanillaReturn.RecordVanillaExport(saveName, exported);
 
+            ReportVanillaExport(written, failed, missing);
+        }
+
+        // Tells the player how many buildings were written back to the game's save.
+        private static void ReportVanillaExport(int written, int failed, Dictionary<string, int> missing)
+        {
             var message = new StringBuilder($"Seamless Interiors: {written} buildings are ready for the base game.");
             if (failed > 0) message.Append($" {failed} could not be written (see the log).");
             if (missing.Count > 0)
