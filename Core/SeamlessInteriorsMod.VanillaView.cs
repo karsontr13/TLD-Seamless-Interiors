@@ -13,6 +13,8 @@ namespace SeamlessInteriors
         // ─── VANILLA VIEW ───
         // The player's building is a real game indoor space, entered and left at the doors like any other.
 
+        private delegate string SceneNameOriginal(ref UnityEngine.SceneManagement.Scene self);
+
         private const string VANILLA_SPACE_OBJECT = "SI_IndoorSpace";
 
         private static IndoorSpaceTrigger s_EnteredSpace;
@@ -587,8 +589,6 @@ namespace SeamlessInteriors
             if (InPlaceTick) return real != null && real == s_TickPlace.Region ? s_TickPlace.Scene : real;
             return real != null && real == s_ViewRegionScene && IsSceneViewActive() ? s_ViewInteriorScene : real;
         }
-
-        private delegate string SceneNameOriginal(ref UnityEngine.SceneManagement.Scene self);
 
         // The region's scene reads as the interior while the view is on; other scenes keep their names.
         private static string SceneNameView(SceneNameOriginal originalFunction, ref UnityEngine.SceneManagement.Scene self)

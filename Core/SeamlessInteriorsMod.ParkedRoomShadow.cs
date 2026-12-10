@@ -7,6 +7,13 @@ namespace SeamlessInteriors
     public partial class SeamlessInteriorsMod
     {
         // The parked room's own shadow is silenced for the window cameras only, in Camera.onPreCull and restored in onPostRender; shadows-only stand-ins are switched off whole.
+
+        // The caster switches are called straight into the engine, resolved once, because the property setters leave garbage every frame; the setters remain the fallback.
+        [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.Cdecl)]
+        private delegate void RendererIntSetter(System.IntPtr renderer, int value);
+        [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.Cdecl)]
+        private delegate void RendererBoolSetter(System.IntPtr renderer, [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.U1)] bool value);
+
         private static readonly List<Renderer> s_RoomShadowCasters = new List<Renderer>();
         private static readonly List<UnityEngine.Rendering.ShadowCastingMode> s_RoomShadowCasterModes = new List<UnityEngine.Rendering.ShadowCastingMode>();
         private static readonly List<Renderer> s_RoomShadowStandIns = new List<Renderer>();
@@ -105,11 +112,6 @@ namespace SeamlessInteriors
                 if (IsAliveDirect(s_RoomShadowStandIns[index])) SetRendererEnabledDirect(s_RoomShadowStandIns[index], true);
         }
 
-        // The caster switches are called straight into the engine, resolved once, because the property setters leave garbage every frame; the setters remain the fallback.
-        [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.Cdecl)]
-        private delegate void RendererIntSetter(System.IntPtr renderer, int value);
-        [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.Cdecl)]
-        private delegate void RendererBoolSetter(System.IntPtr renderer, [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.U1)] bool value);
         private static RendererIntSetter s_SetShadowCastingNative;
         private static RendererBoolSetter s_SetRendererEnabledNative;
         private static bool s_RendererSettersResolved;

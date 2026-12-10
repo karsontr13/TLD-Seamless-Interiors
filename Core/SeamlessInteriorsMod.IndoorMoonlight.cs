@@ -9,6 +9,12 @@ namespace SeamlessInteriors
         // The moonlight through a room's windows is dimmed for the player's own cameras only: lowered in onPreCull, put back in onPostRender.
         // The window cameras draw the outdoors and keep the moon's full strength.
 
+        // The intensity is read and written straight in the engine, resolved once, because the property calls leave garbage every frame.
+        [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.Cdecl)]
+        private delegate float LightFloatGetter(System.IntPtr light);
+        [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.Cdecl)]
+        private delegate void LightFloatSetter(System.IntPtr light, float value);
+
         private static Camera.CameraCallback s_IndoorMoonlightPreCull, s_IndoorMoonlightPostRender;
         private static bool s_IndoorMoonlightHooked, s_IndoorMoonlightDimmed, s_IndoorMoonlightFaulted;
         private static Light s_IndoorMoonlight;
@@ -78,11 +84,6 @@ namespace SeamlessInteriors
             if (IsAliveDirect(s_IndoorMoonlight)) SetLightIntensityDirect(s_IndoorMoonlight, s_IndoorMoonlightOutdoorIntensity);
         }
 
-        // The intensity is read and written straight in the engine, resolved once, because the property calls leave garbage every frame.
-        [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.Cdecl)]
-        private delegate float LightFloatGetter(System.IntPtr light);
-        [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.Cdecl)]
-        private delegate void LightFloatSetter(System.IntPtr light, float value);
         private static LightFloatGetter s_GetLightIntensityNative;
         private static LightFloatSetter s_SetLightIntensityNative;
         private static bool s_LightIntensityCallsResolved;
