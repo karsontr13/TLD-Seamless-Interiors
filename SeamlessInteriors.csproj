@@ -355,7 +355,7 @@
     <Compile Include="Patches\Panel_ConfirmationPatches.cs" />
     <Compile Include="Patches\GenericIndoorsPatches.cs" />
     <Compile Include="Patches\WindPatches.cs" />
-    <Compile Include="Patches\SystemPatches.cs" />
+    <Compile Include="Patches\WeatherPatches.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <!-- Showcase video camera; dev builds only: -p:SIDev=true -->
