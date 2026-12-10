@@ -386,7 +386,7 @@ namespace SeamlessInteriors
             try
             {
                 tag = ExtractTag(text);
-                hours = SaveData.ExtractFloat(text, "\"hours\":");
+                hours = SaveText.ExtractFloat(text, "\"hours\":");
                 return !string.IsNullOrEmpty(tag);
             }
             catch (System.Exception exception)
@@ -410,11 +410,11 @@ namespace SeamlessInteriors
         {
             if (string.IsNullOrEmpty(raw)) return null;
 
-            string tag = SaveData.ExtractString(raw, "\"tag\":\"", "\"");
+            string tag = SaveText.ExtractString(raw, "\"tag\":\"", "\"");
             if (!string.IsNullOrEmpty(tag)) return tag;
 
             // Escaped once by the game's own serializer: {\"tag\":\"...\"}
-            tag = SaveData.ExtractString(raw, "\\\"tag\\\":\\\"", "\\\"");
+            tag = SaveText.ExtractString(raw, "\\\"tag\\\":\\\"", "\\\"");
             if (!string.IsNullOrEmpty(tag)) return tag;
 
             string trimmed = raw.Trim().Trim('"');

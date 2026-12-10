@@ -206,7 +206,7 @@ namespace SeamlessInteriors
             if (!anyDoorGlass && !s_DoorWindowCleanMode) return;
 
             SetDoorWindowCleanMode(!s_DoorWindowCleanMode);
-            SeamlessInteriorsMod.ShowScreenNotice(s_DoorWindowCleanMode ? "Door windows: cleaning" : "Doors: enter and exit", 2.5f);
+            LoadingScreen.ShowScreenNotice(s_DoorWindowCleanMode ? "Door windows: cleaning" : "Doors: enter and exit", 2.5f);
         }
 
         private static void SetDoorWindowCleanMode(bool on)
@@ -478,7 +478,7 @@ namespace SeamlessInteriors
                 if (s_DoorWindowCleanMode && target.Doors.Count > 0)
                 {
                     SetDoorWindowCleanMode(false);
-                    SeamlessInteriorsMod.ShowScreenNotice("Doors: enter and exit", 2.5f);
+                    LoadingScreen.ShowScreenNotice("Doors: enter and exit", 2.5f);
                 }
 
                 ModLogger.Info($"[WINDOW-CLEAN] {id}: {(target.Inside ? "room" : "building")} window {target.Index} cleaned by hand.");

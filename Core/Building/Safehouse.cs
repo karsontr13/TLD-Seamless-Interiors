@@ -94,7 +94,7 @@ namespace SeamlessInteriors
         public static bool IsCloningNearPlayer()
         {
             Vector3 playerPosition;
-            bool playerPlaced = SeamlessInteriorsMod.TryGetPlacedPlayerPosition(out playerPosition);
+            bool playerPlaced = RegionLifecycle.TryGetPlacedPlayerPosition(out playerPosition);
             string playerInteriorId = PlayerLocation.PlayerInteriorId;
             foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {

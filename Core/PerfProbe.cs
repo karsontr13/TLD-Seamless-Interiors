@@ -249,7 +249,7 @@ namespace SeamlessInteriors
 
             if (fromHotkey)
             {
-                SeamlessInteriorsMod.ShowScreenNotice(On ? "Performance report ON (written to the log every 5 s)" : "Performance report OFF", 3f);
+                LoadingScreen.ShowScreenNotice(On ? "Performance report ON (written to the log every 5 s)" : "Performance report OFF", 3f);
 
                 if (SeamlessInteriorsMod.s_PrefEnablePerfProbe != null && SeamlessInteriorsMod.s_PrefEnablePerfProbe.Value != On)
                 {
@@ -353,7 +353,7 @@ namespace SeamlessInteriors
             LogCoopCalls(millisecondsPerTick);
 #endif
 
-            SeamlessInteriorsMod.ShowScreenNotice(FormattableString.Invariant($"FPS {fps:F0} | SI {totalMilliseconds:F2} ms/kare | {place}"), 3f);
+            LoadingScreen.ShowScreenNotice(FormattableString.Invariant($"FPS {fps:F0} | SI {totalMilliseconds:F2} ms/kare | {place}"), 3f);
 
             ResetWindow();
         }

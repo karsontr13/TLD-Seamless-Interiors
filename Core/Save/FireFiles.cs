@@ -50,7 +50,7 @@ namespace SeamlessInteriors
                 }
                 if (string.IsNullOrEmpty(payload)) continue;
 
-                records.Add("{" + SaveData.FIRE_REC_PAYLOAD + InteractiveState.EscapeJson(payload) + SaveData.FIRE_REC_GUID + key + "\"}");
+                records.Add("{" + SaveData.FIRE_REC_PAYLOAD + SaveText.EscapeJson(payload) + SaveData.FIRE_REC_GUID + key + "\"}");
             }
 
             return SaveStore.Write(entryName, "[\n" + string.Join(",\n", records) + "\n]");

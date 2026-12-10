@@ -512,7 +512,7 @@ namespace SeamlessInteriors
                 if (InteriorQueries.IsPlayerOrInventory(placeable.transform)) continue;
 
                 Vector3 localPosition = interiorTransform.InverseTransformPoint(placeable.transform.position);
-                string identity = $"{Spawning.CleanGearName(placeable.gameObject.name)}_{localPosition.x:F2}_{localPosition.y:F2}_{localPosition.z:F2}";
+                string identity = $"{SaveText.CleanGearName(placeable.gameObject.name)}_{localPosition.x:F2}_{localPosition.y:F2}_{localPosition.z:F2}";
                 if (!seen.Add(identity)) continue;
 
                 try
@@ -530,7 +530,7 @@ namespace SeamlessInteriors
 
                     // Curing box / framed photo contents travel with the record.
                     string extra = DecorationState.SerializeDecorationState(placeable.gameObject);
-                    entries.Add($"{{\"g\":\"{InteractiveState.EscapeJson(placeable.m_Guid)}\",\"d\":\"{InteractiveState.EscapeJson(serialized)}\"{extra}}}");
+                    entries.Add($"{{\"g\":\"{SaveText.EscapeJson(placeable.m_Guid)}\",\"d\":\"{SaveText.EscapeJson(serialized)}\"{extra}}}");
                 }
                 catch (System.Exception exception)
                 {
@@ -621,7 +621,7 @@ namespace SeamlessInteriors
             try { json = SaveStore.Read(path); }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] RestoreSpawnedPlaceablesRoutine failed", exception); yield break; }
 
-            var elements = LegacyImport.SplitJsonArray(json);
+            var elements = SaveText.SplitJsonArray(json);
             if (elements.Count == 0) yield break;
 
             RememberOwnPlaceableGuids(instance);
@@ -642,17 +642,17 @@ namespace SeamlessInteriors
                     if (instance.MasterInterior == null) yield break;
                 }
 
-                string guid = ExtractString(element, "\"g\":\"", "\"");
+                string guid = SaveText.ExtractString(element, "\"g\":\"", "\"");
                 if (string.IsNullOrEmpty(guid)) continue;
                 if (!seenGuids.Add(guid)) continue;
 
                 int dataIndex = element.IndexOf("\"d\":\"", System.StringComparison.Ordinal);
                 if (dataIndex < 0) continue;
                 int dataStart = dataIndex + 5;
-                int dataEnd = InteractiveState.FindClosingQuote(element, dataStart);
+                int dataEnd = SaveText.FindClosingQuote(element, dataStart);
                 if (dataEnd < 0) continue;
 
-                string serialized = InteractiveState.UnescapeJson(element.Substring(dataStart, dataEnd - dataStart));
+                string serialized = SaveText.UnescapeJson(element.Substring(dataStart, dataEnd - dataStart));
                 if (string.IsNullOrEmpty(serialized)) continue;
 
                 // Recorded whatever the outcome: this guid names one of the player's own objects, even if re-creating it failed.
@@ -1213,52 +1213,26 @@ namespace SeamlessInteriors
             try
             {
                 var placeableEntry = new PlaceableEntry();
-                placeableEntry.guid = ExtractString(block, "\"g\":\"", "\"");
+                placeableEntry.guid = SaveText.ExtractString(block, "\"g\":\"", "\"");
                 placeableEntry.position = new Vector3(
-                    ExtractFloat(block, "\"px\":"),
-                    ExtractFloat(block, "\"py\":"),
-                    ExtractFloat(block, "\"pz\":"));
+                    SaveText.ExtractFloat(block, "\"px\":"),
+                    SaveText.ExtractFloat(block, "\"py\":"),
+                    SaveText.ExtractFloat(block, "\"pz\":"));
                 placeableEntry.rotation = new Quaternion(
-                    ExtractFloat(block, "\"rx\":"),
-                    ExtractFloat(block, "\"ry\":"),
-                    ExtractFloat(block, "\"rz\":"),
-                    ExtractFloat(block, "\"rw\":"));
+                    SaveText.ExtractFloat(block, "\"rx\":"),
+                    SaveText.ExtractFloat(block, "\"ry\":"),
+                    SaveText.ExtractFloat(block, "\"rz\":"),
+                    SaveText.ExtractFloat(block, "\"rw\":"));
                 placeableEntry.scale = new Vector3(
-                    ExtractFloat(block, "\"sx\":"),
-                    ExtractFloat(block, "\"sy\":"),
-                    ExtractFloat(block, "\"sz\":"));
-                string activeText = ExtractString(block, "\"a\":", "}");
-                if (activeText == null) activeText = ExtractString(block, "\"a\":", ",");
+                    SaveText.ExtractFloat(block, "\"sx\":"),
+                    SaveText.ExtractFloat(block, "\"sy\":"),
+                    SaveText.ExtractFloat(block, "\"sz\":"));
+                string activeText = SaveText.ExtractString(block, "\"a\":", "}");
+                if (activeText == null) activeText = SaveText.ExtractString(block, "\"a\":", ",");
                 placeableEntry.active = activeText != null && activeText.Trim().StartsWith("true");
                 return placeableEntry;
             }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] ParseEntry failed", exception); return null; }
-        }
-
-        internal static string ExtractString(string source, string prefix, string suffix)
-        {
-            int index = source.IndexOf(prefix);
-            if (index < 0) return null;
-            index += prefix.Length;
-            int innerIndex = source.IndexOf(suffix, index);
-            if (innerIndex < 0) return source.Substring(index).Trim();
-            return source.Substring(index, innerIndex - index).Trim();
-        }
-
-        // Reads the number following prefix, accepting exponent notation (the ":R" format
-        // can produce values like 1E-07).
-        internal static float ExtractFloat(string source, string prefix)
-        {
-            int index = source.IndexOf(prefix);
-            if (index < 0) return 0f;
-            index += prefix.Length;
-            int innerIndex = index;
-            while (innerIndex < source.Length && (char.IsDigit(source[innerIndex]) || source[innerIndex] == '.' || source[innerIndex] == '-' || source[innerIndex] == 'E' || source[innerIndex] == 'e' || source[innerIndex] == '+'))
-                innerIndex++;
-            string otherValue = source.Substring(index, innerIndex - index);
-            if (float.TryParse(otherValue, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float result))
-                return result;
-            return 0f;
         }
 
         internal static void RestoreSceneSaveData(SeamlessInteriorInstance instance)
@@ -1317,11 +1291,11 @@ namespace SeamlessInteriors
         private static bool HasNearbyBuildingAwaitingFires()
         {
             Vector3 playerPosition;
-            if (!SeamlessInteriorsMod.TryGetPlacedPlayerPosition(out playerPosition)) return false;
+            if (!RegionLifecycle.TryGetPlacedPlayerPosition(out playerPosition)) return false;
             string region = VanillaView.ReadReal(() => GameManager.m_ActiveScene);
             foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
-                if (instance == null || instance.Config == null || instance.FiresRestored || !SeamlessInteriorsMod.IsBuiltForPlay(instance)) continue;
+                if (instance == null || instance.Config == null || instance.FiresRestored || !RegionLifecycle.IsBuiltForPlay(instance)) continue;
                 if (!string.IsNullOrEmpty(region) && instance.Config.ExteriorSceneName != region) continue;
                 if (instance.DistanceFrom(playerPosition) <= Safehouse.NEARBY_BUILDING_RANGE) return true;
             }
@@ -1373,7 +1347,7 @@ namespace SeamlessInteriors
             int restored = 0, fromFiles = 0, fromGameSave = 0, opened = 0, handled = 0;
             foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
-                if (instance == null || instance.MasterInterior == null || !SeamlessInteriorsMod.IsBuiltForPlay(instance)) continue;
+                if (instance == null || instance.MasterInterior == null || !RegionLifecycle.IsBuiltForPlay(instance)) continue;
                 if (!string.IsNullOrEmpty(region) && instance.Config.ExteriorSceneName != region) continue;
                 // Restored once per build: applied again later it would relight a fire put out since the save.
                 if (instance.FiresRestored) continue;
@@ -1673,7 +1647,7 @@ namespace SeamlessInteriors
         // at all is a fire that was never lit - the scene template already has it that way.
         private static bool RecordSaysBurning(string payload)
         {
-            string state = ExtractString(payload, "\"m_FireStateProxy\":\"", "\"");
+            string state = SaveText.ExtractString(payload, "\"m_FireStateProxy\":\"", "\"");
             if (string.IsNullOrEmpty(state)) return false;
 
             return state != "Off" && state != "Blownout";
@@ -1852,7 +1826,7 @@ namespace SeamlessInteriors
             string entry = $"{{\"name\":\"{gearName}\",\"guid\":\"{guid}\",\"px\":{relativePosition.x:R},\"py\":{relativePosition.y:R},\"pz\":{relativePosition.z:R},\"rx\":{relativeRotation.x:R},\"ry\":{relativeRotation.y:R},\"rz\":{relativeRotation.z:R},\"rw\":{relativeRotation.w:R},\"sx\":{localScale.x:R},\"sy\":{localScale.y:R},\"sz\":{localScale.z:R},\"a\":{(active ? "true" : "false")}";
 
             if (!string.IsNullOrEmpty(serialized))
-                entry += $",\"s\":\"{InteractiveState.EscapeJson(serialized)}\"";
+                entry += $",\"s\":\"{SaveText.EscapeJson(serialized)}\"";
 
             return entry + "}";
         }
@@ -2024,11 +1998,11 @@ namespace SeamlessInteriors
                 if (hasSerialized)
                 {
                     int stateStart = stateIndex + 6; // length of ,"s":"
-                    int stateEnd = InteractiveState.FindClosingQuote(json, stateStart);
+                    int stateEnd = SaveText.FindClosingQuote(json, stateStart);
                     if (stateEnd < 0) break;
 
                     head = json.Substring(start + 1, stateIndex - start - 1);
-                    serialized = InteractiveState.UnescapeJson(json.Substring(stateStart, stateEnd - stateStart));
+                    serialized = SaveText.UnescapeJson(json.Substring(stateStart, stateEnd - stateStart));
                     index = stateEnd + 1;
                 }
                 else
@@ -2056,23 +2030,23 @@ namespace SeamlessInteriors
             try
             {
                 var gearSaveEntry = new GearSaveEntry();
-                gearSaveEntry.name = ExtractString(block, "\"name\":\"", "\"");
-                gearSaveEntry.guid = ExtractString(block, "\"guid\":\"", "\"");
+                gearSaveEntry.name = SaveText.ExtractString(block, "\"name\":\"", "\"");
+                gearSaveEntry.guid = SaveText.ExtractString(block, "\"guid\":\"", "\"");
                 gearSaveEntry.position = new Vector3(
-                    ExtractFloat(block, "\"px\":"),
-                    ExtractFloat(block, "\"py\":"),
-                    ExtractFloat(block, "\"pz\":"));
+                    SaveText.ExtractFloat(block, "\"px\":"),
+                    SaveText.ExtractFloat(block, "\"py\":"),
+                    SaveText.ExtractFloat(block, "\"pz\":"));
                 gearSaveEntry.rotation = new Quaternion(
-                    ExtractFloat(block, "\"rx\":"),
-                    ExtractFloat(block, "\"ry\":"),
-                    ExtractFloat(block, "\"rz\":"),
-                    ExtractFloat(block, "\"rw\":"));
+                    SaveText.ExtractFloat(block, "\"rx\":"),
+                    SaveText.ExtractFloat(block, "\"ry\":"),
+                    SaveText.ExtractFloat(block, "\"rz\":"),
+                    SaveText.ExtractFloat(block, "\"rw\":"));
                 gearSaveEntry.scale = new Vector3(
-                    ExtractFloat(block, "\"sx\":"),
-                    ExtractFloat(block, "\"sy\":"),
-                    ExtractFloat(block, "\"sz\":"));
-                string activeText = ExtractString(block, "\"a\":", "}");
-                if (activeText == null) activeText = ExtractString(block, "\"a\":", ",");
+                    SaveText.ExtractFloat(block, "\"sx\":"),
+                    SaveText.ExtractFloat(block, "\"sy\":"),
+                    SaveText.ExtractFloat(block, "\"sz\":"));
+                string activeText = SaveText.ExtractString(block, "\"a\":", "}");
+                if (activeText == null) activeText = SaveText.ExtractString(block, "\"a\":", ",");
                 // Without an "a" field (the old format) treat the item as active.
                 gearSaveEntry.active = (activeText == null) || activeText.Trim().StartsWith("true");
                 return gearSaveEntry;
@@ -2087,16 +2061,6 @@ namespace SeamlessInteriors
         // same items does not queue them again.
         private static readonly HashSet<string> s_WarmedGearPrefabs = new HashSet<string>();
 
-        // Strips "(Clone)" and any " (2)" suffix to get the Addressables key.
-        internal static string CleanGearPrefabName(string raw)
-        {
-            string cleanName = raw.Replace("(Clone)", "").Trim();
-            int parenIndex = cleanName.LastIndexOf(" (");
-            if (parenIndex > 0 && cleanName.EndsWith(")"))
-                cleanName = cleanName.Substring(0, parenIndex).Trim();
-            return cleanName;
-        }
-
         // Asks Addressables for every distinct prefab the restore will need, all at once and without blocking, then waits for them together.
         private static IEnumerator WarmGearPrefabs(List<GearSaveEntry> savedEntries)
         {
@@ -2107,7 +2071,7 @@ namespace SeamlessInteriors
             {
                 if (entry == null || string.IsNullOrEmpty(entry.name)) continue;
 
-                string clean = CleanGearPrefabName(entry.name);
+                string clean = SaveText.CleanGearPrefabName(entry.name);
                 if (string.IsNullOrEmpty(clean)) continue;
                 if (s_MissingGearPrefabs.Contains(clean)) continue;
                 if (s_WarmedGearPrefabs.Contains(clean)) continue;
@@ -2346,7 +2310,7 @@ namespace SeamlessInteriors
         private static GameObject SpawnGearRecord(SeamlessInteriorInstance instance, GearSaveEntry entry, Transform interiorTransform, ref bool stateful)
         {
             // Strip "(Clone)" and trailing numbers to get the Addressables key, shared with the warm-up so both ask for the same key.
-            string cleanName = CleanGearPrefabName(entry.name);
+            string cleanName = SaveText.CleanGearPrefabName(entry.name);
 
             GameObject spawned = null;
 
@@ -2506,7 +2470,7 @@ namespace SeamlessInteriors
         {
             string entry = $"{{\"name\":\"{gearSaveEntry.name}\",\"guid\":\"{gearSaveEntry.guid}\",\"px\":{gearSaveEntry.position.x:R},\"py\":{gearSaveEntry.position.y:R},\"pz\":{gearSaveEntry.position.z:R},\"rx\":{gearSaveEntry.rotation.x:R},\"ry\":{gearSaveEntry.rotation.y:R},\"rz\":{gearSaveEntry.rotation.z:R},\"rw\":{gearSaveEntry.rotation.w:R},\"sx\":{gearSaveEntry.scale.x:R},\"sy\":{gearSaveEntry.scale.y:R},\"sz\":{gearSaveEntry.scale.z:R},\"a\":{(gearSaveEntry.active ? "true" : "false")}";
             if (!string.IsNullOrEmpty(gearSaveEntry.serialized))
-                entry += $",\"s\":\"{InteractiveState.EscapeJson(gearSaveEntry.serialized)}\"";
+                entry += $",\"s\":\"{SaveText.EscapeJson(gearSaveEntry.serialized)}\"";
             return entry + "}";
         }
 
@@ -2574,7 +2538,7 @@ namespace SeamlessInteriors
 
                 // JSON-safe: escape the quotes and newlines inside the serialized data.
                 string escapedData = serialized.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\r", "\\r");
-                entries.Add($"{{\"key\":\"{InteractiveState.EscapeJson(matchKey)}\",\"n\":\"{InteractiveState.EscapeJson(Spawning.CleanGearName(containerName))}\"," +
+                entries.Add($"{{\"key\":\"{SaveText.EscapeJson(matchKey)}\",\"n\":\"{SaveText.EscapeJson(SaveText.CleanGearName(containerName))}\"," +
                             $"\"px\":{localPosition.x:R},\"py\":{localPosition.y:R},\"pz\":{localPosition.z:R}," +
                             $"\"data\":\"{escapedData}\"}}");
 
@@ -2607,7 +2571,7 @@ namespace SeamlessInteriors
         {
             var result = new List<ContainerRecord>();
 
-            foreach (var element in LegacyImport.SplitJsonArray(json))
+            foreach (var element in SaveText.SplitJsonArray(json))
             {
                 string data = ExtractEscapedField(element, "data");
                 if (string.IsNullOrEmpty(data)) continue;
@@ -2623,9 +2587,9 @@ namespace SeamlessInteriors
                 if (rec.hasPosition)
                 {
                     rec.position = new Vector3(
-                        ExtractFloat(element, "\"px\":"),
-                        ExtractFloat(element, "\"py\":"),
-                        ExtractFloat(element, "\"pz\":"));
+                        SaveText.ExtractFloat(element, "\"px\":"),
+                        SaveText.ExtractFloat(element, "\"py\":"),
+                        SaveText.ExtractFloat(element, "\"pz\":"));
                 }
 
                 result.Add(rec);
@@ -2642,10 +2606,10 @@ namespace SeamlessInteriors
             if (index < 0) return null;
 
             int start = index + marker.Length;
-            int end = InteractiveState.FindClosingQuote(element, start);
+            int end = SaveText.FindClosingQuote(element, start);
             if (end < 0) return null;
 
-            return InteractiveState.UnescapeJson(element.Substring(start, end - start));
+            return SaveText.UnescapeJson(element.Substring(start, end - start));
         }
 
         public static IEnumerator RestoreContainerDataRoutine(SeamlessInteriorInstance instance, bool spread)
@@ -2759,7 +2723,7 @@ namespace SeamlessInteriors
                 nameCounter[containerName] = nameIndex + 1;
 
                 keys[index] = $"{containerName}###{nameIndex}";
-                names[index] = Spawning.CleanGearName(containerName);
+                names[index] = SaveText.CleanGearName(containerName);
                 positions[index] = interiorTransform.InverseTransformPoint(container.transform.position);
             }
         }

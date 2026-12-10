@@ -231,7 +231,7 @@ namespace SeamlessInteriors
             {
                 if (owned == null || owned.gameObject == null) continue;
                 if ((owned.transform.position - at).sqrMagnitude > squaredRadius) continue;
-                if (Spawning.CleanGearName(owned.gameObject.name) == cleanName) return true;
+                if (SaveText.CleanGearName(owned.gameObject.name) == cleanName) return true;
             }
             return false;
         }
@@ -240,7 +240,7 @@ namespace SeamlessInteriors
         // the room already owns its twin there. The caller reparents it afterwards as it always did.
         internal static bool CarryStrayIntoParkedRoom(SeamlessInteriorInstance instance, Transform stray, Vector3 at)
         {
-            string name = Spawning.CleanGearName(stray.gameObject.name);
+            string name = SaveText.CleanGearName(stray.gameObject.name);
             if (RoomOwnsTwinAt(instance, name, at)) return false;
             // A copy saved while the room was still stretched has its twin at the unstretched spot.
             if (GearLeak.TryUndoPreParkStretch(instance, at, out Vector3 unstretched) && RoomOwnsTwinAt(instance, name, unstretched)) return false;

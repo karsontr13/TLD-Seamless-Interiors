@@ -107,7 +107,7 @@ namespace SeamlessInteriors
             // RELEASE THE SCREEN: all instances are ready.
             if (SeamlessInteriorsMod.s_ScreenHeldBlack)
             {
-                SeamlessInteriorsMod.ReleaseHeldScreen();
+                LoadingScreen.ReleaseHeldScreen();
                 if (ModLogger.IsVerbose)
                     ModLogger.Info("[SCREEN-RELEASE] All instances ready, opening the screen.");
 
@@ -1003,7 +1003,6 @@ namespace SeamlessInteriors
         // Keeps reflection probes for dark mode only, removes directional lights and caps big point lights.
         private static void ScopeCloneProbesAndLights(SeamlessInteriorInstance instance)
         {
-
             // Reflection probes are kept in both modes, scoped so they cannot reach the outside;
             // LightingModeSwitch.ApplyLightingMode switches them on only in dark mode. LightProbeGroups stay too.
             foreach (var probe in instance.MasterInterior.GetComponentsInChildren<ReflectionProbe>(true))

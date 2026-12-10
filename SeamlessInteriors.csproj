@@ -202,6 +202,10 @@
     <Compile Include="Core\Multiplayer\RoomRandomSet.cs" />
     <Compile Include="Core\InteriorRegistry.cs" />
     <Compile Include="Core\ModLogger.cs" />
+    <Compile Include="Core\RegionLifecycle.cs" />
+    <Compile Include="Core\Building\InteriorBuilder.cs" />
+    <Compile Include="Core\LoadingScreen.cs" />
+    <Compile Include="Core\Save\SaveText.cs" />
     <Compile Include="Core\TerrainHoles.cs" />
     <Compile Include="Core\InteriorQueries.cs" />
     <Compile Include="Core\ModSettingsRegistration.cs" />

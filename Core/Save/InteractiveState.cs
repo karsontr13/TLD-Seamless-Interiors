@@ -84,8 +84,8 @@ namespace SeamlessInteriors
                     continue;
                 }
 
-                string escapedKey = EscapeJson(uniqueKey);
-                string escapedData = EscapeJson(serialized);
+                string escapedKey = SaveText.EscapeJson(uniqueKey);
+                string escapedData = SaveText.EscapeJson(serialized);
                 entries.Add($"{{\"k\":\"{escapedKey}\",\"d\":\"{escapedData}\"}}");
                 count++;
             }
@@ -221,41 +221,6 @@ namespace SeamlessInteriors
             }
         }
 
-        // The serialized payloads are stored as JSON strings, so they have to be escaped.
-        internal static string EscapeJson(string text)
-        {
-            return text.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\r", "\\r");
-        }
-
-        internal static string UnescapeJson(string text)
-        {
-            if (string.IsNullOrEmpty(text)) return text;
-
-            var builder = new System.Text.StringBuilder(text.Length);
-            for (int index = 0; index < text.Length; index++)
-            {
-                char character = text[index];
-                if (character != '\\' || index + 1 >= text.Length)
-                {
-                    builder.Append(character);
-                    continue;
-                }
-
-                char next = text[++index];
-                switch (next)
-                {
-                    case 'n': builder.Append('\n'); break;
-                    case 'r': builder.Append('\r'); break;
-                    case '"': builder.Append('"'); break;
-                    case '\\': builder.Append('\\'); break;
-                    // EscapeJson produces no other escapes; anything unexpected is kept
-                    // verbatim so no data is lost.
-                    default: builder.Append('\\').Append(next); break;
-                }
-            }
-            return builder.ToString();
-        }
-
         public static void SaveAllInteractiveStates()
         {
             foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
@@ -387,16 +352,16 @@ namespace SeamlessInteriors
                 int keyIndex = json.IndexOf("\"k\":\"", index);
                 if (keyIndex < 0) break;
                 int keyStart = keyIndex + 5;
-                int keyEnd = FindClosingQuote(json, keyStart);
+                int keyEnd = SaveText.FindClosingQuote(json, keyStart);
                 if (keyEnd < 0) break;
-                string key = UnescapeJson(json.Substring(keyStart, keyEnd - keyStart));
+                string key = SaveText.UnescapeJson(json.Substring(keyStart, keyEnd - keyStart));
 
                 int dataIndex = json.IndexOf("\"d\":\"", keyEnd);
                 if (dataIndex < 0) break;
                 int dataStart = dataIndex + 5;
-                int dataEnd = FindClosingQuote(json, dataStart);
+                int dataEnd = SaveText.FindClosingQuote(json, dataStart);
                 if (dataEnd < 0) break;
-                string data = UnescapeJson(json.Substring(dataStart, dataEnd - dataStart));
+                string data = SaveText.UnescapeJson(json.Substring(dataStart, dataEnd - dataStart));
 
                 if (!string.IsNullOrEmpty(key) && !string.IsNullOrEmpty(data))
                     result[key] = data;
@@ -405,26 +370,6 @@ namespace SeamlessInteriors
             }
 
             return result;
-        }
-
-        // Finds the closing quote, skipping escaped quotes (an odd number of preceding
-        // backslashes means the quote itself is escaped).
-        internal static int FindClosingQuote(string text, int start)
-        {
-            int index = start;
-            while (index < text.Length)
-            {
-                index = text.IndexOf('"', index);
-                if (index < 0) return -1;
-
-                int backslashes = 0;
-                int backslashIndex = index - 1;
-                while (backslashIndex >= start && text[backslashIndex] == '\\') { backslashes++; backslashIndex--; }
-
-                if (backslashes % 2 == 0) return index;
-                index++;
-            }
-            return -1;
         }
     }
 }

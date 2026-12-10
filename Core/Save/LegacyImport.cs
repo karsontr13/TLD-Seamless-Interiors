@@ -154,7 +154,7 @@ namespace SeamlessInteriors
         // rather than deserialized - a malformed file must not throw inside Run().
         private static string ReadLegacyMarkerResult(string markerPath)
         {
-            try { return SaveData.ExtractString(SaveStore.Read(markerPath), "\"result\":\"", "\""); }
+            try { return SaveText.ExtractString(SaveStore.Read(markerPath), "\"result\":\"", "\""); }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[LEGACY] ReadLegacyMarkerResult failed", exception); return null; }
         }
 
@@ -647,7 +647,7 @@ namespace SeamlessInteriors
             {
                 var saveData = list.m_SaveDataList[index];
                 if (saveData == null || string.IsNullOrEmpty(saveData.m_ObjectName)) continue;
-                chosenNames.Add(Spawning.CleanGearName(saveData.m_ObjectName));
+                chosenNames.Add(SaveText.CleanGearName(saveData.m_ObjectName));
                 chosenPositions.Add(saveData.m_Position);
             }
 
@@ -673,7 +673,7 @@ namespace SeamlessInteriors
                     candidates++;
 
                     Vector3 localPosition = interiorTransform.InverseTransformPoint(gameObject.transform.position);
-                    string name = Spawning.CleanGearName(gameObject.name);
+                    string name = SaveText.CleanGearName(gameObject.name);
 
                     bool wasChosen = false;
                     for (int chosenIndex = 0; chosenIndex < chosenNames.Count; chosenIndex++)
@@ -718,10 +718,10 @@ namespace SeamlessInteriors
             int openingQuote = blob.IndexOf('"', index);
             if (openingQuote < 0) return null;
 
-            int closingQuote = InteractiveState.FindClosingQuote(blob, openingQuote + 1);
+            int closingQuote = SaveText.FindClosingQuote(blob, openingQuote + 1);
             if (closingQuote < 0) return null;
 
-            return InteractiveState.UnescapeJson(blob.Substring(openingQuote + 1, closingQuote - openingQuote - 1));
+            return SaveText.UnescapeJson(blob.Substring(openingQuote + 1, closingQuote - openingQuote - 1));
         }
 
         // 1. Gear: the vanilla list's position and rotation are already in clone-local space, and the serialized payload is kept verbatim in "s".
@@ -774,11 +774,11 @@ namespace SeamlessInteriors
 
                 // Scale is written as zero, meaning "do not touch it": the vanilla record has no scale and forcing 1 would inflate items parented to scaled anchors.
                 entries.Add(
-                    $"{{\"name\":\"{InteractiveState.EscapeJson(prefabName)}\",\"guid\":\"{InteractiveState.EscapeJson(guid ?? "")}\"," +
+                    $"{{\"name\":\"{SaveText.EscapeJson(prefabName)}\",\"guid\":\"{SaveText.EscapeJson(guid ?? "")}\"," +
                     $"\"px\":{position.x:R},\"py\":{position.y:R},\"pz\":{position.z:R}," +
                     $"\"rx\":{rotation.x:R},\"ry\":{rotation.y:R},\"rz\":{rotation.z:R},\"rw\":{rotation.w:R}," +
                     $"\"sx\":0,\"sy\":0,\"sz\":0,\"a\":true," +
-                    $"\"s\":\"{InteractiveState.EscapeJson(serialized)}\"}}");
+                    $"\"s\":\"{SaveText.EscapeJson(serialized)}\"}}");
             }
 
             string path = SaveData.GetInactiveSceneGearEntryName(instance);
@@ -827,9 +827,9 @@ namespace SeamlessInteriors
                 // Same shape SaveContainerData writes: the position is the identity the
                 // restore matches on, the key is only kept for older files.
                 Vector3 localPosition = localPositions[target];
-                entries.Add($"{{\"key\":\"{InteractiveState.EscapeJson(keys[target])}\",\"n\":\"{InteractiveState.EscapeJson(names[target] ?? "")}\"," +
+                entries.Add($"{{\"key\":\"{SaveText.EscapeJson(keys[target])}\",\"n\":\"{SaveText.EscapeJson(names[target] ?? "")}\"," +
                             $"\"px\":{localPosition.x:R},\"py\":{localPosition.y:R},\"pz\":{localPosition.z:R}," +
-                            $"\"data\":\"{InteractiveState.EscapeJson(savedContainer.m_SearializedContainer)}\"}}");
+                            $"\"data\":\"{SaveText.EscapeJson(savedContainer.m_SearializedContainer)}\"}}");
             }
 
             int matched = byGuid + byPosition + byName;
@@ -889,7 +889,7 @@ namespace SeamlessInteriors
             // Clean object names, for the prefab-name fallback below.
             names = new string[containers.Length];
             for (int index = 0; index < containers.Length; index++)
-                names[index] = (containers[index] != null) ? Spawning.CleanGearName(containers[index].gameObject.name) : null;
+                names[index] = (containers[index] != null) ? SaveText.CleanGearName(containers[index].gameObject.name) : null;
         }
 
         // Finds the copy's container for a vanilla record: by guid, position, then name.
@@ -925,7 +925,7 @@ namespace SeamlessInteriors
             // 3) Same prefab, nearest one: a last resort so contents are not lost.
             if (target < 0 && !string.IsNullOrEmpty(savedContainer.m_PrefabName))
             {
-                string wanted = Spawning.CleanGearName(savedContainer.m_PrefabName);
+                string wanted = SaveText.CleanGearName(savedContainer.m_PrefabName);
                 float bestSquaredDistance = CONTAINER_NAME_MATCH_RADIUS * CONTAINER_NAME_MATCH_RADIUS;
                 for (int innerIndex = 0; innerIndex < containers.Length; innerIndex++)
                 {
@@ -1009,7 +1009,7 @@ namespace SeamlessInteriors
                 if (!usedKeys.Add(key)) continue;
 
                 string data = $"{{\"m_Guid\":\"{brokenDecorationItemData.m_ItemId}\",\"m_State\":\"{brokenDecorationItemData.m_State}\"}}";
-                entries.Add($"{{\"k\":\"{InteractiveState.EscapeJson(key)}\",\"d\":\"{InteractiveState.EscapeJson(data)}\"}}");
+                entries.Add($"{{\"k\":\"{SaveText.EscapeJson(key)}\",\"d\":\"{SaveText.EscapeJson(data)}\"}}");
                 count++;
             }
             return count;
@@ -1020,7 +1020,7 @@ namespace SeamlessInteriors
         {
             if (string.IsNullOrEmpty(blob)) return 0;
 
-            var elements = SplitJsonArray(blob);
+            var elements = SaveText.SplitJsonArray(blob);
             int count = 0;
 
             foreach (var rawElement in elements)
@@ -1040,7 +1040,7 @@ namespace SeamlessInteriors
                 string key = $"{typeTag}|g:{guid}";
                 if (!usedKeys.Add(key)) continue;
 
-                entries.Add($"{{\"k\":\"{InteractiveState.EscapeJson(key)}\",\"d\":\"{InteractiveState.EscapeJson(element)}\"}}");
+                entries.Add($"{{\"k\":\"{SaveText.EscapeJson(key)}\",\"d\":\"{SaveText.EscapeJson(element)}\"}}");
                 count++;
             }
 
@@ -1219,7 +1219,7 @@ namespace SeamlessInteriors
                 string serialized = Utils.SerializeObject(data);
                 if (!string.IsNullOrEmpty(serialized))
                 {
-                    spawnEntries.Add($"{{\"g\":\"{InteractiveState.EscapeJson(info.m_Guid)}\",\"d\":\"{InteractiveState.EscapeJson(serialized)}\"}}");
+                    spawnEntries.Add($"{{\"g\":\"{SaveText.EscapeJson(info.m_Guid)}\",\"d\":\"{SaveText.EscapeJson(serialized)}\"}}");
 
                     // Mark it as the player's own from the moment it is imported, so later passes never mistake it for scene furniture.
                     instance.SpawnedPlaceableGuids.Add(info.m_Guid);
@@ -1236,7 +1236,7 @@ namespace SeamlessInteriors
                                               int gear, int containers, int states, int placeables)
         {
             string json =
-                $"{{\"v\":1,\"result\":\"{InteractiveState.EscapeJson(result)}\",\"source\":\"{InteractiveState.EscapeJson(sourceId ?? "")}\"," +
+                $"{{\"v\":1,\"result\":\"{SaveText.EscapeJson(result)}\",\"source\":\"{SaveText.EscapeJson(sourceId ?? "")}\"," +
                 $"\"gear\":{gear},\"containers\":{containers},\"states\":{states},\"placeables\":{placeables}}}";
 
             SaveStore.Write(GetLegacyMarkerEntryName(instance), json);
@@ -1259,83 +1259,7 @@ namespace SeamlessInteriors
             SaveStore.Delete(entryName);
         }
 
-        // ─── JSON helpers ──────────────────────────────────────────────────────
-
-        // Splits a top-level JSON array into element strings without deserializing, aware of quotes and escapes.
-        internal static List<string> SplitJsonArray(string json)
-        {
-            var result = new List<string>();
-            if (string.IsNullOrEmpty(json)) return result;
-
-            int index = json.IndexOf('[');
-            if (index < 0) return result;
-            index++;
-
-            int depth = 0;
-            bool inString = false;
-            int elemStart = -1;
-
-            for (; index < json.Length; index++)
-            {
-                char character = json[index];
-
-                if (inString)
-                {
-                    if (character == '\\') { index++; continue; }
-                    if (character == '"') inString = false;
-                    continue;
-                }
-
-                if (character == '"')
-                {
-                    inString = true;
-                    if (depth == 0 && elemStart < 0) elemStart = index;
-                    continue;
-                }
-
-                if (character == '{' || character == '[')
-                {
-                    if (depth == 0 && elemStart < 0) elemStart = index;
-                    depth++;
-                    continue;
-                }
-
-                if (character == '}' || character == ']')
-                {
-                    if (depth == 0)
-                    {
-                        // The closing bracket of the outer array.
-                        if (elemStart >= 0) AddTrimmed(result, json, elemStart, index - elemStart);
-                        return result;
-                    }
-
-                    depth--;
-                    if (depth == 0 && elemStart >= 0)
-                    {
-                        AddTrimmed(result, json, elemStart, index - elemStart + 1);
-                        elemStart = -1;
-                    }
-                    continue;
-                }
-
-                if (character == ',')
-                {
-                    if (depth == 0 && elemStart >= 0)
-                    {
-                        AddTrimmed(result, json, elemStart, index - elemStart);
-                        elemStart = -1;
-                    }
-                    continue;
-                }
-
-                if (depth == 0 && elemStart < 0 && !char.IsWhiteSpace(character)) elemStart = index;
-            }
-
-            if (elemStart >= 0) AddTrimmed(result, json, elemStart, json.Length - elemStart);
-            return result;
-        }
-
-        private static void AddTrimmed(List<string> target, string source, int start, int length)
+        internal static void AddTrimmed(List<string> target, string source, int start, int length)
         {
             if (length <= 0) return;
             string trimmed = source.Substring(start, length).Trim();
@@ -1347,10 +1271,10 @@ namespace SeamlessInteriors
         {
             if (string.IsNullOrEmpty(element) || element[0] != '"') return element;
 
-            int end = InteractiveState.FindClosingQuote(element, 1);
+            int end = SaveText.FindClosingQuote(element, 1);
             if (end < 0) return element;
 
-            return InteractiveState.UnescapeJson(element.Substring(1, end - 1));
+            return SaveText.UnescapeJson(element.Substring(1, end - 1));
         }
 
         // F6 diagnostic: dumps the scene keys a save really contains and what the mod resolved for every building, so a mismatch can be fixed with LegacySceneKeyOverride.

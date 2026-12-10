@@ -516,7 +516,7 @@ namespace SeamlessInteriors
                 if (gearItem.transform.root == rootTransform || gearItem.transform.IsChildOf(rootTransform)) continue;
 
                 DedupEntry entry;
-                entry.name = CleanGearName(gearItem.gameObject.name);
+                entry.name = SaveText.CleanGearName(gearItem.gameObject.name);
                 entry.Position = position;
 
                 long key = DedupCellKey(position);
@@ -538,7 +538,7 @@ namespace SeamlessInteriors
                 if (insideGear == null || insideGear.gameObject == null) continue;
 
                 Vector3 position = insideGear.transform.position;
-                string insideName = CleanGearName(insideGear.gameObject.name);
+                string insideName = SaveText.CleanGearName(insideGear.gameObject.name);
 
                 if (HasDuplicateNear(grid, insideName, position, squaredRadius))
                     UnityEngine.Object.Destroy(insideGear.gameObject);
@@ -556,11 +556,6 @@ namespace SeamlessInteriors
             if (CollectLooseInBox(box.center, box.extents, rootTransform, gear, placeables, new HashSet<System.IntPtr>()) < 0)
                 return SceneScan.GearAll();
             return gear;
-        }
-
-        internal static string CleanGearName(string raw)
-        {
-            return raw.Replace("(Clone)", "").Trim();
         }
 
         private static long DedupCellKey(Vector3 position)

@@ -19,7 +19,7 @@ namespace SeamlessInteriors
                 {
                     var state = curing.SerializeCuringStorage();
                     string serializedState = state != null ? Utils.SerializeObject(state) : null;
-                    if (!string.IsNullOrEmpty(serializedState)) extra += $",\"cs\":\"{InteractiveState.EscapeJson(serializedState)}\"";
+                    if (!string.IsNullOrEmpty(serializedState)) extra += $",\"cs\":\"{SaveText.EscapeJson(serializedState)}\"";
                 }
 
                 var photo = gameObject.GetComponent<FramedPhoto>();
@@ -27,7 +27,7 @@ namespace SeamlessInteriors
                 {
                     var state = photo.Serialize();
                     string serializedState = state != null ? Utils.SerializeObject(state) : null;
-                    if (!string.IsNullOrEmpty(serializedState)) extra += $",\"fp\":\"{InteractiveState.EscapeJson(serializedState)}\"";
+                    if (!string.IsNullOrEmpty(serializedState)) extra += $",\"fp\":\"{SaveText.EscapeJson(serializedState)}\"";
                 }
             }
             catch (System.Exception exception)
@@ -50,9 +50,9 @@ namespace SeamlessInteriors
             int index = element.IndexOf(key, System.StringComparison.Ordinal);
             if (index < 0) return null;
             int start = index + key.Length;
-            int end = InteractiveState.FindClosingQuote(element, start);
+            int end = SaveText.FindClosingQuote(element, start);
             if (end < 0) return null;
-            return InteractiveState.UnescapeJson(element.Substring(start, end - start));
+            return SaveText.UnescapeJson(element.Substring(start, end - start));
         }
 
         private static bool ApplyCuringState(GameObject gameObject, string serialized)

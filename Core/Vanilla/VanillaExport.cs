@@ -224,7 +224,7 @@ namespace SeamlessInteriors
         private static bool IsCloneContainerRecord(ContainerSaveData containerSaveData, string region, List<VanillaRoomFacts> rooms, HashSet<string> interiorIds)
         {
             if (!string.IsNullOrEmpty(containerSaveData.m_Guid) && (containerSaveData.m_Guid.EndsWith("_CLONE") || interiorIds.Contains(containerSaveData.m_Guid))) return true;
-            string name = Spawning.CleanGearName(containerSaveData.m_PrefabName ?? "");
+            string name = SaveText.CleanGearName(containerSaveData.m_PrefabName ?? "");
             foreach (var vanillaRoomFacts in rooms)
             {
                 if (vanillaRoomFacts.Region != region || !vanillaRoomFacts.HasTransform || !vanillaRoomFacts.ContainsLocal(vanillaRoomFacts.ToLocal(containerSaveData.m_Position), 0.5f)) continue;
@@ -396,7 +396,7 @@ namespace SeamlessInteriors
         {
             var records = new Dictionary<string, PlaceableEntry>();
             if (!SaveStore.Exists(entryName)) return records;
-            foreach (var element in LegacyImport.SplitJsonArray(SaveStore.Read(entryName)))
+            foreach (var element in SaveText.SplitJsonArray(SaveStore.Read(entryName)))
             {
                 var placeableEntry = SaveData.ParseEntry(element);
                 if (placeableEntry == null || string.IsNullOrEmpty(placeableEntry.guid) || placeableEntry.guid == StableGuids.StableGuidMarker) continue;
@@ -409,9 +409,9 @@ namespace SeamlessInteriors
         {
             var result = new List<SpawnRecord>();
             if (!SaveStore.Exists(entryName)) return result;
-            foreach (var element in LegacyImport.SplitJsonArray(SaveStore.Read(entryName)))
+            foreach (var element in SaveText.SplitJsonArray(SaveStore.Read(entryName)))
             {
-                var spawnRecord = new SpawnRecord { Guid = SaveData.ExtractString(element, "\"g\":\"", "\""), Data = SaveData.ExtractEscapedField(element, "d"), Element = element };
+                var spawnRecord = new SpawnRecord { Guid = SaveText.ExtractString(element, "\"g\":\"", "\""), Data = SaveData.ExtractEscapedField(element, "d"), Element = element };
                 if (string.IsNullOrEmpty(spawnRecord.Guid) || string.IsNullOrEmpty(spawnRecord.Data)) continue;
                 spawnRecord.HasPosition = TryReadTopVector(spawnRecord.Data, "m_Position", out spawnRecord.Position);
                 result.Add(spawnRecord);
@@ -436,7 +436,7 @@ namespace SeamlessInteriors
                     if (gearSaveEntry == null || string.IsNullOrEmpty(gearSaveEntry.name) || string.IsNullOrEmpty(gearSaveEntry.serialized)) continue;
                     string serializedGear = SetTopVector(gearSaveEntry.serialized, "m_Position", FormatVector(gearSaveEntry.position));
                     serializedGear = SetTopVector(serializedGear, "m_Rotation", FormatQuaternion(gearSaveEntry.rotation));
-                    items.Add($"{{\"m_PrefabName\":\"{InteractiveState.EscapeJson(SaveData.CleanGearPrefabName(gearSaveEntry.name))}\",\"m_SearializedGear\":\"{InteractiveState.EscapeJson(serializedGear)}\"}}");
+                    items.Add($"{{\"m_PrefabName\":\"{SaveText.EscapeJson(SaveText.CleanGearPrefabName(gearSaveEntry.name))}\",\"m_SearializedGear\":\"{SaveText.EscapeJson(serializedGear)}\"}}");
                 }
             }
             count = items.Count;
@@ -498,9 +498,9 @@ namespace SeamlessInteriors
 
                     var builder = new StringBuilder();
                     builder.Append("{\"m_Position\":").Append(FormatVector(rec.position));
-                    builder.Append(",\"m_PrefabName\":\"").Append(InteractiveState.EscapeJson(name ?? "")).Append('"');
-                    builder.Append(",\"m_SearializedContainer\":\"").Append(InteractiveState.EscapeJson(data)).Append('"');
-                    if (!string.IsNullOrEmpty(guid)) builder.Append(",\"m_Guid\":\"").Append(InteractiveState.EscapeJson(guid)).Append('"');
+                    builder.Append(",\"m_PrefabName\":\"").Append(SaveText.EscapeJson(name ?? "")).Append('"');
+                    builder.Append(",\"m_SearializedContainer\":\"").Append(SaveText.EscapeJson(data)).Append('"');
+                    if (!string.IsNullOrEmpty(guid)) builder.Append(",\"m_Guid\":\"").Append(SaveText.EscapeJson(guid)).Append('"');
                     builder.Append('}');
                     items.Add(builder.ToString());
                 }
@@ -524,7 +524,7 @@ namespace SeamlessInteriors
             foreach (var spawnRecord in spawnRecords)
             {
                 if (!done.Add(spawnRecord.Guid)) continue;
-                items.Add($"{{\"m_Guid\":\"{InteractiveState.EscapeJson(spawnRecord.Guid)}\",\"m_Serialized\":{spawnRecord.Data}}}");
+                items.Add($"{{\"m_Guid\":\"{SaveText.EscapeJson(spawnRecord.Guid)}\",\"m_Serialized\":{spawnRecord.Data}}}");
                 placed++;
 
                 // Curing box / photo state, keyed by the id the game recreates the object with.
@@ -543,12 +543,12 @@ namespace SeamlessInteriors
                     PlaceableEntry placeableEntry;
                     if (!placeRecords.TryGetValue(placeableFact.Guid, out placeableEntry) || !placeableEntry.active)
                     {
-                        items.Add($"{{\"m_Guid\":\"{InteractiveState.EscapeJson(placeableFact.Guid)}\",\"m_State\":\"Removed\"}}");
+                        items.Add($"{{\"m_Guid\":\"{SaveText.EscapeJson(placeableFact.Guid)}\",\"m_State\":\"Removed\"}}");
                         removed++;
                         continue;
                     }
                     Vector3 scale = placeableEntry.scale == Vector3.zero ? Vector3.one : placeableEntry.scale;
-                    items.Add($"{{\"m_Guid\":\"{InteractiveState.EscapeJson(placeableFact.Guid)}\",\"m_Serialized\":{{\"m_ActiveSelf\":true," +
+                    items.Add($"{{\"m_Guid\":\"{SaveText.EscapeJson(placeableFact.Guid)}\",\"m_Serialized\":{{\"m_ActiveSelf\":true," +
                               $"\"m_Name\":{JsonString(placeableFact.Name)},\"m_Addressable\":{JsonString(placeableFact.Addressable)}," +
                               $"\"m_Position\":{FormatVector(placeableEntry.position)},\"m_Rotation\":{FormatQuaternion(placeableEntry.rotation)},\"m_Scale\":{FormatVector(scale)}}}}}");
                     placed++;
@@ -594,7 +594,7 @@ namespace SeamlessInteriors
                                 string guid = InteractiveState.ExtractGuidFromSerialized(data);
                                 if (string.IsNullOrEmpty(guid)) break;
                                 string state = data.Contains("\"Repaired\"") ? "Repaired" : "Broken";
-                                brokenDecorations.Add($"{{\"m_State\":\"{state}\",\"m_ItemId\":\"{InteractiveState.EscapeJson(guid)}\"}}");
+                                brokenDecorations.Add($"{{\"m_State\":\"{state}\",\"m_ItemId\":\"{SaveText.EscapeJson(guid)}\"}}");
                                 break;
                             }
                     }
@@ -624,11 +624,11 @@ namespace SeamlessInteriors
                 result.Doors = new List<KeyValuePair<Vector3, string>>();
                 string triggers = LegacyImport.ExtractNestedJsonField(raw, "m_LoadSceneTriggersSerialized");
                 if (!string.IsNullOrEmpty(triggers))
-                    foreach (var element in LegacyImport.SplitJsonArray(ExtractJsonArrayOf(triggers, "strings")))
+                    foreach (var element in SaveText.SplitJsonArray(ExtractJsonArrayOf(triggers, "strings")))
                     {
                         string door = LegacyImport.UnwrapJsonStringElement(element);
                         Vector3 position;
-                        string guid = SaveData.ExtractString(door ?? "", "\"m_GUID\":\"", "\"");
+                        string guid = SaveText.ExtractString(door ?? "", "\"m_GUID\":\"", "\"");
                         if (!string.IsNullOrEmpty(guid) && TryReadTopVector(door, "m_Position", out position))
                             result.Doors.Add(new KeyValuePair<Vector3, string>(position, guid));
                     }
@@ -709,7 +709,7 @@ namespace SeamlessInteriors
 
         private static string JsonString(string value)
         {
-            return "\"" + InteractiveState.EscapeJson(value ?? "") + "\"";
+            return "\"" + SaveText.EscapeJson(value ?? "") + "\"";
         }
 
         private static string FormatFloat(float inputValue)
@@ -782,7 +782,7 @@ namespace SeamlessInteriors
             int start = FindTopField(json, field);
             if (start >= 0 && start < json.Length && json[start] == '"')
             {
-                int end = InteractiveState.FindClosingQuote(json, start + 1);
+                int end = SaveText.FindClosingQuote(json, start + 1);
                 if (end > 0) return json.Substring(0, start) + JsonString(value) + json.Substring(end + 1);
             }
             int brace = json.IndexOf('{');

@@ -184,7 +184,7 @@ namespace SeamlessInteriors
 
                 SeamlessInteriorInstance instance;
                 if (InteriorRegistry.ActiveInteriors.TryGetValue(config.ResolvedInstanceId, out instance) && instance != null
-                    && SeamlessInteriorsMod.IsBuiltForPlay(instance) && instance.ContentHydrated) continue;
+                    && RegionLifecycle.IsBuiltForPlay(instance) && instance.ContentHydrated) continue;
 
                 waitingFor = config.ResolvedInstanceId;
                 return false;

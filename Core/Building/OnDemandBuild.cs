@@ -46,7 +46,7 @@ namespace SeamlessInteriors
             if (!instance.IsCloningRoutineActive)
             {
                 instance.BuildQueued = true;
-                MelonCoroutines.Start(SeamlessInteriorsMod.Run(instance));
+                MelonCoroutines.Start(InteriorBuilder.Run(instance));
             }
             return true;
         }
@@ -173,7 +173,7 @@ namespace SeamlessInteriors
             nearest.BuildQueued = true;
             s_LongestFrameWhileBuilding = 0f;
             ModLogger.Info($"[ON-DEMAND] {nearest.Config.ResolvedInstanceId} is {nearestDistance:F0} m away, building it.");
-            MelonCoroutines.Start(SeamlessInteriorsMod.Run(nearest));
+            MelonCoroutines.Start(InteriorBuilder.Run(nearest));
         }
 
         // The kept template of a house type tells which furniture comes from it. A hidden record shows nothing,
@@ -243,7 +243,7 @@ namespace SeamlessInteriors
         {
             if (IsPriorityBuild(instance)) return true;
             Vector3 playerPosition;
-            if (instance == null || !SeamlessInteriorsMod.TryGetPlacedPlayerPosition(out playerPosition)) return false;
+            if (instance == null || !RegionLifecycle.TryGetPlacedPlayerPosition(out playerPosition)) return false;
             return instance.DistanceFrom(playerPosition) <= OutsideInPortals.OUTSIDE_IN_DRESSING_RANGE;
         }
 
@@ -269,14 +269,14 @@ namespace SeamlessInteriors
         // Holds the loading text over a door's black screen while its building is built.
         public static void SetDoorBuildHoldingScreen(bool holding)
         {
-            if (holding && !s_DoorBuildHeldBlack) SeamlessInteriorsMod.ShowLoadingOverlay();
+            if (holding && !s_DoorBuildHeldBlack) LoadingScreen.ShowLoadingOverlay();
             s_DoorBuildHeldBlack = holding;
-            if (!holding) SeamlessInteriorsMod.HideLoadingOverlay();
+            if (!holding) LoadingScreen.HideLoadingOverlay();
         }
 
         public static bool IsBuiltAndReadyForPlay(SeamlessInteriorInstance instance)
         {
-            return instance != null && SeamlessInteriorsMod.IsBuiltForPlay(instance);
+            return instance != null && RegionLifecycle.IsBuiltForPlay(instance);
         }
     }
 }

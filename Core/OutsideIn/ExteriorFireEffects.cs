@@ -146,7 +146,6 @@ namespace SeamlessInteriors
                     new WindowSpot(3.407f, 7.552f, 5.147f, 0f, 1f, 0.75f, 1.43f),
                 }
             },
-
         };
 
         // Called from OnUpdate every frame.
@@ -735,7 +734,7 @@ namespace SeamlessInteriors
                             previewEffects.Chimneys[chimneyIndex].m_LifetimeGameMinutes = 0f;
                 }
 
-                SeamlessInteriorsMod.ShowScreenNotice("Exterior effect preview closed", 3f);
+                LoadingScreen.ShowScreenNotice("Exterior effect preview closed", 3f);
                 ModLogger.Info($"[EXT-FX] Preview turned off ({previous.Config.ResolvedInstanceId}).");
                 return;
             }
@@ -763,7 +762,7 @@ namespace SeamlessInteriors
 
             if (nearest == null)
             {
-                SeamlessInteriorsMod.ShowScreenNotice("No building with an exterior shell nearby", 3f);
+                LoadingScreen.ShowScreenNotice("No building with an exterior shell nearby", 3f);
                 return;
             }
 
@@ -773,7 +772,7 @@ namespace SeamlessInteriors
             s_ExteriorEffectsPreview = nearest;
             s_NextExteriorEffectsTick = 0f; // apply on the next frame, not up to a second later
 
-            SeamlessInteriorsMod.ShowScreenNotice($"Exterior effect preview: {nearest.Config.ResolvedInstanceId}\n(chimney, window and ground glow forced on, see the log)", 4f);
+            LoadingScreen.ShowScreenNotice($"Exterior effect preview: {nearest.Config.ResolvedInstanceId}\n(chimney, window and ground glow forced on, see the log)", 4f);
         }
 
         private static void DumpExteriorFireEffect(SeamlessInteriorInstance instance, ExteriorFireEffect effects)

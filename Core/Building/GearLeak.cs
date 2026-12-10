@@ -110,19 +110,19 @@ namespace SeamlessInteriors
                 else if (leakCandidate.FellOut)
                 {
                     isCopy = ownedIds.TryGetValue(gear.m_InstanceID, out ownedName)
-                             && ownedName == Spawning.CleanGearName(gear.gameObject.name);
+                             && ownedName == SaveText.CleanGearName(gear.gameObject.name);
                 }
-                else if (HasOwnedCopyNear(ownedCells, Spawning.CleanGearName(gear.gameObject.name), position, squaredRadius))
+                else if (HasOwnedCopyNear(ownedCells, SaveText.CleanGearName(gear.gameObject.name), position, squaredRadius))
                 {
                     isCopy = true;
                 }
-                else if (judgedAsLifted && HasOwnedCopyNear(ownedOffCells, Spawning.CleanGearName(gear.gameObject.name), position, squaredRadius))
+                else if (judgedAsLifted && HasOwnedCopyNear(ownedOffCells, SaveText.CleanGearName(gear.gameObject.name), position, squaredRadius))
                 {
                     isCopy = true;
                 }
                 else if (leakCandidate.HasOldPosition
-                         && (HasOwnedCopyNear(ownedCells, Spawning.CleanGearName(gear.gameObject.name), leakCandidate.OldPosition, squaredRadius)
-                             || HasOwnedCopyNear(ownedOffCells, Spawning.CleanGearName(gear.gameObject.name), leakCandidate.OldPosition, squaredRadius)))
+                         && (HasOwnedCopyNear(ownedCells, SaveText.CleanGearName(gear.gameObject.name), leakCandidate.OldPosition, squaredRadius)
+                             || HasOwnedCopyNear(ownedOffCells, SaveText.CleanGearName(gear.gameObject.name), leakCandidate.OldPosition, squaredRadius)))
                 {
                     isCopy = true;
                 }
@@ -230,7 +230,7 @@ namespace SeamlessInteriors
                     if (instance.Config.IsParked && !SaveData.IsInsideContainer(gear.transform, masterTransform))
                     {
                         DedupEntry off;
-                        off.name = Spawning.CleanGearName(gear.gameObject.name);
+                        off.name = SaveText.CleanGearName(gear.gameObject.name);
                         off.Position = gear.transform.position;
                         long offCell = LeakCellKey(off.Position);
                         List<DedupEntry> offBucket;
@@ -246,7 +246,7 @@ namespace SeamlessInteriors
                     ownedGuids.Add(ModGuidRegistry.ModGuid(ownedGuid));
 
                 DedupEntry entry;
-                entry.name = Spawning.CleanGearName(gear.gameObject.name);
+                entry.name = SaveText.CleanGearName(gear.gameObject.name);
                 entry.Position = gear.transform.position;
                 if (gear.m_InstanceID != 0) ownedIds[gear.m_InstanceID] = entry.name;
 
@@ -295,7 +295,7 @@ namespace SeamlessInteriors
                         if (gearSaveEntry == null || string.IsNullOrEmpty(gearSaveEntry.name)) continue;
                         if (!string.IsNullOrEmpty(gearSaveEntry.guid)) guids.Add(gearSaveEntry.guid);
                         DedupEntry entry;
-                        entry.name = Spawning.CleanGearName(gearSaveEntry.name);
+                        entry.name = SaveText.CleanGearName(gearSaveEntry.name);
                         entry.Position = interiorTransform.TransformPoint(gearSaveEntry.position);
                         long cell = LeakCellKey(entry.Position);
                         List<DedupEntry> bucket;
@@ -313,7 +313,7 @@ namespace SeamlessInteriors
                         if (!filter.Contains(position)) continue;
                         var guid = gear.GetComponent<Il2Cpp.ObjectGuid>();
                         bool copy = (!string.IsNullOrEmpty(ModGuidRegistry.ModGuid(guid)) && guids.Contains(ModGuidRegistry.ModGuid(guid)))
-                                    || HasOwnedCopyNear(cells, Spawning.CleanGearName(gear.gameObject.name), position, squaredRadius);
+                                    || HasOwnedCopyNear(cells, SaveText.CleanGearName(gear.gameObject.name), position, squaredRadius);
                         if (!copy) continue;
                         if (purged < 10)
                             ModLogger.Info($"[GEAR-LEAK] {instance.Config.ResolvedInstanceId}: '{gear.gameObject.name}' old save copy removed (room not opened yet).");

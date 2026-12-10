@@ -35,7 +35,7 @@ namespace SeamlessInteriors
                     var containerFact = new ContainerFact
                     {
                         Guid = SceneGuidOf(container.GetComponent<ObjectGuid>()),
-                        Name = Spawning.CleanGearName(container.gameObject.name),
+                        Name = SaveText.CleanGearName(container.gameObject.name),
                         Position = root.InverseTransformPoint(container.transform.position),
                         Rotation = Quaternion.Inverse(root.rotation) * container.transform.rotation
                     };
@@ -60,8 +60,8 @@ namespace SeamlessInteriors
                     vanillaRoomFacts.Placeables[placeable.m_Guid] = new PlaceableFact
                     {
                         Guid = placeable.m_Guid,
-                        Name = SaveData.ExtractString(serialized, "\"m_Name\":\"", "\""),
-                        Addressable = SaveData.ExtractString(serialized, "\"m_Addressable\":\"", "\"")
+                        Name = SaveText.ExtractString(serialized, "\"m_Name\":\"", "\""),
+                        Addressable = SaveText.ExtractString(serialized, "\"m_Addressable\":\"", "\"")
                     };
                 }
 
