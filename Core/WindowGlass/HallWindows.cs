@@ -384,63 +384,9 @@ namespace SeamlessInteriors
                                               Vector3[][] worlds, Vector3[][] locals, Matrix4x4[] toLocals, int[][] triangles, Vector2[][] uvs,
                                               System.Func<int, int, bool> isGlass, float upperGlassIn, List<MullionCap> caps, List<MullionPiece> pieces)
         {
-            float halfWidth = width * 0.5f + 0.05f, halfHeight = height * 0.5f + 0.1f;
-            var pts = new List<HallPoint>();
-            var at = new Dictionary<int, int>[worlds.Length];
-            for (int set = 0; set < worlds.Length; set++)
-            {
-                at[set] = new Dictionary<int, int>();
-                var world = worlds[set];
-                for (int innerIndex = 0; innerIndex < world.Length; innerIndex++)
-                {
-                    Vector3 cornerOffset = world[innerIndex] - center;
-                    float rightCoordinate = Vector3.Dot(cornerOffset, rightDirection), upCoordinate = Vector3.Dot(cornerOffset, upDirection), outwardCoordinate = Vector3.Dot(cornerOffset, outwardDirection);
-                    if (Mathf.Abs(rightCoordinate) < halfWidth && Mathf.Abs(upCoordinate) < halfHeight && outwardCoordinate > -0.12f && outwardCoordinate < 0.06f)
-                    {
-                        at[set][innerIndex] = pts.Count;
-                        pts.Add(new HallPoint { Set = set, Index = innerIndex, Right = rightCoordinate, Up = upCoordinate, Outward = outwardCoordinate });
-                    }
-                }
-            }
-            // The mullion: its long triangles near the middle. Some lean 8 cm and widen as they rise (window 2), so
-            // its centre line is taken from its own ends, not from the window's middle.
-            var tall = new HashSet<int>();
-            var tallTris = new List<int>();
-            for (int set = 0; set < worlds.Length; set++)
-            {
-                if (triangles[set] == null) continue;
-                var triangleIndices = triangles[set];
-                for (int deepIndex = 0; deepIndex + 2 < triangleIndices.Length; deepIndex += 3)
-                {
-                    int firstPointIndex, secondPointIndex, thirdPointIndex;
-                    if (!at[set].TryGetValue(triangleIndices[deepIndex], out firstPointIndex) || !at[set].TryGetValue(triangleIndices[deepIndex + 1], out secondPointIndex) || !at[set].TryGetValue(triangleIndices[deepIndex + 2], out thirdPointIndex)) continue;
-                    var firstHallPoint = pts[firstPointIndex]; var secondHallPoint = pts[secondPointIndex]; var thirdHallPoint = pts[thirdPointIndex];
-                    if (Mathf.Abs(firstHallPoint.Right) > NARROW_MULLION_REACH || Mathf.Abs(secondHallPoint.Right) > NARROW_MULLION_REACH || Mathf.Abs(thirdHallPoint.Right) > NARROW_MULLION_REACH) continue;
-                    if (Mathf.Max(firstHallPoint.Up, Mathf.Max(secondHallPoint.Up, thirdHallPoint.Up)) - Mathf.Min(firstHallPoint.Up, Mathf.Min(secondHallPoint.Up, thirdHallPoint.Up)) < 1f) continue;
-                    if (isGlass(set, triangleIndices[deepIndex]) || isGlass(set, triangleIndices[deepIndex + 1]) || isGlass(set, triangleIndices[deepIndex + 2])) continue;
-                    tall.Add(firstPointIndex); tall.Add(secondPointIndex); tall.Add(thirdPointIndex);
-                    tallTris.Add(firstPointIndex); tallTris.Add(secondPointIndex); tallTris.Add(thirdPointIndex);
-                }
-            }
-            // Already shortened (the room is squared again when seen from outside): it stands straight on the middle.
-            Vector2 mid = Vector2.zero;
-            if (tall.Count > 0)
-            {
-                float lowerMinimum = float.MaxValue, lowerMaximum = float.MinValue, upperMinimum = float.MaxValue, upperMaximum = float.MinValue, lowerUpSum = 0f, upperUpSum = 0f, lowerCount = 0f, upperCount = 0f;
-                foreach (int index in tall)
-                {
-                    var hallPoint = pts[index];
-                    if (hallPoint.Up < 0f) { lowerMinimum = Mathf.Min(lowerMinimum, hallPoint.Right); lowerMaximum = Mathf.Max(lowerMaximum, hallPoint.Right); lowerUpSum += hallPoint.Up; lowerCount++; }
-                    else { upperMinimum = Mathf.Min(upperMinimum, hallPoint.Right); upperMaximum = Mathf.Max(upperMaximum, hallPoint.Right); upperUpSum += hallPoint.Up; upperCount++; }
-                }
-                if (lowerCount > 0f && upperCount > 0f)
-                {
-                    float lowerCenter = (lowerMinimum + lowerMaximum) * 0.5f, upperCenter = (upperMinimum + upperMaximum) * 0.5f;
-                    lowerUpSum /= lowerCount; upperUpSum /= upperCount;
-                    mid.y = (upperCenter - lowerCenter) / (upperUpSum - lowerUpSum);
-                    mid.x = lowerCenter - mid.y * lowerUpSum;
-                }
-            }
+            CollectNarrowWindowPoints(width, height, worlds, center, rightDirection, upDirection, outwardDirection, out List<HallPoint> pts, out Dictionary<int, int>[] at);
+            CollectMullionTriangles(worlds, triangles, at, pts, isGlass, out HashSet<int> tall, out List<int> tallTris);
+            Vector2 mid = FitMullionCentreLine(tall, pts);
             System.Func<HallPoint, bool> inMid = hallPoint => Mathf.Abs(hallPoint.Right - (mid.x + mid.y * hallPoint.Up)) < NARROW_MULLION_ZONE;
             System.Func<HallPoint, bool> inTransom = hallPoint => hallPoint.Up > NARROW_TRANSOM_LOW && hallPoint.Up < NARROW_TRANSOM_HIGH;
             System.Func<HallPoint, bool> frameMid = hallPoint => !isGlass(hallPoint.Set, hallPoint.Index) && inMid(hallPoint);
@@ -460,8 +406,113 @@ namespace SeamlessInteriors
             foreach (var pair in transomSides) if (pair.Key.EndsWith("+")) top = Mathf.Max(top, pair.Value.x / pair.Value.y);
             float transomTop = transomAt + top;
 
-            var newRightCoordinates = new float[pts.Count];
-            var newUpCoordinates = new float[pts.Count];
+            SquarePoints(pts, inMid, mid, isGlass, transomAt, upperGlassIn, mullionSides, inTransom, transom, transomSides, tall, transomTop, out float[] newRightCoordinates, out float[] newUpCoordinates);
+
+            Dictionary<int, int> partner = FindMullionPartners(tallTris, pts, mid, transomAt);
+            System.Func<int, Vector2> textureCoordinateAtTransom = index =>
+            {
+                var hallPoint = pts[index];
+                var textureCoordinates = uvs[hallPoint.Set];
+                int innerIndex;
+                if (textureCoordinates == null || !partner.TryGetValue(index, out innerIndex)) return textureCoordinates != null ? textureCoordinates[hallPoint.Index] : Vector2.zero;
+                var otherHallPoint = pts[innerIndex];
+                float share = (transomTop - otherHallPoint.Up) / (hallPoint.Up - otherHallPoint.Up);
+                return Vector2.Lerp(textureCoordinates[otherHallPoint.Index], textureCoordinates[hallPoint.Index], share);
+            };
+
+            KeepPieceAboveTransom(pieces, tallTris, uvs, pts, transomAt, center, rightDirection, newRightCoordinates, upDirection, transomTop, outwardDirection, partner, textureCoordinateAtTransom);
+
+            CapShortenedMullion(tall, pts, transomAt, textureCoordinateAtTransom, uvs, tallTris, newRightCoordinates, center, rightDirection, upDirection, transomTop, outwardDirection, caps);
+
+            int moved = 0;
+            for (int index = 0; index < pts.Count; index++)
+            {
+                var hallPoint = pts[index];
+                if (newRightCoordinates[index] == hallPoint.Right && newUpCoordinates[index] == hallPoint.Up) continue;
+                locals[hallPoint.Set][hallPoint.Index] = toLocals[hallPoint.Set].MultiplyPoint3x4(center + rightDirection * newRightCoordinates[index] + upDirection * newUpCoordinates[index] + outwardDirection * hallPoint.Outward);
+                moved++;
+            }
+            return moved;
+        }
+
+        // The corners of every mesh that lie in this window's space, with their window coordinates.
+        private static void CollectNarrowWindowPoints(float width, float height, Vector3[][] worlds, Vector3 center, Vector3 rightDirection, Vector3 upDirection, Vector3 outwardDirection, out List<HallPoint> pts, out Dictionary<int, int>[] at)
+        {
+            float halfWidth = width * 0.5f + 0.05f, halfHeight = height * 0.5f + 0.1f;
+            pts = new List<HallPoint>();
+            at = new Dictionary<int, int>[worlds.Length];
+            for (int set = 0; set < worlds.Length; set++)
+            {
+                at[set] = new Dictionary<int, int>();
+                var world = worlds[set];
+                for (int innerIndex = 0; innerIndex < world.Length; innerIndex++)
+                {
+                    Vector3 cornerOffset = world[innerIndex] - center;
+                    float rightCoordinate = Vector3.Dot(cornerOffset, rightDirection), upCoordinate = Vector3.Dot(cornerOffset, upDirection), outwardCoordinate = Vector3.Dot(cornerOffset, outwardDirection);
+                    if (Mathf.Abs(rightCoordinate) < halfWidth && Mathf.Abs(upCoordinate) < halfHeight && outwardCoordinate > -0.12f && outwardCoordinate < 0.06f)
+                    {
+                        at[set][innerIndex] = pts.Count;
+                        pts.Add(new HallPoint { Set = set, Index = innerIndex, Right = rightCoordinate, Up = upCoordinate, Outward = outwardCoordinate });
+                    }
+                }
+            }
+        }
+
+        // The long triangles near the middle, which make up the mullion.
+        private static void CollectMullionTriangles(Vector3[][] worlds, int[][] triangles, Dictionary<int, int>[] at, List<HallPoint> pts, System.Func<int, int, bool> isGlass, out HashSet<int> tall, out List<int> tallTris)
+        {
+            // The mullion: its long triangles near the middle. Some lean 8 cm and widen as they rise (window 2), so
+            // its centre line is taken from its own ends, not from the window's middle.
+            tall = new HashSet<int>();
+            tallTris = new List<int>();
+            for (int set = 0; set < worlds.Length; set++)
+            {
+                if (triangles[set] == null) continue;
+                var triangleIndices = triangles[set];
+                for (int deepIndex = 0; deepIndex + 2 < triangleIndices.Length; deepIndex += 3)
+                {
+                    int firstPointIndex, secondPointIndex, thirdPointIndex;
+                    if (!at[set].TryGetValue(triangleIndices[deepIndex], out firstPointIndex) || !at[set].TryGetValue(triangleIndices[deepIndex + 1], out secondPointIndex) || !at[set].TryGetValue(triangleIndices[deepIndex + 2], out thirdPointIndex)) continue;
+                    var firstHallPoint = pts[firstPointIndex]; var secondHallPoint = pts[secondPointIndex]; var thirdHallPoint = pts[thirdPointIndex];
+                    if (Mathf.Abs(firstHallPoint.Right) > NARROW_MULLION_REACH || Mathf.Abs(secondHallPoint.Right) > NARROW_MULLION_REACH || Mathf.Abs(thirdHallPoint.Right) > NARROW_MULLION_REACH) continue;
+                    if (Mathf.Max(firstHallPoint.Up, Mathf.Max(secondHallPoint.Up, thirdHallPoint.Up)) - Mathf.Min(firstHallPoint.Up, Mathf.Min(secondHallPoint.Up, thirdHallPoint.Up)) < 1f) continue;
+                    if (isGlass(set, triangleIndices[deepIndex]) || isGlass(set, triangleIndices[deepIndex + 1]) || isGlass(set, triangleIndices[deepIndex + 2])) continue;
+                    tall.Add(firstPointIndex); tall.Add(secondPointIndex); tall.Add(thirdPointIndex);
+                    tallTris.Add(firstPointIndex); tallTris.Add(secondPointIndex); tallTris.Add(thirdPointIndex);
+                }
+            }
+        }
+
+        // The mullion's centre line, taken from its lower and upper ends.
+        private static Vector2 FitMullionCentreLine(HashSet<int> tall, List<HallPoint> pts)
+        {
+            // Already shortened (the room is squared again when seen from outside): it stands straight on the middle.
+            Vector2 mid = Vector2.zero;
+            if (tall.Count > 0)
+            {
+                float lowerMinimum = float.MaxValue, lowerMaximum = float.MinValue, upperMinimum = float.MaxValue, upperMaximum = float.MinValue, lowerUpSum = 0f, upperUpSum = 0f, lowerCount = 0f, upperCount = 0f;
+                foreach (int index in tall)
+                {
+                    var hallPoint = pts[index];
+                    if (hallPoint.Up < 0f) { lowerMinimum = Mathf.Min(lowerMinimum, hallPoint.Right); lowerMaximum = Mathf.Max(lowerMaximum, hallPoint.Right); lowerUpSum += hallPoint.Up; lowerCount++; }
+                    else { upperMinimum = Mathf.Min(upperMinimum, hallPoint.Right); upperMaximum = Mathf.Max(upperMaximum, hallPoint.Right); upperUpSum += hallPoint.Up; upperCount++; }
+                }
+                if (lowerCount > 0f && upperCount > 0f)
+                {
+                    float lowerCenter = (lowerMinimum + lowerMaximum) * 0.5f, upperCenter = (upperMinimum + upperMaximum) * 0.5f;
+                    lowerUpSum /= lowerCount; upperUpSum /= upperCount;
+                    mid.y = (upperCenter - lowerCenter) / (upperUpSum - lowerUpSum);
+                    mid.x = lowerCenter - mid.y * lowerUpSum;
+                }
+            }
+            return mid;
+        }
+
+        // Moves mullion and transom points onto their squared positions.
+        private static void SquarePoints(List<HallPoint> pts, System.Func<HallPoint, bool> inMid, Vector2 mid, System.Func<int, int, bool> isGlass, float transomAt, float upperGlassIn, Dictionary<string, Vector2> mullionSides, System.Func<HallPoint, bool> inTransom, Vector2 transom, Dictionary<string, Vector2> transomSides, HashSet<int> tall, float transomTop, out float[] newRightCoordinates, out float[] newUpCoordinates)
+        {
+            newRightCoordinates = new float[pts.Count];
+            newUpCoordinates = new float[pts.Count];
             for (int index = 0; index < pts.Count; index++)
             {
                 var hallPoint = pts[index];
@@ -481,7 +532,11 @@ namespace SeamlessInteriors
                 if (tall.Contains(index) && hallPoint.Up > transomAt) upCoordinate = transomTop;
                 newRightCoordinates[index] = rightCoordinate; newUpCoordinates[index] = upCoordinate;
             }
+        }
 
+        // Each mullion point's partner at the other end of its long edge.
+        private static Dictionary<int, int> FindMullionPartners(List<int> tallTris, List<HallPoint> pts, Vector2 mid, float transomAt)
+        {
             // Each mullion point's partner along its long edge: same depth, same offset from the (leaning) centre line.
             var partner = new Dictionary<int, int>();
             for (int deepIndex = 0; deepIndex + 2 < tallTris.Count; deepIndex += 3)
@@ -499,17 +554,12 @@ namespace SeamlessInteriors
                         break;
                     }
                 }
-            System.Func<int, Vector2> textureCoordinateAtTransom = index =>
-            {
-                var hallPoint = pts[index];
-                var textureCoordinates = uvs[hallPoint.Set];
-                int innerIndex;
-                if (textureCoordinates == null || !partner.TryGetValue(index, out innerIndex)) return textureCoordinates != null ? textureCoordinates[hallPoint.Index] : Vector2.zero;
-                var otherHallPoint = pts[innerIndex];
-                float share = (transomTop - otherHallPoint.Up) / (hallPoint.Up - otherHallPoint.Up);
-                return Vector2.Lerp(textureCoordinates[otherHallPoint.Index], textureCoordinates[hallPoint.Index], share);
-            };
+            return partner;
+        }
 
+        // Keeps the mullion above the transom as a piece of its own.
+        private static void KeepPieceAboveTransom(List<MullionPiece> pieces, List<int> tallTris, Vector2[][] uvs, List<HallPoint> pts, float transomAt, Vector3 center, Vector3 rightDirection, float[] newRightCoordinates, Vector3 upDirection, float transomTop, Vector3 outwardDirection, Dictionary<int, int> partner, System.Func<int, Vector2> textureCoordinateAtTransom)
+        {
             // The part above the transom, kept as a piece of its own and shown while the casements are shut, since from outside the frame needs its mullion.
             if (pieces != null && tallTris.Count > 0 && uvs[pts[tallTris[0]].Set] != null)
             {
@@ -525,7 +575,11 @@ namespace SeamlessInteriors
                 }
                 pieces.Add(piece);
             }
+        }
 
+        // Gives the shortened faces their texture and closes the cut end.
+        private static void CapShortenedMullion(HashSet<int> tall, List<HallPoint> pts, float transomAt, System.Func<int, Vector2> textureCoordinateAtTransom, Vector2[][] uvs, List<int> tallTris, float[] newRightCoordinates, Vector3 center, Vector3 rightDirection, Vector3 upDirection, float transomTop, Vector3 outwardDirection, List<MullionCap> caps)
+        {
             // The shortened faces keep their texture's scale: each top point's mapping is taken back along its edge.
             var cap = new MullionCap();
             var capKeys = new HashSet<string>();
@@ -541,16 +595,6 @@ namespace SeamlessInteriors
                 if (capKeys.Add(key)) { cap.World.Add(center + rightDirection * newRightCoordinates[index] + upDirection * transomTop + outwardDirection * hallPoint.Outward); if (cap.Vertex < 0) cap.Vertex = hallPoint.Index; }
             }
             if (cap.World.Count >= 3) caps.Add(cap);
-
-            int moved = 0;
-            for (int index = 0; index < pts.Count; index++)
-            {
-                var hallPoint = pts[index];
-                if (newRightCoordinates[index] == hallPoint.Right && newUpCoordinates[index] == hallPoint.Up) continue;
-                locals[hallPoint.Set][hallPoint.Index] = toLocals[hallPoint.Set].MultiplyPoint3x4(center + rightDirection * newRightCoordinates[index] + upDirection * newUpCoordinates[index] + outwardDirection * hallPoint.Outward);
-                moved++;
-            }
-            return moved;
         }
 
         // A lid on each shortened mullion, lit and textured as the frame round it.

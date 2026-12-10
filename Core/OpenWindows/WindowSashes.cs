@@ -367,29 +367,7 @@ namespace SeamlessInteriors
             if (postRight - postLeft < 0.02f || postLeft - glassLeft < 0.2f || glassRight - postRight < 0.2f) { why = "not two panes"; return null; }
             float seam = (postLeft + postRight) * 0.5f;
 
-            // The frame's room face on the post, and its material and colour there.
-            MeshFilter frameMeshFilter = null;
-            float face = float.MaxValue;
-            Vector2 frameTextureCoordinate = Vector2.zero;
-            if (paneRoot.parent != null)
-                foreach (var meshFilter in paneRoot.parent.GetComponentsInChildren<MeshFilter>(true))
-                {
-                    if (meshFilter == glassMeshFilter || meshFilter.transform.IsChildOf(paneRoot) || meshFilter.sharedMesh == null || !meshFilter.sharedMesh.isReadable || meshFilter.name.StartsWith("SI_") || meshFilter.name.Contains("Glass")) continue;
-                    var renderer = meshFilter.GetComponent<MeshRenderer>();
-                    if (renderer == null || !renderer.bounds.Contains(origin)) continue;
-                    var worldVertices = WorldVerts(meshFilter);
-                    Vector2[] uvs = meshFilter.sharedMesh.uv;
-                    for (int innerIndex = 0; innerIndex < worldVertices.Length; innerIndex++)
-                    {
-                        Vector3 cornerOffset = NoGarbageMath.Sub(worldVertices[innerIndex], origin);
-                        float acrossCoordinate = NoGarbageMath.Dot(cornerOffset, firstAxis), heightCoordinate = NoGarbageMath.Dot(cornerOffset, secondAxis), depthCoordinate = NoGarbageMath.Dot(cornerOffset, outwardDirection);
-                        if (acrossCoordinate < postLeft - 0.005f || acrossCoordinate > postRight + 0.005f || heightCoordinate < glassBottom - 0.02f || heightCoordinate > glassTop + 0.02f || depthCoordinate > 0.01f || depthCoordinate < -0.15f) continue;
-                        if (depthCoordinate < face) { face = depthCoordinate; frameMeshFilter = meshFilter; frameTextureCoordinate = innerIndex < uvs.Length ? uvs[innerIndex] : Vector2.zero; }
-                    }
-                }
-            if (frameMeshFilter == null) { why = "no frame post between the panes"; return null; }
-            // A corner's colour lay on the texture's dark outline; the post's middle is the frame's.
-            frameTextureCoordinate = FaceTextureCoordinateAt(frameMeshFilter, origin, firstAxis, secondAxis, outwardDirection, new Vector2(seam, (glassBottom + glassTop) * 0.5f), frameTextureCoordinate);
+            if (!TryFindPostFace(paneRoot, glassMeshFilter, origin, firstAxis, secondAxis, outwardDirection, postLeft, postRight, glassBottom, glassTop, ref why, seam, out MeshFilter frameMeshFilter, out float face, out Vector2 frameTextureCoordinate)) return null;
 
             // Over the frame round the moving pane by a few centimetres, so no gap shows at its edges.
             const float OVER = 0.03f;
@@ -414,6 +392,45 @@ namespace SeamlessInteriors
             sashRenderer.sharedMaterial = frameRenderer.sharedMaterial;
             sashRenderer.lightProbeUsage = frameRenderer.lightProbeUsage;
 
+            HangMovingPaneOnSash(sash, glassMeshFilter, glassRenderer, origin, firstAxis, seam, secondAxis, outwardDirection);
+            return sash;
+        }
+
+        // The frame's room face on the post between the panes and its texture spot.
+        private static bool TryFindPostFace(Transform paneRoot, MeshFilter glassMeshFilter, Vector3 origin, Vector3 firstAxis, Vector3 secondAxis, Vector3 outwardDirection, float postLeft, float postRight, float glassBottom, float glassTop, ref string why, float seam, out MeshFilter frameMeshFilter, out float face, out Vector2 frameTextureCoordinate)
+        {
+            frameMeshFilter = default;
+            face = default;
+            frameTextureCoordinate = default;
+            // The frame's room face on the post, and its material and colour there.
+            frameMeshFilter = null;
+            face = float.MaxValue;
+            frameTextureCoordinate = Vector2.zero;
+            if (paneRoot.parent != null)
+                foreach (var meshFilter in paneRoot.parent.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    if (meshFilter == glassMeshFilter || meshFilter.transform.IsChildOf(paneRoot) || meshFilter.sharedMesh == null || !meshFilter.sharedMesh.isReadable || meshFilter.name.StartsWith("SI_") || meshFilter.name.Contains("Glass")) continue;
+                    var renderer = meshFilter.GetComponent<MeshRenderer>();
+                    if (renderer == null || !renderer.bounds.Contains(origin)) continue;
+                    var worldVertices = WorldVerts(meshFilter);
+                    Vector2[] uvs = meshFilter.sharedMesh.uv;
+                    for (int innerIndex = 0; innerIndex < worldVertices.Length; innerIndex++)
+                    {
+                        Vector3 cornerOffset = NoGarbageMath.Sub(worldVertices[innerIndex], origin);
+                        float acrossCoordinate = NoGarbageMath.Dot(cornerOffset, firstAxis), heightCoordinate = NoGarbageMath.Dot(cornerOffset, secondAxis), depthCoordinate = NoGarbageMath.Dot(cornerOffset, outwardDirection);
+                        if (acrossCoordinate < postLeft - 0.005f || acrossCoordinate > postRight + 0.005f || heightCoordinate < glassBottom - 0.02f || heightCoordinate > glassTop + 0.02f || depthCoordinate > 0.01f || depthCoordinate < -0.15f) continue;
+                        if (depthCoordinate < face) { face = depthCoordinate; frameMeshFilter = meshFilter; frameTextureCoordinate = innerIndex < uvs.Length ? uvs[innerIndex] : Vector2.zero; }
+                    }
+                }
+            if (frameMeshFilter == null) { why = "no frame post between the panes"; return false; }
+            // A corner's colour lay on the texture's dark outline; the post's middle is the frame's.
+            frameTextureCoordinate = FaceTextureCoordinateAt(frameMeshFilter, origin, firstAxis, secondAxis, outwardDirection, new Vector2(seam, (glassBottom + glassTop) * 0.5f), frameTextureCoordinate);
+            return true;
+        }
+
+        // Splits the glass at the seam and puts the moving pane on the sash.
+        private static void HangMovingPaneOnSash(WindowSash sash, MeshFilter glassMeshFilter, MeshRenderer glassRenderer, Vector3 origin, Vector3 firstAxis, float seam, Vector3 secondAxis, Vector3 outwardDirection)
+        {
             sash.GlassMf = glassMeshFilter;
             sash.GlassRenderer = glassRenderer;
             sash.GlassOwn = glassMeshFilter.sharedMesh;
@@ -430,7 +447,6 @@ namespace SeamlessInteriors
             lowGlassGameObject.AddComponent<MeshFilter>().sharedMesh = sash.GlassLower;
             sash.LowGlass = lowGlassGameObject.AddComponent<MeshRenderer>();
             FollowGlass(sash);
-            return sash;
         }
 
         // Each bar is laid on the frame's face using the frame's own texture coordinates so it carries the frame's grain and wear.
