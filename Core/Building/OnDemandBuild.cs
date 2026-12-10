@@ -87,7 +87,7 @@ namespace SeamlessInteriors
                 s_PrewarmingBaseName = baseName;
                 yield return Environment.LoadPristineTemplate(baseName, regionSceneName);
                 s_PrewarmingBaseName = null;
-                SeamlessInteriorsMod.s_SceneLoadLock = false;
+                SeamlessInteriorsMod.ReleaseSceneLoadLock();
                 HallWindows.PrepareTemplateHallWindows(config, baseName);
                 loaded++;
             }
@@ -141,7 +141,7 @@ namespace SeamlessInteriors
         // The nearest unbuilt building within range is built; one at a time, so a build during play costs one building's frames.
         public static void TickOnDemandBuilds(Vector3 playerPosition)
         {
-            if (Environment.s_RegionBatchDone && Safehouse.IsAnyCloningActive() && Time.unscaledDeltaTime > s_LongestFrameWhileBuilding)
+            if (Environment.IsRegionBatchDone && Safehouse.IsAnyCloningActive() && Time.unscaledDeltaTime > s_LongestFrameWhileBuilding)
                 s_LongestFrameWhileBuilding = Time.unscaledDeltaTime;
 
             if (!SeamlessInteriorsMod.IsOnDemandBuildEnabled || SeamlessInteriorsMod.s_ScreenHeldBlack || VanillaView.s_Instance == null) return;

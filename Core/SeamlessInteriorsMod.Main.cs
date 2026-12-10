@@ -566,8 +566,7 @@ namespace SeamlessInteriors
                 MelonPreferences.Save();
 
                 string modeName = newMode == 1 ? "Dark Atmosphere" : "Outdoor Lighting";
-                s_LightingModeMessage = $"Interior Lighting: {modeName}";
-                s_LightingModeMessageTimer = 4f;
+                ShowScreenNotice($"Interior Lighting: {modeName}", 4f);
 
                 ModLogger.Info($"[SETTINGS] Interior Lighting Mode changed to: {modeName}");
                 RefreshSettingsPage();
@@ -583,8 +582,7 @@ namespace SeamlessInteriors
                     MelonPreferences.Save();
                 }
 
-                s_LightingModeMessage = $"Verbose Logging: {(ModLogger.IsVerbose ? "ON" : "OFF")}";
-                s_LightingModeMessageTimer = 3f;
+                ShowScreenNotice($"Verbose Logging: {(ModLogger.IsVerbose ? "ON" : "OFF")}", 3f);
                 ModLogger.Info($"[SETTINGS] Verbose Logging: {(ModLogger.IsVerbose ? "ON" : "OFF")}");
                 RefreshSettingsPage();
             }
@@ -603,8 +601,7 @@ namespace SeamlessInteriors
                     try { LegacyImport.DumpLegacySaveDiagnostics(); }
                     catch (System.Exception exception) { ModLogger.ErrorOnce("[LEGACY-DIAG] Error", exception); }
 
-                    s_LightingModeMessage = "Legacy save diagnosis written to the log";
-                    s_LightingModeMessageTimer = 3f;
+                    ShowScreenNotice("Legacy save diagnosis written to the log", 3f);
                 }
             }
 
@@ -650,8 +647,7 @@ namespace SeamlessInteriors
                     else
                     {
                         int repaired = Interactivity.RepairInteractivityForPlayerInstance(true);
-                        s_LightingModeMessage = $"Interaction repair: {repaired} colliders switched back on";
-                        s_LightingModeMessageTimer = 4f;
+                        ShowScreenNotice($"Interaction repair: {repaired} colliders switched back on", 4f);
                     }
                 }
                 catch (System.Exception exception) { ModLogger.ErrorOnce("[F10] Error", exception); }
@@ -818,8 +814,15 @@ namespace SeamlessInteriors
         private static int s_LoadingDotsIndex = 0;
 
         // LIGHTING MODE NOTIFICATION (shown on screen when toggled with F8).
-        internal static string s_LightingModeMessage = "";
-        internal static float s_LightingModeMessageTimer = 0f;
+        private static string s_LightingModeMessage = "";
+        private static float s_LightingModeMessageTimer = 0f;
+
+        // Shows a short notice at the top of the screen.
+        internal static void ShowScreenNotice(string message, float seconds)
+        {
+            s_LightingModeMessage = message;
+            s_LightingModeMessageTimer = seconds;
+        }
 
         // The SupportedInteriors config list lives in SeamlessInteriorsMod.Configs.cs.
 
@@ -905,7 +908,7 @@ namespace SeamlessInteriors
         }
 
         // Lock that stops several scene-loading coroutines from running at once; instances sharing an InteriorSceneBaseName load one after another.
-        internal static bool s_SceneLoadLock = false;
+        private static bool s_SceneLoadLock = false;
         private static float s_SceneLoadLockTakenAt = 0f;
 
         // A single Addressables scene load takes seconds; anything holding the lock longer was interrupted and is treated as over.
@@ -916,6 +919,8 @@ namespace SeamlessInteriors
             s_SceneLoadLock = true;
             s_SceneLoadLockTakenAt = Time.realtimeSinceStartup;
         }
+
+        internal static void ReleaseSceneLoadLock() => s_SceneLoadLock = false;
 
         // Read by the patches: is an interior scene being pulled in right now? A narrower window than the cloning flag; the lock self-heals after the cap.
         public static bool IsLoadingInteriorScene
@@ -1013,10 +1018,10 @@ namespace SeamlessInteriors
 
             // Coming back from a scene SI does not clone (the concentrator's mine): the player
             // arrives inside the building, as if they had saved there.
-            if (isSupportedExteriorScene && !string.IsNullOrEmpty(PlayerLocation.s_PendingArrivalInstance))
+            if (isSupportedExteriorScene && !string.IsNullOrEmpty(PlayerLocation.PendingArrivalInstance))
             {
-                if (InsideFlag.SceneOwnsInstanceId(sceneName, PlayerLocation.s_PendingArrivalInstance)) savedInsideId = PlayerLocation.s_PendingArrivalInstance;
-                else { PlayerLocation.s_PendingArrivalInstance = null; PlayerLocation.s_PendingArrivalPoint = null; }
+                if (InsideFlag.SceneOwnsInstanceId(sceneName, PlayerLocation.PendingArrivalInstance)) savedInsideId = PlayerLocation.PendingArrivalInstance;
+                else PlayerLocation.ForgetPendingArrival();
             }
 
             // Stale entry from another save: if no building in this region answers to the saved id, it cannot describe where the player stands now; tested only in a real region scene.
@@ -1232,8 +1237,7 @@ namespace SeamlessInteriors
             }
             OutsideInPortals.PrewarmBuildingFrostSheet();
 
-            s_ScreenHeldBlack = false;
-            HideLoadingOverlay();
+            ReleaseHeldScreen();
             CameraFade.FadeIn(0.5f, 0f, null);
             MelonCoroutines.Start(PlayerLocation.FinishPendingArrival());
             ModLogger.Info($"[SCREEN-RELEASE] Early: the player's building and those within {EARLY_RELEASE_NEARBY_RANGE:F0} m are built, opening the screen; {stillBuilding} far buildings finish behind it (waited {(Time.realtimeSinceStartup - startedAt) * 1000f:F0} ms).");
@@ -1310,8 +1314,7 @@ namespace SeamlessInteriors
             if (s_ScreenHeldBlack)
             {
                 OutsideInPortals.PrewarmBuildingFrostSheet();
-                s_ScreenHeldBlack = false;
-                HideLoadingOverlay();
+                ReleaseHeldScreen();
                 CameraFade.FadeIn(0.5f, 0f, null);
                 MelonCoroutines.Start(PlayerLocation.FinishPendingArrival());
 
@@ -1333,8 +1336,7 @@ namespace SeamlessInteriors
             if (s_ScreenHeldBlack)
             {
                 ModLogger.Warning("[SCREEN-FAILSAFE] 60 seconds elapsed, force-opening the screen!");
-                s_ScreenHeldBlack = false;
-                HideLoadingOverlay();
+                ReleaseHeldScreen();
                 CameraFade.FadeIn(0.5f, 0f, null);
             }
 
@@ -1353,8 +1355,7 @@ namespace SeamlessInteriors
         public override void OnSceneWasUnloaded(int buildIndex, string sceneName)
         {
             // Scene change: clear the screen blackout flag (it may have been left set).
-            s_ScreenHeldBlack = false;
-            HideLoadingOverlay();
+            ReleaseHeldScreen();
 
             // The scene is being torn down so cached references are dead; the load window closes only when a real region scene unloads, not for the mod's own additive scenes.
             bool unloadedSupportedExterior = false;
@@ -1382,7 +1383,7 @@ namespace SeamlessInteriors
             if (unloadedSupportedExterior)
             {
                 OnDemandBuild.ResetPriorityBuild();
-                Environment.s_RegionBatchDone = false;
+                Environment.ForgetRegionBatch();
                 FrozenTime.ResetClosedInteriorClock();
             }
 
@@ -1732,7 +1733,7 @@ namespace SeamlessInteriors
             TakeSceneLoadLock();
             OnDemandBuild.NotePriorityBuildTookLock(instance);
             yield return Environment.LoadInteriorScenes(instance);
-            s_SceneLoadLock = false;
+            ReleaseSceneLoadLock();
             if (trace != null) trace.Add("scene-load(wall-clock)", (Time.realtimeSinceStartup - sceneWait) * 1000.0);
             trace?.Begin();
 
@@ -1840,12 +1841,10 @@ namespace SeamlessInteriors
             if (MultiplayerCompat.IsInstalled) Hydration.GuardedCall(() => SharedLoot.RememberRoomLoot(instance), instance.Config.ResolvedInstanceId, "random sets");
 #endif
             stepStart = PerfProbe.Step("legacy-check+facts", stepStart);
-            Spawning.s_LoadTrace = trace;
             trace?.Begin();
-            Spawning.ProcessSpawnsAndDeduplication(instance);
+            Spawning.ProcessSpawnsAndDeduplication(instance, trace);
             stepStart = PerfProbe.Step("spawns+dedup", stepStart);
 
-            Spawning.s_LoadTrace = null;
             trace?.Begin();
             SaveData.DisableInteriorContainerSerialization(instance.MasterInterior);
             SaveData.RestoreSceneSaveData(instance);
@@ -1963,7 +1962,7 @@ namespace SeamlessInteriors
             stepStart = PerfProbe.Step("handover+facts", stepStart);
 
             // Check whether all instances are ready; if so, run the batched environment fix.
-            if (Environment.s_RegionBatchDone) OnDemandBuild.FinishBuildAfterLoad(instance);
+            if (Environment.IsRegionBatchDone) OnDemandBuild.FinishBuildAfterLoad(instance);
             else MelonCoroutines.Start(Environment.TryBatchUpdateEnvironment());
             stepStart = PerfProbe.Step("finish-build", stepStart);
 
@@ -2109,6 +2108,13 @@ namespace SeamlessInteriors
             s_LoadingDots = "Loading...";
             s_LoadingDotsTimer = 0f;
             s_LoadingDotsIndex = 0;
+        }
+
+        // Ends the black screen held during loading; the caller fades back in.
+        internal static void ReleaseHeldScreen()
+        {
+            s_ScreenHeldBlack = false;
+            HideLoadingOverlay();
         }
 
         internal static void HideLoadingOverlay()

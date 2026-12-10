@@ -735,8 +735,7 @@ namespace SeamlessInteriors
                             previewEffects.Chimneys[chimneyIndex].m_LifetimeGameMinutes = 0f;
                 }
 
-                SeamlessInteriorsMod.s_LightingModeMessage = "Exterior effect preview closed";
-                SeamlessInteriorsMod.s_LightingModeMessageTimer = 3f;
+                SeamlessInteriorsMod.ShowScreenNotice("Exterior effect preview closed", 3f);
                 ModLogger.Info($"[EXT-FX] Preview turned off ({previous.Config.ResolvedInstanceId}).");
                 return;
             }
@@ -764,8 +763,7 @@ namespace SeamlessInteriors
 
             if (nearest == null)
             {
-                SeamlessInteriorsMod.s_LightingModeMessage = "No building with an exterior shell nearby";
-                SeamlessInteriorsMod.s_LightingModeMessageTimer = 3f;
+                SeamlessInteriorsMod.ShowScreenNotice("No building with an exterior shell nearby", 3f);
                 return;
             }
 
@@ -775,8 +773,7 @@ namespace SeamlessInteriors
             s_ExteriorEffectsPreview = nearest;
             s_NextExteriorEffectsTick = 0f; // apply on the next frame, not up to a second later
 
-            SeamlessInteriorsMod.s_LightingModeMessage = $"Exterior effect preview: {nearest.Config.ResolvedInstanceId}\n(chimney, window and ground glow forced on, see the log)";
-            SeamlessInteriorsMod.s_LightingModeMessageTimer = 4f;
+            SeamlessInteriorsMod.ShowScreenNotice($"Exterior effect preview: {nearest.Config.ResolvedInstanceId}\n(chimney, window and ground glow forced on, see the log)", 4f);
         }
 
         private static void DumpExteriorFireEffect(SeamlessInteriorInstance instance, ExteriorFireEffect effects)

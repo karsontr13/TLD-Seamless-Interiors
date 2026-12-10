@@ -721,9 +721,9 @@ namespace SeamlessInteriors
 
         internal static List<WindowSash> BuildHallSashes(InteriorWindowOpening opening, int index, out string why)
         {
-            WindowSashes.s_SashBuildWorldVertices = new Dictionary<int, CachedWorldVertices>();
+            WindowSashes.BeginSashVertexCache();
             try { return BuildHingedSashesForModel(opening, index, out why); }
-            finally { WindowSashes.s_SashBuildWorldVertices = null; }
+            finally { WindowSashes.EndSashVertexCache(); }
         }
 
         private static List<WindowSash> BuildHingedSashesForModel(InteriorWindowOpening opening, int index, out string why)

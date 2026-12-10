@@ -163,7 +163,7 @@ namespace SeamlessInteriors
         // Only another mod's call is answered from the view; a failure switches the view off for the session.
         private static bool RootViewApplies(string hook)
         {
-            if (VanillaView.s_BypassSceneView || s_RootViewFailed || InteriorRegistry.ActiveInteriors.Count == 0) return false;
+            if (VanillaView.IsSceneViewBypassed || s_RootViewFailed || InteriorRegistry.ActiveInteriors.Count == 0) return false;
 
             try
             {
@@ -190,7 +190,7 @@ namespace SeamlessInteriors
         // The building whose interior mods see: the one SI runs mod code for, else the player's while the view is on.
         private static string RootViewBuilding()
         {
-            if (PlaceContext.InPlaceTick) return PlaceContext.s_TickPlace.Building;
+            if (PlaceContext.InPlaceTick) return PlaceContext.TickPlace.Building;
             return VanillaView.IsSceneViewActive() ? VanillaView.s_EnteredSpaceId : null;
         }
 
@@ -222,8 +222,7 @@ namespace SeamlessInteriors
             SeamlessInteriorInstance inside = RootViewInstance();
             string subScenes = inside != null ? inside.Config.ExteriorSceneName + "_" : null;
 
-            bool previous = VanillaView.s_BypassSceneView;
-            VanillaView.s_BypassSceneView = true;
+            bool previous = VanillaView.BeginRealScenes();
             try
             {
                 int count = SceneManager.sceneCount;
@@ -238,7 +237,7 @@ namespace SeamlessInteriors
             }
             finally
             {
-                VanillaView.s_BypassSceneView = previous;
+                VanillaView.EndRealScenes(previous);
             }
             return s_VisibleScenes;
         }
@@ -262,15 +261,14 @@ namespace SeamlessInteriors
             // Asked before the bypass: with it on, the scene view reads as off and every building as outdoors.
             SeamlessInteriorInstance inside = RootViewInstance();
             long perf = PerfProbe.Begin();
-            bool previous = VanillaView.s_BypassSceneView;
-            VanillaView.s_BypassSceneView = true;
+            bool previous = VanillaView.BeginRealScenes();
             try
             {
                 view = BuildRootsView(scene, real, inside);
             }
             finally
             {
-                VanillaView.s_BypassSceneView = previous;
+                VanillaView.EndRealScenes(previous);
             }
             PerfProbe.Scanned(PerfProbe.Scan.RootView, real.Length, perf);
 

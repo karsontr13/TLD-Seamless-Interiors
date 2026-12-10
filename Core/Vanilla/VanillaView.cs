@@ -477,7 +477,17 @@ namespace SeamlessInteriors
 
         private static bool s_SceneViewInstalled;
         private static bool s_ReportedSceneView;
-        internal static bool s_BypassSceneView;
+        internal static bool IsSceneViewBypassed { get; private set; }
+
+        // Shows SI the real scenes until the returned value is handed back to EndRealScenes.
+        internal static bool BeginRealScenes()
+        {
+            bool previous = IsSceneViewBypassed;
+            IsSceneViewBypassed = true;
+            return previous;
+        }
+
+        internal static void EndRealScenes(bool previous) => IsSceneViewBypassed = previous;
         private static int s_DispatchingSceneEvents;
         private static string s_ViewInteriorScene;
         private static string s_ViewRegionScene;
@@ -577,16 +587,16 @@ namespace SeamlessInteriors
         // While SI runs a component for another place (see SeamlessInteriorsMod.PlaceContext.cs), that place answers.
         private static bool IsIndoorSceneView(Func<Weather, bool> originalFunction, Weather self)
         {
-            if (PlaceContext.s_WeatherRegionView > 0) return originalFunction(self);
-            if (PlaceContext.InPlaceTick) return PlaceContext.s_TickPlace.Indoor;
+            if (PlaceContext.IsWeatherRegionView) return originalFunction(self);
+            if (PlaceContext.InPlaceTick) return PlaceContext.TickPlace.Indoor;
             return originalFunction(self) || IsSceneViewActive();
         }
 
         private static string ActiveSceneView(Func<string> originalFunction)
         {
             string real = originalFunction();
-            if (PlaceContext.s_WeatherRegionView > 0) return real;
-            if (PlaceContext.InPlaceTick) return real != null && real == PlaceContext.s_TickPlace.Region ? PlaceContext.s_TickPlace.Scene : real;
+            if (PlaceContext.IsWeatherRegionView) return real;
+            if (PlaceContext.InPlaceTick) return real != null && real == PlaceContext.TickPlace.Region ? PlaceContext.TickPlace.Scene : real;
             return real != null && real == s_ViewRegionScene && IsSceneViewActive() ? s_ViewInteriorScene : real;
         }
 
@@ -594,27 +604,25 @@ namespace SeamlessInteriors
         private static string SceneNameView(SceneNameOriginal originalFunction, ref UnityEngine.SceneManagement.Scene self)
         {
             string real = originalFunction(ref self);
-            if (PlaceContext.s_WeatherRegionView > 0) return real;
-            if (PlaceContext.InPlaceTick) return real != null && real == PlaceContext.s_TickPlace.Region ? PlaceContext.s_TickPlace.Scene : real;
+            if (PlaceContext.IsWeatherRegionView) return real;
+            if (PlaceContext.InPlaceTick) return real != null && real == PlaceContext.TickPlace.Region ? PlaceContext.TickPlace.Scene : real;
             return real != null && real == s_ViewRegionScene && IsSceneViewActive() ? s_ViewInteriorScene : real;
         }
 
         // Runs mod code SI calls itself against the real scenes, with every view off.
         internal static void WithRealSceneView(Action action)
         {
-            bool previous = s_BypassSceneView;
-            s_BypassSceneView = true;
+            bool previous = BeginRealScenes();
             try { action(); }
-            finally { s_BypassSceneView = previous; }
+            finally { EndRealScenes(previous); }
         }
 
         // SI's own code reads real scene names through this, never the interior the mods are shown.
         internal static string RealSceneName(UnityEngine.SceneManagement.Scene scene)
         {
-            bool previous = s_BypassSceneView;
-            s_BypassSceneView = true;
+            bool previous = BeginRealScenes();
             try { return scene.name; }
-            finally { s_BypassSceneView = previous; }
+            finally { EndRealScenes(previous); }
         }
 
         internal static void EnterUnitySceneCallback()
@@ -632,16 +640,16 @@ namespace SeamlessInteriors
         // Off during scene events and Unity's scene callbacks, and whenever the region is not the active scene.
         internal static bool IsSceneViewActive()
         {
-            if (s_ViewInteriorScene == null || s_DispatchingSceneEvents > 0 || s_InUnitySceneCallbacks > 0 || s_BypassSceneView) return false;
+            if (s_ViewInteriorScene == null || s_DispatchingSceneEvents > 0 || s_InUnitySceneCallbacks > 0 || IsSceneViewBypassed) return false;
 
             int frame = Time.frameCount;
             if (frame != s_RealSceneFrame)
             {
                 s_RealSceneFrame = frame;
-                s_BypassSceneView = true;
+                IsSceneViewBypassed = true;
                 try { s_RealSceneIsRegion = s_EnteredSpace != null && GameManager.m_ActiveScene == s_ViewRegionScene; }
                 catch (System.Exception exception) { ModLogger.ErrorOnce("[VANILLA-SPACE] IsSceneViewActive failed", exception); s_RealSceneIsRegion = false; }
-                finally { s_BypassSceneView = false; }
+                finally { IsSceneViewBypassed = false; }
             }
             return s_RealSceneIsRegion;
         }
@@ -649,10 +657,9 @@ namespace SeamlessInteriors
         // SI's own reads of the real game state, past every view.
         internal static T ReadReal<T>(Func<T> read)
         {
-            bool previous = s_BypassSceneView;
-            s_BypassSceneView = true;
+            bool previous = BeginRealScenes();
             try { return read(); }
-            finally { s_BypassSceneView = previous; }
+            finally { EndRealScenes(previous); }
         }
 
         // World view: mod code gets FireManager's lists as in vanilla (inside a building only its fires, outdoors none of the buildings'); the game and SI keep the full lists.
@@ -727,7 +734,7 @@ namespace SeamlessInteriors
 
             internal Il2CppSystem.Collections.Generic.List<T> Filter(Il2CppSystem.Collections.Generic.List<T> real)
             {
-                if (real == null || s_BypassSceneView || s_WorldViewFailed || InteriorRegistry.ActiveInteriors.Count == 0) return real;
+                if (real == null || IsSceneViewBypassed || s_WorldViewFailed || InteriorRegistry.ActiveInteriors.Count == 0) return real;
 
                 string building = PlaceContext.ViewBuilding();
                 int frame = Time.frameCount;

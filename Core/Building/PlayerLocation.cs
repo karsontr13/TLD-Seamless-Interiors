@@ -13,20 +13,28 @@ namespace SeamlessInteriors
         private static string s_PlayerInteriorId = null;
 
         // Arriving from another scene: a door in a scene SI does not clone leads back into a cloned building by loading the region, and the player then arrives at this point in the clone.
-        internal static string s_PendingArrivalInstance;
-        internal static string s_PendingArrivalPoint;
+        internal static string PendingArrivalInstance { get; private set; }
+        internal static string PendingArrivalPoint { get; private set; }
+
+        internal static void SetPendingArrival(string instanceId, string pointName)
+        {
+            PendingArrivalInstance = instanceId;
+            PendingArrivalPoint = pointName;
+        }
+
+        internal static void ForgetPendingArrival() => SetPendingArrival(null, null);
         internal static float s_ArrivalGraceUntil;
-        internal static bool ArrivalProtected => !string.IsNullOrEmpty(s_PendingArrivalInstance) || Time.realtimeSinceStartup < s_ArrivalGraceUntil;
+        internal static bool ArrivalProtected => !string.IsNullOrEmpty(PendingArrivalInstance) || Time.realtimeSinceStartup < s_ArrivalGraceUntil;
 
         // The pending arrival point inside this clone; false when none is waiting for it.
         internal static bool TryTakePendingArrival(SeamlessInteriorInstance instance, out Vector3 position, bool consume = true)
         {
             position = Vector3.zero;
             if (instance == null || instance.MasterInterior == null
-                || s_PendingArrivalInstance != instance.Config.ResolvedInstanceId) return false;
+                || PendingArrivalInstance != instance.Config.ResolvedInstanceId) return false;
 
-            string pointName = s_PendingArrivalPoint;
-            if (consume) { s_PendingArrivalInstance = null; s_PendingArrivalPoint = null; }
+            string pointName = PendingArrivalPoint;
+            if (consume) { ForgetPendingArrival(); }
 
             foreach (Transform transform in instance.MasterInterior.GetComponentsInChildren<Transform>(true))
             {
@@ -43,12 +51,12 @@ namespace SeamlessInteriors
         // and once more if they still drop through the terrain.
         internal static System.Collections.IEnumerator FinishPendingArrival()
         {
-            if (string.IsNullOrEmpty(s_PendingArrivalInstance)) yield break;
+            if (string.IsNullOrEmpty(PendingArrivalInstance)) yield break;
             s_ArrivalGraceUntil = Time.realtimeSinceStartup + 4f;   // covers the landing after the last placement
             SeamlessInteriorInstance instance = null;
             foreach (var interiorInstance in InteriorRegistry.ActiveInteriors.Values)
-                if (interiorInstance != null && interiorInstance.Config.ResolvedInstanceId == s_PendingArrivalInstance) instance = interiorInstance;
-            if (instance == null || !TryTakePendingArrival(instance, out Vector3 arrival)) { s_PendingArrivalInstance = null; s_PendingArrivalPoint = null; yield break; }
+                if (interiorInstance != null && interiorInstance.Config.ResolvedInstanceId == PendingArrivalInstance) instance = interiorInstance;
+            if (instance == null || !TryTakePendingArrival(instance, out Vector3 arrival)) { ForgetPendingArrival(); yield break; }
 
             for (int pass = 0; pass < 3; pass++)
             {

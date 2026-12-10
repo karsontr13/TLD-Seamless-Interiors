@@ -33,7 +33,9 @@ namespace SeamlessInteriors
         private static bool s_BatchEnvironmentPending = false;
 
         // The region's load batch has run; a building built after it finishes on its own (OnDemandBuild.cs).
-        internal static bool s_RegionBatchDone = false;
+        internal static bool IsRegionBatchDone { get; private set; }
+
+        internal static void ForgetRegionBatch() => IsRegionBatchDone = false;
         private const float BATCH_ENVIRONMENT_MAXIMUM_WAIT_SECONDS = 30f;
 
         internal static IEnumerator TryBatchUpdateEnvironment()
@@ -85,7 +87,7 @@ namespace SeamlessInteriors
             Spawning.CleanupOrphanPlaceables(true);
 
             s_BatchEnvironmentPending = false;
-            s_RegionBatchDone = true;
+            IsRegionBatchDone = true;
 
             // Close the load window: the shared scan snapshots and the name index (tens of
             // thousands of entries) are released here.
@@ -105,8 +107,7 @@ namespace SeamlessInteriors
             // RELEASE THE SCREEN: all instances are ready.
             if (SeamlessInteriorsMod.s_ScreenHeldBlack)
             {
-                SeamlessInteriorsMod.s_ScreenHeldBlack = false;
-                SeamlessInteriorsMod.HideLoadingOverlay();
+                SeamlessInteriorsMod.ReleaseHeldScreen();
                 if (ModLogger.IsVerbose)
                     ModLogger.Info("[SCREEN-RELEASE] All instances ready, opening the screen.");
 

@@ -186,11 +186,7 @@ namespace SeamlessInteriors
             if (!HasForeignPatches(s_QualitySettingsHook)) return;
 
             long perf = PerfProbe.Begin();
-            PlaceSnapshot previousPlace = PlaceContext.s_TickPlace;
-            float previousDelta = PlaceContext.s_TickDeltaTime;
-            float delta = Time.deltaTime;
-            PlaceContext.s_TickDeltaTime = delta;
-            PlaceContext.s_TickPlace = new PlaceSnapshot
+            PlaceSnapshot replayPlace = new PlaceSnapshot
             {
                 Building = instance.Config.ResolvedInstanceId,
                 Indoor = true,
@@ -200,6 +196,7 @@ namespace SeamlessInteriors
             };
 
             int ran = 0, created = 0, sceneLocal = 0;
+            PlaceContext.BeginPlaceTick(replayPlace, Time.deltaTime, out PlaceSnapshot previousPlace, out float previousDeltaTime);
             try
             {
                 RunBuildingLoad(instance, null, s_QualitySettingsHook, GameManager.GetQualitySettingsManager(), false,
@@ -207,8 +204,7 @@ namespace SeamlessInteriors
             }
             finally
             {
-                PlaceContext.s_TickPlace = previousPlace;
-                PlaceContext.s_TickDeltaTime = previousDelta;
+                PlaceContext.EndPlaceTick(previousPlace, previousDeltaTime);
             }
 
             // New items get the same kind of fixed id as the template's, so a reload rolls into the same save keys.

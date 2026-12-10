@@ -12,7 +12,9 @@ namespace SeamlessInteriors
         private const float SHOT_PAST_SHELL_GLASS = 0.03f;   // metres past where the view out starts
         private static bool s_ShotThroughFailed;
         private static BaseAi s_ShotAi;   // set while a sent-out bullet is in its Start
-        internal static bool s_FleeSeesOutdoors;   // true inside BaseAi.ProcessFlee while the player is in a room
+        internal static bool FleeSeesOutdoors { get; private set; } // true inside BaseAi.ProcessFlee while the player is in a room
+
+        internal static void SetFleeSeesOutdoors(bool seesOutdoors) => FleeSeesOutdoors = seesOutdoors;
         private static bool s_ShotHeard;
         private static Vector3 s_ShotHeardAt;
         private static GameObject s_ShotSoundSource;

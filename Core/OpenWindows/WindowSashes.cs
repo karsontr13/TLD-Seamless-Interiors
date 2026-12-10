@@ -201,11 +201,16 @@ namespace SeamlessInteriors
             return copiedVertices;
         }
 
+        // Keeps each mesh's world vertices while one window's sashes are being built.
+        internal static void BeginSashVertexCache() => s_SashBuildWorldVertices = new Dictionary<int, CachedWorldVertices>();
+
+        internal static void EndSashVertexCache() => s_SashBuildWorldVertices = null;
+
         private static WindowSash BuildSash(InteriorWindowOpening opening, int index, bool cutFrame, out string why)
         {
-            s_SashBuildWorldVertices = new Dictionary<int, CachedWorldVertices>();
+            BeginSashVertexCache();
             try { return BuildSashForModel(opening, index, cutFrame, out why); }
-            finally { s_SashBuildWorldVertices = null; }
+            finally { EndSashVertexCache(); }
         }
 
         private static WindowSash BuildSashForModel(InteriorWindowOpening opening, int index, bool cutFrame, out string why)
@@ -466,7 +471,7 @@ namespace SeamlessInteriors
         }
 
         // World points already worked out for the sash being built; null outside a build, where meshes may change. Read only.
-        internal static Dictionary<int, CachedWorldVertices> s_SashBuildWorldVertices;
+        private static Dictionary<int, CachedWorldVertices> s_SashBuildWorldVertices;
 
         internal static Vector3[] WorldVerts(MeshFilter meshFilter)
         {

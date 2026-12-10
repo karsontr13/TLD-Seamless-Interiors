@@ -33,8 +33,26 @@ namespace SeamlessInteriors
         private static readonly Dictionary<string, float> s_PlaceTemperatures = new Dictionary<string, float>();
         private static readonly Dictionary<string, PlaceSnapshot> s_PlaceSnapshots = new Dictionary<string, PlaceSnapshot>();
         private static readonly Dictionary<int, bool> s_RegionSceneHandles = new Dictionary<int, bool>();
-        internal static PlaceSnapshot s_TickPlace;
-        internal static float s_TickDeltaTime;
+        private static PlaceSnapshot s_TickPlace;
+        private static float s_TickDeltaTime;
+
+        // The place being run for; read only while InPlaceTick is true.
+        internal static PlaceSnapshot TickPlace => s_TickPlace;
+
+        // Makes mod code see this place until EndPlaceTick restores the previous one.
+        internal static void BeginPlaceTick(PlaceSnapshot place, float deltaTime, out PlaceSnapshot previousPlace, out float previousDeltaTime)
+        {
+            previousPlace = s_TickPlace;
+            previousDeltaTime = s_TickDeltaTime;
+            s_TickPlace = place;
+            s_TickDeltaTime = deltaTime;
+        }
+
+        internal static void EndPlaceTick(PlaceSnapshot previousPlace, float previousDeltaTime)
+        {
+            s_TickPlace = previousPlace;
+            s_TickDeltaTime = previousDeltaTime;
+        }
         private static string s_ContextPlace;
         private static string s_ContextRegion;
         private static int s_PlaceVisitIndex;
@@ -145,11 +163,19 @@ namespace SeamlessInteriors
             return VanillaView.s_EnteredSpace != null ? VanillaView.s_EnteredSpaceId : null;
         }
 
-        internal static bool InPlaceTick { get { return s_TickPlace != null && !VanillaView.s_BypassSceneView; } }
+        internal static bool InPlaceTick { get { return s_TickPlace != null && !VanillaView.IsSceneViewBypassed; } }
 
         // Weather Overhaul's sky view (see Compat/ModExceptions.cs): real scene names and, in a building, open air.
-        internal static int s_WeatherRegionView;
-        internal static int s_WeatherOutdoorView;
+        private static int s_WeatherRegionView;
+        private static int s_WeatherOutdoorView;
+
+        internal static bool IsWeatherRegionView => s_WeatherRegionView > 0;
+
+        internal static void EnterWeatherRegionView() => s_WeatherRegionView++;
+        internal static void ExitWeatherRegionView() => s_WeatherRegionView--;
+
+        internal static void EnterWeatherSkyView() { s_WeatherRegionView++; s_WeatherOutdoorView++; }
+        internal static void ExitWeatherSkyView() { s_WeatherRegionView--; s_WeatherOutdoorView--; }
 
         // Shared by the place context and the Weather Overhaul exception.
         internal static void EnsureIndoorEnvironmentHook()

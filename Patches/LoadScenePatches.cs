@@ -631,15 +631,14 @@ namespace SeamlessInteriors
             }
             if (pick == null || (candidates > 1 && pick.ResolvedInstanceId != s_LeftThroughInstance)) return false;
 
-            PlayerLocation.s_PendingArrivalInstance = pick.ResolvedInstanceId;
-            PlayerLocation.s_PendingArrivalPoint = door.m_ExitPointName;
+            PlayerLocation.SetPendingArrival(pick.ResolvedInstanceId, door.m_ExitPointName);
             door.m_SceneToLoad = pick.ExteriorSceneName;
             // the interior's point does not exist in the region: the game would drop the player under the map
             // after a load in the mine the door is unknown: the point remembered from the last time through
             string regionPoint = pick.ResolvedInstanceId == s_LeftThroughInstance ? s_LeftThroughRegionPoint : null;
             if (string.IsNullOrEmpty(regionPoint)) regionPoint = PlayerPrefs.GetString("SI_RegionPoint_" + pick.ResolvedInstanceId, "");
             if (!string.IsNullOrEmpty(regionPoint)) door.m_ExitPointName = regionPoint;
-            ModLogger.Info($"[RETURN] The door '{here}' -> '{target}' was pointed at region {pick.ExteriorSceneName}, arriving at: {pick.ResolvedInstanceId} / {PlayerLocation.s_PendingArrivalPoint}, region point {door.m_ExitPointName}");
+            ModLogger.Info($"[RETURN] The door '{here}' -> '{target}' was pointed at region {pick.ExteriorSceneName}, arriving at: {pick.ResolvedInstanceId} / {PlayerLocation.PendingArrivalPoint}, region point {door.m_ExitPointName}");
             return true;
         }
 

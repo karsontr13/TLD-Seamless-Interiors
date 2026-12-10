@@ -16,14 +16,12 @@ namespace SeamlessInteriors
 
         internal static bool BeginRealView()
         {
-            bool previous = VanillaView.s_BypassSceneView;
-            VanillaView.s_BypassSceneView = true;
-            return previous;
+            return VanillaView.BeginRealScenes();
         }
 
         internal static void EndRealView(bool previous)
         {
-            VanillaView.s_BypassSceneView = previous;
+            VanillaView.EndRealScenes(previous);
         }
 
         // The region the co-op mod shares now; comparing names costs nothing per frame, asking Unity for the scene does.
@@ -192,7 +190,7 @@ namespace SeamlessInteriors
                 return false;
             }
 
-            if (!regionHasBuildings || Environment.s_RegionBatchDone) return true;
+            if (!regionHasBuildings || Environment.IsRegionBatchDone) return true;
             waitingFor = "the end of the region load";
             return false;
         }

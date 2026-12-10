@@ -37,7 +37,7 @@ namespace SeamlessInteriors
             catch (System.Exception exception) { ModLogger.Info($"[ROOM-SOUND] wind loop: {exception.Message}"); }
             // The room's own sounds and the outdoor pause follow on the next frame, not up to a
             // second later: on the way out the room must not be heard outdoors.
-            RoomSound.s_NextRoomSoundCheckTime = 0f;
+            RoomSound.CheckRoomSoundsNextFrame();
             stepStart = PerfProbe.Step("audio-wind-loop", stepStart);
             LogRoomSoundscape(occlude ? "enter" : "exit");
             stepStart = PerfProbe.Step("audio-verbose-room-report", stepStart);

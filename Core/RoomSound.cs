@@ -22,7 +22,9 @@ namespace SeamlessInteriors
         // The old rule, kept only so the two can be compared in the running game.
         private static bool s_PauseOutdoorSoundsInside = false;
 
-        internal static float s_NextRoomSoundCheckTime = 0f;
+        private static float s_NextRoomSoundCheckTime = 0f;
+
+        internal static void CheckRoomSoundsNextFrame() => s_NextRoomSoundCheckTime = 0f;
         private static bool s_SoundSideWasInside = false;
         private static float s_SoundSideSince = 0f;
         private static bool s_RoomsStillLoading = false;

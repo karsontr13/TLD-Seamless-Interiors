@@ -90,10 +90,9 @@ namespace SeamlessInteriors
         private static IntPtr FindObjectsView(IntPtr type, byte includeInactive)
         {
             IntPtr found = s_FindOriginal(type, includeInactive);
-            if (found == IntPtr.Zero || s_ObjectViewFailed || VanillaView.s_BypassSceneView || InteriorRegistry.ActiveInteriors.Count == 0) return found;
+            if (found == IntPtr.Zero || s_ObjectViewFailed || VanillaView.IsSceneViewBypassed || InteriorRegistry.ActiveInteriors.Count == 0) return found;
 
-            bool previous = VanillaView.s_BypassSceneView;
-            VanillaView.s_BypassSceneView = true;
+            bool previous = VanillaView.BeginRealScenes();
             try
             {
                 return ObjectViewOf(type, found);
@@ -106,7 +105,7 @@ namespace SeamlessInteriors
             }
             finally
             {
-                VanillaView.s_BypassSceneView = previous;
+                VanillaView.EndRealScenes(previous);
             }
         }
 

@@ -617,14 +617,12 @@ namespace SeamlessInteriors
         // snapshot sees the region's open air. Wetness and temperature still read the real indoor state.
         private static void SkyViewEnter()
         {
-            PlaceContext.s_WeatherRegionView++;
-            PlaceContext.s_WeatherOutdoorView++;
+            PlaceContext.EnterWeatherSkyView();
         }
 
         private static void SkyViewExit()
         {
-            PlaceContext.s_WeatherRegionView--;
-            PlaceContext.s_WeatherOutdoorView--;
+            PlaceContext.ExitWeatherSkyView();
             if (!s_ReportedWeather && PlayerLocation.PlayerInteriorId != null)
             {
                 s_ReportedWeather = true;
@@ -635,12 +633,12 @@ namespace SeamlessInteriors
         // Checks that compare the active scene with the snapshot's must read the same region.
         private static void RegionViewEnter()
         {
-            PlaceContext.s_WeatherRegionView++;
+            PlaceContext.EnterWeatherRegionView();
         }
 
         private static void RegionViewExit()
         {
-            PlaceContext.s_WeatherRegionView--;
+            PlaceContext.ExitWeatherRegionView();
         }
 
         // Both act on the whole region (blood moon animals, shared world) while the player is inside a building.

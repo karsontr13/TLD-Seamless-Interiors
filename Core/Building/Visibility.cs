@@ -308,7 +308,7 @@ namespace SeamlessInteriors
 
                     // The game's own copies of this building's loot are purged now, not by the stray sweep (GearLeak.cs);
                     // during play only the building's own box is searched, a whole-world search cost about 50 ms in one frame.
-                    if (Environment.s_RegionBatchDone) OutsideInPortals.PurgeLeakedCopiesOncePerRoom(interiorInstance);
+                    if (Environment.IsRegionBatchDone) OutsideInPortals.PurgeLeakedCopiesOncePerRoom(interiorInstance);
                     else GearLeak.PurgeLeakedCloneGearDuplicates(interiorInstance);
                     stepStart = PerfProbe.Step("first-check-leaked-copies", stepStart);
 

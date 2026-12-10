@@ -114,10 +114,8 @@ namespace SeamlessInteriors
             return LegacyImport.IsLegacyImportPending(instance);
         }
 
-        // Decides whether this building's loot still has to be generated, then removes duplicated items and guids; s_LoadTrace is Run()'s trace for the step breakdown.
-        internal static PerfProbe.Trace s_LoadTrace;
-
-        internal static void ProcessSpawnsAndDeduplication(SeamlessInteriorInstance instance)
+        // Decides whether this building's loot still has to be generated, then removes duplicated items and guids; trace is Run()'s trace for the step breakdown.
+        internal static void ProcessSpawnsAndDeduplication(SeamlessInteriorInstance instance, PerfProbe.Trace trace)
         {
             // The flag alone is not enough: the saved contents have to exist too, since lazy hydration writes no content file for a building never filled.
             bool hasSavedContents = HasPersistedLootRecord(instance);
@@ -156,8 +154,8 @@ namespace SeamlessInteriors
                 // Keyed by InstanceId so the same scene produces different GUIDs in
                 // different buildings.
                 GenerateDeterministicPDIDs(instance.MasterInterior, instance.Config.ResolvedInstanceId);
-                s_LoadTrace?.End("pdid");
-                s_LoadTrace?.Begin();
+                trace?.End("pdid");
+                trace?.Begin();
 
                 if (SeamlessInteriorsMod.IsInitialLootRollEnabled)
                 {
@@ -171,13 +169,13 @@ namespace SeamlessInteriors
                 }
             }
 
-            s_LoadTrace?.End("roll-prepare");
-            s_LoadTrace?.Begin();
+            trace?.End("roll-prepare");
+            trace?.Begin();
             SpatialDeduplication(instance.MasterInterior);
-            s_LoadTrace?.End("position-dedup");
-            s_LoadTrace?.Begin();
+            trace?.End("position-dedup");
+            trace?.Begin();
             DestroyDuplicateGuidGear(instance);
-            s_LoadTrace?.End("guid-dedup");
+            trace?.End("guid-dedup");
         }
 
         private static void DestroyDuplicateGuidGear(SeamlessInteriorInstance instance)
