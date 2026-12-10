@@ -40,7 +40,7 @@ namespace SeamlessInteriors
             s_IndoorCapsuleApplied = inside;
             SwapNearPlaneDefault(globalParameters, indoorValues);
 
-            if (!s_ReportedIndoorCapsule || s_DebugBounds)
+            if (!s_ReportedIndoorCapsule || ModLogger.IsVerbose)
             {
                 s_ReportedIndoorCapsule = true;
                 ModLogger.Info($"[INDOOR-MOVEMENT] Player capsule set to {(inside ? "indoor" : "outdoor")} values: radius {radius}, slope limit {slope}");

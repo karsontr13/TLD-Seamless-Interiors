@@ -40,7 +40,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[CARRIED-DECOR] Placement record could not be read: {exception.Message}");
             }
         }
@@ -131,7 +131,7 @@ namespace SeamlessInteriors
                 lines.Add(pair.Key + CARRIED_ORIGIN_SEPARATOR + pair.Value);
             }
             SaveStore.Write(CarriedOriginsEntry, string.Join("\n", lines));
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[CARRIED-DECOR] {lines.Count} carried pieces recorded with the building they came from.");
         }
 
@@ -229,7 +229,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[CARRIED-DECOR] Check failed: {exception.Message}");
                 return;
             }

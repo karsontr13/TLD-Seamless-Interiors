@@ -223,7 +223,7 @@ namespace SeamlessInteriors
                         if (SplitShellTransom(meshFilter, renderer, aperture, apertureIndex, MullionTopKey(instance, apertureIndex))) { split++; break; }
                     }
                 }
-                if (split > 0 && s_DebugBounds)
+                if (split > 0 && ModLogger.IsVerbose)
                     ModLogger.Info($"[GARAGE-WINDOW] The transom of {split} windows split off on the shell.");
             }
             catch (System.Exception exception)

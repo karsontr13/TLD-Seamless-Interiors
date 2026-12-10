@@ -110,7 +110,7 @@ namespace SeamlessInteriors
             long stepStart = PerfProbe.Begin();
             if (previous != instanceId)
             {
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[LOCATION] The player is inside: {instanceId} (before: {previous ?? "disarida"}, reason: {reason})");
 
                 // Straight from one building into another (a farmhouse into its basement) is a
@@ -134,7 +134,7 @@ namespace SeamlessInteriors
 
             if (previous != null)
             {
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[LOCATION] The player is outside (before: {previous}, reason: {reason})");
 
                 SeamlessInteriorsApi.RaisePlayerExitedInterior(previous);

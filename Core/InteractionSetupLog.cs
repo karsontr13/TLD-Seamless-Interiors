@@ -23,7 +23,7 @@ namespace SeamlessInteriors
         // a region, and every one of them is evidence.
         public static void Say(string what, UnityEngine.Component component, bool alwaysLog = false)
         {
-            if (!SeamlessInteriorsMod.s_DebugBounds) return;
+            if (!ModLogger.IsVerbose) return;
             if (s_Lines >= LIMIT) return;
 
             string name = "?";

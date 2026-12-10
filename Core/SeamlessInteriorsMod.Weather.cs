@@ -44,7 +44,7 @@ namespace SeamlessInteriors
             if (TryComputePrefabLocalBounds(instance.MasterInterior, out localBounds,
                                             out meshesUsed, out meshesSkipped))
             {
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[KILL-BOUNDS] {instance.Config.ResolvedInstanceId}: prefab extent {localBounds.size.x:F1} x {localBounds.size.y:F1} x {localBounds.size.z:F1} from {meshesUsed} meshes ({meshesSkipped} skipped); floor-plan approximation was {fallbackLocalBounds.size.x:F1} x {fallbackLocalBounds.size.y:F1} x {fallbackLocalBounds.size.z:F1}");
             }
             else
@@ -243,7 +243,7 @@ namespace SeamlessInteriors
             ApplyOutdoorWindForInsideState(s_IsPlayerInsideClone, "after-load");
 
             // Diagnostics: watch for the state degrading over the next 10 seconds; verbose logging only.
-            if (!s_DebugBounds) yield break;
+            if (!ModLogger.IsVerbose) yield break;
 
             for (int index = 0; index < 5; index++)
             {
@@ -287,9 +287,9 @@ namespace SeamlessInteriors
                     playerInside = true;
                     MarkPlayerInside(savedInstance, "ruzgar duzeltmesi");
                     SetAudioOcclusion(true);
-                    if (s_DebugBounds) ModLogger.Info($"[WIND-POST-RUN] The flag was false but the player really is inside {savedId}, corrected.");
+                    if (ModLogger.IsVerbose) ModLogger.Info($"[WIND-POST-RUN] The flag was false but the player really is inside {savedId}, corrected.");
                 }
-                else if (!string.IsNullOrEmpty(savedId) && s_DebugBounds)
+                else if (!string.IsNullOrEmpty(savedId) && ModLogger.IsVerbose)
                 {
                     ModLogger.Info($"[WIND-POST-RUN] The save says '{savedId}' but the player is not there - stale save, the flag was left alone.");
                 }
@@ -298,14 +298,14 @@ namespace SeamlessInteriors
             // Outdoors: DO NOT touch wind, the game's own system is in charge.
             if (!playerInside)
             {
-                if (s_DebugBounds) ModLogger.Info("[WIND-POST-RUN] The player is outside, the wind was left alone.");
+                if (ModLogger.IsVerbose) ModLogger.Info("[WIND-POST-RUN] The player is outside, the wind was left alone.");
                 yield break;
             }
 
             // Indoors: make sure a wind loop exists; which loop plays is decided in MakeWindLoopFollowThePlayer (RoomSound.cs).
             ApplyOutdoorWindForInsideState(true, "post-run");
 
-            if (s_DebugBounds) ModLogger.Info($"[WIND-POST-RUN] The player is inside; the outdoor wind loop was set by the indoor rule, id={wind.m_WindLoopAudioInstance}");
+            if (ModLogger.IsVerbose) ModLogger.Info($"[WIND-POST-RUN] The player is inside; the outdoor wind loop was set by the indoor rule, id={wind.m_WindLoopAudioInstance}");
         }
     }
 }

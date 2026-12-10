@@ -36,7 +36,7 @@ namespace SeamlessInteriors
             s_RegisteredIndoorTrigger = wantedTrigger;
             s_RegisteredIndoorInstanceId = wanted.Config.ResolvedInstanceId;
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[INDOOR-STATE] {s_RegisteredIndoorInstanceId}: the indoor space trigger was registered (count={playerManager.IndoorSpaceTriggerCount}).");
         }
 
@@ -52,7 +52,7 @@ namespace SeamlessInteriors
             {
                 playerManager.ExitIndoorSpaceTrigger(s_RegisteredIndoorTrigger);
 
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[INDOOR-STATE] {releasedId}: the indoor space trigger was released (count={playerManager.IndoorSpaceTriggerCount}).");
             }
             else

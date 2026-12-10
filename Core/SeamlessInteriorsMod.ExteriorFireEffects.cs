@@ -302,7 +302,7 @@ namespace SeamlessInteriors
                     // Only a hit is remembered. A miss is asked again at the next rescan, in case the
                     // lookup ran before the region had registered its chimneys.
                     if (cached >= 0) effects.ChimneyByGuid[guid] = cached;
-                    else if (s_DebugBounds)
+                    else if (ModLogger.IsVerbose)
                         ModLogger.Info($"[CHIMNEY] {id}: chimney '{guid}' is not on this building's shell, using the nearest chimney.");
                 }
 
@@ -435,7 +435,7 @@ namespace SeamlessInteriors
 
                     if (!material.HasProperty(s_GlowColorId) || !material.HasProperty(s_GlowEmissiveStrengthId))
                     {
-                        if (s_DebugBounds)
+                        if (ModLogger.IsVerbose)
                             ModLogger.Info($"[WINDOW] {id}: '{name}' glass has no color/emission property, skipped.");
                         continue;
                     }

@@ -107,7 +107,7 @@ namespace SeamlessInteriors
             {
                 s_ScreenHeldBlack = false;
                 HideLoadingOverlay();
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info("[SCREEN-RELEASE] All instances ready, opening the screen.");
 
                 CameraFade.FadeIn(0.5f, 0f, null);
@@ -118,7 +118,7 @@ namespace SeamlessInteriors
             // Wwise pipeline and the scene are fully up.
             MelonCoroutines.Start(RestoreWindAudioAfterLoad());
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info("[BATCH-ENV] Batch environment fix completed for all instances.");
         }
 
@@ -148,7 +148,7 @@ namespace SeamlessInteriors
                 if (exteriorScene.isLoaded)
                     UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(instance.MasterInterior, exteriorScene);
 
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[CLONE] {instance.Config.ResolvedInstanceId}: template '{baseName}' copied (Instantiate).");
                 PerfProbe.Step("copy-template", copyStart);
 
@@ -328,7 +328,7 @@ namespace SeamlessInteriors
             {
                 ModLogger.ErrorOnce($"[TEMPLATE] {baseName}: the template could not be taken off the game's lists", exception);
             }
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[TEMPLATE] {baseName}: {gearRemoved} gear items and {placeablesRemoved} placeables taken off the game's lists.");
         }
 
@@ -445,7 +445,7 @@ namespace SeamlessInteriors
                     if (collider != null && !collider.isTrigger) AddHidden(instance, hiddenIds, collider.gameObject);
             }
 
-            if (SeamlessInteriorsMod.s_DebugBounds)
+            if (ModLogger.IsVerbose)
             {
                 ModLogger.Info($"[AUTO-HIDE] {instance.ResolvedExternalHiddenObjects.Count} objects will be hidden for {instance.Config.InteriorSceneBaseName}.");
             }
@@ -609,7 +609,7 @@ namespace SeamlessInteriors
                 light.enabled = false;
             }
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[DARK-LIGHT] '{container.name}' emptied (not deleted) - the InteriorLightingManager reference was preserved.");
         }
 
@@ -654,7 +654,7 @@ namespace SeamlessInteriors
                 if (EnableLightingManagerHierarchy(interiorLightingManager, masterRoot, instance))
                 {
                     activated++;
-                    if (s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.Info($"[DARK-LIGHT] {instance.Config.ResolvedInstanceId}: InteriorLightingManager '{interiorLightingManager.gameObject.name}' activated.");
                 }
             }
@@ -665,12 +665,12 @@ namespace SeamlessInteriors
                 if (EnableLightingManagerHierarchy(darkLightingManager, masterRoot, instance))
                 {
                     activated++;
-                    if (s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.Info($"[DARK-LIGHT] {instance.Config.ResolvedInstanceId}: DarkLightingManager '{darkLightingManager.gameObject.name}' activated.");
                 }
             }
 
-            if (s_DebugBounds && activated == 0)
+            if (ModLogger.IsVerbose && activated == 0)
                 ModLogger.Info($"[DARK-LIGHT] {instance.Config.ResolvedInstanceId}: no disabled lighting manager needed enabling (they were all on already).");
 
             // Bind the lighting managers to the clone's own ambient object (retried when ownership is taken, since Start may not have run yet).
@@ -769,7 +769,7 @@ namespace SeamlessInteriors
                 rebound++;
             }
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
             {
                 ModLogger.Info($"[LIGHT-BIND] {instance.Config.ResolvedInstanceId}: managers={managers} (running={running}, reactivated={reactivated}), bound outside the clone={orphanBindings}, rebound={rebound}, clone ambient object={(own != null ? own.gameObject.name : "none")}");
             }
@@ -1097,14 +1097,14 @@ namespace SeamlessInteriors
                 targetPosition = instance.Config.FallbackPosition;
                 targetPosition.y += instance.Config.YOffset;
 
-                if (s_DebugBounds) ModLogger.Info($"[DEBUG-SHELL] Using the Fallback/Exact position for {instance.Config.InteriorSceneBaseName}: {targetPosition}");
+                if (ModLogger.IsVerbose) ModLogger.Info($"[DEBUG-SHELL] Using the Fallback/Exact position for {instance.Config.InteriorSceneBaseName}: {targetPosition}");
             }
             else
             {
                 targetPosition = instance.ExteriorShell.transform.position;
                 targetPosition.y += instance.Config.YOffset;
 
-                if (s_DebugBounds) ModLogger.Info($"[DEBUG-SHELL] {instance.Config.InteriorSceneBaseName} ExteriorShell found. Target: {targetPosition}");
+                if (ModLogger.IsVerbose) ModLogger.Info($"[DEBUG-SHELL] {instance.Config.InteriorSceneBaseName} ExteriorShell found. Target: {targetPosition}");
             }
 
             // Parked buildings stand ParkOffset away from their shell; applied last so a zero offset reproduces the original placement.
@@ -1859,9 +1859,9 @@ namespace SeamlessInteriors
                 }
             }
 
-            if (s_DebugBounds && best != null)
+            if (ModLogger.IsVerbose && best != null)
                 ModLogger.Info($"[SHELL-MATCH] '{shellPrefabName}' -> '{best.name}' pos={best.transform.position} dist={bestDistance:F1} (fallback={fallbackPosition})");
-            else if (s_DebugBounds)
+            else if (ModLogger.IsVerbose)
                 ModLogger.Info($"[SHELL-MATCH] '{shellPrefabName}': no active shell within {SHELL_MATCH_MAXIMUM_DISTANCE}m (fallback={fallbackPosition}) - this save may have no building there, or it burned down.");
 
             return best;

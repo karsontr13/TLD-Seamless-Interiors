@@ -143,7 +143,7 @@ namespace SeamlessInteriors
             s_JunkFlagOwner = instance;
             junkManager.m_ClearedJunk = instance.JunkCleared;
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[JUNK] {instance.Config.ResolvedInstanceId}: customizing mode, the junk flag was set to the clone's own state (clone={instance.JunkCleared}, region={s_RegionJunkCleared}).");
         }
 
@@ -273,7 +273,7 @@ namespace SeamlessInteriors
             // A single flag is all this needs, so the JSON is written by hand.
             SaveStore.Write(path, $"{{\"cleared\":{(instance.JunkCleared ? "true" : "false")}}}");
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[JUNK-SAVE] {instance.Config.ResolvedInstanceId}: cleared={instance.JunkCleared}");
         }
 
@@ -300,13 +300,13 @@ namespace SeamlessInteriors
             if (cleared)
             {
                 int closed = ClearJunkInInstance(instance);
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[JUNK-LOAD] {instance.Config.ResolvedInstanceId}: the save says 'cleared', {closed} junk objects disabled.");
             }
             else
             {
                 int opened = RestoreJunkInInstance(instance);
-                if (s_DebugBounds && opened > 0)
+                if (ModLogger.IsVerbose && opened > 0)
                     ModLogger.Info($"[JUNK-LOAD] {instance.Config.ResolvedInstanceId}: the save says 'not cleared', {opened} junk objects re-enabled.");
             }
 

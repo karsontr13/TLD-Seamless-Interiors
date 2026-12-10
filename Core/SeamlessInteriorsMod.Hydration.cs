@@ -43,7 +43,7 @@ namespace SeamlessInteriors
 
             s_HydrationQueue.Add(instance);
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[HYDRATE] {instance.Config.ResolvedInstanceId}: queued (queue={s_HydrationQueue.Count}).");
 
             if (!s_HydrationPumpRunning)
@@ -103,7 +103,7 @@ namespace SeamlessInteriors
                 IEnumerator running = instance.HydrationRoutine;
                 if (running == null) return;   // nothing to drain; do not spin
 
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[HYDRATE] {instance.Config.ResolvedInstanceId}: took over the background fill ({reason}).");
 
                 var takeover = PerfProbe.Trace.Start();
@@ -118,7 +118,7 @@ namespace SeamlessInteriors
 
             s_HydrationQueue.Remove(instance);
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[HYDRATE] {instance.Config.ResolvedInstanceId}: filling immediately ({reason}).");
 
             IEnumerator routine = HydrateRoutine(instance, false);
@@ -262,7 +262,7 @@ namespace SeamlessInteriors
         private static void HydrateStep(SeamlessInteriorInstance instance, string step)
         {
             s_HydrateStepNow = step;
-            if (!s_DebugBounds) return;
+            if (!ModLogger.IsVerbose) return;
             ModLogger.Info($"[HYDRATE-STEP] {instance.Config.ResolvedInstanceId}: {step}");
         }
 

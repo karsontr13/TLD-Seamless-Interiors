@@ -76,7 +76,7 @@ namespace SeamlessInteriors
         // Logs the nearest reverb zone and whether the player is inside it, to show what the room itself sounds like.
         public static void LogRoomSoundscape(string tag)
         {
-            if (!s_DebugBounds) return;
+            if (!ModLogger.IsVerbose) return;
 
             try
             {
@@ -127,7 +127,7 @@ namespace SeamlessInteriors
 
             wind.m_WindLoopAudioInstance = wind.PlayProceduralWindAudio();
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[WIND-INDOOR:{tag}] There was no wind loop; it was started again (id {wind.m_WindLoopAudioInstance}).");
         }
 
@@ -140,7 +140,7 @@ namespace SeamlessInteriors
             var audioManager = GameAudioManager.Instance;
             if (audioManager == null)
             {
-                if (s_DebugBounds) ModLogger.Info($"[AUDIO-RESET:{tag}] GameAudioManager is null, counters could not be reset.");
+                if (ModLogger.IsVerbose) ModLogger.Info($"[AUDIO-RESET:{tag}] GameAudioManager is null, counters could not be reset.");
                 return;
             }
 
@@ -150,7 +150,7 @@ namespace SeamlessInteriors
 
             if (heavy == 0 && medium == 0 && mild == 0)
             {
-                if (s_DebugBounds) ModLogger.Info($"[AUDIO-RESET:{tag}] Counters are already 0, level={audioManager.m_CurrentAudioOcclusionLevel}");
+                if (ModLogger.IsVerbose) ModLogger.Info($"[AUDIO-RESET:{tag}] Counters are already 0, level={audioManager.m_CurrentAudioOcclusionLevel}");
                 return;
             }
 
@@ -183,7 +183,7 @@ namespace SeamlessInteriors
 
             if (GameAudioManager.Instance == null)
             {
-                if (s_DebugBounds) ModLogger.Info("[AUDIO] GameAudioManager still null after 10s, occlusion could not be applied.");
+                if (ModLogger.IsVerbose) ModLogger.Info("[AUDIO] GameAudioManager still null after 10s, occlusion could not be applied.");
                 yield break;
             }
 
@@ -219,7 +219,7 @@ namespace SeamlessInteriors
             // Closing sound follows after a short delay.
             MelonCoroutines.Start(PlayDoorCloseDelayed(playerGameObject, cameraGameObject, audioGameObject));
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info("[AUDIO] Door opening sound played, the closing sound will follow after a delay.");
         }
 
@@ -241,7 +241,7 @@ namespace SeamlessInteriors
                 GameAudioManager.PlaySound("Play_SndMechDoorWoodClose1", playerGameObject);
             }
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info("[AUDIO] Door closing sound played.");
         }
     }

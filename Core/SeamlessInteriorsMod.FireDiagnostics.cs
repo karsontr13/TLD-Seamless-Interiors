@@ -12,7 +12,7 @@ namespace SeamlessInteriors
 
         public static void DumpFireState(string phase)
         {
-            if (!s_DebugBounds) return;
+            if (!ModLogger.IsVerbose) return;
 
             try
             {
@@ -91,7 +91,7 @@ namespace SeamlessInteriors
         // Writes the fire blob to one file per side, overwritten each time, so each record can be read against the dump.
         public static void DumpFireBlob(string blob, string tag)
         {
-            if (!s_DebugBounds) return;
+            if (!ModLogger.IsVerbose) return;
             if (string.IsNullOrEmpty(blob)) return;
 
             try

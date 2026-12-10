@@ -16,7 +16,7 @@ namespace SeamlessInteriors
             try { if (__0 != null) s_DeletedSaveName = __0.m_SaveSlotName; }
             catch (System.Exception exception)
             {
-                if (SeamlessInteriorsMod.s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[SAVE-DELETE] The name of the deleted slot could not be read: {exception.Message}");
             }
         }

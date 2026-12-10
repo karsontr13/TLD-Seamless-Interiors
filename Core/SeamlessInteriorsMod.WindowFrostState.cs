@@ -630,7 +630,7 @@ namespace SeamlessInteriors
                 ReadWindowValues(json, "\"roomDriftFrom\"", driftFrom);
                 if (driftFrom.Count > 0) s_RoomWindowDriftFrom[instanceId] = driftFrom;
 
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[WINDOW-LOAD] {instanceId}: state of {building.Count} windows and {room.Count} room-only windows read from the save.");
             }
             catch (System.Exception exception)
@@ -773,7 +773,7 @@ namespace SeamlessInteriors
                         + ",\"roomDrift\":[" + WriteWindowValues(drift) + "],\"roomDriftFrom\":[" + WriteWindowValues(driftFrom) + "]}";
             SaveStore.Write(path, json);
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[WINDOW-SAVE] {instanceId}: cleaned={cleanedList.Count} frosted={frostedList.Count} room-only cleaned={roomCleanedList.Count} frosted={roomFrostedList.Count}");
         }
     }

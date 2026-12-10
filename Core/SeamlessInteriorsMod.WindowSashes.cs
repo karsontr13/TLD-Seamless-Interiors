@@ -136,7 +136,7 @@ namespace SeamlessInteriors
                 BuildRoomWindowSashes(roomWindow);
                 break;
             }
-            if (s_DebugBounds && s_NextSashRoomWindow >= s_WindowPortalOpenings.Count)
+            if (ModLogger.IsVerbose && s_NextSashRoomWindow >= s_WindowPortalOpenings.Count)
                 ModLogger.Info($"[WINDOW-SASH] {s_WindowPortalInstanceId}: {s_WindowSashes.Count} openable windows.");
         }
 
@@ -1447,7 +1447,7 @@ namespace SeamlessInteriors
             s_OutsideSashFailures.TryGetValue(failureKey, out failureCount);
             s_OutsideSashFailures[failureKey] = ++failureCount;
             if (failureCount < OUTSIDE_SASH_MAXIMUM_ATTEMPTS) return Time.realtimeSinceStartup + OUTSIDE_SASH_RETRY_SECONDS;
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[WINDOW-SASH] {instanceId}: room window {roomWindow} seen from outside stays without a sash: {failureReason}");
             return float.PositiveInfinity;
         }

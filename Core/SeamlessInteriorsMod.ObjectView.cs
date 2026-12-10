@@ -147,7 +147,7 @@ namespace SeamlessInteriors
             PerfProbe.Scanned(PerfProbe.Scan.ViewFilter, count, perf);
             if (kept.Count == count) return found;
 
-            if (!s_ReportedObjectView || (s_DebugBounds && s_ObjectViewLogs < OBJECT_VIEW_LOG_LIMIT))
+            if (!s_ReportedObjectView || (ModLogger.IsVerbose && s_ObjectViewLogs < OBJECT_VIEW_LOG_LIMIT))
             {
                 s_ReportedObjectView = true;
                 s_ObjectViewLogs++;

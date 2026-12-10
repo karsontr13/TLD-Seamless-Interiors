@@ -46,7 +46,7 @@ namespace SeamlessInteriors
                 s_StableGuids.Add(guid);
                 changed++;
 
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[STABLE-GUID] {instance.Config.ResolvedInstanceId}: '{placeable.gameObject.name}' {old} -> {guid}");
             }
 

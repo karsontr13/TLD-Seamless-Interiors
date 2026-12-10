@@ -10,6 +10,9 @@ namespace SeamlessInteriors
     {
         private static readonly ComplexLogger<SeamlessInteriorsMod> Logger = new ComplexLogger<SeamlessInteriorsMod>();
 
+        // Extra diagnostic lines are written only while verbose logging is on (setting or F7).
+        internal static bool IsVerbose;
+
         internal static void Info(string message, [CallerMemberName] string callerName = "")
         {
             Logger.Log(message, FlaggedLoggingLevel.Always, memberName: callerName);

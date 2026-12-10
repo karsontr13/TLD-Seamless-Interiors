@@ -30,7 +30,7 @@ namespace SeamlessInteriors
         {
             if (s_SaveIdentityCheckedFor == null && s_CurrentSaveTag == null) return;
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[SAVE-IDENTITY] Identity memory reset ({why}) - the previous save was '{s_SaveIdentityCheckedFor}'.");
 
             s_SaveIdentityCheckedFor = null;
@@ -75,7 +75,7 @@ namespace SeamlessInteriors
                 {
                     ModLogger.Warning($"[SAVE-IDENTITY] '{saveName}' has mod data but no identity stamp (left by a version before this check). This load cannot be verified; if the interiors do not look like they belong to this save, reset the data of '{saveName}' with Tools\\ResetInteriorLoot.ps1. It is protected automatically from the next save on.");
                 }
-                else if (s_DebugBounds)
+                else if (ModLogger.IsVerbose)
                 {
                     ModLogger.Info($"[SAVE-IDENTITY] '{saveName}' will be stamped for the first time (tag={s_CurrentSaveTag}).");
                 }
@@ -117,7 +117,7 @@ namespace SeamlessInteriors
                 {
                     ModLogger.Warning($"[SAVE-IDENTITY] '{saveName}': the played time went backwards ({fileHours:F2}h -> {hoursNow:F2}h). An older save of the same game may have been loaded; the interiors may be ahead of the world.");
                 }
-                else if (s_DebugBounds)
+                else if (ModLogger.IsVerbose)
                 {
                     ModLogger.Info($"[SAVE-IDENTITY] '{saveName}' verified (tag={Shorten(fileTag)}).");
                 }
@@ -145,7 +145,7 @@ namespace SeamlessInteriors
             // The tag and the files must end up in the same place: a slot that is not this save is left alone, since stamping another slot would make the next load quarantine good interiors.
             if (!SlotBelongsToSave(slot, saveName))
             {
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[SAVE-IDENTITY] Stamp skipped: the slot written '{DescribeSlot(slot)}' is not the current save '{saveName}'.");
                 return;
             }
@@ -285,7 +285,7 @@ namespace SeamlessInteriors
             try { if (SaveGameSlots.HasFilenameInSlot(saveName, key)) return true; }
             catch (System.Exception exception)
             {
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[SAVE-IDENTITY] The slot key could not be queried ({key}): {exception.Message}");
             }
 
@@ -307,7 +307,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[SAVE-IDENTITY] The slot key list could not be read ({key}): {exception.Message}");
             }
 
@@ -325,7 +325,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[SAVE-IDENTITY] The slot stamp could not be read (raw): {exception.Message}");
             }
 
@@ -337,7 +337,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[SAVE-IDENTITY] The slot stamp could not be read (string): {exception.Message}");
             }
 

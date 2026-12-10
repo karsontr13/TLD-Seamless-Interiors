@@ -107,7 +107,7 @@ namespace SeamlessInteriors
                         lines.Add(WriteSharedGuidMemoryLine(pair.Key, spot.Position, spot.SharedGuid));
 
             SaveStore.Write(SharedGuidMemoryEntry, string.Join("\n", lines));
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[SHARED-ID] {lines.Count} co-op ids remembered with the save.");
         }
 

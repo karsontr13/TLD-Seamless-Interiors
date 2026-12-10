@@ -120,7 +120,7 @@ namespace SeamlessInteriors
                 glassMeshFilter.sharedMesh.vertices = glassLocal;
                 glassMeshFilter.sharedMesh.RecalculateBounds();
                 PerfProbe.Step("hall-squaring", stepStart);
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[HALL-WINDOW] {hall.Count} windows squared, {moved} points moved.");
             }
             catch (System.Exception exception)
@@ -199,7 +199,7 @@ namespace SeamlessInteriors
                             if (made != null) s_HallMullionTops[MullionTopKey(instance, apertureIndex)] = made.gameObject;
                         }
                 }
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[HALL-WINDOW] {big.Count + narrow.Count} windows squared on the shell, {moved} points moved.");
             }
             catch (System.Exception exception)

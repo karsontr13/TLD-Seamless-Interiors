@@ -77,7 +77,7 @@ namespace SeamlessInteriors
             // 3) Brand new game: no history to inherit yet; deliberately not written to disk because it is true only for this moment.
             if (IsBrandNewGame())
             {
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[LEGACY] {instance.Config.ResolvedInstanceId}: the game is still new (<0.05h), there is no history to inherit - the decision is NOT written to disk and will be asked again on the next region load.");
                 return;
             }
@@ -101,7 +101,7 @@ namespace SeamlessInteriors
                 }
 
                 WriteLegacyMarker(instance, "never-visited", null, 0, 0, 0, 0);
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[LEGACY] {instance.Config.ResolvedInstanceId}: this building is not in the old save (never entered), the normal first loot flow will run.");
                 return;
             }
@@ -145,7 +145,7 @@ namespace SeamlessInteriors
                 return false;
             }
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[LEGACY] {instance.Config.ResolvedInstanceId}: the decision has already been made (marker='{result ?? "?"}'), skipping the import.");
             return true;
         }
@@ -451,7 +451,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[LEGACY] Slot read (string) failed: id={id} byGuid={byGuid} - {exception.Message}");
             }
 
@@ -471,7 +471,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[LEGACY] Slot read (object) failed: id={id} byGuid={byGuid} - {exception.Message}");
             }
 
@@ -632,7 +632,7 @@ namespace SeamlessInteriors
             try { list = Utils.DeserializeObject<RandomSpawnObjectSaveList>(blob); }
             catch (System.Exception exception)
             {
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[LEGACY-RSO] {instance.Config.ResolvedInstanceId}: the list could not be parsed - {exception.Message}");
                 return 0;
             }
@@ -1018,7 +1018,7 @@ namespace SeamlessInteriors
                 if (string.IsNullOrEmpty(guid))
                 {
                     // Without a guid the fallback key needs the object's name, which the vanilla proxy lacks; skipping is safer than applying to the wrong object.
-                    if (s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.Info($"[LEGACY-STATE] {typeTag}: record without a guid skipped.");
                     continue;
                 }
@@ -1135,7 +1135,7 @@ namespace SeamlessInteriors
                             instance.LegacyRemovedGuids.Add(info.m_Guid);
                             removedCount++;
 
-                            if (s_DebugBounds)
+                            if (ModLogger.IsVerbose)
                                 ModLogger.Info($"[LEGACY-PLACEABLE] REMOVED: '{target.gameObject.name}' guid={info.m_Guid}");
                         }
                         else
@@ -1181,7 +1181,7 @@ namespace SeamlessInteriors
                 }
                 catch (System.Exception exception)
                 {
-                    if (s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.Info($"[LEGACY-PLACEABLE] '{info.m_Guid}' could not be applied: {exception.Message}");
                 }
 

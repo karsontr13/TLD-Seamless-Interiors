@@ -358,7 +358,7 @@ namespace SeamlessInteriors
             }
 
             Vector3 eye = main.transform.position;
-            var tickTimer = s_DebugBounds ? System.Diagnostics.Stopwatch.StartNew() : null;
+            var tickTimer = ModLogger.IsVerbose ? System.Diagnostics.Stopwatch.StartNew() : null;
 
             // Which buildings are dressed and which have rooms held open are decided in OutsideInBuildings.cs; a lever that changes the set-up asks for everything to be set up again.
             if (s_OutsideInRebuildAsked) { s_OutsideInRebuildAsked = false; TeardownAllOutsideIn(); }
@@ -413,7 +413,7 @@ namespace SeamlessInteriors
                         PerfProbe.Step("view-in-bar-caps", borrowStart);
                         double capsMilliseconds = borrowTimer.Elapsed.TotalMilliseconds - beforeCapsMilliseconds;
                         s_OutsideInLastBorrowLaps += $", read room lighting {ambientMilliseconds:F1}, fit window bars {capsMilliseconds:F1}";
-                        if (s_OutsideInBorrowed && s_DebugBounds)
+                        if (s_OutsideInBorrowed && ModLogger.IsVerbose)
                             ModLogger.Info($"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: room switched ON so it can be seen through the windows (building is {building.ShellDistance:F0} m away), {s_OutsideInRelayered.Count} objects moved to the hidden layer only the window cameras draw. Took {borrowTimer.Elapsed.TotalMilliseconds:F1} ms ({s_OutsideInLastBorrowLaps}). Rooms now switched on: {CountOutsideInHeldRooms()}. Player at X {eye.x:F0}, Z {eye.z:F0}.");
                     }
                 }
@@ -421,8 +421,8 @@ namespace SeamlessInteriors
                 {
                     var returnTimer = System.Diagnostics.Stopwatch.StartNew();
                     ReturnInteriorFromOutsideIn();
-                    bool mayBeInside = s_DebugBounds && PlayerMayBeInsideForOutsideIn(instance, eye);
-                    if (s_DebugBounds)
+                    bool mayBeInside = ModLogger.IsVerbose && PlayerMayBeInsideForOutsideIn(instance, eye);
+                    if (ModLogger.IsVerbose)
                         ModLogger.Info($"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: room switched OFF (building is {building.ShellDistance:F0} m away), its window frost and snow stay in place. Took {returnTimer.Elapsed.TotalMilliseconds:F1} ms ({s_OutsideInLastReturnLaps}). Rooms now switched on: {CountOutsideInHeldRooms()}. Player at X {eye.x:F0}, Z {eye.z:F0}; window cameras work out to {OutsideInPortalRange:F0} m; player could be inside this room: {mayBeInside}.");
                 }
 
@@ -705,7 +705,7 @@ namespace SeamlessInteriors
             double lapApertures = lapTimer.Elapsed.TotalMilliseconds;
             ModLogger.Info($"[OUTSIDE-IN] {id}: setup laps, ms: building windows {lapShellWindows:F1}, room openings {(lapRoomOpenings - lapShellWindows):F1}, centers {(lapCenters - lapRoomOpenings):F1}, pairing {(lapPairing - lapCenters):F1}, tilt {(lapTilt - lapPairing):F1}, window loop {(lapApertures - lapTilt):F1}; {spots.Length} building windows, {interiorOpenings.Count} room openings.");
 
-            if (s_DebugBounds && pairSizes.Length > 0)
+            if (ModLogger.IsVerbose && pairSizes.Length > 0)
                 ModLogger.Info($"[OUTSIDE-IN] {id}: each window pair, room opening -> building pane, width x height in m (! = the pane is LARGER than the room's opening, so it shows past the opening's edges; {pairSizesLarger} of them): {pairSizes}");
 
             s_OutsideInInstance = instance;
@@ -759,7 +759,7 @@ namespace SeamlessInteriors
             s_OutsideInAppliedRecess = -1f;     // force ApplyOutsideInRecess on the next tick
             // Always said when NOTHING paired, which is a building with no view through any window;
             // otherwise only with Verbose Logging on (F7).
-            if (s_DebugBounds || s_OutsideInPairedCount == 0)
+            if (ModLogger.IsVerbose || s_OutsideInPairedCount == 0)
                 ModLogger.Info($"[OUTSIDE-IN] {s_OutsideInInstanceId} ({instance.Config.ExteriorShellPrefabName}): {s_OutsideInApertures.Count} windows on the outside of the building, {s_OutsideInPairedCount} matched to a window of the room, {s_OutsideInDressingPretendCount} more shown with no window in the room behind them; frost and snow set up on them.");
             return true;
         }
@@ -1788,10 +1788,10 @@ namespace SeamlessInteriors
                 }
                 s_OutsideInApertures[apertureIndex] = pane;
             }
-            if (fits.Length > 0 && s_DebugBounds)
+            if (fits.Length > 0 && ModLogger.IsVerbose)
                 ModLogger.Info($"[OUTSIDE-IN] {id}: what each view would be scaled by for the room's window to fill the building's, percent across x up (the lever stands at {OutsideInViewFit * 100f:F0}% of that), and @ how many cm INSIDE the room's glass the view starts (negative = outside it; cut mode {OutsideInCutMode}: 0 as found, 1 at the room frame's outer face, 2 behind the frame): {fits}");
 
-            if (doubles.Length > 0 && s_DebugBounds)
+            if (doubles.Length > 0 && ModLogger.IsVerbose)
                 ModLogger.Info($"[OUTSIDE-IN] {id}: double windows share one view (window+its neighbor): {doubles}. One wide window in the room, two panes and a post between them outside.");
         }
 
@@ -1845,7 +1845,7 @@ namespace SeamlessInteriors
                     frostTexture = best.mainTexture;
                     frostScale = best.mainTextureScale;
                     frostOffset = best.mainTextureOffset;
-                    if (s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.Info($"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: the room has no frosted glass of its own; the frost is taken from the see-through variant of the building's own pane sheet ('{best.name}', texture '{frostTexture.name}').");
                 }
             }
@@ -2598,7 +2598,7 @@ namespace SeamlessInteriors
 
         private static void ReportLiftedWindowSnow(SeamlessInteriorInstance instance)
         {
-            if (s_OutsideInLiftedSnowCount > 0 && s_DebugBounds)
+            if (s_OutsideInLiftedSnowCount > 0 && ModLogger.IsVerbose)
                 ModLogger.Info($"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: {s_OutsideInLiftedSnowCount} windows' snow was part of the frame's own mesh in the room and was lifted out of it and set on the outside ({s_OutsideInLiftedBarCount} of them with snow on the center bar too).");
         }
 
@@ -2793,7 +2793,7 @@ namespace SeamlessInteriors
             s_OutsideInResizedFrames.Add(frames);
             s_OutsideInResizedFrameOriginals.Add(original);
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[OUTSIDE-IN] {id}: the room's own window frames are left out of the view from outside: {hidden} triangles hidden round {windows} windows, {kept} kept. The game's own mesh comes back on the way in.");
         }
 
@@ -3456,7 +3456,7 @@ namespace SeamlessInteriors
                 copy.transform.localScale = source.localScale;
                 copy.transform.position = to.BaseCenter + to.Right * (want.AcrossCentimeters / 100f) + to.Up * (want.UpCentimeters / 100f) + to.Outward * (want.OutCentimeters / 100f);
                 MatchCopiedDriftFade(copy, parts, want.SourceObject);
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[OUTSIDE-IN] {instance.Config.ResolvedInstanceId}: the game's '{source.name}' over window {want.FromWindow} copied over window {want.ToWindow}.");
             }
         }
@@ -3691,7 +3691,7 @@ namespace SeamlessInteriors
                 if (s_IsPlayerInsideClone)
                 {
                     SyncExternalHiddenObjects();
-                    if (s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.Info($"[OUTSIDE-IN] {s_OutsideInInstance.Config.ResolvedInstanceId}: room switched OFF at the door because the player walked into a different building (took {lap.Elapsed.TotalMilliseconds - layersMilliseconds - collidersMilliseconds:F1} ms).");
                 }
             }

@@ -167,7 +167,7 @@ namespace SeamlessInteriors
                 result[index] = opening;
             }
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[WINDOW] {glassRenderer.gameObject.name}: one bent piece of glass, measured as {facings.Count} separate windows, one for each way it faces.");
             return true;
         }
@@ -288,7 +288,7 @@ namespace SeamlessInteriors
                 openings[index] = opening;                      // a struct in a list: written back
             }
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[WINDOW-WALL] {label}: {openings.Count - from} windows, sorted into {groupOfPlane.Count} wall groups by the plane they stand on.");
         }
 
@@ -571,7 +571,7 @@ namespace SeamlessInteriors
                 ModLogger.Info($"[WINDOW] {s_ScanBuildingId}: '{name}' taken as a window with no backdrop, by the building's row (room window {result.Count - 1}); its outside is the side room window {nearest}'s faces.");
             }
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info(joinStacked
                                     ? $"[WINDOW] {label}: {list.Count} separate panes of glass under one parent, measured as {added} windows ({notWindows} more with no painted outside behind them were left alone as not windows)."
                                     : $"[WINDOW] {label}: one glass object holding {list.Count} pieces of glass, measured as {added} windows ({notWindows} more with no painted outside behind them were left alone as not windows).");
@@ -910,7 +910,7 @@ namespace SeamlessInteriors
                 else
                 {
                     // Nothing to orient against: skip rather than guess, since a portal facing into the room renders the world backwards.
-                    if (s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.Info($"[WINDOW] {paneRoot.name}: could not tell which way it faces (no snow and no backdrop), skipped.");
                     continue;
                 }
@@ -1019,7 +1019,7 @@ namespace SeamlessInteriors
             if (byHand != null && byHand.RoomOpeningsByHand != null)
                 AddRoomOpeningsByHand(byHand.RoomOpeningsByHand, result, instance.Config.InstanceId);
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
             {
                 int clamped = 0;
                 foreach (var interiorWindowOpening in result) if (interiorWindowOpening.ClampedIn || interiorWindowOpening.ClampedOut) clamped++;
@@ -1734,7 +1734,7 @@ namespace SeamlessInteriors
                     opening.GlassWidth = width; opening.GlassHeight = height;
                     result.Add(opening);
 
-                    if (s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.Info($"[WINDOW] {id}: an opening with no glass read as a window, {width * 100f:F0} x {height * 100f:F0} cm (the hole in the wall in front of a piece of the painted outside '{sheet.gameObject.name}').");
                 }
             }

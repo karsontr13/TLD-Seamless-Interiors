@@ -76,7 +76,7 @@ namespace SeamlessInteriors
 
             if (!SlotListReadable())
             {
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[SAVE-DELETE] The game's save list cannot be read ({why}) - {names.Count} save names were not checked.");
                 return;
             }
@@ -95,7 +95,7 @@ namespace SeamlessInteriors
 
                 if (s_MissingOnce.Add(name))
                 {
-                    if (s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.Info($"[SAVE-DELETE] '{name}' does not appear in the save list - waiting for a second check ({why}).");
                     continue;
                 }
@@ -160,7 +160,7 @@ namespace SeamlessInteriors
             {
                 ModLogger.Info($"[SAVE-DELETE] Mod data for '{saveName}' was removed ({why}): {deleted} files{(prefsCleared ? " + PlayerPrefs records" : "")}.");
             }
-            else if (s_DebugBounds)
+            else if (ModLogger.IsVerbose)
             {
                 ModLogger.Info($"[SAVE-DELETE] There was no mod data to remove for '{saveName}' ({why}).");
             }
@@ -218,14 +218,14 @@ namespace SeamlessInteriors
             try { if (SaveGameSlots.HasSaveSlot(saveName)) return true; }
             catch (System.Exception exception)
             {
-                if (s_DebugBounds) ModLogger.Info($"[SAVE-DELETE] HasSaveSlot('{saveName}') could not be queried: {exception.Message}");
+                if (ModLogger.IsVerbose) ModLogger.Info($"[SAVE-DELETE] HasSaveSlot('{saveName}') could not be queried: {exception.Message}");
                 return true;
             }
 
             try { if (SaveGameSlots.SaveExists(saveName)) return true; }
             catch (System.Exception exception)
             {
-                if (s_DebugBounds) ModLogger.Info($"[SAVE-DELETE] SaveExists('{saveName}') could not be queried: {exception.Message}");
+                if (ModLogger.IsVerbose) ModLogger.Info($"[SAVE-DELETE] SaveExists('{saveName}') could not be queried: {exception.Message}");
                 return true;
             }
 
@@ -252,7 +252,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                if (s_DebugBounds) ModLogger.Info($"[SAVE-DELETE] The save list could not be queried: {exception.Message}");
+                if (ModLogger.IsVerbose) ModLogger.Info($"[SAVE-DELETE] The save list could not be queried: {exception.Message}");
                 return false;
             }
         }

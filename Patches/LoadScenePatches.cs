@@ -195,7 +195,7 @@ namespace SeamlessInteriors
                 {
                     SeamlessInteriorsMod.SaveAllPlaceablePositions();
                     SeamlessInteriorsMod.SaveAllContainerData();
-                    if (SeamlessInteriorsMod.s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.Info("[PORTAL-SAVE] Placeable positions and container data were saved before the transition into the original interior.");
                 }
                 catch (System.Exception exception)
@@ -217,7 +217,7 @@ namespace SeamlessInteriors
                 return false;
             }
 
-            if (SeamlessInteriorsMod.s_DebugBounds)
+            if (ModLogger.IsVerbose)
             {
                 ModLogger.Info($"[DEBUG-PORTAL] Door: {__instance.gameObject.name} | Instance: {matchedInstance.Config.ResolvedInstanceId} | targetScene={__instance.m_SceneToLoad}");
             }
@@ -397,7 +397,7 @@ namespace SeamlessInteriors
                 // A wide 15m tolerance: it will certainly find the nearest door.
                 if (closestDoor != null && minimumDistance < 15.0f)
                 {
-                    if (SeamlessInteriorsMod.s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.Info($"[DEBUG-DOOR] ENTRY OK - clicked object: {door.gameObject.name}, matched door: {closestDoor.DoorName}, distance: {minimumDistance}");
 
                     // The config coordinates are carried to the parked room, since they were authored against a clone standing on its shell; positions read from objects in the clone have already moved with it.
@@ -440,7 +440,7 @@ namespace SeamlessInteriors
                     if (distToHigh < distToLow)
                     {
                         spawnPosition.y -= yDelta;
-                        if (SeamlessInteriorsMod.s_DebugBounds)
+                        if (ModLogger.IsVerbose)
                             ModLogger.Info($"[PORTAL-FIX] The exit Y axis was corrected automatically. Height removed: {yDelta}");
                     }
                 }
@@ -481,7 +481,7 @@ namespace SeamlessInteriors
 
                 if (closestDoor != null && minimumDistance < 15.0f)
                 {
-                    if (SeamlessInteriorsMod.s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.Info($"[DEBUG-DOOR] EXIT OK - clicked object: {door.gameObject.name}, matched door: {closestDoor.DoorName}, distance: {minimumDistance}");
 
                     return closestDoor.ExitPosition;
@@ -864,7 +864,7 @@ namespace SeamlessInteriors
                         return false;
                     }
 
-                    if (SeamlessInteriorsMod.s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.Info($"[SUB-LINK] PARENT→CHILD: {instance.Config.ResolvedInstanceId} → {link.TargetInstanceId} (door={door.gameObject.name}, m_SceneToLoad={sceneToLoad})");
 
                     if (DeferDoorForFade(door)) return false;
@@ -928,7 +928,7 @@ namespace SeamlessInteriors
                     bool isDoorInChild = door.transform.IsChildOf(childInstance.MasterInterior.transform);
                     if (!isDoorInChild) continue;
 
-                    if (SeamlessInteriorsMod.s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.Info($"[SUB-LINK] CHILD→PARENT: {link.TargetInstanceId} → {parentInstance.Config.ResolvedInstanceId} (door={door.gameObject.name}, m_SceneToLoad={sceneToLoad})");
 
                     if (DeferDoorForFade(door)) return false;

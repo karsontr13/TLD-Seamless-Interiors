@@ -711,7 +711,7 @@ namespace SeamlessInteriors
             // have switched the player's decorations off (see RepairSpawnedPlaceables).
             RepairSpawnedPlaceables(instance);
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[SAVE-LOAD-FIX] {instance.Config.InteriorSceneBaseName} isInside={isInside} | pos={playerTransform.position}");
 
             // Shell and interior must be exact opposites, unless the building is parked, where the shell stays on with the player inside (see KeepParkedShellOn in WindowPortals.cs).
@@ -723,7 +723,7 @@ namespace SeamlessInteriors
 
             if (shellActiveWrong || interiorActiveWrong)
             {
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[SAVE-LOAD-FIX] {instance.Config.InteriorSceneBaseName} wrong visibility detected, correcting.");
                 ApplyInitialSyncState(instance, playerTransform.position);
             }
@@ -745,7 +745,7 @@ namespace SeamlessInteriors
                     float heightDiff = restoredWorldPosition.y - playerTransform.position.y;
                     GameManager.GetPlayerManagerComponent().TeleportPlayer(restoredWorldPosition, restoredWorldRotation);
 
-                    if (s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.Info($"[SAVE-LOAD-FIX] Corrected using the saved local position: {restoredWorldPosition} (up: {heightDiff:F2}m)");
                 }
                 else
@@ -757,7 +757,7 @@ namespace SeamlessInteriors
                     if (heightDiff > 0.1f)
                     {
                         playerTransform.position = correctedPosition;
-                        if (s_DebugBounds)
+                        if (ModLogger.IsVerbose)
                             ModLogger.Info($"[SAVE-LOAD-FIX] Player Y corrected (raycast fallback): {playerTransform.position} (up: {heightDiff:F2}m)");
                     }
                 }

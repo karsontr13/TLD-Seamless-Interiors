@@ -31,7 +31,7 @@ namespace SeamlessInteriors
                 if (jsonPath != null && SaveStore.Exists(jsonPath))
                 {
                     SaveStore.Delete(jsonPath);
-                    if (s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.Info($"[NEW GAME] Old Placeable JSON deleted: {jsonPath}");
                 }
 
@@ -39,7 +39,7 @@ namespace SeamlessInteriors
                 if (gearJsonPath != null && SaveStore.Exists(gearJsonPath))
                 {
                     SaveStore.Delete(gearJsonPath);
-                    if (s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.Info($"[NEW GAME] Old Gear JSON deleted: {gearJsonPath}");
                 }
 
@@ -47,7 +47,7 @@ namespace SeamlessInteriors
                 if (containerJsonPath != null && SaveStore.Exists(containerJsonPath))
                 {
                     SaveStore.Delete(containerJsonPath);
-                    if (s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.Info($"[NEW GAME] Old Container JSON deleted: {containerJsonPath}");
                 }
 
@@ -55,7 +55,7 @@ namespace SeamlessInteriors
                 if (statePath != null && SaveStore.Exists(statePath))
                 {
                     SaveStore.Delete(statePath);
-                    if (s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.Info($"[NEW GAME] Old interaction state JSON deleted: {statePath}");
                 }
 
@@ -63,7 +63,7 @@ namespace SeamlessInteriors
                 if (junkPath != null && SaveStore.Exists(junkPath))
                 {
                     SaveStore.Delete(junkPath);
-                    if (s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.Info($"[NEW GAME] Old junk state JSON deleted: {junkPath}");
                 }
                 instance.JunkCleared = false;
@@ -71,7 +71,7 @@ namespace SeamlessInteriors
                 // The pre-mod import marker and its backup belong to the previous save that reused this slot name, so they are cleared.
                 ClearLegacyImportFiles(instance);
 
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[NEW GAME DETECTED] {instance.Config.InteriorSceneBaseName} loot lock reset! Items will spawn.");
             }
         }
@@ -149,7 +149,7 @@ namespace SeamlessInteriors
                         deletedRogueCount++;
                     }
                 }
-                if (s_DebugBounds) ModLogger.Info($"[Rogue-Cleanup] {instance.Config.ResolvedInstanceId}: Force cleared {deletedRogueCount} rogue objects.");
+                if (ModLogger.IsVerbose) ModLogger.Info($"[Rogue-Cleanup] {instance.Config.ResolvedInstanceId}: Force cleared {deletedRogueCount} rogue objects.");
             }
             else
             {
@@ -459,7 +459,7 @@ namespace SeamlessInteriors
                     count++;
                 }
             }
-            if (s_DebugBounds && count > 0) ModLogger.Info($"[L&F-CLEANUP] Destroyed {count} InaccessibleGear boxes.");
+            if (ModLogger.IsVerbose && count > 0) ModLogger.Info($"[L&F-CLEANUP] Destroyed {count} InaccessibleGear boxes.");
         }
 
         // Gives every item in a clone a stable, unique id derived from the building and

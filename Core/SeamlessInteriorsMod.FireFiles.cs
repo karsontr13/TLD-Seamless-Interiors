@@ -20,7 +20,7 @@ namespace SeamlessInteriors
             foreach (var instance in ActiveInteriors.Values)
                 if (SaveFireState(instance)) written++;
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[FIRE-FILE] Fire states written for {written} buildings.");
         }
 

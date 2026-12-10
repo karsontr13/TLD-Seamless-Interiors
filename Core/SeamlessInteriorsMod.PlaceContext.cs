@@ -227,7 +227,7 @@ namespace SeamlessInteriors
                 s_ContextPlace = place;
                 s_PlaceChangedAt = Time.time;
                 for (int index = 0; index < s_ModComponents.Count; index++) VisitModComponent(s_ModComponents[index], place, false);
-                if (!first && s_DebugBounds) ModLogger.Info($"[PLACE-CONTEXT] The player is now in {(place == REGION_PLACE ? region : place)}; {s_ModComponents.Count} mod components were updated for the new place.");
+                if (!first && ModLogger.IsVerbose) ModLogger.Info($"[PLACE-CONTEXT] The player is now in {(place == REGION_PLACE ? region : place)}; {s_ModComponents.Count} mod components were updated for the new place.");
             }
 
             int count = s_ModComponents.Count;

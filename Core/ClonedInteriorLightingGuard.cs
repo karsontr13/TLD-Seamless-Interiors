@@ -89,7 +89,7 @@ namespace SeamlessInteriors
                 s_ExteriorAmbient = AmbientState.Capture();
                 s_HasExteriorAmbient = true;
 
-                if (SeamlessInteriorsMod.s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[LIGHT-OWNER] {next.Config.ResolvedInstanceId} took ownership of the global lighting.");
             }
             else if (next == null)
@@ -99,10 +99,10 @@ namespace SeamlessInteriors
                 // The room's manager left its tint in _LightingStrength; vanilla resets it on the region load.
                 Il2Cpp.LightingManager.SetLightingStrengthDefault();
 
-                if (SeamlessInteriorsMod.s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[LIGHT-OWNER] Ownership released ({(previous != null ? previous.Config.ResolvedInstanceId : "?")}), the outside-world ambient was restored.");
             }
-            else if (SeamlessInteriorsMod.s_DebugBounds)
+            else if (ModLogger.IsVerbose)
             {
                 // Interior to interior (e.g. the basement door). The outdoor backup is kept.
                 ModLogger.Info($"[LIGHT-OWNER] Ownership handed over: {(previous != null ? previous.Config.ResolvedInstanceId : "?")} -> {next.Config.ResolvedInstanceId}");
@@ -125,7 +125,7 @@ namespace SeamlessInteriors
                     s_OwnerAmbient = cached;
                     s_HasOwnerAmbient = true;
 
-                    if (SeamlessInteriorsMod.s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.Info($"[LIGHT-OWNER] {next.Config.ResolvedInstanceId}: the interior ambient left over from the previous visit was reapplied.");
                 }
             }
@@ -261,7 +261,7 @@ namespace SeamlessInteriors
 
             // Diagnostics (F7): the moment the owner's ambient is first established. If
             // this line never appears, the interior's lighting manager is not writing ambient.
-            if (firstWrite && SeamlessInteriorsMod.s_DebugBounds)
+            if (firstWrite && ModLogger.IsVerbose)
                 ModLogger.Info($"[LIGHT-OWNER] {s_Owner.Config.ResolvedInstanceId}: the interior ambient was installed (mode={s_OwnerAmbient.Mode}, light={s_OwnerAmbient.Light}) - the outside-world writer is now blocked.");
         }
 
@@ -464,7 +464,7 @@ namespace SeamlessInteriors
 
         public static void LogOnce(SeamlessInteriorInstance instance, Object component, string what)
         {
-            if (!SeamlessInteriorsMod.s_DebugBounds) return;
+            if (!ModLogger.IsVerbose) return;
             if (component == null) return;
             if (!s_LoggedInstanceIds.Add(component.GetInstanceID())) return;
 

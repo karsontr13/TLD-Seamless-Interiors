@@ -152,7 +152,7 @@ namespace SeamlessInteriors
                 instance.ParkedFireSecondsLeft.Add(fire.GetRemainingLifeTimeSeconds());
             }
 
-            if (s_DebugBounds && instance.ParkedFires.Count > 0)
+            if (ModLogger.IsVerbose && instance.ParkedFires.Count > 0)
             {
                 ModLogger.Info($"[CLOSED-TIME] {instance.Config.ResolvedInstanceId}: {instance.ParkedFires.Count} fires keep heating the building while it is parked.");
             }
@@ -213,7 +213,7 @@ namespace SeamlessInteriors
             foreach (var evolve in evolvers)
                 if (evolve != null) instance.ClosedEvolveItems.Add(evolve);
 
-            if (s_DebugBounds && (instance.ClosedFires.Count > 0 || instance.ClosedCookingPots.Count > 0
+            if (ModLogger.IsVerbose && (instance.ClosedFires.Count > 0 || instance.ClosedCookingPots.Count > 0
                                   || instance.ClosedLamps.Count > 0 || instance.ClosedTorches.Count > 0
                                   || instance.ClosedFlares.Count > 0 || instance.ClosedEvolveItems.Count > 0))
             {

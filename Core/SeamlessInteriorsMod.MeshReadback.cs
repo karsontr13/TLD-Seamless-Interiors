@@ -116,7 +116,7 @@ namespace SeamlessInteriors
                 vertices = read;
                 triangles = otherTriangles;
 
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[MESH-READ] '{mesh.name}': {vertexCount} corners and {indexCount / 3} triangles were read from the GPU.");
                 return true;
             }

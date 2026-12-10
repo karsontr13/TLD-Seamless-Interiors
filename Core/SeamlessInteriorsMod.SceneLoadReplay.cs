@@ -122,7 +122,7 @@ namespace SeamlessInteriors
             string line = $"{LOAD_TAG} {record.BuildingId}: interior scene loaded for mods - {ran} patches ran, {created} objects added " +
                           $"({sceneLocal} of them in scene coordinates), {record.ActiveBefore.Count} objects changed visibility.";
             if (!s_ReportedFirstLoad) { s_ReportedFirstLoad = true; ModLogger.Info(line); }
-            else if (s_DebugBounds) ModLogger.Info(line);
+            else if (ModLogger.IsVerbose) ModLogger.Info(line);
         }
 
         // Every frame: a load that waited for the view runs once the player is still in that building and the view is on.
@@ -163,7 +163,7 @@ namespace SeamlessInteriors
                 if (visit != null) UnityEngine.Object.Destroy(visit.gameObject);
             }
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[BUILDING-LOAD] {record.BuildingId}: the interior scene was unloaded for mods - {record.Created.Count} objects were deleted, {record.ActiveBefore.Count} objects were put back as they were.");
         }
 
@@ -218,7 +218,7 @@ namespace SeamlessInteriors
             string line = $"{LOAD_TAG} {instance.Config.ResolvedInstanceId}: loaded for mods at first build - {ran} patches ran, " +
                           $"{created} objects added to the building ({sceneLocal} of them in scene coordinates).";
             if (!s_ReportedFirstContent) { s_ReportedFirstContent = true; ModLogger.Info(line); }
-            else if (s_DebugBounds) ModLogger.Info(line);
+            else if (ModLogger.IsVerbose) ModLogger.Info(line);
         }
 
         // ─── The load itself ───

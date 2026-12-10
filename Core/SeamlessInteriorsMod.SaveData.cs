@@ -53,7 +53,7 @@ namespace SeamlessInteriors
                         SaveStore.Write(PlayerLocalRotationEntry, System.FormattableString.Invariant($"{localRotation.x:R},{localRotation.y:R},{localRotation.z:R},{localRotation.w:R}"));
                         localTransformWritten = true;
 
-                        if (s_DebugBounds)
+                        if (ModLogger.IsVerbose)
                             ModLogger.Info($"[SAVE-STATE] Player local position saved: {localPosition} rot: {localRotation.eulerAngles}");
                     }
                     break;
@@ -69,7 +69,7 @@ namespace SeamlessInteriors
 
             SaveStore.Write(PlayerInsideEntry, string.IsNullOrEmpty(insideInstanceId) ? PlayerOutsideValue : insideInstanceId);
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[SAVE-STATE] Player save position: {(string.IsNullOrEmpty(insideInstanceId) ? "outside" : insideInstanceId)}");
         }
 
@@ -352,7 +352,7 @@ namespace SeamlessInteriors
             // has to be re-created from scratch on the next load. See SaveSpawnedPlaceables.
             SaveSpawnedPlaceables(instance, strays);
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[PLACEABLE-SAVE] {instance.Config.InteriorSceneBaseName}: {entries.Count} Placeables saved ({movedCount} moved): {path}");
 
             // Reported at normal level: anything counted was standing outside the clone and has just been written into the building's save file.
@@ -530,7 +530,7 @@ namespace SeamlessInteriors
                 }
                 catch (System.Exception exception)
                 {
-                    if (s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.ErrorOnce($"[SPAWN-PLACEABLE-SAVE] '{placeable.gameObject.name}' could not be saved", exception);
                 }
             }
@@ -538,7 +538,7 @@ namespace SeamlessInteriors
             entries.AddRange(instance.OrphanSpawnEntries);
             SaveStore.Write(path, "[\n" + string.Join(",\n", entries) + "\n]");
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[SPAWN-PLACEABLE-SAVE] {instance.Config.ResolvedInstanceId}: {entries.Count} placed objects saved.");
         }
 
@@ -812,7 +812,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.ErrorOnce($"[SPAWN-PLACEABLE] '{guid}' could not be applied", exception);
                 return null;
             }
@@ -836,7 +836,7 @@ namespace SeamlessInteriors
                 foreach (var container in placeable.GetComponentsInChildren<Il2Cpp.Container>(true))
                     if (container != null) movedContainers.Add(container);
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[PLACEABLE-SAVE] MOVED object: guid={placeable.m_Guid} parent={placeable.transform.parent?.name ?? "ROOT"} relPos={relativePosition}");
         }
 
@@ -859,7 +859,7 @@ namespace SeamlessInteriors
             string path = GetPlaceableEntryName(instance);
             if (path == null || !SaveStore.Exists(path))
             {
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[PLACEABLE-LOAD] {instance.Config.InteriorSceneBaseName} save file not found, skipping.");
                 return;
             }
@@ -965,7 +965,7 @@ namespace SeamlessInteriors
                 if (distance > 0.05f)
                 {
                     changedCount++;
-                    if (s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.Info($"[PLACEABLE-LOAD] CHANGED guid={placeable.m_Guid} dist={distance:F3} newWorldPos={targetWorldPosition}");
                 }
             }
@@ -1017,7 +1017,7 @@ namespace SeamlessInteriors
                     if (distance > 0.05f)
                     {
                         changedCount++;
-                        if (s_DebugBounds)
+                        if (ModLogger.IsVerbose)
                             ModLogger.Info($"[PLACEABLE-LOAD] MOVED-RESTORED guid={placeable.m_Guid} dist={distance:F3} newWorldPos={targetWorldPosition}");
                     }
                 }
@@ -1031,7 +1031,7 @@ namespace SeamlessInteriors
             if (protectedUnstable > 0)
                 ModLogger.Info($"[PLACEABLE-LOAD] {instance.Config.ResolvedInstanceId}: {protectedUnstable} objects whose guid did not match an older save were kept switched on.");
 
-            if (s_DebugBounds || protectedSpawned > 0 || carriedHidden > 0)
+            if (ModLogger.IsVerbose || protectedSpawned > 0 || carriedHidden > 0)
                 ModLogger.Info($"[PLACEABLE-LOAD] {instance.Config.InteriorSceneBaseName}: {restoredCount}/{guidToPlacement.Count} Placeables restored ({changedCount} changed, {protectedSpawned} placed objects protected from being disabled, {carriedHidden} objects hidden because they are in the player's backpack).");
         }
 
@@ -1296,7 +1296,7 @@ namespace SeamlessInteriors
             yield return null;
             yield return null;
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[FIRE-RESTORE] Waited {waited:F2}s, {registered} clone fire objects registered with FireManager, applying fire data.");
 
             // Diagnostics (verbose only, see SeamlessInteriorsMod.FireDiagnostics.cs).
@@ -1550,7 +1550,7 @@ namespace SeamlessInteriors
                     fire.transform.position = position;
                     fire.transform.rotation = rotation;
 
-                    if (s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                     {
                         bool lit = false; float life = 0f;
                         try { lit = fire.IsBurning(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] fire.IsBurning failed", exception); }
@@ -1797,7 +1797,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception)
             {
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.ErrorOnce($"[GEAR-SAVE] SerializeToString error: {gearName}", exception);
             }
 
@@ -1908,7 +1908,7 @@ namespace SeamlessInteriors
 
             // Saved = items standing in the world. Skipped = container contents, items the
             // player took and eliminated loot candidates (see ShouldPersistGear).
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
             {
                 ModLogger.Info($"[GEAR-TEST] {instance.Config.InteriorSceneBaseName}: {entries.Count} items saved ({extraCount} extra), {skippedCount} skipped (in a container/taken/filtered out): {path}");
 
@@ -1939,7 +1939,7 @@ namespace SeamlessInteriors
             entries.Add(BuildGearEntryJson(gear, interiorTransform));
             s_GearAdoptedByRoomFile.Add(gear);
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[GEAR-SAVE] EXTRA object: {gear.gameObject.name} parent={gear.transform.parent?.name ?? "ROOT"} posKey={positionKey}");
 
             return true;
@@ -2121,7 +2121,7 @@ namespace SeamlessInteriors
             string path = GetInactiveSceneGearEntryName(instance);
             if (path == null || !SaveStore.Exists(path))
             {
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[GEAR-RESTORE] {instance.Config.InteriorSceneBaseName} gear save file not found, skipping.");
                 yield break;
             }
@@ -2140,7 +2140,7 @@ namespace SeamlessInteriors
                     yield break;
                 }
 
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[GEAR-RESTORE] {instance.Config.InteriorSceneBaseName} has no saved gear, the template loot will be cleared.");
             }
 
@@ -2179,7 +2179,7 @@ namespace SeamlessInteriors
             // holds dead references and has to be refreshed.
             SceneScan.InvalidateVolatile();
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[GEAR-RESTORE] {instance.Config.InteriorSceneBaseName}: {deletedCount} existing gear items deleted (duplicate prevention).");
 
             // Warm the asset cache first: asking for the distinct prefab names asynchronously turns almost all cold synchronous loads into warm ones; the handles are not released.
@@ -2330,7 +2330,7 @@ namespace SeamlessInteriors
 
                 if (prefab == null)
                 {
-                    if (s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.Info($"[GEAR-RESTORE] PREFAB NOT FOUND: {cleanName} (original: {entry.name})");
                     return null;
                 }
@@ -2381,7 +2381,7 @@ namespace SeamlessInteriors
                 SetModGuid(guidComponent, entry.guid);
             }
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[GEAR-RESTORE] SPAWNED: {entry.name} worldPos={worldPosition} stateful={(!string.IsNullOrEmpty(entry.serialized))}");
             return spawned;
         }
@@ -2496,7 +2496,7 @@ namespace SeamlessInteriors
                 }
                 catch (System.Exception exception)
                 {
-                    if (s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.ErrorOnce($"[CONTAINER-SAVE] Serialize error: {matchKey}", exception);
                     continue;
                 }
@@ -2512,7 +2512,7 @@ namespace SeamlessInteriors
                             $"\"px\":{localPosition.x:R},\"py\":{localPosition.y:R},\"pz\":{localPosition.z:R}," +
                             $"\"data\":\"{escapedData}\"}}");
 
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[CONTAINER-SAVE] Saved: {matchKey} dataLen={serialized.Length}");
             }
 
@@ -2520,7 +2520,7 @@ namespace SeamlessInteriors
             string json = "[\n" + string.Join(",\n", entries) + "\n]";
             SaveStore.Write(path, json);
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[CONTAINER-SAVE] {instance.Config.InteriorSceneBaseName}: {entries.Count} containers saved: {path}");
         }
 
@@ -2589,7 +2589,7 @@ namespace SeamlessInteriors
             string path = GetContainerEntryName(instance);
             if (path == null || !SaveStore.Exists(path))
             {
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[CONTAINER-LOAD] {instance.Config.InteriorSceneBaseName} container save file not found, skipping.");
                 yield break;
             }
@@ -2607,7 +2607,7 @@ namespace SeamlessInteriors
             }
             if (records.Count == 0)
             {
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[CONTAINER-LOAD] {instance.Config.InteriorSceneBaseName}: no container data in the file.");
                 yield break;
             }
@@ -2704,7 +2704,7 @@ namespace SeamlessInteriors
                 {
                     missed++;
                     instance.OrphanContainerEntries.Add(records[recordIndex].raw);
-                    if (s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.Info($"[CONTAINER-LOAD] NO MATCH: key='{records[recordIndex].key}' name='{records[recordIndex].name}' pos={records[recordIndex].position}");
                     continue;
                 }
@@ -2721,7 +2721,7 @@ namespace SeamlessInteriors
                     }
                     restoredCount++;
 
-                    if (s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.Info($"[CONTAINER-LOAD] RESTORED: {keys[index]} loadedItems={loadedItems.Count}");
                 }
                 catch (System.Exception exception)
@@ -2741,7 +2741,7 @@ namespace SeamlessInteriors
             if (worstKey != null)
                 ModLogger.Info($"[PERF-CONTAINER] {instance.Config.ResolvedInstanceId}: most expensive '{worstKey}' {worstItems} items, {worstMilliseconds:F1} ms");
 
-            if (missed > 0 || s_DebugBounds)
+            if (missed > 0 || ModLogger.IsVerbose)
             {
                 ModLogger.Info($"[CONTAINER-LOAD] {instance.Config.InteriorSceneBaseName}: {restoredCount}/{records.Count} containers restored (position={byPosition}, old key={byKey}, name={byName}), {missed} did not match. The clone has {containers.Length} containers.");
             }

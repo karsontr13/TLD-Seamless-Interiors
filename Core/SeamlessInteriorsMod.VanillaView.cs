@@ -85,7 +85,7 @@ namespace SeamlessInteriors
                 ForgetSpaceOnPlayer(s_EnteredSpace);
                 // Its interior unloads for mods (SeamlessInteriorsMod.SceneLoadReplay.cs).
                 UnloadBuildingForMods();
-                if (s_DebugBounds) ModLogger.Info($"[VANILLA-SPACE] {s_EnteredSpaceId}: the player left the game's indoor space.");
+                if (ModLogger.IsVerbose) ModLogger.Info($"[VANILLA-SPACE] {s_EnteredSpaceId}: the player left the game's indoor space.");
                 s_EnteredSpace = null;
                 s_EnteredSpaceId = null;
             }
@@ -164,7 +164,7 @@ namespace SeamlessInteriors
         // With verbose logging on, a line every 15 game minutes inside a building, so a time skip leaves a curve.
         internal static void TickIndoorReadout()
         {
-            if (!s_DebugBounds || s_EnteredSpaceId == null)
+            if (!ModLogger.IsVerbose || s_EnteredSpaceId == null)
             {
                 s_NextReadoutHours = -1f;
                 return;
@@ -215,7 +215,7 @@ namespace SeamlessInteriors
                     s_ReportedFirstSpace = true;
                     ModLogger.Info($"[VANILLA-SPACE] {id}: the player entered the game's own indoor space.");
                 }
-                else if (s_DebugBounds)
+                else if (ModLogger.IsVerbose)
                 {
                     ModLogger.Info($"[VANILLA-SPACE] {id}: the player entered the indoor space.");
                 }
@@ -450,7 +450,7 @@ namespace SeamlessInteriors
                 s_ReportedShield = true;
                 ModLogger.Info($"[SCENE-SHIELD] Other mods were not told that the template scene '{sceneName}' {eventName}; later ones are logged only with verbose logging on.");
             }
-            else if (s_DebugBounds)
+            else if (ModLogger.IsVerbose)
             {
                 ModLogger.Info($"[SCENE-SHIELD] Template scene '{sceneName}' {eventName}: only SI was told.");
             }
@@ -567,7 +567,7 @@ namespace SeamlessInteriors
                 s_ReportedSceneView = true;
                 ModLogger.Info($"[SCENE-VIEW] {instance.Config.ResolvedInstanceId}: mods see the interior scene '{s_ViewInteriorScene}'.");
             }
-            else if (s_DebugBounds)
+            else if (ModLogger.IsVerbose)
             {
                 ModLogger.Info($"[SCENE-VIEW] {instance.Config.ResolvedInstanceId}: interior scene '{s_ViewInteriorScene}'.");
             }

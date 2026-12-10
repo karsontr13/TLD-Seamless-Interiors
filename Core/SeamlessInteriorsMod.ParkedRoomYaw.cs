@@ -34,7 +34,7 @@ namespace SeamlessInteriors
             {
                 instance.MasterInterior.transform.rotation = Quaternion.AngleAxis(byHand.RoomTurnDegrees, Vector3.up) * instance.MasterInterior.transform.rotation;
                 instance.ParkedYawCorrection = byHand.RoomTurnDegrees;
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[ROOM-TURN] {instance.Config.ResolvedInstanceId}: room turned {byHand.RoomTurnDegrees:F1} degrees to match its building, as set by hand for this building.");
                 return;
             }
@@ -120,7 +120,7 @@ namespace SeamlessInteriors
 
             // The refusal above is always logged. A turn that went through is routine, and is said
             // only with Verbose Logging on (F7).
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[ROOM-TURN] {id}: room turned {bestYaw:F1} degrees to match its building, {bestMatched} windows lined up (the room has {openings.Count}, the building {spots.Length}), on average {Mathf.Sqrt(bestMeanSquaredDistance):F2} m from their twins; comparing the two objects' rotations alone would give {transformYaw:F1} degrees.");
         }
 

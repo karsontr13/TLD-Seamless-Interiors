@@ -21,7 +21,7 @@ namespace SeamlessInteriors
             {
                 s_StolenFireData = text;
 
-                if (SeamlessInteriorsMod.s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[FIRE-STEAL] Fire data copied successfully ({text.Length} characters).");
             }
         }
@@ -40,7 +40,7 @@ namespace SeamlessInteriors
 
         public static void Postfix(string __result)
         {
-            if (!SeamlessInteriorsMod.s_DebugBounds) return;
+            if (!ModLogger.IsVerbose) return;
 
             SeamlessInteriorsMod.DumpFireState("at-save");
             SeamlessInteriorsMod.DumpFireBlob(__result, "save");

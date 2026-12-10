@@ -200,7 +200,7 @@ namespace SeamlessInteriors
                     TeardownOutsideInPortals();
                     if (droppedId != null) s_OutsideInRetriesLeft.Remove(droppedId);
 
-                    if (s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.Info($"[OUTSIDE-IN] {droppedId}: window frost and snow taken down ({(alive ? $"building is {droppedAt:F0} m away" : "the building no longer exists")}, took {dropTimer.Elapsed.TotalMilliseconds:F1} ms). Buildings still set up: {s_OutsideInBuildings.Count}.");
                 }
             }

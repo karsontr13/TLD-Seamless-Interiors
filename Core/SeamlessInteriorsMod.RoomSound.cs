@@ -321,7 +321,7 @@ namespace SeamlessInteriors
             if (interiorWrong) AkSoundEngine.SetState(Il2CppAK.STATES.INTERIORSTATES.GROUP, Il2CppAK.STATES.INTERIORSTATES.STATE.NONE);
 
             s_SoundStateCorrections++;
-            if (s_SoundStateCorrections <= 5 || s_DebugBounds)
+            if (s_SoundStateCorrections <= 5 || ModLogger.IsVerbose)
                 ModLogger.Info($"[ROOM-SOUND] {region}: the sound engine was set for an interior (Scene {scene}, InteriorStates {interior}); the region's own values were put back (Scene {s_RegionSceneState}). Correction {s_SoundStateCorrections}.");
         }
 

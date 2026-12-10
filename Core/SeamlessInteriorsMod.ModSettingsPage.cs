@@ -208,7 +208,7 @@ namespace SeamlessInteriors
                 GroundGlowStrength = Mathf.Clamp(s_PrefWindowGroundGlowStrength?.Value ?? 1f, 0f, 2f);
                 ChimneySmoke = s_PrefEnableChimneySmoke?.Value ?? true;
                 MoonlightIndoors = IndoorMoonlightShare;
-                VerboseLogging = s_DebugBounds;
+                VerboseLogging = ModLogger.IsVerbose;
                 PerformanceReport = PerfProbe.On;
                 RefreshGUI();
             }
@@ -245,7 +245,7 @@ namespace SeamlessInteriors
                 Set(s_PrefIndoorMoonlightShare, MoonlightIndoors);
 
                 // These two are held outside their entries while the game runs (F7, Shift+F6).
-                s_DebugBounds = VerboseLogging;
+                ModLogger.IsVerbose = VerboseLogging;
                 Set(s_PrefVerboseLogging, VerboseLogging);
                 if (PerfProbe.On != PerformanceReport) PerfProbe.SetEnabled(PerformanceReport, false);
                 Set(s_PrefEnablePerfProbe, PerformanceReport);

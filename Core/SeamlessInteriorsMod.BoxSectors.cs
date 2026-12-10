@@ -44,7 +44,7 @@ namespace SeamlessInteriors
                 return;
             }
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[SECTOR] {instance.Config.ResolvedInstanceId}: {filed} decorations filed again under the sector they stand in.");
         }
 

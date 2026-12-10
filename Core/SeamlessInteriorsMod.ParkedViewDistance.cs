@@ -42,7 +42,7 @@ namespace SeamlessInteriors
             Camera.onPostRender += s_ParkedViewPostRender;
             s_ParkedViewHooked = true;
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[PARKED-VIEW] {instance.Config.ResolvedInstanceId}: the player's camera draws {s_ParkedViewDistance:F0} m while in this room, which is {roomReach:F0} m corner to corner.");
         }
 

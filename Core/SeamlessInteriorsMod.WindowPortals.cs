@@ -769,10 +769,10 @@ namespace SeamlessInteriors
                 }
             }
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[WINPORTAL] {shellName}: how far each window's frame stands out from its glass, in cm: {viewStartReport}(? = could not be measured, 4.0 used). The view out of each window starts half a millimeter PAST that (halfway to anything hung just beyond it), or half a millimeter short of a shutter closed nearer than the frame, shown in brackets.");
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[WINPORTAL] {shellName}: {s_WindowPortalPairedCount} of {s_WindowPortalOpenings.Count} room windows matched to a window on the outside of the building.");
 
             // The windows of one wall group look out past the outermost of their building panes, so every member's view starts where the group's outermost pane does.
@@ -828,7 +828,7 @@ namespace SeamlessInteriors
             else if (s_WindowPortalInstanceId != null) SetRoomWindowCleaned(s_WindowPortalInstanceId, openingIndex, cleared);
             else ApplyWindowPane(openingIndex, cleared);
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[WINPORTAL] window {openingIndex}: glass and snow {((cleared ? "removed." : "put back."))}");
         }
 
@@ -1024,7 +1024,7 @@ namespace SeamlessInteriors
             renderer.lightProbeUsage = pane.lightProbeUsage;
             renderer.reflectionProbeUsage = pane.reflectionProbeUsage;
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[WINPORTAL] A pane of glass made for an opening with none: {holeWidth * 100f:F0} x {holeHeight * 100f:F0} cm, wearing the frost of '{pane.gameObject.name}' ({paneWidth * 100f:F0} x {paneHeight * 100f:F0} cm) {(onItsSide ? "turned on its side" : "upright")}.");
             return renderer;
         }
@@ -1197,7 +1197,7 @@ namespace SeamlessInteriors
             BeginIndoorMoonlight();         // see IndoorMoonlight.cs
             QueueGlassSnow(instance, id);   // see WindowSnow.BuildingToRoom.cs
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[WINPORTAL] {id}: {openings.Count} window views out of the room ready, at most {s_WindowPortalSlotCount} drawn at once.");
 
             return true;
@@ -1409,7 +1409,7 @@ namespace SeamlessInteriors
                 s_RowHiddenRoomObjects.Add(renderer);
                 hidden++;
             }
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[WINPORTAL] {instance.Config.InstanceId}: {hidden} room objects hidden by the building's row.");
         }
 
@@ -1448,7 +1448,7 @@ namespace SeamlessInteriors
                 shown++;
             }
 
-            if (s_DebugBounds || left > 0)
+            if (ModLogger.IsVerbose || left > 0)
                 ModLogger.Info($"[WINPORTAL] {instance.Config.ResolvedInstanceId}: windows with no view show the game's painted pane: {shown} painted backdrops on{((left > 0 ? $", {left} left off because they sit under an object switched off for some other reason." : "."))}");
         }
 
@@ -1693,7 +1693,7 @@ namespace SeamlessInteriors
             if (ActiveInteriors.TryGetValue(wearerId, out wearer)
                 && wearer != null && wearer.MasterInterior != room) return;
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[WINPORTAL] {s_WindowPortalInstanceId}: the views out of the windows were taken down before the room is copied, so the copy gets the room's own glass.");
             TeardownWindowPortals();
         }

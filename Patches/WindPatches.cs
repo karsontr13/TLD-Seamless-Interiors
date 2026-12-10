@@ -27,7 +27,7 @@ namespace SeamlessInteriors
             // occlusion handles the volume. Leaving ForceStopped=true kills it entirely.
             __instance.m_WindAudioForceStopped = false;
 
-            if (SeamlessInteriorsMod.s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[WIND-FIX-PRE] ForceStopped was set to false before Wind.Start, playerInside={playerInside}");
         }
 
@@ -67,7 +67,7 @@ namespace SeamlessInteriors
             if (!playerInside)
             {
                 // Outdoors the vanilla behaviour is already correct.
-                if (SeamlessInteriorsMod.s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info("[WIND-FIX] The player is outside, the wind was left alone.");
                 yield break;
             }
@@ -75,7 +75,7 @@ namespace SeamlessInteriors
             // Indoors: make sure a wind loop exists; this call never stops one (see MakeWindLoopFollowThePlayer in RoomSound.cs).
             SeamlessInteriorsMod.ApplyOutdoorWindForInsideState(true, "wind-start-postfix");
 
-            if (SeamlessInteriorsMod.s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[WIND-FIX] The player is inside; the outdoor wind loop was set by the indoor rule, id={wind.m_WindLoopAudioInstance}");
         }
     }

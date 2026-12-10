@@ -121,7 +121,7 @@ namespace SeamlessInteriors
 
         private static void ReportChallengeOnce(string challenge, string scene, string result)
         {
-            if (s_ReportedChallenge && !s_DebugBounds) return;
+            if (s_ReportedChallenge && !ModLogger.IsVerbose) return;
             s_ReportedChallenge = true;
             ModLogger.Info($"[CHALLENGE] {challenge}: SI building '{scene}' -> {(string.IsNullOrEmpty(result) ? "(not listed)" : result)}");
         }

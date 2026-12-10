@@ -61,7 +61,7 @@ namespace SeamlessInteriors
                 s_WallBlockers.Add(new WallBlocker { Collider = collider, Minimum = bounds.min, Maximum = bounds.max });
             }
             if (s_WindowHiddenFrames.Length < windowCount) s_WindowHiddenFrames = new int[windowCount];
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[HIDDEN-WINDOW] {instance.Config.ResolvedInstanceId}: {s_WallBlockers.Count} wall colliders can hide a window from the player.");
         }
 

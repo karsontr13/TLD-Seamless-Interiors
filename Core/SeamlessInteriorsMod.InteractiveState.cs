@@ -67,7 +67,7 @@ namespace SeamlessInteriors
                 }
                 catch (System.Exception exception)
                 {
-                    if (s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.ErrorOnce($"[STATE-SAVE] Serialize error: {typeTag} '{component.gameObject.name}'", exception);
                     continue;
                 }
@@ -79,7 +79,7 @@ namespace SeamlessInteriors
                 // On a key clash (guid-less fallback path) the entry is skipped, since an ambiguous entry could be applied to the wrong object.
                 if (!usedKeys.Add(uniqueKey))
                 {
-                    if (s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.Warning($"[STATE-SAVE] SKIPPED (ambiguous identity): {uniqueKey}");
                     continue;
                 }
@@ -285,7 +285,7 @@ namespace SeamlessInteriors
             string json = "[\n" + string.Join(",\n", entries) + "\n]";
             SaveStore.Write(path, json);
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[STATE-SAVE] {instance.Config.ResolvedInstanceId}: BreakDown={breakDownCount} Harvestable={harvestableCount} Smashable={smashableCount} OpenClose={openCloserCount} Lock={lockCount} ({entries.Count} total)");
         }
 
@@ -296,7 +296,7 @@ namespace SeamlessInteriors
             string path = GetInteractiveStateEntryName(instance);
             if (path == null || !SaveStore.Exists(path))
             {
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[STATE-LOAD] {instance.Config.ResolvedInstanceId} has no state file, skipping.");
                 return;
             }
@@ -304,7 +304,7 @@ namespace SeamlessInteriors
             var keyToData = ParseStateFile(SaveStore.Read(path));
             if (keyToData.Count == 0)
             {
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[STATE-LOAD] {instance.Config.ResolvedInstanceId}: no state data in the file.");
                 return;
             }
@@ -347,7 +347,7 @@ namespace SeamlessInteriors
                 // The same key twice means the identity is ambiguous: leave it alone.
                 if (!usedKeys.Add(uniqueKey))
                 {
-                    if (s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.Warning($"[STATE-LOAD] SKIPPED (ambiguous identity): {uniqueKey}");
                     continue;
                 }
@@ -355,7 +355,7 @@ namespace SeamlessInteriors
                 if (!keyToData.TryGetValue(uniqueKey, out string data))
                 {
                     missed++;
-                    if (s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.Info($"[STATE-LOAD] NO MATCH: {uniqueKey}");
                     continue;
                 }
@@ -367,7 +367,7 @@ namespace SeamlessInteriors
                 }
                 catch (System.Exception exception)
                 {
-                    if (s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.ErrorOnce($"[STATE-LOAD] Deserialize error: {uniqueKey}", exception);
                 }
             }

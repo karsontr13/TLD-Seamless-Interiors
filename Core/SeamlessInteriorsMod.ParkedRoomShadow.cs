@@ -47,7 +47,7 @@ namespace SeamlessInteriors
             Camera.onPostRender += s_RoomShadowPostRender;
             s_RoomShadowHooked = true;
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[ROOM-SHADOW] {instance.Config.ResolvedInstanceId}: the room's {s_RoomShadowCasters.Count} shadow-casting objects and {s_RoomShadowStandIns.Count} shadow-only stand-ins are silenced while a window camera draws, so the parked room's shadow does not show on the ground outside.");
         }
 
@@ -122,7 +122,7 @@ namespace SeamlessInteriors
             s_RendererSettersResolved = true;
             try { s_SetShadowCastingNative = Il2CppInterop.Runtime.IL2CPP.ResolveICall<RendererIntSetter>("UnityEngine.Renderer::set_shadowCastingMode"); } catch (System.Exception exception) { ModLogger.ErrorOnce("[ROOM-SHADOW] ResolveRendererSetters failed", exception); s_SetShadowCastingNative = null; }
             try { s_SetRendererEnabledNative = Il2CppInterop.Runtime.IL2CPP.ResolveICall<RendererBoolSetter>("UnityEngine.Renderer::set_enabled"); } catch (System.Exception exception) { ModLogger.ErrorOnce("[ROOM-SHADOW] ResolveRendererSetters failed", exception); s_SetRendererEnabledNative = null; }
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[ROOM-SHADOW] Direct engine switches: shadow casting {(s_SetShadowCastingNative != null ? "found" : "not found, setter used")}, renderer on/off {(s_SetRendererEnabledNative != null ? "found" : "not found, setter used")}.");
         }
 

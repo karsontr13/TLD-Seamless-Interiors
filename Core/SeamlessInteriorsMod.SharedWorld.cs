@@ -60,7 +60,7 @@ namespace SeamlessInteriors
                 string guid = ObjectGuid.MaybeGetGuidFromGameObject(objectGuid.gameObject);
                 if (!string.IsNullOrEmpty(guid)) instance.AuthoredGuids.Add(guid);
             }
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[SHARED-ID] {instance.Config.ResolvedInstanceId}: {instance.AuthoredGuids.Count} guids came with the interior.");
         }
 

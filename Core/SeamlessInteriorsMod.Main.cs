@@ -392,7 +392,7 @@ namespace SeamlessInteriors
                 "Verbose Logging",
                 "Writes a log line per object during save/load. Costs noticeable frame time on maps with many interiors - turn on only for troubleshooting (F7 toggles it in-game)."
             );
-            s_DebugBounds = s_PrefVerboseLogging.Value;
+            ModLogger.IsVerbose = s_PrefVerboseLogging.Value;
 
             s_PrefShowSnowKillers = s_PrefCategory.CreateEntry<bool>(
                 "ShowSnowKillers",
@@ -448,7 +448,7 @@ namespace SeamlessInteriors
             ModLogger.Info($"[SETTINGS] Chimney Smoke: {(IsChimneySmokeEnabled ? "ON" : "OFF")}");
             ModLogger.Info($"[SETTINGS] Window Glow: {(IsWindowGlowEnabled ? "ON" : "OFF")} (flicker {(IsWindowGlowFlickerEnabled ? "ON" : "OFF")}, strength {WindowGlowStrength:F2}) (Shift+F9 preview)");
             ModLogger.Info($"[SETTINGS] Window Ground Glow: {(IsWindowGroundGlowEnabled ? "ON" : "OFF")} (strength {WindowGroundGlowStrength:F2})");
-            ModLogger.Info($"[SETTINGS] Verbose Logging: {(s_DebugBounds ? "ON" : "OFF")} (F7)");
+            ModLogger.Info($"[SETTINGS] Verbose Logging: {(ModLogger.IsVerbose ? "ON" : "OFF")} (F7)");
             ModLogger.Info($"[SETTINGS] Fast Door Transitions: {(IsFastInteriorToggleEnabled ? "ON" : "OFF")}");
             ModLogger.Info($"[SETTINGS] Fade Doors Through Black: {(IsDoorFadeEnabled ? "ON" : "OFF")}");
             ModLogger.Info($"[SETTINGS] Performance Report: {(PerfProbe.On ? "ON" : "OFF")}");
@@ -576,16 +576,16 @@ namespace SeamlessInteriors
             // F7: toggle verbose logging.
             if (UnityEngine.Input.GetKeyDown(UnityEngine.KeyCode.F7))
             {
-                s_DebugBounds = !s_DebugBounds;
+                ModLogger.IsVerbose = !ModLogger.IsVerbose;
                 if (s_PrefVerboseLogging != null)
                 {
-                    s_PrefVerboseLogging.Value = s_DebugBounds;
+                    s_PrefVerboseLogging.Value = ModLogger.IsVerbose;
                     MelonPreferences.Save();
                 }
 
-                s_LightingModeMessage = $"Verbose Logging: {(s_DebugBounds ? "ON" : "OFF")}";
+                s_LightingModeMessage = $"Verbose Logging: {(ModLogger.IsVerbose ? "ON" : "OFF")}";
                 s_LightingModeMessageTimer = 3f;
-                ModLogger.Info($"[SETTINGS] Verbose Logging: {(s_DebugBounds ? "ON" : "OFF")}");
+                ModLogger.Info($"[SETTINGS] Verbose Logging: {(ModLogger.IsVerbose ? "ON" : "OFF")}");
                 RefreshSettingsPage();
             }
 
@@ -827,8 +827,6 @@ namespace SeamlessInteriors
         public const float PORTAL_SUPPRESS_WINDOW = 2f;
         public static float s_LastPortalUseTime = -10f;
 
-        public static bool s_DebugBounds = false;
-
         // Authority over "is the player inside" after a load: in the first seconds the saved record is more reliable than the geometric test, until a door is used or the window expires.
         private const float LOAD_STATE_AUTHORITY_WINDOW = 20f;
         private static bool s_LoadStateAuthorityActive = false;
@@ -890,7 +888,7 @@ namespace SeamlessInteriors
 
             // The save says the player was NOT inside this building. Do not trust the
             // doorway bounds false positive - the save file is right.
-            if (geometric && s_DebugBounds)
+            if (geometric && ModLogger.IsVerbose)
                 ModLogger.Info($"[LOAD-STATE] {instance.Config.ResolvedInstanceId}: the geometry said 'inside' but the save says 'outside', following the save.");
 
             return false;
@@ -986,7 +984,7 @@ namespace SeamlessInteriors
             bool looksLikeNewGame = isSupportedExteriorScene && !restoreInProgress
                                     && timeOfDay != null && timeOfDay.GetHoursPlayedNotPaused() < 0.05f;
 
-            if (!looksLikeNewGame && s_DebugBounds && timeOfDay != null && timeOfDay.GetHoursPlayedNotPaused() < 0.05f)
+            if (!looksLikeNewGame && ModLogger.IsVerbose && timeOfDay != null && timeOfDay.GetHoursPlayedNotPaused() < 0.05f)
             {
                 ModLogger.Info($"[NEW GAME] Cleanup SKIPPED (scene={sceneName}, supported={isSupportedExteriorScene}, restore={restoreInProgress}).");
             }
@@ -996,7 +994,7 @@ namespace SeamlessInteriors
                 // The saved local position has to go too; clearing only insideKey would
                 // leave the old clone-scene point in PlayerPrefs and teleport the player there.
                 ClearSavedPlayerInsideState();
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info("[NEW GAME] PlayerInside data left over from a previous save was cleared.");
             }
 
@@ -1043,7 +1041,7 @@ namespace SeamlessInteriors
             {
                 MarkPlayerInside(savedInsideId, "erken bayrak: icerde kaydedilmis");
                 SetAudioOcclusion(true);
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[EARLY-FLAG] The player saved inside ({savedInsideId}), flags were set early.");
             }
 
@@ -1064,7 +1062,7 @@ namespace SeamlessInteriors
                 s_ScreenHeldBlack = true;
                 CameraFade.FadeOut(0f, 0f, null);
                 ShowLoadingOverlay();
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[SCREEN-HOLD] Screen blacked out, {expectedInstanceCount} instances will load.");
 
                 // Safety: force the screen open if the mod is not done within 60 seconds.
@@ -1092,7 +1090,7 @@ namespace SeamlessInteriors
                     if (instance.InteriorPersisted && instance.MasterInterior != null)
                     {
                         instance.MasterInterior.SetActive(true);
-                        if (s_DebugBounds)
+                        if (ModLogger.IsVerbose)
                             ModLogger.Info($"[EARLY-ACTIVATE] Persist flow: {key} activated early (the player saved inside).");
                         MelonCoroutines.Start(ReattachPersistedInterior(instance, true));
                     }
@@ -1316,7 +1314,7 @@ namespace SeamlessInteriors
                 CameraFade.FadeIn(0.5f, 0f, null);
                 MelonCoroutines.Start(FinishPendingArrival());
 
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info("[SCREEN-RELEASE] Persist flow: clones reattached, opening the screen.");
             }
         }
@@ -1429,7 +1427,7 @@ namespace SeamlessInteriors
             {
                 MarkPlayerOutside("scene unloaded: " + sceneName);
             }
-            else if (s_DebugBounds)
+            else if (ModLogger.IsVerbose)
             {
                 ModLogger.Info($"[UNLOAD] The player saved inside ({savedIdOnUnload}), s_IsPlayerInsideClone was preserved.");
             }
@@ -1449,7 +1447,7 @@ namespace SeamlessInteriors
                         instance.MasterInterior.SetActive(false);
                         instance.InteriorPersisted = true;
 
-                        if (s_DebugBounds)
+                        if (ModLogger.IsVerbose)
                             ModLogger.Info($"[PERSIST] {instance.Config.InteriorSceneBaseName} moved to DontDestroyOnLoad.");
 
                         // Scene-bound references are dead; only the clone itself survives.
@@ -1561,7 +1559,7 @@ namespace SeamlessInteriors
             // Black out immediately; FadeOut after BurnInBlack is harmless, they stack.
             Il2Cpp.CameraFade.FadeOut(0f, 0f, null);
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[FADE] {instance.Config.ResolvedInstanceId}: screen blacked out, loading the clone scene...");
 
             // Wait for Run() to complete.
@@ -1583,10 +1581,10 @@ namespace SeamlessInteriors
             {
                 Il2Cpp.CameraFade.FadeIn(0.5f, 0f, null);
 
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[FADE] {instance.Config.ResolvedInstanceId}: clone scene ready, opening the screen.");
             }
-            else if (s_DebugBounds)
+            else if (ModLogger.IsVerbose)
             {
                 ModLogger.Info($"[FADE] {instance.Config.ResolvedInstanceId}: clone scene ready but other instances are still pending, the screen was not opened.");
             }
@@ -1690,7 +1688,7 @@ namespace SeamlessInteriors
                             : fixedPlayerTransform.rotation;
 
                         GameManager.GetPlayerManagerComponent().TeleportPlayer(restoredWorldPosition, restoredWorldRotation);
-                        if (s_DebugBounds)
+                        if (ModLogger.IsVerbose)
                             ModLogger.Info($"[PERSIST-FIX] Corrected using the saved local position: {restoredWorldPosition}");
                     }
                     else
@@ -1700,14 +1698,14 @@ namespace SeamlessInteriors
                         if (correctedPosition.y - fixedPlayerTransform.position.y > 0.1f)
                         {
                             fixedPlayerTransform.position = correctedPosition;
-                            if (s_DebugBounds)
+                            if (ModLogger.IsVerbose)
                                 ModLogger.Info($"[PERSIST-FIX] Player Y corrected (fallback): {correctedPosition}");
                         }
                     }
                 }
             }
 
-            if (s_DebugBounds)
+            if (ModLogger.IsVerbose)
                 ModLogger.Info($"[PERSIST] Clone interior reattached to {instance.Config.ExteriorSceneName}: {instance.Config.InteriorSceneBaseName}");
         }
 
@@ -1785,7 +1783,7 @@ namespace SeamlessInteriors
                         if (savedLocalRotation.HasValue)
                             safeRotation = instance.MasterInterior.transform.rotation * savedLocalRotation.Value;
 
-                        if (s_DebugBounds)
+                        if (ModLogger.IsVerbose)
                             ModLogger.Info($"[EARLY-ACTIVATE] Used the saved local position: local={savedLocalPosition.Value} -> world={safePosition}");
                     }
                     // Priority 1b: no record of where in the room, but the save's own position stands in this parked room, so that spot is where the player was (asked of the real box now that the shell is bound).
@@ -1812,7 +1810,7 @@ namespace SeamlessInteriors
                     GameManager.GetPlayerManagerComponent().TeleportPlayer(safePosition, safeRotation);
                 }
 
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[EARLY-ACTIVATE] Run flow: {instance.Config.ResolvedInstanceId} activated early, the player was spawned inside.");
             }
 
@@ -1889,7 +1887,7 @@ namespace SeamlessInteriors
                             randomSpawnObjectCount++;
                         }
                     }
-                    if (s_DebugBounds)
+                    if (ModLogger.IsVerbose)
                         ModLogger.Info($"[RSO-CLEANUP] {instance.Config.InteriorSceneBaseName}: {randomSpawnObjectCount} RSO components destroyed before SetActive.");
                 }
 
@@ -1903,7 +1901,7 @@ namespace SeamlessInteriors
                 instance.MasterInterior.SetActive(true);
                 stepStart = PerfProbe.Step("first-switch-on", stepStart);
 
-                if (s_DebugBounds)
+                if (ModLogger.IsVerbose)
                     ModLogger.Info($"[GEAR-INIT] {instance.Config.InteriorSceneBaseName} activated invisibly (to trigger container Awake).");
             }
             // Template loot with live physics would fall once the room's colliders go off.
