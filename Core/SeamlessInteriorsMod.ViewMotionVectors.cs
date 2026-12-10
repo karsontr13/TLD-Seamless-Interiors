@@ -97,7 +97,7 @@ namespace SeamlessInteriors
         }
 
         // Called once a frame per view camera after its pose and lens are set and before it draws; roomToBuilding maps a point the camera sees to where it seems to stand for the player.
-        private static void TellTaaHowViewMoves(Camera camera, Camera main, Matrix4x4 roomToBuilding)
+        internal static void TellTaaHowViewMoves(Camera camera, Camera main, Matrix4x4 roomToBuilding)
         {
             if (camera == null || main == null || s_ViewMotionFaulted) return;
             try
@@ -161,7 +161,7 @@ namespace SeamlessInteriors
         }
 
         // The sheets showing that camera's picture this frame.
-        private static void TellTaaWhichSheet(Camera camera, Renderer sheet)
+        internal static void TellTaaWhichSheet(Camera camera, Renderer sheet)
         {
             if (camera == null || sheet == null || s_ViewMotionFaulted) return;
             try

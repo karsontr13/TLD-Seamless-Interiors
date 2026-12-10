@@ -6,7 +6,7 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // Where a shell's windows are: measured once from the shell's glass submesh (outside faces clustered into panes), with the author's s_ShellWindows table winning where it has an entry; every measurement is logged and an unmeasurable shell gets no windows and a warning.
+        // Where a shell's windows are: measured once from the shell's glass submesh (outside faces clustered into panes), with the author's ExteriorFireEffects.s_ShellWindows table winning where it has an entry; every measurement is logged and an unmeasurable shell gets no windows and a warning.
         private static readonly Dictionary<string, WindowSpot[]> s_MeasuredShellWindows = new Dictionary<string, WindowSpot[]>();
 
         // Panes nearer together than this, in one plane, are one window: glazing bars split a
@@ -50,7 +50,7 @@ namespace SeamlessInteriors
             // binds the ruin, and the intact cabin's windows must not be hung on it.
             if (!instance.ExteriorShell.name.StartsWith(shellName, System.StringComparison.Ordinal)) return false;
 
-            if (s_ShellWindows.TryGetValue(shellName, out spots)) return spots != null && spots.Length > 0;
+            if (ExteriorFireEffects.s_ShellWindows.TryGetValue(shellName, out spots)) return spots != null && spots.Length > 0;
             if (s_MeasuredShellWindows.TryGetValue(shellName, out spots)) return spots != null && spots.Length > 0;
 
             spots = MeasureShellWindows(instance, shellName);

@@ -229,7 +229,7 @@
     <Compile Include="Core\ParkedRoom\InteriorProbes.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.Configs.cs" />
     <Compile Include="Core\Building\Environment.cs" />
-    <Compile Include="Core\SeamlessInteriorsMod.ExteriorFireEffects.cs" />
+    <Compile Include="Core\OutsideIn\ExteriorFireEffects.cs" />
     <Compile Include="Core\Save\FireDiagnostics.cs" />
     <Compile Include="Core\Building\FrozenTime.cs" />
     <Compile Include="Core\Building\GearLeak.cs" />
@@ -245,7 +245,7 @@
     <Compile Include="Core\ParkedRoom\ParkedRoomFadeIn.cs" />
     <Compile Include="Core\ParkedRoom\ParkedRoomYaw.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.WallCameras.cs" />
-    <Compile Include="Core\SeamlessInteriorsMod.OutsideInWallCameras.cs" />
+    <Compile Include="Core\OutsideIn\OutsideInWallCameras.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.ViewFade.cs" />
     <Compile Include="Core\WindowGlass\WindowOpenings.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.WindowPairing.cs" />
@@ -272,7 +272,7 @@
     <Compile Include="Core\NoGarbageMath.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.WindowViewAmbient.cs" />
     <Compile Include="Core\ParkedRoom\IndoorMoonlight.cs" />
-    <Compile Include="Core\SeamlessInteriorsMod.OutsideInDecals.cs" />
+    <Compile Include="Core\OutsideIn\OutsideInDecals.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.WindowFit.cs" />
     <Compile Include="Core\Building\BoxSectors.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.BuildingWindowOverrides.cs" />
@@ -287,8 +287,8 @@
     <Compile Include="Core\SeamlessInteriorsMod.WindowViewFog.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.ViewMotionVectors.cs" />
     <Compile Include="Core\WindowGlass\BuildingToRoomSnow.cs" />
-    <Compile Include="Core\SeamlessInteriorsMod.OutsideInBuildings.cs" />
-    <Compile Include="Core\SeamlessInteriorsMod.OutsideInPortals.cs" />
+    <Compile Include="Core\OutsideIn\OutsideInBuildings.cs" />
+    <Compile Include="Core\OutsideIn\OutsideInPortals.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.ShellWindows.cs" />
     <Compile Include="Core\SeamlessInteriorsMod.ShapedViews.cs" />
     <Compile Include="Core\Vanilla\InsideFlag.cs" />

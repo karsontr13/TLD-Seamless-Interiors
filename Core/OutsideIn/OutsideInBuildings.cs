@@ -4,12 +4,12 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class OutsideInBuildings
     {
         // Several buildings at once: every supported shell in range stays dressed, the nearest few rooms are held open, and the statics forward to s_OutsideIn, the building currently bound.
 
         // A blank building is bound when there is none, so nothing here is ever null.
-        private static readonly OutsideInBuilding s_OutsideInNone = new OutsideInBuilding();
+        internal static readonly OutsideInBuilding s_OutsideInNone = new OutsideInBuilding();
         internal static OutsideInBuilding s_OutsideIn = s_OutsideInNone;
         internal static readonly List<OutsideInBuilding> s_OutsideInBuildings = new List<OutsideInBuilding>();
 
@@ -27,7 +27,7 @@ namespace SeamlessInteriors
         // A held room defends its place against a nearer newcomer by this factor of distance, so the last place does not change hands on every step.
         private const float OUTSIDE_IN_HELD_ROOM_ADVANTAGE = 0.85f;
 
-        private static MelonPreferences_Entry<int> s_PrefOutsideInMaxHeldRooms;
+        internal static MelonPreferences_Entry<int> s_PrefOutsideInMaxHeldRooms;
         public static int OutsideInMaxHeldRooms
         {
             get { return s_PrefOutsideInMaxHeldRooms != null ? Mathf.Clamp(s_PrefOutsideInMaxHeldRooms.Value, 1, 6) : 3; }
@@ -125,7 +125,7 @@ namespace SeamlessInteriors
             // Built on first need, per borrowing. See OutsideInBackdrops.
             public List<Renderer> Backdrops;
             // The building's window models held at their detailed version while its cameras are on.
-            // See PinOutsideInWindowModels.
+            // See OutsideInWallCameras.PinOutsideInWindowModels.
             public List<LODGroup> PinnedWindowModels;
             // The building's own glass given back while its cameras are off. See ShowShellGlassPastRange.
             public bool GlassShownPastRange;
@@ -137,19 +137,19 @@ namespace SeamlessInteriors
             public List<bool> PaneDrawnLastFrame = new List<bool>();
         }
 
-        private static void BindOutsideIn(OutsideInBuilding building)
+        internal static void BindOutsideIn(OutsideInBuilding building)
         {
             s_OutsideIn = building ?? s_OutsideInNone;
         }
 
-        private static int CountOutsideInHeldRooms()
+        internal static int CountOutsideInHeldRooms()
         {
             int held = 0;
             for (int buildingIndex = 0; buildingIndex < s_OutsideInBuildings.Count; buildingIndex++) if (s_OutsideInBuildings[buildingIndex].Borrowed) held++;
             return held;
         }
 
-        private static OutsideInBuilding NearestOutsideInBuilding()
+        internal static OutsideInBuilding NearestOutsideInBuilding()
         {
             OutsideInBuilding nearest = null;
             for (int buildingIndex = 0; buildingIndex < s_OutsideInBuildings.Count; buildingIndex++)
@@ -159,22 +159,22 @@ namespace SeamlessInteriors
 
         // Everything, for when the system has nothing to say at all: switched off, the player
         // inside a building, or no camera.
-        private static void TeardownAllOutsideIn()
+        internal static void TeardownAllOutsideIn()
         {
             AbandonOutsideInDressing();
             for (int buildingIndex = s_OutsideInBuildings.Count - 1; buildingIndex >= 0; buildingIndex--)
             {
                 BindOutsideIn(s_OutsideInBuildings[buildingIndex]);
-                TeardownOutsideInPortals();
+                OutsideInPortals.TeardownOutsideInPortals();
             }
             BindOutsideIn(null);
             s_OutsideInUnsupported.Clear();
         }
 
         // Drops buildings that are out of range or gone, and dresses at most one new one per frame, nearest first.
-        private static void UpdateOutsideInBuildingSet(Vector3 eye)
+        internal static void UpdateOutsideInBuildingSet(Vector3 eye)
         {
-            float keepRange = OUTSIDE_IN_DRESSING_RANGE + OUTSIDE_IN_DRESSING_RELEASE_MARGIN;
+            float keepRange = OutsideInPortals.OUTSIDE_IN_DRESSING_RANGE + OUTSIDE_IN_DRESSING_RELEASE_MARGIN;
 
             for (int buildingIndex = s_OutsideInBuildings.Count - 1; buildingIndex >= 0; buildingIndex--)
             {
@@ -186,7 +186,7 @@ namespace SeamlessInteriors
                 SeamlessInteriorInstance current;
                 bool alive = instance != null && instance.ExteriorShell != null && instance.MasterInterior != null
                              && building.InstanceId != null
-                             && ActiveInteriors.TryGetValue(building.InstanceId, out current) && current == instance;
+                             && SeamlessInteriorsMod.ActiveInteriors.TryGetValue(building.InstanceId, out current) && current == instance;
 
                 if (alive) building.ShellDistance = Environment.ShellDistanceFrom(instance, eye);
 
@@ -197,8 +197,8 @@ namespace SeamlessInteriors
                     var dropTimer = System.Diagnostics.Stopwatch.StartNew();
 
                     BindOutsideIn(building);
-                    TeardownOutsideInPortals();
-                    if (droppedId != null) s_OutsideInRetriesLeft.Remove(droppedId);
+                    OutsideInPortals.TeardownOutsideInPortals();
+                    if (droppedId != null) OutsideInPortals.s_OutsideInRetriesLeft.Remove(droppedId);
 
                     if (ModLogger.IsVerbose)
                         ModLogger.Info($"[OUTSIDE-IN] {droppedId}: window frost and snow taken down ({(alive ? $"building is {droppedAt:F0} m away" : "the building no longer exists")}, took {dropTimer.Elapsed.TotalMilliseconds:F1} ms). Buildings still set up: {s_OutsideInBuildings.Count}.");
@@ -213,15 +213,15 @@ namespace SeamlessInteriors
 
             SeamlessInteriorInstance next = null;
             string nextId = null;
-            float nextDistance = OUTSIDE_IN_DRESSING_RANGE * OUTSIDE_IN_DRESSING_RANGE;
+            float nextDistance = OutsideInPortals.OUTSIDE_IN_DRESSING_RANGE * OutsideInPortals.OUTSIDE_IN_DRESSING_RANGE;
 
-            foreach (var pair in ActiveInteriors)
+            foreach (var pair in SeamlessInteriorsMod.ActiveInteriors)
             {
                 var instance = pair.Value;
                 if (instance == null || instance.ExteriorShell == null || instance.MasterInterior == null) continue;
                 if (instance.Config == null || string.IsNullOrEmpty(instance.Config.ExteriorShellPrefabName)) continue;
                 // A room still being built behind an early-opened loading screen is not shown yet.
-                if (!IsBuiltForPlay(instance)) continue;
+                if (!SeamlessInteriorsMod.IsBuiltForPlay(instance)) continue;
                 // The frame that finishes a build is long enough without its window setup.
                 if (instance.BuiltAtFrame == Time.frameCount) continue;
 
@@ -233,7 +233,7 @@ namespace SeamlessInteriors
 
                 // Measured from the shell's own mesh where the author's table has no entry, and only for the configured shell (a burnt cabin binds the ruin).
                 WindowSpot[] unused;
-                if (!TryGetShellWindows(instance, out unused)) continue;
+                if (!SeamlessInteriorsMod.TryGetShellWindows(instance, out unused)) continue;
 
                 nextDistance = distance;
                 next = instance;
@@ -243,13 +243,13 @@ namespace SeamlessInteriors
             if (next == null) return;
 
             // The room's contents are filled in the background from here, so switching the room on at the closer range finds them ready.
-            if (IsLazyContentEnabled) Hydration.RequestHydration(next);
+            if (SeamlessInteriorsMod.IsLazyContentEnabled) Hydration.RequestHydration(next);
 
             long startTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
             var fresh = new OutsideInBuilding();
             fresh.ShellDistance = Mathf.Sqrt(nextDistance);
             BindOutsideIn(fresh);
-            if (SetupOutsideInPortals(next, nextId))
+            if (OutsideInPortals.SetupOutsideInPortals(next, nextId))
             {
                 s_OutsideInDressing = fresh;
                 s_OutsideInDressingStage = OutsideInDressingStage.Frost;
@@ -271,7 +271,7 @@ namespace SeamlessInteriors
         private static int s_OutsideInDressingWindow;
         private static int s_OutsideInDressingFrames;
         private static double s_OutsideInDressingPairingMilliseconds;
-        private static readonly double[] s_OutsideInDressingLongestMilliseconds = new double[OUTSIDE_IN_DRESSING_STAGE_COUNT];
+        private static readonly double[] s_OutsideInDressingLongestMilliseconds = new double[OutsideInPortals.OUTSIDE_IN_DRESSING_STAGE_COUNT];
 
         private static double ElapsedMillisecondsSince(long startTimestamp)
         {
@@ -286,7 +286,7 @@ namespace SeamlessInteriors
             SeamlessInteriorInstance current;
             bool alive = instance != null && instance.ExteriorShell != null && instance.MasterInterior != null
                          && building.InstanceId != null
-                         && ActiveInteriors.TryGetValue(building.InstanceId, out current) && current == instance;
+                         && SeamlessInteriorsMod.ActiveInteriors.TryGetValue(building.InstanceId, out current) && current == instance;
             if (alive) building.ShellDistance = Environment.ShellDistanceFrom(instance, eye);
             if (!alive || building.ShellDistance > keepRange)
             {
@@ -298,7 +298,7 @@ namespace SeamlessInteriors
             BindOutsideIn(building);
             int stageIndex = (int)s_OutsideInDressingStage;
             OutsideInDressingStage ranStage = s_OutsideInDressingStage;
-            bool finished = DressOutsideInStep(instance, ref s_OutsideInDressingStage, ref s_OutsideInDressingWindow);
+            bool finished = OutsideInPortals.DressOutsideInStep(instance, ref s_OutsideInDressingStage, ref s_OutsideInDressingWindow);
             s_OutsideInDressingFrames++;
             double sliceMilliseconds = ElapsedMillisecondsSince(startTimestamp);
             if (sliceMilliseconds > s_OutsideInDressingLongestMilliseconds[stageIndex]) s_OutsideInDressingLongestMilliseconds[stageIndex] = sliceMilliseconds;
@@ -319,7 +319,7 @@ namespace SeamlessInteriors
             if (s_OutsideInDressing == null) return;
             BindOutsideIn(s_OutsideInDressing);
             s_OutsideInDressing = null;
-            TeardownOutsideInPortals();
+            OutsideInPortals.TeardownOutsideInPortals();
         }
 
         private static bool IsOutsideInBuilding(string id)
@@ -333,7 +333,7 @@ namespace SeamlessInteriors
         // Which dressed buildings have rooms held open this frame (within hold range, nearest first, up to the preference) and which are near enough for their windows to be drawn.
         private static readonly List<OutsideInBuilding> s_OutsideInHeldOrder = new List<OutsideInBuilding>();
 
-        private static void ChooseOutsideInHeldRooms(Vector3 eye)
+        internal static void ChooseOutsideInHeldRooms(Vector3 eye)
         {
             s_OutsideInHeldOrder.Clear();
 
@@ -343,17 +343,17 @@ namespace SeamlessInteriors
                 building.WantHeld = false;
 
                 building.CamerasOn = building.ShellDistance
-                                     <= OutsideInPortalRange + (building.CamerasOn ? OUTSIDE_IN_RELEASE_MARGIN : 0f);
-                PinOutsideInWindowModels(building, building.CamerasOn || building.Level > 0f);
+                                     <= OutsideInPortals.OutsideInPortalRange + (building.CamerasOn ? OutsideInPortals.OUTSIDE_IN_RELEASE_MARGIN : 0f);
+                OutsideInWallCameras.PinOutsideInWindowModels(building, building.CamerasOn || building.Level > 0f);
 
                 // Never nearer than the cameras need it, whatever the preference says.
-                float reach = Mathf.Max(OUTSIDE_IN_ROOM_HOLD_RANGE, OutsideInPortalRange)
+                float reach = Mathf.Max(OUTSIDE_IN_ROOM_HOLD_RANGE, OutsideInPortals.OutsideInPortalRange)
                             + (building.Borrowed ? OUTSIDE_IN_ROOM_RELEASE_MARGIN : 0f);
                 if (building.ShellDistance > reach) continue;
 
                 // NEVER WITH THE PLAYER IN THE ROOM. Borrowing switches off every collider in the
-                // interior, the floor included. See PlayerMayBeInsideForOutsideIn.
-                if (PlayerMayBeInsideForOutsideIn(building.Instance, eye)) continue;
+                // interior, the floor included. See OutsideInPortals.PlayerMayBeInsideForOutsideIn.
+                if (OutsideInPortals.PlayerMayBeInsideForOutsideIn(building.Instance, eye)) continue;
 
                 s_OutsideInHeldOrder.Add(building);
             }
@@ -403,13 +403,13 @@ namespace SeamlessInteriors
         private static float s_OutsideInCostLongestFrame;
         private static float s_OutsideInCostReportAt;
 
-        private static void ReportOutsideInCost(double tickMilliseconds)
+        internal static void ReportOutsideInCost(double tickMilliseconds)
         {
             int held = CountOutsideInHeldRooms();
             if (held == 0 && s_OutsideInCostFrames == 0) return;
 
             int cameras = 0;
-            for (int slot = 0; slot < s_OutsideInSlotAperture.Count; slot++) if (s_OutsideInSlotAperture[slot] >= 0) cameras++;
+            for (int slot = 0; slot < OutsideInPortals.s_OutsideInSlotAperture.Count; slot++) if (OutsideInPortals.s_OutsideInSlotAperture[slot] >= 0) cameras++;
 
             s_OutsideInCostSum += tickMilliseconds;
             if (tickMilliseconds > s_OutsideInCostWorst) s_OutsideInCostWorst = tickMilliseconds;

@@ -12,7 +12,7 @@ namespace SeamlessInteriors
 
         private const int WALL_GRID = 96;                      // what passed in the console
         // Groups by plane and by where the camera must stand; sideways and up allowances are tight, along the view loose.
-        private const float WALL_SAME_FACING = 0.999f;
+        internal const float WALL_SAME_FACING = 0.999f;
         private const float WALL_SAME_OFFSET_ACROSS = 0.10f;   // sideways and up, every member against every other
         private const float WALL_SAME_OFFSET_ALONG = 0.25f;    // along the facing
         // Every member must be within this distance of every other along the facing to share a plane camera.
@@ -22,7 +22,7 @@ namespace SeamlessInteriors
         internal static bool WallGroupingSorted = true;
 
         // The order in which windows are offered to the groups. `valid` false = not grouped at all.
-        private static List<int> WallGroupingOrder(int count, System.Func<int, bool> valid, System.Func<int, Vector3> facing,
+        internal static List<int> WallGroupingOrder(int count, System.Func<int, bool> valid, System.Func<int, Vector3> facing,
                                                    System.Func<int, float> plane, System.Func<int, Vector3> eye)
         {
             var order = new List<int>(count);
@@ -52,7 +52,7 @@ namespace SeamlessInteriors
         private const float WALL_SHELL_HIDE_REACH = 40f;       // and within this of the group's glass
         private const int WALL_TARGET_STEP = 128;
         private const int WALL_TARGET_SLACK = 256;             // a target is kept until it is this much too big
-        private const int WALL_SCREEN_MARGIN = 2;
+        internal const int WALL_SCREEN_MARGIN = 2;
 
         private static MelonPreferences_Entry<bool> s_PrefWindowWallCameras;
 
@@ -111,7 +111,7 @@ namespace SeamlessInteriors
         }
 
         // A flat grid of WALL_GRID x WALL_GRID cells over the rectangle, with points kept in float arrays for WriteScreenGridTextureCoordinates; shared by views out and in.
-        private static Mesh BuildScreenGridMesh(Vector3 corner, Vector3 across, Vector3 upSpan,
+        internal static Mesh BuildScreenGridMesh(Vector3 corner, Vector3 across, Vector3 upSpan,
                                                 out float[] gridX, out float[] gridY, out float[] gridZ, out Il2CppStructArray<Vector2> textureCoordinates)
         {
             // Plain floats instead of Vector3 arithmetic, since each Vector3 operation is a native call in this build.
@@ -156,7 +156,7 @@ namespace SeamlessInteriors
         }
 
         // Every grid point's screen position in the render target's texture coordinates, using plain floats.
-        private static void WriteScreenGridUVs(float[] gridX, float[] gridY, float[] gridZ, float[] fractions, Il2CppStructArray<Vector2> uvs,
+        internal static void WriteScreenGridUVs(float[] gridX, float[] gridY, float[] gridZ, float[] fractions, Il2CppStructArray<Vector2> uvs,
                                                Matrix4x4 viewProjection, int screenWidth, int screenHeight, int pixelLeft, int pixelBottom, int textureWidth, int textureHeight)
         {
             float viewProjection00 = viewProjection.m00, viewProjection01 = viewProjection.m01, viewProjection02 = viewProjection.m02, viewProjection03 = viewProjection.m03, viewProjection10 = viewProjection.m10, viewProjection11 = viewProjection.m11, viewProjection12 = viewProjection.m12, viewProjection13 = viewProjection.m13, viewProjection30 = viewProjection.m30, viewProjection31 = viewProjection.m31, viewProjection32 = viewProjection.m32, viewProjection33 = viewProjection.m33;
@@ -532,7 +532,7 @@ namespace SeamlessInteriors
             return nearestGlassDistance / System.Math.Max(cos, FOG_FROM_WALL_MINIMUM_COS);
         }
 
-        private static int WallTargetSize(int need, int current)
+        internal static int WallTargetSize(int need, int current)
         {
             if (current >= need && current - need < WALL_TARGET_SLACK) return current;
             return System.Math.Max(WALL_TARGET_STEP, ((need + WALL_TARGET_STEP - 1) / WALL_TARGET_STEP) * WALL_TARGET_STEP);

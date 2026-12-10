@@ -244,7 +244,7 @@ namespace SeamlessInteriors
             if (IsPriorityBuild(instance)) return true;
             Vector3 playerPosition;
             if (instance == null || !SeamlessInteriorsMod.TryGetPlacedPlayerPosition(out playerPosition)) return false;
-            return instance.DistanceFrom(playerPosition) <= SeamlessInteriorsMod.OUTSIDE_IN_DRESSING_RANGE;
+            return instance.DistanceFrom(playerPosition) <= OutsideInPortals.OUTSIDE_IN_DRESSING_RANGE;
         }
 
         internal static void NotePriorityBuildTookLock(SeamlessInteriorInstance instance)

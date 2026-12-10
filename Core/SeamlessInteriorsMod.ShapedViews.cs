@@ -10,7 +10,7 @@ namespace SeamlessInteriors
         private static readonly List<Vector2> s_ShapedPoly = new List<Vector2>();
         private static readonly List<Vector2> s_ShapedPolyB = new List<Vector2>();
 
-        private static void WriteViewSurface(Mesh mesh, Vector3 firstPoint, Vector3 right, Vector3 up,
+        internal static void WriteViewSurface(Mesh mesh, Vector3 firstPoint, Vector3 right, Vector3 up,
                                              float minimumRight, float maximumRight, float minimumUp, float maximumUp, Vector3[] outline)
         {
             Vector3 otherFirstPoint = firstPoint + right * minimumRight + up * minimumUp, secondPoint = firstPoint + right * maximumRight + up * minimumUp;
@@ -85,7 +85,7 @@ namespace SeamlessInteriors
         }
 
         // A sheet in the outline's shape, both windings, for the dark backing behind a view.
-        private static void BuildOutlineSheet(Mesh mesh, Vector3[] outline, Vector3 center, Vector3 right, Vector3 up)
+        internal static void BuildOutlineSheet(Mesh mesh, Vector3[] outline, Vector3 center, Vector3 right, Vector3 up)
         {
             int pointCount = outline.Length;
             var vertices = new Vector3[pointCount];

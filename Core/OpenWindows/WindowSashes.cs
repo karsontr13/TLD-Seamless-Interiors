@@ -1269,7 +1269,7 @@ namespace SeamlessInteriors
                 foreach (var layer in s_OutsideOpenStale) UncutOutsideFrost(layer);
 
                 foreach (var held in s_OutsideSashes) held.Wanted = false;
-                foreach (var outsideInBuilding in SeamlessInteriorsMod.s_OutsideInBuildings)
+                foreach (var outsideInBuilding in OutsideInBuildings.s_OutsideInBuildings)
                 {
                     if (outsideInBuilding == null || outsideInBuilding.InstanceId == null) continue;
                     bool roomShown = outsideInBuilding.Borrowed && outsideInBuilding.InstanceId != SeamlessInteriorsMod.s_WindowPortalInstanceId;
@@ -1643,7 +1643,7 @@ namespace SeamlessInteriors
 
         private static bool OutsideInHoldsFrames(string instanceId)
         {
-            foreach (var outsideInBuilding in SeamlessInteriorsMod.s_OutsideInBuildings)
+            foreach (var outsideInBuilding in OutsideInBuildings.s_OutsideInBuildings)
                 if (outsideInBuilding != null && outsideInBuilding.InstanceId == instanceId && outsideInBuilding.ResizedFrames.Count > 0) return true;
             return false;
         }
@@ -1664,7 +1664,7 @@ namespace SeamlessInteriors
                 // The view from outside resized the cut frame on the way out and keeps it to give back:
                 // it gets the game's own mesh instead, or it would give back a destroyed one.
                 if (sash.FrameCut != null)
-                    foreach (var outsideInBuilding in SeamlessInteriorsMod.s_OutsideInBuildings)
+                    foreach (var outsideInBuilding in OutsideInBuildings.s_OutsideInBuildings)
                         if (outsideInBuilding != null)
                             for (int innerIndex = 0; innerIndex < outsideInBuilding.ResizedFrameOriginals.Count; innerIndex++)
                                 if (outsideInBuilding.ResizedFrameOriginals[innerIndex] == sash.FrameCut) outsideInBuilding.ResizedFrameOriginals[innerIndex] = sash.FrameOwn;

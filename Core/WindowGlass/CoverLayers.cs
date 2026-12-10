@@ -1009,7 +1009,7 @@ namespace SeamlessInteriors
                     ModLogger.Info($"[WINDOW] {renderer.gameObject.name}: '{material.name}' hidden as snow modelled into the frame.");
                     if (s_FrameSnowHiddenMaterial == null)
                     {
-                        Shader shader = Shader.Find(SeamlessInteriorsMod.OUTSIDE_IN_FROST_SHADER);
+                        Shader shader = Shader.Find(OutsideInPortals.OUTSIDE_IN_FROST_SHADER);
                         if (shader == null) return;
                         s_FrameSnowHiddenMaterial = new Material(shader) { name = "SeamlessInteriors_HiddenFrameSnow", color = new Color(0f, 0f, 0f, 0f) };
                         s_FrameSnowHiddenMaterial.hideFlags = HideFlags.DontUnloadUnusedAsset;

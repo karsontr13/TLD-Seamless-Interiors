@@ -325,7 +325,7 @@ namespace SeamlessInteriors
             SeamlessInteriorInstance building = BuildingStandingAt(root.transform.position);
             if (building != null && PlayerLocation.PlayerInteriorId != building.Config.ResolvedInstanceId)
             {
-                layer = SeamlessInteriorsMod.OutsideInHeldRoomLayer(building.Config.ResolvedInstanceId);
+                layer = OutsideInBuildings.OutsideInHeldRoomLayer(building.Config.ResolvedInstanceId);
                 hidden = layer < 0 && building.Config.IsParked;
             }
 

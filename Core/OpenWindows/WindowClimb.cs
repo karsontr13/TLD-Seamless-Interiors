@@ -151,7 +151,7 @@ namespace SeamlessInteriors
 
         private static void KeepOutsideClimbs()
         {
-            foreach (var outsideInBuilding in SeamlessInteriorsMod.s_OutsideInBuildings)
+            foreach (var outsideInBuilding in OutsideInBuildings.s_OutsideInBuildings)
             {
                 if (outsideInBuilding == null || !outsideInBuilding.Borrowed) continue;
                 if (outsideInBuilding.Instance == null || outsideInBuilding.Instance.Config == null || !outsideInBuilding.Instance.Config.IsParked) continue;
@@ -346,7 +346,7 @@ namespace SeamlessInteriors
             if (instance == null || !OnDemandBuild.IsBuiltAndReadyForPlay(instance)) return;
             InteriorWindowOpening opening = default(InteriorWindowOpening);
             bool found = false;
-            foreach (var outsideInBuilding in SeamlessInteriorsMod.s_OutsideInBuildings)
+            foreach (var outsideInBuilding in OutsideInBuildings.s_OutsideInBuildings)
             {
                 if (outsideInBuilding == null || outsideInBuilding.InstanceId != instanceId || aperture < 0 || aperture >= outsideInBuilding.ApertureOpenings.Count) continue;
                 opening = outsideInBuilding.ApertureOpenings[aperture];

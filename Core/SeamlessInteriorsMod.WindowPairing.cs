@@ -142,7 +142,7 @@ namespace SeamlessInteriors
             return MeanSlideOf(roomCenters, shellCenters, roomToShell, out meanSlide);
         }
 
-        private static bool MeanSlideOf(List<Vector3> roomCenters, List<Vector3> shellCenters, int[] roomToShell, out Vector3 meanSlide)
+        internal static bool MeanSlideOf(List<Vector3> roomCenters, List<Vector3> shellCenters, int[] roomToShell, out Vector3 meanSlide)
         {
             meanSlide = Vector3.zero; int pairs = 0;
             for (int index = 0; index < roomToShell.Length; index++)

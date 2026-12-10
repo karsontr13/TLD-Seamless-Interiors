@@ -246,9 +246,9 @@ namespace SeamlessInteriors
                 return false;
             }
             if (roomWindow) return false;
-            for (int buildingIndex = 0; buildingIndex < SeamlessInteriorsMod.s_OutsideInBuildings.Count; buildingIndex++)
+            for (int buildingIndex = 0; buildingIndex < OutsideInBuildings.s_OutsideInBuildings.Count; buildingIndex++)
             {
-                var outsideInBuilding = SeamlessInteriorsMod.s_OutsideInBuildings[buildingIndex];
+                var outsideInBuilding = OutsideInBuildings.s_OutsideInBuildings[buildingIndex];
                 if (outsideInBuilding.InstanceId != instanceId || outsideInBuilding.Level <= 0f) continue;
                 if (SeamlessInteriorsMod.OutsideInPaneLevel(outsideInBuilding, window) > 0f) return true;
                 // The second pane of a double window is drawn by its leader's view.
@@ -323,7 +323,7 @@ namespace SeamlessInteriors
             if (!ReferenceEquals(fires.Room, instance.MasterInterior) || real >= fires.NextScan)
             {
                 fires.Room = instance.MasterInterior;
-                fires.NextScan = real + SeamlessInteriorsMod.EXTERIOR_EFFECTS_FIRE_RESCAN_INTERVAL;
+                fires.NextScan = real + ExteriorFireEffects.EXTERIOR_EFFECTS_FIRE_RESCAN_INTERVAL;
                 fires.Fires.Clear();
                 foreach (var fire in instance.MasterInterior.GetComponentsInChildren<Il2Cpp.Fire>(true))
                     if (fire != null) fires.Fires.Add(fire);
@@ -379,9 +379,9 @@ namespace SeamlessInteriors
         // agree: the room window behind both reads only the neighbour.
         internal static int SharedWindowRecord(string instanceId, int window)
         {
-            for (int buildingIndex = 0; buildingIndex < SeamlessInteriorsMod.s_OutsideInBuildings.Count; buildingIndex++)
+            for (int buildingIndex = 0; buildingIndex < OutsideInBuildings.s_OutsideInBuildings.Count; buildingIndex++)
             {
-                var building = SeamlessInteriorsMod.s_OutsideInBuildings[buildingIndex];
+                var building = OutsideInBuildings.s_OutsideInBuildings[buildingIndex];
                 if (building == null || building.InstanceId != instanceId) continue;
                 if (window >= building.Apertures.Count) return window;
                 var pane = building.Apertures[window];
@@ -478,10 +478,10 @@ namespace SeamlessInteriors
         // Every window of the building the player is at, from either side of its door.
         public static void SetAllWindowsCleaned(bool cleaned)
         {
-            string instanceId = SeamlessInteriorsMod.s_WindowPortalInstanceId ?? SeamlessInteriorsMod.s_OutsideInInstanceId;
+            string instanceId = SeamlessInteriorsMod.s_WindowPortalInstanceId ?? OutsideInPortals.s_OutsideInInstanceId;
             if (instanceId == null) return;
 
-            int windows = System.Math.Max(SeamlessInteriorsMod.s_OutsideInApertures.Count, 0);
+            int windows = System.Math.Max(OutsideInPortals.s_OutsideInApertures.Count, 0);
             for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalSpot.Count; index++)
                 if (SeamlessInteriorsMod.s_WindowPortalSpot[index] + 1 > windows) windows = SeamlessInteriorsMod.s_WindowPortalSpot[index] + 1;
 
@@ -503,10 +503,10 @@ namespace SeamlessInteriors
 
         public static bool AreAllWindowsCleaned()
         {
-            string instanceId = SeamlessInteriorsMod.s_WindowPortalInstanceId ?? SeamlessInteriorsMod.s_OutsideInInstanceId;
+            string instanceId = SeamlessInteriorsMod.s_WindowPortalInstanceId ?? OutsideInPortals.s_OutsideInInstanceId;
             if (instanceId == null) return WindowCleanedDefault();
 
-            int windows = SeamlessInteriorsMod.s_OutsideInApertures.Count;
+            int windows = OutsideInPortals.s_OutsideInApertures.Count;
             for (int index = 0; index < SeamlessInteriorsMod.s_WindowPortalSpot.Count; index++)
                 if (SeamlessInteriorsMod.s_WindowPortalSpot[index] + 1 > windows) windows = SeamlessInteriorsMod.s_WindowPortalSpot[index] + 1;
             if (windows == 0) return WindowCleanedDefault();

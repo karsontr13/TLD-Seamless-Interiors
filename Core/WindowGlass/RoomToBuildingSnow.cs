@@ -15,8 +15,8 @@ namespace SeamlessInteriors
         internal static GameObject BuildLiftedWindowSnow(int apertureIndex, ShellAperture pane, Vector4 glass, Vector3[] shellWorld, int[] shellTriangles, out bool hasBarPart)
         {
             hasBarPart = false;
-            if (apertureIndex >= SeamlessInteriorsMod.s_OutsideInApertureOpenings.Count || shellWorld == null || shellTriangles == null) return null;
-            var opening = SeamlessInteriorsMod.s_OutsideInApertureOpenings[apertureIndex];
+            if (apertureIndex >= OutsideInPortals.s_OutsideInApertureOpenings.Count || shellWorld == null || shellTriangles == null) return null;
+            var opening = OutsideInPortals.s_OutsideInApertureOpenings[apertureIndex];
             if (opening.PaneRoot == null) return null;
 
             // The frame that carries a snow submesh.
@@ -47,7 +47,7 @@ namespace SeamlessInteriors
             if (snowTriangles == null || snowTriangles.Length < 3) return null;
 
             // The ROOM's frame for this window: level and upright whatever the building does.
-            Vector3 roomOrigin = SeamlessInteriorsMod.s_OutsideInApertureGlass[apertureIndex];
+            Vector3 roomOrigin = OutsideInPortals.s_OutsideInApertureGlass[apertureIndex];
             Vector3 roomRight = pane.RoomRight, roomUp = Vector3.up, roomOut = pane.RoomOutward;
             Transform frameTransform = frame.transform;
 
@@ -115,7 +115,7 @@ namespace SeamlessInteriors
 
             // The building's bar: its top, and how far its front face stands out from the pane's plane.
             float shellBarLow, shellBarTop, shellBarFront = float.MinValue;
-            bool shellHasBar = SeamlessInteriorsMod.TryMeasureShellBar(pane, shellTriangles, shellWorld, out shellBarLow, out shellBarTop);
+            bool shellHasBar = OutsideInPortals.TryMeasureShellBar(pane, shellTriangles, shellWorld, out shellBarLow, out shellBarTop);
             if (shellHasBar)
             {
                 for (int triangleStart = 0; triangleStart + 2 < shellTriangles.Length; triangleStart += 3)
@@ -154,23 +154,23 @@ namespace SeamlessInteriors
             // Across: as wide as what the frost covers (or the glass) plus the margin, centered on it.
             float slideRight = Vector3.Dot(pane.Center - pane.BaseCenter, pane.Right);
             float coverLeft = glass.x, coverRight = glass.y;
-            if (apertureIndex < SeamlessInteriorsMod.s_OutsideIn.FrostRectangles.Count && SeamlessInteriorsMod.s_OutsideIn.FrostRectangles[apertureIndex].y - SeamlessInteriorsMod.s_OutsideIn.FrostRectangles[apertureIndex].x > 0.01f)
+            if (apertureIndex < OutsideInBuildings.s_OutsideIn.FrostRectangles.Count && OutsideInBuildings.s_OutsideIn.FrostRectangles[apertureIndex].y - OutsideInBuildings.s_OutsideIn.FrostRectangles[apertureIndex].x > 0.01f)
             {
-                coverLeft = SeamlessInteriorsMod.s_OutsideIn.FrostRectangles[apertureIndex].x - slideRight;
-                coverRight = SeamlessInteriorsMod.s_OutsideIn.FrostRectangles[apertureIndex].y - slideRight;
+                coverLeft = OutsideInBuildings.s_OutsideIn.FrostRectangles[apertureIndex].x - slideRight;
+                coverRight = OutsideInBuildings.s_OutsideIn.FrostRectangles[apertureIndex].y - slideRight;
             }
-            float widthWanted = (coverRight - coverLeft) + 2f * (SeamlessInteriorsMod.OUTSIDE_IN_DRIFT_PAST_GLASS + Mathf.Max(SeamlessInteriorsMod.OutsideInDriftOverlap, 0f));
+            float widthWanted = (coverRight - coverLeft) + 2f * (OutsideInPortals.OUTSIDE_IN_DRIFT_PAST_GLASS + Mathf.Max(OutsideInPortals.OutsideInDriftOverlap, 0f));
             float scaleAcross = widthWanted / (acrossHighest - acrossLowest);
             float acrossMiddleRoom = (acrossLowest + acrossHighest) * 0.5f, acrossMiddleShell = (coverLeft + coverRight) * 0.5f;
 
-            Vector2 interiorSize = SeamlessInteriorsMod.s_OutsideInApertureInteriorSize[apertureIndex];
+            Vector2 interiorSize = OutsideInPortals.s_OutsideInApertureInteriorSize[apertureIndex];
             // By the pane AS MEASURED: the snow is fitted to the building's frame, which a picture set
             // taller by hand does not make any taller.
             float scaleUp = interiorSize.y > 0.01f ? (pane.BaseHeight > 0f ? pane.BaseHeight : pane.Height) / interiorSize.y : 1f;
 
             float lip, sillRise = 0f;
-            if (SeamlessInteriorsMod.TryMeasureSillLip(pane, glass, shellWorld, shellTriangles, out lip))
-                sillRise = Mathf.Clamp(lip * SeamlessInteriorsMod.OUTSIDE_IN_DRIFT_RISES_BY_SHARE_OF_SILL_LIP, 0f, 0.015f);
+            if (OutsideInPortals.TryMeasureSillLip(pane, glass, shellWorld, shellTriangles, out lip))
+                sillRise = Mathf.Clamp(lip * OutsideInPortals.OUTSIDE_IN_DRIFT_RISES_BY_SHARE_OF_SILL_LIP, 0f, 0.015f);
 
             // Sill part in depth: front edge just behind the ledge's front. Where no ledge can be
             // read, the rule the copied slabs use.
@@ -179,9 +179,9 @@ namespace SeamlessInteriors
             else
             {
                 float relief;
-                sillSlide = SeamlessInteriorsMod.TryMeasureWindowRelief(pane, glass, shellWorld, shellTriangles, out relief)
-                          ? (relief - SeamlessInteriorsMod.OUTSIDE_IN_DRIFT_BEHIND_RELIEF) - sillFront
-                          : SeamlessInteriorsMod.OUTSIDE_IN_DRIFT_LEGACY_OFFSET;
+                sillSlide = OutsideInPortals.TryMeasureWindowRelief(pane, glass, shellWorld, shellTriangles, out relief)
+                          ? (relief - OutsideInPortals.OUTSIDE_IN_DRIFT_BEHIND_RELIEF) - sillFront
+                          : OutsideInPortals.OUTSIDE_IN_DRIFT_LEGACY_OFFSET;
             }
 
             // Bar part in depth: from just behind the bar's front face back toward the glass, never

@@ -78,11 +78,11 @@ namespace SeamlessInteriors
                     {
                         var cleanTarget = s_CleanTargets[index];
                         if (!LiveObjectCheck.IsAlive(cleanTarget.GameObject)) { s_CleanTargetsKey = null; return; }   // gone with its scene: rebuild next frame
-                        bool frosted = cleanTarget.Inside ? !SeamlessInteriorsMod.IsWindowPaneCleared(cleanTarget.Index) : !WindowFrostState.IsWindowCleaned(SeamlessInteriorsMod.s_OutsideInInstanceId, cleanTarget.Index);
+                        bool frosted = cleanTarget.Inside ? !SeamlessInteriorsMod.IsWindowPaneCleared(cleanTarget.Index) : !WindowFrostState.IsWindowCleaned(OutsideInPortals.s_OutsideInInstanceId, cleanTarget.Index);
                         // A window frosting over again can be wiped before it is full.
                         if (cleanTarget.Inside && CoverLayers.WindowCoverLayers && !frosted) { float frostCover, snowCover; WindowCover.GetRoomPaneCover(cleanTarget.Index, out frostCover, out snowCover); frosted = frostCover >= 0.2f; }
                         // Outside, a window wiped from inside still has its snow to wipe.
-                        if (!cleanTarget.Inside && CoverLayers.WindowCoverLayers && !frosted) { float frostCover, snowCover; WindowCover.GetWindowCover(SeamlessInteriorsMod.s_OutsideInInstanceId, cleanTarget.Index, false, out frostCover, out snowCover); frosted = frostCover >= 0.2f || (snowCover > 0.02f && !BrokenGlass.IsApertureBroken(cleanTarget.Index)); }
+                        if (!cleanTarget.Inside && CoverLayers.WindowCoverLayers && !frosted) { float frostCover, snowCover; WindowCover.GetWindowCover(OutsideInPortals.s_OutsideInInstanceId, cleanTarget.Index, false, out frostCover, out snowCover); frosted = frostCover >= 0.2f || (snowCover > 0.02f && !BrokenGlass.IsApertureBroken(cleanTarget.Index)); }
                         // An open window's snow outside can be wiped from inside.
                         bool sash = IsSashTarget(cleanTarget);
                         if (sash && !frosted && WindowSashes.IsAnySashOpen(cleanTarget.Index)) { float frostCover, snowCover; WindowCover.GetRoomPaneCover(cleanTarget.Index, out frostCover, out snowCover); frosted = snowCover > 0.02f; }
@@ -243,10 +243,10 @@ namespace SeamlessInteriors
                 Vector3 firstGlassCenter = SeamlessInteriorsMod.s_WindowPortalOpenings[0].GlassCenter;
                 return "in:" + SeamlessInteriorsMod.s_WindowPortalInstanceId + ":" + SeamlessInteriorsMod.s_WindowPortalOpenings.Count + ":" + firstGlassCenter.x.ToString("F2") + "," + firstGlassCenter.z.ToString("F2");
             }
-            if (SeamlessInteriorsMod.s_OutsideInInstanceId != null && SeamlessInteriorsMod.s_OutsideInBorrowed && SeamlessInteriorsMod.s_OutsideInApertures.Count > 0)
+            if (OutsideInPortals.s_OutsideInInstanceId != null && OutsideInPortals.s_OutsideInBorrowed && OutsideInPortals.s_OutsideInApertures.Count > 0)
             {
-                Vector3 firstApertureCenter = SeamlessInteriorsMod.s_OutsideInApertures[0].Center;
-                return "out:" + SeamlessInteriorsMod.s_OutsideInInstanceId + ":" + SeamlessInteriorsMod.s_OutsideInApertures.Count + ":" + firstApertureCenter.x.ToString("F2") + "," + firstApertureCenter.z.ToString("F2");
+                Vector3 firstApertureCenter = OutsideInPortals.s_OutsideInApertures[0].Center;
+                return "out:" + OutsideInPortals.s_OutsideInInstanceId + ":" + OutsideInPortals.s_OutsideInApertures.Count + ":" + firstApertureCenter.x.ToString("F2") + "," + firstApertureCenter.z.ToString("F2");
             }
             return null;
         }
@@ -278,11 +278,11 @@ namespace SeamlessInteriors
             }
             else
             {
-                for (int index = 0; index < SeamlessInteriorsMod.s_OutsideInApertures.Count; index++)
+                for (int index = 0; index < OutsideInPortals.s_OutsideInApertures.Count; index++)
                 {
-                    var aperture = SeamlessInteriorsMod.s_OutsideInApertures[index];
+                    var aperture = OutsideInPortals.s_OutsideInApertures[index];
                     Vector3 apertureCenter = aperture.Center; float apertureHeight = aperture.Height;
-                    if (CleansLowerThirdOnly(SeamlessInteriorsMod.s_OutsideInInstanceId, index)) LowerThird(ref apertureCenter, ref apertureHeight, aperture.Up);
+                    if (CleansLowerThirdOnly(OutsideInPortals.s_OutsideInInstanceId, index)) LowerThird(ref apertureCenter, ref apertureHeight, aperture.Up);
                     AddCleanTarget(false, index, apertureCenter + aperture.Outward * CleanTargetProud(apertureCenter, aperture.Outward), aperture.Outward, aperture.Up, aperture.Width, apertureHeight);
                 }
             }
@@ -470,7 +470,7 @@ namespace SeamlessInteriors
                 }
                 else
                 {
-                    id = SeamlessInteriorsMod.s_OutsideInInstanceId;
+                    id = OutsideInPortals.s_OutsideInInstanceId;
                     WindowFrostState.SetWindowCleaned(id, target.Index, true);
                     WindowCover.ClearWindowSnow(id, target.Index, false);
                 }

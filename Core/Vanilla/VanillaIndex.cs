@@ -314,7 +314,7 @@ namespace SeamlessInteriors
         {
             if (objectGuid == null) return null;
             string sceneGuid = null;
-            try { sceneGuid = !string.IsNullOrEmpty(SeamlessInteriorsMod.ModGuid(objectGuid)) ? SeamlessInteriorsMod.ModGuid(objectGuid) : objectGuid.PDID; } catch (System.Exception exception) { ModLogger.ErrorOnce("[UNINSTALL] SeamlessInteriorsMod.ModGuid failed", exception); }
+            try { sceneGuid = !string.IsNullOrEmpty(SeamlessInteriorsMod.ModGuid(objectGuid)) ? SeamlessInteriorsMod.ModGuid(objectGuid) : objectGuid.PDID; } catch (System.Exception exception) { ModLogger.ErrorOnce("[UNINSTALL] ModGuid failed", exception); }
             if (!string.IsNullOrEmpty(sceneGuid) && sceneGuid.EndsWith("_CLONE")) sceneGuid = sceneGuid.Substring(0, sceneGuid.Length - "_CLONE".Length);
             return string.IsNullOrEmpty(sceneGuid) ? null : sceneGuid;
         }

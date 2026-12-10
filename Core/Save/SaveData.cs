@@ -1452,7 +1452,7 @@ namespace SeamlessInteriors
 
                 int score = 0;
                 try { if (FrozenTime.IsFireStillAlive(fire)) score += 8; } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] IsFireStillAlive failed", exception); }
-                try { if (SeamlessInteriorsMod.FindInstanceOwning(fire.transform) != null) score += 4; } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] SeamlessInteriorsMod.FindInstanceOwning failed", exception); }
+                try { if (SeamlessInteriorsMod.FindInstanceOwning(fire.transform) != null) score += 4; } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] FindInstanceOwning failed", exception); }
 
                 try
                 {

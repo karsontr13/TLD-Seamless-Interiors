@@ -77,7 +77,7 @@ namespace SeamlessInteriors
 
         internal static MelonPreferences_Entry<bool> s_PrefEnableWindowPortals;
         internal static MelonPreferences_Entry<bool> s_PrefWindowFrostSnowBuildUp;
-        private static MelonPreferences_Entry<int> s_PrefWindowPortalLimit;
+        internal static MelonPreferences_Entry<int> s_PrefWindowPortalLimit;
         private static MelonPreferences_Entry<float> s_PrefWindowPortalResolutionScale;
         internal static MelonPreferences_Entry<bool> s_PrefClearWindowPanes;
         internal static MelonPreferences_Entry<bool> s_PrefCleanWindowsByHand;
@@ -270,7 +270,7 @@ namespace SeamlessInteriors
 
             // The same for the views INTO a room from outside; see
             // OutsideInWallCameras.cs. Off brings the per-pane cameras back at once.
-            s_PrefOutsideInWallCameras = s_PrefCategory.CreateEntry<bool>(
+            OutsideInWallCameras.s_PrefOutsideInWallCameras = s_PrefCategory.CreateEntry<bool>(
                 "OutsideInWallCameras",
                 true,
                 "One Camera Per Wall From Outside",
@@ -365,18 +365,18 @@ namespace SeamlessInteriors
             );
 
             // Window tuning preferences, kept so values chosen by eye survive the session; the window set-back, drift overlap and two view dials ended at zero and are no longer preferences.
-            s_PrefOutsideInFrostedPane = s_PrefCategory.CreateEntry<bool>(
+            OutsideInPortals.s_PrefOutsideInFrostedPane = s_PrefCategory.CreateEntry<bool>(
                 "WindowFrostOutside", true, "Painted Frost Outside",
                 "Draw the game's painted window frost over the view into the room.");
-            s_PrefOutsideInFrostStrength = s_PrefCategory.CreateEntry<float>(
+            OutsideInPortals.s_PrefOutsideInFrostStrength = s_PrefCategory.CreateEntry<float>(
                 // New key replacing "WindowFrostStrengthOutside", since the frost is now the building's own sheet tuned at full strength.
                 "WindowFrostStrengthFromOutside", 1f, "Frost Strength Outside",
                 "0 to 1. How solid the frosted pane is drawn over the view into a room. 1 is the building's own pane as tuned.");
             // New key (range raised from 50 to 100 m); the old "WindowInteriorRange" would have kept 50 in existing files.
-            s_PrefOutsideInPortalRange = s_PrefCategory.CreateEntry<float>(
+            OutsideInPortals.s_PrefOutsideInPortalRange = s_PrefCategory.CreateEntry<float>(
                 "WindowInteriorRangeMeters", 100f, "Interior Visible Through Windows Within",
                 "From outside, how near a building must be, in meters, before its windows show the real room. Past this, and 5 m more once showing, a window keeps its shape, frost and drift and shows dark glass.");
-            s_PrefOutsideInMaxHeldRooms = s_PrefCategory.CreateEntry<int>(
+            OutsideInBuildings.s_PrefOutsideInMaxHeldRooms = s_PrefCategory.CreateEntry<int>(
                 "WindowInteriorRoomsHeld", 3, "Rooms Kept Ready For Windows",
                 "From outside, how many nearby buildings keep their rooms switched on at once so their windows can show them, 1 to 6. Buildings standing close together stop trading places as you walk between them. Lower it on a slow machine; 1 is one building at a time.");
             s_PrefInsideOutFrostStrength = s_PrefCategory.CreateEntry<float>(
@@ -615,7 +615,7 @@ namespace SeamlessInteriors
                           || UnityEngine.Input.GetKey(UnityEngine.KeyCode.RightShift);
                 if (shift)
                 {
-                    try { ToggleExteriorEffectsPreview(); }
+                    try { ExteriorFireEffects.ToggleExteriorEffectsPreview(); }
                     catch (System.Exception exception) { ModLogger.ErrorOnce("[EXT-FX] Preview error", exception); }
                 }
                 else
@@ -673,7 +673,7 @@ namespace SeamlessInteriors
 
             // Chimney smoke and window glow for buildings with a fire burning inside; runs after the closed-clone time step.
             perf = PerfProbe.Begin();
-            TickExteriorFireEffects(position);
+            ExteriorFireEffects.TickExteriorFireEffects(position);
             PerfProbe.End(PerfProbe.Section.ExteriorEffects, perf);
 
             // A player something moved out of a building without a door (sleepwalking, a teleport) is taken out of its inside state here (see PlayerLocation.cs).
@@ -774,7 +774,7 @@ namespace SeamlessInteriors
             // Draw the real outside view into the interior's windows here, not in OnUpdate: hand-driven renders must come after the game settles its terrain objects; the inside-out and outside-in systems tear each other down in a fixed order across the door.
             if (s_IsPlayerInsideClone)
             {
-                TickOutsideInPortals();
+                OutsideInPortals.TickOutsideInPortals();
                 long viewsStart = PerfProbe.Begin();
                 TickWindowPortals();
                 PerfProbe.Step("windows-from-inside", viewsStart);
@@ -784,7 +784,7 @@ namespace SeamlessInteriors
                 long viewsStart = PerfProbe.Begin();
                 TickWindowPortals();
                 PerfProbe.Step("windows-from-inside", viewsStart);
-                TickOutsideInPortals();
+                OutsideInPortals.TickOutsideInPortals();
             }
             PerfProbe.End(PerfProbe.Section.LateUpdate, perf);
         }
@@ -838,7 +838,7 @@ namespace SeamlessInteriors
             s_LoadStateAuthorityActive = false;
 
             // Make the clone solid again before the door transition measures it, since SnapToGround needs the floor colliders that the outside-in system keeps disabled; safe to over-call.
-            RestoreOutsideInCollisionNow();
+            OutsideInPortals.RestoreOutsideInCollisionNow();
         }
 
         internal static bool IsLoadStateAuthoritative()
@@ -1197,7 +1197,7 @@ namespace SeamlessInteriors
         }
 
         // The buildings within the window dressing range: the ones the player can see into or reach in the first seconds of play.
-        private const float EARLY_RELEASE_NEARBY_RANGE = OUTSIDE_IN_DRESSING_RANGE;
+        private const float EARLY_RELEASE_NEARBY_RANGE = OutsideInPortals.OUTSIDE_IN_DRESSING_RANGE;
         private const float EARLY_RELEASE_MAXIMUM_WAIT_SECONDS = 60f;
 
         // Opens the loading screen once the player's own building and the nearby ones are built; the far ones finish behind it and the batch fix still runs when they are done.
@@ -1229,7 +1229,7 @@ namespace SeamlessInteriors
                 Environment.ShowCloneRenderers(instance);
                 Interactivity.RestoreInteriorItemColliders(instance);
             }
-            PrewarmBuildingFrostSheet();
+            OutsideInPortals.PrewarmBuildingFrostSheet();
 
             s_ScreenHeldBlack = false;
             HideLoadingOverlay();
@@ -1308,7 +1308,7 @@ namespace SeamlessInteriors
 
             if (s_ScreenHeldBlack)
             {
-                PrewarmBuildingFrostSheet();
+                OutsideInPortals.PrewarmBuildingFrostSheet();
                 s_ScreenHeldBlack = false;
                 HideLoadingOverlay();
                 CameraFade.FadeIn(0.5f, 0f, null);
@@ -1393,11 +1393,11 @@ namespace SeamlessInteriors
             // The chimneys and shell renderers the exterior fire effects were driving go with the
             // region. (see SeamlessInteriorsMod.ExteriorFireEffects.cs)
             if (unloadedSupportedExterior)
-                ForgetExteriorFireEffects();
+                ExteriorFireEffects.ForgetExteriorFireEffects();
 
             // The shells measured for window dressing go with the region.
             if (unloadedSupportedExterior)
-                ForgetShellWorldMeshes();
+                OutsideInPortals.ForgetShellWorldMeshes();
 
             // The region records read for pre-mod save lookups go with the region.
             if (unloadedSupportedExterior)

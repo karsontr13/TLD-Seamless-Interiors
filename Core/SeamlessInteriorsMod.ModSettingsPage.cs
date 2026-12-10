@@ -199,8 +199,8 @@ namespace SeamlessInteriors
                 SnowInWindowFrames = s_PrefInsideOutShowSnowSlab?.Value ?? true;
                 WindowViewSharpness = Mathf.Clamp(s_PrefWindowPortalResolutionScale?.Value ?? 1f, 0.25f, 1f);
                 WindowsDrawnAtOnce = Mathf.Clamp(s_PrefWindowPortalLimit?.Value ?? 10, 1, 16);
-                RoomsSeenWithin = Mathf.Clamp(s_PrefOutsideInPortalRange?.Value ?? 100f, 20f, 200f);
-                RoomsKeptReady = Mathf.Clamp(s_PrefOutsideInMaxHeldRooms?.Value ?? 3, 1, 6);
+                RoomsSeenWithin = Mathf.Clamp(OutsideInPortals.s_PrefOutsideInPortalRange?.Value ?? 100f, 20f, 200f);
+                RoomsKeptReady = Mathf.Clamp(OutsideInBuildings.s_PrefOutsideInMaxHeldRooms?.Value ?? 3, 1, 6);
                 WindowGlow = s_PrefEnableWindowGlow?.Value ?? true;
                 GlowFlicker = s_PrefWindowGlowFlicker?.Value ?? true;
                 GlowStrength = Mathf.Clamp(s_PrefWindowGlowStrength?.Value ?? 1f, 0f, 2f);
@@ -233,9 +233,9 @@ namespace SeamlessInteriors
                 // The cameras for the views into rooms are made once at this size, so a changed limit makes them again on the next frame that needs them.
                 bool limitChanged = s_PrefWindowPortalLimit != null && s_PrefWindowPortalLimit.Value != WindowsDrawnAtOnce;
                 Set(s_PrefWindowPortalLimit, WindowsDrawnAtOnce);
-                if (limitChanged) { DestroyOutsideInSlots(); DestroyOutsideInFadeMaterials(); }
-                Set(s_PrefOutsideInPortalRange, RoomsSeenWithin);
-                Set(s_PrefOutsideInMaxHeldRooms, RoomsKeptReady);
+                if (limitChanged) { OutsideInPortals.DestroyOutsideInSlots(); DestroyOutsideInFadeMaterials(); }
+                Set(OutsideInPortals.s_PrefOutsideInPortalRange, RoomsSeenWithin);
+                Set(OutsideInBuildings.s_PrefOutsideInMaxHeldRooms, RoomsKeptReady);
                 Set(s_PrefEnableWindowGlow, WindowGlow);
                 Set(s_PrefWindowGlowFlicker, GlowFlicker);
                 Set(s_PrefWindowGlowStrength, GlowStrength);

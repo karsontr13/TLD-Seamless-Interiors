@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class OutsideInDecals
     {
         // The game builds its decal buffer for the player's camera only, so a view into a room showed no spray paint.
         // Each view camera gets a buffer of its own, filled by the game's own decal drawing just before the view is drawn.
@@ -18,7 +18,7 @@ namespace SeamlessInteriors
         private static bool[] s_OutsideInDecalBufferEmpty = new bool[0];
         private static bool s_OutsideInDecalsFaulted;
 
-        private static void DrawDecalsForViewIn(Camera camera, int slot)
+        internal static void DrawDecalsForViewIn(Camera camera, int slot)
         {
             if (s_OutsideInDecalsFaulted || !LiveObjectCheck.IsAlive(camera)) return;
             try

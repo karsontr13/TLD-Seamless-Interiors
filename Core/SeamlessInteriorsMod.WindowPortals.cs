@@ -10,7 +10,7 @@ namespace SeamlessInteriors
         // Window portals: draws the world from the shell's position onto a quad in each window opening, one Unity-driven camera and one full-resolution render target per slot, created on demand and capped.
 
         // Quads live on a layer the portal camera does not draw, so a window never renders another window; only objects this mod creates are moved onto it.
-        private const int WINDOW_PORTAL_QUAD_LAYER = 7;
+        internal const int WINDOW_PORTAL_QUAD_LAYER = 7;
 
         // Minimum eye-to-opening distance before a portal is drawn. Below this the off-axis
         // frustum degenerates and the near plane swallows the view.
@@ -153,7 +153,7 @@ namespace SeamlessInteriors
         // The far plane is the player's, read every frame, since the game shortens it in bad weather.
 
         // The quad draws after the alpha-tested foliage (2450) and before the transparent queue (3000), so the window glass and frost draw in front of it.
-        private const int WINDOW_PORTAL_RENDER_QUEUE = 2600;
+        internal const int WINDOW_PORTAL_RENDER_QUEUE = 2600;
 
         // The views out of a room draw after the light absorbers (queue 3001, frost at 3002), since the absorbers would otherwise darken the view with the player's world.
         private const int WINDOW_VIEW_OUT_RENDER_QUEUE = 3001;
@@ -261,9 +261,9 @@ namespace SeamlessInteriors
         // Which openings held a slot last frame, so an incumbent can be given its margin. One
         // entry per opening, not per slot: an opening keeps its claim across a change of slot.
         private static readonly List<bool> s_WindowPortalWasDrawn = new List<bool>();
-        private static readonly Vector4[] s_WindowPortalPlanes = new Vector4[5];
-        private static readonly List<Vector3> s_WindowPortalPoly = new List<Vector3>(16);
-        private static readonly List<Vector3> s_WindowPortalPolyB = new List<Vector3>(16);
+        internal static readonly Vector4[] s_WindowPortalPlanes = new Vector4[5];
+        internal static readonly List<Vector3> s_WindowPortalPoly = new List<Vector3>(16);
+        internal static readonly List<Vector3> s_WindowPortalPolyB = new List<Vector3>(16);
 
         // ─── THE PER-FRAME ENTRY POINT ───
 
@@ -536,9 +536,9 @@ namespace SeamlessInteriors
         }
 
         // Left, right, bottom, top and near planes extracted from the view-projection matrix; far is omitted, and the planes are captured after the zoom (see PortalFrustumPatch.cs).
-        private static bool s_FrustumCapturedLate;
+        internal static bool s_FrustumCapturedLate;
         private static Matrix4x4 s_LateViewProjection = Matrix4x4.identity;
-        private static float s_LateFieldOfView = 60f;
+        internal static float s_LateFieldOfView = 60f;
 
         // Where a world point lands on screen according to the frustum actually rendered (captured after the zoom).
         private static Vector3 LateViewportPoint(Camera main, Vector3 world)
@@ -566,7 +566,7 @@ namespace SeamlessInteriors
             s_FrustumCapturedLate = true;
         }
 
-        private static void BuildWindowPortalFrustum(Camera main)
+        internal static void BuildWindowPortalFrustum(Camera main)
         {
             BuildWindowPortalFrustum(NoGarbageMath.Mul(main.projectionMatrix, main.worldToCameraMatrix));
         }
@@ -587,7 +587,7 @@ namespace SeamlessInteriors
 
         // Sutherland-Hodgman against one plane. Writes into `result` rather than allocating, so
         // this can run for every window of every building every frame.
-        private static void ClipWindowPortalPolygon(List<Vector3> polygon, List<Vector3> result, Vector4 plane)
+        internal static void ClipWindowPortalPolygon(List<Vector3> polygon, List<Vector3> result, Vector4 plane)
         {
             result.Clear();
             int count = polygon.Count;
@@ -651,7 +651,7 @@ namespace SeamlessInteriors
 
             // The shell's mesh, once, for measuring each paired window's frame below.
             Vector3[] shellWorld; int[] shellTriangles;
-            bool shellReadable = TryGetShellWorldMesh(instance, out shellWorld, out shellTriangles);
+            bool shellReadable = OutsideInPortals.TryGetShellWorldMesh(instance, out shellWorld, out shellTriangles);
             var viewStartReport = new System.Text.StringBuilder();
 
             // The whole building's windows are paired at once, with the same fit the view from outside uses (WindowPairing.cs).
@@ -691,7 +691,7 @@ namespace SeamlessInteriors
             var handShellToRoom = new int[spots.Length];
             for (int spotIndex = 0; spotIndex < handShellToRoom.Length; spotIndex++) handShellToRoom[spotIndex] = -1;
             if (fitted) for (int index = 0; index < roomToShell.Length; index++) if (roomToShell[index] >= 0) handShellToRoom[roomToShell[index]] = index;
-            if (ApplyHandPairs(shellName, instance.Config.ResolvedInstanceId, handShellToRoom, s_WindowPortalOpenings.Count))
+            if (OutsideInPortals.ApplyHandPairs(shellName, instance.Config.ResolvedInstanceId, handShellToRoom, s_WindowPortalOpenings.Count))
             {
                 if (roomToShell == null || roomToShell.Length != s_WindowPortalOpenings.Count) roomToShell = new int[s_WindowPortalOpenings.Count];
                 for (int index = 0; index < roomToShell.Length; index++) roomToShell[index] = -1;
@@ -717,11 +717,11 @@ namespace SeamlessInteriors
 
                 // A double window: one wide room window and two panes outside; the room window is carried onto the middle of the two panes.
                 Vector3 viewWorld = pairedWorld;
-                if (opening.Width > spots[best].Width * DOUBLE_WINDOW_ROOM_WIDER_BY)
+                if (opening.Width > spots[best].Width * OutsideInPortals.DOUBLE_WINDOW_ROOM_WIDER_BY)
                 {
                     Vector3 outwardHere = fitShellOutward[best];
                     Vector3 rightHere = Vector3.Cross(Vector3.up, -outwardHere).normalized;
-                    int partner = -1; float bestMiss = DOUBLE_WINDOW_WIDTH_AGREES_WITHIN;
+                    int partner = -1; float bestMiss = OutsideInPortals.DOUBLE_WINDOW_WIDTH_AGREES_WITHIN;
                     for (int spotIndex = 0; spotIndex < spots.Length; spotIndex++)
                     {
                         if (spotIndex == best) continue;
@@ -730,7 +730,7 @@ namespace SeamlessInteriors
                         if (pairedElsewhere) continue;
                         if (Vector3.Dot(fitShellOutward[spotIndex], outwardHere) < 0.999f) continue;
                         Vector3 between = fitShellCenters[spotIndex] - pairedWorld;
-                        if (Mathf.Abs(Vector3.Dot(between, outwardHere)) > DOUBLE_WINDOW_SAME_PLANE || Mathf.Abs(between.y) > DOUBLE_WINDOW_SAME_PLANE) continue;
+                        if (Mathf.Abs(Vector3.Dot(between, outwardHere)) > OutsideInPortals.DOUBLE_WINDOW_SAME_PLANE || Mathf.Abs(between.y) > OutsideInPortals.DOUBLE_WINDOW_SAME_PLANE) continue;
                         float miss = Mathf.Abs(Mathf.Abs(Vector3.Dot(between, rightHere)) + (spots[best].Width + spots[spotIndex].Width) * 0.5f - opening.Width);
                         if (miss >= bestMiss) continue;
                         bestMiss = miss; partner = spotIndex;
@@ -1253,7 +1253,7 @@ namespace SeamlessInteriors
             return (visibleRight - visibleLeft) > 0.005f && (visibleTop - visibleBottom) > 0.005f;
         }
 
-        private static void ComputeWindowPortalPixelSize(Vector3 firstPoint, Vector3 secondPoint, Vector3 thirdPoint, Camera main,
+        internal static void ComputeWindowPortalPixelSize(Vector3 firstPoint, Vector3 secondPoint, Vector3 thirdPoint, Camera main,
                                                          out int width, out int height)
         {
             float minimumX = float.MaxValue, maximumX = float.MinValue;

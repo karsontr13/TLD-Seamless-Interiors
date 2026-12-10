@@ -50,14 +50,14 @@ namespace SeamlessInteriors
         // A window of the building seen from outside, through the room window it is paired with.
         private static int RoomWindowOfAperture(int aperture)
         {
-            return aperture >= 0 && aperture < SeamlessInteriorsMod.s_OutsideIn.ApertureRoomWindow.Count ? SeamlessInteriorsMod.s_OutsideIn.ApertureRoomWindow[aperture] : -1;
+            return aperture >= 0 && aperture < OutsideInBuildings.s_OutsideIn.ApertureRoomWindow.Count ? OutsideInBuildings.s_OutsideIn.ApertureRoomWindow[aperture] : -1;
         }
 
         // A building window with no room window behind it is kept under its own key, past any room window's number.
         private const int PRETEND_PANE_BROKEN_KEY_BASE = 10000;
 
         // The key a building window's broken glass is kept under: its room window's, a pretend pane's own, or -1.
-        internal static int BrokenKeyOfAperture(SeamlessInteriorsMod.OutsideInBuilding building, int aperture)
+        internal static int BrokenKeyOfAperture(OutsideInBuildings.OutsideInBuilding building, int aperture)
         {
             int glassAperture = GlassApertureOf(building, aperture);
             if (glassAperture < 0) return -1;
@@ -68,7 +68,7 @@ namespace SeamlessInteriors
         }
 
         // The building window whose room window holds this one's glass: a double window's second half follows the first's.
-        internal static int GlassApertureOf(SeamlessInteriorsMod.OutsideInBuilding building, int aperture)
+        internal static int GlassApertureOf(OutsideInBuildings.OutsideInBuilding building, int aperture)
         {
             if (building == null || aperture < 0 || aperture >= building.Apertures.Count) return -1;
             var pane = building.Apertures[aperture];
@@ -79,7 +79,7 @@ namespace SeamlessInteriors
 
         internal static bool IsPretendPaneKey(int brokenKey) { return brokenKey >= PRETEND_PANE_BROKEN_KEY_BASE; }
 
-        internal static bool IsApertureBroken(int aperture) { return IsRoomWindowBroken(SeamlessInteriorsMod.s_OutsideInInstanceId, BrokenKeyOfAperture(SeamlessInteriorsMod.s_OutsideIn, aperture)); }
+        internal static bool IsApertureBroken(int aperture) { return IsRoomWindowBroken(OutsideInPortals.s_OutsideInInstanceId, BrokenKeyOfAperture(OutsideInBuildings.s_OutsideIn, aperture)); }
 
         // Breaks parts of a window of the room the player is in; a window without a sliding sash breaks whole.
         public static void BreakRoomWindow(int openingIndex, int parts)
@@ -280,7 +280,7 @@ namespace SeamlessInteriors
         internal static bool AnyGlassToBreak()
         {
             if (SeamlessInteriorsMod.s_IsPlayerInsideClone) return SeamlessInteriorsMod.s_WindowPortalOpenings.Count > 0;
-            foreach (var outsideInBuilding in SeamlessInteriorsMod.s_OutsideInBuildings) if (outsideInBuilding != null && outsideInBuilding.Borrowed) return true;
+            foreach (var outsideInBuilding in OutsideInBuildings.s_OutsideInBuildings) if (outsideInBuilding != null && outsideInBuilding.Borrowed) return true;
             return false;
         }
 
@@ -305,10 +305,10 @@ namespace SeamlessInteriors
         }
 
         // A thing going in through a building's window from outside: through a broken part (breakPart 0) or striking closed glass (the part it breaks).
-        internal static bool FindOutsideGlassCrossing(Vector3 from, Vector3 direction, float maximumDistance, out Vector3 inRoom, out int roomWindow, out SeamlessInteriorsMod.OutsideInBuilding room, out int aperture, out int breakPart, out float hitDistance)
+        internal static bool FindOutsideGlassCrossing(Vector3 from, Vector3 direction, float maximumDistance, out Vector3 inRoom, out int roomWindow, out OutsideInBuildings.OutsideInBuilding room, out int aperture, out int breakPart, out float hitDistance)
         {
             inRoom = Vector3.zero; roomWindow = -1; room = null; aperture = -1; breakPart = 0; hitDistance = float.MaxValue;
-            foreach (var outsideInBuilding in SeamlessInteriorsMod.s_OutsideInBuildings)
+            foreach (var outsideInBuilding in OutsideInBuildings.s_OutsideInBuildings)
             {
                 if (outsideInBuilding == null || !outsideInBuilding.Borrowed) continue;
                 if (outsideInBuilding.Instance == null || outsideInBuilding.Instance.Config == null || !outsideInBuilding.Instance.Config.IsParked) continue;
@@ -461,7 +461,7 @@ namespace SeamlessInteriors
                 BreakRoomGlass(struck, part, glassHit);
                 return;
             }
-            if (!FindOutsideGlassCrossing(eye, direction, range, out Vector3 inRoom, out int roomWindow, out SeamlessInteriorsMod.OutsideInBuilding room, out int aperture, out int breakPart, out float distance)) return;
+            if (!FindOutsideGlassCrossing(eye, direction, range, out Vector3 inRoom, out int roomWindow, out OutsideInBuildings.OutsideInBuilding room, out int aperture, out int breakPart, out float distance)) return;
             if (breakPart == 0 || !ShotReachesGlassFromOutside(eye, direction, distance)) return;
             BreakGlassPart(room.InstanceId, roomWindow, aperture, breakPart, eye + direction * distance);
         }

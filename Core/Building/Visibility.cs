@@ -308,7 +308,7 @@ namespace SeamlessInteriors
 
                     // The game's own copies of this building's loot are purged now, not by the stray sweep (GearLeak.cs);
                     // during play only the building's own box is searched, a whole-world search cost about 50 ms in one frame.
-                    if (Environment.s_RegionBatchDone) SeamlessInteriorsMod.PurgeLeakedCopiesOncePerRoom(interiorInstance);
+                    if (Environment.s_RegionBatchDone) OutsideInPortals.PurgeLeakedCopiesOncePerRoom(interiorInstance);
                     else GearLeak.PurgeLeakedCloneGearDuplicates(interiorInstance);
                     stepStart = PerfProbe.Step("first-check-leaked-copies", stepStart);
 
@@ -394,7 +394,7 @@ namespace SeamlessInteriors
                             // Very far: do not even raycast, just make sure it is closed.
                             interval = WATCHDOG_SKIP_INTERVAL;
                             if (instance.MasterInterior != null && instance.MasterInterior.activeSelf
-                                && !SeamlessInteriorsMod.OutsideInHoldsCloneOpen(instance))
+                                && !OutsideInPortals.OutsideInHoldsCloneOpen(instance))
                             {
                                 // Takes the player's inside state along only when the player is
                                 // recorded in THIS building (see PlayerLocation.ExitInteriorState).
@@ -462,7 +462,7 @@ namespace SeamlessInteriors
                                     outsideConfirmations = looksOutside ? outsideConfirmations + 1 : 0;
 
                                     if (outsideConfirmations >= FORCE_HIDE_CONFIRMATIONS
-                                        && !SeamlessInteriorsMod.OutsideInHoldsCloneOpen(instance))
+                                        && !OutsideInPortals.OutsideInHoldsCloneOpen(instance))
                                     {
                                         outsideConfirmations = 0;
                                         ModLogger.Info($"[WATCHDOG] {instance.Config.ResolvedInstanceId}: the player is outside but the clone scene was left open, closing it.");

@@ -382,7 +382,7 @@ namespace SeamlessInteriors
                         }
                         if (matched) continue;
                         matched = true;
-                        roomLayer = SeamlessInteriorsMod.OutsideInHeldRoomLayer(id);
+                        roomLayer = OutsideInBuildings.OutsideInHeldRoomLayer(id);
                         state = roomLayer >= 0 ? SCPLUS_ROOM_LAYER : SCPLUS_HIDDEN;
                     }
 

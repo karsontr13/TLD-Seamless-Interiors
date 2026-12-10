@@ -8,7 +8,7 @@ namespace SeamlessInteriors
         internal static bool IsLeftAloneAt(string shellName, int window)
         {
             if (HasNoView(shellName, window)) return true;
-            return window >= 0 && window < s_OutsideInApertures.Count && !s_OutsideInApertures[window].Paired && IsShellWindowNotRectangular(shellName, window);
+            return window >= 0 && window < OutsideInPortals.s_OutsideInApertures.Count && !OutsideInPortals.s_OutsideInApertures[window].Paired && IsShellWindowNotRectangular(shellName, window);
         }
 
         internal static bool HasNoView(string shellName, int window)
@@ -32,13 +32,13 @@ namespace SeamlessInteriors
         }
 
         // The picture of the room, slid and sized; Delta is left as measured, so sliding the picture slides the window along the wall.
-        private static void ApplyWindowFitsToApertures(string shellName)
+        internal static void ApplyWindowFitsToApertures(string shellName)
         {
-            for (int apertureIndex = 0; apertureIndex < s_OutsideInApertures.Count; apertureIndex++)
+            for (int apertureIndex = 0; apertureIndex < OutsideInPortals.s_OutsideInApertures.Count; apertureIndex++)
             {
-                var pane = s_OutsideInApertures[apertureIndex];
+                var pane = OutsideInPortals.s_OutsideInApertures[apertureIndex];
                 pane.Center = pane.BaseCenter; pane.Width = pane.BaseWidth; pane.Height = pane.BaseHeight;
-                pane.Toward = PicturePlaneFor(shellName, apertureIndex);
+                pane.Toward = OutsideInPortals.PicturePlaneFor(shellName, apertureIndex);
 
                 WindowFit fit;
                 if (TryGetWindowFit(shellName, apertureIndex, out fit))
@@ -49,16 +49,16 @@ namespace SeamlessInteriors
                 }
 
                 // The view start is taken again here every time the windows are fitted, so values set afterwards take effect.
-                if (pane.Paired && !pane.Pretend && apertureIndex < s_OutsideInApertureOpenings.Count && s_OutsideInApertureOpenings[apertureIndex].PaneRoot != null)
-                    pane.Delta = RoomPointBehindPane(s_OutsideInApertureOpenings[apertureIndex], shellName, apertureIndex) - pane.BaseCenter;
-                s_OutsideInApertures[apertureIndex] = pane;
+                if (pane.Paired && !pane.Pretend && apertureIndex < OutsideInPortals.s_OutsideInApertureOpenings.Count && OutsideInPortals.s_OutsideInApertureOpenings[apertureIndex].PaneRoot != null)
+                    pane.Delta = OutsideInPortals.RoomPointBehindPane(OutsideInPortals.s_OutsideInApertureOpenings[apertureIndex], shellName, apertureIndex) - pane.BaseCenter;
+                OutsideInPortals.s_OutsideInApertures[apertureIndex] = pane;
             }
         }
 
         // The frost laid over a hand-given rectangle: the layout's outline is carried onto it, returning the rectangle in meters (x, y = left, right; z, w = bottom, top).
-        private static Vector4 FitOutsideInFrostLayout(string shellName, int apertureIndex, Vector3[] layout)
+        internal static Vector4 FitOutsideInFrostLayout(string shellName, int apertureIndex, Vector3[] layout)
         {
-            var pane = s_OutsideInApertures[apertureIndex];
+            var pane = OutsideInPortals.s_OutsideInApertures[apertureIndex];
             float left = float.MaxValue, right = float.MinValue, bottom = float.MaxValue, top = float.MinValue;
             for (int index = 0; index < layout.Length; index++)
             {
