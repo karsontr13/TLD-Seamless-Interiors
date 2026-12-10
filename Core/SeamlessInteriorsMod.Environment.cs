@@ -23,7 +23,7 @@ namespace SeamlessInteriors
 
         // When several instances share the same scene, it is loaded once and copied for
         // each instance from an untouched snapshot. Lives for the load only (DestroyPristineTemplates).
-        private static Dictionary<string, GameObject> s_PristineTemplates = new Dictionary<string, GameObject>();
+        internal static Dictionary<string, GameObject> s_PristineTemplates = new Dictionary<string, GameObject>();
 
         // True while a template is being copied. The copy's placeables Awake before it is anyone's
         // MasterInterior; registered, copies sharing guids made the game destroy each other's furniture.
@@ -470,7 +470,7 @@ namespace SeamlessInteriors
             bool inside;
             if (!cache.TryGetValue(id, out inside))
             {
-                inside = IsPositionInsideFull(instance, placeable.transform.position);
+                inside = SaveData.IsPositionInsideFull(instance, placeable.transform.position);
                 cache[id] = inside;
             }
             return inside;
@@ -493,7 +493,7 @@ namespace SeamlessInteriors
                 if (placeable == null || placeable.gameObject == null || placeable.gameObject.activeSelf) continue;
                 if (PlayerRefs.IsPlayerRoot(placeable.transform.root)) continue;
                 if (IsUnderAnyMasterInterior(placeable.transform)) continue;
-                if (placeable.gameObject.name.IndexOf(SpawnedNameSuffix(), System.StringComparison.Ordinal) < 0) continue;
+                if (placeable.gameObject.name.IndexOf(SaveData.SpawnedNameSuffix(), System.StringComparison.Ordinal) < 0) continue;
                 if (!instance.IsPositionInVolume(placeable.transform.position)) continue;
 
                 revive.Add(placeable.gameObject);
@@ -1740,7 +1740,7 @@ namespace SeamlessInteriors
             found.SetActive(!inside);
 
             // The hide list was built around the wrong shell, so the real one's walls are in it.
-            // Its inside test needs the clone's colliders, as in IsPositionInsideFull.
+            // Its inside test needs the clone's colliders, as in SaveData.IsPositionInsideFull.
             bool wasActive = instance.MasterInterior.activeSelf;
             if (!wasActive) instance.MasterInterior.SetActive(true);
             try

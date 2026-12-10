@@ -10,9 +10,9 @@ namespace SeamlessInteriors
     {
         // Safehouse "Clear junk" (R): while the player customizes inside a clone, m_ClearedJunk holds that clone's state and the region's value is restored afterwards and around every scene save; junk outside that clone is switched back on after ClearJunk; each building's state is stored in its own JSON.
 
-        private static string GetJunkStateEntryName(SeamlessInteriorInstance instance)
+        internal static string GetJunkStateEntryName(SeamlessInteriorInstance instance)
         {
-            return GetInstanceEntryName(instance, "_junk.json");
+            return SaveData.GetInstanceEntryName(instance, "_junk.json");
         }
 
         private static bool IsPlainJunk(Il2Cpp.JunkTag tag)

@@ -34,7 +34,7 @@ namespace SeamlessInteriors
         // Not diagnostic: keeps one unprepared clone fire from failing the whole save (see PrepareFiresForSave).
         public static void Prefix()
         {
-            try { SeamlessInteriorsMod.PrepareFiresForSave(); }
+            try { SaveData.PrepareFiresForSave(); }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[FIRE-SAVE] Error", exception); }
         }
 
@@ -42,8 +42,8 @@ namespace SeamlessInteriors
         {
             if (!ModLogger.IsVerbose) return;
 
-            SeamlessInteriorsMod.DumpFireState("at-save");
-            SeamlessInteriorsMod.DumpFireBlob(__result, "save");
+            FireDiagnostics.DumpFireState("at-save");
+            FireDiagnostics.DumpFireBlob(__result, "save");
         }
     }
 }

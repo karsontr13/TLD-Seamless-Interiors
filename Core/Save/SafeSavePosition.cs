@@ -4,17 +4,17 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class SafeSavePosition
     {
         // The parked room the point stands in; the player's recorded building first, since neighbors overlap up there.
         internal static SeamlessInteriorInstance ParkedRoomHolding(Vector3 position)
         {
             SeamlessInteriorInstance recorded;
-            string id = PlayerInteriorId;
-            if (id != null && ActiveInteriors.TryGetValue(id, out recorded) && IsLiveParkedRoomAt(recorded, position))
+            string id = SeamlessInteriorsMod.PlayerInteriorId;
+            if (id != null && SeamlessInteriorsMod.ActiveInteriors.TryGetValue(id, out recorded) && IsLiveParkedRoomAt(recorded, position))
                 return recorded;
 
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
                 if (IsLiveParkedRoomAt(instance, position)) return instance;
             return null;
         }
@@ -32,9 +32,9 @@ namespace SeamlessInteriors
             safe = Vector3.zero;
             if (TryNearestRegionExit(room, near, out safe)) return true;
 
-            foreach (var parent in ActiveInteriors.Values)
+            foreach (var parent in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
-                if (parent == null || parent == room || !IsSubInteriorLinked(parent, room.Config.ResolvedInstanceId)) continue;
+                if (parent == null || parent == room || !SeamlessInteriorsMod.IsSubInteriorLinked(parent, room.Config.ResolvedInstanceId)) continue;
                 if (TryNearestRegionExit(parent, near, out safe)) return true;
             }
             return false;

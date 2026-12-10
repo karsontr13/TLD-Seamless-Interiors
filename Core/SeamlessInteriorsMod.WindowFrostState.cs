@@ -38,7 +38,7 @@ namespace SeamlessInteriors
             if (frame != s_WindowHoursFrame)
             {
                 s_WindowHoursFrame = frame;
-                s_WindowGameHoursNow = GetHoursPlayedSafe();
+                s_WindowGameHoursNow = SaveIdentity.GetHoursPlayedSafe();
             }
             return s_WindowGameHoursNow;
         }

@@ -63,7 +63,7 @@ namespace SeamlessInteriors
     {
         public static void Postfix(string __0)
         {
-            try { SeamlessInteriorsMod.OnGameDeletedSave(__0, "the game deleted the save files"); }
+            try { SaveDeletion.OnGameDeletedSave(__0, "the game deleted the save files"); }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DELETE] Error", exception); }
         }
     }
@@ -82,30 +82,30 @@ namespace SeamlessInteriors
             try
             {
                 // Which playthrough this save belongs to (see SaveIdentity.cs).
-                SeamlessInteriorsMod.StampSaveIdentity(__0);
+                SaveIdentity.StampSaveIdentity(__0);
 
                 // Which interior the player is currently in.
-                SeamlessInteriorsMod.SavePlayerInsideState();
+                SaveData.SavePlayerInsideState();
 
                 long perf = PerfProbe.Begin();
                 // Placed-object positions for every building.
-                SeamlessInteriorsMod.SaveAllPlaceablePositions();
+                SaveData.SaveAllPlaceablePositions();
                 PerfProbe.End(PerfProbe.Section.SavePlaceables, perf);
 
                 perf = PerfProbe.Begin();
                 // Loose GearItems sitting in deactivated clone scenes.
-                SeamlessInteriorsMod.SaveAllInactiveSceneGearItems();
+                SaveData.SaveAllInactiveSceneGearItems();
                 PerfProbe.End(PerfProbe.Section.SaveGear, perf);
 
                 perf = PerfProbe.Begin();
                 // Container contents inside clone scenes.
-                SeamlessInteriorsMod.SaveAllContainerData();
+                SaveData.SaveAllContainerData();
                 PerfProbe.End(PerfProbe.Section.SaveContainers, perf);
 
                 perf = PerfProbe.Begin();
                 // State of broken / harvested / opened objects
                 // (BreakDown, Harvestable, Smashable, OpenClose, Lock).
-                SeamlessInteriorsMod.SaveAllInteractiveStates();
+                InteractiveState.SaveAllInteractiveStates();
                 PerfProbe.End(PerfProbe.Section.SaveState, perf);
 
                 perf = PerfProbe.Begin();
@@ -117,7 +117,7 @@ namespace SeamlessInteriors
                 SeamlessInteriorsMod.SaveAllWindowStates();
 
                 // Each building's fires, so a building not built in a session keeps them.
-                SeamlessInteriorsMod.SaveAllFireStates();
+                FireFiles.SaveAllFireStates();
             }
             catch (System.Exception exception)
             {

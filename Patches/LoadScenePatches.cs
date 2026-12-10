@@ -193,8 +193,8 @@ namespace SeamlessInteriors
                 SceneScan.Begin();
                 try
                 {
-                    SeamlessInteriorsMod.SaveAllPlaceablePositions();
-                    SeamlessInteriorsMod.SaveAllContainerData();
+                    SaveData.SaveAllPlaceablePositions();
+                    SaveData.SaveAllContainerData();
                     if (ModLogger.IsVerbose)
                         ModLogger.Info("[PORTAL-SAVE] Placeable positions and container data were saved before the transition into the original interior.");
                 }

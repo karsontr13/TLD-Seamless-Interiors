@@ -6,10 +6,10 @@ namespace SeamlessInteriors
 {
     // Curing box contents and framed photos live in the scene save's own lists, keyed by guid,
     // and are handed out at scene load. A clone's box is rebuilt later, so it came back empty.
-    public partial class SeamlessInteriorsMod
+    internal static class DecorationState
     {
         // Extra JSON fields for one spawned-placeable record ("" when the object has no state).
-        private static string SerializeDecorationState(GameObject gameObject)
+        internal static string SerializeDecorationState(GameObject gameObject)
         {
             string extra = "";
             try
@@ -19,7 +19,7 @@ namespace SeamlessInteriors
                 {
                     var state = curing.SerializeCuringStorage();
                     string serializedState = state != null ? Utils.SerializeObject(state) : null;
-                    if (!string.IsNullOrEmpty(serializedState)) extra += $",\"cs\":\"{EscapeJson(serializedState)}\"";
+                    if (!string.IsNullOrEmpty(serializedState)) extra += $",\"cs\":\"{InteractiveState.EscapeJson(serializedState)}\"";
                 }
 
                 var photo = gameObject.GetComponent<FramedPhoto>();
@@ -27,7 +27,7 @@ namespace SeamlessInteriors
                 {
                     var state = photo.Serialize();
                     string serializedState = state != null ? Utils.SerializeObject(state) : null;
-                    if (!string.IsNullOrEmpty(serializedState)) extra += $",\"fp\":\"{EscapeJson(serializedState)}\"";
+                    if (!string.IsNullOrEmpty(serializedState)) extra += $",\"fp\":\"{InteractiveState.EscapeJson(serializedState)}\"";
                 }
             }
             catch (System.Exception exception)
@@ -38,7 +38,7 @@ namespace SeamlessInteriors
         }
 
         // Applies the "cs"/"fp" fields of a spawned-placeable record to the re-created object.
-        private static void RestoreDecorationState(GameObject gameObject, string element)
+        internal static void RestoreDecorationState(GameObject gameObject, string element)
         {
             if (gameObject == null) return;
             ApplyCuringState(gameObject, ReadEscapedField(element, "\"cs\":\""));
@@ -50,9 +50,9 @@ namespace SeamlessInteriors
             int index = element.IndexOf(key, System.StringComparison.Ordinal);
             if (index < 0) return null;
             int start = index + key.Length;
-            int end = FindClosingQuote(element, start);
+            int end = InteractiveState.FindClosingQuote(element, start);
             if (end < 0) return null;
-            return UnescapeJson(element.Substring(start, end - start));
+            return InteractiveState.UnescapeJson(element.Substring(start, end - start));
         }
 
         private static bool ApplyCuringState(GameObject gameObject, string serialized)
@@ -106,7 +106,7 @@ namespace SeamlessInteriors
 
         // Pre-mod saves: the interior scene's own curing/photo lists, matched by guid to the
         // spawned objects RestoreSpawnedPlaceables just created.
-        private static int TranscodeDecorationStates(SeamlessInteriorInstance instance, SceneSaveGameFormat saveFormat)
+        internal static int TranscodeDecorationStates(SeamlessInteriorInstance instance, SceneSaveGameFormat saveFormat)
         {
             if (instance?.MasterInterior == null || saveFormat == null) return 0;
 
@@ -116,7 +116,7 @@ namespace SeamlessInteriors
                 if (placeable == null || placeable.gameObject == null) continue;
                 if (!string.IsNullOrEmpty(placeable.m_Guid)) byGuid[placeable.m_Guid] = placeable.gameObject;
                 var objectGuid = placeable.GetComponent<ObjectGuid>();
-                string objectGuidText = ModGuid(objectGuid);
+                string objectGuidText = SeamlessInteriorsMod.ModGuid(objectGuid);
                 if (!string.IsNullOrEmpty(objectGuidText)) byGuid[objectGuidText] = placeable.gameObject;
             }
 

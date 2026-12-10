@@ -14,7 +14,7 @@ namespace SeamlessInteriors
         {
             // A save SI already stamped is not new: during a loading-screen return the clock can still read 0
             // before the game restores it, and this wiped every building. Stale data is quarantined instead.
-            if (HasOwnSaveIdentityFile()) return;
+            if (SaveIdentity.HasOwnSaveIdentityFile()) return;
             try { if (SaveGameSystem.IsRestoreInProgress() || SaveGameSystem.IsSceneRestoreInProgress()) return; }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[LOOT-ROLL] Reading whether a restore is in progress failed", exception); }
 
@@ -25,9 +25,9 @@ namespace SeamlessInteriors
                 SetLootGenerated(instance.Config, false);
 
                 // Clear the "player is inside" record left by a previous save, or the player spawns inside a room.
-                ClearSavedPlayerInsideState();
+                SaveData.ClearSavedPlayerInsideState();
 
-                string jsonPath = GetPlaceableEntryName(instance);
+                string jsonPath = SaveData.GetPlaceableEntryName(instance);
                 if (jsonPath != null && SaveStore.Exists(jsonPath))
                 {
                     SaveStore.Delete(jsonPath);
@@ -35,7 +35,7 @@ namespace SeamlessInteriors
                         ModLogger.Info($"[NEW GAME] Old Placeable JSON deleted: {jsonPath}");
                 }
 
-                string gearJsonPath = GetInactiveSceneGearEntryName(instance);
+                string gearJsonPath = SaveData.GetInactiveSceneGearEntryName(instance);
                 if (gearJsonPath != null && SaveStore.Exists(gearJsonPath))
                 {
                     SaveStore.Delete(gearJsonPath);
@@ -43,7 +43,7 @@ namespace SeamlessInteriors
                         ModLogger.Info($"[NEW GAME] Old Gear JSON deleted: {gearJsonPath}");
                 }
 
-                string containerJsonPath = GetContainerEntryName(instance);
+                string containerJsonPath = SaveData.GetContainerEntryName(instance);
                 if (containerJsonPath != null && SaveStore.Exists(containerJsonPath))
                 {
                     SaveStore.Delete(containerJsonPath);
@@ -51,7 +51,7 @@ namespace SeamlessInteriors
                         ModLogger.Info($"[NEW GAME] Old Container JSON deleted: {containerJsonPath}");
                 }
 
-                string statePath = GetInteractiveStateEntryName(instance);
+                string statePath = InteractiveState.GetInteractiveStateEntryName(instance);
                 if (statePath != null && SaveStore.Exists(statePath))
                 {
                     SaveStore.Delete(statePath);
@@ -69,7 +69,7 @@ namespace SeamlessInteriors
                 instance.JunkCleared = false;
 
                 // The pre-mod import marker and its backup belong to the previous save that reused this slot name, so they are cleared.
-                ClearLegacyImportFiles(instance);
+                LegacyImport.ClearLegacyImportFiles(instance);
 
                 if (ModLogger.IsVerbose)
                     ModLogger.Info($"[NEW GAME DETECTED] {instance.Config.InteriorSceneBaseName} loot lock reset! Items will spawn.");
@@ -77,7 +77,7 @@ namespace SeamlessInteriors
         }
 
         // Whether this building's loot was rolled in this save.
-        private static string GetLootGeneratedEntryName(InteriorConfig config)
+        internal static string GetLootGeneratedEntryName(InteriorConfig config)
         {
             return config.ResolvedInstanceId + "_loot_generated";
         }
@@ -87,7 +87,7 @@ namespace SeamlessInteriors
             return SaveStore.Read(GetLootGeneratedEntryName(config)) == "1";
         }
 
-        private static void SetLootGenerated(InteriorConfig config, bool generated)
+        internal static void SetLootGenerated(InteriorConfig config, bool generated)
         {
             SaveStore.Write(GetLootGeneratedEntryName(config), generated ? "1" : "0");
         }
@@ -99,8 +99,8 @@ namespace SeamlessInteriors
             InvalidateInteriorPlaceables(instance.MasterInterior);
             StabilizeRuntimeGuids(instance);
             CollectInteriorPlaceableGuids(instance.MasterInterior);
-            RememberRoomPlaceableGuids(instance, InteriorScan.Placeables(instance.MasterInterior));
-            RememberOwnPlaceableObjects(instance);
+            SaveData.RememberRoomPlaceableGuids(instance, InteriorScan.Placeables(instance.MasterInterior));
+            SaveData.RememberOwnPlaceableObjects(instance);
         }
 
         // Is there a record on disk of what is lying around inside this building? The gear JSON is that record, an empty file counts, and so does a pending pre-mod import.
@@ -108,10 +108,10 @@ namespace SeamlessInteriors
         {
             if (instance == null) return false;
 
-            string gearJsonPath = GetInactiveSceneGearEntryName(instance);
+            string gearJsonPath = SaveData.GetInactiveSceneGearEntryName(instance);
             if (gearJsonPath != null && SaveStore.Exists(gearJsonPath)) return true;
 
-            return IsLegacyImportPending(instance);
+            return LegacyImport.IsLegacyImportPending(instance);
         }
 
         // Decides whether this building's loot still has to be generated, then removes duplicated items and guids; s_LoadTrace is Run()'s trace for the step breakdown.
@@ -277,8 +277,8 @@ namespace SeamlessInteriors
                 if (gear.m_RolledSpawnChance) continue;
 
                 // Only what will actually be standing in the building rolls in the game.
-                if (!IsHierarchyActiveUpTo(gear.transform, rootTransform)) continue;
-                if (IsInsideContainer(gear.transform, rootTransform)) continue;
+                if (!SaveData.IsHierarchyActiveUpTo(gear.transform, rootTransform)) continue;
+                if (SaveData.IsInsideContainer(gear.transform, rootTransform)) continue;
 
                 try
                 {
@@ -298,8 +298,8 @@ namespace SeamlessInteriors
         // Which playthrough and which building: the save identity tag is preferred over the save name, because slot names are reused.
         private static int GetLootRollSeed(SeamlessInteriorInstance instance)
         {
-            string playthrough = !string.IsNullOrEmpty(s_CurrentSaveTag)
-                ? s_CurrentSaveTag
+            string playthrough = !string.IsNullOrEmpty(SaveIdentity.s_CurrentSaveTag)
+                ? SaveIdentity.s_CurrentSaveTag
                 : (SaveGameSystem.m_CurrentSaveName ?? "");
 
             return StableHash(playthrough + "/" + instance.Config.ResolvedInstanceId);
@@ -336,7 +336,7 @@ namespace SeamlessInteriors
             foreach (var gear in InteriorScan.Gear(interiorRoot))
             {
                 if (gear == null || gear.gameObject == null) continue;
-                if (IsHierarchyActiveUpTo(gear.transform, rootTransform)) count++;
+                if (SaveData.IsHierarchyActiveUpTo(gear.transform, rootTransform)) count++;
             }
             return count;
         }
@@ -802,7 +802,7 @@ namespace SeamlessInteriors
         {
             var placeable = transform.GetComponent<Il2CppTLD.Placement.Placeable>();
             if (placeable == null || string.IsNullOrEmpty(placeable.m_Guid)) return;
-            BindForeignPlaceable(instance, placeable);
+            SaveData.BindForeignPlaceable(instance, placeable);
             if (!instance.SpawnedPlaceableGuids.Add(placeable.m_Guid)) return;
             if (placeable.gameObject.activeSelf) instance.SpawnedShouldBeActive.Add(placeable.m_Guid);
             ModLogger.Info($"[ADOPT] {instance.Config.ResolvedInstanceId}: '{placeable.gameObject.name}' will be saved as the player's own object.");
@@ -851,7 +851,7 @@ namespace SeamlessInteriors
         }
 
         // Part of an exterior shell (the hangar's door signs): outdoor scenery, never building content.
-        private static bool IsOnExteriorShell(Transform transform)
+        internal static bool IsOnExteriorShell(Transform transform)
         {
             foreach (var instance in ActiveInteriors.Values)
             {
@@ -866,7 +866,7 @@ namespace SeamlessInteriors
             if (instance == null || instance.MasterInterior == null) return;
 
             // Hot path on door transitions: the whole block runs inside one scan scope shared by the adoption and the non-child safety net; the destroying step invalidates the snapshot itself.
-            if (visible) SettlePendingGear(instance);
+            if (visible) SaveData.SettlePendingGear(instance);
 
             SceneScan.Begin();
             try
@@ -1033,7 +1033,7 @@ namespace SeamlessInteriors
                     if (IsPlayerOrInventory(gear.transform)) continue;
                     if (BelongsToAnotherInstance(instance, gear.transform)) continue;
 
-                    if (IsPositionInsideFull(instance, gear.transform.position))
+                    if (SaveData.IsPositionInsideFull(instance, gear.transform.position))
                     {
                         SetObjectVisualState(gear.gameObject, visible);
                         if (!visible) instance.HiddenOutsiders.Add(gear.gameObject);
@@ -1049,7 +1049,7 @@ namespace SeamlessInteriors
                     if (IsPlayerOrInventory(placeable.transform)) continue;
                     if (BelongsToAnotherInstance(instance, placeable.transform)) continue;
 
-                    if (IsPositionInsideFull(instance, placeable.transform.position))
+                    if (SaveData.IsPositionInsideFull(instance, placeable.transform.position))
                     {
                         SetObjectVisualState(placeable.gameObject, visible);
                         if (!visible) instance.HiddenOutsiders.Add(placeable.gameObject);

@@ -151,7 +151,7 @@ namespace SeamlessInteriors
             // Step 0: second chance for an undecided pre-mod probe, now that every sibling building has been through Run().
             HydrateStep(instance, "0/7 legacy save check");
             if (instance.LegacyImport == LegacyImportState.Unknown)
-                GuardedCall(() => ProbeLegacySave(instance, true), id, "yoklama");
+                GuardedCall(() => LegacyImport.ProbeLegacySave(instance, true), id, "yoklama");
 
             // Objects other mods made placeable after the clone was built: before anything moves.
             GuardedCall(() => StabilizeRuntimeGuids(instance), id, "stable ids");
@@ -161,9 +161,9 @@ namespace SeamlessInteriors
             bool importedNow = false;
 
             HydrateStep(instance, "1/7 pre-mod save import");
-            if (IsLegacyImportPending(instance))
+            if (LegacyImport.IsLegacyImportPending(instance))
             {
-                IEnumerator legacy = Guarded(TranscodeLegacySaveRoutine(instance), id, "import");
+                IEnumerator legacy = Guarded(LegacyImport.TranscodeLegacySaveRoutine(instance), id, "import");
                 while (legacy.MoveNext())
                 {
                     if (spread) yield return legacy.Current;
@@ -180,11 +180,11 @@ namespace SeamlessInteriors
 
             importMilliseconds = Time.realtimeSinceStartup - stepStart; stepStart = Time.realtimeSinceStartup;
 
-            // Step 2: furniture the player put down; must come before RestorePlaceablePositions, and is skipped right after an import that already created it.
+            // Step 2: furniture the player put down; must come before SaveData.RestorePlaceablePositions, and is skipped right after an import that already created it.
             HydrateStep(instance, "2/7 furniture placed by the player");
             if (!importedNow)
             {
-                IEnumerator spawned = Guarded(RestoreSpawnedPlaceablesRoutine(instance, spread, null), id, "furniture", () => instance.PlaceableSaveBlocked = true);
+                IEnumerator spawned = Guarded(SaveData.RestoreSpawnedPlaceablesRoutine(instance, spread, null), id, "furniture", () => instance.PlaceableSaveBlocked = true);
                 while (spawned.MoveNext())
                 {
                     if (spread) yield return spawned.Current;
@@ -195,7 +195,7 @@ namespace SeamlessInteriors
 
             // ─── 3. Scene furniture the player moved ───
             HydrateStep(instance, "3/7 moved scene furniture");
-            GuardedCall(() => RestorePlaceablePositions(instance), id, "moved furniture", () => instance.PlaceableSaveBlocked = true);
+            GuardedCall(() => SaveData.RestorePlaceablePositions(instance), id, "moved furniture", () => instance.PlaceableSaveBlocked = true);
             instance.BoxSectorsSynced = false;
             if (spread) yield return null;
             placeMilliseconds = Time.realtimeSinceStartup - stepStart; stepStart = Time.realtimeSinceStartup;
@@ -204,7 +204,7 @@ namespace SeamlessInteriors
 
             // ─── 4. Loose items (the expensive one) ───
             HydrateStep(instance, "4/7 items on the floor");
-            IEnumerator gear = Guarded(RestoreInactiveSceneGearItemsRoutine(instance, spread), id, "items", () => instance.GearSaveBlocked = true);
+            IEnumerator gear = Guarded(SaveData.RestoreInactiveSceneGearItemsRoutine(instance, spread), id, "items", () => instance.GearSaveBlocked = true);
             while (gear.MoveNext())
             {
                 if (spread) yield return gear.Current;
@@ -215,7 +215,7 @@ namespace SeamlessInteriors
 
             // ─── 5. Container contents ───
             HydrateStep(instance, "5/7 container contents");
-            IEnumerator containers = Guarded(RestoreContainerDataRoutine(instance, spread), id, "containers", () => instance.ContainerSaveBlocked = true);
+            IEnumerator containers = Guarded(SaveData.RestoreContainerDataRoutine(instance, spread), id, "containers", () => instance.ContainerSaveBlocked = true);
             while (containers.MoveNext())
             {
                 if (spread) yield return containers.Current;
@@ -226,7 +226,7 @@ namespace SeamlessInteriors
 
             // ─── 6. Broken / harvested / opened objects, and cleared junk ───
             HydrateStep(instance, "6/7 broken or harvested objects and junk state");
-            GuardedCall(() => RestoreInteractiveState(instance), id, "state");
+            GuardedCall(() => InteractiveState.RestoreInteractiveState(instance), id, "state");
             GuardedCall(() => RestoreJunkState(instance), id, "cop");
             stateMilliseconds = Time.realtimeSinceStartup - stepStart; stepStart = Time.realtimeSinceStartup;
             offAfterState = CountInactivePlaceables(instance);

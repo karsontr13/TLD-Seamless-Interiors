@@ -87,7 +87,7 @@ namespace SeamlessInteriors
         }
 
         // The buildings the player can see into or walk to within the next seconds.
-        private const float NEARBY_BUILDING_RANGE = OUTSIDE_IN_DRESSING_RANGE;
+        internal const float NEARBY_BUILDING_RANGE = OUTSIDE_IN_DRESSING_RANGE;
 
         // A building built far away changes nothing the player can see or stand in, so only the
         // player's own building or one within reach pauses the player-facing checks.

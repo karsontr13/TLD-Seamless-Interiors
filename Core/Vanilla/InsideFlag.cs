@@ -112,7 +112,7 @@ namespace SeamlessInteriors
 
             // The saved entry is what keeps bringing the flag back on every scene load, so
             // it goes too. The player is outside; that is what the save should say.
-            SeamlessInteriorsMod.ClearSavedPlayerInsideState();
+            SaveData.ClearSavedPlayerInsideState();
 
             ModLogger.Info("[INSIDE-FLAG] The 'player inside' flag was left on while no clone scene was open - cleared (wind shelter and indoor temperature are back to normal).");
         }

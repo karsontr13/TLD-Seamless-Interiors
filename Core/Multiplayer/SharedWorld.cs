@@ -275,7 +275,7 @@ namespace SeamlessInteriors
                 SharedGuidOf(gameObject);
                 transform.SetParent(owner.MasterInterior.transform, true);
                 var placeable = gameObject.GetComponent<Il2CppTLD.Placement.Placeable>();
-                if (placeable != null && !SeamlessInteriorsMod.IsRoomsOwnObject(owner, placeable)) SeamlessInteriorsMod.MarkAdoptedPlaceableAsSpawned(owner, transform);
+                if (placeable != null && !SaveData.IsRoomsOwnObject(owner, placeable)) SeamlessInteriorsMod.MarkAdoptedPlaceableAsSpawned(owner, transform);
             }
             else if (owner == null && currentBuilding != null && HasLeftParkedRoom(currentBuilding, transform.position))
             {

@@ -501,7 +501,7 @@ namespace SeamlessInteriors
             if (instance == null || instance.Config == null) return false;
 
             if (IsLoadStateAuthoritative()
-                && GetSavedPlayerInsideInstanceId() == instance.Config.ResolvedInstanceId) return true;
+                && SaveData.GetSavedPlayerInsideInstanceId() == instance.Config.ResolvedInstanceId) return true;
 
             if (instance.IsPositionInParkedRoom(eye, 2f)) return true;
 

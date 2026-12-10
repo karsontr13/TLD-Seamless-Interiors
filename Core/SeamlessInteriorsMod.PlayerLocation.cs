@@ -83,7 +83,7 @@ namespace SeamlessInteriors
             return ActiveInteriors.TryGetValue(inRoom, out other) && other != null && !IsSubInteriorLinked(other, own);
         }
 
-        private static bool IsSubInteriorLinked(SeamlessInteriorInstance instance, string targetId)
+        internal static bool IsSubInteriorLinked(SeamlessInteriorInstance instance, string targetId)
         {
             var links = instance.Config.SubInteriorLinks;
             if (links == null) return false;
@@ -233,7 +233,7 @@ namespace SeamlessInteriors
                 if (string.IsNullOrEmpty(activeScene) || activeScene.StartsWith("MainMenu", System.StringComparison.Ordinal)) return;
 
                 ModLogger.Info($"[DOORLESS-EXIT] {id}: the building is not in the loaded region, so the saved 'player is inside' state was cleared.");
-                ClearSavedPlayerInsideState();
+                SaveData.ClearSavedPlayerInsideState();
                 return;
             }
 

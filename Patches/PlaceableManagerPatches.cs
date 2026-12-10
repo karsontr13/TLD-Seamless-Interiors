@@ -18,7 +18,7 @@ namespace SeamlessInteriors
             // The test is "where is it", not "is the mod busy": only objects that live in a clone or a still-loading template scene are blocked from the placement registry.
 
             // 0) The mod is building one of its own objects right now: the flag is set around that single synchronous call so the game does not adopt it into the region's save.
-            if (SeamlessInteriorsMod.IsCreatingClonePlaceable) return false;
+            if (SaveData.IsCreatingClonePlaceable) return false;
 
             // 0b) A template being copied for another building of the same scene.
             if (SeamlessInteriorsMod.IsCopyingCloneTemplate) return false;

@@ -303,7 +303,7 @@ namespace SeamlessInteriors
                     long stepStart = PerfProbe.Begin();
                     // The last point at which the game's restore can have switched the
                     // player's decorations off.
-                    RepairSpawnedPlaceables(interiorInstance);
+                    SaveData.RepairSpawnedPlaceables(interiorInstance);
                     stepStart = PerfProbe.Step("first-check-repair", stepStart);
 
                     // The game's own copies of this building's loot are purged now, not by the stray sweep (GearLeak.cs);
@@ -424,7 +424,7 @@ namespace SeamlessInteriors
 
                                     // The game's own scene restore finishes after the mod has rebuilt the interior and can switch the player's decorations off; this pass catches it whenever it happens.
                                     perf = PerfProbe.Begin();
-                                    RepairSpawnedPlaceables(instance);
+                                    SaveData.RepairSpawnedPlaceables(instance);
                                     PerfProbe.End(PerfProbe.Section.WatchdogRepair, perf);
 
                                     // Reads the collider debt directly; nothing left to slice.
@@ -708,8 +708,8 @@ namespace SeamlessInteriors
             bool isInside = ResolvePlayerInside(instance, playerTransform.position);
 
             // By now the game's own scene restore has run, which is the moment it can
-            // have switched the player's decorations off (see RepairSpawnedPlaceables).
-            RepairSpawnedPlaceables(instance);
+            // have switched the player's decorations off (see SaveData.RepairSpawnedPlaceables).
+            SaveData.RepairSpawnedPlaceables(instance);
 
             if (ModLogger.IsVerbose)
                 ModLogger.Info($"[SAVE-LOAD-FIX] {instance.Config.InteriorSceneBaseName} isInside={isInside} | pos={playerTransform.position}");
@@ -732,8 +732,8 @@ namespace SeamlessInteriors
             {
                 // Restore from the saved local-space position (the most reliable source), only when the save belongs to this instance.
                 string instanceId = instance.Config.ResolvedInstanceId;
-                Vector3? savedLocalPosition = GetSavedPlayerLocalPosition(instanceId);
-                Quaternion? savedLocalRotation = GetSavedPlayerLocalRotation(instanceId);
+                Vector3? savedLocalPosition = SaveData.GetSavedPlayerLocalPosition(instanceId);
+                Quaternion? savedLocalRotation = SaveData.GetSavedPlayerLocalRotation(instanceId);
 
                 if (savedLocalPosition.HasValue)
                 {

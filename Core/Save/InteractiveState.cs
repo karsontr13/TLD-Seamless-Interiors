@@ -6,14 +6,14 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class InteractiveState
     {
         // Clone scene interaction state (BreakDown, Harvestable, Smashable, OpenClose, Lock): the game's global save matches by position or guid, which a moved clone breaks, so a separate JSON per instance is written through the game's own Serialize()/Deserialize().
 
-        private static string GetInteractiveStateEntryName(SeamlessInteriorInstance instance)
+        internal static string GetInteractiveStateEntryName(SeamlessInteriorInstance instance)
         {
             // v2 uses guid-based keys; the old order-dependent "#N" files are never read.
-            return GetInstanceEntryName(instance, "_interactive_v2.json");
+            return SaveData.GetInstanceEntryName(instance, "_interactive_v2.json");
         }
 
         private static string BuildStateKey(string typeTag, Transform interiorTransform, Component component, string serialized)
@@ -110,7 +110,7 @@ namespace SeamlessInteriors
         {
             string id = null;
             var objectGuid = brokenDecorationInteraction.GetComponent<Il2Cpp.ObjectGuid>();
-            if (objectGuid != null) id = !string.IsNullOrEmpty(ModGuid(objectGuid)) ? ModGuid(objectGuid) : objectGuid.PDID;
+            if (objectGuid != null) id = !string.IsNullOrEmpty(SeamlessInteriorsMod.ModGuid(objectGuid)) ? SeamlessInteriorsMod.ModGuid(objectGuid) : objectGuid.PDID;
             return string.IsNullOrEmpty(id)
                 ? $"{{\"m_State\":\"{brokenDecorationInteraction.m_State}\"}}"
                 : $"{{\"m_Guid\":\"{id}\",\"m_State\":\"{brokenDecorationInteraction.m_State}\"}}";
@@ -227,7 +227,7 @@ namespace SeamlessInteriors
             return text.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\r", "\\r");
         }
 
-        private static string UnescapeJson(string text)
+        internal static string UnescapeJson(string text)
         {
             if (string.IsNullOrEmpty(text)) return text;
 
@@ -258,14 +258,14 @@ namespace SeamlessInteriors
 
         public static void SaveAllInteractiveStates()
         {
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
                 SaveInteractiveState(instance);
         }
 
         public static void SaveInteractiveState(SeamlessInteriorInstance instance)
         {
             if (instance.MasterInterior == null || !instance.RunCompleted) return;
-            if (!CanPersistContent(instance)) return;
+            if (!SeamlessInteriorsMod.CanPersistContent(instance)) return;
 
             string path = GetInteractiveStateEntryName(instance);
             if (path == null) return;

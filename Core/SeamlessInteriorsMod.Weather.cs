@@ -272,7 +272,7 @@ namespace SeamlessInteriors
             // Fallback: if the flag was wrongly left false, trust the saved state only once it is corroborated by where the player actually is.
             if (!playerInside)
             {
-                string savedId = GetSavedPlayerInsideInstanceId();
+                string savedId = SaveData.GetSavedPlayerInsideInstanceId();
                 SeamlessInteriorInstance savedInstance = null;
                 if (!string.IsNullOrEmpty(savedId))
                     ActiveInteriors.TryGetValue(savedId, out savedInstance);

@@ -348,7 +348,7 @@ namespace SeamlessInteriors
         }
 
         // IsBurning() is stale while the clone is closed, so the fire's remaining life is checked directly.
-        private static bool IsFireStillAlive(Il2Cpp.Fire fire)
+        internal static bool IsFireStillAlive(Il2Cpp.Fire fire)
         {
             if (fire == null) return false;
             if (!fire.IsBurning()) return false;

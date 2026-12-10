@@ -55,7 +55,7 @@ namespace SeamlessInteriors
             sessionToken = newToken;
             preparedSaveName = saveName;
             LoadEntryList();
-            SeamlessInteriorsMod.OnSaveStorePrepared(saveName);
+            SaveStoreMigration.OnSaveStorePrepared(saveName);
             return true;
         }
 

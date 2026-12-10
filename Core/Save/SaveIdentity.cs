@@ -5,7 +5,7 @@ using System.IO;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class SaveIdentity
     {
         // Which playthrough does this data belong to? A random tag is written into the game's own save slot and next to the mod's files on every save; at load a mismatch moves the files to "BayatVeri\<save>_<date>\" instead of deleting them.
 
@@ -17,11 +17,11 @@ namespace SeamlessInteriors
 
         // The tag belonging to the save that is currently loaded. Decided once per save
         // by EnsureSaveIdentity and stamped into the slot on every save after that.
-        private static string s_CurrentSaveTag;
+        internal static string s_CurrentSaveTag;
 
         // The save name EnsureSaveIdentity has already run for, so it runs once per save
         // and not once per building.
-        private static string s_SaveIdentityCheckedFor;
+        internal static string s_SaveIdentityCheckedFor;
 
         private const string SaveIdentityEntry = "save_id.json";
 
@@ -47,7 +47,7 @@ namespace SeamlessInteriors
             if (s_SaveIdentityCheckedFor == saveName) return;
             s_SaveIdentityCheckedFor = saveName;
 
-            if (!IsSaveIdentityGuardEnabled)
+            if (!SeamlessInteriorsMod.IsSaveIdentityGuardEnabled)
             {
                 s_CurrentSaveTag = null;
                 ModLogger.Info("[SAVE-IDENTITY] Disabled (EnableSaveIdentityGuard=false) - the stale data check is not being performed.");
@@ -136,7 +136,7 @@ namespace SeamlessInteriors
         // The stamp, called from the SaveSceneData patch: the tag goes into the game's slot first and the matching file straight after, in the same save operation.
         public static void StampSaveIdentity(SlotData slot)
         {
-            if (!IsSaveIdentityGuardEnabled) return;
+            if (!SeamlessInteriorsMod.IsSaveIdentityGuardEnabled) return;
             if (slot == null) return;
 
             string saveName = SaveGameSystem.m_CurrentSaveName;
@@ -190,7 +190,7 @@ namespace SeamlessInteriors
 
                 foreach (string entryName in SaveStore.ListEntries())
                 {
-                    if (entryName == LegacyDataImportedEntry) continue;
+                    if (entryName == SaveStoreMigration.LegacyDataImportedEntry) continue;
                     try
                     {
                         File.WriteAllText(Path.Combine(targetDirectory, entryName), SaveStore.Read(entryName));
@@ -218,17 +218,17 @@ namespace SeamlessInteriors
         }
 
         // PlayerPrefs records of older versions, addressed by save name.
-        private static void ClearSaveScopedPrefs(string saveName)
+        internal static void ClearSaveScopedPrefs(string saveName)
         {
-            foreach (var config in SupportedInteriors)
+            foreach (var config in SeamlessInteriorsMod.SupportedInteriors)
             {
                 if (config == null) continue;
                 UnityEngine.PlayerPrefs.DeleteKey(config.SaveKeyPrefix + saveName);
             }
 
-            UnityEngine.PlayerPrefs.DeleteKey(PLAYER_INSIDE_KEY_PREFIX + saveName);
-            UnityEngine.PlayerPrefs.DeleteKey(PLAYER_LOCALPOS_KEY_PREFIX + saveName);
-            UnityEngine.PlayerPrefs.DeleteKey(PLAYER_LOCALROT_KEY_PREFIX + saveName);
+            UnityEngine.PlayerPrefs.DeleteKey(SaveData.PLAYER_INSIDE_KEY_PREFIX + saveName);
+            UnityEngine.PlayerPrefs.DeleteKey(SaveData.PLAYER_LOCALPOS_KEY_PREFIX + saveName);
+            UnityEngine.PlayerPrefs.DeleteKey(SaveData.PLAYER_LOCALROT_KEY_PREFIX + saveName);
             UnityEngine.PlayerPrefs.Save();
         }
 
@@ -236,7 +236,7 @@ namespace SeamlessInteriors
         // Run() order is not something to rely on) must not keep the answer it got.
         private static void ResetInstanceStateAfterQuarantine()
         {
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
             {
                 if (instance == null) continue;
                 instance.LegacyImport = LegacyImportState.Unknown;
@@ -386,7 +386,7 @@ namespace SeamlessInteriors
             try
             {
                 tag = ExtractTag(text);
-                hours = ExtractFloat(text, "\"hours\":");
+                hours = SaveData.ExtractFloat(text, "\"hours\":");
                 return !string.IsNullOrEmpty(tag);
             }
             catch (System.Exception exception)
@@ -410,11 +410,11 @@ namespace SeamlessInteriors
         {
             if (string.IsNullOrEmpty(raw)) return null;
 
-            string tag = ExtractString(raw, "\"tag\":\"", "\"");
+            string tag = SaveData.ExtractString(raw, "\"tag\":\"", "\"");
             if (!string.IsNullOrEmpty(tag)) return tag;
 
             // Escaped once by the game's own serializer: {\"tag\":\"...\"}
-            tag = ExtractString(raw, "\\\"tag\\\":\\\"", "\\\"");
+            tag = SaveData.ExtractString(raw, "\\\"tag\\\":\\\"", "\\\"");
             if (!string.IsNullOrEmpty(tag)) return tag;
 
             string trimmed = raw.Trim().Trim('"');
@@ -469,17 +469,17 @@ namespace SeamlessInteriors
         {
             // The identity entry and the import marker do not count as history.
             foreach (string entryName in SaveStore.ListEntries())
-                if (entryName != SaveIdentityEntry && entryName != LegacyDataImportedEntry) return true;
+                if (entryName != SaveIdentityEntry && entryName != SaveStoreMigration.LegacyDataImportedEntry) return true;
             return false;
         }
 
         // Runs after EnsureSaveIdentity, which quarantines an identity entry of another game.
-        private static bool HasOwnSaveIdentityFile()
+        internal static bool HasOwnSaveIdentityFile()
         {
             return SaveStore.Exists(SaveIdentityEntry);
         }
 
-        private static float GetHoursPlayedSafe()
+        internal static float GetHoursPlayedSafe()
         {
             try
             {

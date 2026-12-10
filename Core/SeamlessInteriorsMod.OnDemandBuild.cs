@@ -66,7 +66,7 @@ namespace SeamlessInteriors
         private static IEnumerator PrewarmRegionTemplates(string regionSceneName)
         {
             s_TemplatePrewarmPending = true;
-            PrimeLegacyRegionSave(regionSceneName);
+            LegacyImport.PrimeLegacyRegionSave(regionSceneName);
             float startedAt = Time.realtimeSinceStartup;
             int loaded = 0;
             var seen = new HashSet<string>();
@@ -184,13 +184,13 @@ namespace SeamlessInteriors
             {
                 if (instance == null || instance.InteriorPersisted || instance.WaitingMoves.Count == 0 || !IsExteriorSceneLoaded(instance)) continue;
                 foreach (var entry in instance.WaitingMoves.Values)
-                    if (entry.active && !IsOfOwnHouseType(instance, entry.guid) && HouseTypeHoldsPlaceable(baseName, entry.guid)) return true;
+                    if (entry.active && !SaveData.IsOfOwnHouseType(instance, entry.guid) && HouseTypeHoldsPlaceable(baseName, entry.guid)) return true;
             }
             return false;
         }
 
         // A built house of the type knows its guids; a template copied before its room was ever switched on has none.
-        private static bool HouseTypeHoldsPlaceable(string baseName, string guid)
+        internal static bool HouseTypeHoldsPlaceable(string baseName, string guid)
         {
             foreach (var instance in ActiveInteriors.Values)
                 if (instance != null && instance.Config != null && instance.Config.InteriorSceneBaseName == baseName
@@ -201,7 +201,7 @@ namespace SeamlessInteriors
         // Each template's furniture guids, read once it has them.
         private static readonly Dictionary<string, HashSet<string>> s_TemplatePlaceableGuids = new Dictionary<string, HashSet<string>>();
 
-        private static bool TemplateHoldsPlaceable(string baseName, string guid)
+        internal static bool TemplateHoldsPlaceable(string baseName, string guid)
         {
             HashSet<string> guids;
             if (!s_TemplatePlaceableGuids.TryGetValue(baseName, out guids))

@@ -18,7 +18,7 @@ namespace SeamlessInteriors
             bool playerInside = SeamlessInteriorsMod.s_IsPlayerInsideClone;
             if (!playerInside)
             {
-                string savedId = SeamlessInteriorsMod.GetSavedPlayerInsideInstanceId();
+                string savedId = SaveData.GetSavedPlayerInsideInstanceId();
                 if (!string.IsNullOrEmpty(savedId))
                     playerInside = true;
             }
@@ -59,7 +59,7 @@ namespace SeamlessInteriors
             bool playerInside = SeamlessInteriorsMod.s_IsPlayerInsideClone;
             if (!playerInside)
             {
-                string savedId = SeamlessInteriorsMod.GetSavedPlayerInsideInstanceId();
+                string savedId = SaveData.GetSavedPlayerInsideInstanceId();
                 if (!string.IsNullOrEmpty(savedId))
                     playerInside = true;
             }

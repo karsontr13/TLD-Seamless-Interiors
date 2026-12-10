@@ -5,7 +5,7 @@ using System.IO;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class SaveDeletion
     {
         // The save is gone, the mod's data goes with it: the game's deletion hooks name the save, and a sweep checks saved names against the game's slot list; the currently played save, saves during a save or restore, an unreadable slot list and BayatVeri are never touched.
 
@@ -23,7 +23,7 @@ namespace SeamlessInteriors
 
         public static void TickDeletedSaveSweep()
         {
-            if (!IsDeleteDataWithSaveEnabled) return;
+            if (!SeamlessInteriorsMod.IsDeleteDataWithSaveEnabled) return;
 
             float now = UnityEngine.Time.realtimeSinceStartup;
             if (now < s_NextMenuSweepAt) return;
@@ -40,7 +40,7 @@ namespace SeamlessInteriors
         // 1. The game named the save it is deleting.
         public static void OnGameDeletedSave(string saveName, string why)
         {
-            if (!IsDeleteDataWithSaveEnabled) return;
+            if (!SeamlessInteriorsMod.IsDeleteDataWithSaveEnabled) return;
             if (string.IsNullOrEmpty(saveName)) return;
 
             if (IsSaveCurrentlyBeingPlayed(saveName))
@@ -56,7 +56,7 @@ namespace SeamlessInteriors
         // 2. Nobody told us: ask the game about every save the mod still holds data for.
         public static void SweepDeletedSaveData(string why, bool force)
         {
-            if (!IsDeleteDataWithSaveEnabled) return;
+            if (!SeamlessInteriorsMod.IsDeleteDataWithSaveEnabled) return;
 
             float now = UnityEngine.Time.realtimeSinceStartup;
             if (!force && now - s_LastOrphanSweepAt < ORPHAN_SWEEP_MINIMUM_INTERVAL) return;
@@ -146,7 +146,7 @@ namespace SeamlessInteriors
             }
 
             // Old files already copied into ModData; ModData deletes its own file with the save.
-            string importedFolder = Path.Combine(Path.Combine(dataDirectory, ImportedFilesFolderName), saveName);
+            string importedFolder = Path.Combine(Path.Combine(dataDirectory, SaveStoreMigration.ImportedFilesFolderName), saveName);
             try { if (Directory.Exists(importedFolder)) { Directory.Delete(importedFolder, true); deleted++; } }
             catch (System.Exception exception) { ModLogger.ErrorOnce($"[SAVE-DELETE] '{importedFolder}' could not be deleted", exception); }
 
@@ -154,7 +154,7 @@ namespace SeamlessInteriors
 
             // A memo decided for a save that no longer exists must not answer for the next
             // game handed the same name.
-            if (s_SaveIdentityCheckedFor == saveName) ForgetSaveIdentity("save deleted");
+            if (SaveIdentity.s_SaveIdentityCheckedFor == saveName) SaveIdentity.ForgetSaveIdentity("save deleted");
 
             if (deleted > 0 || prefsCleared)
             {
@@ -174,14 +174,14 @@ namespace SeamlessInteriors
             bool any = false;
             try
             {
-                foreach (var config in SupportedInteriors)
+                foreach (var config in SeamlessInteriorsMod.SupportedInteriors)
                 {
                     if (config == null) continue;
                     if (UnityEngine.PlayerPrefs.HasKey(config.SaveKeyPrefix + saveName)) { any = true; break; }
                 }
 
-                if (!any) any = UnityEngine.PlayerPrefs.HasKey(PLAYER_INSIDE_KEY_PREFIX + saveName);
-                if (!any) any = UnityEngine.PlayerPrefs.HasKey(PLAYER_LOCALPOS_KEY_PREFIX + saveName);
+                if (!any) any = UnityEngine.PlayerPrefs.HasKey(SaveData.PLAYER_INSIDE_KEY_PREFIX + saveName);
+                if (!any) any = UnityEngine.PlayerPrefs.HasKey(SaveData.PLAYER_LOCALPOS_KEY_PREFIX + saveName);
             }
             catch (System.Exception exception)
             {
@@ -191,7 +191,7 @@ namespace SeamlessInteriors
 
             if (!any) return false;
 
-            ClearSaveScopedPrefs(saveName);
+            SaveIdentity.ClearSaveScopedPrefs(saveName);
             return true;
         }
 

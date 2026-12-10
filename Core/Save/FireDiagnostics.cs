@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class FireDiagnostics
     {
         // Fire diagnostics (temporary, verbose only): dumps the fire state on both sides of the restore and the blob to a file; writes nothing the mod reads back.
 
@@ -35,7 +35,7 @@ namespace SeamlessInteriors
                 builder.Append($"FireManager.m_Fires={managerTotal} (dead={managerDead})");
                 ModLogger.Info(builder.ToString());
 
-                foreach (var instance in ActiveInteriors.Values)
+                foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
                 {
                     if (instance == null || instance.MasterInterior == null) continue;
 
@@ -67,7 +67,7 @@ namespace SeamlessInteriors
             {
                 var objectGuid = fire.GetComponent<Il2Cpp.ObjectGuid>();
                 if (objectGuid == null) objectGuid = fire.GetComponentInParent<Il2Cpp.ObjectGuid>();
-                if (!string.IsNullOrEmpty(ModGuid(objectGuid))) guid = ModGuid(objectGuid);
+                if (!string.IsNullOrEmpty(SeamlessInteriorsMod.ModGuid(objectGuid))) guid = SeamlessInteriorsMod.ModGuid(objectGuid);
                 else if (objectGuid != null && !string.IsNullOrEmpty(objectGuid.PDID)) guid = "PDID:" + objectGuid.PDID;
             }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[FIRE-DIAG] Reading the fire's guid failed", exception); }

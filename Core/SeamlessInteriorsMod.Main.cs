@@ -432,7 +432,7 @@ namespace SeamlessInteriors
 
             // The timestamped fire dumps earlier versions left behind, one per save and one
             // per load, go in one pass here.
-            CleanUpOldFireDumps();
+            FireDiagnostics.CleanUpOldFireDumps();
 
             // Flush the settings to disk right away, otherwise new keys reach MelonPreferences.cfg only on a clean shutdown.
             MelonPreferences.Save();
@@ -494,12 +494,12 @@ namespace SeamlessInteriors
 
             // Interior data belonging to saves that no longer exist. Costs one call every
             // few seconds and does nothing at all outside the main menu.
-            TickDeletedSaveSweep();
+            SaveDeletion.TickDeletedSaveSweep();
             tickStart = PerfProbe.Step("TickDeletedSaveSweep", tickStart);
 
             // A decoration in the backpack must not also be standing in the world.
             // (see SeamlessInteriorsMod.CarriedDecorations.cs)
-            TickCarriedDecorationGuard();
+            CarriedDecorations.TickCarriedDecorationGuard();
             tickStart = PerfProbe.Step("TickCarriedDecorationGuard", tickStart);
 
             // Safehouse Customization+ objects standing in a parked room show and hide with it.
@@ -600,7 +600,7 @@ namespace SeamlessInteriors
                 }
                 else
                 {
-                    try { DumpLegacySaveDiagnostics(); }
+                    try { LegacyImport.DumpLegacySaveDiagnostics(); }
                     catch (System.Exception exception) { ModLogger.ErrorOnce("[LEGACY-DIAG] Error", exception); }
 
                     s_LightingModeMessage = "Legacy save diagnosis written to the log";
@@ -851,7 +851,7 @@ namespace SeamlessInteriors
                 return false;
             }
 
-            return HasSavedPlayerInsideState();
+            return SaveData.HasSavedPlayerInsideState();
         }
 
         // The door is the toggle and position is the backstop: at a load the saved record answers first, and position overrides it only when the record says outside while the player stands in a parked room.
@@ -880,7 +880,7 @@ namespace SeamlessInteriors
 
             if (!IsLoadStateAuthoritative()) return geometric;
 
-            if (GetSavedPlayerInsideInstanceId() == instance.Config.ResolvedInstanceId)
+            if (SaveData.GetSavedPlayerInsideInstanceId() == instance.Config.ResolvedInstanceId)
             {
                 // The save says the player was inside this building: count them inside even if geometry misses, but only when near the building.
                 return geometric || instance.IsPositionInVolume(position, 2.0f);
@@ -938,11 +938,11 @@ namespace SeamlessInteriors
             // SuspendParkedCullEyeForSceneExit.
             ParkedCullEye.ResumeParkedCullEye();
 
-            // No save is loaded at the main menu, so anything the mod remembers about a save is dropped here (see ForgetSaveIdentity).
+            // No save is loaded at the main menu, so anything the mod remembers about a save is dropped here (see SaveIdentity.ForgetSaveIdentity).
             if (!string.IsNullOrEmpty(sceneName)
                 && sceneName.StartsWith("MainMenu", System.StringComparison.Ordinal))
             {
-                ForgetSaveIdentity("returned to the main menu");
+                SaveIdentity.ForgetSaveIdentity("returned to the main menu");
 
                 // The last loaded save's fire records must not light the stoves of a new game.
                 FireManagerStealerPatch.s_StolenFireData = "";
@@ -952,7 +952,7 @@ namespace SeamlessInteriors
                 ForgetAllWindowStates();
 
                 // The main menu is where deleted saves first show up as data without an owner; the sweep is tried here and again by the ticker in OnUpdate if the save list is still loading (see SaveDeletion.cs).
-                SweepDeletedSaveData("main menu", true);
+                SaveDeletion.SweepDeletedSaveData("main menu", true);
             }
 
             // Is this a region scene the mod cares about?
@@ -993,20 +993,20 @@ namespace SeamlessInteriors
             {
                 // The saved local position has to go too; clearing only insideKey would
                 // leave the old clone-scene point in PlayerPrefs and teleport the player there.
-                ClearSavedPlayerInsideState();
+                SaveData.ClearSavedPlayerInsideState();
                 if (ModLogger.IsVerbose)
                     ModLogger.Info("[NEW GAME] PlayerInside data left over from a previous save was cleared.");
             }
 
             // Find out which clone scene the player saved in (for the early activation).
-            string savedInsideId = GetSavedPlayerInsideInstanceId();
+            string savedInsideId = SaveData.GetSavedPlayerInsideInstanceId();
 
             // A mod loaded this scene while the player was inside a building. Like a vanilla door,
             // it puts the player somewhere itself, so the saved state must not pull them back in.
             if (VanillaView.TakeModSceneLoad(sceneName) && !string.IsNullOrEmpty(savedInsideId))
             {
                 ModLogger.Info($"[MOD-TRANSITION] The saved 'player is inside {savedInsideId}' state was not used: the mod that loaded the scene decides where the player goes.");
-                ClearSavedPlayerInsideState();
+                SaveData.ClearSavedPlayerInsideState();
                 savedInsideId = "";
             }
 
@@ -1023,14 +1023,14 @@ namespace SeamlessInteriors
                 && !InsideFlag.SceneOwnsInstanceId(sceneName, savedInsideId))
             {
                 ModLogger.Info($"[STALE-SAVE] The saved 'player inside' entry ({savedInsideId}) does not belong to this region ({sceneName}) - left over from another save, cleared.");
-                ClearSavedPlayerInsideState();
+                SaveData.ClearSavedPlayerInsideState();
                 savedInsideId = "";
             }
 
             // The save file outranks the record: a save that put the player in a parked room
             // means "inside that building", whatever the record says (see SaveData.cs).
             if (isSupportedExteriorScene && !looksLikeNewGame)
-                savedInsideId = RepairInsideRecordFromSavePosition(sceneName, savedInsideId);
+                savedInsideId = SaveData.RepairInsideRecordFromSavePosition(sceneName, savedInsideId);
 
             // Inside the post-load window the saved state outranks the geometric test.
             s_LoadStateAuthorityActive = true;
@@ -1182,7 +1182,7 @@ namespace SeamlessInteriors
                 ModLogger.Info($"[ON-DEMAND] {leftForLater} buildings farther than {OnDemandBuildRange:F0} m are built when the player comes near them.");
         }
 
-        private static bool TryGetPlacedPlayerPosition(out Vector3 position)
+        internal static bool TryGetPlacedPlayerPosition(out Vector3 position)
         {
             position = Vector3.zero;
             Transform playerTransform = GameManager.GetPlayerTransform();
@@ -1401,7 +1401,7 @@ namespace SeamlessInteriors
 
             // The region records read for pre-mod save lookups go with the region.
             if (unloadedSupportedExterior)
-                ForgetLegacyRegionSaves();
+                LegacyImport.ForgetLegacyRegionSaves();
 
             // Reset the light ownership state: nobody owns it in the new scene, the outside
             // world writes.
@@ -1422,7 +1422,7 @@ namespace SeamlessInteriors
                 SceneLoadReplay.ForgetBuildingLoads();
 
             // A mod-triggered load takes the player out of the building, whatever the save says.
-            string savedIdOnUnload = VanillaView.IsModSceneLoadPending() ? "" : GetSavedPlayerInsideInstanceId();
+            string savedIdOnUnload = VanillaView.IsModSceneLoadPending() ? "" : SaveData.GetSavedPlayerInsideInstanceId();
             if (string.IsNullOrEmpty(savedIdOnUnload))
             {
                 MarkPlayerOutside("scene unloaded: " + sceneName);
@@ -1654,7 +1654,7 @@ namespace SeamlessInteriors
             instance.InteriorPersisted = false;
 
             // Put this clone's fires back in front of FireManager: the persist path does not go through Run(), and a fire not in its lists is left out of the next save.
-            RegisterCloneFiresWithManager();
+            SaveData.RegisterCloneFiresWithManager();
 
             // In the persist flow the clone survives, so the junk state is re-synchronised from the save file.
             RestoreJunkState(instance);
@@ -1675,10 +1675,10 @@ namespace SeamlessInteriors
                 if (instance.IsPositionInside(fixedPlayerTransform.position))
                 {
                     // PRIORITY 1: use the saved local-space position
-                    // (only when the save belongs to this instance - see GetSavedPlayerLocalPosition)
+                    // (only when the save belongs to this instance - see SaveData.GetSavedPlayerLocalPosition)
                     string instanceId = instance.Config.ResolvedInstanceId;
-                    Vector3? savedLocalPosition = GetSavedPlayerLocalPosition(instanceId);
-                    Quaternion? savedLocalRotation = GetSavedPlayerLocalRotation(instanceId);
+                    Vector3? savedLocalPosition = SaveData.GetSavedPlayerLocalPosition(instanceId);
+                    Quaternion? savedLocalRotation = SaveData.GetSavedPlayerLocalRotation(instanceId);
 
                     if (savedLocalPosition.HasValue)
                     {
@@ -1718,7 +1718,7 @@ namespace SeamlessInteriors
             trace?.Begin();
 
             // First: does the data on disk belong to this playthrough? The game reuses slot names of deleted saves; runs once per save (see SaveIdentity.cs).
-            EnsureSaveIdentity();
+            SaveIdentity.EnsureSaveIdentity();
 
             CheckNewGameLootLock(instance);
             trace?.End("identity");
@@ -1766,10 +1766,10 @@ namespace SeamlessInteriors
                     Quaternion safeRotation = playerTransform.rotation;
 
                     // PRIORITY 1: the saved local-space position (most reliable)
-                    // (only when the save belongs to this instance - see GetSavedPlayerLocalPosition)
+                    // (only when the save belongs to this instance - see SaveData.GetSavedPlayerLocalPosition)
                     string instanceId = instance.Config.ResolvedInstanceId;
-                    Vector3? savedLocalPosition = GetSavedPlayerLocalPosition(instanceId);
-                    Quaternion? savedLocalRotation = GetSavedPlayerLocalRotation(instanceId);
+                    Vector3? savedLocalPosition = SaveData.GetSavedPlayerLocalPosition(instanceId);
+                    Quaternion? savedLocalRotation = SaveData.GetSavedPlayerLocalRotation(instanceId);
 
                     // PRIORITY 0: back from another scene through one of the building's doors.
                     if (TryTakePendingArrival(instance, out Vector3 arrival, false))
@@ -1787,10 +1787,10 @@ namespace SeamlessInteriors
                             ModLogger.Info($"[EARLY-ACTIVATE] Used the saved local position: local={savedLocalPosition.Value} -> world={safePosition}");
                     }
                     // Priority 1b: no record of where in the room, but the save's own position stands in this parked room, so that spot is where the player was (asked of the real box now that the shell is bound).
-                    else if (s_SavePositionInParkedRoom.HasValue && s_SavePositionInParkedRoomId == instanceId
-                             && instance.IsPositionInParkedRoom(s_SavePositionInParkedRoom.Value, 0f))
+                    else if (SaveData.s_SavePositionInParkedRoom.HasValue && SaveData.s_SavePositionInParkedRoomId == instanceId
+                             && instance.IsPositionInParkedRoom(SaveData.s_SavePositionInParkedRoom.Value, 0f))
                     {
-                        safePosition = EnsureAboveGround(s_SavePositionInParkedRoom.Value, instance);
+                        safePosition = EnsureAboveGround(SaveData.s_SavePositionInParkedRoom.Value, instance);
                         var pmSaved = GameManager.GetPlayerManagerComponent();
                         if (pmSaved != null) safeRotation = pmSaved.m_SaveGameRotation;
 
@@ -1828,8 +1828,8 @@ namespace SeamlessInteriors
             trace?.Begin();
             stepStart = PerfProbe.Begin();
             // Pre-mod save check, before ProcessSpawnsAndDeduplication: a building visited in the original interior must not roll fresh loot; the data is imported later during hydration.
-            ProbeLegacySave(instance);
-            if (IsLegacyImportPending(instance)) SetLootGenerated(instance.Config, true);
+            LegacyImport.ProbeLegacySave(instance);
+            if (LegacyImport.IsLegacyImportPending(instance)) SetLootGenerated(instance.Config, true);
 
             trace?.End("legacy-save");
 
@@ -1846,8 +1846,8 @@ namespace SeamlessInteriors
 
             s_LoadTrace = null;
             trace?.Begin();
-            DisableInteriorContainerSerialization(instance.MasterInterior);
-            RestoreSceneSaveData(instance);
+            SaveData.DisableInteriorContainerSerialization(instance.MasterInterior);
+            SaveData.RestoreSceneSaveData(instance);
             PerfProbe.Step("scene-save-restore", stepStart);
             trace?.End("save-restore");
             yield return null;
@@ -1873,7 +1873,7 @@ namespace SeamlessInteriors
                 bool hasExistingSave = HasPersistedLootRecord(instance);
 
                 // Last moment the random spawn filters still exist: replay what the player's own save chose before they are destroyed.
-                ApplyLegacyRandomSpawns(instance);
+                LegacyImport.ApplyLegacyRandomSpawns(instance);
 
                 if (hasExistingSave)
                 {
@@ -1957,7 +1957,7 @@ namespace SeamlessInteriors
             instance.BuiltAtFrame = Time.frameCount;
             instance.BuildQueued = false;
             FinishPriorityBuild(instance);
-            GuardedCall(() => ClaimWaitingMoves(instance), instance.Config.ResolvedInstanceId, "moved object handover");
+            GuardedCall(() => SaveData.ClaimWaitingMoves(instance), instance.Config.ResolvedInstanceId, "moved object handover");
             VanillaIndex.UpdateVanillaFacts(instance);
             stepStart = PerfProbe.Step("handover+facts", stepStart);
 

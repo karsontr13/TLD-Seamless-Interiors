@@ -101,7 +101,7 @@ namespace SeamlessInteriors
             if (gear.m_InsideContainer) return false;
             SeamlessInteriorInstance owner = FindInstanceOwning(gear.transform);
             if (owner != null) return owner == instance;
-            return IsPositionInsideFull(instance, gear.transform.position);
+            return SaveData.IsPositionInsideFull(instance, gear.transform.position);
         }
 
         private static MethodInfo SerializeObjectMethod()

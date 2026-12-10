@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class CarriedDecorations
     {
         // Decorations the player carries must not be restored as standing in a building; the placement registry, not the hierarchy, says which are carried.
 
@@ -94,7 +94,7 @@ namespace SeamlessInteriors
 
         // The inventory is asked, not the placement registry: furniture picked up from a room is not in the registry until a load.
         // A piece picked up in this session is still the building's own object; one restored by a load keeps its recorded origin.
-        private static void SaveCarriedOrigins()
+        internal static void SaveCarriedOrigins()
         {
             LoadCarriedOrigins();
             var origins = new System.Collections.Generic.Dictionary<string, string>();
@@ -137,14 +137,14 @@ namespace SeamlessInteriors
 
         private static string FindOwningBuildingId(Il2CppTLD.Placement.Placeable placeable)
         {
-            foreach (var instance in ActiveInteriors.Values)
-                if (instance != null && instance.MasterInterior != null && IsRoomsOwnObject(instance, placeable))
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+                if (instance != null && instance.MasterInterior != null && SaveData.IsRoomsOwnObject(instance, placeable))
                     return instance.Config.ResolvedInstanceId;
             return null;
         }
 
         // Is this room's piece the one in the backpack? Not when the carried one is known to come from another building.
-        private static bool IsCarriedOutOfRoom(SeamlessInteriorInstance instance, Il2CppTLD.Placement.Placeable placeable)
+        internal static bool IsCarriedOutOfRoom(SeamlessInteriorInstance instance, Il2CppTLD.Placement.Placeable placeable)
         {
             if (!IsCarriedDecoration(placeable)) return false;
             try { if (PlayerRefs.IsPlayerRoot(placeable.transform.root)) return true; }

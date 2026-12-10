@@ -4,13 +4,13 @@ using System.IO;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class SaveStoreMigration
     {
         // Holds the session token of the session that imported the old files and PlayerPrefs.
-        private const string LegacyDataImportedEntry = "legacy_data_imported";
+        internal const string LegacyDataImportedEntry = "legacy_data_imported";
 
         // Old files go here once ModData has them on disk.
-        private const string ImportedFilesFolderName = "ImportedToModData";
+        internal const string ImportedFilesFolderName = "ImportedToModData";
 
         // Called by SaveStore each time ModData has loaded a save.
         internal static void OnSaveStorePrepared(string saveName)
@@ -54,22 +54,22 @@ namespace SeamlessInteriors
         private static int ImportLegacyPlayerPrefs(string saveName)
         {
             int imported = 0;
-            foreach (var config in SupportedInteriors)
+            foreach (var config in SeamlessInteriorsMod.SupportedInteriors)
             {
                 if (config == null) continue;
                 string key = config.SaveKeyPrefix + saveName;
-                if (!UnityEngine.PlayerPrefs.HasKey(key) || SaveStore.Exists(GetLootGeneratedEntryName(config))) continue;
+                if (!UnityEngine.PlayerPrefs.HasKey(key) || SaveStore.Exists(SeamlessInteriorsMod.GetLootGeneratedEntryName(config))) continue;
 
-                SetLootGenerated(config, UnityEngine.PlayerPrefs.GetInt(key, 0) == 1);
+                SeamlessInteriorsMod.SetLootGenerated(config, UnityEngine.PlayerPrefs.GetInt(key, 0) == 1);
                 imported++;
             }
 
-            if (UnityEngine.PlayerPrefs.HasKey(PLAYER_INSIDE_KEY_PREFIX + saveName) && !SaveStore.Exists(PlayerInsideEntry))
+            if (UnityEngine.PlayerPrefs.HasKey(SaveData.PLAYER_INSIDE_KEY_PREFIX + saveName) && !SaveStore.Exists(SaveData.PlayerInsideEntry))
             {
-                string insideId = UnityEngine.PlayerPrefs.GetString(PLAYER_INSIDE_KEY_PREFIX + saveName, "");
-                SaveStore.Write(PlayerInsideEntry, string.IsNullOrEmpty(insideId) ? PlayerOutsideValue : insideId);
-                SaveStore.Write(PlayerLocalPositionEntry, UnityEngine.PlayerPrefs.GetString(PLAYER_LOCALPOS_KEY_PREFIX + saveName, ""));
-                SaveStore.Write(PlayerLocalRotationEntry, UnityEngine.PlayerPrefs.GetString(PLAYER_LOCALROT_KEY_PREFIX + saveName, ""));
+                string insideId = UnityEngine.PlayerPrefs.GetString(SaveData.PLAYER_INSIDE_KEY_PREFIX + saveName, "");
+                SaveStore.Write(SaveData.PlayerInsideEntry, string.IsNullOrEmpty(insideId) ? SaveData.PlayerOutsideValue : insideId);
+                SaveStore.Write(SaveData.PlayerLocalPositionEntry, UnityEngine.PlayerPrefs.GetString(SaveData.PLAYER_LOCALPOS_KEY_PREFIX + saveName, ""));
+                SaveStore.Write(SaveData.PlayerLocalRotationEntry, UnityEngine.PlayerPrefs.GetString(SaveData.PLAYER_LOCALROT_KEY_PREFIX + saveName, ""));
                 imported++;
             }
             return imported;

@@ -53,15 +53,15 @@ namespace SeamlessInteriors
                 foreach (var placeable in InteriorScan.Placeables(instance.MasterInterior))
                 {
                     if (placeable == null || string.IsNullOrEmpty(placeable.m_Guid) || vanillaRoomFacts.Placeables.ContainsKey(placeable.m_Guid)) continue;
-                    if (SeamlessInteriorsMod.HasStableGuid(placeable) || SeamlessInteriorsMod.IsSpawnedPlaceable(instance, placeable)) continue;
+                    if (SeamlessInteriorsMod.HasStableGuid(placeable) || SaveData.IsSpawnedPlaceable(instance, placeable)) continue;
                     var data = placeable.Serialize();
                     string serialized = data != null ? Utils.SerializeObject(data) : null;
                     if (string.IsNullOrEmpty(serialized)) continue;
                     vanillaRoomFacts.Placeables[placeable.m_Guid] = new PlaceableFact
                     {
                         Guid = placeable.m_Guid,
-                        Name = SeamlessInteriorsMod.ExtractString(serialized, "\"m_Name\":\"", "\""),
-                        Addressable = SeamlessInteriorsMod.ExtractString(serialized, "\"m_Addressable\":\"", "\"")
+                        Name = SaveData.ExtractString(serialized, "\"m_Name\":\"", "\""),
+                        Addressable = SaveData.ExtractString(serialized, "\"m_Addressable\":\"", "\"")
                     };
                 }
 
@@ -69,7 +69,7 @@ namespace SeamlessInteriors
                 {
                     if (fire == null) continue;
                     var stove = StoveAbove(fire.transform);
-                    string guid = SeamlessInteriorsMod.GetFireKey(fire);
+                    string guid = SaveData.GetFireKey(fire);
                     if (stove == null || string.IsNullOrEmpty(guid)) continue;
                     vanillaRoomFacts.Fires.Add(new FireFact
                     {

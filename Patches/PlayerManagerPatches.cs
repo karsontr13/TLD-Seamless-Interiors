@@ -21,10 +21,10 @@ namespace SeamlessInteriors
                 if (playerTransform == null) return;
 
                 Vector3 here = playerTransform.position;
-                SeamlessInteriorInstance room = SeamlessInteriorsMod.ParkedRoomHolding(here);
+                SeamlessInteriorInstance room = SafeSavePosition.ParkedRoomHolding(here);
                 if (room == null) return;
 
-                if (!SeamlessInteriorsMod.TryGetSafeOutdoorPoint(room, here, out Vector3 safe))
+                if (!SafeSavePosition.TryGetSafeOutdoorPoint(room, here, out Vector3 safe))
                 {
                     ModLogger.Warning($"[SAFE-SAVE] {room.Config.ResolvedInstanceId}: no door point found, the save keeps the room's position.");
                     return;

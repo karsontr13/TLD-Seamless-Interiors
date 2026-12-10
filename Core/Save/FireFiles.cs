@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    internal static class FireFiles
     {
         // Each building's fires are kept in its own file, in the game's own record format, so a building
         // that is not built in a session keeps its fires; the game's save only holds the fires that exist.
@@ -11,13 +11,13 @@ namespace SeamlessInteriors
 
         private static string GetFireEntryName(SeamlessInteriorInstance instance)
         {
-            return GetInstanceEntryName(instance, FIRE_FILE_SUFFIX);
+            return SaveData.GetInstanceEntryName(instance, FIRE_FILE_SUFFIX);
         }
 
         public static void SaveAllFireStates()
         {
             int written = 0;
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
                 if (SaveFireState(instance)) written++;
 
             if (ModLogger.IsVerbose)
@@ -34,7 +34,7 @@ namespace SeamlessInteriors
             foreach (var fire in instance.MasterInterior.GetComponentsInChildren<Il2Cpp.Fire>(true))
             {
                 if (fire == null || fire.gameObject == null) continue;
-                string key = GetFireKey(fire);
+                string key = SaveData.GetFireKey(fire);
                 if (string.IsNullOrEmpty(key)) continue;
 
                 // Fire.Serialize reads m_HeatSource unchecked, and only Awake sets it (PrepareFiresForSave).
@@ -50,7 +50,7 @@ namespace SeamlessInteriors
                 }
                 if (string.IsNullOrEmpty(payload)) continue;
 
-                records.Add("{" + FIRE_REC_PAYLOAD + EscapeJson(payload) + FIRE_REC_GUID + key + "\"}");
+                records.Add("{" + SaveData.FIRE_REC_PAYLOAD + InteractiveState.EscapeJson(payload) + SaveData.FIRE_REC_GUID + key + "\"}");
             }
 
             return SaveStore.Write(entryName, "[\n" + string.Join(",\n", records) + "\n]");
@@ -60,7 +60,7 @@ namespace SeamlessInteriors
 
         // The game's fire records as first seen in this save, kept per region: a building never built since has no fire
         // file of its own, and the game's later saves hold only the fires of built buildings.
-        private static void KeepRegionFireFallback(string region, string blob)
+        internal static void KeepRegionFireFallback(string region, string blob)
         {
             if (string.IsNullOrEmpty(region) || string.IsNullOrEmpty(blob)) return;
             string entryName = region + REGION_FIRE_FALLBACK_SUFFIX;
@@ -69,33 +69,33 @@ namespace SeamlessInteriors
                 ModLogger.Info($"[FIRE-FILE] {region}: the game's fire records were kept for the buildings that have no fire file yet.");
         }
 
-        private static Dictionary<string, string> ReadRegionFireFallback(string region)
+        internal static Dictionary<string, string> ReadRegionFireFallback(string region)
         {
             if (string.IsNullOrEmpty(region)) return null;
             string entryName = region + REGION_FIRE_FALLBACK_SUFFIX;
             string text = SaveStore.Read(entryName);
             if (text == null) return null;
 
-            try { return ParseBurningFireRecords(text); }
+            try { return SaveData.ParseBurningFireRecords(text); }
             catch (System.Exception exception)
             {
                 ModLogger.ErrorOnce($"[FIRE-FILE] {region}: the kept fire records could not be read, the game's save is used instead", exception);
-                KeepUnreadableEntry(entryName);
+                SaveData.KeepUnreadableEntry(entryName);
                 return null;
             }
         }
 
         // The building's own fire records, or null when it has no file yet (a save made before this file existed).
-        private static Dictionary<string, string> ReadBurningFireRecords(SeamlessInteriorInstance instance)
+        internal static Dictionary<string, string> ReadBurningFireRecords(SeamlessInteriorInstance instance)
         {
             string text = SaveStore.Read(GetFireEntryName(instance));
             if (text == null) return null;
 
-            try { return ParseBurningFireRecords(text); }
+            try { return SaveData.ParseBurningFireRecords(text); }
             catch (System.Exception exception)
             {
                 ModLogger.ErrorOnce($"[FIRE-FILE] {instance.Config.ResolvedInstanceId}: the fire file could not be read, the game's save is used instead", exception);
-                KeepUnreadableEntry(GetFireEntryName(instance));
+                SaveData.KeepUnreadableEntry(GetFireEntryName(instance));
                 return null;
             }
         }

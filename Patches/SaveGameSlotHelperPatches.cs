@@ -26,7 +26,7 @@ namespace SeamlessInteriors
             string name = s_DeletedSaveName;
             s_DeletedSaveName = null;
 
-            try { SeamlessInteriorsMod.OnGameDeletedSave(name, "the player deleted the save slot"); }
+            try { SaveDeletion.OnGameDeletedSave(name, "the player deleted the save slot"); }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DELETE] Error", exception); }
         }
     }
@@ -37,7 +37,7 @@ namespace SeamlessInteriors
     {
         public static void Postfix()
         {
-            try { SeamlessInteriorsMod.SweepDeletedSaveData("save list refreshed", false); }
+            try { SaveDeletion.SweepDeletedSaveData("save list refreshed", false); }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DELETE] Error", exception); }
         }
     }
