@@ -311,7 +311,7 @@ namespace SeamlessInteriors
         private static bool IsFireBurningIn(string instanceId, float real)
         {
             SeamlessInteriorInstance instance;
-            if (!SeamlessInteriorsMod.ActiveInteriors.TryGetValue(instanceId, out instance) || instance == null) return false;
+            if (!InteriorRegistry.ActiveInteriors.TryGetValue(instanceId, out instance) || instance == null) return false;
             if (!instance.RunCompleted || instance.IsCloningRoutineActive || instance.InteriorPersisted || instance.MasterInterior == null) return false;
 
             WindowFrostFires fires;

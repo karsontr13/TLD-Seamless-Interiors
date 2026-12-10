@@ -19,7 +19,7 @@ namespace SeamlessInteriors
 
             // A GameManager waking inside a template we are cloning, or inside a clone, is fake:
             // destroy it and skip the original Awake.
-            if (SeamlessInteriorsMod.IsUnderAnyMasterInteriorPublic(__instance.transform))
+            if (InteriorRegistry.IsUnderAnyMasterInterior(__instance.transform))
             {
                 // Only the component: its object may carry room content.
                 UnityEngine.Object.Destroy(__instance);
@@ -30,7 +30,7 @@ namespace SeamlessInteriors
                 UnityEngine.Object.Destroy(__instance.gameObject);
                 return false;
             }
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance.IsCloningRoutineActive && baseName != null && baseName == instance.Config.InteriorSceneBaseName)
                 {

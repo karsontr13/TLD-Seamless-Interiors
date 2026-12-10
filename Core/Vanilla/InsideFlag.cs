@@ -46,7 +46,7 @@ namespace SeamlessInteriors
             s_NextInsideFlagCheckTime = Time.time + INSIDE_FLAG_CHECK_INTERVAL;
 
             // Not at the main menu and never against a save that is not loaded: there the in-memory flag may go quietly, but the save's own record may not be wiped.
-            if (Il2Cpp.GameManager.IsMainMenuActive() || SeamlessInteriorsMod.ActiveInteriors.Count == 0)
+            if (Il2Cpp.GameManager.IsMainMenuActive() || InteriorRegistry.ActiveInteriors.Count == 0)
             {
                 s_InsideFlagOutsideConfirmations = 0;
                 if (Il2Cpp.GameManager.IsMainMenuActive())
@@ -72,7 +72,7 @@ namespace SeamlessInteriors
             }
 
             // The deciding test is not geometric: entering a building opens its clone, so with every clone closed the player cannot be inside it.
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 // A building being built far away is switched on unseen, with nobody inside it.
                 if (instance == null || instance.IsCloningRoutineActive) continue;
@@ -88,7 +88,7 @@ namespace SeamlessInteriors
             Transform playerTransform = Il2Cpp.GameManager.GetPlayerTransform();
             if (playerTransform != null)
             {
-                foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+                foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
                 {
                     if (instance == null || !instance.IsPositionInParkedRoom(playerTransform.position, 2f)) continue;
 

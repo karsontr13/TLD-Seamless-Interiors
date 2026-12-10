@@ -31,7 +31,7 @@ namespace SeamlessInteriors
         // Sends everything this player's save holds about the windows of the shared region, with each wipe's age.
         internal static void ShareRegionWindowStates()
         {
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || instance.Config == null || instance.Config.ExteriorSceneName != SharedWorld.s_SharedRegionName) continue;
                 string instanceId = instance.Config.ResolvedInstanceId;

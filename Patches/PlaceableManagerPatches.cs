@@ -24,7 +24,7 @@ namespace SeamlessInteriors
             if (Environment.IsCopyingCloneTemplate) return false;
 
             // 1) Already part of a clone: the mod's own save files own these.
-            if (SeamlessInteriorsMod.IsUnderAnyMasterInteriorPublic(placeable.transform)) return false;
+            if (InteriorRegistry.IsUnderAnyMasterInterior(placeable.transform)) return false;
 
             // 2) Still sitting in a freshly loaded interior scene before the clone has adopted its roots: asks "is it a template" (IsInteriorLoadedAsCloneTemplate), not "is it named like one".
             if (SeamlessInteriorsMod.IsInteriorLoadedAsCloneTemplate(VanillaView.RealSceneName(placeable.gameObject.scene)))
@@ -106,7 +106,7 @@ namespace SeamlessInteriors
 
                     var handle = info.m_Handle;
                     if (handle == null || handle.gameObject == null) continue;
-                    if (SeamlessInteriorsMod.IsUnderAnyMasterInteriorPublic(handle.transform)) toRemove.Add(entry.Key);
+                    if (InteriorRegistry.IsUnderAnyMasterInterior(handle.transform)) toRemove.Add(entry.Key);
                 }
 
                 foreach (var key in toRemove) dictionary.Remove(key);

@@ -100,7 +100,7 @@ namespace SeamlessInteriors
         private static bool NeedsTemplate(string regionSceneName, string baseName)
         {
             bool waiting = false;
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || instance.Config == null || instance.Config.ExteriorSceneName != regionSceneName) continue;
                 if (instance.Config.InteriorSceneBaseName != baseName) continue;
@@ -151,7 +151,7 @@ namespace SeamlessInteriors
             SeamlessInteriorInstance nearest = null;
             float nearestDistance = float.MaxValue;
             bool nearestIsAwaited = false;
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || instance.Config == null || instance.InteriorPersisted) continue;
                 if (!PlayerLocation.IsExteriorSceneLoaded(instance)) continue;
@@ -180,7 +180,7 @@ namespace SeamlessInteriors
         // so only furniture that should be visible calls for its building.
         private static bool IsBuildingTypeAwaited(string baseName)
         {
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || instance.InteriorPersisted || instance.WaitingMoves.Count == 0 || !PlayerLocation.IsExteriorSceneLoaded(instance)) continue;
                 foreach (var entry in instance.WaitingMoves.Values)
@@ -192,7 +192,7 @@ namespace SeamlessInteriors
         // A built house of the type knows its guids; a template copied before its room was ever switched on has none.
         internal static bool HouseTypeHoldsPlaceable(string baseName, string guid)
         {
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
                 if (instance != null && instance.Config != null && instance.Config.InteriorSceneBaseName == baseName
                     && instance.OwnPlaceableGuids.Contains(guid)) return true;
             return TemplateHoldsPlaceable(baseName, guid);

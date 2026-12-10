@@ -198,7 +198,7 @@ namespace SeamlessInteriors
             SeamlessInteriorInstance nearestActive = null;
             float nearestDistance = float.MaxValue;
 
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || !LiveObjectCheck.IsAlive(instance.MasterInterior)) continue;
                 if (!instance.MasterInterior.activeSelf) continue;
@@ -440,7 +440,7 @@ namespace SeamlessInteriors
         public static SeamlessInteriorInstance FindOwningInstance(Transform transform)
         {
             PerfProbe.Count(PerfProbe.Hit.LightOwnerLookup);
-            return SeamlessInteriorsMod.FindInstanceOwning(transform);
+            return InteriorRegistry.FindInstanceOwning(transform);
         }
 
         // What each room's own lighting manager last wrote to _LightingStrength, for the views in from outside.

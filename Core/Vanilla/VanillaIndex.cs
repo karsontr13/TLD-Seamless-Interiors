@@ -156,7 +156,7 @@ namespace SeamlessInteriors
             {
                 if (config.InteriorSceneBaseName != vanillaRoomFacts.Scene || config.ResolvedInstanceId == vanillaRoomFacts.Id) continue;
                 SeamlessInteriorInstance other;
-                VanillaRoomFacts source = SeamlessInteriorsMod.ActiveInteriors.TryGetValue(config.ResolvedInstanceId, out other) && other != null ? other.VanillaFacts : null;
+                VanillaRoomFacts source = InteriorRegistry.ActiveInteriors.TryGetValue(config.ResolvedInstanceId, out other) && other != null ? other.VanillaFacts : null;
                 if (source == null || source.Placeables.Count == 0) source = FindVanillaFacts(config.ResolvedInstanceId);
                 if (source == null || (source.Placeables.Count == 0 && source.Containers.Count == 0)) continue;
 
@@ -170,7 +170,7 @@ namespace SeamlessInteriors
 
         public static void UpdateAllVanillaFacts()
         {
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values) UpdateVanillaFacts(instance);
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values) UpdateVanillaFacts(instance);
         }
 
         // This machine's index first (it comes from the game as it is now), then the one shipped with the mod.
@@ -236,7 +236,7 @@ namespace SeamlessInteriors
             {
                 LoadScene loadScene = doors[index];
                 if (loadScene == null || loadScene.gameObject == null || loadScene.m_SceneToLoad != vanillaRoomFacts.Scene || string.IsNullOrEmpty(loadScene.m_GUID)) continue;
-                if (Spawning.IsUnderAnyMasterInterior(loadScene.transform)) continue;
+                if (InteriorRegistry.IsUnderAnyMasterInterior(loadScene.transform)) continue;
                 mine.Add(loadScene);
                 float distance = Vector3.Distance(loadScene.transform.position, instance.Config.FallbackPosition);
                 if (distance < nearestDistance) { nearestDistance = distance; nearest = loadScene; }
@@ -271,7 +271,7 @@ namespace SeamlessInteriors
                 s_VariantCandidatesGeneration = Spawning.s_SceneGeneration;
                 foreach (var randomSpawnObject in Object.FindObjectsOfType<RandomSpawnObject>(true))
                 {
-                    if (randomSpawnObject == null || randomSpawnObject.m_ObjectList == null || Spawning.IsUnderAnyMasterInterior(randomSpawnObject.transform)) continue;
+                    if (randomSpawnObject == null || randomSpawnObject.m_ObjectList == null || InteriorRegistry.IsUnderAnyMasterInterior(randomSpawnObject.transform)) continue;
                     string id = SceneGuidOf(randomSpawnObject.GetComponent<ObjectGuid>());
                     if (id == null) continue;
                     foreach (var gameObject in randomSpawnObject.m_ObjectList)

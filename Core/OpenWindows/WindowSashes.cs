@@ -125,7 +125,7 @@ namespace SeamlessInteriors
         {
             if (s_NextSashRoomWindow >= WindowPortals.s_WindowPortalOpenings.Count) return;
             SeamlessInteriorInstance instance;
-            if (!SeamlessInteriorsMod.ActiveInteriors.TryGetValue(WindowPortals.s_WindowPortalInstanceId, out instance) || instance == null) return;
+            if (!InteriorRegistry.ActiveInteriors.TryGetValue(WindowPortals.s_WindowPortalInstanceId, out instance) || instance == null) return;
             BuildingWindowOverride row;
             if (!BuildingWindowOverrides.TryGetBuildingWindowOverride(instance.Config.ExteriorShellPrefabName, out row)) row = null;
 

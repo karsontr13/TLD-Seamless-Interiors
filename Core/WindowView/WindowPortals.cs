@@ -1690,7 +1690,7 @@ namespace SeamlessInteriors
             if (room == null || wearerId == null) return;
 
             SeamlessInteriorInstance wearer;
-            if (SeamlessInteriorsMod.ActiveInteriors.TryGetValue(wearerId, out wearer)
+            if (InteriorRegistry.ActiveInteriors.TryGetValue(wearerId, out wearer)
                 && wearer != null && wearer.MasterInterior != room) return;
 
             if (ModLogger.IsVerbose)

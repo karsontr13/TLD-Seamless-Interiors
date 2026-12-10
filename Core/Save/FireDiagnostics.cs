@@ -35,7 +35,7 @@ namespace SeamlessInteriors
                 builder.Append($"FireManager.m_Fires={managerTotal} (dead={managerDead})");
                 ModLogger.Info(builder.ToString());
 
-                foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+                foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
                 {
                     if (instance == null || instance.MasterInterior == null) continue;
 

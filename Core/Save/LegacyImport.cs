@@ -269,7 +269,7 @@ namespace SeamlessInteriors
                 if (string.IsNullOrEmpty(key) || !key.StartsWith(prefix, System.StringComparison.Ordinal)) continue;
 
                 bool taken = false;
-                foreach (var other in SeamlessInteriorsMod.ActiveInteriors.Values)
+                foreach (var other in InteriorRegistry.ActiveInteriors.Values)
                 {
                     if (other == instance) continue;
                     if (other.LegacySourceId == key) { taken = true; break; }
@@ -299,7 +299,7 @@ namespace SeamlessInteriors
                 if (config.ResolvedInstanceId == instance.Config.ResolvedInstanceId) continue;
 
                 SeamlessInteriorInstance other;
-                if (!SeamlessInteriorsMod.ActiveInteriors.TryGetValue(config.ResolvedInstanceId, out other) || other == null)
+                if (!InteriorRegistry.ActiveInteriors.TryGetValue(config.ResolvedInstanceId, out other) || other == null)
                 {
                     unresolvedSiblings++;
                     continue;
@@ -358,7 +358,7 @@ namespace SeamlessInteriors
             string saveName = SaveGameSystem.m_CurrentSaveName;
             if (string.IsNullOrEmpty(saveName)) return;
 
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || instance.Config == null || instance.RunCompleted) continue;
                 if (instance.Config.ExteriorSceneName != regionSceneName || CountInstancesSharingScene(instance) <= 1) continue;
@@ -374,7 +374,7 @@ namespace SeamlessInteriors
 
         private static bool LegacyKeyClaimedByOther(SeamlessInteriorInstance instance, string key)
         {
-            foreach (var other in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var other in InteriorRegistry.ActiveInteriors.Values)
                 if (other != null && other != instance && other.LegacySourceId == key) return true;
             return false;
         }
@@ -414,7 +414,7 @@ namespace SeamlessInteriors
 
                 // A door that already lives inside a clone is the mod's own copy of the
                 // interior-side door; it never addressed a vanilla scene save.
-                if (Spawning.IsUnderAnyMasterInterior(loadScene.transform)) continue;
+                if (InteriorRegistry.IsUnderAnyMasterInterior(loadScene.transform)) continue;
 
                 float distance = Vector3.Distance(loadScene.transform.position, instance.Config.FallbackPosition);
                 if (distance < bestDistance)
@@ -1357,7 +1357,7 @@ namespace SeamlessInteriors
                 ModLogger.ErrorOnce("[LEGACY-DIAG] Scene keys could not be read", exception);
             }
 
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null) continue;
 

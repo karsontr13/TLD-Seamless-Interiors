@@ -200,6 +200,7 @@
   <ItemGroup>
     <Compile Include="Core\LiveObjectCheck.cs" />
     <Compile Include="Core\Multiplayer\RoomRandomSet.cs" />
+    <Compile Include="Core\InteriorRegistry.cs" />
     <Compile Include="Core\ModLogger.cs" />
     <Compile Include="Core\SaveStore.cs" />
     <Compile Include="Core\Save\SaveStoreMigration.cs" />

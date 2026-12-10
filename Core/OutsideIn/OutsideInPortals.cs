@@ -3673,7 +3673,7 @@ namespace SeamlessInteriors
                 var playerTransform = GameManager.GetPlayerTransform();
                 if (playerTransform != null && !s_OutsideInInstance.IsPositionInVolume(playerTransform.position, 2.0f))
                 {
-                    foreach (var other in SeamlessInteriorsMod.ActiveInteriors.Values)
+                    foreach (var other in InteriorRegistry.ActiveInteriors.Values)
                     {
                         if (other == null || other == s_OutsideInInstance || other.MasterInterior == null) continue;
                         if (!other.MasterInterior.activeInHierarchy) continue;

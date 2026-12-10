@@ -166,7 +166,7 @@ namespace SeamlessInteriors
 
         private static string CloningInstanceId()
         {
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
                 if (instance != null && instance.IsCloningRoutineActive) return instance.Config.ResolvedInstanceId;
             return null;
         }
@@ -342,7 +342,7 @@ namespace SeamlessInteriors
             }
 
             // The scene stats are written once per session on the first frame with buildings, after the load has finished, since counts during the load are meaningless.
-            if (!s_LoggedSceneStats && SeamlessInteriorsMod.ActiveInteriors.Count > 0
+            if (!s_LoggedSceneStats && InteriorRegistry.ActiveInteriors.Count > 0
                 && !SeamlessInteriorsMod.s_ScreenHeldBlack && !Safehouse.IsAnyCloningActive())
             {
                 s_LoggedSceneStats = true;
@@ -500,7 +500,7 @@ namespace SeamlessInteriors
 
                 int openBuildings = 0, openRenderers = 0, openLit = 0;
                 var openShadow = new List<Light>();
-                foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+                foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
                 {
                     if (instance == null || instance.MasterInterior == null || !instance.MasterInterior.activeInHierarchy) continue;
                     openBuildings++;
@@ -546,7 +546,7 @@ namespace SeamlessInteriors
         {
             int totalGear = 0, totalPlaceables = 0;
 
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || instance.MasterInterior == null) continue;
 
@@ -566,7 +566,7 @@ namespace SeamlessInteriors
             }
 
             ModLogger.Info(FormattableString.Invariant(
-                $"[PERF-BUILDING] {SeamlessInteriorsMod.ActiveInteriors.Count} buildings in total: {totalGear} items, {totalPlaceables} furniture (the objects one full clone scan walks)."));
+                $"[PERF-BUILDING] {InteriorRegistry.ActiveInteriors.Count} buildings in total: {totalGear} items, {totalPlaceables} furniture (the objects one full clone scan walks)."));
         }
 
         private static bool IsLit(Light light)

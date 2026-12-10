@@ -13,7 +13,7 @@ namespace SeamlessInteriors
         public static bool Prefix(Il2Cpp.RandomSpawnObject __instance)
         {
             // Only RandomSpawnObjects belonging to a MasterInterior are our business.
-            var instance = SeamlessInteriorsMod.FindInstanceOwning(__instance.transform);
+            var instance = InteriorRegistry.FindInstanceOwning(__instance.transform);
             if (instance == null) return true;
 
             // Loot was already generated for this save: drop the spawner (a safety net, since PerformInitialLootRoll already destroys the RandomSpawnObject components).

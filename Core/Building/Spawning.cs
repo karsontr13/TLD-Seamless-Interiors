@@ -644,7 +644,7 @@ namespace SeamlessInteriors
                 if (!isOrphan) continue;
 
                 if (!placeable.gameObject.name.Contains(suffix)) continue;
-                if (IsUnderAnyMasterInterior(placeable.transform)) continue;
+                if (InteriorRegistry.IsUnderAnyMasterInterior(placeable.transform)) continue;
 
                 // NEVER delete items on the player, in their hands or in their inventory.
                 if (SeamlessInteriorsMod.IsPlayerOrInventory(placeable.transform)) continue;
@@ -660,17 +660,6 @@ namespace SeamlessInteriors
 
                 UnityEngine.Object.Destroy(placeable.gameObject);
             }
-        }
-
-        internal static bool IsUnderAnyMasterInterior(Transform transform)
-        {
-            if (transform == null) return false;
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
-            {
-                if (instance.MasterInterior == null) continue;
-                if (transform.IsChildOf(instance.MasterInterior.transform)) return true;
-            }
-            return false;
         }
 
         // Only switch back on what this mod switched off: colliders the mod disabled are written down in s_CollidersWeDisabled (kept for the whole session, with the collider itself) and only those are ever put back; renderers are left as they were.
@@ -814,7 +803,7 @@ namespace SeamlessInteriors
         {
             if (transform == null) return false;
 
-            foreach (var other in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var other in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (other == instance || other.MasterInterior == null) continue;
                 if (transform.IsChildOf(other.MasterInterior.transform)) return true;
@@ -853,7 +842,7 @@ namespace SeamlessInteriors
         // Part of an exterior shell (the hangar's door signs): outdoor scenery, never building content.
         internal static bool IsOnExteriorShell(Transform transform)
         {
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 GameObject shell = instance.ExteriorShell;
                 if (shell != null && transform.IsChildOf(shell.transform)) return true;

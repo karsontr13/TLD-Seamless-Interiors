@@ -71,7 +71,7 @@ namespace SeamlessInteriors
             SeamlessInteriorInstance onlyOpen = null;
             int openCount = 0;
 
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || instance.MasterInterior == null) continue;
                 if (!instance.MasterInterior.activeInHierarchy) continue;
@@ -84,7 +84,7 @@ namespace SeamlessInteriors
             if (openCount == 1) return onlyOpen;
 
             Vector3 playerPosition = GameManager.GetPlayerTransform().position;
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || instance.MasterInterior == null) continue;
                 if (!instance.MasterInterior.activeInHierarchy) continue;

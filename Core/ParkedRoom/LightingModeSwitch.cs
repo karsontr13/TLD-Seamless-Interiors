@@ -58,7 +58,7 @@ namespace SeamlessInteriors
             s_LastLightingModeDark = dark;
 
             int switched = 0;
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || !instance.RunCompleted || instance.MasterInterior == null) continue;
                 if (instance.AppliedDarkMode == dark) continue;

@@ -126,7 +126,7 @@ namespace SeamlessInteriors
             try
             {
                 string closedMatch = null;
-                foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+                foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
                 {
                     // Cheapest test first: the loaded-region check is a scene lookup, so it only
                     // runs for a building whose volume actually holds the position.
@@ -148,7 +148,7 @@ namespace SeamlessInteriors
             if (go == null) return null;
             try
             {
-                SeamlessInteriorInstance owner = SeamlessInteriorsMod.FindInstanceOwning(go.transform);
+                SeamlessInteriorInstance owner = InteriorRegistry.FindInstanceOwning(go.transform);
                 if (owner != null) return owner.Config.ResolvedInstanceId;
 
                 return GetInteriorIdAt(go.transform.position);
@@ -163,7 +163,7 @@ namespace SeamlessInteriors
             if (go == null) return false;
             try
             {
-                SeamlessInteriorInstance owner = SeamlessInteriorsMod.FindInstanceOwning(go.transform);
+                SeamlessInteriorInstance owner = InteriorRegistry.FindInstanceOwning(go.transform);
                 return owner != null && owner.MasterInterior != null && !owner.MasterInterior.activeInHierarchy;
             }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[API] IsInClosedInterior failed", exception); return false; }
@@ -175,7 +175,7 @@ namespace SeamlessInteriors
         {
             instance = null;
             if (string.IsNullOrEmpty(interiorId)) return false;
-            return SeamlessInteriorsMod.ActiveInteriors.TryGetValue(interiorId, out instance) && instance != null;
+            return InteriorRegistry.ActiveInteriors.TryGetValue(interiorId, out instance) && instance != null;
         }
 
         // Built, and not parked in DontDestroyOnLoad for another region.

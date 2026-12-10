@@ -47,7 +47,7 @@ namespace SeamlessInteriors
 
         private static void AdvanceAllClosedInteriors(float timeOfDaySeconds, float timeOfDayHours)
         {
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 // A building being built switches its clone on and off; it is skipped until it is done.
                 if (instance == null || !instance.RunCompleted || instance.IsCloningRoutineActive) continue;
@@ -169,7 +169,7 @@ namespace SeamlessInteriors
         // put a new Fire into a clone while that clone is closed.
         public static void InvalidateClosedInteriorTimeCaches()
         {
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
                 if (instance != null) instance.ClosedTimeCacheDirty = true;
         }
 
@@ -298,7 +298,7 @@ namespace SeamlessInteriors
         // Is this point inside any SI building? Used where the game looks for an indoor trigger.
         public static bool IsInsideAnyInteriorVolume(Vector3 position)
         {
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || !instance.RunCompleted) continue;
                 if (instance.IsPositionInVolume(position)) return true;

@@ -187,7 +187,7 @@ namespace SeamlessInteriors
         // Only rooms the game itself runs: a closed room's components are run by the place tick above.
         private static bool IsInsideSwitchedOnInterior(Vector3 position)
         {
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || !instance.RunCompleted || instance.InteriorPersisted) continue;
                 GameObject master = instance.MasterInterior;
@@ -205,7 +205,7 @@ namespace SeamlessInteriors
             FlushNewModComponents();
 
             string region = VanillaView.ReadReal(() => GameManager.m_ActiveScene);
-            if (SeamlessInteriorsMod.ActiveInteriors.Count == 0 || !IsRegionWithBuildings(region))
+            if (InteriorRegistry.ActiveInteriors.Count == 0 || !IsRegionWithBuildings(region))
             {
                 ReleaseModComponents();
                 return;
@@ -315,7 +315,7 @@ namespace SeamlessInteriors
         private static bool IsRegionWithBuildings(string region)
         {
             if (string.IsNullOrEmpty(region)) return false;
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
                 if (instance != null && instance.Config != null && instance.Config.ExteriorSceneName == region) return true;
             return false;
         }
@@ -371,7 +371,7 @@ namespace SeamlessInteriors
         {
             Transform stop = null;
             SeamlessInteriorInstance instance;
-            if (where != REGION_PLACE && SeamlessInteriorsMod.ActiveInteriors.TryGetValue(where, out instance) && instance != null && instance.MasterInterior != null)
+            if (where != REGION_PLACE && InteriorRegistry.ActiveInteriors.TryGetValue(where, out instance) && instance != null && instance.MasterInterior != null)
                 stop = instance.MasterInterior.transform;
 
             for (; transform != null && transform != stop; transform = transform.parent)
@@ -413,7 +413,7 @@ namespace SeamlessInteriors
             if (!scene.IsValid() || !IsRegionScene(scene)) return null;
 
             SeamlessInteriorInstance inside;
-            if (LiveObjectCheck.IsAlive(VanillaView.s_EnteredSpace) && SeamlessInteriorsMod.ActiveInteriors.TryGetValue(VanillaView.s_EnteredSpaceId, out inside) && inside != null
+            if (LiveObjectCheck.IsAlive(VanillaView.s_EnteredSpace) && InteriorRegistry.ActiveInteriors.TryGetValue(VanillaView.s_EnteredSpaceId, out inside) && inside != null
                 && inside.IsPositionInVolume(root.position))
                 return VanillaView.s_EnteredSpaceId;
             return REGION_PLACE;
@@ -446,7 +446,7 @@ namespace SeamlessInteriors
 
             snapshot = new PlaceSnapshot { Building = where == REGION_PLACE ? null : where, Indoor = where != REGION_PLACE, Scene = s_ContextRegion, Region = s_ContextRegion };
             SeamlessInteriorInstance instance;
-            if (snapshot.Building != null && SeamlessInteriorsMod.ActiveInteriors.TryGetValue(where, out instance) && instance != null
+            if (snapshot.Building != null && InteriorRegistry.ActiveInteriors.TryGetValue(where, out instance) && instance != null
                 && !string.IsNullOrEmpty(instance.Config.InteriorSceneBaseName))
                 snapshot.Scene = instance.Config.InteriorSceneBaseName;
 

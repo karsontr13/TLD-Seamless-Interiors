@@ -59,7 +59,7 @@ namespace SeamlessInteriors
                 return s_InsideAnyResult;
 
             bool result = false;
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (!instance.RunCompleted) continue;
 
@@ -81,7 +81,7 @@ namespace SeamlessInteriors
 
         public static bool IsAnyCloningActive()
         {
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
                 if (instance != null && instance.IsCloningRoutineActive) return true;
             return false;
         }
@@ -96,7 +96,7 @@ namespace SeamlessInteriors
             Vector3 playerPosition;
             bool playerPlaced = SeamlessInteriorsMod.TryGetPlacedPlayerPosition(out playerPosition);
             string playerInteriorId = PlayerLocation.PlayerInteriorId;
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || !instance.IsCloningRoutineActive) continue;
                 if (!playerPlaced || instance.Config == null) return true;
@@ -110,7 +110,7 @@ namespace SeamlessInteriors
         public static bool IsCloningInActiveRegion()
         {
             string region = VanillaView.ReadReal(() => GameManager.m_ActiveScene);
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || !instance.IsCloningRoutineActive || instance.Config == null) continue;
                 if (string.IsNullOrEmpty(region) || instance.Config.ExteriorSceneName == region) return true;
@@ -118,13 +118,13 @@ namespace SeamlessInteriors
             return false;
         }
 
-        // Only the loaded region's rooms: SeamlessInteriorsMod.ActiveInteriors keeps rooms of regions loaded earlier in the
+        // Only the loaded region's rooms: InteriorRegistry.ActiveInteriors keeps rooms of regions loaded earlier in the
         // session, which never finish again. A room nobody asked to build yet does not count.
         public static bool AreAllInstancesReady()
         {
             if (OnDemandBuild.IsTemplatePrewarmPending) return false;
             string region = VanillaView.ReadReal(() => GameManager.m_ActiveScene);
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null) continue;
                 if (!string.IsNullOrEmpty(region) && instance.Config != null && instance.Config.ExteriorSceneName != region) continue;

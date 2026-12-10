@@ -236,7 +236,7 @@ namespace SeamlessInteriors
         // Run() order is not something to rely on) must not keep the answer it got.
         private static void ResetInstanceStateAfterQuarantine()
         {
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null) continue;
                 instance.LegacyImport = LegacyImportState.Unknown;

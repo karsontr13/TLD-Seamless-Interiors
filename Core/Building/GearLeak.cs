@@ -258,7 +258,7 @@ namespace SeamlessInteriors
                 foreach (var gear in SceneScan.GearAll())
                 {
                     if (gear == null || gear.gameObject == null || !gear.gameObject.activeInHierarchy) continue;
-                    if (gear.m_InPlayerInventory || Spawning.IsUnderAnyMasterInterior(gear.transform)) continue;
+                    if (gear.m_InPlayerInventory || InteriorRegistry.IsUnderAnyMasterInterior(gear.transform)) continue;
                     if (SeamlessInteriorsMod.IsPlayerOrInventory(gear.transform) || SeamlessInteriorsMod.IsUnderPlacementRoot(gear.transform)) continue;
                     if (gear.GetComponentInParent<Il2Cpp.Container>() != null) continue;
                     loose.Add(gear);
@@ -266,7 +266,7 @@ namespace SeamlessInteriors
                 if (loose.Count == 0) return 0;
 
                 float squaredRadius = LEAKED_GEAR_MATCH_RADIUS * LEAKED_GEAR_MATCH_RADIUS;
-                foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+                foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
                 {
                     if (instance == null || instance.MasterInterior == null || !instance.RunCompleted || instance.ContentHydrated) continue;
                     Bounds filter;
@@ -395,7 +395,7 @@ namespace SeamlessInteriors
                 {
                     var gear = list[index];
                     if (gear == null || gear.m_InPlayerInventory) continue;
-                    if (!Spawning.IsUnderAnyMasterInterior(gear.transform) && !SaveData.s_GearAdoptedByRoomFile.Contains(gear)) continue;
+                    if (!InteriorRegistry.IsUnderAnyMasterInterior(gear.transform) && !SaveData.s_GearAdoptedByRoomFile.Contains(gear)) continue;
                     s_GearKeptFromGameSave.Add(gear);
                     list.RemoveAt(index);
                 }

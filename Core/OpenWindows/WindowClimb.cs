@@ -277,7 +277,7 @@ namespace SeamlessInteriors
 
         private static SeamlessInteriorInstance FindActiveInstance(string instanceId)
         {
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
                 if (instance != null && instance.Config != null && instance.Config.ResolvedInstanceId == instanceId) return instance;
             return null;
         }

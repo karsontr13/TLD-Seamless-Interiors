@@ -32,8 +32,8 @@ namespace SeamlessInteriors
             var candidates = new List<SeamlessInteriorInstance>();
             SeamlessInteriorInstance current;
             string currentId = PlayerLocation.PlayerInteriorId;
-            if (currentId != null && SeamlessInteriorsMod.ActiveInteriors.TryGetValue(currentId, out current)) candidates.Add(current);
-            candidates.AddRange(SeamlessInteriorsMod.ActiveInteriors.Values);
+            if (currentId != null && InteriorRegistry.ActiveInteriors.TryGetValue(currentId, out current)) candidates.Add(current);
+            candidates.AddRange(InteriorRegistry.ActiveInteriors.Values);
 
             foreach (var instance in candidates)
             {
@@ -222,7 +222,7 @@ namespace SeamlessInteriors
         public static void SaveAllPlaceablePositions()
         {
             CarriedDecorations.SaveCarriedOrigins();
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 SavePlaceablePositions(instance);
             }
@@ -401,7 +401,7 @@ namespace SeamlessInteriors
         // A guid some house was built with: another piece carrying it would be taken for that house's own.
         private static bool IsHouseFurnitureGuid(string guid)
         {
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
                 if (instance != null && instance.OwnPlaceableGuids.Contains(guid)) return true;
             foreach (string baseName in Environment.s_PristineTemplates.Keys)
                 if (OnDemandBuild.TemplateHoldsPlaceable(baseName, guid)) return true;
@@ -428,7 +428,7 @@ namespace SeamlessInteriors
         private static bool IsArrivedTwin(SeamlessInteriorInstance instance, Il2CppTLD.Placement.Placeable placeable)
         {
             return !IsRoomsOwnObject(instance, placeable) && placeable.gameObject.activeInHierarchy
-                && !Spawning.IsUnderAnyMasterInterior(placeable.transform) && !IsUnderPristineTemplate(placeable.transform);
+                && !InteriorRegistry.IsUnderAnyMasterInterior(placeable.transform) && !IsUnderPristineTemplate(placeable.transform);
         }
 
         // Furniture brought in from elsewhere becomes this room's own object, saved in full and rebuilt without its source.
@@ -1002,7 +1002,7 @@ namespace SeamlessInteriors
                     float distance = Vector3.Distance(oldWorldPosition, targetWorldPosition);
 
                     // Still a child of the building it was taken from: it must follow this one's visibility now.
-                    if (!placeable.transform.IsChildOf(interiorTransform) && Spawning.IsUnderAnyMasterInterior(placeable.transform))
+                    if (!placeable.transform.IsChildOf(interiorTransform) && InteriorRegistry.IsUnderAnyMasterInterior(placeable.transform))
                         placeable.transform.SetParent(interiorTransform, true);
 
                     placeable.transform.position = targetWorldPosition;
@@ -1047,7 +1047,7 @@ namespace SeamlessInteriors
         private static bool IsKeptByAnotherBuilding(SeamlessInteriorInstance instance, Il2CppTLD.Placement.Placeable placeable, PlaceableEntry wanted)
         {
             if (IsOfOwnHouseType(instance, placeable.m_Guid)) return true;
-            foreach (var other in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var other in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (other == null || other == instance || other.MasterInterior == null) continue;
                 if (placeable.transform.IsChildOf(other.MasterInterior.transform))
@@ -1095,7 +1095,7 @@ namespace SeamlessInteriors
         // Gives an object of the source building to the room whose file is waiting for it.
         private static bool TryHandOverWaitingMove(SeamlessInteriorInstance source, Il2CppTLD.Placement.Placeable placeable)
         {
-            foreach (var target in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var target in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (target == null || target == source || target.MasterInterior == null) continue;
                 PlaceableEntry entry;
@@ -1110,7 +1110,7 @@ namespace SeamlessInteriors
 
         private static bool IsAnyRoomWaitingForMoves()
         {
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
                 if (instance != null && instance.WaitingMoves.Count > 0) return true;
             return false;
         }
@@ -1279,7 +1279,7 @@ namespace SeamlessInteriors
             Vector3 playerPosition;
             if (!SeamlessInteriorsMod.TryGetPlacedPlayerPosition(out playerPosition)) return false;
             string region = VanillaView.ReadReal(() => GameManager.m_ActiveScene);
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || instance.Config == null || instance.FiresRestored || !SeamlessInteriorsMod.IsBuiltForPlay(instance)) continue;
                 if (!string.IsNullOrEmpty(region) && instance.Config.ExteriorSceneName != region) continue;
@@ -1331,7 +1331,7 @@ namespace SeamlessInteriors
             }
 
             int restored = 0, fromFiles = 0, fromGameSave = 0, opened = 0, handled = 0;
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || instance.MasterInterior == null || !SeamlessInteriorsMod.IsBuiltForPlay(instance)) continue;
                 if (!string.IsNullOrEmpty(region) && instance.Config.ExteriorSceneName != region) continue;
@@ -1412,7 +1412,7 @@ namespace SeamlessInteriors
                     if (dup == null || dup.gameObject == null) continue;
 
                     if (FrozenTime.IsFireStillAlive(dup)) continue;                       // in use
-                    if (SeamlessInteriorsMod.FindInstanceOwning(dup.transform) != null) continue;   // clone's own
+                    if (InteriorRegistry.FindInstanceOwning(dup.transform) != null) continue;   // clone's own
 
                     string name = "?", parent = "ROOT";
                     try { name = dup.gameObject.name; } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] dup.gameObject.name failed", exception); }
@@ -1452,7 +1452,7 @@ namespace SeamlessInteriors
 
                 int score = 0;
                 try { if (FrozenTime.IsFireStillAlive(fire)) score += 8; } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] IsFireStillAlive failed", exception); }
-                try { if (SeamlessInteriorsMod.FindInstanceOwning(fire.transform) != null) score += 4; } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] FindInstanceOwning failed", exception); }
+                try { if (InteriorRegistry.FindInstanceOwning(fire.transform) != null) score += 4; } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DATA] FindInstanceOwning failed", exception); }
 
                 try
                 {
@@ -1661,7 +1661,7 @@ namespace SeamlessInteriors
         {
             int added = 0;
 
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || instance.MasterInterior == null) continue;
 
@@ -1730,7 +1730,7 @@ namespace SeamlessInteriors
         public static void SaveAllInactiveSceneGearItems()
         {
             s_GearAdoptedByRoomFile.Clear();
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 SaveInactiveSceneGearItems(instance);
             }
@@ -2452,7 +2452,7 @@ namespace SeamlessInteriors
 
         public static void SaveAllContainerData()
         {
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 SaveContainerData(instance);
             }

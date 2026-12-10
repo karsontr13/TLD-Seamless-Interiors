@@ -49,7 +49,7 @@ namespace SeamlessInteriors
                 }
 
                 // The mod takes a room's killers out of the game's list while the player is outside; draw those too.
-                foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+                foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
                 {
                     if (instance == null || instance.CustomKillers == null || instance.CustomKillers.Count == 0) continue;
                     if (killers.Contains(instance.CustomKillers[0])) continue;

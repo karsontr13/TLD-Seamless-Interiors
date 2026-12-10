@@ -44,7 +44,7 @@ namespace SeamlessInteriors
             if (string.IsNullOrEmpty(s_PendingArrivalInstance)) yield break;
             s_ArrivalGraceUntil = Time.realtimeSinceStartup + 4f;   // covers the landing after the last placement
             SeamlessInteriorInstance instance = null;
-            foreach (var interiorInstance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var interiorInstance in InteriorRegistry.ActiveInteriors.Values)
                 if (interiorInstance != null && interiorInstance.Config.ResolvedInstanceId == s_PendingArrivalInstance) instance = interiorInstance;
             if (instance == null || !TryTakePendingArrival(instance, out Vector3 arrival)) { s_PendingArrivalInstance = null; s_PendingArrivalPoint = null; yield break; }
 
@@ -80,7 +80,7 @@ namespace SeamlessInteriors
             string own = instance.Config.ResolvedInstanceId;
             if (inRoom == own || IsSubInteriorLinked(instance, inRoom)) return false;
             SeamlessInteriorInstance other;
-            return SeamlessInteriorsMod.ActiveInteriors.TryGetValue(inRoom, out other) && other != null && !IsSubInteriorLinked(other, own);
+            return InteriorRegistry.ActiveInteriors.TryGetValue(inRoom, out other) && other != null && !IsSubInteriorLinked(other, own);
         }
 
         internal static bool IsSubInteriorLinked(SeamlessInteriorInstance instance, string targetId)
@@ -159,7 +159,7 @@ namespace SeamlessInteriors
             // parent's shell, so the parent's shell and external objects come back with it.
             if (leaving && instance.ExteriorShell == null)
             {
-                foreach (var parentInstance in SeamlessInteriorsMod.ActiveInteriors.Values)
+                foreach (var parentInstance in InteriorRegistry.ActiveInteriors.Values)
                 {
                     if (parentInstance == null || parentInstance.Config.SubInteriorLinks == null) continue;
                     foreach (var link in parentInstance.Config.SubInteriorLinks)
@@ -213,7 +213,7 @@ namespace SeamlessInteriors
             }
 
             SeamlessInteriorInstance instance;
-            if (!SeamlessInteriorsMod.ActiveInteriors.TryGetValue(id, out instance) || instance == null)
+            if (!InteriorRegistry.ActiveInteriors.TryGetValue(id, out instance) || instance == null)
             {
                 s_DoorlessExitConfirmations = 0;
                 return;

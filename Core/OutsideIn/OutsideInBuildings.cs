@@ -186,7 +186,7 @@ namespace SeamlessInteriors
                 SeamlessInteriorInstance current;
                 bool alive = instance != null && instance.ExteriorShell != null && instance.MasterInterior != null
                              && building.InstanceId != null
-                             && SeamlessInteriorsMod.ActiveInteriors.TryGetValue(building.InstanceId, out current) && current == instance;
+                             && InteriorRegistry.ActiveInteriors.TryGetValue(building.InstanceId, out current) && current == instance;
 
                 if (alive) building.ShellDistance = Environment.ShellDistanceFrom(instance, eye);
 
@@ -215,7 +215,7 @@ namespace SeamlessInteriors
             string nextId = null;
             float nextDistance = OutsideInPortals.OUTSIDE_IN_DRESSING_RANGE * OutsideInPortals.OUTSIDE_IN_DRESSING_RANGE;
 
-            foreach (var pair in SeamlessInteriorsMod.ActiveInteriors)
+            foreach (var pair in InteriorRegistry.ActiveInteriors)
             {
                 var instance = pair.Value;
                 if (instance == null || instance.ExteriorShell == null || instance.MasterInterior == null) continue;
@@ -286,7 +286,7 @@ namespace SeamlessInteriors
             SeamlessInteriorInstance current;
             bool alive = instance != null && instance.ExteriorShell != null && instance.MasterInterior != null
                          && building.InstanceId != null
-                         && SeamlessInteriorsMod.ActiveInteriors.TryGetValue(building.InstanceId, out current) && current == instance;
+                         && InteriorRegistry.ActiveInteriors.TryGetValue(building.InstanceId, out current) && current == instance;
             if (alive) building.ShellDistance = Environment.ShellDistanceFrom(instance, eye);
             if (!alive || building.ShellDistance > keepRange)
             {

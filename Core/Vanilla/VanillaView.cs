@@ -93,7 +93,7 @@ namespace SeamlessInteriors
             if (wanted == null) return;
 
             SeamlessInteriorInstance instance;
-            if (!SeamlessInteriorsMod.ActiveInteriors.TryGetValue(wanted, out instance) || instance == null || instance.MasterInterior == null) return;
+            if (!InteriorRegistry.ActiveInteriors.TryGetValue(wanted, out instance) || instance == null || instance.MasterInterior == null) return;
 
             // Not built yet during a load; OnUpdate asks again next frame.
             Transform spaceTransform = instance.MasterInterior.transform.Find(VANILLA_SPACE_OBJECT);
@@ -709,7 +709,7 @@ namespace SeamlessInteriors
             {
                 s_BuildingRootsFrame = frame;
                 s_BuildingRoots.Clear();
-                foreach (var pair in SeamlessInteriorsMod.ActiveInteriors)
+                foreach (var pair in InteriorRegistry.ActiveInteriors)
                     if (pair.Value != null && pair.Value.MasterInterior != null)
                         s_BuildingRoots[pair.Value.MasterInterior.GetInstanceID()] = pair.Key;
             }
@@ -727,7 +727,7 @@ namespace SeamlessInteriors
 
             internal Il2CppSystem.Collections.Generic.List<T> Filter(Il2CppSystem.Collections.Generic.List<T> real)
             {
-                if (real == null || s_BypassSceneView || s_WorldViewFailed || SeamlessInteriorsMod.ActiveInteriors.Count == 0) return real;
+                if (real == null || s_BypassSceneView || s_WorldViewFailed || InteriorRegistry.ActiveInteriors.Count == 0) return real;
 
                 string building = PlaceContext.ViewBuilding();
                 int frame = Time.frameCount;
@@ -841,7 +841,7 @@ namespace SeamlessInteriors
                 string loaded = ReadReal(() => GameManager.m_ActiveScene);
                 if (string.IsNullOrEmpty(loaded) || loaded == name) return name;
 
-                foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+                foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
                 {
                     if (instance == null || instance.Config == null) continue;
                     if (instance.Config.InteriorSceneBaseName != name || instance.Config.ExteriorSceneName != loaded) continue;

@@ -163,7 +163,7 @@ namespace SeamlessInteriors
         // Only another mod's call is answered from the view; a failure switches the view off for the session.
         private static bool RootViewApplies(string hook)
         {
-            if (VanillaView.s_BypassSceneView || s_RootViewFailed || SeamlessInteriorsMod.ActiveInteriors.Count == 0) return false;
+            if (VanillaView.s_BypassSceneView || s_RootViewFailed || InteriorRegistry.ActiveInteriors.Count == 0) return false;
 
             try
             {
@@ -198,7 +198,7 @@ namespace SeamlessInteriors
         {
             string id = RootViewBuilding();
             SeamlessInteriorInstance instance;
-            if (id == null || !SeamlessInteriorsMod.ActiveInteriors.TryGetValue(id, out instance) || instance == null || instance.MasterInterior == null) return null;
+            if (id == null || !InteriorRegistry.ActiveInteriors.TryGetValue(id, out instance) || instance == null || instance.MasterInterior == null) return null;
             return instance;
         }
 

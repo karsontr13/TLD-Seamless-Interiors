@@ -364,12 +364,12 @@ namespace SeamlessInteriors
                     var carryable = item as Component;
                     if (carryable == null || carryable.gameObject == null || !carryable.gameObject.activeInHierarchy) continue;
                     GameObject gameObject = carryable.gameObject;
-                    if (SeamlessInteriorsMod.IsUnderAnyMasterInteriorPublic(gameObject.transform)) continue;
+                    if (InteriorRegistry.IsUnderAnyMasterInterior(gameObject.transform)) continue;
 
                     // Rooms can overlap (a house and its basement): the player's own room wins over the first match.
                     int state = SCPLUS_SHOWN, roomLayer = -1;
                     bool matched = false;
-                    foreach (SeamlessInteriorInstance instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+                    foreach (SeamlessInteriorInstance instance in InteriorRegistry.ActiveInteriors.Values)
                     {
                         if (instance == null || instance.MasterInterior == null || !instance.Config.IsParked) continue;
                         if (!instance.IsPositionInVolume(gameObject.transform.position)) continue;
@@ -592,7 +592,7 @@ namespace SeamlessInteriors
             {
                 SeamlessInteriorInstance instance;
                 string id = PlayerLocation.PlayerInteriorId;
-                if (id == null || !SeamlessInteriorsMod.ActiveInteriors.TryGetValue(id, out instance) || instance == null) return true;
+                if (id == null || !InteriorRegistry.ActiveInteriors.TryGetValue(id, out instance) || instance == null) return true;
                 if (instance.MasterInterior == null || instance.Config.InteriorSceneBaseName != HANGAR_SCENE) return true;
 
                 Transform player = GameManager.GetPlayerTransform();

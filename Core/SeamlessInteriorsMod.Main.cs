@@ -727,7 +727,7 @@ namespace SeamlessInteriors
 
             // Keep each building's terrain hole in sync with whether the player is inside it.
             perf = PerfProbe.Begin();
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (!instance.RunCompleted || !LiveObjectCheck.IsAlive(instance.MasterInterior)) continue;
 
@@ -806,7 +806,8 @@ namespace SeamlessInteriors
         }
 
         // Every building handled by the mod, keyed by InstanceId.
-        public static Dictionary<string, SeamlessInteriorInstance> ActiveInteriors = new Dictionary<string, SeamlessInteriorInstance>();
+        // For other mods that read it; SI itself uses InteriorRegistry.
+        public static Dictionary<string, SeamlessInteriorInstance> ActiveInteriors = InteriorRegistry.ActiveInteriors;
 
         // Loading screen extension: holds the screen black (CameraFade) until the mod has loaded every instance.
         public static bool s_ScreenHeldBlack = false;
@@ -1078,10 +1079,10 @@ namespace SeamlessInteriors
                 if (sceneName != config.ExteriorSceneName) continue;
 
                 string key = config.ResolvedInstanceId;
-                if (!ActiveInteriors.ContainsKey(key))
-                    ActiveInteriors.Add(key, new SeamlessInteriorInstance(config));
+                if (!InteriorRegistry.ActiveInteriors.ContainsKey(key))
+                    InteriorRegistry.ActiveInteriors.Add(key, new SeamlessInteriorInstance(config));
 
-                var instance = ActiveInteriors[key];
+                var instance = InteriorRegistry.ActiveInteriors[key];
                 bool playerSavedInside = !string.IsNullOrEmpty(savedInsideId) && savedInsideId == key;
 
                 if (playerSavedInside)
@@ -1154,8 +1155,8 @@ namespace SeamlessInteriors
             foreach (var config in configs)
             {
                 string key = config.ResolvedInstanceId;
-                if (!ActiveInteriors.ContainsKey(key)) continue;
-                var instance = ActiveInteriors[key];
+                if (!InteriorRegistry.ActiveInteriors.ContainsKey(key)) continue;
+                var instance = InteriorRegistry.ActiveInteriors[key];
                 if (!instance.RunCompleted && !instance.InteriorPersisted)
                 {
                     // A far building is left for the distance check during play (OnDemandBuild.cs).
@@ -1222,7 +1223,7 @@ namespace SeamlessInteriors
             if (!s_ScreenHeldBlack) yield break;
 
             Environment.UpdateGlobalEnvironment(environmentSource);
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || instance.Config == null || instance.Config.ExteriorSceneName != regionSceneName) continue;
                 if (!IsBuiltForPlay(instance) || instance.MasterInterior == null) continue;
@@ -1248,7 +1249,7 @@ namespace SeamlessInteriors
 
             float nearestBuilt = float.MaxValue;
             float nearbySquared = EARLY_RELEASE_NEARBY_RANGE * EARLY_RELEASE_NEARBY_RANGE;
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || instance.Config == null || instance.Config.ExteriorSceneName != regionSceneName) continue;
                 bool savedInside = instance.Config.ResolvedInstanceId == savedInsideId;
@@ -1282,7 +1283,7 @@ namespace SeamlessInteriors
             while (elapsed < timeout)
             {
                 bool allDone = true;
-                foreach (var instance in ActiveInteriors.Values)
+                foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
                 {
                     if (instance.Config.ExteriorSceneName != regionSceneName) continue;
 
@@ -1435,7 +1436,7 @@ namespace SeamlessInteriors
             s_CachedUniStorm = null;
 
             // Handle only the buildings that belong to this scene.
-            foreach (var instance in ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (sceneName == instance.Config.ExteriorSceneName)
                 {

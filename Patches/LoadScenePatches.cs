@@ -85,7 +85,7 @@ namespace SeamlessInteriors
             bool isExiting = false;
 
             // Does this door belong to one of the active buildings? Instances that are not ready yet must match too, or the game treats the door as an original scene transition.
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 bool isShellDoor = instance.ExteriorShell != null && __instance.transform.IsChildOf(instance.ExteriorShell.transform);
                 bool isInteriorDoor = instance.MasterInterior != null && __instance.transform.IsChildOf(instance.MasterInterior.transform);
@@ -120,7 +120,7 @@ namespace SeamlessInteriors
                     {
                         // Several buildings can share that scene: take the one nearest the door, not the first.
                         float bestRedirectDistance = float.MaxValue;
-                        foreach (var otherInstance in SeamlessInteriorsMod.ActiveInteriors.Values)
+                        foreach (var otherInstance in InteriorRegistry.ActiveInteriors.Values)
                         {
                             if (otherInstance == instance) continue;
                             if (__instance.m_SceneToLoad != otherInstance.Config.InteriorSceneBaseName) continue;
@@ -146,7 +146,7 @@ namespace SeamlessInteriors
             if (matchedInstance == null)
             {
                 float bestDistance = float.MaxValue;
-                foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+                foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
                 {
                     // Measured to the nearer half of the building, since a parked clone's exit doors are nowhere near FallbackPosition.
                     float distToFallback = instance.DistanceFrom(__instance.transform.position);
@@ -173,7 +173,7 @@ namespace SeamlessInteriors
                 SeamlessInteriorInstance only = null;
                 int count = 0;
                 string doorRegion = VanillaView.RealSceneName(__instance.gameObject.scene);
-                foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+                foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
                 {
                     if (instance.MasterInterior == null || !IsRegionScene(doorRegion, instance.Config.ExteriorSceneName)) continue;
                     if (__instance.m_SceneToLoad != instance.Config.InteriorSceneBaseName) continue;
@@ -284,7 +284,7 @@ namespace SeamlessInteriors
             // also close the parent instance's shell and MasterInterior.
             if (instance.ExteriorShell == null)
             {
-                foreach (var parentInstance in SeamlessInteriorsMod.ActiveInteriors.Values)
+                foreach (var parentInstance in InteriorRegistry.ActiveInteriors.Values)
                 {
                     if (parentInstance.Config.SubInteriorLinks == null) continue;
                     foreach (var link in parentInstance.Config.SubInteriorLinks)
@@ -561,7 +561,7 @@ namespace SeamlessInteriors
             foreach (var hit in hits)
             {
                 if (hit.collider == null || hit.distance >= best) continue;
-                if (SeamlessInteriorsMod.IsUnderAnyMasterInteriorPublic(hit.collider.transform)) continue;
+                if (InteriorRegistry.IsUnderAnyMasterInterior(hit.collider.transform)) continue;
                 best = hit.distance;
                 result = hit.point + Vector3.up * 0.05f;
             }
@@ -585,7 +585,7 @@ namespace SeamlessInteriors
         internal static void OnLoadingZone(LoadScene door)
         {
             if (door == null || string.IsNullOrEmpty(door.m_SceneToLoad)) return;
-            var instance = SeamlessInteriorsMod.FindInstanceOwning(door.transform);
+            var instance = InteriorRegistry.FindInstanceOwning(door.transform);
             // Marked only where the game should load the scene: marked always, the Riken's hull zones sent its
             // doors in and out to the game, loading the original ship or the region again.
             if (instance == null) { if (TryRedirectIntoClone(door)) MarkDecided(door); return; }
@@ -835,7 +835,7 @@ namespace SeamlessInteriors
             string sceneToLoad = door.m_SceneToLoad;
 
             // 1) Parent to child: the player is inside the parent instance going down; the door's m_SceneToLoad must point at the child scene and the door must be a child of the parent MasterInterior.
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (!instance.RunCompleted) continue;
                 if (instance.Config.SubInteriorLinks == null || instance.Config.SubInteriorLinks.Count == 0) continue;
@@ -910,7 +910,7 @@ namespace SeamlessInteriors
             }
 
             // 2) Child to parent: the player is inside the child going back up; the door's m_SceneToLoad must point at the parent scene (the basement's outside door points at the region and does not match).
-            foreach (var parentInstance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var parentInstance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (!parentInstance.RunCompleted) continue;
                 if (parentInstance.Config.SubInteriorLinks == null || parentInstance.Config.SubInteriorLinks.Count == 0) continue;
@@ -980,7 +980,7 @@ namespace SeamlessInteriors
         private static SeamlessInteriorInstance FindInstance(string instanceId)
         {
             if (string.IsNullOrEmpty(instanceId)) return null;
-            SeamlessInteriorsMod.ActiveInteriors.TryGetValue(instanceId, out var instance);
+            InteriorRegistry.ActiveInteriors.TryGetValue(instanceId, out var instance);
             return instance;
         }
     }

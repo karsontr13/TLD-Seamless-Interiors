@@ -44,7 +44,7 @@ namespace SeamlessInteriors
         public static void SyncExternalHiddenObjects()
         {
             // Drop anything that has since become part of a clone: such decorations were added to the hide list before adoption and would be switched off again on every sync.
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || instance.ResolvedExternalHiddenObjects == null) continue;
 
@@ -53,7 +53,7 @@ namespace SeamlessInteriors
                 {
                     GameObject targetObject = list[innerIndex];
                     if (targetObject == null) { list.RemoveAt(innerIndex); continue; }
-                    if (Spawning.IsUnderAnyMasterInterior(targetObject.transform)) { list.RemoveAt(innerIndex); continue; }
+                    if (InteriorRegistry.IsUnderAnyMasterInterior(targetObject.transform)) { list.RemoveAt(innerIndex); continue; }
                     // Nor anything of the mod's own. See Environment.IsOwnPortalObject.
                     if (Environment.IsOwnPortalObject(targetObject)) { list.RemoveAt(innerIndex); continue; }
                     // Picked up since: it belongs to the backpack now and must stay off.
@@ -63,7 +63,7 @@ namespace SeamlessInteriors
 
             // 1) Union of the hide lists of the clones that are currently active.
             s_ExternalHideSet.Clear();
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || instance.MasterInterior == null) continue;
                 if (!instance.MasterInterior.activeSelf) continue;
@@ -74,7 +74,7 @@ namespace SeamlessInteriors
             }
 
             // 2) Apply that union to every list.
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || instance.ResolvedExternalHiddenObjects == null) continue;
 
@@ -263,7 +263,7 @@ namespace SeamlessInteriors
 
             // Share the searches, spread the work: the scan scope stays open across frames while the per-building work yields on a frame budget; it has its own list because the stray sweep ticks in between.
             s_InitialCheckTargets.Clear();
-            foreach (var interiorInstance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var interiorInstance in InteriorRegistry.ActiveInteriors.Values)
             {
                 // Buildings finished after this check schedule their own, so each building is checked once per region load.
                 if (interiorInstance == null || !interiorInstance.RunCompleted || interiorInstance.IsCloningRoutineActive) continue;
@@ -532,7 +532,7 @@ namespace SeamlessInteriors
             // Closed buildings near the player. An OPEN building is the one the player is
             // standing in and owns its own contents; a parked one belongs to another region.
             s_SweepTargets.Clear();
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || !instance.RunCompleted || instance.IsCloningRoutineActive || instance.InteriorPersisted) continue;
                 if (instance.MasterInterior == null || instance.MasterInterior.activeSelf) continue;
@@ -654,7 +654,7 @@ namespace SeamlessInteriors
         {
             s_InitialCheckGeneration++;
             s_InitialCheckScheduled = false;
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
                 if (instance != null) instance.InitialCheckDone = false;
             s_NextStraySweep = 0f;
             s_LastFullStraySweep = 0f;

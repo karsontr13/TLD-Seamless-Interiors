@@ -93,7 +93,7 @@ namespace SeamlessInteriors
 
             string buildingId = VanillaView.BuildingOf(gameObject.transform);
             SeamlessInteriorInstance building;
-            if (buildingId == null || !SeamlessInteriorsMod.ActiveInteriors.TryGetValue(buildingId, out building) || !building.AuthoredGuids.Contains(ownGuid))
+            if (buildingId == null || !InteriorRegistry.ActiveInteriors.TryGetValue(buildingId, out building) || !building.AuthoredGuids.Contains(ownGuid))
                 return ownGuid;
             return SHARED_GUID_MARKER + SeamlessInteriorsMod.GuidFromKey(buildingId + "|" + ownGuid).Substring(SHARED_GUID_MARKER.Length);
         }
@@ -153,7 +153,7 @@ namespace SeamlessInteriors
 
         private static void IndexRoomGuids()
         {
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || instance.MasterInterior == null || instance.Config.ExteriorSceneName != s_SharedRegionName) continue;
                 foreach (ObjectGuid objectGuid in instance.MasterInterior.GetComponentsInChildren<ObjectGuid>(true))
@@ -185,7 +185,7 @@ namespace SeamlessInteriors
                 regionHasBuildings = true;
 
                 SeamlessInteriorInstance instance;
-                if (SeamlessInteriorsMod.ActiveInteriors.TryGetValue(config.ResolvedInstanceId, out instance) && instance != null
+                if (InteriorRegistry.ActiveInteriors.TryGetValue(config.ResolvedInstanceId, out instance) && instance != null
                     && SeamlessInteriorsMod.IsBuiltForPlay(instance) && instance.ContentHydrated) continue;
 
                 waitingFor = config.ResolvedInstanceId;
@@ -232,7 +232,7 @@ namespace SeamlessInteriors
 
         private static SeamlessInteriorInstance BuildingStandingAt(Vector3 position)
         {
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || instance.Config == null || instance.MasterInterior == null || instance.Config.ExteriorSceneName != s_SharedRegionName) continue;
                 if (instance.Config.IsParked ? instance.IsPositionInParkedRoom(position, 0f) : instance.IsPositionInVolume(position)) return instance;
@@ -295,7 +295,7 @@ namespace SeamlessInteriors
         private static bool HasLeftParkedRoom(string buildingId, Vector3 position)
         {
             SeamlessInteriorInstance instance;
-            return SeamlessInteriorsMod.ActiveInteriors.TryGetValue(buildingId, out instance) && instance != null && instance.Config.IsParked
+            return InteriorRegistry.ActiveInteriors.TryGetValue(buildingId, out instance) && instance != null && instance.Config.IsParked
                 && !instance.IsPositionInParkedRoom(position, 0f);
         }
 

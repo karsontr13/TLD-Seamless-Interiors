@@ -207,7 +207,7 @@ namespace SeamlessInteriors
             int handMade = 0;
             SeamlessInteriorInstance rowInstance;
             BuildingWindowOverride row;
-            if (WindowHandGroups && id != null && SeamlessInteriorsMod.ActiveInteriors.TryGetValue(id, out rowInstance) && rowInstance != null && rowInstance.Config != null
+            if (WindowHandGroups && id != null && InteriorRegistry.ActiveInteriors.TryGetValue(id, out rowInstance) && rowInstance != null && rowInstance.Config != null
                 && BuildingWindowOverrides.TryGetBuildingWindowOverride(rowInstance.Config.ExteriorShellPrefabName, out row) && row.ViewOutGroups != null)
             {
                 for (int handGroupIndex = 0; handGroupIndex < row.ViewOutGroups.Length; handGroupIndex++)
@@ -430,7 +430,7 @@ namespace SeamlessInteriors
             RestoreWallShell();
 
             SeamlessInteriorInstance instance = null;
-            if (WindowPortals.s_WindowPortalInstanceId != null) SeamlessInteriorsMod.ActiveInteriors.TryGetValue(WindowPortals.s_WindowPortalInstanceId, out instance);
+            if (WindowPortals.s_WindowPortalInstanceId != null) InteriorRegistry.ActiveInteriors.TryGetValue(WindowPortals.s_WindowPortalInstanceId, out instance);
 
             // Every frame, so the arithmetic below is on the fields: Unity's own Vector3 and Matrix4x4
             // operators, Mathf and "!= null" each leave garbage in the game (NoGarbageMath.cs).

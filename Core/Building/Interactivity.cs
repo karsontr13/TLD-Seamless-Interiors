@@ -64,7 +64,7 @@ namespace SeamlessInteriors
             if (playerTransform == null) return null;
 
             Vector3 position = playerTransform.position;
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (!instance.RunCompleted || instance.MasterInterior == null) continue;
                 if (!instance.MasterInterior.activeSelf) continue;
@@ -193,7 +193,7 @@ namespace SeamlessInteriors
                     string owner = "(not in a clone)";
                     try
                     {
-                        var instance = SeamlessInteriorsMod.FindInstanceOwning(gameObject.transform);
+                        var instance = InteriorRegistry.FindInstanceOwning(gameObject.transform);
                         if (instance != null) owner = instance.Config.ResolvedInstanceId;
                     }
                     catch (System.Exception exception) { ModLogger.ErrorOnce("[DIAG] Finding the building that owns the object failed", exception); }

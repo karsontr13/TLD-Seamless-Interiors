@@ -53,7 +53,7 @@ namespace SeamlessInteriors
 
             // Fix the environment in one go (one flash, not 15).
             SeamlessInteriorInstance anyInstance = null;
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance.RunCompleted && instance.MasterInterior != null)
                 {
@@ -69,7 +69,7 @@ namespace SeamlessInteriors
                 LightingManager.SetLightingStrengthDefault();
 
             // Enable the renderers of every instance.
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance.RunCompleted && instance.MasterInterior != null)
                 {
@@ -492,7 +492,7 @@ namespace SeamlessInteriors
                 var placeable = info.m_Handle;
                 if (placeable == null || placeable.gameObject == null || placeable.gameObject.activeSelf) continue;
                 if (PlayerRefs.IsPlayerRoot(placeable.transform.root)) continue;
-                if (Spawning.IsUnderAnyMasterInterior(placeable.transform)) continue;
+                if (InteriorRegistry.IsUnderAnyMasterInterior(placeable.transform)) continue;
                 if (placeable.gameObject.name.IndexOf(SaveData.SpawnedNameSuffix(), System.StringComparison.Ordinal) < 0) continue;
                 if (!instance.IsPositionInVolume(placeable.transform.position)) continue;
 
@@ -531,7 +531,7 @@ namespace SeamlessInteriors
 
         private static bool BelongsToAnyOtherInstanceHierarchy(SeamlessInteriorInstance instance, Transform transform)
         {
-            foreach (var other in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var other in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (other == instance) continue;
                 if (other.MasterInterior != null && transform.IsChildOf(other.MasterInterior.transform)) return true;
@@ -1668,7 +1668,7 @@ namespace SeamlessInteriors
             SceneObjectIndex.Invalidate();
             try
             {
-                foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+                foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
                     RevalidateExteriorShell(instance, "end of load");
             }
             finally
@@ -1690,7 +1690,7 @@ namespace SeamlessInteriors
             if (SeamlessInteriorsMod.s_ScreenHeldBlack || SceneScan.InLoadPhase) return;
 
             bool stale = false;
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance.RunCompleted && IsShellInDisabledVariant(instance.ExteriorShell)) { stale = true; break; }
             }
@@ -1768,7 +1768,7 @@ namespace SeamlessInteriors
 
         private static bool IsUnderAnyCloneOrClaimedShell(Transform transform)
         {
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance.MasterInterior != null && transform.IsChildOf(instance.MasterInterior.transform)) return true;
                 if (instance.ExteriorShell != null && transform.IsChildOf(instance.ExteriorShell.transform)) return true;
@@ -1832,7 +1832,7 @@ namespace SeamlessInteriors
 
             // Collect the shells already claimed by other instances.
             var usedShells = new HashSet<int>();
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance.ExteriorShell != null)
                     usedShells.Add(instance.ExteriorShell.GetInstanceID());

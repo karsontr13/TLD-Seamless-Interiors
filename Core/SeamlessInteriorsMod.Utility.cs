@@ -6,39 +6,10 @@ namespace SeamlessInteriors
     {
         // Clone volume pre-filtering: shared helpers for "does this object fall inside the clone's volume" and "does answering need a ray test".
 
-        public static SeamlessInteriorInstance FindInstanceOwning(Transform transform)
-        {
-            if (transform == null) return null;
+        // For other mods; SI itself uses InteriorRegistry.
+        public static SeamlessInteriorInstance FindInstanceOwning(Transform transform) => InteriorRegistry.FindInstanceOwning(transform);
 
-            Transform root = transform.root;
-            if (root == null) return null;
-
-            int rootId = root.gameObject.GetInstanceID();
-
-            foreach (var instance in ActiveInteriors.Values)
-            {
-                if (instance == null) continue;
-
-                GameObject master = instance.MasterInterior;
-                if (master == null) continue;
-
-                if (master.GetInstanceID() == rootId) return instance;
-            }
-
-            return null;
-        }
-
-        public static bool IsUnderAnyMasterInteriorPublic(Transform transform)
-        {
-            if (transform == null) return false;
-
-            foreach (var instance in ActiveInteriors.Values)
-            {
-                if (instance == null || instance.MasterInterior == null) continue;
-                if (transform.IsChildOf(instance.MasterInterior.transform)) return true;
-            }
-            return false;
-        }
+        public static bool IsUnderAnyMasterInteriorPublic(Transform transform) => InteriorRegistry.IsUnderAnyMasterInterior(transform);
 
         // Which interior this scene belongs to ("CampOffice_SANDBOX" gives "CampOffice"), null when it is not one of the mod's interiors; there is deliberately no bare yes/no name test (use IsInteriorLoadedAsCloneTemplate).
         public static string GetInteriorBaseName(string sceneName)

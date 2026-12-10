@@ -258,7 +258,7 @@ namespace SeamlessInteriors
 
         public static void SaveAllInteractiveStates()
         {
-            foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
                 SaveInteractiveState(instance);
         }
 

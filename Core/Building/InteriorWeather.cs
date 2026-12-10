@@ -275,7 +275,7 @@ namespace SeamlessInteriors
                 string savedId = SaveData.GetSavedPlayerInsideInstanceId();
                 SeamlessInteriorInstance savedInstance = null;
                 if (!string.IsNullOrEmpty(savedId))
-                    SeamlessInteriorsMod.ActiveInteriors.TryGetValue(savedId, out savedInstance);
+                    InteriorRegistry.ActiveInteriors.TryGetValue(savedId, out savedInstance);
 
                 bool reallyInside = savedInstance != null
                                     && savedInstance.MasterInterior != null
