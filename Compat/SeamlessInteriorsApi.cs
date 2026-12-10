@@ -32,7 +32,7 @@ namespace SeamlessInteriors
         // True for an interior scene this mod loads only to copy it into a clone; mods that react to scene loads should ignore it.
         public static bool IsCloneTemplateScene(string sceneName)
         {
-            try { return SeamlessInteriorsMod.IsInteriorLoadedAsCloneTemplate(sceneName); }
+            try { return InteriorQueries.IsInteriorLoadedAsCloneTemplate(sceneName); }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[API] IsCloneTemplateScene failed", exception); return false; }
         }
 
@@ -57,7 +57,7 @@ namespace SeamlessInteriors
             try
             {
                 var ids = new List<string>();
-                foreach (var config in SeamlessInteriorsMod.SupportedInteriors)
+                foreach (var config in InteriorCatalog.SupportedInteriors)
                     if (config != null && !ids.Contains(config.ResolvedInstanceId)) ids.Add(config.ResolvedInstanceId);
                 return ids.ToArray();
             }
@@ -231,7 +231,7 @@ namespace SeamlessInteriors
             if (s_ConfigsById == null)
             {
                 var map = new Dictionary<string, InteriorConfig>(StringComparer.Ordinal);
-                foreach (var config in SeamlessInteriorsMod.SupportedInteriors)
+                foreach (var config in InteriorCatalog.SupportedInteriors)
                 {
                     if (config == null || map.ContainsKey(config.ResolvedInstanceId)) continue;
                     map.Add(config.ResolvedInstanceId, config);

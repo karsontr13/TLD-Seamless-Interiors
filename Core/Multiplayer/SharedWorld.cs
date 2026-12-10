@@ -93,7 +93,7 @@ namespace SeamlessInteriors
             SeamlessInteriorInstance building;
             if (buildingId == null || !InteriorRegistry.ActiveInteriors.TryGetValue(buildingId, out building) || !building.AuthoredGuids.Contains(ownGuid))
                 return ownGuid;
-            return SHARED_GUID_MARKER + SeamlessInteriorsMod.GuidFromKey(buildingId + "|" + ownGuid).Substring(SHARED_GUID_MARKER.Length);
+            return SHARED_GUID_MARKER + StableGuids.GuidFromKey(buildingId + "|" + ownGuid).Substring(SHARED_GUID_MARKER.Length);
         }
 
         internal static GameObject FindBySharedGuid(string guid)
@@ -176,9 +176,9 @@ namespace SeamlessInteriors
             s_SharedRegionName = region;
             bool regionHasBuildings = false;
 
-            for (int index = 0; index < SeamlessInteriorsMod.SupportedInteriors.Count; index++)
+            for (int index = 0; index < InteriorCatalog.SupportedInteriors.Count; index++)
             {
-                InteriorConfig config = SeamlessInteriorsMod.SupportedInteriors[index];
+                InteriorConfig config = InteriorCatalog.SupportedInteriors[index];
                 if (config == null || config.ExteriorSceneName != region) continue;
                 regionHasBuildings = true;
 

@@ -173,7 +173,7 @@ namespace SeamlessInteriors
                 // Player is inside after the load: set the global flags.
                 PlayerLocation.MarkPlayerInside(instance, "visibility sync");
                 stepStart = PerfProbe.Step("sync-mark-inside", stepStart);
-                SeamlessInteriorsMod.SetAudioOcclusion(true);
+                PlayerAudio.SetAudioOcclusion(true);
                 PerfProbe.Step("sync-audio", stepStart);
             }
             else
@@ -769,7 +769,7 @@ namespace SeamlessInteriors
                 else
                 {
                     // Fallback: find the floor with a raycast.
-                    Vector3 correctedPosition = SeamlessInteriorsMod.EnsureAboveGround(playerTransform.position, instance);
+                    Vector3 correctedPosition = InteriorQueries.EnsureAboveGround(playerTransform.position, instance);
                     float heightDiff = correctedPosition.y - playerTransform.position.y;
 
                     if (heightDiff > 0.1f)

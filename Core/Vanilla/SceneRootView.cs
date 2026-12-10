@@ -230,7 +230,7 @@ namespace SeamlessInteriors
                 {
                     Scene scene = SceneManager.GetSceneAt(index);
                     string name = scene.name;
-                    if (name != null && SeamlessInteriorsMod.IsInteriorLoadedAsCloneTemplate(name)) continue;
+                    if (name != null && InteriorQueries.IsInteriorLoadedAsCloneTemplate(name)) continue;
                     if (subScenes != null && name != null && name.StartsWith(subScenes, StringComparison.Ordinal)) continue;
                     s_VisibleScenes.Add(scene);
                 }
@@ -281,7 +281,7 @@ namespace SeamlessInteriors
         private static GameObject[] BuildRootsView(Scene scene, GameObject[] real, SeamlessInteriorInstance inside)
         {
             string name = scene.name;
-            if (name != null && SeamlessInteriorsMod.IsInteriorLoadedAsCloneTemplate(name)) return real.Length == 0 ? null : s_NoRoots;
+            if (name != null && InteriorQueries.IsInteriorLoadedAsCloneTemplate(name)) return real.Length == 0 ? null : s_NoRoots;
 
             ObjectView.RefreshObjectViewRoots(inside);
             var roots = new List<GameObject>(real.Length);

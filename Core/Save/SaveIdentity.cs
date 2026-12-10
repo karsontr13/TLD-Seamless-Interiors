@@ -220,7 +220,7 @@ namespace SeamlessInteriors
         // PlayerPrefs records of older versions, addressed by save name.
         internal static void ClearSaveScopedPrefs(string saveName)
         {
-            foreach (var config in SeamlessInteriorsMod.SupportedInteriors)
+            foreach (var config in InteriorCatalog.SupportedInteriors)
             {
                 if (config == null) continue;
                 UnityEngine.PlayerPrefs.DeleteKey(config.SaveKeyPrefix + saveName);

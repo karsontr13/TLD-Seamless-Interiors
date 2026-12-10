@@ -6,14 +6,11 @@ using System.Collections;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    // Muffling, outdoor wind and door sounds for a player inside a building.
+    internal static class PlayerAudio
     {
         // Global audio occlusion state - toggled on door transitions.
         private static bool s_IsGlobalAudioOccluded = false;
-
-        // True while the player is inside a cloned scene; set only through MarkPlayerInside and MarkPlayerOutside.
-        // For other mods that read it; SI itself uses PlayerLocation.IsPlayerInside.
-        public static bool s_IsPlayerInsideClone => PlayerLocation.IsPlayerInside;
 
         // Called on every way in and out of a room. The name is historical: it also makes sure the
         // right wind loop is playing (see the note at the end).

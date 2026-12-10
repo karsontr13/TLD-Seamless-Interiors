@@ -237,7 +237,7 @@ namespace SeamlessInteriors
                 GuardedCall(() => LegacyImport.ProbeLegacySave(instance, true), id, "legacy save probe");
 
             // Objects other mods made placeable after the clone was built: before anything moves.
-            GuardedCall(() => SeamlessInteriorsMod.StabilizeRuntimeGuids(instance), id, "stable ids");
+            GuardedCall(() => StableGuids.StabilizeRuntimeGuids(instance), id, "stable ids");
             GuardedCall(() => ModExceptions.ApplySafehouseCustomizationPlusMoves(instance), id, "SC+ tasima");
         }
 

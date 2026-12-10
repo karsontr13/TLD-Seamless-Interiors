@@ -15,7 +15,7 @@ namespace SeamlessInteriors
         {
             string sceneName = VanillaView.RealSceneName(__instance.gameObject.scene);
             // Base name of the _SANDBOX / _DLC01 variants too: LakeCabinC_SANDBOX's manager slipped through.
-            string baseName = SeamlessInteriorsMod.GetInteriorBaseName(sceneName);
+            string baseName = InteriorQueries.GetInteriorBaseName(sceneName);
 
             // A GameManager waking inside a template we are cloning, or inside a clone, is fake:
             // destroy it and skip the original Awake.

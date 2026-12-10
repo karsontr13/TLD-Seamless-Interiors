@@ -67,7 +67,7 @@ namespace SeamlessInteriors
             {
                 var objectGuid = fire.GetComponent<Il2Cpp.ObjectGuid>();
                 if (objectGuid == null) objectGuid = fire.GetComponentInParent<Il2Cpp.ObjectGuid>();
-                if (!string.IsNullOrEmpty(SeamlessInteriorsMod.ModGuid(objectGuid))) guid = SeamlessInteriorsMod.ModGuid(objectGuid);
+                if (!string.IsNullOrEmpty(ModGuidRegistry.ModGuid(objectGuid))) guid = ModGuidRegistry.ModGuid(objectGuid);
                 else if (objectGuid != null && !string.IsNullOrEmpty(objectGuid.PDID)) guid = "PDID:" + objectGuid.PDID;
             }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[FIRE-DIAG] Reading the fire's guid failed", exception); }

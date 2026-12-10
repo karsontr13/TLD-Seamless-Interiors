@@ -54,7 +54,7 @@ namespace SeamlessInteriors
         private static int ImportLegacyPlayerPrefs(string saveName)
         {
             int imported = 0;
-            foreach (var config in SeamlessInteriorsMod.SupportedInteriors)
+            foreach (var config in InteriorCatalog.SupportedInteriors)
             {
                 if (config == null) continue;
                 string key = config.SaveKeyPrefix + saveName;

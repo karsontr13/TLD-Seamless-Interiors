@@ -292,7 +292,7 @@ namespace SeamlessInteriors
 
             // And exactly one building still has to be paired: this one.
             int unresolvedSiblings = 0;
-            foreach (var config in SeamlessInteriorsMod.SupportedInteriors)
+            foreach (var config in InteriorCatalog.SupportedInteriors)
             {
                 if (config.ExteriorSceneName != instance.Config.ExteriorSceneName) continue;
                 if (config.InteriorSceneBaseName != baseName) continue;
@@ -382,7 +382,7 @@ namespace SeamlessInteriors
         internal static int CountInstancesSharingScene(SeamlessInteriorInstance instance)
         {
             int count = 0;
-            foreach (var config in SeamlessInteriorsMod.SupportedInteriors)
+            foreach (var config in InteriorCatalog.SupportedInteriors)
             {
                 if (config.ExteriorSceneName != instance.Config.ExteriorSceneName) continue;
                 if (config.InteriorSceneBaseName != instance.Config.InteriorSceneBaseName) continue;
@@ -878,7 +878,7 @@ namespace SeamlessInteriors
                 localPositions[index] = interiorTransform.InverseTransformPoint(container.transform.position);
 
                 var guidComponent = container.GetComponent<ObjectGuid>();
-                string guid = (guidComponent != null) ? SeamlessInteriorsMod.ModGuid(guidComponent) : null;
+                string guid = (guidComponent != null) ? ModGuidRegistry.ModGuid(guidComponent) : null;
                 // CloneContainerGuidFixPatch appends "_CLONE" so the clone's containers
                 // do not mirror the originals; strip it back off for matching.
                 if (!string.IsNullOrEmpty(guid) && guid.EndsWith("_CLONE"))
@@ -1134,7 +1134,7 @@ namespace SeamlessInteriors
                     if (inClone) guidHits++;
 
                     // Never touch something the player is holding or carrying.
-                    if (inClone && SeamlessInteriorsMod.IsPlayerOrInventory(target.transform)) continue;
+                    if (inClone && InteriorQueries.IsPlayerOrInventory(target.transform)) continue;
 
                     if (!TryApplyLegacyPlaceable(state, inClone, target, instance, info, ref removedCount, ref missingRemovals, interiorTransform, ref movedCount, ref applied, spawnEntries, ref spawnCount)) continue;
                 }

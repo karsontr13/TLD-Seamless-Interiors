@@ -29,7 +29,7 @@ namespace SeamlessInteriors
                     if (RefileDecoration(manager, decoration)) filed++;
 
                 // Moved pieces wait under the game's placement root, outside the clone.
-                GameObject placementRoot = GameObject.Find(SeamlessInteriorsMod.PlacementRootName());
+                GameObject placementRoot = GameObject.Find(InteriorQueries.PlacementRootName());
                 if (placementRoot != null)
                     foreach (var decoration in placementRoot.GetComponentsInChildren<DecorationItem>(true))
                     {

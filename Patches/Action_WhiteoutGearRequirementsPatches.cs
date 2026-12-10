@@ -13,7 +13,7 @@ namespace SeamlessInteriors
     {
         private static void Prefix(Action_WhiteoutGearRequirements __instance)
         {
-            try { SeamlessInteriorsMod.WhiteoutStockpile(__instance); }
+            try { ChallengeSupport.WhiteoutStockpile(__instance); }
             catch (Exception exception) { ModLogger.ErrorOnce("[CHALLENGE] Whiteout", exception); }
         }
     }

@@ -34,7 +34,7 @@ namespace SeamlessInteriors
         private const float DRIFT_FLOOR_SEARCH_METRES = 4f;
         private const float DRIFT_FLOOR_PROBE_SHARE = 0.4f;
 
-        // The drift's mesh is the game's snow patch kept in SeamlessInteriorsMod.WindowDriftMesh.cs; its material is the game's snow.
+        // The drift's mesh is the game's snow patch kept in WindowDriftMesh.cs; its material is the game's snow.
         private const string DRIFT_PREFERRED_MATERIAL = "TRN_Snow_A11";
         private const string DRIFT_SNOW_SHADER = "TLD_StandardSnow";
         // Its rim sits this far under the floor, so floor and snow never draw at one depth.

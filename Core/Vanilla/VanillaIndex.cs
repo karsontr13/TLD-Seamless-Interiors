@@ -53,7 +53,7 @@ namespace SeamlessInteriors
                 foreach (var placeable in InteriorScan.Placeables(instance.MasterInterior))
                 {
                     if (placeable == null || string.IsNullOrEmpty(placeable.m_Guid) || vanillaRoomFacts.Placeables.ContainsKey(placeable.m_Guid)) continue;
-                    if (SeamlessInteriorsMod.HasStableGuid(placeable) || SaveData.IsSpawnedPlaceable(instance, placeable)) continue;
+                    if (StableGuids.HasStableGuid(placeable) || SaveData.IsSpawnedPlaceable(instance, placeable)) continue;
                     var data = placeable.Serialize();
                     string serialized = data != null ? Utils.SerializeObject(data) : null;
                     if (string.IsNullOrEmpty(serialized)) continue;
@@ -152,7 +152,7 @@ namespace SeamlessInteriors
         public static void BorrowSceneFacts(VanillaRoomFacts vanillaRoomFacts)
         {
             if (vanillaRoomFacts == null || vanillaRoomFacts.SceneIds.Count > 0 || vanillaRoomFacts.Containers.Count > 0 || vanillaRoomFacts.Placeables.Count > 0) return;
-            foreach (var config in SeamlessInteriorsMod.SupportedInteriors)
+            foreach (var config in InteriorCatalog.SupportedInteriors)
             {
                 if (config.InteriorSceneBaseName != vanillaRoomFacts.Scene || config.ResolvedInstanceId == vanillaRoomFacts.Id) continue;
                 SeamlessInteriorInstance other;
@@ -314,7 +314,7 @@ namespace SeamlessInteriors
         {
             if (objectGuid == null) return null;
             string sceneGuid = null;
-            try { sceneGuid = !string.IsNullOrEmpty(SeamlessInteriorsMod.ModGuid(objectGuid)) ? SeamlessInteriorsMod.ModGuid(objectGuid) : objectGuid.PDID; } catch (System.Exception exception) { ModLogger.ErrorOnce("[UNINSTALL] ModGuid failed", exception); }
+            try { sceneGuid = !string.IsNullOrEmpty(ModGuidRegistry.ModGuid(objectGuid)) ? ModGuidRegistry.ModGuid(objectGuid) : objectGuid.PDID; } catch (System.Exception exception) { ModLogger.ErrorOnce("[UNINSTALL] ModGuid failed", exception); }
             if (!string.IsNullOrEmpty(sceneGuid) && sceneGuid.EndsWith("_CLONE")) sceneGuid = sceneGuid.Substring(0, sceneGuid.Length - "_CLONE".Length);
             return string.IsNullOrEmpty(sceneGuid) ? null : sceneGuid;
         }

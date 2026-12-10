@@ -2,7 +2,8 @@ using System.Collections.Generic;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    // The guids the mod gives to objects of its own.
+    internal static class ModGuidRegistry
     {
         // TLD 2.58 removed ObjectGuid.m_Guid. The mod used it as its own id slot (empty in scenes),
         // so the value now lives here, keyed by the component's instance id.

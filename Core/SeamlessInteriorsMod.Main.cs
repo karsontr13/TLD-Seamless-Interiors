@@ -115,6 +115,12 @@ namespace SeamlessInteriors
 
         public static bool IsDarkAtmosphereMode => InteriorLightingMode == 1;
 
+        // Every mod's early step runs before any mod's main one, so the item package is on disk before ModComponent reads the folder.
+        public override void OnEarlyInitializeMelon()
+        {
+            EmbeddedItems.WriteItemPackages(LoggerInstance);
+        }
+
         public override void OnInitializeMelon()
         {
             s_PrefCategory = MelonPreferences.CreateCategory("SeamlessInteriors", "Seamless Interiors Settings");
@@ -129,7 +135,7 @@ namespace SeamlessInteriors
             RegisterLoggingAndDoorPreferences();
 
             // The in-game settings page has to be added before the game builds its custom-mode menu.
-            TryRegisterSettingsPage();
+            ModSettingsRegistration.TryRegisterSettingsPage();
 
             // Removes the timestamped fire dump files from the data folder.
             FireDiagnostics.CleanUpOldFireDumps();
@@ -429,12 +435,12 @@ namespace SeamlessInteriors
         public override void OnLateInitializeMelon()
         {
             // Template scene loads stay between this mod and MelonLoader; mods see the interior scene
-            // and only its fires, and cannot save under its name (see SeamlessInteriorsMod.VanillaView.cs).
+            // and only its fires, and cannot save under its name (see VanillaView.cs).
             VanillaView.InstallSceneEventShield(this);
             VanillaView.InstallSceneView();
 
-            // FindObjectsOfType searches from mods find only the player's place (SeamlessInteriorsMod.ObjectView.cs),
-            // and their components elsewhere keep running in their own place (SeamlessInteriorsMod.PlaceContext.cs).
+            // FindObjectsOfType searches from mods find only the player's place (ObjectView.cs),
+            // and their components elsewhere keep running in their own place (PlaceContext.cs).
             ObjectView.InstallObjectView();
             PlaceContext.InstallPlaceContext(HarmonyInstance);
 
@@ -442,7 +448,7 @@ namespace SeamlessInteriors
             ModExceptions.Install(HarmonyInstance);
             MultiplayerCompat.Install(HarmonyInstance);
 
-            // Which mods' scene load hooks a building's load will run (SeamlessInteriorsMod.SceneLoadReplay.cs).
+            // Which mods' scene load hooks a building's load will run (SceneLoadReplay.cs).
             SceneLoadReplay.ReportBuildingLoadHooks();
         }
 
@@ -571,7 +577,7 @@ namespace SeamlessInteriors
                 ShowScreenNotice($"Interior Lighting: {modeName}", 4f);
 
                 ModLogger.Info($"[SETTINGS] Interior Lighting Mode changed to: {modeName}");
-                RefreshSettingsPage();
+                ModSettingsRegistration.RefreshSettingsPage();
             }
 
             // F7: toggle verbose logging.
@@ -586,7 +592,7 @@ namespace SeamlessInteriors
 
                 ShowScreenNotice($"Verbose Logging: {(ModLogger.IsVerbose ? "ON" : "OFF")}", 3f);
                 ModLogger.Info($"[SETTINGS] Verbose Logging: {(ModLogger.IsVerbose ? "ON" : "OFF")}");
-                RefreshSettingsPage();
+                ModSettingsRegistration.RefreshSettingsPage();
             }
         }
 
@@ -733,14 +739,14 @@ namespace SeamlessInteriors
                 // Pre-filter: with the clone closed the player is not inside it and the terrain hole is not open, so nothing is entered.
                 if (!instance.MasterInterior.activeSelf)
                 {
-                    if (IsTerrainHoleOpen(instance))
-                        SetTerrainHoleState(instance, false);
+                    if (TerrainHoles.IsTerrainHoleOpen(instance))
+                        TerrainHoles.SetTerrainHoleState(instance, false);
                     continue;
                 }
 
                 // Only buildings with a hole; the door state answers first, rays at most four times a second.
-                if (!IsTerrainHoleWanted(instance) && !IsTerrainHoleOpen(instance)) continue;
-                SetTerrainHoleState(instance, IsPlayerInsideForTerrainHole(instance, position));
+                if (!TerrainHoles.IsTerrainHoleWanted(instance) && !TerrainHoles.IsTerrainHoleOpen(instance)) continue;
+                TerrainHoles.SetTerrainHoleState(instance, TerrainHoles.IsPlayerInsideForTerrainHole(instance, position));
             }
             PerfProbe.End(PerfSection.TerrainHole, perf);
         }
@@ -750,23 +756,23 @@ namespace SeamlessInteriors
             long perf = PerfProbe.Begin();
             ClonedInteriorLightingGuard.EnforceOwnerAmbient();
 
-            // A snowed-up window's light shaft stays off every frame. (see SeamlessInteriorsMod.LightShafts.cs)
+            // A snowed-up window's light shaft stays off every frame. (see LightShafts.cs)
             LightShafts.HoldSnowedUpShaftsDark();
 
             // In a parked room the game's snow is born at the ground, below the room.
-            // (see SeamlessInteriorsMod.ParkedWeather.cs)
+            // (see ParkedWeather.cs)
             ParkedWeather.TickParkedSnowEmitters();
 
             // In a parked room the game's snow planes are off; they stood in the room.
-            // (see SeamlessInteriorsMod.ParkedWeather.cs)
+            // (see ParkedWeather.cs)
             ParkedWeather.TickParkedSnowPlanes();
 
             // Developer display of the game's snow killers, off unless ShowSnowKillers is set.
-            // (see SeamlessInteriorsMod.KillerDisplay.cs)
+            // (see KillerDisplay.cs)
             KillerDisplay.TickSnowKillerDisplay();
 
             // The window views' targets kept after a visit are released after two minutes away.
-            // (see SeamlessInteriorsMod.WindowPortals.cs)
+            // (see WindowPortals.cs)
             WindowPortals.TickKeptWindowTargets();
 
             // Draw the real outside view into the interior's windows here, not in OnUpdate: hand-driven renders must come after the game settles its terrain objects; the inside-out and outside-in systems tear each other down in a fixed order across the door.
@@ -807,6 +813,12 @@ namespace SeamlessInteriors
         // For other mods that read it; SI itself uses InteriorRegistry.
         public static Dictionary<string, SeamlessInteriorInstance> ActiveInteriors = InteriorRegistry.ActiveInteriors;
 
+        // Kept here for other mods that read them.
+        public static List<InteriorConfig> SupportedInteriors = InteriorCatalog.SupportedInteriors;
+        public static bool s_IsPlayerInsideClone => PlayerLocation.IsPlayerInside;
+        public static SeamlessInteriorInstance FindInstanceOwning(Transform transform) => InteriorRegistry.FindInstanceOwning(transform);
+        public static bool IsUnderAnyMasterInteriorPublic(Transform transform) => InteriorRegistry.IsUnderAnyMasterInterior(transform);
+
         // Loading screen extension: holds the screen black (CameraFade) until the mod has loaded every instance.
         public static bool s_ScreenHeldBlack = false;
 
@@ -826,7 +838,7 @@ namespace SeamlessInteriors
             s_LightingModeMessageTimer = seconds;
         }
 
-        // The SupportedInteriors config list lives in SeamlessInteriorsMod.Configs.cs.
+        // The SupportedInteriors config list lives in InteriorCatalog.cs.
 
         // GENERAL SETTINGS (shared by all interiors).
         // After a door transition the watchdog stays out of the way for this long.
@@ -950,7 +962,7 @@ namespace SeamlessInteriors
 
             // Is this a region scene the mod cares about?
             bool isSupportedExteriorScene = false;
-            foreach (var config in SupportedInteriors)
+            foreach (var config in InteriorCatalog.SupportedInteriors)
             {
                 if (sceneName == config.ExteriorSceneName) { isSupportedExteriorScene = true; break; }
             }
@@ -969,14 +981,14 @@ namespace SeamlessInteriors
             if (isSupportedExteriorScene && InsideFlag.SceneOwnsInstanceId(sceneName, savedInsideId))
             {
                 PlayerLocation.MarkPlayerInside(savedInsideId, "early flag: saved inside");
-                SetAudioOcclusion(true);
+                PlayerAudio.SetAudioOcclusion(true);
                 if (ModLogger.IsVerbose)
                     ModLogger.Info($"[EARLY-FLAG] The player saved inside ({savedInsideId}), flags were set early.");
             }
 
             // Count how many instances this scene will load - needed for the screen blackout.
             int expectedInstanceCount = 0;
-            foreach (var config in SupportedInteriors)
+            foreach (var config in InteriorCatalog.SupportedInteriors)
             {
                 if (sceneName == config.ExteriorSceneName)
                     expectedInstanceCount++;
@@ -1018,7 +1030,7 @@ namespace SeamlessInteriors
             if (isSupportedExteriorScene || !SceneScan.InLoadPhase)
             {
                 // An interior scene pulled in to build a room is no new region: the scan caches, the name index and the whole-world cleanups stay.
-                bool cloneTemplateScene = !isSupportedExteriorScene && IsInteriorLoadedAsCloneTemplate(sceneName);
+                bool cloneTemplateScene = !isSupportedExteriorScene && InteriorQueries.IsInteriorLoadedAsCloneTemplate(sceneName);
                 if (!cloneTemplateScene) SceneScan.InvalidateAll();
                 PlayerRefs.Reset();
                 if (!cloneTemplateScene) Spawning.ResetSceneWideCleanupState();
@@ -1122,7 +1134,7 @@ namespace SeamlessInteriors
             SeamlessInteriorInstance priorityInstance = null;
             var deferredConfigs = new List<InteriorConfig>();
 
-            foreach (var config in SupportedInteriors)
+            foreach (var config in InteriorCatalog.SupportedInteriors)
             {
                 if (sceneName != config.ExteriorSceneName) continue;
 
@@ -1399,7 +1411,7 @@ namespace SeamlessInteriors
 
             // The scene is being torn down so cached references are dead; the load window closes only when a real region scene unloads, not for the mod's own additive scenes.
             bool unloadedSupportedExterior = false;
-            foreach (var config in SupportedInteriors)
+            foreach (var config in InteriorCatalog.SupportedInteriors)
             {
                 if (sceneName == config.ExteriorSceneName) { unloadedSupportedExterior = true; break; }
             }
@@ -1416,11 +1428,11 @@ namespace SeamlessInteriors
             Hydration.ResetHydrationQueue();
 
             // The stray sweep's item counts and its backoff describe the region being torn
-            // down; the next one has never been swept. (see SeamlessInteriorsMod.Visibility.cs)
+            // down; the next one has never been swept. (see Visibility.cs)
             Visibility.ResetStraySweep();
 
             // On a scene change reset the mod's occlusion bool and GameAudioManager's occlusion counters, since the manager survives scene changes.
-            ResetAudioOcclusionCounters("unload");
+            PlayerAudio.ResetAudioOcclusionCounters("unload");
 
             // What mods made while a building of this region was loaded for them goes with the region.
             if (unloadedSupportedExterior)
@@ -1489,12 +1501,12 @@ namespace SeamlessInteriors
             }
 
             // The game's "junk cleared" flag goes back to the region's own value before the
-            // next scene's restore reads it. (see SeamlessInteriorsMod.Junk.cs)
+            // next scene's restore reads it. (see Junk.cs)
             if (unloadedSupportedExterior)
                 Junk.EndJunkFlagView();
 
             // The chimneys and shell renderers the exterior fire effects were driving go with the
-            // region. (see SeamlessInteriorsMod.ExteriorFireEffects.cs)
+            // region. (see ExteriorFireEffects.cs)
             if (unloadedSupportedExterior)
                 ExteriorFireEffects.ForgetExteriorFireEffects();
 
@@ -1686,7 +1698,7 @@ namespace SeamlessInteriors
                 if (PlayerLocation.TryTakePendingArrival(instance, out Vector3 arrival, false))
                 {
                     yield return null;   // colliders up first
-                    GameManager.GetPlayerManagerComponent().TeleportPlayer(EnsureAboveGround(arrival, instance), GameManager.GetPlayerTransform().rotation);
+                    GameManager.GetPlayerManagerComponent().TeleportPlayer(InteriorQueries.EnsureAboveGround(arrival, instance), GameManager.GetPlayerTransform().rotation);
                 }
             }
 
@@ -1772,7 +1784,7 @@ namespace SeamlessInteriors
                     else
                     {
                         // Fallback: EnsureAboveGround
-                        Vector3 correctedPosition = EnsureAboveGround(fixedPlayerTransform.position, instance);
+                        Vector3 correctedPosition = InteriorQueries.EnsureAboveGround(fixedPlayerTransform.position, instance);
                         if (correctedPosition.y - fixedPlayerTransform.position.y > 0.1f)
                         {
                             fixedPlayerTransform.position = correctedPosition;
@@ -1892,7 +1904,7 @@ namespace SeamlessInteriors
             // PRIORITY 0: back from another scene through one of the building's doors.
             if (PlayerLocation.TryTakePendingArrival(instance, out Vector3 arrival, false))
             {
-                safePosition = EnsureAboveGround(arrival, instance);
+                safePosition = InteriorQueries.EnsureAboveGround(arrival, instance);
             }
             else if (savedLocalPosition.HasValue && instance.MasterInterior != null)
             {
@@ -1908,7 +1920,7 @@ namespace SeamlessInteriors
             else if (SaveData.s_SavePositionInParkedRoom.HasValue && SaveData.s_SavePositionInParkedRoomId == instanceId
                      && instance.IsPositionInParkedRoom(SaveData.s_SavePositionInParkedRoom.Value, 0f))
             {
-                safePosition = EnsureAboveGround(SaveData.s_SavePositionInParkedRoom.Value, instance);
+                safePosition = InteriorQueries.EnsureAboveGround(SaveData.s_SavePositionInParkedRoom.Value, instance);
                 var savedPlayerManager = GameManager.GetPlayerManagerComponent();
                 if (savedPlayerManager != null) safeRotation = savedPlayerManager.m_SaveGameRotation;
 
@@ -1917,12 +1929,12 @@ namespace SeamlessInteriors
             // PRIORITY 2: the EntrySpawnPosition fallback
             else if (instance.Config.EntrySpawnPosition != Vector3.zero)
             {
-                safePosition = EnsureAboveGround(ParkedRoomYaw.ParkedInteriorPoint(instance, instance.Config.EntrySpawnPosition), instance);
+                safePosition = InteriorQueries.EnsureAboveGround(ParkedRoomYaw.ParkedInteriorPoint(instance, instance.Config.EntrySpawnPosition), instance);
             }
             // PRIORITY 3: lift the current position onto the floor
             else
             {
-                safePosition = EnsureAboveGround(playerTransform.position, instance);
+                safePosition = InteriorQueries.EnsureAboveGround(playerTransform.position, instance);
             }
 
             GameManager.GetPlayerManagerComponent().TeleportPlayer(safePosition, safeRotation);

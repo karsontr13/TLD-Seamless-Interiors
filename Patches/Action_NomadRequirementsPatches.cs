@@ -13,7 +13,7 @@ namespace SeamlessInteriors
     {
         private static void Postfix(Action_NomadRequirements __instance, ref string __result)
         {
-            try { SeamlessInteriorsMod.NomadSceneKey(__instance, ref __result); }
+            try { ChallengeSupport.NomadSceneKey(__instance, ref __result); }
             catch (Exception exception) { ModLogger.ErrorOnce("[CHALLENGE] Nomad", exception); }
         }
     }

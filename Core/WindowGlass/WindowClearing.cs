@@ -317,7 +317,7 @@ namespace SeamlessInteriors
         internal static bool CleansLowerThirdOnly(string instanceId, int window)
         {
             if (instanceId == null || window < 0) return false;
-            foreach (var config in SeamlessInteriorsMod.SupportedInteriors)
+            foreach (var config in InteriorCatalog.SupportedInteriors)
             {
                 if (config == null || config.ResolvedInstanceId != instanceId) continue;
                 BuildingWindowOverride row;

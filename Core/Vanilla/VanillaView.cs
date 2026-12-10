@@ -83,7 +83,7 @@ namespace SeamlessInteriors
                 }
 
                 ForgetSpaceOnPlayer(s_EnteredSpace);
-                // Its interior unloads for mods (SeamlessInteriorsMod.SceneLoadReplay.cs).
+                // Its interior unloads for mods (SceneLoadReplay.cs).
                 SceneLoadReplay.UnloadBuildingForMods();
                 if (ModLogger.IsVerbose) ModLogger.Info($"[VANILLA-SPACE] {s_EnteredSpaceId}: the player left the game's indoor space.");
                 s_EnteredSpace = null;
@@ -425,7 +425,7 @@ namespace SeamlessInteriors
             if (frame == s_TemplateCheckFrame && sceneName == s_TemplateCheckScene) return s_TemplateCheckAnswer;
 
             bool answer;
-            try { answer = SeamlessInteriorsMod.IsInteriorLoadedAsCloneTemplate(sceneName); }
+            try { answer = InteriorQueries.IsInteriorLoadedAsCloneTemplate(sceneName); }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[VANILLA-SPACE] IsTemplateSceneCached failed", exception); answer = false; }
 
             s_TemplateCheckFrame = frame;
@@ -545,7 +545,7 @@ namespace SeamlessInteriors
         }
 
         // MonoMod's hook shape: the original as a delegate, then the method's own arguments.
-        // While SI runs a component for another place (see SeamlessInteriorsMod.PlaceContext.cs), that place answers.
+        // While SI runs a component for another place (see PlaceContext.cs), that place answers.
         private static bool IsIndoorSceneView(Func<Weather, bool> originalFunction, Weather self)
         {
             if (PlaceContext.IsWeatherRegionView) return originalFunction(self);

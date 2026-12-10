@@ -8,7 +8,8 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    // Lets the game's challenges count the buildings the mod has copied.
+    internal static class ChallengeSupport
     {
         // ─── CHALLENGES (issue #11) ───
         // Nomad and Whiteout read the real scene, which is the region in an SI building; they get the interior here.

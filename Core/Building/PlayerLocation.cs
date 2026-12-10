@@ -66,7 +66,7 @@ namespace SeamlessInteriors
                 if (playerTransform == null) yield break;
                 if (pass == 0 || playerTransform.position.y < arrival.y - 2f || Vector3.Distance(playerTransform.position, arrival) > 40f)
                 {
-                    GameManager.GetPlayerManagerComponent().TeleportPlayer(SeamlessInteriorsMod.EnsureAboveGround(arrival, instance), playerTransform.rotation);
+                    GameManager.GetPlayerManagerComponent().TeleportPlayer(InteriorQueries.EnsureAboveGround(arrival, instance), playerTransform.rotation);
                     MarkPlayerInside(instance, "return from the mine");
                     Visibility.SyncExternalHiddenObjects();
                     if (pass > 0) ModLogger.Info($"[RETURN] {instance.Config.ResolvedInstanceId}: the player was falling and was placed again.");
@@ -131,7 +131,7 @@ namespace SeamlessInteriors
 
             stepStart = PerfProbe.Step("inside-events", stepStart);
 
-            // After the events: the game's own indoor space follows (see SeamlessInteriorsMod.VanillaView.cs).
+            // After the events: the game's own indoor space follows (see VanillaView.cs).
             VanillaView.SyncVanillaIndoorSpace();
             PerfProbe.Step("inside-game-space", stepStart);
         }
@@ -187,7 +187,7 @@ namespace SeamlessInteriors
 
             if (!leaving) return;
 
-            SeamlessInteriorsMod.SetAudioOcclusion(false);
+            PlayerAudio.SetAudioOcclusion(false);
             MarkPlayerOutside(reason);
 
             // Make sure wind is running again (ForceStopped may have been left set).
@@ -236,7 +236,7 @@ namespace SeamlessInteriors
                 s_DoorlessExitConfirmations = 0;
 
                 MarkPlayerOutside("building is not in the loaded region");
-                SeamlessInteriorsMod.SetAudioOcclusion(false);
+                PlayerAudio.SetAudioOcclusion(false);
 
                 // At the main menu the saved entry belongs to the save the player just left and must survive.
                 string activeScene = VanillaView.RealSceneName(UnityEngine.SceneManagement.SceneManager.GetActiveScene());

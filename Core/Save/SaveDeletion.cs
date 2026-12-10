@@ -174,7 +174,7 @@ namespace SeamlessInteriors
             bool any = false;
             try
             {
-                foreach (var config in SeamlessInteriorsMod.SupportedInteriors)
+                foreach (var config in InteriorCatalog.SupportedInteriors)
                 {
                     if (config == null) continue;
                     if (UnityEngine.PlayerPrefs.HasKey(config.SaveKeyPrefix + saveName)) { any = true; break; }

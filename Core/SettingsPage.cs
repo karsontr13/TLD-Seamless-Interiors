@@ -22,7 +22,7 @@ namespace SeamlessInteriors
         [ModSettings.Name("Interior build distance (m)")]
         [ModSettings.Description("A building's interior is built once you are this close to it, and its windows show the real room from then on. Raise it on a strong PC to have buildings ready earlier, at the cost of a longer loading screen and more memory. 0: only when you use its door.")]
         [ModSettings.Slider(OnDemandBuild.MINIMUM_BUILD_RANGE, OnDemandBuild.MAXIMUM_BUILD_RANGE, OnDemandBuild.BUILD_RANGE_SLIDER_STEPS, NumberFormat = "{0:F0}")]
-        public float InteriorBuildDistance = DEFAULT_BUILD_RANGE;
+        public float InteriorBuildDistance = SeamlessInteriorsMod.DEFAULT_BUILD_RANGE;
 
         [ModSettings.Section("Windows")]
         [ModSettings.Name("See through windows")]
@@ -116,7 +116,7 @@ namespace SeamlessInteriors
         [ModSettings.Name("Moonlight indoors")]
         [ModSettings.Description("How bright the moonlight falling in through the windows is inside a building, as a share of its strength outside. The view out of the window keeps the full moonlight.")]
         [ModSettings.Slider(0f, 1f, 21, NumberFormat = "{0:F2}")]
-        public float MoonlightIndoors = DEFAULT_INDOOR_MOONLIGHT_SHARE;
+        public float MoonlightIndoors = SeamlessInteriorsMod.DEFAULT_INDOOR_MOONLIGHT_SHARE;
 
         [ModSettings.Section("Uninstall")]
         [ModSettings.Name("Prepare the save for uninstall")]
@@ -135,30 +135,30 @@ namespace SeamlessInteriors
         // Slider ranges are checked when the page is added, so an out-of-range value in the file is shown clamped and written back clamped only on confirm.
         internal void CopyFromPreferences()
         {
-            DoorFade = s_PrefDoorFade?.Value ?? true;
-            InteriorLighting = (s_PrefInteriorLightingMode?.Value ?? 0) == 1 ? LightingChoice.DarkAtmosphere : LightingChoice.OutdoorLighting;
+            DoorFade = SeamlessInteriorsMod.s_PrefDoorFade?.Value ?? true;
+            InteriorLighting = (SeamlessInteriorsMod.s_PrefInteriorLightingMode?.Value ?? 0) == 1 ? LightingChoice.DarkAtmosphere : LightingChoice.OutdoorLighting;
             InteriorBuildDistance = OnDemandBuild.OnDemandBuildRange;
-            SeeThroughWindows = s_PrefEnableWindowPortals?.Value ?? true;
-            CleanWindowsByHand = s_PrefCleanWindowsByHand?.Value ?? true;
-            OpenableWindows = s_PrefOpenableWindows?.Value ?? true;
-            BreakableGlass = s_PrefBreakableGlass?.Value ?? true;
-            DoorWindowCleanKey = s_PrefDoorWindowCleanKey?.Value ?? KeyCode.Z;
-            WindowGlassKey = s_PrefWindowGlassKey?.Value ?? KeyCode.X;
-            FrostAndSnowBuildUp = s_PrefWindowFrostSnowBuildUp?.Value ?? true;
+            SeeThroughWindows = SeamlessInteriorsMod.s_PrefEnableWindowPortals?.Value ?? true;
+            CleanWindowsByHand = SeamlessInteriorsMod.s_PrefCleanWindowsByHand?.Value ?? true;
+            OpenableWindows = SeamlessInteriorsMod.s_PrefOpenableWindows?.Value ?? true;
+            BreakableGlass = SeamlessInteriorsMod.s_PrefBreakableGlass?.Value ?? true;
+            DoorWindowCleanKey = SeamlessInteriorsMod.s_PrefDoorWindowCleanKey?.Value ?? KeyCode.Z;
+            WindowGlassKey = SeamlessInteriorsMod.s_PrefWindowGlassKey?.Value ?? KeyCode.X;
+            FrostAndSnowBuildUp = SeamlessInteriorsMod.s_PrefWindowFrostSnowBuildUp?.Value ?? true;
             WindowFrostReturnsAfter = Mathf.Clamp(WindowFrostState.WindowFrostReturnHoursEntry?.Value ?? 48f, 0f, 240f);
-            WindowsStartClean = s_PrefClearWindowPanes?.Value ?? false;
+            WindowsStartClean = SeamlessInteriorsMod.s_PrefClearWindowPanes?.Value ?? false;
             SnowInWindowFrames = WindowPortals.ShowSnowSlabEntry?.Value ?? true;
-            WindowViewSharpness = Mathf.Clamp(s_PrefWindowPortalResolutionScale?.Value ?? 1f, 0.25f, 1f);
-            WindowsDrawnAtOnce = Mathf.Clamp(s_PrefWindowPortalLimit?.Value ?? 10, 1, 16);
+            WindowViewSharpness = Mathf.Clamp(SeamlessInteriorsMod.s_PrefWindowPortalResolutionScale?.Value ?? 1f, 0.25f, 1f);
+            WindowsDrawnAtOnce = Mathf.Clamp(SeamlessInteriorsMod.s_PrefWindowPortalLimit?.Value ?? 10, 1, 16);
             RoomsSeenWithin = Mathf.Clamp(OutsideInPortals.OutsideInPortalRangeEntry?.Value ?? 100f, 20f, 200f);
             RoomsKeptReady = Mathf.Clamp(OutsideInBuildings.MaxHeldRoomsEntry?.Value ?? 3, 1, 6);
-            WindowGlow = s_PrefEnableWindowGlow?.Value ?? true;
-            GlowFlicker = s_PrefWindowGlowFlicker?.Value ?? true;
-            GlowStrength = Mathf.Clamp(s_PrefWindowGlowStrength?.Value ?? 1f, 0f, 2f);
-            GroundGlow = s_PrefEnableWindowGroundGlow?.Value ?? true;
-            GroundGlowStrength = Mathf.Clamp(s_PrefWindowGroundGlowStrength?.Value ?? 1f, 0f, 2f);
-            ChimneySmoke = s_PrefEnableChimneySmoke?.Value ?? true;
-            MoonlightIndoors = IndoorMoonlightShare;
+            WindowGlow = SeamlessInteriorsMod.s_PrefEnableWindowGlow?.Value ?? true;
+            GlowFlicker = SeamlessInteriorsMod.s_PrefWindowGlowFlicker?.Value ?? true;
+            GlowStrength = Mathf.Clamp(SeamlessInteriorsMod.s_PrefWindowGlowStrength?.Value ?? 1f, 0f, 2f);
+            GroundGlow = SeamlessInteriorsMod.s_PrefEnableWindowGroundGlow?.Value ?? true;
+            GroundGlowStrength = Mathf.Clamp(SeamlessInteriorsMod.s_PrefWindowGroundGlowStrength?.Value ?? 1f, 0f, 2f);
+            ChimneySmoke = SeamlessInteriorsMod.s_PrefEnableChimneySmoke?.Value ?? true;
+            MoonlightIndoors = SeamlessInteriorsMod.IndoorMoonlightShare;
             VerboseLogging = ModLogger.IsVerbose;
             PerformanceReport = PerfProbe.On;
             RefreshGUI();
@@ -166,40 +166,40 @@ namespace SeamlessInteriors
 
         protected override void OnConfirm()
         {
-            Set(s_PrefDoorFade, DoorFade);
-            Set(s_PrefInteriorLightingMode, InteriorLighting == LightingChoice.DarkAtmosphere ? 1 : 0);
-            Set(s_PrefInteriorBuildRange, InteriorBuildDistance);
-            Set(s_PrefEnableWindowPortals, SeeThroughWindows);
-            Set(s_PrefCleanWindowsByHand, CleanWindowsByHand);
-            Set(s_PrefOpenableWindows, OpenableWindows);
-            Set(s_PrefBreakableGlass, BreakableGlass);
-            Set(s_PrefDoorWindowCleanKey, DoorWindowCleanKey);
-            Set(s_PrefWindowGlassKey, WindowGlassKey);
-            if (s_PrefWindowFrostSnowBuildUp != null && s_PrefWindowFrostSnowBuildUp.Value != FrostAndSnowBuildUp) CoverLayers.MarkWindowCoverDirty();
-            Set(s_PrefWindowFrostSnowBuildUp, FrostAndSnowBuildUp);
+            Set(SeamlessInteriorsMod.s_PrefDoorFade, DoorFade);
+            Set(SeamlessInteriorsMod.s_PrefInteriorLightingMode, InteriorLighting == LightingChoice.DarkAtmosphere ? 1 : 0);
+            Set(SeamlessInteriorsMod.s_PrefInteriorBuildRange, InteriorBuildDistance);
+            Set(SeamlessInteriorsMod.s_PrefEnableWindowPortals, SeeThroughWindows);
+            Set(SeamlessInteriorsMod.s_PrefCleanWindowsByHand, CleanWindowsByHand);
+            Set(SeamlessInteriorsMod.s_PrefOpenableWindows, OpenableWindows);
+            Set(SeamlessInteriorsMod.s_PrefBreakableGlass, BreakableGlass);
+            Set(SeamlessInteriorsMod.s_PrefDoorWindowCleanKey, DoorWindowCleanKey);
+            Set(SeamlessInteriorsMod.s_PrefWindowGlassKey, WindowGlassKey);
+            if (SeamlessInteriorsMod.s_PrefWindowFrostSnowBuildUp != null && SeamlessInteriorsMod.s_PrefWindowFrostSnowBuildUp.Value != FrostAndSnowBuildUp) CoverLayers.MarkWindowCoverDirty();
+            Set(SeamlessInteriorsMod.s_PrefWindowFrostSnowBuildUp, FrostAndSnowBuildUp);
             Set(WindowFrostState.WindowFrostReturnHoursEntry, WindowFrostReturnsAfter);
-            Set(s_PrefClearWindowPanes, WindowsStartClean);
+            Set(SeamlessInteriorsMod.s_PrefClearWindowPanes, WindowsStartClean);
             Set(WindowPortals.ShowSnowSlabEntry, SnowInWindowFrames);
-            Set(s_PrefWindowPortalResolutionScale, WindowViewSharpness);
+            Set(SeamlessInteriorsMod.s_PrefWindowPortalResolutionScale, WindowViewSharpness);
             // The cameras for the views into rooms are made once at this size, so a changed limit makes them again on the next frame that needs them.
-            bool limitChanged = s_PrefWindowPortalLimit != null && s_PrefWindowPortalLimit.Value != WindowsDrawnAtOnce;
-            Set(s_PrefWindowPortalLimit, WindowsDrawnAtOnce);
+            bool limitChanged = SeamlessInteriorsMod.s_PrefWindowPortalLimit != null && SeamlessInteriorsMod.s_PrefWindowPortalLimit.Value != WindowsDrawnAtOnce;
+            Set(SeamlessInteriorsMod.s_PrefWindowPortalLimit, WindowsDrawnAtOnce);
             if (limitChanged) { OutsideInPortals.DestroyOutsideInSlots(); ViewFade.DestroyOutsideInFadeMaterials(); }
             Set(OutsideInPortals.OutsideInPortalRangeEntry, RoomsSeenWithin);
             Set(OutsideInBuildings.MaxHeldRoomsEntry, RoomsKeptReady);
-            Set(s_PrefEnableWindowGlow, WindowGlow);
-            Set(s_PrefWindowGlowFlicker, GlowFlicker);
-            Set(s_PrefWindowGlowStrength, GlowStrength);
-            Set(s_PrefEnableWindowGroundGlow, GroundGlow);
-            Set(s_PrefWindowGroundGlowStrength, GroundGlowStrength);
-            Set(s_PrefEnableChimneySmoke, ChimneySmoke);
-            Set(s_PrefIndoorMoonlightShare, MoonlightIndoors);
+            Set(SeamlessInteriorsMod.s_PrefEnableWindowGlow, WindowGlow);
+            Set(SeamlessInteriorsMod.s_PrefWindowGlowFlicker, GlowFlicker);
+            Set(SeamlessInteriorsMod.s_PrefWindowGlowStrength, GlowStrength);
+            Set(SeamlessInteriorsMod.s_PrefEnableWindowGroundGlow, GroundGlow);
+            Set(SeamlessInteriorsMod.s_PrefWindowGroundGlowStrength, GroundGlowStrength);
+            Set(SeamlessInteriorsMod.s_PrefEnableChimneySmoke, ChimneySmoke);
+            Set(SeamlessInteriorsMod.s_PrefIndoorMoonlightShare, MoonlightIndoors);
 
             // These two are held outside their entries while the game runs (F7, Shift+F6).
             ModLogger.IsVerbose = VerboseLogging;
-            Set(s_PrefVerboseLogging, VerboseLogging);
+            Set(SeamlessInteriorsMod.s_PrefVerboseLogging, VerboseLogging);
             if (PerfProbe.On != PerformanceReport) PerfProbe.SetEnabled(PerformanceReport, false);
-            Set(s_PrefEnablePerfProbe, PerformanceReport);
+            Set(SeamlessInteriorsMod.s_PrefEnablePerfProbe, PerformanceReport);
 
             MelonPreferences.Save();
             ModLogger.Info("[SETTINGS] Saved from the settings page.");

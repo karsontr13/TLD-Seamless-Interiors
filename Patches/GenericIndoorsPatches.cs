@@ -15,7 +15,7 @@ namespace SeamlessInteriors
             if (__instance == null) return true;
             if (InteriorRegistry.IsUnderAnyMasterInterior(__instance.transform)) return false;
             if (SeamlessInteriorsMod.IsLoadingInteriorScene || Environment.IsCopyingCloneTemplate) return false;
-            string baseName = SeamlessInteriorsMod.GetInteriorBaseName(VanillaView.RealSceneName(__instance.gameObject.scene));
+            string baseName = InteriorQueries.GetInteriorBaseName(VanillaView.RealSceneName(__instance.gameObject.scene));
             return !OnDemandBuild.IsPrewarmingTemplate(baseName);
         }
     }

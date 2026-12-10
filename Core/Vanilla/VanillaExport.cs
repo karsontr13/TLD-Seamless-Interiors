@@ -59,7 +59,7 @@ namespace SeamlessInteriors
             var fireCache = new Dictionary<string, Dictionary<string, string>>();
             var regionCache = new Dictionary<string, RegionSave>();
 
-            foreach (var config in SeamlessInteriorsMod.SupportedInteriors)
+            foreach (var config in InteriorCatalog.SupportedInteriors)
             {
                 string id = config.ResolvedInstanceId;
 
@@ -164,7 +164,7 @@ namespace SeamlessInteriors
         {
             // Every region the mod has buildings in; one the player never visited has no record and is skipped.
             var regions = new HashSet<string>();
-            foreach (var config in SeamlessInteriorsMod.SupportedInteriors) regions.Add(config.ExteriorSceneName);
+            foreach (var config in InteriorCatalog.SupportedInteriors) regions.Add(config.ExteriorSceneName);
 
             foreach (string region in regions)
             {
@@ -185,7 +185,7 @@ namespace SeamlessInteriors
                     // Every SI building of the region, exported or not: their clones all leave records.
                     var rooms = new List<VanillaRoomFacts>();
                     var interiorIds = new HashSet<string>();
-                    foreach (var config in SeamlessInteriorsMod.SupportedInteriors)
+                    foreach (var config in InteriorCatalog.SupportedInteriors)
                     {
                         if (config.ExteriorSceneName != region) continue;
                         SeamlessInteriorInstance live;
@@ -399,7 +399,7 @@ namespace SeamlessInteriors
             foreach (var element in LegacyImport.SplitJsonArray(SaveStore.Read(entryName)))
             {
                 var placeableEntry = SaveData.ParseEntry(element);
-                if (placeableEntry == null || string.IsNullOrEmpty(placeableEntry.guid) || placeableEntry.guid == SeamlessInteriorsMod.StableGuidMarker) continue;
+                if (placeableEntry == null || string.IsNullOrEmpty(placeableEntry.guid) || placeableEntry.guid == StableGuids.StableGuidMarker) continue;
                 records[placeableEntry.guid] = placeableEntry;
             }
             return records;

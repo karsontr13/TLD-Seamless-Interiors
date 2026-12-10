@@ -6,36 +6,37 @@ using MelonLoader.Utils;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    // The item packages carried inside the DLL.
+    internal static class EmbeddedItems
     {
         // The item packages carried inside this DLL, written to the Mods folder for ModComponent to load.
         private const string WINDOW_GLASS_PACKAGE_RESOURCE_SUFFIX = "SeamlessInteriorsWindowGlass.modcomponent";
         private const string WINDOW_GLASS_PACKAGE_FILE_NAME = "SeamlessInteriorsWindowGlass.modcomponent";
 
         // Every mod's early step runs before any mod's main one, so the package is on disk before ModComponent reads the folder.
-        public override void OnEarlyInitializeMelon()
+        internal static void WriteItemPackages(MelonLogger.Instance logger)
         {
-            WriteEmbeddedItemPackage(WINDOW_GLASS_PACKAGE_RESOURCE_SUFFIX, WINDOW_GLASS_PACKAGE_FILE_NAME);
+            WriteEmbeddedItemPackage(logger, WINDOW_GLASS_PACKAGE_RESOURCE_SUFFIX, WINDOW_GLASS_PACKAGE_FILE_NAME);
         }
 
-        private void WriteEmbeddedItemPackage(string resourceSuffix, string fileName)
+        private static void WriteEmbeddedItemPackage(MelonLogger.Instance logger, string resourceSuffix, string fileName)
         {
             try
             {
                 byte[] packageBytes = ReadEmbeddedResource(resourceSuffix);
                 if (packageBytes == null)
                 {
-                    LoggerInstance.Warning($"[ITEM-PACKAGE] '{fileName}' is not inside the DLL; its items will be missing.");
+                    logger.Warning($"[ITEM-PACKAGE] '{fileName}' is not inside the DLL; its items will be missing.");
                     return;
                 }
                 string packagePath = Path.Combine(MelonEnvironment.ModsDirectory, fileName);
                 if (File.Exists(packagePath) && SameBytes(File.ReadAllBytes(packagePath), packageBytes)) return;
                 File.WriteAllBytes(packagePath, packageBytes);
-                LoggerInstance.Msg($"[ITEM-PACKAGE] Wrote '{fileName}' to the Mods folder.");
+                logger.Msg($"[ITEM-PACKAGE] Wrote '{fileName}' to the Mods folder.");
             }
             catch (Exception exception)
             {
-                LoggerInstance.Error($"[ITEM-PACKAGE] Could not write '{fileName}' to the Mods folder: {exception.Message}");
+                logger.Error($"[ITEM-PACKAGE] Could not write '{fileName}' to the Mods folder: {exception.Message}");
             }
         }
 

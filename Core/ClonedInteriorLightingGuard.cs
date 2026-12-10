@@ -434,7 +434,7 @@ namespace SeamlessInteriors
         public static bool IsInCloneTemplateScene(Component component)
         {
             if (component == null || !(Safehouse.IsAnyCloningActive() || SeamlessInteriorsMod.IsLoadingInteriorScene)) return false;
-            return SeamlessInteriorsMod.IsInteriorLoadedAsCloneTemplate(VanillaView.RealSceneName(component.gameObject.scene));
+            return InteriorQueries.IsInteriorLoadedAsCloneTemplate(VanillaView.RealSceneName(component.gameObject.scene));
         }
 
         public static SeamlessInteriorInstance FindOwningInstance(Transform transform)

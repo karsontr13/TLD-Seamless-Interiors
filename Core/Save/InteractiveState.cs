@@ -110,7 +110,7 @@ namespace SeamlessInteriors
         {
             string id = null;
             var objectGuid = brokenDecorationInteraction.GetComponent<Il2Cpp.ObjectGuid>();
-            if (objectGuid != null) id = !string.IsNullOrEmpty(SeamlessInteriorsMod.ModGuid(objectGuid)) ? SeamlessInteriorsMod.ModGuid(objectGuid) : objectGuid.PDID;
+            if (objectGuid != null) id = !string.IsNullOrEmpty(ModGuidRegistry.ModGuid(objectGuid)) ? ModGuidRegistry.ModGuid(objectGuid) : objectGuid.PDID;
             return string.IsNullOrEmpty(id)
                 ? $"{{\"m_State\":\"{brokenDecorationInteraction.m_State}\"}}"
                 : $"{{\"m_Guid\":\"{id}\",\"m_State\":\"{brokenDecorationInteraction.m_State}\"}}";

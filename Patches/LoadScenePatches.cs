@@ -111,7 +111,7 @@ namespace SeamlessInteriors
             SeamlessInteriorsMod.NotifyPortalUsed();
 
             // Door sound effect, as in the vanilla transition.
-            SeamlessInteriorsMod.PlayDoorTransitionSound();
+            PlayerAudio.PlayDoorTransitionSound();
 
             if (isEntering)
             {
@@ -332,7 +332,7 @@ namespace SeamlessInteriors
             PerfProbe.End(PerfSection.PortalItemsVisible, perf);
 
             perf = PerfProbe.Begin();
-            SeamlessInteriorsMod.SetAudioOcclusion(true);
+            PlayerAudio.SetAudioOcclusion(true);
             PlayerLocation.MarkPlayerInside(instance, reason);
 
             Vector3 spawnPosition = SnapToGround(spawnAfterInside());
@@ -644,7 +644,7 @@ namespace SeamlessInteriors
             if (string.IsNullOrEmpty(here) || LeadsToARegion(here.Split('_')[0])) return false;
             InteriorConfig pick = null;
             int candidates = 0;
-            foreach (var config in SeamlessInteriorsMod.SupportedInteriors)
+            foreach (var config in InteriorCatalog.SupportedInteriors)
             {
                 if (config.InteriorSceneBaseName != target || IsRegionScene(here, config.ExteriorSceneName)) continue;
                 candidates++;
@@ -951,7 +951,7 @@ namespace SeamlessInteriors
         {
             SeamlessInteriorsMod.NotifyPortalUsed();
 
-            SeamlessInteriorsMod.PlayDoorTransitionSound();
+            PlayerAudio.PlayDoorTransitionSound();
 
             // Same point of no return as the ordinary entry door: the child scene
             // (a basement, an upper floor) has to be filled before it is shown.
@@ -982,7 +982,7 @@ namespace SeamlessInteriors
             Visibility.ApplyParticleKillers(instance, false);
             Visibility.ApplyParticleKillers(targetInstance, true);
 
-            SeamlessInteriorsMod.SetAudioOcclusion(true);
+            PlayerAudio.SetAudioOcclusion(true);
             PlayerLocation.MarkPlayerInside(targetInstance, "sub-space transition");
         }
 
@@ -991,7 +991,7 @@ namespace SeamlessInteriors
         {
             SeamlessInteriorsMod.NotifyPortalUsed();
 
-            SeamlessInteriorsMod.PlayDoorTransitionSound();
+            PlayerAudio.PlayDoorTransitionSound();
 
             // Coming back up: the parent may never have been filled or may have been rebuilt, so make sure of it before it is shown again.
             Hydration.EnsureHydratedNow(parentInstance, "return from sub-space");
@@ -1023,7 +1023,7 @@ namespace SeamlessInteriors
             Visibility.ApplyParticleKillers(childInstance, false);
             Visibility.ApplyParticleKillers(parentInstance, true);
 
-            SeamlessInteriorsMod.SetAudioOcclusion(true);
+            PlayerAudio.SetAudioOcclusion(true);
             PlayerLocation.MarkPlayerInside(parentInstance, "return from sub-space");
         }
 

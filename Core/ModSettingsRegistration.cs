@@ -4,7 +4,8 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    // Registers the settings page when ModSettings is installed.
+    internal static class ModSettingsRegistration
     {
         // The in-game settings page (ModSettings): MelonPreferences stays the only store, only player-facing options are shown, and the library is optional.
 
@@ -15,7 +16,7 @@ namespace SeamlessInteriors
             return false;
         }
 
-        private static void TryRegisterSettingsPage()
+        internal static void TryRegisterSettingsPage()
         {
             if (!IsModSettingsLoaded())
             {
@@ -43,7 +44,7 @@ namespace SeamlessInteriors
 
         // Called where an entry may have changed behind the page (F7, F8, a scene load), so the page
         // shows the live value the next time it opens. Cheap: a handful of field copies.
-        private static void RefreshSettingsPage()
+        internal static void RefreshSettingsPage()
         {
             if (s_SettingsPage == null) return;
             try { RefreshSettingsPageNow(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[SETTINGS] RefreshSettingsPageNow failed", exception); }
@@ -54,6 +55,5 @@ namespace SeamlessInteriors
         {
             ((SettingsPage)s_SettingsPage).CopyFromPreferences();
         }
-
     }
 }

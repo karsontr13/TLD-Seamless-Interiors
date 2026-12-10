@@ -116,7 +116,7 @@ namespace SeamlessInteriors
                 if (placeable == null || placeable.gameObject == null) continue;
                 if (!string.IsNullOrEmpty(placeable.m_Guid)) byGuid[placeable.m_Guid] = placeable.gameObject;
                 var objectGuid = placeable.GetComponent<ObjectGuid>();
-                string objectGuidText = SeamlessInteriorsMod.ModGuid(objectGuid);
+                string objectGuidText = ModGuidRegistry.ModGuid(objectGuid);
                 if (!string.IsNullOrEmpty(objectGuidText)) byGuid[objectGuidText] = placeable.gameObject;
             }
 

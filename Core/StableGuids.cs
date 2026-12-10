@@ -4,7 +4,8 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    // Replaces guids the game makes up at run time with ones that survive a reload.
+    internal static class StableGuids
     {
         // A template placeable with a runtime-assigned guid gets a new guid every load; such guids are replaced by one built from the building and template spot.
         public const string StableGuidMarker = "#stable-guids-1";

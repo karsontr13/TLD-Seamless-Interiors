@@ -208,7 +208,7 @@ namespace SeamlessInteriors
             // Restart and STORE THE RETURNED ID (the step the old code skipped).
             wind.m_WindLoopAudioInstance = wind.PlayProceduralWindAudio();
 
-            ModLogger.Info($"[WIND-RESTART:{tag}] loop id {before} -> {wind.m_WindLoopAudioInstance}, forceStopped={wind.m_WindAudioForceStopped}, occl=({SeamlessInteriorsMod.DescribeAudioOcclusion()})");
+            ModLogger.Info($"[WIND-RESTART:{tag}] loop id {before} -> {wind.m_WindLoopAudioInstance}, forceStopped={wind.m_WindAudioForceStopped}, occl=({PlayerAudio.DescribeAudioOcclusion()})");
         }
 
         public static IEnumerator RestoreWindAudioAfterLoad()
@@ -223,7 +223,7 @@ namespace SeamlessInteriors
                 yield break;
             }
 
-            ModLogger.Info($"[WIND-RESTORE] {winds.Length} Wind components found, insideClone={PlayerLocation.IsPlayerInside}, occl=({SeamlessInteriorsMod.DescribeAudioOcclusion()})");
+            ModLogger.Info($"[WIND-RESTORE] {winds.Length} Wind components found, insideClone={PlayerLocation.IsPlayerInside}, occl=({PlayerAudio.DescribeAudioOcclusion()})");
 
             // Only restart a wind loop that is actually dead; restarting a healthy loop gave a silence followed by an abrupt gust.
             foreach (var wind in winds)
@@ -240,7 +240,7 @@ namespace SeamlessInteriors
             }
 
             // Then put the loop where the player's current inside/outside state says it belongs.
-            SeamlessInteriorsMod.ApplyOutdoorWindForInsideState(PlayerLocation.IsPlayerInside, "after-load");
+            PlayerAudio.ApplyOutdoorWindForInsideState(PlayerLocation.IsPlayerInside, "after-load");
 
             // Diagnostics: watch for the state degrading over the next 10 seconds; verbose logging only.
             if (!ModLogger.IsVerbose) yield break;
@@ -250,7 +250,7 @@ namespace SeamlessInteriors
                 yield return new WaitForSeconds(2f);
                 var firstWind = UnityEngine.Object.FindObjectOfType<Il2Cpp.Wind>();
                 if (firstWind == null) continue;
-                ModLogger.Info($"[WIND-WATCH t+{(index + 1) * 2}s] id={firstWind.m_WindLoopAudioInstance} forceStopped={firstWind.m_WindAudioForceStopped} occluded={firstWind.m_PlayerOccluded} mph={firstWind.GetSpeedMPH():F1} occl=({SeamlessInteriorsMod.DescribeAudioOcclusion()})");
+                ModLogger.Info($"[WIND-WATCH t+{(index + 1) * 2}s] id={firstWind.m_WindLoopAudioInstance} forceStopped={firstWind.m_WindAudioForceStopped} occluded={firstWind.m_PlayerOccluded} mph={firstWind.GetSpeedMPH():F1} occl=({PlayerAudio.DescribeAudioOcclusion()})");
             }
         }
 
@@ -286,7 +286,7 @@ namespace SeamlessInteriors
                 {
                     playerInside = true;
                     PlayerLocation.MarkPlayerInside(savedInstance, "wind check after load");
-                    SeamlessInteriorsMod.SetAudioOcclusion(true);
+                    PlayerAudio.SetAudioOcclusion(true);
                     if (ModLogger.IsVerbose) ModLogger.Info($"[WIND-POST-RUN] The flag was false but the player really is inside {savedId}, corrected.");
                 }
                 else if (!string.IsNullOrEmpty(savedId) && ModLogger.IsVerbose)
@@ -303,7 +303,7 @@ namespace SeamlessInteriors
             }
 
             // Indoors: make sure a wind loop exists; which loop plays is decided in RoomSound.MakeWindLoopFollowThePlayer.
-            SeamlessInteriorsMod.ApplyOutdoorWindForInsideState(true, "post-run");
+            PlayerAudio.ApplyOutdoorWindForInsideState(true, "post-run");
 
             if (ModLogger.IsVerbose) ModLogger.Info($"[WIND-POST-RUN] The player is inside; the outdoor wind loop was set by the indoor rule, id={wind.m_WindLoopAudioInstance}");
         }

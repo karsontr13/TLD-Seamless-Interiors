@@ -23,7 +23,7 @@ namespace SeamlessInteriors
         {
             if (string.IsNullOrEmpty(instanceId)) return false;
 
-            foreach (var config in SeamlessInteriorsMod.SupportedInteriors)
+            foreach (var config in InteriorCatalog.SupportedInteriors)
             {
                 if (config == null) continue;
                 if (config.ExteriorSceneName == sceneName && config.ResolvedInstanceId == instanceId)
@@ -52,7 +52,7 @@ namespace SeamlessInteriors
                 if (Il2Cpp.GameManager.IsMainMenuActive())
                 {
                     PlayerLocation.MarkPlayerOutside("main menu");
-                    SeamlessInteriorsMod.SetAudioOcclusion(false);
+                    PlayerAudio.SetAudioOcclusion(false);
                 }
                 return;
             }
@@ -108,7 +108,7 @@ namespace SeamlessInteriors
             s_InsideFlagOutsideConfirmations = 0;
 
             PlayerLocation.MarkPlayerOutside("stuck flag guard");
-            SeamlessInteriorsMod.SetAudioOcclusion(false);
+            PlayerAudio.SetAudioOcclusion(false);
 
             // The saved entry is what keeps bringing the flag back on every scene load, so
             // it goes too. The player is outside; that is what the save should say.

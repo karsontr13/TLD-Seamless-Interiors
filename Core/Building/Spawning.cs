@@ -97,7 +97,7 @@ namespace SeamlessInteriors
         internal static void HandleInitialPlaceables(SeamlessInteriorInstance instance)
         {
             InvalidateInteriorPlaceables(instance.MasterInterior);
-            SeamlessInteriorsMod.StabilizeRuntimeGuids(instance);
+            StableGuids.StabilizeRuntimeGuids(instance);
             CollectInteriorPlaceableGuids(instance.MasterInterior);
             SaveData.RememberRoomPlaceableGuids(instance, InteriorScan.Placeables(instance.MasterInterior));
             SaveData.RememberOwnPlaceableObjects(instance);
@@ -141,7 +141,7 @@ namespace SeamlessInteriors
                     if (gear == null) continue;
                     var guidComponent = gear.GetComponent<Il2Cpp.ObjectGuid>();
 
-                    if (guidComponent == null || string.IsNullOrEmpty(SeamlessInteriorsMod.ModGuid(guidComponent)))
+                    if (guidComponent == null || string.IsNullOrEmpty(ModGuidRegistry.ModGuid(guidComponent)))
                     {
                         UnityEngine.Object.Destroy(gear.gameObject);
                         deletedRogueCount++;
@@ -189,13 +189,13 @@ namespace SeamlessInteriors
             foreach (var objectGuid in insideGuidComponents)
             {
                 if (objectGuid == null) continue;
-                string key = SeamlessInteriorsMod.ModGuid(objectGuid);
+                string key = ModGuidRegistry.ModGuid(objectGuid);
                 if (!string.IsNullOrEmpty(key)) insideKeys.Add(key);
             }
             if (insideKeys.Count == 0) return;
 
             long countStart = PerfProbe.Begin();
-            Dictionary<string, int> counts = SeamlessInteriorsMod.CountModGuidHolders(insideKeys);
+            Dictionary<string, int> counts = ModGuidRegistry.CountModGuidHolders(insideKeys);
             PerfProbe.Step("duplicate-id-count", countStart);
 
             // Count > 1 means the key exists outside the clone too: drop the clone's copy.
@@ -203,7 +203,7 @@ namespace SeamlessInteriors
             {
                 if (objectGuid == null || objectGuid.gameObject == null) continue;
 
-                string key = SeamlessInteriorsMod.ModGuid(objectGuid);
+                string key = ModGuidRegistry.ModGuid(objectGuid);
                 if (string.IsNullOrEmpty(key)) continue;
 
                 int count;
@@ -473,13 +473,13 @@ namespace SeamlessInteriors
                 var guidComponent = gear.GetComponent<Il2Cpp.ObjectGuid>();
                 if (guidComponent == null) guidComponent = gear.gameObject.AddComponent<Il2Cpp.ObjectGuid>();
 
-                if (string.IsNullOrEmpty(SeamlessInteriorsMod.ModGuid(guidComponent)))
+                if (string.IsNullOrEmpty(ModGuidRegistry.ModGuid(guidComponent)))
                 {
                     Vector3 localPosition = interiorRoot.transform.InverseTransformPoint(gear.transform.position);
                     string cleanName = gear.gameObject.name.Replace("(Clone)", "").Trim();
                     // Built from the building's InstanceId, so the same scene used by
                     // different buildings never clashes.
-                    SeamlessInteriorsMod.SetModGuid(guidComponent, $"{baseName}_{cleanName}_{localPosition.x:F2}_{localPosition.y:F2}_{localPosition.z:F2}");
+                    ModGuidRegistry.SetModGuid(guidComponent, $"{baseName}_{cleanName}_{localPosition.x:F2}_{localPosition.y:F2}_{localPosition.z:F2}");
                 }
             }
         }
@@ -645,10 +645,10 @@ namespace SeamlessInteriors
                 if (InteriorRegistry.IsUnderAnyMasterInterior(placeable.transform)) continue;
 
                 // NEVER delete items on the player, in their hands or in their inventory.
-                if (SeamlessInteriorsMod.IsPlayerOrInventory(placeable.transform)) continue;
+                if (InteriorQueries.IsPlayerOrInventory(placeable.transform)) continue;
 
                 // Never delete anything under the game's own placement root: SeamlessInteriorsMod.IsPlayerOrInventory only looks at the object's own name.
-                if (SeamlessInteriorsMod.IsUnderPlacementRoot(placeable.transform))
+                if (InteriorQueries.IsUnderPlacementRoot(placeable.transform))
                 {
                     ModLogger.Info($"[ORPHAN-CLEANUP] '{placeable.gameObject.name}' preserved - it is under the game's own placement root.");
                     continue;
@@ -717,7 +717,7 @@ namespace SeamlessInteriors
 
             // The coarse world bounds are computed once and applied to every candidate, rejecting nearly all items with one float comparison.
             Bounds filter;
-            bool hasFilter = SeamlessInteriorsMod.TryGetWorldFilterBounds(instance, out filter);
+            bool hasFilter = InteriorQueries.TryGetWorldFilterBounds(instance, out filter);
 
             // Two phases because the deciding test needs the clone open: cheap filters first, then a roof-overhead check on the survivors, so the clone is toggled at most once per sweep.
             var candidates = new List<Transform>();
@@ -831,7 +831,7 @@ namespace SeamlessInteriors
             if (IsOnExteriorShell(transform)) return false;
 
             // 5) NEVER touch objects on the player, in their hands or in their inventory.
-            if (SeamlessInteriorsMod.IsPlayerOrInventory(transform)) return false;
+            if (InteriorQueries.IsPlayerOrInventory(transform)) return false;
 
             // 6) If it is part of another clone scene, or inside the volume of another open clone, leave it to that instance.
             return !BelongsToAnotherInstance(instance, transform);
@@ -886,7 +886,7 @@ namespace SeamlessInteriors
 
             // The widest margin any of the three passes uses (the purge's).
             Bounds box;
-            if (!SeamlessInteriorsMod.TryGetWorldFilterBounds(instance, out box, 1.6f)) return false;
+            if (!InteriorQueries.TryGetWorldFilterBounds(instance, out box, 1.6f)) return false;
 
             long perf = PerfProbe.Begin();
             Transform masterTransform = instance.MasterInterior.transform;
@@ -1002,7 +1002,7 @@ namespace SeamlessInteriors
 
             // The bounds pre-filter comes first, so most items skip the child, inventory and other-instance tests.
             Bounds filterBounds;
-            if (SeamlessInteriorsMod.TryGetWorldFilterBounds(instance, out filterBounds, 1.2f))
+            if (InteriorQueries.TryGetWorldFilterBounds(instance, out filterBounds, 1.2f))
             {
                 // Hiding: this is the list the next show pass will read.
                 if (!visible)
@@ -1017,7 +1017,7 @@ namespace SeamlessInteriors
                     if (!filterBounds.Contains(gear.transform.position)) continue; // AABB pre-filter
                     if (gear.transform.IsChildOf(masterTransform)) continue; // already handled above
                     if (IsOnExteriorShell(gear.transform)) continue; // shown and hidden with its shell
-                    if (SeamlessInteriorsMod.IsPlayerOrInventory(gear.transform)) continue;
+                    if (InteriorQueries.IsPlayerOrInventory(gear.transform)) continue;
                     if (BelongsToAnotherInstance(instance, gear.transform)) continue;
 
                     if (SaveData.IsPositionInsideFull(instance, gear.transform.position))
@@ -1033,7 +1033,7 @@ namespace SeamlessInteriors
                     if (!filterBounds.Contains(placeable.transform.position)) continue;
                     if (placeable.transform.IsChildOf(masterTransform)) continue;
                     if (IsOnExteriorShell(placeable.transform)) continue;
-                    if (SeamlessInteriorsMod.IsPlayerOrInventory(placeable.transform)) continue;
+                    if (InteriorQueries.IsPlayerOrInventory(placeable.transform)) continue;
                     if (BelongsToAnotherInstance(instance, placeable.transform)) continue;
 
                     if (SaveData.IsPositionInsideFull(instance, placeable.transform.position))

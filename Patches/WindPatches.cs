@@ -73,7 +73,7 @@ namespace SeamlessInteriors
             }
 
             // Indoors: make sure a wind loop exists; this call never stops one (see RoomSound.MakeWindLoopFollowThePlayer).
-            SeamlessInteriorsMod.ApplyOutdoorWindForInsideState(true, "wind-start-postfix");
+            PlayerAudio.ApplyOutdoorWindForInsideState(true, "wind-start-postfix");
 
             if (ModLogger.IsVerbose)
                 ModLogger.Info($"[WIND-FIX] The player is inside; the outdoor wind loop was set by the indoor rule, id={wind.m_WindLoopAudioInstance}");

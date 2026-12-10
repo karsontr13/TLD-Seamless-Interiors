@@ -268,7 +268,7 @@ namespace SeamlessInteriors
             {
                 var objectGuid = gameObject.GetComponentInParent<Il2Cpp.ObjectGuid>();
                 if (objectGuid != null)
-                    ModLogger.Info($"[DIAG]      identity: guid={TextOrNone(SeamlessInteriorsMod.ModGuid(objectGuid))} pdid={TextOrNone(objectGuid.PDID)}");
+                    ModLogger.Info($"[DIAG]      identity: guid={TextOrNone(ModGuidRegistry.ModGuid(objectGuid))} pdid={TextOrNone(objectGuid.PDID)}");
             }
             catch (System.Exception exception) { ModLogger.Info($"[DIAG]      identity could not be read: {exception.Message}"); }
 

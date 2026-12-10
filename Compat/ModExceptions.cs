@@ -467,7 +467,7 @@ namespace SeamlessInteriors
         // The copy SC+ rebuilt of a moved object: under the game's placement root, at the recorded spot.
         private static bool HasSCPlusCopy(string name, Vector3 current)
         {
-            GameObject root = GameObject.Find(SeamlessInteriorsMod.PlacementRootName());
+            GameObject root = GameObject.Find(InteriorQueries.PlacementRootName());
             if (root == null) return false;
             foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
             {

@@ -3,7 +3,8 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    public partial class SeamlessInteriorsMod
+    // Every building the mod opens up.
+    internal static class InteriorCatalog
     {
         // Static definition of every interior the mod clones, grouped by region; see InteriorConfig (Instances.cs) for the fields.
         public static List<InteriorConfig> SupportedInteriors = new List<InteriorConfig>

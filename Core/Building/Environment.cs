@@ -340,7 +340,7 @@ namespace SeamlessInteriors
         private static bool IsSceneSharedInRegion(InteriorConfig config)
         {
             int count = 0;
-            foreach (var other in SeamlessInteriorsMod.SupportedInteriors)
+            foreach (var other in InteriorCatalog.SupportedInteriors)
             {
                 if (other.ExteriorSceneName == config.ExteriorSceneName &&
                     other.InteriorSceneBaseName == config.InteriorSceneBaseName && ++count > 1) return true;
@@ -397,7 +397,7 @@ namespace SeamlessInteriors
 
             // World AABB grown by 1.2x to allow for rotation (same as the old behaviour).
             Bounds preFilter;
-            bool hasPreFilter = SeamlessInteriorsMod.TryGetWorldFilterBounds(instance, out preFilter, 1.2f);
+            bool hasPreFilter = InteriorQueries.TryGetWorldFilterBounds(instance, out preFilter, 1.2f);
 
             Transform masterTransform = instance.MasterInterior.transform;
             Transform shellTransform = (instance.ExteriorShell != null) ? instance.ExteriorShell.transform : null;

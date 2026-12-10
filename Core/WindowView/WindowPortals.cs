@@ -700,7 +700,7 @@ namespace SeamlessInteriors
 
             AlignViewStartsInWallGroups(spots);
 
-            // (see SeamlessInteriorsMod.WindowOpenings.cs)
+            // (see WindowOpenings.cs)
             WindowOpenings.LogWallGroupOffsets(shellName, s_WindowPortalOpenings, s_WindowPortalDelta);
         }
 

@@ -40,7 +40,7 @@ namespace SeamlessInteriors
         // may stand yet, and must wait there for the purge instead of falling.
         internal static void FreezeRestoredGearPhysics()
         {
-            if (!SeamlessInteriorsMod.IsSupportedExteriorSceneLoaded()) return;
+            if (!InteriorQueries.IsSupportedExteriorSceneLoaded()) return;
 
             var names = new List<string>();
             try
@@ -76,7 +76,7 @@ namespace SeamlessInteriors
 
             // Coarse bounds pre-filter: one float compare rejects almost every item in the region.
             Bounds filter;
-            bool hasFilter = SeamlessInteriorsMod.TryGetWorldFilterBounds(instance, out filter, 1.6f);
+            bool hasFilter = InteriorQueries.TryGetWorldFilterBounds(instance, out filter, 1.6f);
 
             float squaredRadius = LEAKED_GEAR_MATCH_RADIUS * LEAKED_GEAR_MATCH_RADIUS;
 
@@ -102,8 +102,8 @@ namespace SeamlessInteriors
                 string ownedName;
 
                 var looseGuid = gear.GetComponent<Il2Cpp.ObjectGuid>();
-                if (!string.IsNullOrEmpty(SeamlessInteriorsMod.ModGuid(looseGuid))
-                    && ownedGuids.Contains(SeamlessInteriorsMod.ModGuid(looseGuid)))
+                if (!string.IsNullOrEmpty(ModGuidRegistry.ModGuid(looseGuid))
+                    && ownedGuids.Contains(ModGuidRegistry.ModGuid(looseGuid)))
                 {
                     isCopy = true;
                 }
@@ -196,8 +196,8 @@ namespace SeamlessInteriors
                 if (!gear.gameObject.activeInHierarchy) continue;
 
                 // Never touch anything on the player, in their inventory, or under the game's placement root.
-                if (SeamlessInteriorsMod.IsPlayerOrInventory(gear.transform)) continue;
-                if (SeamlessInteriorsMod.IsUnderPlacementRoot(gear.transform)) continue;
+                if (InteriorQueries.IsPlayerOrInventory(gear.transform)) continue;
+                if (InteriorQueries.IsUnderPlacementRoot(gear.transform)) continue;
 
                 // Another building's clone owns this one.
                 if (Spawning.BelongsToAnotherInstance(instance, gear.transform)) continue;
@@ -242,8 +242,8 @@ namespace SeamlessInteriors
                 if (SaveData.IsInsideContainer(gear.transform, masterTransform)) continue;
 
                 var ownedGuid = gear.GetComponent<Il2Cpp.ObjectGuid>();
-                if (!string.IsNullOrEmpty(SeamlessInteriorsMod.ModGuid(ownedGuid)))
-                    ownedGuids.Add(SeamlessInteriorsMod.ModGuid(ownedGuid));
+                if (!string.IsNullOrEmpty(ModGuidRegistry.ModGuid(ownedGuid)))
+                    ownedGuids.Add(ModGuidRegistry.ModGuid(ownedGuid));
 
                 DedupEntry entry;
                 entry.name = Spawning.CleanGearName(gear.gameObject.name);
@@ -272,7 +272,7 @@ namespace SeamlessInteriors
                 {
                     if (gear == null || gear.gameObject == null || !gear.gameObject.activeInHierarchy) continue;
                     if (gear.m_InPlayerInventory || InteriorRegistry.IsUnderAnyMasterInterior(gear.transform)) continue;
-                    if (SeamlessInteriorsMod.IsPlayerOrInventory(gear.transform) || SeamlessInteriorsMod.IsUnderPlacementRoot(gear.transform)) continue;
+                    if (InteriorQueries.IsPlayerOrInventory(gear.transform) || InteriorQueries.IsUnderPlacementRoot(gear.transform)) continue;
                     if (gear.GetComponentInParent<Il2Cpp.Container>() != null) continue;
                     loose.Add(gear);
                 }
@@ -283,7 +283,7 @@ namespace SeamlessInteriors
                 {
                     if (instance == null || instance.MasterInterior == null || !instance.RunCompleted || instance.ContentHydrated) continue;
                     Bounds filter;
-                    if (!SeamlessInteriorsMod.TryGetWorldFilterBounds(instance, out filter, 1.6f)) continue;
+                    if (!InteriorQueries.TryGetWorldFilterBounds(instance, out filter, 1.6f)) continue;
                     string path = SaveData.GetInactiveSceneGearEntryName(instance);
                     if (path == null || !SaveStore.Exists(path)) continue;
 
@@ -312,7 +312,7 @@ namespace SeamlessInteriors
                         Vector3 position = gear.transform.position;
                         if (!filter.Contains(position)) continue;
                         var guid = gear.GetComponent<Il2Cpp.ObjectGuid>();
-                        bool copy = (!string.IsNullOrEmpty(SeamlessInteriorsMod.ModGuid(guid)) && guids.Contains(SeamlessInteriorsMod.ModGuid(guid)))
+                        bool copy = (!string.IsNullOrEmpty(ModGuidRegistry.ModGuid(guid)) && guids.Contains(ModGuidRegistry.ModGuid(guid)))
                                     || HasOwnedCopyNear(cells, Spawning.CleanGearName(gear.gameObject.name), position, squaredRadius);
                         if (!copy) continue;
                         if (purged < 10)

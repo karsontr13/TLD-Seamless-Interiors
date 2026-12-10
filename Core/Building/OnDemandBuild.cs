@@ -70,7 +70,7 @@ namespace SeamlessInteriors
             float startedAt = Time.realtimeSinceStartup;
             int loaded = 0;
             var seen = new HashSet<string>();
-            foreach (var config in SeamlessInteriorsMod.SupportedInteriors)
+            foreach (var config in InteriorCatalog.SupportedInteriors)
             {
                 if (config == null || config.ExteriorSceneName != regionSceneName) continue;
                 string baseName = config.InteriorSceneBaseName;
