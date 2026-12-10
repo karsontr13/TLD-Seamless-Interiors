@@ -77,7 +77,7 @@ namespace SeamlessInteriors
         {
             // The whole write is one synchronous block in the middle of a frame, so the
             // step timings say which part of it the player feels.
-            long savePerf = SeamlessInteriorsMod.PerfProbe.Begin();
+            long savePerf = PerfProbe.Begin();
             SceneScan.Begin();
             try
             {
@@ -87,31 +87,31 @@ namespace SeamlessInteriors
                 // Which interior the player is currently in.
                 SeamlessInteriorsMod.SavePlayerInsideState();
 
-                long perf = SeamlessInteriorsMod.PerfProbe.Begin();
+                long perf = PerfProbe.Begin();
                 // Placed-object positions for every building.
                 SeamlessInteriorsMod.SaveAllPlaceablePositions();
-                SeamlessInteriorsMod.PerfProbe.End(SeamlessInteriorsMod.PerfProbe.Section.SavePlaceables, perf);
+                PerfProbe.End(PerfProbe.Section.SavePlaceables, perf);
 
-                perf = SeamlessInteriorsMod.PerfProbe.Begin();
+                perf = PerfProbe.Begin();
                 // Loose GearItems sitting in deactivated clone scenes.
                 SeamlessInteriorsMod.SaveAllInactiveSceneGearItems();
-                SeamlessInteriorsMod.PerfProbe.End(SeamlessInteriorsMod.PerfProbe.Section.SaveGear, perf);
+                PerfProbe.End(PerfProbe.Section.SaveGear, perf);
 
-                perf = SeamlessInteriorsMod.PerfProbe.Begin();
+                perf = PerfProbe.Begin();
                 // Container contents inside clone scenes.
                 SeamlessInteriorsMod.SaveAllContainerData();
-                SeamlessInteriorsMod.PerfProbe.End(SeamlessInteriorsMod.PerfProbe.Section.SaveContainers, perf);
+                PerfProbe.End(PerfProbe.Section.SaveContainers, perf);
 
-                perf = SeamlessInteriorsMod.PerfProbe.Begin();
+                perf = PerfProbe.Begin();
                 // State of broken / harvested / opened objects
                 // (BreakDown, Harvestable, Smashable, OpenClose, Lock).
                 SeamlessInteriorsMod.SaveAllInteractiveStates();
-                SeamlessInteriorsMod.PerfProbe.End(SeamlessInteriorsMod.PerfProbe.Section.SaveState, perf);
+                PerfProbe.End(PerfProbe.Section.SaveState, perf);
 
-                perf = SeamlessInteriorsMod.PerfProbe.Begin();
+                perf = PerfProbe.Begin();
                 // Safehouse "clear junk" (R) state.
                 SeamlessInteriorsMod.SaveAllJunkStates();
-                SeamlessInteriorsMod.PerfProbe.End(SeamlessInteriorsMod.PerfProbe.Section.SaveJunk, perf);
+                PerfProbe.End(PerfProbe.Section.SaveJunk, perf);
 
                 // Which windows are frosted and which have been cleaned.
                 SeamlessInteriorsMod.SaveAllWindowStates();
@@ -126,7 +126,7 @@ namespace SeamlessInteriors
             finally
             {
                 SceneScan.End();
-                SeamlessInteriorsMod.PerfProbe.End(SeamlessInteriorsMod.PerfProbe.Section.Save, savePerf);
+                PerfProbe.End(PerfProbe.Section.Save, savePerf);
             }
         }
     }

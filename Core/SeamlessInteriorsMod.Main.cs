@@ -109,7 +109,7 @@ namespace SeamlessInteriors
         public static bool IsDoorFadeEnabled => s_PrefDoorFade?.Value ?? true;
 
         // Performance report: writes a summary to the log every 5 seconds (frame time, what the mod spends it on, object-search costs); off by default; Shift+F6 toggles it in developer builds.
-        private static MelonPreferences_Entry<bool> s_PrefEnablePerfProbe;
+        internal static MelonPreferences_Entry<bool> s_PrefEnablePerfProbe;
 
         public static int InteriorLightingMode => s_PrefInteriorLightingMode?.Value ?? 0;
 
@@ -817,8 +817,8 @@ namespace SeamlessInteriors
         private static int s_LoadingDotsIndex = 0;
 
         // LIGHTING MODE NOTIFICATION (shown on screen when toggled with F8).
-        private static string s_LightingModeMessage = "";
-        private static float s_LightingModeMessageTimer = 0f;
+        internal static string s_LightingModeMessage = "";
+        internal static float s_LightingModeMessageTimer = 0f;
 
         // The SupportedInteriors config list lives in SeamlessInteriorsMod.Configs.cs.
 

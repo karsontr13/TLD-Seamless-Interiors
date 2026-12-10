@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // The measurement lives on the mod class.
-using Probe = SeamlessInteriors.SeamlessInteriorsMod.PerfProbe;
+using Probe = SeamlessInteriors.PerfProbe;
 
 namespace SeamlessInteriors
 {

@@ -439,7 +439,7 @@ namespace SeamlessInteriors
 
         public static SeamlessInteriorInstance FindOwningInstance(Transform transform)
         {
-            SeamlessInteriorsMod.PerfProbe.Count(SeamlessInteriorsMod.PerfProbe.Hit.LightOwnerLookup);
+            PerfProbe.Count(PerfProbe.Hit.LightOwnerLookup);
             return SeamlessInteriorsMod.FindInstanceOwning(transform);
         }
 

@@ -492,7 +492,7 @@ namespace SeamlessInteriors
         // The mod sees the real region, so SI's views and their check of who is asking are off while it updates.
         private static void BeginModUpdate(out bool __state)
         {
-            s_ModUpdateStart = SeamlessInteriorsMod.PerfProbe.Begin();
+            s_ModUpdateStart = PerfProbe.Begin();
             __state = SeamlessInteriorsMod.BeginRealView();
             ApplyWaitingDoors();
         }
@@ -500,7 +500,7 @@ namespace SeamlessInteriors
         private static void EndModUpdate(bool __state)
         {
             SeamlessInteriorsMod.EndRealView(__state);
-            SeamlessInteriorsMod.PerfProbe.Timed(SeamlessInteriorsMod.PerfProbe.CoopCall.ModUpdate, s_ModUpdateStart);
+            PerfProbe.Timed(PerfProbe.CoopCall.ModUpdate, s_ModUpdateStart);
         }
 
         // The mod searches only switched-on objects and searches the whole scene again for each one it misses,
