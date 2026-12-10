@@ -460,7 +460,7 @@ namespace SeamlessInteriors
         {
             // Template scene loads stay between this mod and MelonLoader; mods see the interior scene
             // and only its fires, and cannot save under its name (see SeamlessInteriorsMod.VanillaView.cs).
-            InstallSceneEventShield();
+            InstallSceneEventShield(this);
             InstallSceneView();
 
             // FindObjectsOfType searches from mods find only the player's place (SeamlessInteriorsMod.ObjectView.cs),
@@ -2022,7 +2022,6 @@ namespace SeamlessInteriors
             }
         }
 
-        // FixWindAfterRun moved to SeamlessInteriorsMod.Weather.cs.
         // EnsureAboveGround moved to SeamlessInteriorsMod.Utility.cs.
 
         // ─── LOADING OVERLAY (OnGUI based) ───

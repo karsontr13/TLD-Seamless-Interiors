@@ -363,9 +363,9 @@ namespace SeamlessInteriors
             }
         }
 
-        internal void InstallSceneEventShield()
+        internal static void InstallSceneEventShield(SeamlessInteriorsMod mod)
         {
-            s_Instance = this;
+            s_Instance = mod;
             int wrapped = RefreshSceneEventShield();
             if (!s_ShieldFailed)
                 ModLogger.Info($"[SCENE-SHIELD] Installed: {wrapped} mod subscriptions to scene events will not be told about template scenes.");
@@ -504,15 +504,15 @@ namespace SeamlessInteriors
                 MethodInfo activeScene = PropertyAccessor(typeof(GameManager), "m_ActiveScene", BindingFlags.Static, false);
                 if (indoorScene == null || activeScene == null) throw new MissingMethodException("Weather.IsIndoorScene or GameManager.m_ActiveScene not found.");
 
-                s_IndoorSceneHook = HookWith(hookCtor, indoorScene, nameof(IsIndoorSceneView));
-                s_ActiveSceneHook = HookWith(hookCtor, activeScene, nameof(ActiveSceneView));
+                s_IndoorSceneHook = HookWith(hookCtor, indoorScene, typeof(SeamlessInteriorsMod), nameof(IsIndoorSceneView));
+                s_ActiveSceneHook = HookWith(hookCtor, activeScene, typeof(SeamlessInteriorsMod), nameof(ActiveSceneView));
                 s_SceneViewInstalled = true;
 
                 string sceneNameNote = "";
                 try
                 {
                     MethodInfo sceneName = PropertyAccessor(typeof(UnityEngine.SceneManagement.Scene), "name", BindingFlags.Instance, false);
-                    s_SceneNameHook = HookWith(hookCtor, sceneName, nameof(SceneNameView));
+                    s_SceneNameHook = HookWith(hookCtor, sceneName, typeof(SeamlessInteriorsMod), nameof(SceneNameView));
                 }
                 catch (Exception exception)
                 {
@@ -539,10 +539,10 @@ namespace SeamlessInteriors
             return hookType != null ? hookType.GetConstructor(new[] { typeof(MethodBase), typeof(MethodInfo) }) : null;
         }
 
-        // Points managed calls of target at one of this class's methods; throws when either is missing.
-        private static object HookWith(ConstructorInfo hookCtor, MethodBase target, string replacement)
+        // Points managed calls of target at a static method of owner; throws when either is missing.
+        private static object HookWith(ConstructorInfo hookCtor, MethodBase target, Type owner, string replacement)
         {
-            MethodInfo method = typeof(SeamlessInteriorsMod).GetMethod(replacement, BindingFlags.NonPublic | BindingFlags.Static);
+            MethodInfo method = owner.GetMethod(replacement, BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static);
             if (target == null || method == null) throw new MissingMethodException(replacement + ": target not found.");
             return hookCtor.Invoke(new object[] { target, method });
         }
@@ -671,9 +671,9 @@ namespace SeamlessInteriors
         {
             try
             {
-                s_FiresHook = HookWith(hookCtor, PropertyAccessor(typeof(FireManager), "m_Fires", BindingFlags.Static, false), nameof(FiresView));
-                s_WoodStovesHook = HookWith(hookCtor, PropertyAccessor(typeof(FireManager), "m_WoodStoves", BindingFlags.Static, false), nameof(WoodStovesView));
-                s_CampfiresHook = HookWith(hookCtor, PropertyAccessor(typeof(FireManager), "m_Campfires", BindingFlags.Static, false), nameof(CampfiresView));
+                s_FiresHook = HookWith(hookCtor, PropertyAccessor(typeof(FireManager), "m_Fires", BindingFlags.Static, false), typeof(SeamlessInteriorsMod), nameof(FiresView));
+                s_WoodStovesHook = HookWith(hookCtor, PropertyAccessor(typeof(FireManager), "m_WoodStoves", BindingFlags.Static, false), typeof(SeamlessInteriorsMod), nameof(WoodStovesView));
+                s_CampfiresHook = HookWith(hookCtor, PropertyAccessor(typeof(FireManager), "m_Campfires", BindingFlags.Static, false), typeof(SeamlessInteriorsMod), nameof(CampfiresView));
                 ModLogger.Info("[WORLD-VIEW] Installed: in FireManager's fire lists, mods see only the fires of the place the player is in, as in the vanilla game.");
             }
             catch (Exception exception)
@@ -774,9 +774,9 @@ namespace SeamlessInteriors
                 MethodInfo loadScene = typeof(GameManager).GetMethod("LoadScene", BindingFlags.Public | BindingFlags.Static, null, twoStrings, null);
                 MethodInfo setFilename = PropertyAccessor(typeof(SceneTransitionData), "m_SceneSaveFilenameCurrent", BindingFlags.Instance, true);
 
-                s_SaveGameHook = HookWith(hookCtor, saveGame, nameof(SaveGameGuard));
-                s_LoadSceneHook = HookWith(hookCtor, loadScene, nameof(LoadSceneGuard));
-                s_SaveFilenameHook = HookWith(hookCtor, setFilename, nameof(SaveFilenameGuard));
+                s_SaveGameHook = HookWith(hookCtor, saveGame, typeof(SeamlessInteriorsMod), nameof(SaveGameGuard));
+                s_LoadSceneHook = HookWith(hookCtor, loadScene, typeof(SeamlessInteriorsMod), nameof(LoadSceneGuard));
+                s_SaveFilenameHook = HookWith(hookCtor, setFilename, typeof(SeamlessInteriorsMod), nameof(SaveFilenameGuard));
                 ModLogger.Info("[SAVE-NAME] Installed: when a mod hands an interior scene's name to the save, the loaded region's name is written instead.");
             }
             catch (Exception exception)

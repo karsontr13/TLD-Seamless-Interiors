@@ -38,16 +38,16 @@ namespace SeamlessInteriors
                 const BindingFlags statics = BindingFlags.Public | BindingFlags.Static;
                 const BindingFlags instance = BindingFlags.Public | BindingFlags.Instance;
 
-                s_RootViewHooks.Add(HookWith(hookCtor, PropertyAccessor(typeof(SceneManager), "sceneCount", BindingFlags.Static, false), nameof(SceneCountView)));
-                s_RootViewHooks.Add(HookWith(hookCtor, typeof(SceneManager).GetMethod("GetSceneAt", statics, null, new[] { typeof(int) }, null), nameof(SceneAtView)));
-                s_RootViewHooks.Add(HookWith(hookCtor, typeof(SceneManager).GetMethod("GetSceneByName", statics, null, new[] { typeof(string) }, null), nameof(SceneByNameView)));
-                s_RootViewHooks.Add(HookWith(hookCtor, typeof(Scene).GetMethod("GetRootGameObjects", instance, null, Type.EmptyTypes, null), nameof(RootsView)));
+                s_RootViewHooks.Add(HookWith(hookCtor, PropertyAccessor(typeof(SceneManager), "sceneCount", BindingFlags.Static, false), typeof(SeamlessInteriorsMod), nameof(SceneCountView)));
+                s_RootViewHooks.Add(HookWith(hookCtor, typeof(SceneManager).GetMethod("GetSceneAt", statics, null, new[] { typeof(int) }, null), typeof(SeamlessInteriorsMod), nameof(SceneAtView)));
+                s_RootViewHooks.Add(HookWith(hookCtor, typeof(SceneManager).GetMethod("GetSceneByName", statics, null, new[] { typeof(string) }, null), typeof(SeamlessInteriorsMod), nameof(SceneByNameView)));
+                s_RootViewHooks.Add(HookWith(hookCtor, typeof(Scene).GetMethod("GetRootGameObjects", instance, null, Type.EmptyTypes, null), typeof(SeamlessInteriorsMod), nameof(RootsView)));
                 s_RootViewHooks.Add(HookWith(hookCtor, typeof(Scene).GetMethod("GetRootGameObjects", instance, null,
-                    new[] { typeof(Il2CppSystem.Collections.Generic.List<GameObject>) }, null), nameof(RootsListView)));
-                s_RootViewHooks.Add(HookWith(hookCtor, PropertyAccessor(typeof(Scene), "rootCount", BindingFlags.Instance, false), nameof(RootCountView)));
+                    new[] { typeof(Il2CppSystem.Collections.Generic.List<GameObject>) }, null), typeof(SeamlessInteriorsMod), nameof(RootsListView)));
+                s_RootViewHooks.Add(HookWith(hookCtor, PropertyAccessor(typeof(Scene), "rootCount", BindingFlags.Instance, false), typeof(SeamlessInteriorsMod), nameof(RootCountView)));
 
                 MethodInfo loaded = PropertyAccessor(typeof(SceneManager), "loadedSceneCount", BindingFlags.Static, false);
-                if (loaded != null) s_RootViewHooks.Add(HookWith(hookCtor, loaded, nameof(LoadedSceneCountView)));
+                if (loaded != null) s_RootViewHooks.Add(HookWith(hookCtor, loaded, typeof(SeamlessInteriorsMod), nameof(LoadedSceneCountView)));
 
                 ModLogger.Info("[SCENE-ROOT-VIEW] Installed: mods see the loaded scenes and their top-level objects as in the vanilla game.");
             }

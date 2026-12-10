@@ -238,7 +238,7 @@ namespace SeamlessInteriors
                 Type declaring = method != null ? method.DeclaringType : null;
                 if (!pastHook)
                 {
-                    pastHook = declaring == typeof(SeamlessInteriorsMod) && method.Name == hook;
+                    pastHook = declaring != null && declaring.Assembly == typeof(SeamlessInteriorsMod).Assembly && method.Name == hook;
                     continue;
                 }
                 if (declaring == null) continue;

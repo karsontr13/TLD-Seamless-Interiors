@@ -47,7 +47,7 @@ namespace SeamlessInteriors
         {
             try
             {
-                var created = new HarmonyLib.HarmonyMethod(typeof(SeamlessInteriorsMod).GetMethod(nameof(ModComponentCreated), BindingFlags.NonPublic | BindingFlags.Static));
+                var created = new HarmonyLib.HarmonyMethod(typeof(SeamlessInteriorsMod).GetMethod(nameof(ModComponentCreated), BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static));
                 var names = new List<string>();
                 int ownershipOnly = 0;
                 foreach (MelonBase melon in MelonBase.RegisteredMelons)
@@ -92,10 +92,10 @@ namespace SeamlessInteriors
                     ConstructorInfo hookCtor = GetHookConstructor();
                     if (hookCtor == null) throw new InvalidOperationException("MonoMod not found.");
                     EnsureIndoorEnvironmentHook();
-                    s_TemperatureHook = HookWith(hookCtor, typeof(Weather).GetMethod("GetCurrentTemperature", BindingFlags.Public | BindingFlags.Instance, null, Type.EmptyTypes, null), nameof(TemperatureInPlace));
-                    s_TemperatureNoHeatHook = HookWith(hookCtor, typeof(Weather).GetMethod("GetCurrentTemperatureWithoutHeatSources", BindingFlags.Public | BindingFlags.Instance, null, Type.EmptyTypes, null), nameof(TemperatureInPlace));
-                    s_DeltaTimeHook = HookWith(hookCtor, PropertyAccessor(typeof(Time), "deltaTime", BindingFlags.Static, false), nameof(DeltaTimeInPlace));
-                    s_WindOcclusionHook = HookWith(hookCtor, typeof(Wind).GetMethod("IsPositionOccludedFromWind", BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(Vector3) }, null), nameof(WindOccludedInPlace));
+                    s_TemperatureHook = HookWith(hookCtor, typeof(Weather).GetMethod("GetCurrentTemperature", BindingFlags.Public | BindingFlags.Instance, null, Type.EmptyTypes, null), typeof(SeamlessInteriorsMod), nameof(TemperatureInPlace));
+                    s_TemperatureNoHeatHook = HookWith(hookCtor, typeof(Weather).GetMethod("GetCurrentTemperatureWithoutHeatSources", BindingFlags.Public | BindingFlags.Instance, null, Type.EmptyTypes, null), typeof(SeamlessInteriorsMod), nameof(TemperatureInPlace));
+                    s_DeltaTimeHook = HookWith(hookCtor, PropertyAccessor(typeof(Time), "deltaTime", BindingFlags.Static, false), typeof(SeamlessInteriorsMod), nameof(DeltaTimeInPlace));
+                    s_WindOcclusionHook = HookWith(hookCtor, typeof(Wind).GetMethod("IsPositionOccludedFromWind", BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(Vector3) }, null), typeof(SeamlessInteriorsMod), nameof(WindOccludedInPlace));
                 }
 
                 s_PlaceContextInstalled = true;
@@ -157,7 +157,7 @@ namespace SeamlessInteriors
             if (s_IndoorEnvironmentHook != null) return;
             ConstructorInfo hookCtor = GetHookConstructor();
             if (hookCtor == null) throw new InvalidOperationException("MonoMod not found.");
-            s_IndoorEnvironmentHook = HookWith(hookCtor, typeof(Weather).GetMethod("IsIndoorEnvironment", BindingFlags.Public | BindingFlags.Instance, null, Type.EmptyTypes, null), nameof(IndoorEnvironmentInPlace));
+            s_IndoorEnvironmentHook = HookWith(hookCtor, typeof(Weather).GetMethod("IsIndoorEnvironment", BindingFlags.Public | BindingFlags.Instance, null, Type.EmptyTypes, null), typeof(SeamlessInteriorsMod), nameof(IndoorEnvironmentInPlace));
         }
 
         private static bool IndoorEnvironmentInPlace(Func<Weather, bool> originalFunction, Weather self)

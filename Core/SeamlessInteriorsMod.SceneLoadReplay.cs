@@ -497,9 +497,9 @@ namespace SeamlessInteriors
             try
             {
                 s_ActiveRecorderHooks.Add(HookWith(hookCtor, typeof(GameObject).GetMethod("SetActive", BindingFlags.Public | BindingFlags.Instance,
-                                                                                         null, new[] { typeof(bool) }, null), nameof(SetActiveRecorder)));
+                                                                                         null, new[] { typeof(bool) }, null), typeof(SeamlessInteriorsMod), nameof(SetActiveRecorder)));
                 MethodInfo setter = PropertyAccessor(typeof(GameObject), "active", BindingFlags.Instance, true);
-                if (setter != null) s_ActiveRecorderHooks.Add(HookWith(hookCtor, setter, nameof(ActiveSetterRecorder)));
+                if (setter != null) s_ActiveRecorderHooks.Add(HookWith(hookCtor, setter, typeof(SeamlessInteriorsMod), nameof(ActiveSetterRecorder)));
             }
             catch (Exception exception)
             {

@@ -136,7 +136,7 @@ namespace SeamlessInteriors
 
         // Rebuilds only the particle killers for an instance whose trigger object
         // already exists (used after a reload).
-        private void SetupWeatherParticleKillersOnly(SeamlessInteriorInstance instance, Bounds localBounds)
+        private static void SetupWeatherParticleKillersOnly(SeamlessInteriorInstance instance, Bounds localBounds)
         {
             if (instance.MasterInterior == null) return;
 
@@ -149,7 +149,7 @@ namespace SeamlessInteriors
 
         // First-time setup: creates the ParticleKiller object, its trigger volume,
         // the particle killer slices and the building's vanilla indoor space.
-        private void SetupWeatherAndParticles(SeamlessInteriorInstance instance, Bounds localBounds)
+        private static void SetupWeatherAndParticles(SeamlessInteriorInstance instance, Bounds localBounds)
         {
             Bounds expandedBounds = localBounds;
             expandedBounds.Expand(TRIGGER_PADDING);
@@ -256,7 +256,7 @@ namespace SeamlessInteriors
 
         // ─── Wind fix-up (after Run) ───
 
-        private IEnumerator FixWindAfterRun(SeamlessInteriorInstance instance)
+        private static IEnumerator FixWindAfterRun(SeamlessInteriorInstance instance)
         {
             // Give the wind system a few frames to stabilise.
             yield return new WaitForSeconds(2f);
@@ -285,7 +285,7 @@ namespace SeamlessInteriors
                 if (reallyInside)
                 {
                     playerInside = true;
-                    MarkPlayerInside(savedInstance, "ruzgar duzeltmesi");
+                    MarkPlayerInside(savedInstance, "wind check after load");
                     SetAudioOcclusion(true);
                     if (ModLogger.IsVerbose) ModLogger.Info($"[WIND-POST-RUN] The flag was false but the player really is inside {savedId}, corrected.");
                 }
