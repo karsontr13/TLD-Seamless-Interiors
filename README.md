@@ -131,6 +131,7 @@ With **ModSettings** installed, open **Options → Mod Settings → Seamless Int
 | Clean windows by hand | On | |
 | Openable windows | On | Off keeps every window shut, as in the base game |
 | Door window cleaning key | Z | |
+| Windows Remove/Install key  | X | |
 | Frost and snow build up | On | |
 | Windows frost over again after (hours) | 48 | 0 keeps cleaned windows clean for ever |
 | Windows start clean | Off | |
