@@ -1,14 +1,13 @@
-﻿using Il2Cpp;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 
 namespace SeamlessInteriors
 {
     // Plain text work on the mod's save entries; free of game types, so the tests can run it.
     internal static class SaveText
     {
-        internal static string CleanGearName(string raw)
+        internal static string CleanGearName(string objectName)
         {
-            return raw.Replace("(Clone)", "").Trim();
+            return objectName.Replace("(Clone)", "").Trim();
         }
 
         // The serialized payloads are stored as JSON strings, so they have to be escaped.
@@ -110,14 +109,14 @@ namespace SeamlessInteriors
                     if (depth == 0)
                     {
                         // The closing bracket of the outer array.
-                        if (elementStart >= 0) LegacyImport.AddTrimmed(result, json, elementStart, index - elementStart);
+                        if (elementStart >= 0) AddTrimmed(result, json, elementStart, index - elementStart);
                         return result;
                     }
 
                     depth--;
                     if (depth == 0 && elementStart >= 0)
                     {
-                        LegacyImport.AddTrimmed(result, json, elementStart, index - elementStart + 1);
+                        AddTrimmed(result, json, elementStart, index - elementStart + 1);
                         elementStart = -1;
                     }
                     continue;
@@ -127,7 +126,7 @@ namespace SeamlessInteriors
                 {
                     if (depth == 0 && elementStart >= 0)
                     {
-                        LegacyImport.AddTrimmed(result, json, elementStart, index - elementStart);
+                        AddTrimmed(result, json, elementStart, index - elementStart);
                         elementStart = -1;
                     }
                     continue;
@@ -136,7 +135,7 @@ namespace SeamlessInteriors
                 if (depth == 0 && elementStart < 0 && !char.IsWhiteSpace(character)) elementStart = index;
             }
 
-            if (elementStart >= 0) LegacyImport.AddTrimmed(result, json, elementStart, json.Length - elementStart);
+            if (elementStart >= 0) AddTrimmed(result, json, elementStart, json.Length - elementStart);
             return result;
         }
 
@@ -167,13 +166,20 @@ namespace SeamlessInteriors
         }
 
         // Strips "(Clone)" and any " (2)" suffix to get the Addressables key.
-        internal static string CleanGearPrefabName(string raw)
+        internal static string CleanGearPrefabName(string objectName)
         {
-            string cleanName = raw.Replace("(Clone)", "").Trim();
-            int parenIndex = cleanName.LastIndexOf(" (");
-            if (parenIndex > 0 && cleanName.EndsWith(")"))
-                cleanName = cleanName.Substring(0, parenIndex).Trim();
+            string cleanName = objectName.Replace("(Clone)", "").Trim();
+            int parenthesisIndex = cleanName.LastIndexOf(" (");
+            if (parenthesisIndex > 0 && cleanName.EndsWith(")"))
+                cleanName = cleanName.Substring(0, parenthesisIndex).Trim();
             return cleanName;
+        }
+
+        private static void AddTrimmed(List<string> target, string source, int start, int length)
+        {
+            if (length <= 0) return;
+            string trimmed = source.Substring(start, length).Trim();
+            if (trimmed.Length > 0) target.Add(trimmed);
         }
     }
 }

@@ -1259,13 +1259,6 @@ namespace SeamlessInteriors
             SaveStore.Delete(entryName);
         }
 
-        internal static void AddTrimmed(List<string> target, string source, int start, int length)
-        {
-            if (length <= 0) return;
-            string trimmed = source.Substring(start, length).Trim();
-            if (trimmed.Length > 0) target.Add(trimmed);
-        }
-
         // Aggregate lists are either arrays of objects or arrays of serialized strings; a string element is unwrapped so the caller sees the object text.
         internal static string UnwrapJsonStringElement(string element)
         {
