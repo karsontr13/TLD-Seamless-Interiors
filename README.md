@@ -22,6 +22,7 @@ Seamless Interiors removes the loading screen from building doors. Each building
 - [Uninstalling](#uninstalling)
 - [Reporting a problem](#reporting-a-problem)
 - [For mod authors](#for-mod-authors)
+- [Code layout](#code-layout)
 
 ---
 
@@ -198,6 +199,31 @@ Turn both settings off again afterwards.
 ## For mod authors
 
 The [integration guide](Docs/SeamlessInteriors-API.md) describes what the mod answers for other mods and the public `SeamlessInteriorsApi`.
+
+---
+
+## Code layout
+
+All work on the source follows this layout.
+
+| Folder | What is in it |
+|---|---|
+| `Core/` | Mod-wide services; `ModServices.cs` builds the objects that hold state |
+| `Core/Building/` | Loading, copying and placing the interiors |
+| `Core/Save/`, `Core/Vanilla/` | Saved data, and what the base game is told |
+| `Core/ParkedRoom/` | The room the player is in |
+| `Core/WindowView/`, `Core/OutsideIn/` | Views out of windows and into them |
+| `Core/WindowGlass/`, `Core/OpenWindows/` | Frost, snow, breaking, opening and climbing |
+| `Core/<SystemName>/` | Small types that belong to the system of that name |
+| `Model/` | Data types |
+| `Patches/` | One Harmony patch class per file |
+| `Compat/` | Support for other mods |
+| `Tests/` | Checks that run without the game: `dotnet run --project Tests` |
+
+- One type per file, and the file is named after the type.
+- A class does one job. New behaviour goes into the class for that job, or into a new one, not into the largest file nearby.
+- Every new file is listed in `SeamlessInteriors.csproj`.
+- Logic that needs no game types is kept apart from them so that `Tests/` can run it.
 
 ## If you'd like to support me and my mods:
 ### https://buymeacoffee.com/karsontr13
