@@ -157,7 +157,7 @@ namespace SeamlessInteriors
             }
             catch (System.Exception exception) { active = "ERROR(" + exception.GetType().Name + ")"; }
 
-            ModLogger.Info($"[DIAG] Player: activeInteraction={active} nearCrosshair={ReadOrReportFailure(() => playerManager.IsInteractionNearCrosshair.ToString())} controlMode={ReadOrReportFailure(() => playerManager.GetControlMode().ToString())} objectToPlace={ReadOrReportFailure(() => playerManager.m_ObjectToPlace == null ? "yok" : playerManager.m_ObjectToPlace.name)}");
+            ModLogger.Info($"[DIAG] Player: activeInteraction={active} nearCrosshair={ReadOrReportFailure(() => playerManager.IsInteractionNearCrosshair.ToString())} controlMode={ReadOrReportFailure(() => playerManager.GetControlMode().ToString())} objectToPlace={ReadOrReportFailure(() => playerManager.m_ObjectToPlace == null ? "none" : playerManager.m_ObjectToPlace.name)}");
 
             // The mod forces InCustomizableSafehouse to true inside every clone; if that puts the crosshair on the wrong interaction it shows up here.
             try

@@ -735,7 +735,7 @@ namespace SeamlessInteriors
                             previewEffects.Chimneys[chimneyIndex].m_LifetimeGameMinutes = 0f;
                 }
 
-                SeamlessInteriorsMod.s_LightingModeMessage = "Dis efekt onizlemesi kapandi";
+                SeamlessInteriorsMod.s_LightingModeMessage = "Exterior effect preview closed";
                 SeamlessInteriorsMod.s_LightingModeMessageTimer = 3f;
                 ModLogger.Info($"[EXT-FX] Preview turned off ({previous.Config.ResolvedInstanceId}).");
                 return;
@@ -811,7 +811,7 @@ namespace SeamlessInteriors
                 if (fire == null) continue;
 
                 int chimneyIndex = effects.FireChimney[index];
-                ModLogger.Info($"[EXT-FX]   fire {index}: '{fire.transform.parent?.name}' guid='{fire.m_ChimneyGuid}' burning={FrozenTime.IsFireStillAlive(fire)} remaining={fire.GetRemainingLifeTimeSeconds() / 60f:F1} min -> {(chimneyIndex >= 0 ? "baca " + chimneyIndex : "baca yok")}");
+                ModLogger.Info($"[EXT-FX]   fire {index}: '{fire.transform.parent?.name}' guid='{fire.m_ChimneyGuid}' burning={FrozenTime.IsFireStillAlive(fire)} remaining={fire.GetRemainingLifeTimeSeconds() / 60f:F1} min -> {(chimneyIndex >= 0 ? "chimney " + chimneyIndex : "no chimney")}");
             }
             if (effects.Fires.Count == 0) ModLogger.Info("[EXT-FX]   no fire in the clone");
 
@@ -819,7 +819,7 @@ namespace SeamlessInteriors
             {
                 string owner = slot.Renderer != null ? slot.Renderer.name : "(none)";
                 Color baseColor = slot.BaseColor;
-                ModLogger.Info($"[EXT-FX]   window: '{owner}' slot {slot.MaterialIndex} '{slot.MaterialName}' color=({baseColor.r:F2}, {baseColor.g:F2}, {baseColor.b:F2}) emission={slot.BaseEmissive:F2} emissionTexture={(slot.EmissiveTexture != null ? "eklendi" : "materyalde var")}");
+                ModLogger.Info($"[EXT-FX]   window: '{owner}' slot {slot.MaterialIndex} '{slot.MaterialName}' color=({baseColor.r:F2}, {baseColor.g:F2}, {baseColor.b:F2}) emission={slot.BaseEmissive:F2} emissionTexture={(slot.EmissiveTexture != null ? "added" : "already in the material")}");
             }
             if (effects.Windows.Count == 0) ModLogger.Info("[EXT-FX]   no window glass slot found");
 

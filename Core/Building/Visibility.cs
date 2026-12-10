@@ -171,7 +171,7 @@ namespace SeamlessInteriors
                 stepStart = PerfProbe.Step("sync-outside-objects", stepStart);
 
                 // Player is inside after the load: set the global flags.
-                PlayerLocation.MarkPlayerInside(instance, "gorunurluk senkronu");
+                PlayerLocation.MarkPlayerInside(instance, "visibility sync");
                 stepStart = PerfProbe.Step("sync-mark-inside", stepStart);
                 SeamlessInteriorsMod.SetAudioOcclusion(true);
                 PerfProbe.Step("sync-audio", stepStart);

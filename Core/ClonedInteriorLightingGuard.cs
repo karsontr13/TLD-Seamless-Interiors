@@ -140,7 +140,7 @@ namespace SeamlessInteriors
             if (s_Owner == null || s_HasOwnerAmbient) return;
             if (Time.time - s_OwnerSince < LATE_FALLBACK_DELAY) return;
 
-            ApplyDarkFallbackAmbient(s_Owner, "yonetici ambient yazmadi");
+            ApplyDarkFallbackAmbient(s_Owner, "the lighting manager did not write the ambient");
         }
 
         private static void ApplyDarkFallbackAmbient(SeamlessInteriorInstance instance, string reason)

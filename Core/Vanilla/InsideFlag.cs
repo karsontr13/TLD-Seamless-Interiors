@@ -107,7 +107,7 @@ namespace SeamlessInteriors
             if (s_InsideFlagOutsideConfirmations < INSIDE_FLAG_CONFIRMATIONS) return;
             s_InsideFlagOutsideConfirmations = 0;
 
-            PlayerLocation.MarkPlayerOutside("takili bayrak bekcisi");
+            PlayerLocation.MarkPlayerOutside("stuck flag guard");
             SeamlessInteriorsMod.SetAudioOcclusion(false);
 
             // The saved entry is what keeps bringing the flag back on every scene load, so

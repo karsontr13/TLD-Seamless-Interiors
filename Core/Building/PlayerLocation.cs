@@ -57,7 +57,7 @@ namespace SeamlessInteriors
                 if (pass == 0 || playerTransform.position.y < arrival.y - 2f || Vector3.Distance(playerTransform.position, arrival) > 40f)
                 {
                     GameManager.GetPlayerManagerComponent().TeleportPlayer(SeamlessInteriorsMod.EnsureAboveGround(arrival, instance), playerTransform.rotation);
-                    MarkPlayerInside(instance, "maden donusu");
+                    MarkPlayerInside(instance, "return from the mine");
                     Visibility.SyncExternalHiddenObjects();
                     if (pass > 0) ModLogger.Info($"[RETURN] {instance.Config.ResolvedInstanceId}: the player was falling and was placed again.");
                 }
@@ -111,7 +111,7 @@ namespace SeamlessInteriors
             if (previous != instanceId)
             {
                 if (ModLogger.IsVerbose)
-                    ModLogger.Info($"[LOCATION] The player is inside: {instanceId} (before: {previous ?? "disarida"}, reason: {reason})");
+                    ModLogger.Info($"[LOCATION] The player is inside: {instanceId} (before: {previous ?? "outside"}, reason: {reason})");
 
                 // Straight from one building into another (a farmhouse into its basement) is a
                 // departure AND an arrival.

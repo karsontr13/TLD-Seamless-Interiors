@@ -539,7 +539,7 @@ namespace SeamlessInteriors
 
             if (saveFormat == null)
             {
-                FailLegacyImport(instance, "parse-failed", "SceneSaveGameFormat cozulemedi");
+                FailLegacyImport(instance, "parse-failed", "SceneSaveGameFormat could not be parsed");
                 yield break;
             }
 

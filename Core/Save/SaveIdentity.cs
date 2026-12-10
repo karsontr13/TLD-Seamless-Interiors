@@ -64,7 +64,7 @@ namespace SeamlessInteriors
 
             // What the slot actually told us, every time. This is the one line that says
             // why the decision below went the way it did.
-            ModLogger.Info($"[SAVE-IDENTITY] '{saveName}' slot probe: {probe} (save={Shorten(slotTag)}, files={(haveFile ? Shorten(fileTag) : "(yok)")}).");
+            ModLogger.Info($"[SAVE-IDENTITY] '{saveName}' slot probe: {probe} (save={Shorten(slotTag)}, files={(haveFile ? Shorten(fileTag) : "(none)")}).");
 
             // Never stamped before: nothing can be proven, so nothing is touched and the tag is only settled so the next save can write it.
             if (!haveFile)

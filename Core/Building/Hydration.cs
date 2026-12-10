@@ -151,7 +151,7 @@ namespace SeamlessInteriors
             // Step 0: second chance for an undecided pre-mod probe, now that every sibling building has been through Run().
             HydrateStep(instance, "0/7 legacy save check");
             if (instance.LegacyImport == LegacyImportState.Unknown)
-                GuardedCall(() => LegacyImport.ProbeLegacySave(instance, true), id, "yoklama");
+                GuardedCall(() => LegacyImport.ProbeLegacySave(instance, true), id, "legacy save probe");
 
             // Objects other mods made placeable after the clone was built: before anything moves.
             GuardedCall(() => SeamlessInteriorsMod.StabilizeRuntimeGuids(instance), id, "stable ids");
@@ -243,7 +243,7 @@ namespace SeamlessInteriors
             if (instance.MasterInterior.activeSelf)
             {
                 HydrateStep(instance, "7/7 visibility and colliders");
-                GuardedCall(() => Spawning.SetInteriorItemsVisible(instance, true), id, "gorunurluk");
+                GuardedCall(() => Spawning.SetInteriorItemsVisible(instance, true), id, "visibility");
                 GuardedCall(() => Interactivity.RestoreInteriorItemColliders(instance), id, "collider");
             }
             visualMilliseconds = Time.realtimeSinceStartup - stepStart;

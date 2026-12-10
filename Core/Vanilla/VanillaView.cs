@@ -192,7 +192,7 @@ namespace SeamlessInteriors
             string triggerName = trigger != null ? trigger.gameObject.name : "?";
             string otherName = other != null ? other.gameObject.name : "?";
             string otherTag = other != null ? other.gameObject.tag : "?";
-            string last = s_ForeignTriggerLogs == FOREIGN_TRIGGER_LOG_LIMIT ? "; sonrakiler yazilmayacak" : "";
+            string last = s_ForeignTriggerLogs == FOREIGN_TRIGGER_LOG_LIMIT ? "; later ones are not logged" : "";
             ModLogger.Info($"[VANILLA-SPACE] While inside {s_EnteredSpaceId}, another trigger {(entering ? "entered" : "exited")}: '{triggerName}' <- '{otherName}' (tag {otherTag}){last}");
         }
 

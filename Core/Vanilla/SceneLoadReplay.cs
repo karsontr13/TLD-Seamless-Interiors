@@ -79,7 +79,7 @@ namespace SeamlessInteriors
                 ModLogger.Info("[BUILDING-LOAD] Installed: no other mod patches the scene load hooks.");
                 return;
             }
-            ModLogger.Info($"[BUILDING-LOAD] Installed: {(entry.Count > 0 ? string.Join(", ", entry) : "hicbiri")} will run when a building is entered; {(content.Count > 0 ? string.Join(", ", content) : "hicbiri")} will run when a building is set up for the first time.");
+            ModLogger.Info($"[BUILDING-LOAD] Installed: {(entry.Count > 0 ? string.Join(", ", entry) : "nothing")} will run when a building is entered; {(content.Count > 0 ? string.Join(", ", content) : "nothing")} will run when a building is set up for the first time.");
         }
 
         private static void DescribeForeignPatches(ReplayTarget target, List<string> into)
@@ -420,7 +420,7 @@ namespace SeamlessInteriors
 
                 if (name == "__instance")
                 {
-                    if (instance != null && !type.IsInstanceOfType(instance)) return ReportPatchProblem(method, target, "__instance turu uymuyor");
+                    if (instance != null && !type.IsInstanceOfType(instance)) return ReportPatchProblem(method, target, "the __instance type does not match");
                     values[innerIndex] = instance;
                 }
                 else if (name == "__originalMethod") values[innerIndex] = target.Method;
@@ -434,7 +434,7 @@ namespace SeamlessInteriors
                 }
                 else if (name == "__result")
                 {
-                    if (target.Method.ReturnType == typeof(void)) return ReportPatchProblem(method, target, "__result istiyor");
+                    if (target.Method.ReturnType == typeof(void)) return ReportPatchProblem(method, target, "it asks for __result");
                     values[innerIndex] = DefaultOf(type);
                 }
                 else

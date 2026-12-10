@@ -47,7 +47,7 @@ namespace SeamlessInteriors
 
                 IntPtr original = *(IntPtr*)slot;
                 if (original == IntPtr.Zero) original = IL2CPP.il2cpp_resolve_icall(FIND_ICALL);
-                if (original == IntPtr.Zero) throw new InvalidOperationException(FIND_ICALL + " cozulemedi.");
+                if (original == IntPtr.Zero) throw new InvalidOperationException(FIND_ICALL + " could not be resolved.");
 
                 s_FindOriginal = Marshal.GetDelegateForFunctionPointer<FindObjectsIcall>(original);
                 s_FindView = FindObjectsView;

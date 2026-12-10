@@ -458,7 +458,7 @@ namespace SeamlessInteriors
             int totalElements = width * height;
             System.IntPtr heights = GetHeightsNative(terrainData, xBase, yBase, width, height);
             if (heights == System.IntPtr.Zero || Il2CppInterop.Runtime.IL2CPP.il2cpp_array_length(heights) < (uint)totalElements)
-                throw new System.InvalidOperationException("TerrainData.GetHeights beklenen boyutta dizi dondurmedi");
+                throw new System.InvalidOperationException("TerrainData.GetHeights did not return an array of the expected size");
 
             // The IL2CPP 2D float array is written through a raw pointer, since the managed wrapper would allocate and copy per element; the +32 offset skips the array header.
             unsafe

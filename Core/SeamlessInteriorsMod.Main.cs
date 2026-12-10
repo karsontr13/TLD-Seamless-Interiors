@@ -1039,7 +1039,7 @@ namespace SeamlessInteriors
             // If the player saved inside a clone scene, set the inside flags immediately (Wind.Start and other patches read them), only in the region scene that owns the saved building.
             if (isSupportedExteriorScene && InsideFlag.SceneOwnsInstanceId(sceneName, savedInsideId))
             {
-                PlayerLocation.MarkPlayerInside(savedInsideId, "erken bayrak: icerde kaydedilmis");
+                PlayerLocation.MarkPlayerInside(savedInsideId, "early flag: saved inside");
                 SetAudioOcclusion(true);
                 if (ModLogger.IsVerbose)
                     ModLogger.Info($"[EARLY-FLAG] The player saved inside ({savedInsideId}), flags were set early.");

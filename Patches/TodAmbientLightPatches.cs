@@ -34,7 +34,7 @@ namespace SeamlessInteriors
                 return true;
             }
 
-            ClonedInteriorLightingGuard.LogOnce(instance, __instance, "global ambient yazmasi");
+            ClonedInteriorLightingGuard.LogOnce(instance, __instance, "global ambient write");
             return false; // do not run the original
         }
 

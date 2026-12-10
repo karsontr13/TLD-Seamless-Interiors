@@ -99,7 +99,7 @@ namespace SeamlessInteriors
                 }
 
                 s_PlaceContextInstalled = true;
-                ModLogger.Info($"[PLACE-CONTEXT] Installed: {(names.Count > 0 ? string.Join(", ", names) : "hicbiri")} run in places the player is not in, with that place's own indoor state, scene and temperature; {ownershipOnly} more types only mark an object as belonging to a mod.");
+                ModLogger.Info($"[PLACE-CONTEXT] Installed: {(names.Count > 0 ? string.Join(", ", names) : "none")} run in places the player is not in, with that place's own indoor state, scene and temperature; {ownershipOnly} more types only mark an object as belonging to a mod.");
             }
             catch (Exception exception)
             {
