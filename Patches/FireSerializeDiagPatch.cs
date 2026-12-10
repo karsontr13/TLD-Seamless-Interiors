@@ -1,0 +1,27 @@
+﻿using HarmonyLib;
+using Il2Cpp;
+using MelonLoader;
+using UnityEngine;
+
+namespace SeamlessInteriors
+{
+    // Diagnostic (verbose only): what the game actually wrote for this save, read from the string the game just produced (see FireDiagnostics.cs).
+    [HarmonyLib.HarmonyPatch(typeof(Il2Cpp.FireManager), nameof(Il2Cpp.FireManager.Serialize))]
+    public class FireSerializeDiagPatch
+    {
+        // Not diagnostic: keeps one unprepared clone fire from failing the whole save (see PrepareFiresForSave).
+        public static void Prefix()
+        {
+            try { RoomFireSave.PrepareFiresForSave(); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[FIRE-SAVE] Error", exception); }
+        }
+
+        public static void Postfix(string __result)
+        {
+            if (!ModLogger.IsVerbose) return;
+
+            FireDiagnostics.DumpFireState("at-save");
+            FireDiagnostics.DumpFireBlob(__result, "save");
+        }
+    }
+}

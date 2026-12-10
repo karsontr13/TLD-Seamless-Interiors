@@ -16,24 +16,24 @@ namespace SeamlessInteriors
 
         public static bool IsPlayerInsideInterior
         {
-            get { return SeamlessInteriorsMod.PlayerInteriorId != null; }
+            get { return PlayerLocation.PlayerInteriorId != null; }
         }
 
         public static string GetPlayerInteriorId()
         {
-            return SeamlessInteriorsMod.PlayerInteriorId;
+            return PlayerLocation.PlayerInteriorId;
         }
 
         public static string GetPlayerInteriorSceneName()
         {
-            return GetInteriorSceneName(SeamlessInteriorsMod.PlayerInteriorId);
+            return GetInteriorSceneName(PlayerLocation.PlayerInteriorId);
         }
 
         // True for an interior scene this mod loads only to copy it into a clone; mods that react to scene loads should ignore it.
         public static bool IsCloneTemplateScene(string sceneName)
         {
-            try { return SeamlessInteriorsMod.IsInteriorLoadedAsCloneTemplate(sceneName); }
-            catch { return false; }
+            try { return InteriorQueries.IsInteriorLoadedAsCloneTemplate(sceneName); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[API] IsCloneTemplateScene failed", exception); return false; }
         }
 
         // The vanilla interior scene behind an id, or null when the id is not one of this mod's
@@ -57,11 +57,11 @@ namespace SeamlessInteriors
             try
             {
                 var ids = new List<string>();
-                foreach (var config in SeamlessInteriorsMod.SupportedInteriors)
+                foreach (var config in InteriorCatalog.SupportedInteriors)
                     if (config != null && !ids.Contains(config.ResolvedInstanceId)) ids.Add(config.ResolvedInstanceId);
                 return ids.ToArray();
             }
-            catch { return new string[0]; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[API] GetInteriorIds failed", exception); return new string[0]; }
         }
 
         // False while the mod is still building the interiors of the region that just loaded; scan only after it turns true.
@@ -69,8 +69,8 @@ namespace SeamlessInteriors
         {
             get
             {
-                try { return !SeamlessInteriorsMod.IsAnyCloningActive() && !SeamlessInteriorsMod.s_ScreenHeldBlack; }
-                catch { return true; }
+                try { return !Safehouse.IsAnyCloningActive() && !SeamlessInteriorsMod.s_ScreenHeldBlack; }
+                catch (System.Exception exception) { ModLogger.ErrorOnce("[API] GetInteriorIds failed", exception); return true; }
             }
         }
 
@@ -80,9 +80,9 @@ namespace SeamlessInteriors
             try
             {
                 SeamlessInteriorInstance instance;
-                return TryGetInstance(interiorId, out instance) && SeamlessInteriorsMod.IsBuiltAndReadyForPlay(instance);
+                return TryGetInstance(interiorId, out instance) && OnDemandBuild.IsBuiltAndReadyForPlay(instance);
             }
-            catch { return false; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[API] IsInteriorBuilt failed", exception); return false; }
         }
 
         // Builds the building ahead of the others; false when it cannot be built now (its region is not loaded). Poll IsInteriorBuilt for the result.
@@ -91,9 +91,9 @@ namespace SeamlessInteriors
             try
             {
                 SeamlessInteriorInstance instance;
-                return TryGetInstance(interiorId, out instance) && SeamlessInteriorsMod.RequestPriorityBuild(instance);
+                return TryGetInstance(interiorId, out instance) && OnDemandBuild.RequestPriorityBuild(instance);
             }
-            catch { return false; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[API] RequestInteriorBuild failed", exception); return false; }
         }
 
         public static bool IsInteriorOpen(string interiorId)
@@ -105,7 +105,7 @@ namespace SeamlessInteriors
                        && instance.MasterInterior != null
                        && instance.MasterInterior.activeInHierarchy;
             }
-            catch { return false; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[API] IsInteriorOpen failed", exception); return false; }
         }
 
         // The root every object of the building hangs under, or null before it is built.
@@ -116,7 +116,7 @@ namespace SeamlessInteriors
                 SeamlessInteriorInstance instance;
                 return TryGetInstance(interiorId, out instance) ? instance.MasterInterior : null;
             }
-            catch { return null; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[API] GetInteriorRoot failed", exception); return null; }
         }
 
         // The building whose volume holds this world position, or null. Where volumes overlap
@@ -126,47 +126,47 @@ namespace SeamlessInteriors
             try
             {
                 string closedMatch = null;
-                foreach (var instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+                foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
                 {
                     // Cheapest test first: the loaded-region check is a scene lookup, so it only
                     // runs for a building whose volume actually holds the position.
                     if (!IsBuiltAndNotParked(instance)) continue;
                     if (!instance.IsPositionInVolume(worldPosition)) continue;
-                    if (!SeamlessInteriorsMod.IsExteriorSceneLoaded(instance)) continue;
+                    if (!PlayerLocation.IsExteriorSceneLoaded(instance)) continue;
 
                     if (instance.MasterInterior.activeSelf) return instance.Config.ResolvedInstanceId;
                     if (closedMatch == null) closedMatch = instance.Config.ResolvedInstanceId;
                 }
                 return closedMatch;
             }
-            catch { return null; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[API] GetInteriorIdAt failed", exception); return null; }
         }
 
         // The building an object belongs to (its clone, or the building it stands in); null outdoors.
-        public static string GetInteriorIdOf(GameObject go)
+        public static string GetInteriorIdOf(GameObject gameObject)
         {
-            if (go == null) return null;
+            if (gameObject == null) return null;
             try
             {
-                SeamlessInteriorInstance owner = SeamlessInteriorsMod.FindInstanceOwning(go.transform);
+                SeamlessInteriorInstance owner = ModServices.InteriorRegistry.FindInstanceOwning(gameObject.transform);
                 if (owner != null) return owner.Config.ResolvedInstanceId;
 
-                return GetInteriorIdAt(go.transform.position);
+                return GetInteriorIdAt(gameObject.transform.position);
             }
-            catch { return null; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[API] GetInteriorIdOf failed", exception); return null; }
         }
 
         // Part of a building whose clone is closed right now: its Update does not run and it is
         // not in the visible world, even though managers such as FireManager may still list it.
-        public static bool IsInClosedInterior(GameObject go)
+        public static bool IsInClosedInterior(GameObject gameObject)
         {
-            if (go == null) return false;
+            if (gameObject == null) return false;
             try
             {
-                SeamlessInteriorInstance owner = SeamlessInteriorsMod.FindInstanceOwning(go.transform);
+                SeamlessInteriorInstance owner = ModServices.InteriorRegistry.FindInstanceOwning(gameObject.transform);
                 return owner != null && owner.MasterInterior != null && !owner.MasterInterior.activeInHierarchy;
             }
-            catch { return false; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[API] IsInClosedInterior failed", exception); return false; }
         }
 
         // ─── For this assembly ───
@@ -175,7 +175,7 @@ namespace SeamlessInteriors
         {
             instance = null;
             if (string.IsNullOrEmpty(interiorId)) return false;
-            return SeamlessInteriorsMod.ActiveInteriors.TryGetValue(interiorId, out instance) && instance != null;
+            return ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(interiorId, out instance) && instance != null;
         }
 
         // Built, and not parked in DontDestroyOnLoad for another region.
@@ -190,7 +190,7 @@ namespace SeamlessInteriors
             SeamlessInteriorInstance instance;
             return TryGetInstance(interiorId, out instance)
                    && !instance.InteriorPersisted
-                   && SeamlessInteriorsMod.IsExteriorSceneLoaded(instance);
+                   && PlayerLocation.IsExteriorSceneLoaded(instance);
         }
 
         internal static void RaisePlayerEnteredInterior(string interiorId)
@@ -216,7 +216,7 @@ namespace SeamlessInteriors
                 catch (Exception exception)
                 {
                     string who = handler.Method.DeclaringType != null ? handler.Method.DeclaringType.Name + "." + handler.Method.Name : handler.Method.Name;
-                    ModLogger.Warning($"[API] {interiorId}: a listener to the '{what}' event threw an error ({who}): {exception}");
+                    ModLogger.ErrorOnce($"[API] {interiorId}: a listener to the '{what}' event threw an error ({who})", exception);
                 }
             }
         }
@@ -231,7 +231,7 @@ namespace SeamlessInteriors
             if (s_ConfigsById == null)
             {
                 var map = new Dictionary<string, InteriorConfig>(StringComparer.Ordinal);
-                foreach (var config in SeamlessInteriorsMod.SupportedInteriors)
+                foreach (var config in InteriorCatalog.SupportedInteriors)
                 {
                     if (config == null || map.ContainsKey(config.ResolvedInstanceId)) continue;
                     map.Add(config.ResolvedInstanceId, config);

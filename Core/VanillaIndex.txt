@@ -1,4 +1,4 @@
-# Facts of every building for "Prepare the save for uninstall" (SeamlessInteriorsMod.VanillaIndex.cs).
+# Facts of every building for "Prepare the save for uninstall" (VanillaIndex.cs).
 # Made by loading each region once with the mod: SeamlessInteriorsData/VanillaIndex/<id>.txt, joined here.
 # Door ids differ per save and are read from the save; the door positions here find them.
 B|AFHangar|AFHangar|AirfieldRegion|AFHangar

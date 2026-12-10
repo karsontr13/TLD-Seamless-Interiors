@@ -1,0 +1,82 @@
+﻿using System.Collections;
+using HarmonyLib;
+using Il2Cpp;
+using MelonLoader;
+using UnityEngine;
+
+namespace SeamlessInteriors
+{
+    // Keeps the vanilla wind audio loop alive around cloned interiors.
+    [HarmonyPatch(typeof(Il2Cpp.Wind), "Start")]
+    public class WindStartFixPatch
+    {
+        // Clear the ForceStopped flag before Wind.Start() runs, so a player who saved and reloaded inside a clone still gets the wind loop.
+        public static void Prefix(Il2Cpp.Wind __instance)
+        {
+            if (__instance == null) return;
+
+            bool playerInside = PlayerLocation.IsPlayerInside;
+            if (!playerInside)
+            {
+                string savedId = SaveData.GetSavedPlayerInsideInstanceId();
+                if (!string.IsNullOrEmpty(savedId))
+                    playerInside = true;
+            }
+
+            // The loop must always start, inside or outside: while indoors the audio
+            // occlusion handles the volume. Leaving ForceStopped=true kills it entirely.
+            __instance.m_WindAudioForceStopped = false;
+
+            if (ModLogger.IsVerbose)
+                ModLogger.Info($"[WIND-FIX-PRE] ForceStopped was set to false before Wind.Start, playerInside={playerInside}");
+        }
+
+        public static void Postfix(Il2Cpp.Wind __instance)
+        {
+            // Re-check the wind state once cloning has settled.
+            if (__instance == null) return;
+            MelonCoroutines.Start(DelayedWindReset(__instance));
+        }
+
+        private static IEnumerator DelayedWindReset(Il2Cpp.Wind wind)
+        {
+            float waited = 0f;
+
+            // Wait while any interior is still being cloned (15s safety cap).
+            while (!Safehouse.AreAllInstancesReady() && waited < 15f)
+            {
+                yield return new WaitForSeconds(0.5f);
+                waited += 0.5f;
+            }
+
+            if (!Safehouse.AreAllInstancesReady())
+                yield break;
+
+            yield return new WaitForSeconds(1f);
+
+            if (wind == null) yield break;
+
+            bool playerInside = PlayerLocation.IsPlayerInside;
+            if (!playerInside)
+            {
+                string savedId = SaveData.GetSavedPlayerInsideInstanceId();
+                if (!string.IsNullOrEmpty(savedId))
+                    playerInside = true;
+            }
+
+            if (!playerInside)
+            {
+                // Outdoors the vanilla behaviour is already correct.
+                if (ModLogger.IsVerbose)
+                    ModLogger.Info("[WIND-FIX] The player is outside, the wind was left alone.");
+                yield break;
+            }
+
+            // Indoors: make sure a wind loop exists; this call never stops one (see RoomSound.MakeWindLoopFollowThePlayer).
+            PlayerAudio.ApplyOutdoorWindForInsideState(true, "wind-start-postfix");
+
+            if (ModLogger.IsVerbose)
+                ModLogger.Info($"[WIND-FIX] The player is inside; the outdoor wind loop was set by the indoor rule, id={wind.m_WindLoopAudioInstance}");
+        }
+    }
+}

@@ -1,0 +1,177 @@
+using Il2Cpp;
+using MelonLoader;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+
+namespace SeamlessInteriors
+{
+    // Reinstalling after the export: if the slot's timestamp changed without SI, exported buildings' files are set aside and re-imported from the base game's record.
+    internal static class VanillaReturn
+    {
+        private static string GetVanillaStatePath(string saveName)
+        {
+            return Path.Combine(ModServices.ModPaths.DataDirectory(), saveName + SaveNames.VanillaStateFileSuffix);
+        }
+
+        private static VanillaState ReadVanillaState(string saveName)
+        {
+            string path = GetVanillaStatePath(saveName);
+            if (!File.Exists(path)) return null;
+            var vanillaState = new VanillaState();
+            foreach (string raw in File.ReadAllLines(path))
+            {
+                string[] fields = raw.Split('|');
+                if (fields[0] == "seen" && fields.Length > 1) long.TryParse(fields[1], out vanillaState.Seen);
+                else if (fields[0] == "X" && fields.Length > 2) vanillaState.Exported[fields[1]] = fields[2];
+                else if (fields[0] == "R" && fields.Length > 2) vanillaState.Reimport[fields[1]] = fields[2];
+            }
+            return vanillaState;
+        }
+
+        // Written straight to disk: it describes files that are already on disk.
+        private static void WriteVanillaState(string saveName, VanillaState vanillaState)
+        {
+            var builder = new StringBuilder();
+            builder.Append("seen|").Append(vanillaState.Seen).Append('\n');
+            foreach (var pair in vanillaState.Exported) builder.Append("X|").Append(pair.Key).Append('|').Append(pair.Value).Append('\n');
+            foreach (var pair in vanillaState.Reimport) builder.Append("R|").Append(pair.Key).Append('|').Append(pair.Value).Append('\n');
+            try { File.WriteAllText(GetVanillaStatePath(saveName), builder.ToString()); }
+            catch (System.Exception exception)
+            {
+                ModLogger.ErrorOnce("[UNINSTALL] State file not written", exception);
+            }
+        }
+
+        private static long SlotTicks(string saveName)
+        {
+            try { return SaveGameSlots.GetTimestampForSlot(saveName).Ticks; }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[UNINSTALL] SlotTicks failed", exception); return 0; }
+        }
+
+        // Export: which buildings the base game now holds, and under which key.
+        internal static void RecordVanillaExport(string saveName, List<VanillaRoomFacts> exported)
+        {
+            var vanillaState = ReadVanillaState(saveName) ?? new VanillaState();
+            vanillaState.Exported.Clear();
+            foreach (var vanillaRoomFacts in exported) vanillaState.Exported[vanillaRoomFacts.Id] = vanillaRoomFacts.ExportKey;
+            WriteVanillaState(saveName, vanillaState);
+        }
+
+        // SI's own disk save (OnSaveCompleted): the slot as SI left it.
+        public static void RecordSiDiskSave(string saveName)
+        {
+            if (string.IsNullOrEmpty(saveName)) return;
+            var vanillaState = ReadVanillaState(saveName);
+            if (vanillaState == null) return;
+            long ticks = SlotTicks(saveName);
+            if (ticks == 0 || ticks == vanillaState.Seen) return;
+            vanillaState.Seen = ticks;
+            WriteVanillaState(saveName, vanillaState);
+        }
+
+        // RestoreGame: was this save written without SI since the export?
+        public static void CheckPlayedWithoutSi(string saveName)
+        {
+            if (string.IsNullOrEmpty(saveName)) return;
+            var vanillaState = ReadVanillaState(saveName);
+            if (vanillaState == null || vanillaState.Exported.Count == 0 || vanillaState.Seen == 0) return;
+            long ticks = SlotTicks(saveName);
+            if (ticks == 0 || ticks == vanillaState.Seen) return;
+
+            ModLogger.Info($"[UNINSTALL] '{saveName}' was played without the mod since its export: {vanillaState.Exported.Count} buildings will be read back from the game's records.");
+
+            string stamp = System.DateTime.Now.ToString("yyyyMMdd_HHmmss");
+            var returned = new List<KeyValuePair<string, string>>();
+            foreach (var pair in vanillaState.Exported)
+            {
+                SetAsideSiFiles(saveName, pair.Key, stamp);
+                vanillaState.Reimport[pair.Key] = pair.Value;
+                returned.Add(pair);
+            }
+            vanillaState.Exported.Clear();
+            vanillaState.Seen = ticks;
+            WriteVanillaState(saveName, vanillaState);
+
+            // Objects moved with Safehouse Customization+ go back under the region, where SI keeps them.
+            ModExceptions.ReturnSafehouseCustomizationPlus(saveName, returned);
+        }
+
+        // The building's content entries and import marker, set aside so the next fill imports it again.
+        private static readonly string[] s_ReturnSuffixes =
+        {
+            "_inactive_scene_gear.json", "_containers.json", "_placeables.json", "_spawn_placeables.json",
+            "_interactive_v2.json", "_junk.json", "_legacy.json", "_legacy_backup.json"
+        };
+
+        // Buildings waiting to be set aside until ModData has loaded the save.
+        private static readonly List<string> s_PendingSetAsideIds = new List<string>();
+        private static string s_PendingSetAsideSave;
+        private static string s_PendingSetAsideStamp;
+
+        private static void SetAsideSiFiles(string saveName, string instanceId, string stamp)
+        {
+            // Old files not yet imported into ModData are renamed, so they are never imported.
+            foreach (string suffix in s_ReturnSuffixes)
+            {
+                string filePath = VanillaExport.GetExportFilePath(saveName, instanceId, suffix);
+                try
+                {
+                    if (File.Exists(filePath)) File.Move(filePath, filePath + ".before_reinstall_" + stamp);
+                }
+                catch (System.Exception exception)
+                {
+                    ModLogger.ErrorOnce($"[UNINSTALL] {instanceId}: file not set aside ({Path.GetFileName(filePath)})", exception);
+                }
+            }
+
+            if (ModServices.Saves.Prepare()) SetAsideEntries(saveName, instanceId, stamp);
+            else
+            {
+                s_PendingSetAsideSave = saveName;
+                s_PendingSetAsideStamp = stamp;
+                s_PendingSetAsideIds.Add(instanceId);
+                ModLogger.Info($"[UNINSTALL] {instanceId}: ModData is not loaded yet; its entries are set aside once it is.");
+            }
+        }
+
+        // Called when ModData has loaded a save.
+        internal static void ApplyPendingSetAside(string saveName)
+        {
+            if (s_PendingSetAsideIds.Count == 0) return;
+            if (saveName == s_PendingSetAsideSave)
+                foreach (string instanceId in s_PendingSetAsideIds) SetAsideEntries(saveName, instanceId, s_PendingSetAsideStamp);
+            s_PendingSetAsideIds.Clear();
+        }
+
+        // Each entry is copied to a file beside the data and cleared in ModData.
+        private static void SetAsideEntries(string saveName, string instanceId, string stamp)
+        {
+            foreach (string suffix in s_ReturnSuffixes)
+            {
+                string entryName = instanceId + suffix;
+                string text = ModServices.Saves.Read(entryName);
+                if (text == null) continue;
+                try
+                {
+                    File.WriteAllText(VanillaExport.GetExportFilePath(saveName, instanceId, suffix) + ".before_reinstall_" + stamp, text);
+                    ModServices.Saves.Delete(entryName);
+                }
+                catch (System.Exception exception)
+                {
+                    ModLogger.ErrorOnce($"[UNINSTALL] {instanceId}: entry not set aside ({entryName})", exception);
+                }
+            }
+        }
+
+        // ProbeLegacySave: the base game's record for a building played without SI.
+        public static bool TryTakeReimportKey(SeamlessInteriorInstance instance, out string key)
+        {
+            key = null;
+            string saveName = SaveGameSystem.m_CurrentSaveName;
+            if (string.IsNullOrEmpty(saveName)) return false;
+            var vanillaState = ReadVanillaState(saveName);
+            return vanillaState != null && vanillaState.Reimport.TryGetValue(instance.Config.ResolvedInstanceId, out key) && !string.IsNullOrEmpty(key);
+        }
+    }
+}

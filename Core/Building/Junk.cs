@@ -1,0 +1,322 @@
+using Il2Cpp;
+using MelonLoader;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+
+namespace SeamlessInteriors
+{
+    internal static class Junk
+    {
+        // Safehouse "Clear junk" (R): while the player customizes inside a clone, m_ClearedJunk holds that clone's state and the region's value is restored afterwards and around every scene save; junk outside that clone is switched back on after ClearJunk; each building's state is stored in its own JSON.
+
+        internal static string GetJunkStateEntryName(SeamlessInteriorInstance instance)
+        {
+            return SaveData.GetInstanceEntryName(instance, "_junk.json");
+        }
+
+        private static bool IsPlainJunk(Il2Cpp.JunkTag tag)
+        {
+            if (tag == null || tag.gameObject == null) return false;
+
+            // A placeable that is junk itself stays with the placeable save; junk lying ON
+            // furniture (paper on a shelf) is plain junk, the game's own clear hides it too.
+            if (tag.GetComponent<Il2CppTLD.Placement.Placeable>() != null) return false;
+
+            Transform transform = tag.transform;
+            while (transform != null)
+            {
+                if (transform.GetComponent<Il2Cpp.GearItem>() != null) return false;
+                transform = transform.parent;
+            }
+            return true;
+        }
+
+        private static int ClearJunkInInstance(SeamlessInteriorInstance instance)
+        {
+            if (instance == null || instance.MasterInterior == null) return 0;
+
+            int count = 0;
+            var tags = instance.MasterInterior.GetComponentsInChildren<Il2Cpp.JunkTag>(true);
+            foreach (var tag in tags)
+            {
+                if (!IsPlainJunk(tag)) continue;
+                if (!tag.gameObject.activeSelf) continue;
+
+                tag.gameObject.SetActive(false);
+                instance.JunkClearedObjects.Add(tag.gameObject);
+                count++;
+            }
+
+            instance.JunkCleared = true;
+            return count;
+        }
+
+        private static int RestoreJunkInInstance(SeamlessInteriorInstance instance)
+        {
+            if (instance == null) return 0;
+
+            int count = 0;
+            foreach (var gameObject in instance.JunkClearedObjects)
+            {
+                if (gameObject == null) continue;
+                if (gameObject.activeSelf) continue;
+
+                gameObject.SetActive(true);
+                count++;
+            }
+
+            instance.JunkClearedObjects.Clear();
+            instance.JunkCleared = false;
+            return count;
+        }
+
+        // ─── The flag, as seen from inside a clone ───
+
+        // The clone whose state m_ClearedJunk holds right now. Null means the flag holds
+        // the region's own value, which is the normal state.
+        private static SeamlessInteriorInstance s_JunkFlagOwner;
+
+        // The region's own value, put back when the player stops customizing.
+        private static bool s_RegionJunkCleared;
+
+        // Which clone the player stands in needs raycasts. Customizing can go on for
+        // minutes, and the answer cannot change faster than the player walks.
+        private const float JUNK_FLAG_RECHECK_SECONDS = 0.5f;
+        private static float s_JunkFlagNextRecheck;
+
+        private static Il2Cpp.JunkManager TryGetJunkManager()
+        {
+            try { return GameManager.GetJunkManager(); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[JUNK] TryGetJunkManager failed", exception); return null; }
+        }
+
+        private static bool IsCustomizingSafehouse()
+        {
+            try
+            {
+                var safehouseManager = GameManager.GetSafehouseManager();
+                return ModServices.LiveObjectCheck.IsAlive(safehouseManager) && safehouseManager.IsCustomizing();
+            }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[JUNK] IsCustomizingSafehouse failed", exception); return false; }
+        }
+
+        // Every frame, from OnUpdate. Outside customizing mode - nearly always - this is
+        // two IL2CPP calls.
+        public static void TickJunkFlagView()
+        {
+            if (!IsCustomizingSafehouse())
+            {
+                if (s_JunkFlagOwner != null) EndJunkFlagView();
+                return;
+            }
+
+            if (Time.realtimeSinceStartup < s_JunkFlagNextRecheck) return;
+            s_JunkFlagNextRecheck = Time.realtimeSinceStartup + JUNK_FLAG_RECHECK_SECONDS;
+
+            SeamlessInteriorInstance inside = Interactivity.GetInstancePlayerIsIn();
+            if (ReferenceEquals(inside, s_JunkFlagOwner)) return;
+
+            EndJunkFlagView();
+            if (inside != null) BeginJunkFlagView(inside);
+        }
+
+        // StartCustomizing asks CanClearJunk for the "R" prompt in the same call, so the clone's state must be in the flag before it runs.
+        public static void OnStartCustomizing()
+        {
+            SeamlessInteriorInstance inside = Interactivity.GetInstancePlayerIsIn();
+            if (inside == null) return;
+
+            BeginJunkFlagView(inside);
+            s_JunkFlagNextRecheck = Time.realtimeSinceStartup + JUNK_FLAG_RECHECK_SECONDS;
+        }
+
+        private static void BeginJunkFlagView(SeamlessInteriorInstance instance)
+        {
+            if (ReferenceEquals(instance, s_JunkFlagOwner)) return;
+            EndJunkFlagView();
+
+            Il2Cpp.JunkManager junkManager = TryGetJunkManager();
+            if (junkManager == null) return;
+
+            s_RegionJunkCleared = junkManager.m_ClearedJunk;
+            s_JunkFlagOwner = instance;
+            junkManager.m_ClearedJunk = instance.JunkCleared;
+
+            if (ModLogger.IsVerbose)
+                ModLogger.Info($"[JUNK] {instance.Config.ResolvedInstanceId}: customizing mode, the junk flag was set to the clone's own state (clone={instance.JunkCleared}, region={s_RegionJunkCleared}).");
+        }
+
+        // Also called on a region change: the next scene's restore has to find the
+        // region's own value in the flag.
+        public static void EndJunkFlagView()
+        {
+            if (s_JunkFlagOwner == null) return;
+
+            Il2Cpp.JunkManager junkManager = TryGetJunkManager();
+            if (junkManager != null) junkManager.m_ClearedJunk = s_RegionJunkCleared;
+
+            s_JunkFlagOwner = null;
+        }
+
+        // A scene save writes the flag into the region's save, so it must see the region's own value, never the clone's.
+        public static void BeforeSceneSave()
+        {
+            if (s_JunkFlagOwner == null) return;
+
+            Il2Cpp.JunkManager junkManager = TryGetJunkManager();
+            if (junkManager != null) junkManager.m_ClearedJunk = s_RegionJunkCleared;
+        }
+
+        public static void AfterSceneSave()
+        {
+            if (s_JunkFlagOwner == null) return;
+
+            Il2Cpp.JunkManager junkManager = TryGetJunkManager();
+            if (junkManager != null) junkManager.m_ClearedJunk = s_JunkFlagOwner.JunkCleared;
+        }
+
+        // ─── Keeping ClearJunk inside the clone being customized ───
+
+        // Junk that was switched on right before the game's ClearJunk ran.
+        private static readonly List<JunkBeforeClear> s_JunkBeforeClear = new List<JunkBeforeClear>();
+
+        public static void BeforeGameClearJunk()
+        {
+            s_JunkBeforeClear.Clear();
+            if (ModServices.InteriorRegistry.ActiveInteriors.Count == 0) return;
+
+            // The same search ClearJunk makes, inactive objects included, so whatever it
+            // is about to switch off is on this list first.
+            foreach (var tag in UnityEngine.Object.FindObjectsOfType<Il2Cpp.JunkTag>(true))
+            {
+                if (tag == null) continue;
+
+                GameObject gameObject = tag.gameObject;
+                if (gameObject == null || !gameObject.activeSelf) continue;
+
+                JunkBeforeClear entry;
+                entry.GameObject = gameObject;
+                entry.Instance = ModServices.InteriorRegistry.FindInstanceOwning(tag.transform);
+                s_JunkBeforeClear.Add(entry);
+            }
+        }
+
+        public static void AfterGameClearJunk()
+        {
+            // A clear the player asked for happens in customizing mode inside the clone that holds the flag; anything else clears the scene, not a clone.
+            SeamlessInteriorInstance target = s_JunkFlagOwner;
+            try
+            {
+                if (SaveGameSystem.IsRestoreInProgress() || SaveGameSystem.IsSceneRestoreInProgress())
+                    target = null;
+            }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[JUNK] Reading whether a restore is in progress failed", exception); }
+
+            int clearedHere = 0;
+            int switchedBack = 0;
+
+            foreach (JunkBeforeClear entry in s_JunkBeforeClear)
+            {
+                if (entry.GameObject == null || entry.GameObject.activeSelf) continue;
+
+                if (entry.Instance == null)
+                {
+                    // Junk of the scene itself: the region's own clear takes it, a clone's
+                    // clear does not.
+                    if (target == null) continue;
+                }
+                else if (ReferenceEquals(entry.Instance, target))
+                {
+                    // Written down, so a load of an older save can switch it back on
+                    // (RestoreJunkInInstance only re-enables what is on this list).
+                    target.JunkClearedObjects.Add(entry.GameObject);
+                    clearedHere++;
+                    continue;
+                }
+
+                entry.GameObject.SetActive(true);
+                switchedBack++;
+            }
+
+            s_JunkBeforeClear.Clear();
+
+            if (target != null)
+            {
+                // Marks the building, and hides anything the game's pass did not reach.
+                clearedHere += ClearJunkInInstance(target);
+
+                ModLogger.Info($"[JUNK] {target.Config.ResolvedInstanceId}: junk cleared ({clearedHere} objects). The game's own clear had also disabled {switchedBack} junk objects elsewhere; they were re-enabled.");
+            }
+            else if (switchedBack > 0)
+            {
+                ModLogger.Info($"[JUNK] The game's junk clear had also disabled {switchedBack} junk objects inside clones; they were re-enabled (a clone's junk belongs to the clone's own save).");
+            }
+        }
+
+        // ─── Persistence ───
+
+        public static void SaveAllJunkStates()
+        {
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
+                SaveJunkState(instance);
+        }
+
+        private static void SaveJunkState(SeamlessInteriorInstance instance)
+        {
+            if (instance.MasterInterior == null || !instance.RunCompleted) return;
+            if (!Hydration.CanPersistContent(instance)) return;
+
+            string path = GetJunkStateEntryName(instance);
+            if (path == null) return;
+
+            // A single flag is all this needs, so the JSON is written by hand.
+            ModServices.Saves.Write(path, $"{{\"cleared\":{(instance.JunkCleared ? "true" : "false")}}}");
+
+            if (ModLogger.IsVerbose)
+                ModLogger.Info($"[JUNK-SAVE] {instance.Config.ResolvedInstanceId}: cleared={instance.JunkCleared}");
+        }
+
+        public static void RestoreJunkState(SeamlessInteriorInstance instance)
+        {
+            if (instance == null || instance.MasterInterior == null) return;
+
+            string path = GetJunkStateEntryName(instance);
+            bool cleared = false;
+
+            if (path != null && ModServices.Saves.Exists(path))
+            {
+                try
+                {
+                    cleared = ModServices.Saves.Read(path).Contains("true");
+                }
+                catch (System.Exception exception)
+                {
+                    ModLogger.ErrorOnce($"[JUNK-LOAD] {instance.Config.ResolvedInstanceId} state file could not be read", exception);
+                    return;
+                }
+            }
+
+            if (cleared)
+            {
+                int closed = ClearJunkInInstance(instance);
+                if (ModLogger.IsVerbose)
+                    ModLogger.Info($"[JUNK-LOAD] {instance.Config.ResolvedInstanceId}: the save says 'cleared', {closed} junk objects disabled.");
+            }
+            else
+            {
+                int opened = RestoreJunkInInstance(instance);
+                if (ModLogger.IsVerbose && opened > 0)
+                    ModLogger.Info($"[JUNK-LOAD] {instance.Config.ResolvedInstanceId}: the save says 'not cleared', {opened} junk objects re-enabled.");
+            }
+
+            // The player may be customizing in this very building right now (a persisted
+            // clone put back, a load on the doorstep): the flag has to follow.
+            if (ReferenceEquals(instance, s_JunkFlagOwner))
+            {
+                Il2Cpp.JunkManager junkManager = TryGetJunkManager();
+                if (junkManager != null) junkManager.m_ClearedJunk = instance.JunkCleared;
+            }
+        }
+    }
+}

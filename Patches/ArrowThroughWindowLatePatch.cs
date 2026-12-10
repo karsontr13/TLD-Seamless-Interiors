@@ -1,0 +1,13 @@
+using HarmonyLib;
+using Il2Cpp;
+using MelonLoader;
+using UnityEngine;
+
+namespace SeamlessInteriors
+{
+    [HarmonyPatch(typeof(ArrowItem), nameof(ArrowItem.LateUpdate))]
+    public class ArrowThroughWindowLatePatch
+    {
+        public static void Prefix(ArrowItem __instance) { ShootThroughWindow.MaybeCarryProjectileThroughWindow(__instance); }
+    }
+}

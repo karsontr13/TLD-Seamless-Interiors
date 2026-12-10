@@ -1,4 +1,8 @@
+using System.Collections.Generic;
+using HarmonyLib;
 using Il2Cpp;
+using Il2CppTLD.Interactions;
+using Il2CppTLD.Placement;
 using MelonLoader;
 using UnityEngine;
 
@@ -17,10 +21,10 @@ namespace SeamlessInteriors
                 if (playerTransform == null) return;
 
                 Vector3 here = playerTransform.position;
-                SeamlessInteriorInstance room = SeamlessInteriorsMod.ParkedRoomHolding(here);
+                SeamlessInteriorInstance room = SafeSavePosition.ParkedRoomHolding(here);
                 if (room == null) return;
 
-                if (!SeamlessInteriorsMod.TryGetSafeOutdoorPoint(room, here, out Vector3 safe))
+                if (!SafeSavePosition.TryGetSafeOutdoorPoint(room, here, out Vector3 safe))
                 {
                     ModLogger.Warning($"[SAFE-SAVE] {room.Config.ResolvedInstanceId}: no door point found, the save keeps the room's position.");
                     return;
@@ -30,7 +34,7 @@ namespace SeamlessInteriors
                 playerTransform.position = safe;
                 ModLogger.Info($"[SAFE-SAVE] {room.Config.ResolvedInstanceId}: the game's save holds the door point ({safe.x:F1}, {safe.y:F1}, {safe.z:F1}); SI puts the player back in the room.");
             }
-            catch (System.Exception exception) { ModLogger.Warning($"[SAFE-SAVE] Prefix error: {exception.Message}"); }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[SAFE-SAVE] Prefix error", exception); }
         }
 
         public static void Postfix(Vector3? __state)
@@ -41,72 +45,7 @@ namespace SeamlessInteriors
                 Transform playerTransform = GameManager.GetPlayerTransform();
                 if (playerTransform != null) playerTransform.position = __state.Value;
             }
-            catch (System.Exception exception) { ModLogger.Warning($"[SAFE-SAVE] Postfix error: {exception.Message}"); }
-        }
-    }
-
-    public partial class SeamlessInteriorsMod
-    {
-        // The parked room the point stands in; the player's recorded building first, since neighbors overlap up there.
-        internal static SeamlessInteriorInstance ParkedRoomHolding(Vector3 position)
-        {
-            SeamlessInteriorInstance recorded;
-            string id = PlayerInteriorId;
-            if (id != null && ActiveInteriors.TryGetValue(id, out recorded) && IsLiveParkedRoomAt(recorded, position))
-                return recorded;
-
-            foreach (var instance in ActiveInteriors.Values)
-                if (IsLiveParkedRoomAt(instance, position)) return instance;
-            return null;
-        }
-
-        private static bool IsLiveParkedRoomAt(SeamlessInteriorInstance instance, Vector3 position)
-        {
-            return instance != null && instance.Config != null && instance.Config.IsParked && instance.RunCompleted
-                && instance.MasterInterior != null && instance.IsPositionInParkedRoom(position);
-        }
-
-        // The exit point of the room's region door nearest to the player. A sub-interior with no such door
-        // (the farmhouse basement) uses its parent building's doors.
-        internal static bool TryGetSafeOutdoorPoint(SeamlessInteriorInstance room, Vector3 near, out Vector3 safe)
-        {
-            safe = Vector3.zero;
-            if (TryNearestRegionExit(room, near, out safe)) return true;
-
-            foreach (var parent in ActiveInteriors.Values)
-            {
-                if (parent == null || parent == room || !IsSubInteriorLinked(parent, room.Config.ResolvedInstanceId)) continue;
-                if (TryNearestRegionExit(parent, near, out safe)) return true;
-            }
-            return false;
-        }
-
-        private static bool TryNearestRegionExit(SeamlessInteriorInstance instance, Vector3 near, out Vector3 safe)
-        {
-            safe = Vector3.zero;
-            if (instance.MasterInterior == null) return false;
-
-            LoadScene best = null;
-            float bestSquaredDistance = float.MaxValue;
-            foreach (var door in instance.MasterInterior.GetComponentsInChildren<LoadScene>(true))
-            {
-                if (!PortalMagicPatch.IsDoorToRegion(door)) continue;
-                float squaredDistance = (door.transform.position - near).sqrMagnitude;
-                if (squaredDistance < bestSquaredDistance) { bestSquaredDistance = squaredDistance; best = door; }
-            }
-            if (best == null) return false;
-
-            Vector3 point = PortalMagicPatch.ResolveExitPoint(instance, best);
-            if (point == Vector3.zero || ParkedRoomHolding(point) != null) return false;
-
-            // Onto the ground as the exit door does: Camp Office's front point stands 1.75 m over its porch step.
-            point = PortalMagicPatch.SnapToGround(point);
-
-            // A point still near park height is no ground: refuse it rather than save a fall.
-            if (point.y > instance.MasterInterior.transform.position.y - instance.Config.ParkOffset.y * 0.5f) return false;
-
-            safe = point;
-            return true;
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[SAFE-SAVE] Postfix error", exception); }
         }
     }
 }

@@ -62,13 +62,6 @@ namespace SeamlessInteriors
         private static MethodInfo s_FindFurniture;
         private static MethodInfo s_SetDoor;
 
-        // A door another player moved while its room was switched off, waiting for the room to show.
-        private struct WaitingDoor
-        {
-            internal OpenClose Door;
-            internal bool Open;
-        }
-
         private static readonly Dictionary<string, WaitingDoor> s_WaitingDoors = new Dictionary<string, WaitingDoor>();
         private static readonly List<string> s_ReadyDoors = new List<string>();
         private static readonly List<CallRedirect> s_Redirects = new List<CallRedirect>();
@@ -173,19 +166,9 @@ namespace SeamlessInteriors
             return new HarmonyMethod(typeof(MultiplayerCompat).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Static));
         }
 
-        private sealed class CallRedirect
-        {
-            internal string Label;
-            internal MethodInfo Original;
-            internal MethodInfo Replacement;
-            internal int Methods;
-
-            public override string ToString() { return $"{Label} in {Methods} methods"; }
-        }
-
         private static void AddRedirect(string label, MethodInfo original, string replacementName, List<string> missing)
         {
-            MethodInfo replacement = AccessTools.Method(typeof(SeamlessInteriorsMod), replacementName);
+            MethodInfo replacement = AccessTools.Method(typeof(SharedWorld), replacementName);
             if (original == null || replacement == null) { missing.Add(label); return; }
             s_Redirects.Add(new CallRedirect { Label = label, Original = original, Replacement = replacement });
         }
@@ -195,13 +178,13 @@ namespace SeamlessInteriors
         private static void RedirectGameCalls(HarmonyLib.Harmony harmony, List<string> missing)
         {
             AddRedirect("real scene name", AccessTools.PropertyGetter(typeof(GameManager), "m_ActiveScene"),
-                nameof(SeamlessInteriorsMod.RealActiveSceneName), missing);
+                nameof(SharedWorld.RealActiveSceneName), missing);
             AddRedirect("object ids", AccessTools.Method(typeof(ObjectGuid), "MaybeGetGuidFromGameObject", new[] { typeof(GameObject) }),
-                nameof(SeamlessInteriorsMod.SharedGuidOf), missing);
+                nameof(SharedWorld.SharedGuidOf), missing);
             AddRedirect("id lookups", AccessTools.Method(typeof(Il2CppTLD.PDID.PdidTable), "GetGameObject", new[] { typeof(string) }),
-                nameof(SeamlessInteriorsMod.FindBySharedGuid), missing);
+                nameof(SharedWorld.FindBySharedGuid), missing);
             AddRedirect("fire lookups", AccessTools.Method(typeof(FireManager), "FindFireByGuid", new[] { typeof(string) }),
-                nameof(SeamlessInteriorsMod.FindFireBySharedGuid), missing);
+                nameof(SharedWorld.FindFireBySharedGuid), missing);
 
             Type[] types;
             try { types = ModAssembly.GetTypes(); }
@@ -280,17 +263,17 @@ namespace SeamlessInteriors
         private static IEnumerable<CodeInstruction> CountClosedRoomsAsPresent(IEnumerable<CodeInstruction> instructions)
         {
             return ReplaceCall(instructions, AccessTools.PropertyGetter(typeof(GameObject), "activeInHierarchy"),
-                AccessTools.Method(typeof(SeamlessInteriorsMod), nameof(SeamlessInteriorsMod.IsPresentForOtherPlayers)));
+                AccessTools.Method(typeof(SharedWorld), nameof(SharedWorld.IsPresentForOtherPlayers)));
         }
 
-        private static IEnumerable<CodeInstruction> ReplaceCall(IEnumerable<CodeInstruction> instructions, MethodInfo from, MethodInfo to)
+        private static IEnumerable<CodeInstruction> ReplaceCall(IEnumerable<CodeInstruction> instructions, MethodInfo from, MethodInfo replacement)
         {
             foreach (CodeInstruction instruction in instructions)
             {
                 if (from.Equals(instruction.operand))
                 {
                     instruction.opcode = OpCodes.Call;
-                    instruction.operand = to;
+                    instruction.operand = replacement;
                 }
                 yield return instruction;
             }
@@ -305,7 +288,7 @@ namespace SeamlessInteriors
             if (__0 == null) return;
 
             string waitingFor;
-            if (SeamlessInteriorsMod.AreRegionRoomsReady(__0, out waitingFor))
+            if (SharedWorld.AreRegionRoomsReady(__0, out waitingFor))
             {
                 if (!s_ReportedReady) ModLogger.Info($"{TAG} Every building is ready; the world is shared.");
                 s_ReportedReady = true;
@@ -329,7 +312,7 @@ namespace SeamlessInteriors
             if (s_IsHost == null) return;
             try
             {
-                if ((bool)s_IsHost.GetValue(null)) SeamlessInteriorsMod.ShareRegionWindowStates();
+                if ((bool)s_IsHost.GetValue(null)) SharedWindows.ShareRegionWindowStates();
             }
             catch (Exception exception) { ReportOnce("host windows", exception); }
         }
@@ -343,18 +326,18 @@ namespace SeamlessInteriors
         // Before the mod first reads the region, once per load: the rooms get the random sets and boxes every player gets.
         private static void SettleRoomsOnce(string region)
         {
-            if (s_SettledRoomsGeneration == SeamlessInteriorsMod.s_SceneGeneration && s_SettledRoomsRegion == region) return;
+            if (s_SettledRoomsGeneration == Spawning.s_SceneGeneration && s_SettledRoomsRegion == region) return;
             try
             {
                 string worldId = SharedWorldId();
                 if (string.IsNullOrEmpty(worldId)) return;
-                s_SettledRoomsGeneration = SeamlessInteriorsMod.s_SceneGeneration;
+                s_SettledRoomsGeneration = Spawning.s_SceneGeneration;
                 s_SettledRoomsRegion = region;
 
                 int pickedSets, keptSets;
-                SeamlessInteriorsMod.SettleRoomLoot(worldId, out pickedSets, out keptSets);
+                SharedLoot.SettleRoomLoot(worldId, out pickedSets, out keptSets);
                 ModLogger.Info($"{TAG} Rooms settled by the shared world: {pickedSets} random sets picked, {keptSets} kept as searched; "
-                    + SeamlessInteriorsMod.DescribeRoomContainers() + ".");
+                    + SharedLoot.DescribeRoomContainers() + ".");
             }
             catch (Exception exception) { ReportOnce("room random sets", exception); }
         }
@@ -369,8 +352,8 @@ namespace SeamlessInteriors
                 var sharedObjects = s_RecordObjects.GetValue(s_RegionRecord) as IDictionary;
                 if (sharedContainers == null || sharedObjects == null) return;
 
-                SeamlessInteriorsMod.ShowRecordedContainers(sharedContainers, sharedObjects, FURNITURE_RECORD_KEY_PREFIX);
-                ModLogger.Info($"{TAG} With the shared record applied, {SeamlessInteriorsMod.DescribeRoomContainers()}.");
+                SharedLoot.ShowRecordedContainers(sharedContainers, sharedObjects, FURNITURE_RECORD_KEY_PREFIX);
+                ModLogger.Info($"{TAG} With the shared record applied, {SharedLoot.DescribeRoomContainers()}.");
             }
             catch (Exception exception) { ReportOnce("recorded containers", exception); }
         }
@@ -430,7 +413,7 @@ namespace SeamlessInteriors
         }
 
         // The mod sends nothing outside a session, before the world is shared, or while it applies what it received.
-        internal static void SendWindowState(string key, bool on, float hoursSinceChange)
+        internal static void SendWindowState(string key, bool isOn, float hoursSinceChange)
         {
             if (s_WorldSyncInstance == null || s_SendObjectRecord == null || s_SharedClockHours == null) return;
             try
@@ -438,7 +421,7 @@ namespace SeamlessInteriors
                 object worldSync = s_WorldSyncInstance.GetValue(null);
                 if (worldSync == null) return;
                 float changedAtHour = SharedClockHours() - hoursSinceChange;
-                string data = (on ? WINDOW_ON : WINDOW_OFF) + WINDOW_HOUR_SEPARATOR + changedAtHour.ToString("R", CultureInfo.InvariantCulture);
+                string data = (isOn ? WINDOW_ON : WINDOW_OFF) + WINDOW_HOUR_SEPARATOR + changedAtHour.ToString("R", CultureInfo.InvariantCulture);
                 s_SendObjectRecord.Invoke(worldSync, new object[] { WINDOW_RECORD_KIND, key, data });
             }
             catch (Exception exception) { ReportOnce("window change", exception); }
@@ -457,7 +440,7 @@ namespace SeamlessInteriors
             if (parts.Length > 1 && s_SharedClockHours != null
                 && float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out changedAtHour))
                 hoursSinceChange = Mathf.Max(0f, SharedClockHours() - changedAtHour);
-            SeamlessInteriorsMod.ApplySharedWindowChange(key, WINDOW_ON.Equals(parts[0]), s_ApplyingLiveRecord, hoursSinceChange);
+            SharedWindows.ApplySharedWindowChange(key, WINDOW_ON.Equals(parts[0]), s_ApplyingLiveRecord, hoursSinceChange);
         }
 
         // A change made just now, as opposed to one read from the shared world when a region is entered.
@@ -492,15 +475,15 @@ namespace SeamlessInteriors
         // The mod sees the real region, so SI's views and their check of who is asking are off while it updates.
         private static void BeginModUpdate(out bool __state)
         {
-            s_ModUpdateStart = SeamlessInteriorsMod.PerfProbe.Begin();
-            __state = SeamlessInteriorsMod.BeginRealView();
+            s_ModUpdateStart = PerfProbe.Begin();
+            __state = SharedWorld.BeginRealView();
             ApplyWaitingDoors();
         }
 
         private static void EndModUpdate(bool __state)
         {
-            SeamlessInteriorsMod.EndRealView(__state);
-            SeamlessInteriorsMod.PerfProbe.Timed(SeamlessInteriorsMod.PerfProbe.CoopCall.ModUpdate, s_ModUpdateStart);
+            SharedWorld.EndRealView(__state);
+            PerfProbe.Timed(PerfCoopCall.ModUpdate, s_ModUpdateStart);
         }
 
         // The mod searches only switched-on objects and searches the whole scene again for each one it misses,
@@ -510,7 +493,7 @@ namespace SeamlessInteriors
             if (string.IsNullOrEmpty(__0)) return true;
             try
             {
-                GameObject found = SeamlessInteriorsMod.FindBySharedGuid(__0);
+                GameObject found = SharedWorld.FindBySharedGuid(__0);
                 Container container = found != null ? found.GetComponent<Container>() : null;
                 if (container == null) return true;
                 __result = container;
@@ -528,7 +511,7 @@ namespace SeamlessInteriors
             if (__0 == null || string.IsNullOrEmpty(__1)) return true;
             try
             {
-                if (!SeamlessInteriorsMod.IsInHiddenRoom(__0.gameObject))
+                if (!SharedWorld.IsInHiddenRoom(__0.gameObject))
                 {
                     s_WaitingDoors.Remove(__1);
                     return true;
@@ -549,8 +532,8 @@ namespace SeamlessInteriors
             if (string.IsNullOrEmpty(__0)) return true;
             try
             {
-                GameObject container = SeamlessInteriorsMod.FindBySharedGuid(__0);
-                return container == null || !SeamlessInteriorsMod.IsInHiddenRoom(container);
+                GameObject container = SharedWorld.FindBySharedGuid(__0);
+                return container == null || !SharedWorld.IsInHiddenRoom(container);
             }
             catch (Exception exception)
             {
@@ -566,7 +549,7 @@ namespace SeamlessInteriors
             {
                 s_ReadyDoors.Clear();
                 foreach (var pair in s_WaitingDoors)
-                    if (pair.Value.Door == null || !SeamlessInteriorsMod.IsInHiddenRoom(pair.Value.Door.gameObject)) s_ReadyDoors.Add(pair.Key);
+                    if (pair.Value.Door == null || !SharedWorld.IsInHiddenRoom(pair.Value.Door.gameObject)) s_ReadyDoors.Add(pair.Key);
 
                 for (int index = 0; index < s_ReadyDoors.Count; index++)
                 {
@@ -585,14 +568,14 @@ namespace SeamlessInteriors
             try
             {
                 var furniture = s_FindFurniture.Invoke(null, new[] { s_ObjectRecordGuid.GetValue(__0) }) as GameObject;
-                SeamlessInteriorsMod.RehomeSharedFurniture(furniture);
+                SharedWorld.RehomeSharedFurniture(furniture);
             }
             catch (Exception exception) { ReportOnce("moved furniture", exception); }
         }
 
         private static void RehomeSpawnedGear(GearItem __result)
         {
-            try { SeamlessInteriorsMod.RehomeSharedGear(__result); }
+            try { SharedWorld.RehomeSharedGear(__result); }
             catch (Exception exception) { ReportOnce("new item", exception); }
         }
 
@@ -602,7 +585,7 @@ namespace SeamlessInteriors
             try
             {
                 var gear = s_FindLooseGear.Invoke(null, new[] { s_ItemRecordGuid.GetValue(__1) }) as GearItem;
-                SeamlessInteriorsMod.RehomeSharedGear(gear);
+                SharedWorld.RehomeSharedGear(gear);
             }
             catch (Exception exception) { ReportOnce("placed item", exception); }
         }
@@ -613,7 +596,7 @@ namespace SeamlessInteriors
         private static void ShowPartnerWhereTheyStand(int __0, GameObject __1)
         {
             if (__1 == null) return;
-            try { SeamlessInteriorsMod.PlacePartnerFigureInView(__0, __1); }
+            try { SharedWorld.PlacePartnerFigureInView(__0, __1); }
             catch (Exception exception) { ReportOnce("partner figure", exception); }
         }
 

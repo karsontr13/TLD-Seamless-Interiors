@@ -51,11 +51,11 @@ namespace SeamlessInteriors
         {
             if (s_SCPlusMelon == null || roots == null || roots.Length == 0) return;
 
-            string name = SeamlessInteriorsMod.RealSceneName(scene) ?? "";
+            string name = VanillaView.RealSceneName(scene) ?? "";
             int before = CountDecorations(roots);
             try
             {
-                SeamlessInteriorsMod.WithRealSceneView(() => s_SCPlusMelon.OnSceneWasInitialized(scene.buildIndex, name));
+                VanillaView.WithRealSceneView(() => s_SCPlusMelon.OnSceneWasInitialized(scene.buildIndex, name));
             }
             catch (Exception exception)
             {
@@ -197,7 +197,7 @@ namespace SeamlessInteriors
                 var perRegion = new Dictionary<string, List<string>>();
                 foreach (var room in rooms)
                 {
-                    VanillaRoomFacts vanillaRoomFacts = SeamlessInteriorsMod.FindVanillaFacts(room.Key);
+                    VanillaRoomFacts vanillaRoomFacts = VanillaIndex.FindVanillaFacts(room.Key);
                     if (vanillaRoomFacts == null || !vanillaRoomFacts.HasTransform || string.IsNullOrEmpty(room.Value)) continue;
 
                     string interiorKey = s_SCPlusTag + "_" + room.Value;
@@ -301,12 +301,12 @@ namespace SeamlessInteriors
         {
             try
             {
-                string path = System.IO.Path.Combine(ModPaths.DataDirectory(), saveName + "_" + key + "_before_export.json");
+                string path = System.IO.Path.Combine(ModServices.ModPaths.DataDirectory(), saveName + "_" + key + "_before_export.json");
                 if (System.IO.File.Exists(path)) return;
                 string old = s_SCPlusLoad.Invoke(s_SCPlusData, new object[] { key }) as string;
                 if (!string.IsNullOrEmpty(old)) System.IO.File.WriteAllText(path, old);
             }
-            catch { }
+            catch (System.Exception exception) { ModLogger.ErrorOnce("[MOD-EXCEPTION] Keeping a copy of the data before export failed", exception); }
         }
 
         private static string Vector3Json(Vector3 vector)
@@ -364,17 +364,17 @@ namespace SeamlessInteriors
                     var carryable = item as Component;
                     if (carryable == null || carryable.gameObject == null || !carryable.gameObject.activeInHierarchy) continue;
                     GameObject gameObject = carryable.gameObject;
-                    if (SeamlessInteriorsMod.IsUnderAnyMasterInteriorPublic(gameObject.transform)) continue;
+                    if (ModServices.InteriorRegistry.IsUnderAnyMasterInterior(gameObject.transform)) continue;
 
                     // Rooms can overlap (a house and its basement): the player's own room wins over the first match.
                     int state = SCPLUS_SHOWN, roomLayer = -1;
                     bool matched = false;
-                    foreach (SeamlessInteriorInstance instance in SeamlessInteriorsMod.ActiveInteriors.Values)
+                    foreach (SeamlessInteriorInstance instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
                     {
                         if (instance == null || instance.MasterInterior == null || !instance.Config.IsParked) continue;
                         if (!instance.IsPositionInVolume(gameObject.transform.position)) continue;
-                        string id = instance.Config.ResolvedInstanceId;
-                        if (instance.MasterInterior.activeSelf && SeamlessInteriorsMod.PlayerInteriorId == id)
+                        string instanceId = instance.Config.ResolvedInstanceId;
+                        if (instance.MasterInterior.activeSelf && PlayerLocation.PlayerInteriorId == instanceId)
                         {
                             state = SCPLUS_SHOWN;
                             roomLayer = -1;
@@ -382,7 +382,7 @@ namespace SeamlessInteriors
                         }
                         if (matched) continue;
                         matched = true;
-                        roomLayer = SeamlessInteriorsMod.OutsideInHeldRoomLayer(id);
+                        roomLayer = OutsideInBuildings.OutsideInHeldRoomLayer(instanceId);
                         state = roomLayer >= 0 ? SCPLUS_ROOM_LAYER : SCPLUS_HIDDEN;
                     }
 
@@ -392,7 +392,7 @@ namespace SeamlessInteriors
                     if (shown == state && (state != SCPLUS_ROOM_LAYER || OnLayer(gameObject, roomLayer))) continue;
                     if (shown == SCPLUS_ROOM_LAYER) RestoreSCPlusLayers(key);
                     // Collision only where the player is: a held room is seen, not walked in.
-                    SeamlessInteriorsMod.SetObjectVisualState(gameObject, state == SCPLUS_SHOWN);
+                    Spawning.SetObjectVisualState(gameObject, state == SCPLUS_SHOWN);
                     if (state == SCPLUS_ROOM_LAYER) PutSCPlusOnRoomLayer(gameObject, key, roomLayer);
                     s_SCPlusShown[key] = state;
                 }
@@ -467,7 +467,7 @@ namespace SeamlessInteriors
         // The copy SC+ rebuilt of a moved object: under the game's placement root, at the recorded spot.
         private static bool HasSCPlusCopy(string name, Vector3 current)
         {
-            GameObject root = GameObject.Find(SeamlessInteriorsMod.PlacementRootName());
+            GameObject root = GameObject.Find(InteriorQueries.PlacementRootName());
             if (root == null) return false;
             foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
             {
@@ -490,12 +490,12 @@ namespace SeamlessInteriors
         {
             if (string.IsNullOrEmpty(json)) yield break;
             const string start = "{\"@type\":\"SCPlus.CarryableSaveDataProxy\"";
-            int at = json.IndexOf(start, StringComparison.Ordinal);
-            while (at >= 0)
+            int foundIndex = json.IndexOf(start, StringComparison.Ordinal);
+            while (foundIndex >= 0)
             {
-                int next = json.IndexOf(start, at + start.Length, StringComparison.Ordinal);
-                yield return next < 0 ? json.Substring(at) : json.Substring(at, next - at);
-                at = next;
+                int next = json.IndexOf(start, foundIndex + start.Length, StringComparison.Ordinal);
+                yield return next < 0 ? json.Substring(foundIndex) : json.Substring(foundIndex, next - foundIndex);
+                foundIndex = next;
             }
         }
 
@@ -554,7 +554,7 @@ namespace SeamlessInteriors
             }
             catch (Exception exception)
             {
-                ModLogger.Warning($"[MOD-EXCEPTION] The special handling for the Major Miseries hangar could not be set up: {(exception.InnerException ?? exception).Message}");
+                ModLogger.ErrorOnce($"[MOD-EXCEPTION] The special handling for the Major Miseries hangar could not be set up: {(exception.InnerException ?? exception).Message}", exception);
             }
         }
 
@@ -571,7 +571,7 @@ namespace SeamlessInteriors
                 if (capture == null || gameplayScene == null || auroraAuthority == null)
                     throw new MissingMemberException("Weather Overhaul's expected members not found (the version may have changed).");
 
-                SeamlessInteriorsMod.EnsureIndoorEnvironmentHook();
+                PlaceContext.EnsureIndoorEnvironmentHook();
                 harmony.Patch(capture, prefix: OwnMethod(nameof(SkyViewEnter)), finalizer: OwnMethod(nameof(SkyViewExit)));
                 harmony.Patch(gameplayScene, prefix: OwnMethod(nameof(RegionViewEnter)), finalizer: OwnMethod(nameof(RegionViewExit)));
                 harmony.Patch(auroraAuthority, prefix: OwnMethod(nameof(RegionViewEnter)), finalizer: OwnMethod(nameof(RegionViewExit)));
@@ -580,7 +580,7 @@ namespace SeamlessInteriors
             }
             catch (Exception exception)
             {
-                ModLogger.Warning($"[MOD-EXCEPTION] The special handling for Weather Overhaul could not be set up: {(exception.InnerException ?? exception).Message}");
+                ModLogger.ErrorOnce($"[MOD-EXCEPTION] The special handling for Weather Overhaul could not be set up: {(exception.InnerException ?? exception).Message}", exception);
             }
         }
 
@@ -591,8 +591,8 @@ namespace SeamlessInteriors
             try
             {
                 SeamlessInteriorInstance instance;
-                string id = SeamlessInteriorsMod.PlayerInteriorId;
-                if (id == null || !SeamlessInteriorsMod.ActiveInteriors.TryGetValue(id, out instance) || instance == null) return true;
+                string instanceId = PlayerLocation.PlayerInteriorId;
+                if (instanceId == null || !ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(instanceId, out instance) || instance == null) return true;
                 if (instance.MasterInterior == null || instance.Config.InteriorSceneBaseName != HANGAR_SCENE) return true;
 
                 Transform player = GameManager.GetPlayerTransform();
@@ -617,15 +617,13 @@ namespace SeamlessInteriors
         // snapshot sees the region's open air. Wetness and temperature still read the real indoor state.
         private static void SkyViewEnter()
         {
-            SeamlessInteriorsMod.s_WeatherRegionView++;
-            SeamlessInteriorsMod.s_WeatherOutdoorView++;
+            PlaceContext.EnterWeatherSkyView();
         }
 
         private static void SkyViewExit()
         {
-            SeamlessInteriorsMod.s_WeatherRegionView--;
-            SeamlessInteriorsMod.s_WeatherOutdoorView--;
-            if (!s_ReportedWeather && SeamlessInteriorsMod.PlayerInteriorId != null)
+            PlaceContext.ExitWeatherSkyView();
+            if (!s_ReportedWeather && PlayerLocation.PlayerInteriorId != null)
             {
                 s_ReportedWeather = true;
                 ModLogger.Info("[MOD-EXCEPTION] Weather Overhaul is seeing the region's open sky from inside the building (logged once).");
@@ -635,12 +633,12 @@ namespace SeamlessInteriors
         // Checks that compare the active scene with the snapshot's must read the same region.
         private static void RegionViewEnter()
         {
-            SeamlessInteriorsMod.s_WeatherRegionView++;
+            PlaceContext.EnterWeatherRegionView();
         }
 
         private static void RegionViewExit()
         {
-            SeamlessInteriorsMod.s_WeatherRegionView--;
+            PlaceContext.ExitWeatherRegionView();
         }
 
         // Both act on the whole region (blood moon animals, shared world) while the player is inside a building.

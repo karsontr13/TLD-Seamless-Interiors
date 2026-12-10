@@ -1,0 +1,153 @@
+using MelonLoader;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace SeamlessInteriors
+{
+    internal static class ParkedRoomShadow
+    {
+        // The parked room's own shadow is silenced for the window cameras only, in Camera.onPreCull and restored in onPostRender; shadows-only stand-ins are switched off whole.
+
+        // The caster switches are called straight into the engine, resolved once, because the property setters leave garbage every frame; the setters remain the fallback.
+        [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.Cdecl)]
+        private delegate void RendererIntSetter(System.IntPtr renderer, int value);
+        [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.Cdecl)]
+        private delegate void RendererBoolSetter(System.IntPtr renderer, [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.U1)] bool value);
+
+        private static readonly List<Renderer> s_RoomShadowCasters = new List<Renderer>();
+        private static readonly List<UnityEngine.Rendering.ShadowCastingMode> s_RoomShadowCasterModes = new List<UnityEngine.Rendering.ShadowCastingMode>();
+        private static readonly List<Renderer> s_RoomShadowStandIns = new List<Renderer>();
+        private static Camera.CameraCallback s_RoomShadowPreCull, s_RoomShadowPostRender;
+        private static bool s_RoomShadowHooked, s_RoomShadowSilenced, s_RoomShadowFaulted;
+
+        internal static void BeginHidingParkedRoomShadow(SeamlessInteriorInstance instance)
+        {
+            EndHidingParkedRoomShadow();
+            if (s_RoomShadowFaulted || instance == null || instance.MasterInterior == null || instance.Config == null || !instance.Config.IsParked) return;
+
+            var renderers = instance.MasterInterior.GetComponentsInChildren<Renderer>(true);
+            for (int index = 0; index < renderers.Length; index++)
+            {
+                var renderer = renderers[index];
+                if (renderer == null) continue;
+                var mode = renderer.shadowCastingMode;
+                if (mode == UnityEngine.Rendering.ShadowCastingMode.Off) continue;
+                if (mode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly) { if (renderer.enabled) s_RoomShadowStandIns.Add(renderer); continue; }
+                s_RoomShadowCasters.Add(renderer);
+                s_RoomShadowCasterModes.Add(mode);
+            }
+            if (s_RoomShadowCasters.Count == 0 && s_RoomShadowStandIns.Count == 0) return;
+
+            if (s_RoomShadowPreCull == null)
+            {
+                s_RoomShadowPreCull = Il2CppInterop.Runtime.DelegateSupport.ConvertDelegate<Camera.CameraCallback>(new System.Action<Camera>(OnRoomShadowPreCull));
+                s_RoomShadowPostRender = Il2CppInterop.Runtime.DelegateSupport.ConvertDelegate<Camera.CameraCallback>(new System.Action<Camera>(OnRoomShadowPostRender));
+            }
+            Camera.onPreCull += s_RoomShadowPreCull;
+            Camera.onPostRender += s_RoomShadowPostRender;
+            s_RoomShadowHooked = true;
+
+            if (ModLogger.IsVerbose)
+                ModLogger.Info($"[ROOM-SHADOW] {instance.Config.ResolvedInstanceId}: the room's {s_RoomShadowCasters.Count} shadow-casting objects and {s_RoomShadowStandIns.Count} shadow-only stand-ins are silenced while a window camera draws, so the parked room's shadow does not show on the ground outside.");
+        }
+
+        internal static void EndHidingParkedRoomShadow()
+        {
+            if (s_RoomShadowHooked)
+            {
+                Camera.onPreCull -= s_RoomShadowPreCull;
+                Camera.onPostRender -= s_RoomShadowPostRender;
+                s_RoomShadowHooked = false;
+            }
+            RestoreParkedRoomShadow();
+            s_RoomShadowCasters.Clear();
+            s_RoomShadowCasterModes.Clear();
+            s_RoomShadowStandIns.Clear();
+        }
+
+        internal static bool IsWindowPortalCamera(Camera camera)
+        {
+            // By native object rather than instance id: the callback's Camera is another wrapper round the
+            // same native object, and both "!= null" and GetInstanceID are calls that leave garbage.
+            if (!ModServices.LiveObjectCheck.IsAlive(camera) || WindowPortals.s_WindowPortalCams == null) return false;
+            System.IntPtr native = camera.Pointer;
+            for (int index = 0; index < WindowPortals.s_WindowPortalCams.Length; index++)
+                if ((object)WindowPortals.s_WindowPortalCams[index] != null && WindowPortals.s_WindowPortalCams[index].Pointer == native) return true;
+            return false;
+        }
+
+        private static void OnRoomShadowPreCull(Camera camera)
+        {
+            try
+            {
+                if (s_RoomShadowSilenced || !IsWindowPortalCamera(camera)) return;
+                s_RoomShadowSilenced = true;
+                for (int index = 0; index < s_RoomShadowCasters.Count; index++)
+                    if (ModServices.LiveObjectCheck.IsAlive(s_RoomShadowCasters[index])) SetShadowCastingDirect(s_RoomShadowCasters[index], UnityEngine.Rendering.ShadowCastingMode.Off);
+                for (int index = 0; index < s_RoomShadowStandIns.Count; index++)
+                    if (ModServices.LiveObjectCheck.IsAlive(s_RoomShadowStandIns[index])) SetRendererEnabledDirect(s_RoomShadowStandIns[index], false);
+            }
+            catch (System.Exception exception) { FaultParkedRoomShadow(exception); }
+        }
+
+        private static void OnRoomShadowPostRender(Camera camera)
+        {
+            try
+            {
+                if (!s_RoomShadowSilenced || !IsWindowPortalCamera(camera)) return;
+                RestoreParkedRoomShadow();
+            }
+            catch (System.Exception exception) { FaultParkedRoomShadow(exception); }
+        }
+
+        // Also called at the top of every portal tick: a camera switched off between its two
+        // callbacks must not leave the room without shadows in the player's own view.
+        internal static void RestoreParkedRoomShadow()
+        {
+            if (!s_RoomShadowSilenced) return;
+            s_RoomShadowSilenced = false;
+            for (int index = 0; index < s_RoomShadowCasters.Count; index++)
+                if (ModServices.LiveObjectCheck.IsAlive(s_RoomShadowCasters[index])) SetShadowCastingDirect(s_RoomShadowCasters[index], s_RoomShadowCasterModes[index]);
+            for (int index = 0; index < s_RoomShadowStandIns.Count; index++)
+                if (ModServices.LiveObjectCheck.IsAlive(s_RoomShadowStandIns[index])) SetRendererEnabledDirect(s_RoomShadowStandIns[index], true);
+        }
+
+        private static RendererIntSetter s_SetShadowCastingNative;
+        private static RendererBoolSetter s_SetRendererEnabledNative;
+        private static bool s_RendererSettersResolved;
+
+        private static void ResolveRendererSetters()
+        {
+            if (s_RendererSettersResolved) return;
+            s_RendererSettersResolved = true;
+            try { s_SetShadowCastingNative = Il2CppInterop.Runtime.IL2CPP.ResolveICall<RendererIntSetter>("UnityEngine.Renderer::set_shadowCastingMode"); } catch (System.Exception exception) { ModLogger.ErrorOnce("[ROOM-SHADOW] ResolveRendererSetters failed", exception); s_SetShadowCastingNative = null; }
+            try { s_SetRendererEnabledNative = Il2CppInterop.Runtime.IL2CPP.ResolveICall<RendererBoolSetter>("UnityEngine.Renderer::set_enabled"); } catch (System.Exception exception) { ModLogger.ErrorOnce("[ROOM-SHADOW] ResolveRendererSetters failed", exception); s_SetRendererEnabledNative = null; }
+            if (ModLogger.IsVerbose)
+                ModLogger.Info($"[ROOM-SHADOW] Direct engine switches: shadow casting {(s_SetShadowCastingNative != null ? "found" : "not found, setter used")}, renderer on/off {(s_SetRendererEnabledNative != null ? "found" : "not found, setter used")}.");
+        }
+
+        private static void SetShadowCastingDirect(Renderer renderer, UnityEngine.Rendering.ShadowCastingMode mode)
+        {
+            ResolveRendererSetters();
+            if (s_SetShadowCastingNative != null) s_SetShadowCastingNative(renderer.Pointer, (int)mode);
+            else renderer.shadowCastingMode = mode;
+        }
+
+        private static void SetRendererEnabledDirect(Renderer renderer, bool isOn)
+        {
+            ResolveRendererSetters();
+            if (s_SetRendererEnabledNative != null) s_SetRendererEnabledNative(renderer.Pointer, isOn);
+            else renderer.enabled = isOn;
+        }
+
+        // Off first, said once, and never tried again this session: a callback that throws does
+        // so for every camera of every frame.
+        private static void FaultParkedRoomShadow(System.Exception exception)
+        {
+            if (s_RoomShadowFaulted) return;
+            s_RoomShadowFaulted = true;
+            try { EndHidingParkedRoomShadow(); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[ROOM-SHADOW] EndHidingParkedRoomShadow failed", cleanupException); }
+            ModLogger.Warning($"[ROOM-SHADOW] Hiding the parked room's shadow failed and is switched off until the game is restarted: {exception.Message}");
+        }
+    }
+}
