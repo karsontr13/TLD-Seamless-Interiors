@@ -55,7 +55,7 @@ namespace SeamlessInteriors
     {
         public static bool Prefix(ref Collider __result)
         {
-            PerfProbe.Count(PerfProbe.Hit.PlacementChecks);
+            PerfProbe.Count(PerfHit.PlacementChecks);
 
             Transform playerTransform = GameManager.GetPlayerTransform();
             if (playerTransform != null && Safehouse.IsPositionInsideAnyInstance(playerTransform.position))
@@ -73,7 +73,7 @@ namespace SeamlessInteriors
     {
         public static bool Prefix(ref bool __result)
         {
-            PerfProbe.Count(PerfProbe.Hit.PlacementChecks);
+            PerfProbe.Count(PerfHit.PlacementChecks);
 
             Transform playerTransform = GameManager.GetPlayerTransform();
             if (playerTransform != null && Safehouse.IsPositionInsideAnyInstance(playerTransform.position))
@@ -91,7 +91,7 @@ namespace SeamlessInteriors
     {
         public static bool Prefix(ref bool __result)
         {
-            PerfProbe.Count(PerfProbe.Hit.PlacementChecks);
+            PerfProbe.Count(PerfHit.PlacementChecks);
 
             Transform playerTransform = GameManager.GetPlayerTransform();
             if (playerTransform != null && Safehouse.IsPositionInsideAnyInstance(playerTransform.position))

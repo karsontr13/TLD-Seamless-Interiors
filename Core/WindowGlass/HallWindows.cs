@@ -907,7 +907,7 @@ namespace SeamlessInteriors
         // size: wrapping the texture across a narrow strip tore it inside faces.
         private static void LayBarFacesOnFrame(Mesh sashMesh, Transform paneRoot, MeshFilter frameMeshFilter, Vector3 origin, Vector3 firstAxis, Vector3 secondAxis, Vector3 outwardDirection, float firstAxisStart, float secondAxisStart, float span = 0f)
         {
-            var frame = new WindowSashes.FrameFaces(frameMeshFilter, origin, firstAxis, secondAxis, outwardDirection);
+            var frame = new FrameFaces(frameMeshFilter, origin, firstAxis, secondAxis, outwardDirection);
             int triangle;
             Vector2 baseTextureCoordinate = Vector2.zero, perSecondAxis = Vector2.zero, perFirstAxis = Vector2.zero;
             // Taken from one face: where the sample's step across reached the next face, the texture jumped and
@@ -1085,7 +1085,7 @@ namespace SeamlessInteriors
         internal static void FollowHallFrost(WindowSash hopper)
         {
             GameObject frost = null;
-            CoverLayers.WindowCoverLayer layer = null;
+            WindowCoverLayer layer = null;
             if (CoverLayers.WindowCoverLayers && hopper.Opening < CoverLayers.s_CoverLayers.Count) layer = CoverLayers.s_CoverLayers[hopper.Opening];
             if (layer != null) frost = layer.FrostGameObject;
             WindowSash casement = null;
@@ -1102,7 +1102,7 @@ namespace SeamlessInteriors
                 if (windowSash != null && windowSash.LowFrost != null && frost != null && windowSash.LowFrost.activeSelf != frost.activeSelf) windowSash.LowFrost.SetActive(frost.activeSelf);
         }
 
-        private static void SplitHallFrost(WindowSash hopper, WindowSash casement, CoverLayers.WindowCoverLayer layer)
+        private static void SplitHallFrost(WindowSash hopper, WindowSash casement, WindowCoverLayer layer)
         {
             var meshFilter = layer.FrostGameObject.GetComponent<MeshFilter>();
             if (meshFilter == null || meshFilter.sharedMesh == null) return;
@@ -1223,7 +1223,7 @@ namespace SeamlessInteriors
 
         // An open sash carries its panes' part of the cover cut from the building, so it reads as glass from outside
         //.
-        internal static void KeepHallSashCovers(string instanceId, int roomWindow, CoverLayers.WindowCoverLayer layer, InteriorWindowOpening opening)
+        internal static void KeepHallSashCovers(string instanceId, int roomWindow, WindowCoverLayer layer, InteriorWindowOpening opening)
         {
             OutsideSash kept = null;
             foreach (var held in WindowSashes.s_OutsideSashes)
@@ -1243,7 +1243,7 @@ namespace SeamlessInteriors
                     if (gameObject != null && gameObject.activeSelf != layer.FrostGameObject.activeSelf) gameObject.SetActive(layer.FrostGameObject.activeSelf);
         }
 
-        private static void MakeHallSashCovers(OutsideSash held, CoverLayers.WindowCoverLayer layer, OutsideOpenCut cut, InteriorWindowOpening opening)
+        private static void MakeHallSashCovers(OutsideSash held, WindowCoverLayer layer, OutsideOpenCut cut, InteriorWindowOpening opening)
         {
             if (cut.Own == null || layer.Panes == null) return;
             Vector3[] vertices = WindowSashes.CopyVerts(cut.Own);
@@ -1307,7 +1307,7 @@ namespace SeamlessInteriors
 
         // The cover quad without the cells of its lower row (mask 1, the hoppers) and its upper middle pane (mask 2;
         // on a narrow window the whole upper row, the strip between its panes with it).
-        internal static void CutHallOutsideFrost(CoverLayers.WindowCoverLayer layer, int mask, bool whole = false, bool upper = false)
+        internal static void CutHallOutsideFrost(WindowCoverLayer layer, int mask, bool whole = false, bool upper = false)
         {
             if (layer.Panes == null || (layer.Panes.Count < 2 && !whole && !upper)) return;
             var meshFilter = layer.FrostGameObject.GetComponent<MeshFilter>();

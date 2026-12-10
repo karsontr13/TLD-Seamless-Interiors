@@ -316,7 +316,7 @@ namespace SeamlessInteriors
                     if (playerTransform != null) ApplyInitialSyncState(interiorInstance, playerTransform.position);
                     PerfProbe.Step("first-check-visibility", stepStart);
 
-                    PerfProbe.End(PerfProbe.Section.InitialSync, perf);
+                    PerfProbe.End(PerfSection.InitialSync, perf);
 
                     if (FrameBudget.Exceeded()) yield return null;
                 }
@@ -400,13 +400,13 @@ namespace SeamlessInteriors
                             interval = WATCHDOG_FAR_INTERVAL;
                             long perf = PerfProbe.Begin();
                             ApplyVisibilityState(instance);
-                            PerfProbe.End(PerfProbe.Section.WatchdogVisibility, perf);
+                            PerfProbe.End(PerfSection.WatchdogVisibility, perf);
                         }
                         else
                         {
                             long perf = PerfProbe.Begin();
                             ApplyVisibilityState(instance);
-                            PerfProbe.End(PerfProbe.Section.WatchdogVisibility, perf);
+                            PerfProbe.End(PerfSection.WatchdogVisibility, perf);
 
                             if (instance.MasterInterior != null && instance.MasterInterior.activeSelf)
                             {
@@ -419,7 +419,7 @@ namespace SeamlessInteriors
                                     // The game's own scene restore finishes after the mod has rebuilt the interior and can switch the player's decorations off; this pass catches it whenever it happens.
                                     perf = PerfProbe.Begin();
                                     SaveData.RepairSpawnedPlaceables(instance);
-                                    PerfProbe.End(PerfProbe.Section.WatchdogRepair, perf);
+                                    PerfProbe.End(PerfSection.WatchdogRepair, perf);
 
                                     // Reads the collider debt directly; nothing left to slice.
                                     var repair = RestoreInteriorItemCollidersSliced(instance, repairResult);
@@ -516,7 +516,7 @@ namespace SeamlessInteriors
         {
             long perf = PerfProbe.Begin();
             result[0] = Interactivity.RestoreInteriorItemColliders(instance, true);
-            PerfProbe.End(PerfProbe.Section.WatchdogRepair, perf);
+            PerfProbe.End(PerfSection.WatchdogRepair, perf);
             yield break;
         }
 
@@ -627,7 +627,7 @@ namespace SeamlessInteriors
                     SceneScan.End();
                 }
                 if (searchWholeScene) PerfProbe.Step("first-sweep-building", buildingStart);
-                else PerfProbe.End(PerfProbe.Section.WatchdogSweep, buildingStart);
+                else PerfProbe.End(PerfSection.WatchdogSweep, buildingStart);
                 yield return null;
             }
 

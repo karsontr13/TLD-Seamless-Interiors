@@ -13,7 +13,7 @@ namespace SeamlessInteriors
         public static void Postfix(ref bool __result)
         {
             if (__result) return;
-            PerfProbe.Count(PerfProbe.Hit.CustomizableSafehouse);
+            PerfProbe.Count(PerfHit.CustomizableSafehouse);
 
             // The HUD asks every frame: the door state answers without raycasts.
             if (PlayerLocation.IsPlayerInside) __result = true;
@@ -69,7 +69,7 @@ namespace SeamlessInteriors
         public static void Postfix(Il2Cpp.DecorationItem item, ref bool __result)
         {
             if (__result) return;
-            PerfProbe.Count(PerfProbe.Hit.DecorationInside);
+            PerfProbe.Count(PerfHit.DecorationInside);
 
             Transform playerTransform = GameManager.GetPlayerTransform();
             if (playerTransform != null && Safehouse.IsPositionInsideAnyInstance(playerTransform.position))

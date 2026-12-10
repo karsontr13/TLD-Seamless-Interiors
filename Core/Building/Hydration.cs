@@ -66,7 +66,7 @@ namespace SeamlessInteriors
                 next.HydrationRoutine = routine;
 
                 // MoveNext can return false because EnsureHydratedNow already finished this routine; the loop then moves on to the next building.
-                var trace = PerfProbe.Trace.Start();
+                var trace = PerfTrace.Start();
                 int frames = 0;
                 double worst = 0;
                 string worstStep = null;
@@ -106,7 +106,7 @@ namespace SeamlessInteriors
                 if (ModLogger.IsVerbose)
                     ModLogger.Info($"[HYDRATE] {instance.Config.ResolvedInstanceId}: took over the background fill ({reason}).");
 
-                var takeover = PerfProbe.Trace.Start();
+                var takeover = PerfTrace.Start();
                 takeover?.Begin();
                 while (running.MoveNext()) { }
                 takeover?.End("devralma");
@@ -123,7 +123,7 @@ namespace SeamlessInteriors
 
             IEnumerator routine = HydrateRoutine(instance, false);
             instance.HydrationRoutine = routine;
-            var trace = PerfProbe.Trace.Start();
+            var trace = PerfTrace.Start();
             trace?.Begin();
             while (routine.MoveNext()) { }
             trace?.End("immediate");

@@ -31,7 +31,7 @@ namespace SeamlessInteriors
         private static readonly int OUTSIDE_IN_ROOM_LAYERS_MASK = (1 << 3) | (1 << 4) | (1 << 30);
 
         // A pool layer no other held room uses; the shared layer 3 when all are taken.
-        private static int PickOutsideInRoomLayer(OutsideInBuildings.OutsideInBuilding building)
+        private static int PickOutsideInRoomLayer(OutsideInBuilding building)
         {
             for (int layerIndex = 0; layerIndex < OUTSIDE_IN_ROOM_LAYERS.Length; layerIndex++)
             {
@@ -322,7 +322,7 @@ namespace SeamlessInteriors
         private static List<bool> s_OutsideInWasDrawn => OutsideInBuildings.s_OutsideIn.WasDrawn;
         internal static readonly List<int> s_OutsideInCandidates = new List<int>();
         internal static readonly List<float> s_OutsideInPriority = new List<float>();
-        internal static readonly List<OutsideInBuildings.OutsideInBuilding> s_OutsideInCandidateBuilding = new List<OutsideInBuildings.OutsideInBuilding>();   // whose pane each candidate is
+        internal static readonly List<OutsideInBuilding> s_OutsideInCandidateBuilding = new List<OutsideInBuilding>();   // whose pane each candidate is
 
         // True from BorrowInteriorForOutsideIn to ReturnInteriorFromOutsideIn; s_OutsideInInstanceId says which building is dressed, this says its portals are live.
         internal static bool s_OutsideInBorrowed { get => OutsideInBuildings.s_OutsideIn.Borrowed; set => OutsideInBuildings.s_OutsideIn.Borrowed = value; }
@@ -441,7 +441,7 @@ namespace SeamlessInteriors
         }
 
         // Switches the room on for its window views, or gives it back.
-        private static void HoldOrReturnRoom(bool wantPortals, SeamlessInteriorInstance instance, ref bool borrowedThisFrame, OutsideInBuildings.OutsideInBuilding building, Vector3 eye)
+        private static void HoldOrReturnRoom(bool wantPortals, SeamlessInteriorInstance instance, ref bool borrowedThisFrame, OutsideInBuilding building, Vector3 eye)
         {
             if (wantPortals && !s_OutsideInBorrowed)
             {
@@ -1443,7 +1443,7 @@ namespace SeamlessInteriors
         private static bool s_OutsideInLightingStrengthSwapped;
         private static Vector4 s_OutsideInLightingStrengthSaved;
 
-        internal static void ApplyOutsideInAmbient(OutsideInBuildings.OutsideInBuilding outsideInBuilding)
+        internal static void ApplyOutsideInAmbient(OutsideInBuilding outsideInBuilding)
         {
             if (!SeamlessInteriorsMod.IsDarkAtmosphereMode) return;
             Vector4 roomStrength;

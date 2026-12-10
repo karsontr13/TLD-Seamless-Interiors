@@ -15,7 +15,7 @@ namespace SeamlessInteriors
 
             long perf = Probe.Begin();
             var gearItems = master.GetComponentsInChildren<Il2Cpp.GearItem>(true);
-            Probe.Scanned(Probe.Scan.CloneGear, gearItems.Length, perf);
+            Probe.Scanned(PerfScan.CloneGear, gearItems.Length, perf);
             return gearItems;
         }
 
@@ -25,7 +25,7 @@ namespace SeamlessInteriors
 
             long perf = Probe.Begin();
             var placeables = master.GetComponentsInChildren<Il2CppTLD.Placement.Placeable>(true);
-            Probe.Scanned(Probe.Scan.ClonePlaceables, placeables.Length, perf);
+            Probe.Scanned(PerfScan.ClonePlaceables, placeables.Length, perf);
             return placeables;
         }
 
@@ -36,7 +36,7 @@ namespace SeamlessInteriors
 
             long perf = Probe.Begin();
             var renderers = root.GetComponentsInChildren<Renderer>(true);
-            Probe.Scanned(Probe.Scan.CloneRenderers, renderers.Length, perf);
+            Probe.Scanned(PerfScan.CloneRenderers, renderers.Length, perf);
             return renderers;
         }
 
@@ -47,7 +47,7 @@ namespace SeamlessInteriors
 
             long perf = Probe.Begin();
             var colliders = gameObject.GetComponentsInChildren<Collider>(true);
-            Probe.Scanned(Probe.Scan.CloneColliders, colliders.Length, perf);
+            Probe.Scanned(PerfScan.CloneColliders, colliders.Length, perf);
             return colliders;
         }
 
@@ -58,7 +58,7 @@ namespace SeamlessInteriors
 
             long perf = Probe.Begin();
             T[] components = root.GetComponentsInChildren<T>(true);
-            Probe.Scanned(Probe.Scan.CloneComponents, components != null ? components.Length : 0, perf);
+            Probe.Scanned(PerfScan.CloneComponents, components != null ? components.Length : 0, perf);
             return components ?? new T[0];
         }
 

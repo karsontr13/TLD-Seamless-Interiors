@@ -57,7 +57,7 @@ namespace SeamlessInteriors
         private const int PRETEND_PANE_BROKEN_KEY_BASE = 10000;
 
         // The key a building window's broken glass is kept under: its room window's, a pretend pane's own, or -1.
-        internal static int BrokenKeyOfAperture(OutsideInBuildings.OutsideInBuilding building, int aperture)
+        internal static int BrokenKeyOfAperture(OutsideInBuilding building, int aperture)
         {
             int glassAperture = GlassApertureOf(building, aperture);
             if (glassAperture < 0) return -1;
@@ -68,7 +68,7 @@ namespace SeamlessInteriors
         }
 
         // The building window whose room window holds this one's glass: a double window's second half follows the first's.
-        internal static int GlassApertureOf(OutsideInBuildings.OutsideInBuilding building, int aperture)
+        internal static int GlassApertureOf(OutsideInBuilding building, int aperture)
         {
             if (building == null || aperture < 0 || aperture >= building.Apertures.Count) return -1;
             var pane = building.Apertures[aperture];
@@ -305,7 +305,7 @@ namespace SeamlessInteriors
         }
 
         // A thing going in through a building's window from outside: through a broken part (breakPart 0) or striking closed glass (the part it breaks).
-        internal static bool FindOutsideGlassCrossing(Vector3 from, Vector3 direction, float maximumDistance, out Vector3 inRoom, out int roomWindow, out OutsideInBuildings.OutsideInBuilding room, out int aperture, out int breakPart, out float hitDistance)
+        internal static bool FindOutsideGlassCrossing(Vector3 from, Vector3 direction, float maximumDistance, out Vector3 inRoom, out int roomWindow, out OutsideInBuilding room, out int aperture, out int breakPart, out float hitDistance)
         {
             inRoom = Vector3.zero; roomWindow = -1; room = null; aperture = -1; breakPart = 0; hitDistance = float.MaxValue;
             foreach (var outsideInBuilding in OutsideInBuildings.s_OutsideInBuildings)
@@ -461,7 +461,7 @@ namespace SeamlessInteriors
                 BreakRoomGlass(struck, part, glassHit);
                 return;
             }
-            if (!FindOutsideGlassCrossing(eye, direction, range, out Vector3 inRoom, out int roomWindow, out OutsideInBuildings.OutsideInBuilding room, out int aperture, out int breakPart, out float distance)) return;
+            if (!FindOutsideGlassCrossing(eye, direction, range, out Vector3 inRoom, out int roomWindow, out OutsideInBuilding room, out int aperture, out int breakPart, out float distance)) return;
             if (breakPart == 0 || !ShotReachesGlassFromOutside(eye, direction, distance)) return;
             BreakGlassPart(room.InstanceId, roomWindow, aperture, breakPart, eye + direction * distance);
         }
@@ -517,7 +517,7 @@ namespace SeamlessInteriors
         private static readonly Dictionary<string, BrokenGlassMask> s_BrokenGlassMasks = new Dictionary<string, BrokenGlassMask>();
 
         // Brings a cover layer to its window's broken parts, filling its texture again when they change.
-        internal static void FollowCoverBroken(CoverLayers.WindowCoverLayer layer, string instanceId, int roomWindow, InteriorWindowOpening opening, float frost)
+        internal static void FollowCoverBroken(WindowCoverLayer layer, string instanceId, int roomWindow, InteriorWindowOpening opening, float frost)
         {
             if (layer == null || layer.Tables == null) return;
             int parts = StoredBrokenParts(instanceId, roomWindow);
@@ -528,7 +528,7 @@ namespace SeamlessInteriors
             layer.FillNext = 0;
         }
 
-        private static BrokenGlassMask BrokenMaskFor(CoverLayers.WindowCoverLayer layer, string instanceId, int roomWindow, InteriorWindowOpening opening, int parts)
+        private static BrokenGlassMask BrokenMaskFor(WindowCoverLayer layer, string instanceId, int roomWindow, InteriorWindowOpening opening, int parts)
         {
             if ((parts & GLASS_REMOVED_FLAG) != 0) return EmptyFrameMask(layer.FrostSize);
             parts &= BROKEN_PART_BOTH;

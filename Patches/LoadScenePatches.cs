@@ -278,7 +278,7 @@ namespace SeamlessInteriors
             // Last chance to fill the building: content is normally restored by the prefetch, but a teleport or a save loaded on the doorstep skips it, so this call blocks until the room is real.
             long perf = PerfProbe.Begin();
             Hydration.EnsureHydratedNow(instance, reason);
-            PerfProbe.End(PerfProbe.Section.PortalHydrate, perf);
+            PerfProbe.End(PerfSection.PortalHydrate, perf);
 
             if (instance.MasterInterior != null)
             {
@@ -286,19 +286,19 @@ namespace SeamlessInteriors
                 // avoided, the renderer sweep is this mod's own and might be.
                 perf = PerfProbe.Begin();
                 instance.MasterInterior.SetActive(true);
-                PerfProbe.End(PerfProbe.Section.PortalActivate, perf);
+                PerfProbe.End(PerfSection.PortalActivate, perf);
 
                 // Force every structural renderer on (they can get lost across an
                 // activate/deactivate cycle).
                 perf = PerfProbe.Begin();
                 Environment.ShowCloneRenderers(instance);
-                PerfProbe.End(PerfProbe.Section.PortalForceRenderers, perf);
+                PerfProbe.End(PerfSection.PortalForceRenderers, perf);
 
                 // Renderers forced on means colliders must be too, otherwise items are
                 // visible but non-interactive (Interactivity.cs).
                 perf = PerfProbe.Begin();
                 Interactivity.RestoreInteriorItemColliders(instance);
-                PerfProbe.End(PerfProbe.Section.PortalColliders, perf);
+                PerfProbe.End(PerfSection.PortalColliders, perf);
             }
             if (instance.ExteriorShell != null) instance.ExteriorShell.SetActive(false);
 
@@ -325,11 +325,11 @@ namespace SeamlessInteriors
             // are done, and independently of order.
             perf = PerfProbe.Begin();
             Visibility.SyncExternalHiddenObjects();
-            PerfProbe.End(PerfProbe.Section.PortalHideSync, perf);
+            PerfProbe.End(PerfSection.PortalHideSync, perf);
 
             perf = PerfProbe.Begin();
             Spawning.SetInteriorItemsVisible(instance, true);
-            PerfProbe.End(PerfProbe.Section.PortalItemsVisible, perf);
+            PerfProbe.End(PerfSection.PortalItemsVisible, perf);
 
             perf = PerfProbe.Begin();
             SeamlessInteriorsMod.SetAudioOcclusion(true);
@@ -338,7 +338,7 @@ namespace SeamlessInteriors
             Vector3 spawnPosition = SnapToGround(spawnAfterInside());
             GameManager.GetPlayerManagerComponent().TeleportPlayer(spawnPosition, facingAt(spawnPosition));
             VanillaView.LeaveRegionIndoorSpacesNotAt(spawnPosition);
-            PerfProbe.End(PerfProbe.Section.PortalMarkInside, perf);
+            PerfProbe.End(PerfSection.PortalMarkInside, perf);
 
             // After the teleport the player is already in the building: apply the particle killers on the spot, since the watchdog stands back after NotifyPortalUsed.
             Visibility.ApplyParticleKillers(instance, true);
@@ -1051,7 +1051,7 @@ namespace SeamlessInteriors
         [HarmonyPriority(Priority.Last)]
         private static void Postfix(long __state)
         {
-            PerfProbe.End(PerfProbe.Section.Portal, __state);
+            PerfProbe.End(PerfSection.Portal, __state);
             PerfProbe.LogDoor(s_Before, __state);
             s_Before = null;
         }

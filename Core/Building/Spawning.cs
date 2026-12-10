@@ -115,7 +115,7 @@ namespace SeamlessInteriors
         }
 
         // Decides whether this building's loot still has to be generated, then removes duplicated items and guids; trace is Run()'s trace for the step breakdown.
-        internal static void ProcessSpawnsAndDeduplication(SeamlessInteriorInstance instance, PerfProbe.Trace trace)
+        internal static void ProcessSpawnsAndDeduplication(SeamlessInteriorInstance instance, PerfTrace trace)
         {
             // The flag alone is not enough: the saved contents have to exist too, since lazy hydration writes no content file for a building never filled.
             bool hasSavedContents = HasPersistedLootRecord(instance);
@@ -953,12 +953,12 @@ namespace SeamlessInteriors
             {
                 long perfAdopt = PerfProbe.Begin();
                 AdoptStrayInteriorObjects(instance);
-                PerfProbe.End(PerfProbe.Section.ExitAdopt, perfAdopt);
+                PerfProbe.End(PerfSection.ExitAdopt, perfAdopt);
 
                 // ...then throw away the copies of this building's own loot that the game's save put back into the region (see GearLeak.cs), since adoption cannot be relied on for those.
                 long perfPurge = PerfProbe.Begin();
                 GearLeak.PurgeLeakedCloneGearDuplicates(instance);
-                PerfProbe.End(PerfProbe.Section.ExitPurge, perfPurge);
+                PerfProbe.End(PerfSection.ExitPurge, perfPurge);
             }
 
             Transform masterTransform = instance.MasterInterior.transform;
@@ -1051,15 +1051,15 @@ namespace SeamlessInteriors
 
             long perf = PerfProbe.Begin();
             SetInteriorItemsVisible(instance, false);
-            PerfProbe.End(PerfProbe.Section.ExitItems, perf);
+            PerfProbe.End(PerfSection.ExitItems, perf);
 
             perf = PerfProbe.Begin();
             LeaveAudioZones(instance);
-            PerfProbe.End(PerfProbe.Section.ExitAudio, perf);
+            PerfProbe.End(PerfSection.ExitAudio, perf);
 
             perf = PerfProbe.Begin();
             instance.MasterInterior.SetActive(false);
-            PerfProbe.End(PerfProbe.Section.ExitDeactivate, perf);
+            PerfProbe.End(PerfSection.ExitDeactivate, perf);
         }
 
         // The interior's own audio occlusion zones get no exit once switched off: a player standing

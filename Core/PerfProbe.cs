@@ -12,47 +12,16 @@ namespace SeamlessInteriors
     // SI's own cost and hot patch call counts, logged every 5 seconds. Shift+F6 toggles.
     internal static class PerfProbe
     {
-        // Order is load-bearing: everything before PortalHydrate is added into the per-frame total, everything from PortalHydrate on is a breakdown of a section already counted.
-        internal enum Section
-        {
-            LightGuard, FrameTicks, ClosedTime, ExteriorEffects, DoorlessExit, FlagGuard, TerrainHole, LateUpdate,
-            WatchdogVisibility, WatchdogRepair, WatchdogSweep, InitialSync, PlaceContext, Save, Portal,
-            // ─── breakdowns, not counted again ───
-            PortalHydrate, PortalActivate, PortalForceRenderers, PortalColliders, PortalHideSync,
-            PortalItemsVisible, PortalMarkInside, ExitItems, ExitAudio, ExitDeactivate, ExitAdopt, ExitPurge,
-            SaveGear, SavePlaceables, SaveContainers, SaveState, SaveJunk,
-            ModLoad, ModFirstBuild,
-            CoverInside, CoverOutside, CoverFill, CoverBank, CoverBuild, CoverClean, CoverLight, Count
-        }
-
-        internal enum Hit
-        {
-            LightOwnerLookup, CustomizableSafehouse, DecorationInside, PlacementChecks, CoverFills, CoverBanks, Count
-        }
-
-        // Object searches counted apart from the sections that contain them, so a scan says which search spent the time.
-        internal enum Scan
-        {
-            SceneGear, ScenePlaceables, SceneContainers, SceneRenderers,
-            CloneGear, ClonePlaceables, CloneRenderers, CloneColliders, CloneComponents,
-            ViewCaller, ViewFilter, RootView, Count
-        }
-
 #if SI_MULTIPLAYER
-        // The co-op mod's whole update and what SI answers for it, reported apart: the first holds the others.
-        internal enum CoopCall
-        {
-            ModUpdate, GuidOfObject, GuidSearch, GuidIndex, PresenceCheck, FireSearch, Count
-        }
 
         private static readonly string[] s_CoopCallNames =
         {
             "13bit-update", "id-of-object", "id-search", "id-room-index", "present-check", "fire-search"
         };
 
-        private static readonly long[] s_CoopCalls = new long[(int)CoopCall.Count];
-        private static readonly long[] s_CoopTicks = new long[(int)CoopCall.Count];
-        private static readonly long[] s_CoopMaximumTicks = new long[(int)CoopCall.Count];
+        private static readonly long[] s_CoopCalls = new long[(int)PerfCoopCall.Count];
+        private static readonly long[] s_CoopTicks = new long[(int)PerfCoopCall.Count];
+        private static readonly long[] s_CoopMaximumTicks = new long[(int)PerfCoopCall.Count];
 #endif
 
         private static readonly string[] s_SectionNames =
@@ -90,13 +59,13 @@ namespace SeamlessInteriors
 
         internal static bool On;
 
-        private static readonly long[] s_Ticks = new long[(int)Section.Count];
-        private static readonly long[] s_MaximumTicks = new long[(int)Section.Count];
-        private static readonly long[] s_Hits = new long[(int)Hit.Count];
-        private static readonly long[] s_ScanCalls = new long[(int)Scan.Count];
-        private static readonly long[] s_ScanTicks = new long[(int)Scan.Count];
-        private static readonly long[] s_ScanMaximumTicks = new long[(int)Scan.Count];
-        private static readonly long[] s_ScanObjects = new long[(int)Scan.Count];
+        private static readonly long[] s_Ticks = new long[(int)PerfSection.Count];
+        private static readonly long[] s_MaximumTicks = new long[(int)PerfSection.Count];
+        private static readonly long[] s_Hits = new long[(int)PerfHit.Count];
+        private static readonly long[] s_ScanCalls = new long[(int)PerfScan.Count];
+        private static readonly long[] s_ScanTicks = new long[(int)PerfScan.Count];
+        private static readonly long[] s_ScanMaximumTicks = new long[(int)PerfScan.Count];
+        private static readonly long[] s_ScanObjects = new long[(int)PerfScan.Count];
         private static int s_Frames;
         private static float s_FrameSeconds;
         private static float s_WorstFrame;
@@ -171,7 +140,7 @@ namespace SeamlessInteriors
             return null;
         }
 
-        internal static void End(Section section, long start)
+        internal static void End(PerfSection section, long start)
         {
             if (start == 0L) return;
             long elapsed = Stopwatch.GetTimestamp() - start;
@@ -182,41 +151,6 @@ namespace SeamlessInteriors
             if (elapsed > s_MaximumTicks[(int)section]) s_MaximumTicks[(int)section] = elapsed;
         }
 
-        // One log line per event (a building's load, a hydration, a door): which step
-        // took how long. Only the synchronous blocks between yields are timed.
-        internal sealed class Trace
-        {
-            private readonly StringBuilder m_Line = new StringBuilder();
-            private long m_Start;
-            private double m_Busy, m_Worst;
-
-            internal static Trace Start() { return On ? new Trace() : null; }
-
-            internal void Begin() { m_Start = Stopwatch.GetTimestamp(); }
-
-            internal void End(string step)
-            {
-                double milliseconds = (Stopwatch.GetTimestamp() - m_Start) * 1000.0 / Stopwatch.Frequency;
-                Add(step, milliseconds);
-            }
-
-            internal void Add(string step, double milliseconds)
-            {
-                m_Busy += milliseconds;
-                if (milliseconds > m_Worst) m_Worst = milliseconds;
-                if (step == null) return;   // counted, not listed
-                m_Line.Append(' ').Append(step).Append('=').Append(milliseconds.ToString("F1", CultureInfo.InvariantCulture));
-            }
-
-            internal void Log(string tag, string id, string extra = null)
-            {
-                ModLogger.Info(string.Format(CultureInfo.InvariantCulture,
-                    "[{0}] {1}: mesgul {2:F1} ms, en uzun blok {3:F1} ms{4}{5}",
-                    tag, id, m_Busy, m_Worst, m_Line.Length == 0 ? "" : " |" + m_Line,
-                    extra == null ? "" : " | " + extra));
-            }
-        }
-
         // Breakdown sections that ran during one door interaction.
         internal static long[] SnapshotTicks() { return On ? (long[])s_Ticks.Clone() : null; }
 
@@ -225,7 +159,7 @@ namespace SeamlessInteriors
             if (before == null || start == 0L) return;
             double total = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
             var builder = new StringBuilder();
-            for (int index = (int)Section.PortalHydrate; index < (int)Section.Count; index++)
+            for (int index = (int)PerfSection.PortalHydrate; index < (int)PerfSection.Count; index++)
             {
                 long ticks = s_Ticks[index] - before[index];
                 if (ticks <= 0) continue;
@@ -235,7 +169,7 @@ namespace SeamlessInteriors
             ModLogger.Info(string.Format(CultureInfo.InvariantCulture, "[PERF-DOOR] {0:F1} ms |{1}", total, builder));
         }
 
-        internal static void Count(Hit hit)
+        internal static void Count(PerfHit hit)
         {
             if (On) s_Hits[(int)hit]++;
         }
@@ -252,7 +186,7 @@ namespace SeamlessInteriors
 
         // One object search: how long it took and how many objects it walked.
         // `start` comes from Begin(), so a switched-off probe costs one branch.
-        internal static void Scanned(Scan kind, int objects, long start)
+        internal static void Scanned(PerfScan kind, int objects, long start)
         {
             if (start == 0L) return;
 
@@ -266,7 +200,7 @@ namespace SeamlessInteriors
 
 #if SI_MULTIPLAYER
         // Times one call; a long one is also listed among the steps of its frame.
-        internal static void Timed(CoopCall kind, long start)
+        internal static void Timed(PerfCoopCall kind, long start)
         {
             if (start == 0L) return;
 
@@ -283,7 +217,7 @@ namespace SeamlessInteriors
         private static void LogCoopCalls(double millisecondsPerTick)
         {
             var line = new StringBuilder();
-            for (int index = 0; index < (int)CoopCall.Count; index++)
+            for (int index = 0; index < (int)PerfCoopCall.Count; index++)
             {
                 if (s_CoopCalls[index] == 0) continue;
                 line.Append(' ').Append(s_CoopCallNames[index]).Append('=')
@@ -374,13 +308,13 @@ namespace SeamlessInteriors
             double millisecondsPerTick = 1000.0 / Stopwatch.Frequency;
             double totalMilliseconds = 0.0;
             var sections = new StringBuilder();
-            for (int index = 0; index < (int)Section.Count; index++)
+            for (int index = 0; index < (int)PerfSection.Count; index++)
             {
                 double milliseconds = s_Ticks[index] * millisecondsPerTick / s_Frames;
                 double maximumMilliseconds = s_MaximumTicks[index] * millisecondsPerTick;
 
                 // The door steps are already inside kapi-gecisi; counting them again would inflate the total.
-                if (index < (int)Section.PortalHydrate) totalMilliseconds += milliseconds;
+                if (index < (int)PerfSection.PortalHydrate) totalMilliseconds += milliseconds;
                 if (milliseconds < 0.005 && maximumMilliseconds < MAX_REPORT_MILLISECONDS) continue;
 
                 sections.Append(' ').Append(s_SectionNames[index]).Append('=').Append(milliseconds.ToString("F3", CultureInfo.InvariantCulture));
@@ -388,7 +322,7 @@ namespace SeamlessInteriors
             }
 
             var hits = new StringBuilder();
-            for (int index = 0; index < (int)Hit.Count; index++)
+            for (int index = 0; index < (int)PerfHit.Count; index++)
             {
                 if (s_Hits[index] == 0) continue;
                 double perFrame = (double)s_Hits[index] / s_Frames;
@@ -432,7 +366,7 @@ namespace SeamlessInteriors
 
             double scanMilliseconds = 0.0;
             var line = new StringBuilder();
-            for (int index = 0; index < (int)Scan.Count; index++)
+            for (int index = 0; index < (int)PerfScan.Count; index++)
             {
                 if (s_ScanCalls[index] == 0) continue;
 

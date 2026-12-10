@@ -62,13 +62,6 @@ namespace SeamlessInteriors
         private static MethodInfo s_FindFurniture;
         private static MethodInfo s_SetDoor;
 
-        // A door another player moved while its room was switched off, waiting for the room to show.
-        private struct WaitingDoor
-        {
-            internal OpenClose Door;
-            internal bool Open;
-        }
-
         private static readonly Dictionary<string, WaitingDoor> s_WaitingDoors = new Dictionary<string, WaitingDoor>();
         private static readonly List<string> s_ReadyDoors = new List<string>();
         private static readonly List<CallRedirect> s_Redirects = new List<CallRedirect>();
@@ -171,16 +164,6 @@ namespace SeamlessInteriors
         private static HarmonyMethod Hook(string name)
         {
             return new HarmonyMethod(typeof(MultiplayerCompat).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Static));
-        }
-
-        private sealed class CallRedirect
-        {
-            internal string Label;
-            internal MethodInfo Original;
-            internal MethodInfo Replacement;
-            internal int Methods;
-
-            public override string ToString() { return $"{Label} in {Methods} methods"; }
         }
 
         private static void AddRedirect(string label, MethodInfo original, string replacementName, List<string> missing)
@@ -500,7 +483,7 @@ namespace SeamlessInteriors
         private static void EndModUpdate(bool __state)
         {
             SharedWorld.EndRealView(__state);
-            PerfProbe.Timed(PerfProbe.CoopCall.ModUpdate, s_ModUpdateStart);
+            PerfProbe.Timed(PerfCoopCall.ModUpdate, s_ModUpdateStart);
         }
 
         // The mod searches only switched-on objects and searches the whole scene again for each one it misses,

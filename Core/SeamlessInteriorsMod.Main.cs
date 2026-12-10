@@ -16,7 +16,7 @@ namespace SeamlessInteriors
     {
         // Interior lighting mode option: 0 = Outdoor (lit by the outside world, the default), 1 = Dark Atmosphere (the original dark interior).
         private static MelonPreferences_Category s_PrefCategory;
-        private static MelonPreferences_Entry<int> s_PrefInteriorLightingMode;
+        internal static MelonPreferences_Entry<int> s_PrefInteriorLightingMode;
 
         // Whether the clone scene's initial loot roll (RandomSpawnObject) is performed; can be turned off for troubleshooting.
         private static MelonPreferences_Entry<bool> s_PrefEnableInitialLootRoll;
@@ -68,12 +68,12 @@ namespace SeamlessInteriors
         public static bool IsLegacyRemovedHandlingEnabled => s_PrefApplyLegacyRemovedObjects?.Value ?? true;
 
         // Exterior fire effects: chimney smoke and, between dusk and dawn, a glow in the windows and on the snow in front of them while a fire burns inside (see ExteriorFireEffects.cs).
-        private static MelonPreferences_Entry<bool> s_PrefEnableChimneySmoke;
-        private static MelonPreferences_Entry<bool> s_PrefEnableWindowGlow;
-        private static MelonPreferences_Entry<bool> s_PrefWindowGlowFlicker;
-        private static MelonPreferences_Entry<float> s_PrefWindowGlowStrength;
-        private static MelonPreferences_Entry<bool> s_PrefEnableWindowGroundGlow;
-        private static MelonPreferences_Entry<float> s_PrefWindowGroundGlowStrength;
+        internal static MelonPreferences_Entry<bool> s_PrefEnableChimneySmoke;
+        internal static MelonPreferences_Entry<bool> s_PrefEnableWindowGlow;
+        internal static MelonPreferences_Entry<bool> s_PrefWindowGlowFlicker;
+        internal static MelonPreferences_Entry<float> s_PrefWindowGlowStrength;
+        internal static MelonPreferences_Entry<bool> s_PrefEnableWindowGroundGlow;
+        internal static MelonPreferences_Entry<float> s_PrefWindowGroundGlowStrength;
 
         internal static MelonPreferences_Entry<bool> s_PrefEnableWindowPortals;
         internal static MelonPreferences_Entry<bool> s_PrefWindowFrostSnowBuildUp;
@@ -81,12 +81,12 @@ namespace SeamlessInteriors
         internal static MelonPreferences_Entry<float> s_PrefWindowPortalResolutionScale;
         internal static MelonPreferences_Entry<bool> s_PrefClearWindowPanes;
         internal static MelonPreferences_Entry<bool> s_PrefCleanWindowsByHand;
-        private static MelonPreferences_Entry<bool> s_PrefOpenableWindows;
+        internal static MelonPreferences_Entry<bool> s_PrefOpenableWindows;
         internal static bool OpenableWindows => s_PrefOpenableWindows?.Value ?? true;
-        private static MelonPreferences_Entry<bool> s_PrefBreakableGlass;
+        internal static MelonPreferences_Entry<bool> s_PrefBreakableGlass;
         internal static bool BreakableGlass => s_PrefBreakableGlass?.Value ?? true;
-        private const float DEFAULT_INDOOR_MOONLIGHT_SHARE = 0.35f;
-        private static MelonPreferences_Entry<float> s_PrefIndoorMoonlightShare;
+        internal const float DEFAULT_INDOOR_MOONLIGHT_SHARE = 0.35f;
+        internal static MelonPreferences_Entry<float> s_PrefIndoorMoonlightShare;
         internal static float IndoorMoonlightShare => Mathf.Clamp01(s_PrefIndoorMoonlightShare?.Value ?? DEFAULT_INDOOR_MOONLIGHT_SHARE);
         internal static MelonPreferences_Entry<KeyCode> s_PrefDoorWindowCleanKey;
         internal static MelonPreferences_Entry<KeyCode> s_PrefWindowGlassKey;
@@ -105,7 +105,7 @@ namespace SeamlessInteriors
         private static MelonPreferences_Entry<bool> s_PrefFastInteriorToggle;
 
         public static bool IsFastInteriorToggleEnabled => s_PrefFastInteriorToggle?.Value ?? true;
-        private static MelonPreferences_Entry<bool> s_PrefDoorFade;
+        internal static MelonPreferences_Entry<bool> s_PrefDoorFade;
         public static bool IsDoorFadeEnabled => s_PrefDoorFade?.Value ?? true;
 
         // Performance report: writes a summary to the log every 5 seconds (frame time, what the mod spends it on, object-search costs); off by default; Shift+F6 toggles it in developer builds.
@@ -453,7 +453,7 @@ namespace SeamlessInteriors
             // Determine the owner of the global lighting (the clone the player is inside) every frame; the light patches consult it to decide who may write the global ambient.
             long perf = PerfProbe.Begin();
             ClonedInteriorLightingGuard.Tick();
-            PerfProbe.End(PerfProbe.Section.LightGuard, perf);
+            PerfProbe.End(PerfSection.LightGuard, perf);
 
             perf = PerfProbe.Begin();
 
@@ -461,7 +461,7 @@ namespace SeamlessInteriors
 
             TickWindowSystems(tickStart);
 
-            PerfProbe.End(PerfProbe.Section.FrameTicks, perf);
+            PerfProbe.End(PerfSection.FrameTicks, perf);
 
             // Every built clone follows the lighting mode the moment it changes (F8 or settings).
             LightingModeSwitch.TickLightingModeSwitch();
@@ -667,17 +667,17 @@ namespace SeamlessInteriors
             // Keep the cooking pots and fires in closed clones running, since Unity stops their Update once MasterInterior is inactive (see FrozenTime.cs).
             long perf = PerfProbe.Begin();
             FrozenTime.TickClosedInteriorTime();
-            PerfProbe.End(PerfProbe.Section.ClosedTime, perf);
+            PerfProbe.End(PerfSection.ClosedTime, perf);
 
             // Chimney smoke and window glow for buildings with a fire burning inside; runs after the closed-clone time step.
             perf = PerfProbe.Begin();
             ExteriorFireEffects.TickExteriorFireEffects(position);
-            PerfProbe.End(PerfProbe.Section.ExteriorEffects, perf);
+            PerfProbe.End(PerfSection.ExteriorEffects, perf);
 
             // A player something moved out of a building without a door (sleepwalking, a teleport) is taken out of its inside state here (see PlayerLocation.cs).
             perf = PerfProbe.Begin();
             PlayerLocation.TickDoorlessExitDetection(position);
-            PerfProbe.End(PerfProbe.Section.DoorlessExit, perf);
+            PerfProbe.End(PerfSection.DoorlessExit, perf);
 
             // Objects the game put back where a closed building stands are pulled under its clone, in one pass for the whole region (see Visibility.cs).
             Visibility.TickStraySweep(position);
@@ -695,7 +695,7 @@ namespace SeamlessInteriors
             // Runs other mods' components in the context of their own place (PlaceContext.cs).
             perf = PerfProbe.Begin();
             PlaceContext.TickPlaceContext();
-            PerfProbe.End(PerfProbe.Section.PlaceContext, perf);
+            PerfProbe.End(PerfSection.PlaceContext, perf);
 
             // Window light shafts follow the time of day (LightShafts.cs).
             LightShafts.TickWindowLightShafts();
@@ -703,7 +703,7 @@ namespace SeamlessInteriors
             // Safety net for "sheltered from wind and stuck at indoor temperature while standing in the open" (see InsideFlag.cs).
             perf = PerfProbe.Begin();
             InsideFlag.TickPlayerInsideCloneFlagGuard();
-            PerfProbe.End(PerfProbe.Section.FlagGuard, perf);
+            PerfProbe.End(PerfSection.FlagGuard, perf);
 
             // Tell the game the player is in an indoor space, after the guard above so a flag it just cleared releases the registration on the same tick (see IndoorState.cs).
             IndoorState.TickIndoorSpaceRegistration();
@@ -742,7 +742,7 @@ namespace SeamlessInteriors
                 if (!IsTerrainHoleWanted(instance) && !IsTerrainHoleOpen(instance)) continue;
                 SetTerrainHoleState(instance, IsPlayerInsideForTerrainHole(instance, position));
             }
-            PerfProbe.End(PerfProbe.Section.TerrainHole, perf);
+            PerfProbe.End(PerfSection.TerrainHole, perf);
         }
 
         public override void OnLateUpdate()
@@ -784,7 +784,7 @@ namespace SeamlessInteriors
                 PerfProbe.Step("windows-from-inside", viewsStart);
                 OutsideInPortals.TickOutsideInPortals();
             }
-            PerfProbe.End(PerfProbe.Section.LateUpdate, perf);
+            PerfProbe.End(PerfSection.LateUpdate, perf);
         }
 
         // Safety net for the deferred region gear restore: whatever the game's GearManager.Deserialize replay queued runs the moment nothing is loading, one bool read per frame otherwise.
@@ -1789,7 +1789,7 @@ namespace SeamlessInteriors
         {
             if (instance.IsCloningRoutineActive) yield break;
             instance.IsCloningRoutineActive = true;
-            var trace = PerfProbe.Trace.Start();
+            var trace = PerfTrace.Start();
             trace?.Begin();
 
             // First: does the data on disk belong to this playthrough? The game reuses slot names of deleted saves; runs once per save (see SaveIdentity.cs).
@@ -1929,7 +1929,7 @@ namespace SeamlessInteriors
         }
 
         // Checks for pre-mod data, rolls and deduplicates spawns and restores the scene's save data.
-        private static void ImportSavedContents(SeamlessInteriorInstance instance, PerfProbe.Trace trace)
+        private static void ImportSavedContents(SeamlessInteriorInstance instance, PerfTrace trace)
         {
             trace?.Begin();
             long stepStart = PerfProbe.Begin();
@@ -1957,7 +1957,7 @@ namespace SeamlessInteriors
         }
 
         // Rolls the loot and switches the clone on with its renderers off, so container Awake runs.
-        private static void ActivateInteriorUnseen(SeamlessInteriorInstance instance, PerfProbe.Trace trace)
+        private static void ActivateInteriorUnseen(SeamlessInteriorInstance instance, PerfTrace trace)
         {
             long stepStart = PerfProbe.Begin();
 
@@ -2018,7 +2018,7 @@ namespace SeamlessInteriors
         }
 
         // Weather, perimeter and lightmaps of the room; returns the last step's timestamp.
-        private static long PrepareRoomEnvironment(SeamlessInteriorInstance instance, bool playerSavedInside, PerfProbe.Trace trace)
+        private static long PrepareRoomEnvironment(SeamlessInteriorInstance instance, bool playerSavedInside, PerfTrace trace)
         {
             // Do not enable the renderers yet: lightmap stripping and the environment fix come first.
 
@@ -2052,7 +2052,7 @@ namespace SeamlessInteriors
         }
 
         // Marks the building as built, runs the follow-up cleanups and returns the last step's timestamp.
-        private static long HandOverBuiltBuilding(SeamlessInteriorInstance instance, PerfProbe.Trace trace, long stepStart)
+        private static long HandOverBuiltBuilding(SeamlessInteriorInstance instance, PerfTrace trace, long stepStart)
         {
             // Otherwise the renderers stay off - they come up in the batched
             // Environment.UpdateGlobalEnvironment call.
@@ -2085,7 +2085,7 @@ namespace SeamlessInteriors
         }
 
         // Asks for the contents, starts the visibility watchdog and shows a building finished during play.
-        private static void FinishBuilding(SeamlessInteriorInstance instance, bool playerSavedInside, PerfProbe.Trace trace, long stepStart)
+        private static void FinishBuilding(SeamlessInteriorInstance instance, bool playerSavedInside, PerfTrace trace, long stepStart)
         {
             // Content: placed furniture, loose items, container contents and the interaction and junk state, from the mod's own JSON per building; filled lazily (Hydration.cs) except for the building the player saved inside.
             if (IsLazyContentEnabled && !playerSavedInside)

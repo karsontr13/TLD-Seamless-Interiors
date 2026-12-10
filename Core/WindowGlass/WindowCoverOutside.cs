@@ -28,7 +28,7 @@ namespace SeamlessInteriors
         internal static void BuildOutsideCoverWindow(SeamlessInteriorInstance instance, int apertureIndex)
         {
             long sectionStart = PerfProbe.Begin();
-            try { BuildOutsideCoverWindowTimed(instance, apertureIndex); } finally { PerfProbe.End(PerfProbe.Section.CoverBuild, sectionStart); }
+            try { BuildOutsideCoverWindowTimed(instance, apertureIndex); } finally { PerfProbe.End(PerfSection.CoverBuild, sectionStart); }
         }
 
         private static void BuildOutsideCoverWindowTimed(SeamlessInteriorInstance instance, int apertureIndex)
@@ -46,7 +46,7 @@ namespace SeamlessInteriors
 
             // Across runs the room's way (the building's right is the room's left), so the room's
             // frost pattern lands where it is seen from inside.
-            var layer = new CoverLayers.WindowCoverLayer { Opening = apertureIndex, Seed = apertureIndex, FrostSize = COVER_OUTSIDE_FROST_SIZE };
+            var layer = new WindowCoverLayer { Opening = apertureIndex, Seed = apertureIndex, FrostSize = COVER_OUTSIDE_FROST_SIZE };
             Vector3 across = -pane.Right;
             Vector3 frostCenter = pane.Center + pane.Right * ((glass.x + glass.y) * 0.5f) + pane.Up * ((glass.z + glass.w) * 0.5f)
                                 + pane.Outward * (pane.Toward + OutsideInPortals.OUTSIDE_IN_FROST_PROUD_OF_QUAD);
@@ -233,7 +233,7 @@ namespace SeamlessInteriors
 
         // The bank follows the record right away. A bank is a few milliseconds; held to two updates a
         // second with the frost, the last window's snow came eight seconds after the building was dressed.
-        private static void FollowOutsideBank(CoverLayers.WindowCoverLayer layer, int aperture)
+        private static void FollowOutsideBank(WindowCoverLayer layer, int aperture)
         {
             if (layer.BankGameObject == null) return;
             float frost, snow;
@@ -250,7 +250,7 @@ namespace SeamlessInteriors
         internal static void TickOutsideCovers(bool live)
         {
             long perf = PerfProbe.Begin();
-            try { TickOutsideCoversTimed(live); } finally { PerfProbe.End(PerfProbe.Section.CoverOutside, perf); }
+            try { TickOutsideCoversTimed(live); } finally { PerfProbe.End(PerfSection.CoverOutside, perf); }
         }
 
         private static void TickOutsideCoversTimed(bool live)

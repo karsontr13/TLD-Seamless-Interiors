@@ -59,7 +59,7 @@ namespace SeamlessInteriors
         {
             long timingStart = PerfProbe.Begin();
             string guid = ReadSharedGuid(gameObject);
-            PerfProbe.Timed(PerfProbe.CoopCall.GuidOfObject, timingStart);
+            PerfProbe.Timed(PerfCoopCall.GuidOfObject, timingStart);
             return guid;
         }
 
@@ -100,7 +100,7 @@ namespace SeamlessInteriors
         {
             long timingStart = PerfProbe.Begin();
             GameObject found = SearchBySharedGuid(guid);
-            PerfProbe.Timed(PerfProbe.CoopCall.GuidSearch, timingStart);
+            PerfProbe.Timed(PerfCoopCall.GuidSearch, timingStart);
             return found;
         }
 
@@ -122,7 +122,7 @@ namespace SeamlessInteriors
 
             long indexStart = PerfProbe.Begin();
             IndexRoomGuids();
-            PerfProbe.Timed(PerfProbe.CoopCall.GuidIndex, indexStart);
+            PerfProbe.Timed(PerfCoopCall.GuidIndex, indexStart);
             if (s_SharedGuidObjects.TryGetValue(guid, out found) && found != null) return found;
 
             s_MissingGuids[guid] = Time.unscaledTime + MISSING_GUID_RETRY_SECONDS;
@@ -134,7 +134,7 @@ namespace SeamlessInteriors
         {
             long timingStart = PerfProbe.Begin();
             Fire fire = SearchFireBySharedGuid(guid);
-            PerfProbe.Timed(PerfProbe.CoopCall.FireSearch, timingStart);
+            PerfProbe.Timed(PerfCoopCall.FireSearch, timingStart);
             return fire;
         }
 
@@ -200,7 +200,7 @@ namespace SeamlessInteriors
         {
             long timingStart = PerfProbe.Begin();
             bool present = IsSwitchedOnApartFromRooms(gameObject);
-            PerfProbe.Timed(PerfProbe.CoopCall.PresenceCheck, timingStart);
+            PerfProbe.Timed(PerfCoopCall.PresenceCheck, timingStart);
             return present;
         }
 

@@ -310,7 +310,7 @@ namespace SeamlessInteriors
         private static readonly FieldInfo s_EventSnapshot =
             typeof(MelonEventBase<LemonAction<int, string>>).GetField("cachedActionsArray", SHIELD_FIELD_FLAGS);
         // Reached by reflection: its MethodInfo overload cannot be bound from a net472 project.
-        private static readonly MethodInfo s_EventUnsubscribe =
+        internal static readonly MethodInfo s_EventUnsubscribe =
             typeof(MelonEventBase<LemonAction<int, string>>).GetMethod("Unsubscribe", new[] { typeof(LemonAction<int, string>) });
         private static FieldInfo s_ActionDelegate;
         private static FieldInfo s_ActionOneShot;
@@ -323,45 +323,6 @@ namespace SeamlessInteriors
         private static string s_TemplateCheckScene;
         private static int s_TemplateCheckFrame = -1;
         private static bool s_TemplateCheckAnswer;
-
-        // Exceptions pass through, so MelonLoader still reports them under the mod they came from.
-        private sealed class SceneEventGate
-        {
-            private readonly LemonAction<int, string> m_Inner;
-            private readonly string m_EventName;
-            private readonly object m_OneShotEvent;
-
-            internal SceneEventGate(LemonAction<int, string> inner, string eventName, object oneShotEvent)
-            {
-                m_Inner = inner;
-                m_EventName = eventName;
-                m_OneShotEvent = oneShotEvent;
-            }
-
-            internal void Forward(int buildIndex, string sceneName)
-            {
-                if (IsShieldedTemplate(sceneName, m_EventName)) return;
-
-                // While a mod handles a scene event it sees the real scene, not the building's interior.
-                s_DispatchingSceneEvents++;
-                try
-                {
-                    if (m_OneShotEvent == null)
-                    {
-                        m_Inner(buildIndex, sceneName);
-                        return;
-                    }
-
-                    // A one-shot subscriber leaves only after a scene it was allowed to see.
-                    try { m_Inner(buildIndex, sceneName); }
-                    finally { s_EventUnsubscribe.Invoke(m_OneShotEvent, new object[] { new LemonAction<int, string>(Forward) }); }
-                }
-                finally
-                {
-                    s_DispatchingSceneEvents--;
-                }
-            }
-        }
 
         internal static void InstallSceneEventShield(SeamlessInteriorsMod mod)
         {
@@ -436,7 +397,7 @@ namespace SeamlessInteriors
             return owner != null && owner.Assembly == typeof(SeamlessInteriorsMod).Assembly;
         }
 
-        private static bool IsShieldedTemplate(string sceneName, string eventName)
+        internal static bool IsShieldedTemplate(string sceneName, string eventName)
         {
             if (!IsTemplateSceneCached(sceneName)) return false;
 
@@ -488,7 +449,7 @@ namespace SeamlessInteriors
         }
 
         internal static void EndRealScenes(bool previous) => IsSceneViewBypassed = previous;
-        private static int s_DispatchingSceneEvents;
+        internal static int s_DispatchingSceneEvents;
         private static string s_ViewInteriorScene;
         private static string s_ViewRegionScene;
         private static int s_RealSceneFrame = -1;
@@ -667,7 +628,7 @@ namespace SeamlessInteriors
         private static object s_FiresHook;
         private static object s_WoodStovesHook;
         private static object s_CampfiresHook;
-        private static bool s_WorldViewFailed;
+        internal static bool s_WorldViewFailed;
         private static readonly WorldList<Fire> s_FiresView = new WorldList<Fire>();
         private static readonly WorldList<WoodStove> s_WoodStovesView = new WorldList<WoodStove>();
         private static readonly WorldList<Campfire> s_CampfiresView = new WorldList<Campfire>();
@@ -723,45 +684,6 @@ namespace SeamlessInteriors
 
             string id;
             return s_BuildingRoots.TryGetValue(transform.root.gameObject.GetInstanceID(), out id) ? id : null;
-        }
-
-        // One filtered copy per list, refilled at most once a frame; mods always get the same object.
-        private sealed class WorldList<T> where T : Component
-        {
-            private Il2CppSystem.Collections.Generic.List<T> m_View;
-            private int m_Frame = -1;
-            private string m_Building;
-
-            internal Il2CppSystem.Collections.Generic.List<T> Filter(Il2CppSystem.Collections.Generic.List<T> real)
-            {
-                if (real == null || IsSceneViewBypassed || s_WorldViewFailed || InteriorRegistry.ActiveInteriors.Count == 0) return real;
-
-                string building = PlaceContext.ViewBuilding();
-                int frame = Time.frameCount;
-                if (m_View != null && m_Frame == frame && m_Building == building) return m_View;
-
-                try
-                {
-                    if (m_View == null) m_View = new Il2CppSystem.Collections.Generic.List<T>();
-                    m_View.Clear();
-                    int count = real.Count;
-                    for (int index = 0; index < count; index++)
-                    {
-                        T item = real[index];
-                        Component component = item;
-                        if (component != null && BuildingOf(component.transform) == building) m_View.Add(item);
-                    }
-                    m_Frame = frame;
-                    m_Building = building;
-                    return m_View;
-                }
-                catch (Exception exception)
-                {
-                    s_WorldViewFailed = true;
-                    ModLogger.ErrorOnce("[WORLD-VIEW] Switched off, mods now see the full list", exception);
-                    return real;
-                }
-            }
         }
 
         // Save name guard: if a mod hands a building's scene name back to the game as the loaded scene, the loaded region's name is written instead.

@@ -124,7 +124,7 @@ namespace SeamlessInteriors
             // Measured apart from the filtering below: the two have very different fixes.
             long perf = PerfProbe.Begin();
             string caller = ModCaller();
-            PerfProbe.Scanned(PerfProbe.Scan.ViewCaller, count, perf);
+            PerfProbe.Scanned(PerfScan.ViewCaller, count, perf);
             if (caller == null) return found;
 
             string building = PlaceContext.ViewBuilding();
@@ -143,7 +143,7 @@ namespace SeamlessInteriors
                 Transform transform = components ? new Component(item).transform : new GameObject(item).transform;
                 if (transform == null || IsVisibleToMods(transform, building, inside)) kept.Add(item);
             }
-            PerfProbe.Scanned(PerfProbe.Scan.ViewFilter, count, perf);
+            PerfProbe.Scanned(PerfScan.ViewFilter, count, perf);
             if (kept.Count == count) return found;
 
             if (!s_ReportedObjectView || (ModLogger.IsVerbose && s_ObjectViewLogs < OBJECT_VIEW_LOG_LIMIT))

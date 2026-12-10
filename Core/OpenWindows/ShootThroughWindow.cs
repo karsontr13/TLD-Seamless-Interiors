@@ -62,14 +62,14 @@ namespace SeamlessInteriors
         private static readonly System.Collections.Generic.List<Rigidbody> s_ThrownIn = new System.Collections.Generic.List<Rigidbody>();
         private static readonly System.Collections.Generic.List<float> s_ThrownInSince = new System.Collections.Generic.List<float>();
         private static readonly System.Collections.Generic.List<float> s_ThrownInStill = new System.Collections.Generic.List<float>();
-        private static OutsideInBuildings.OutsideInBuilding s_ThrownInRoom;
+        private static OutsideInBuilding s_ThrownInRoom;
 
         internal static bool RoomHeldSolidForThrownIn(GameObject interior)
         {
             return s_ThrownIn.Count > 0 && s_ThrownInRoom != null && s_ThrownInRoom.Instance != null && s_ThrownInRoom.Instance.MasterInterior == interior;
         }
 
-        private static void HoldRoomSolidFor(OutsideInBuildings.OutsideInBuilding outsideInBuilding, Rigidbody rigidbody)
+        private static void HoldRoomSolidFor(OutsideInBuilding outsideInBuilding, Rigidbody rigidbody)
         {
             if (!s_ThrownIn.Contains(rigidbody)) { s_ThrownIn.Add(rigidbody); s_ThrownInSince.Add(Time.time); s_ThrownInStill.Add(-1f); }
             s_ThrownInRoom = outsideInBuilding;
@@ -78,7 +78,7 @@ namespace SeamlessInteriors
         }
 
         // The view in draws only the room's layer, so a thrown flare's renderers join the room's layer and record; only parts with no solid collider move while in flight.
-        private static void ShowThrownInView(OutsideInBuildings.OutsideInBuilding outsideInBuilding, Rigidbody rigidbody, bool atRest)
+        private static void ShowThrownInView(OutsideInBuilding outsideInBuilding, Rigidbody rigidbody, bool atRest)
         {
             if (outsideInBuilding == null || rigidbody == null) return;
             foreach (var renderer in rigidbody.GetComponentsInChildren<Renderer>(true))
@@ -129,7 +129,7 @@ namespace SeamlessInteriors
             if (s_ThrownIn.Count == 0) s_ThrownInRoom = null;
         }
 
-        private static bool FindOutsideOpenWindowCrossing(Vector3 from, Vector3 direction, float maximumDistance, out Vector3 inRoom, out int roomWindow, out OutsideInBuildings.OutsideInBuilding room)
+        private static bool FindOutsideOpenWindowCrossing(Vector3 from, Vector3 direction, float maximumDistance, out Vector3 inRoom, out int roomWindow, out OutsideInBuilding room)
         {
             inRoom = Vector3.zero; roomWindow = -1; room = null;
             float bestDistance = float.MaxValue;
@@ -334,7 +334,7 @@ namespace SeamlessInteriors
                 int best = PlayerLocation.IsPlayerInside ? FindOpenWindowCrossing(from, segmentDirection, length, out float distanceAlongRay, out Vector3 hit) : -1;
                 if (best < 0)
                 {
-                    Vector3 inRoom; int roomWindow; OutsideInBuildings.OutsideInBuilding room;
+                    Vector3 inRoom; int roomWindow; OutsideInBuilding room;
                     if (!FindOutsideOpenWindowCrossing(from, segmentDirection, length, out inRoom, out roomWindow, out room))
                     {
                         if (!BrokenGlass.FindOutsideGlassCrossing(from, segmentDirection, length, out inRoom, out roomWindow, out room, out int aperture, out int breakPart, out float glassDistance)) return false;

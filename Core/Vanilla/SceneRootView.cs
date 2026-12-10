@@ -169,7 +169,7 @@ namespace SeamlessInteriors
             {
                 long perf = PerfProbe.Begin();
                 string caller = ObjectView.ModCaller(hook, true);
-                PerfProbe.Scanned(PerfProbe.Scan.ViewCaller, 0, perf);
+                PerfProbe.Scanned(PerfScan.ViewCaller, 0, perf);
                 if (caller == null) return false;
 
                 if (!s_ReportedRootView)
@@ -270,7 +270,7 @@ namespace SeamlessInteriors
             {
                 VanillaView.EndRealScenes(previous);
             }
-            PerfProbe.Scanned(PerfProbe.Scan.RootView, real.Length, perf);
+            PerfProbe.Scanned(PerfScan.RootView, real.Length, perf);
 
             s_RootsCache[scene.handle] = view;
             return view;

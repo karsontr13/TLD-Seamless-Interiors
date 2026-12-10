@@ -90,28 +90,28 @@ namespace SeamlessInteriors
                 long perf = PerfProbe.Begin();
                 // Placed-object positions for every building.
                 SaveData.SaveAllPlaceablePositions();
-                PerfProbe.End(PerfProbe.Section.SavePlaceables, perf);
+                PerfProbe.End(PerfSection.SavePlaceables, perf);
 
                 perf = PerfProbe.Begin();
                 // Loose GearItems sitting in deactivated clone scenes.
                 SaveData.SaveAllInactiveSceneGearItems();
-                PerfProbe.End(PerfProbe.Section.SaveGear, perf);
+                PerfProbe.End(PerfSection.SaveGear, perf);
 
                 perf = PerfProbe.Begin();
                 // Container contents inside clone scenes.
                 SaveData.SaveAllContainerData();
-                PerfProbe.End(PerfProbe.Section.SaveContainers, perf);
+                PerfProbe.End(PerfSection.SaveContainers, perf);
 
                 perf = PerfProbe.Begin();
                 // State of broken / harvested / opened objects
                 // (BreakDown, Harvestable, Smashable, OpenClose, Lock).
                 InteractiveState.SaveAllInteractiveStates();
-                PerfProbe.End(PerfProbe.Section.SaveState, perf);
+                PerfProbe.End(PerfSection.SaveState, perf);
 
                 perf = PerfProbe.Begin();
                 // Safehouse "clear junk" (R) state.
                 Junk.SaveAllJunkStates();
-                PerfProbe.End(PerfProbe.Section.SaveJunk, perf);
+                PerfProbe.End(PerfSection.SaveJunk, perf);
 
                 // Which windows are frosted and which have been cleaned.
                 WindowFrostState.SaveAllWindowStates();
@@ -126,7 +126,7 @@ namespace SeamlessInteriors
             finally
             {
                 SceneScan.End();
-                PerfProbe.End(PerfProbe.Section.Save, savePerf);
+                PerfProbe.End(PerfSection.Save, savePerf);
             }
         }
     }

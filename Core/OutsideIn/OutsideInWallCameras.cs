@@ -44,7 +44,7 @@ namespace SeamlessInteriors
             s_OutsideInPlaneShown.Clear();
         }
 
-        private static OutsideInWallGrid EnsureOutsideInPlaneQuad(OutsideInBuildings.OutsideInBuilding outsideInBuilding, int index)
+        private static OutsideInWallGrid EnsureOutsideInPlaneQuad(OutsideInBuilding outsideInBuilding, int index)
         {
             var grid = outsideInBuilding.WallGrids[index];
             if (grid != null && grid.Quad != null && grid.Plain) return grid;
@@ -72,7 +72,7 @@ namespace SeamlessInteriors
         }
 
         // Draws the group into the slot now. False when nothing of it is on screen.
-        private static bool RenderOutsideInPlaneGroup(OutsideInBuildings.OutsideInBuilding outsideInBuilding, OutsideInWallGroup group, int slot, Camera main, Vector3 eye)
+        private static bool RenderOutsideInPlaneGroup(OutsideInBuilding outsideInBuilding, OutsideInWallGroup group, int slot, Camera main, Vector3 eye)
         {
             // The plane's frame: the first member's. Members stand within WallCameras.WallSamePlane of it.
             var reference = OutsideInViewOf(outsideInBuilding.Apertures[group.Members[0]]);
@@ -169,7 +169,7 @@ namespace SeamlessInteriors
 
         private static bool s_OutsideInWallFaulted;
         private static int s_OutsideInWallFrame = -1;
-        private static OutsideInBuildings.OutsideInBuilding[] s_OutsideInSlotWallBuilding;
+        private static OutsideInBuilding[] s_OutsideInSlotWallBuilding;
         private static int[] s_OutsideInSlotWallGroup;
         private static readonly List<MeshRenderer> s_OutsideInWallShown = new List<MeshRenderer>();
         internal static readonly List<Renderer> s_OutsideInWallSwitchedOff = new List<Renderer>();
@@ -212,7 +212,7 @@ namespace SeamlessInteriors
 
         // ─── SETUP, PER BUILDING, ON FIRST NEED ───
 
-        internal static void EnsureOutsideInWallGroups(OutsideInBuildings.OutsideInBuilding outsideInBuilding)
+        internal static void EnsureOutsideInWallGroups(OutsideInBuilding outsideInBuilding)
         {
             if (outsideInBuilding.WallGroups != null && outsideInBuilding.WallBuiltFit == OutsideInPortals.OutsideInViewFit && outsideInBuilding.WallBuiltToward == OutsideInPortals.OutsideInViewTowardViewer
                 && outsideInBuilding.WallBuiltPaired == outsideInBuilding.PairedCount && outsideInBuilding.WallBuiltCount == outsideInBuilding.Apertures.Count
@@ -275,7 +275,7 @@ namespace SeamlessInteriors
         }
 
         // The building's hand-made groups of windows seen from outside.
-        private static int AddHandMadeViewInGroups(OutsideInBuildings.OutsideInBuilding outsideInBuilding, int apertureCount, bool[] valid, ShellAperture[] views)
+        private static int AddHandMadeViewInGroups(OutsideInBuilding outsideInBuilding, int apertureCount, bool[] valid, ShellAperture[] views)
         {
             // The building's hand-made groups first; the rules then group what is left.
             int handMade = 0;
@@ -303,7 +303,7 @@ namespace SeamlessInteriors
         }
 
         // Groups the remaining windows that share a wall and nearly the same view into the room.
-        private static void AddRuleViewInGroups(int apertureCount, bool[] valid, OutsideInBuildings.OutsideInBuilding outsideInBuilding, ShellAperture[] views, Matrix4x4[] maps, Vector2[] fits)
+        private static void AddRuleViewInGroups(int apertureCount, bool[] valid, OutsideInBuilding outsideInBuilding, ShellAperture[] views, Matrix4x4[] maps, Vector2[] fits)
         {
             var groupingOrder = WallCameras.WallGroupingOrder(apertureCount, index => valid[index] && outsideInBuilding.ApertureWallGroup[index] < 0, index => views[index].Outward, index => Vector3.Dot(views[index].Center, views[index].Outward),
                                                   index => new Vector3(maps[index].m03, maps[index].m13, maps[index].m23));
@@ -342,7 +342,7 @@ namespace SeamlessInteriors
             }
         }
 
-        internal static void DestroyOutsideInWall(OutsideInBuildings.OutsideInBuilding outsideInBuilding)
+        internal static void DestroyOutsideInWall(OutsideInBuilding outsideInBuilding)
         {
             if (outsideInBuilding == null) return;
             if (outsideInBuilding.WallGrids != null)
@@ -377,7 +377,7 @@ namespace SeamlessInteriors
         }
 
         // While a building's cameras are on, each window model is held at its detailed version so the far-away model's glass does not cover the view; released when they switch off.
-        internal static void PinOutsideInWindowModels(OutsideInBuildings.OutsideInBuilding outsideInBuilding, bool pin)
+        internal static void PinOutsideInWindowModels(OutsideInBuilding outsideInBuilding, bool pin)
         {
             if (!pin)
             {
@@ -405,7 +405,7 @@ namespace SeamlessInteriors
         }
 
         // The room's painted outside (GLB_GlowExt backdrop) is switched off only while a view-in camera renders.
-        internal static List<Renderer> OutsideInBackdrops(OutsideInBuildings.OutsideInBuilding outsideInBuilding)
+        internal static List<Renderer> OutsideInBackdrops(OutsideInBuilding outsideInBuilding)
         {
             if (outsideInBuilding.Backdrops != null) return outsideInBuilding.Backdrops;
             outsideInBuilding.Backdrops = new List<Renderer>();
@@ -442,7 +442,7 @@ namespace SeamlessInteriors
             off.Clear();
         }
 
-        private static OutsideInWallGrid EnsureOutsideInWallGrid(OutsideInBuildings.OutsideInBuilding outsideInBuilding, int index, ShellAperture shellAperture)
+        private static OutsideInWallGrid EnsureOutsideInWallGrid(OutsideInBuilding outsideInBuilding, int index, ShellAperture shellAperture)
         {
             var grid = outsideInBuilding.WallGrids[index];
             if (grid != null && grid.Quad != null && !grid.Plain) return grid;
@@ -472,7 +472,7 @@ namespace SeamlessInteriors
         }
 
         // A hand-made group's room objects, by name: the name itself or one of its "(n)" clones.
-        private static void FindOutsideInWallHiddenByName(OutsideInBuildings.OutsideInBuilding outsideInBuilding, OutsideInWallGroup group)
+        private static void FindOutsideInWallHiddenByName(OutsideInBuilding outsideInBuilding, OutsideInWallGroup group)
         {
             group.Hidden = new List<Renderer>();
             if (group.HideByName == null) return;
@@ -496,7 +496,7 @@ namespace SeamlessInteriors
         }
 
         // For a hand-made group, picks the room piece named with the middle nearest the group's glass; its named children are hidden and its named materials cleared while the group renders.
-        private static void FindNearestCopyPieces(OutsideInBuildings.OutsideInBuilding outsideInBuilding, OutsideInWallGroup group)
+        private static void FindNearestCopyPieces(OutsideInBuilding outsideInBuilding, OutsideInWallGroup group)
         {
             group.ClearOn = null; group.ClearSlots = null;
             var hand = group.HandRow;
@@ -548,7 +548,7 @@ namespace SeamlessInteriors
         }
 
         // Draws ClearOn with its ClearSlots transparent; returns what to put back, or null.
-        private static Il2CppReferenceArray<Material> ClearNearestCopy(OutsideInBuildings.OutsideInBuilding outsideInBuilding, OutsideInWallGroup group)
+        private static Il2CppReferenceArray<Material> ClearNearestCopy(OutsideInBuilding outsideInBuilding, OutsideInWallGroup group)
         {
             if (group.ClearOn == null || group.ClearSlots == null || outsideInBuilding.HiddenPaneMaterial == null) return null;
             var saved = group.ClearOn.sharedMaterials;
@@ -560,7 +560,7 @@ namespace SeamlessInteriors
         }
 
         // The room's pieces wholly on the viewer's side of any member's window, near it; Renderer.bounds misses a turned room, so hand-made groups name their objects.
-        private static void FindOutsideInWallHidden(OutsideInBuildings.OutsideInBuilding outsideInBuilding, OutsideInWallGroup group)
+        private static void FindOutsideInWallHidden(OutsideInBuilding outsideInBuilding, OutsideInWallGroup group)
         {
             group.Hidden = new List<Renderer>();
             Vector3 outward = group.RoomOutward;
@@ -588,7 +588,7 @@ namespace SeamlessInteriors
         {
             if (s_OutsideInSlotWallBuilding == null || s_OutsideInSlotWallBuilding.Length != OutsideInPortals.s_OutsideInSlotCount)
             {
-                s_OutsideInSlotWallBuilding = new OutsideInBuildings.OutsideInBuilding[OutsideInPortals.s_OutsideInSlotCount];
+                s_OutsideInSlotWallBuilding = new OutsideInBuilding[OutsideInPortals.s_OutsideInSlotCount];
                 s_OutsideInSlotWallGroup = new int[OutsideInPortals.s_OutsideInSlotCount];
             }
             for (int deepIndex = 0; deepIndex < s_OutsideInSlotWallGroup.Length; deepIndex++) { s_OutsideInSlotWallBuilding[deepIndex] = null; s_OutsideInSlotWallGroup[deepIndex] = -1; }
@@ -596,7 +596,7 @@ namespace SeamlessInteriors
         }
 
         // 1: the pane's group took this slot. 0: grouped but takes no slot. -1: not grouped, the per-pane camera draws it.
-        internal static int ClaimOutsideInWallSlot(OutsideInBuildings.OutsideInBuilding outsideInBuilding, int index, int slot, bool wanted)
+        internal static int ClaimOutsideInWallSlot(OutsideInBuilding outsideInBuilding, int index, int slot, bool wanted)
         {
             EnsureOutsideInWallGroups(outsideInBuilding);
             int groupIndex = outsideInBuilding.ApertureWallGroup[index];
@@ -682,7 +682,7 @@ namespace SeamlessInteriors
             finally { OutsideInBuildings.BindOutsideIn(bound); }
         }
 
-        private static void DrawOutsideInWallGroup(OutsideInBuildings.OutsideInBuilding outsideInBuilding, OutsideInWallGroup group, int slot)
+        private static void DrawOutsideInWallGroup(OutsideInBuilding outsideInBuilding, OutsideInWallGroup group, int slot)
         {
             Camera main = GameManager.GetMainCamera();
             if (main == null) return;

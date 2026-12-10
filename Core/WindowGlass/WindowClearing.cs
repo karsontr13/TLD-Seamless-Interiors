@@ -48,7 +48,7 @@ namespace SeamlessInteriors
         internal static void TickWindowClearing()
         {
             long perf = PerfProbe.Begin();
-            try { TickWindowClearingTimed(); } finally { PerfProbe.End(PerfProbe.Section.CoverClean, perf); }
+            try { TickWindowClearingTimed(); } finally { PerfProbe.End(PerfSection.CoverClean, perf); }
         }
 
         private static void TickWindowClearingTimed()

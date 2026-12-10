@@ -117,7 +117,7 @@ namespace SeamlessInteriors
             int ran, created, sceneLocal;
             RunBuildingLoad(instance, record, sceneHook ? s_PlayerObjectHook : null, GameManager.m_Instance, lights,
                             out ran, out created, out sceneLocal);
-            PerfProbe.End(PerfProbe.Section.ModLoad, perf);
+            PerfProbe.End(PerfSection.ModLoad, perf);
 
             string line = $"{LOAD_TAG} {record.BuildingId}: interior scene loaded for mods - {ran} patches ran, {created} objects added " +
                           $"({sceneLocal} of them in scene coordinates), {record.ActiveBefore.Count} objects changed visibility.";
@@ -209,7 +209,7 @@ namespace SeamlessInteriors
 
             // New items get the same kind of fixed id as the template's, so a reload rolls into the same save keys.
             if (created > 0) Spawning.GenerateDeterministicPDIDs(instance.MasterInterior, instance.Config.ResolvedInstanceId);
-            PerfProbe.End(PerfProbe.Section.ModFirstBuild, perf);
+            PerfProbe.End(PerfSection.ModFirstBuild, perf);
 
             string line = $"{LOAD_TAG} {instance.Config.ResolvedInstanceId}: loaded for mods at first build - {ran} patches ran, " +
                           $"{created} objects added to the building ({sceneLocal} of them in scene coordinates).";

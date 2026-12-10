@@ -81,7 +81,7 @@ namespace SeamlessInteriors
             if (s_BatchDepth > 0 && s_Gear != null) return s_Gear;
             long perf = Probe.Begin();
             var gearItems = UnityEngine.Object.FindObjectsOfType<Il2Cpp.GearItem>(true);
-            Probe.Scanned(Probe.Scan.SceneGear, gearItems.Length, perf);
+            Probe.Scanned(PerfScan.SceneGear, gearItems.Length, perf);
             if (s_BatchDepth > 0) s_Gear = gearItems;
             return gearItems;
         }
@@ -92,7 +92,7 @@ namespace SeamlessInteriors
             if (s_BatchDepth > 0 && s_Placeables != null) return s_Placeables;
             long perf = Probe.Begin();
             var placeables = UnityEngine.Object.FindObjectsOfType<Il2CppTLD.Placement.Placeable>(true);
-            Probe.Scanned(Probe.Scan.ScenePlaceables, placeables.Length, perf);
+            Probe.Scanned(PerfScan.ScenePlaceables, placeables.Length, perf);
             if (s_BatchDepth > 0) s_Placeables = placeables;
             return placeables;
         }
@@ -102,7 +102,7 @@ namespace SeamlessInteriors
             if (s_BatchDepth > 0 && s_Containers != null) return s_Containers;
             long perf = Probe.Begin();
             var containers = UnityEngine.Object.FindObjectsOfType<Il2Cpp.Container>(true);
-            Probe.Scanned(Probe.Scan.SceneContainers, containers.Length, perf);
+            Probe.Scanned(PerfScan.SceneContainers, containers.Length, perf);
             if (s_BatchDepth > 0) s_Containers = containers;
             return containers;
         }
@@ -115,7 +115,7 @@ namespace SeamlessInteriors
 
             long perf = Probe.Begin();
             var renderers = UnityEngine.Object.FindObjectsOfType<Renderer>();
-            Probe.Scanned(Probe.Scan.SceneRenderers, renderers.Length, perf);
+            Probe.Scanned(PerfScan.SceneRenderers, renderers.Length, perf);
             if (shared) s_Renderers = renderers;
             return renderers;
         }

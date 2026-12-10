@@ -523,77 +523,6 @@ namespace SeamlessInteriors
             return worldVertices;
         }
 
-        // A frame mesh's room-facing flat faces, in (A, B) from origin, to read its texture and material at a point.
-        internal sealed class FrameFaces
-        {
-            private readonly Vector2[] ProjectedPoints, TextureCoordinates;
-            private readonly float[] OutwardDistances;
-            private readonly int[] Triangles;
-            public readonly Mesh Mesh;
-
-            public FrameFaces(MeshFilter meshFilter, Vector3 origin, Vector3 firstAxis, Vector3 secondAxis, Vector3 outwardDirection)
-            {
-                Mesh = meshFilter.sharedMesh;
-                var world = WorldVerts(meshFilter);
-                TextureCoordinates = Mesh.uv;
-                Triangles = Mesh.triangles;
-                ProjectedPoints = new Vector2[world.Length];
-                OutwardDistances = new float[world.Length];
-                for (int index = 0; index < world.Length; index++)
-                {
-                    Vector3 cornerOffset = NoGarbageMath.Sub(world[index], origin);
-                    // Field by field: a Vector2 constructor is a call into the game, once a point.
-                    Vector2 projected = default(Vector2);
-                    projected.x = NoGarbageMath.Dot(cornerOffset, firstAxis); projected.y = NoGarbageMath.Dot(cornerOffset, secondAxis);
-                    ProjectedPoints[index] = projected;
-                    OutwardDistances[index] = NoGarbageMath.Dot(cornerOffset, outwardDirection);
-                }
-            }
-
-            // The texture point on the room-most face at (a, b), or fallback when no face lies there; tri is that
-            // face's first index in the triangle list, or -1.
-            public Vector2 TextureCoordinateAt(Vector2 at, Vector2 fallback, out int triangle)
-            {
-                triangle = -1;
-                if (TextureCoordinates.Length != ProjectedPoints.Length) return fallback;
-                float best = float.MaxValue;
-                Vector2 bestTextureCoordinate = fallback;
-                for (int triangleStart = 0; triangleStart + 2 < Triangles.Length; triangleStart += 3)
-                {
-                    int firstIndex = Triangles[triangleStart], secondIndex = Triangles[triangleStart + 1], thirdIndex = Triangles[triangleStart + 2];
-                    // Flat faces facing the room only, near the glass.
-                    if (OutwardDistances[firstIndex] > 0.01f || OutwardDistances[firstIndex] < -0.15f || System.Math.Abs(OutwardDistances[firstIndex] - OutwardDistances[secondIndex]) > 0.003f || System.Math.Abs(OutwardDistances[firstIndex] - OutwardDistances[thirdIndex]) > 0.003f || OutwardDistances[firstIndex] >= best) continue;
-                    Vector2 corner = ProjectedPoints[firstIndex], secondCorner = ProjectedPoints[secondIndex], thirdCorner = ProjectedPoints[thirdIndex];
-                    Vector2 firstEdge = new Vector2(secondCorner.x - corner.x, secondCorner.y - corner.y), secondEdge = new Vector2(thirdCorner.x - corner.x, thirdCorner.y - corner.y);
-                    Vector2 pointOffset = new Vector2(at.x - corner.x, at.y - corner.y);
-                    float determinant = firstEdge.x * secondEdge.y - secondEdge.x * firstEdge.y;
-                    if (System.Math.Abs(determinant) < 1e-8f) continue;
-                    float firstWeight = (pointOffset.x * secondEdge.y - secondEdge.x * pointOffset.y) / determinant, secondWeight = (firstEdge.x * pointOffset.y - pointOffset.x * firstEdge.y) / determinant;
-                    if (firstWeight < 0f || secondWeight < 0f || firstWeight + secondWeight > 1f) continue;
-                    best = OutwardDistances[firstIndex];
-                    triangle = triangleStart;
-                    float cornerWeight = 1f - firstWeight - secondWeight;
-                    Vector2 cornerTexture = TextureCoordinates[firstIndex], secondTexture = TextureCoordinates[secondIndex], thirdTexture = TextureCoordinates[thirdIndex];
-                    bestTextureCoordinate = new Vector2(cornerTexture.x * cornerWeight + secondTexture.x * firstWeight + thirdTexture.x * secondWeight,
-                                                        cornerTexture.y * cornerWeight + secondTexture.y * firstWeight + thirdTexture.y * secondWeight);
-                }
-                return bestTextureCoordinate;
-            }
-
-            // The material of the sub-mesh holding the face starting at tri, or fallback.
-            public Material MaterialOf(int triangle, MeshRenderer renderer, Material fallback)
-            {
-                if (triangle < 0 || renderer == null) return fallback;
-                var materials = renderer.sharedMaterials;
-                for (int subMeshIndex = 0; subMeshIndex < Mesh.subMeshCount && subMeshIndex < materials.Length; subMeshIndex++)
-                {
-                    var sub = Mesh.GetSubMesh(subMeshIndex);
-                    if (triangle >= sub.indexStart && triangle < sub.indexStart + sub.indexCount) return materials[subMeshIndex] ?? fallback;
-                }
-                return fallback;
-            }
-        }
-
         // The texture point on the room-most face of the mesh at (a, b), or fallback when no face lies there.
         private static Vector2 FaceTextureCoordinateAt(MeshFilter meshFilter, Vector3 origin, Vector3 firstAxis, Vector3 secondAxis, Vector3 outwardDirection, Vector2 at, Vector2 fallback)
         {
@@ -1169,7 +1098,7 @@ namespace SeamlessInteriors
         private static void FollowFrostLayer(WindowSash sash)
         {
             GameObject frost = null;
-            CoverLayers.WindowCoverLayer layer = null;
+            WindowCoverLayer layer = null;
             if (CoverLayers.WindowCoverLayers && sash.Opening < CoverLayers.s_CoverLayers.Count && sash.Opening < WindowPortals.s_WindowPortalOpenings.Count) layer = CoverLayers.s_CoverLayers[sash.Opening];
             if (layer != null) frost = layer.FrostGameObject;
 
@@ -1188,7 +1117,7 @@ namespace SeamlessInteriors
             }
         }
 
-        private static void SplitSashFrost(WindowSash sash, CoverLayers.WindowCoverLayer layer)
+        private static void SplitSashFrost(WindowSash sash, WindowCoverLayer layer)
         {
             var meshFilter = layer.FrostGameObject.GetComponent<MeshFilter>();
             if (meshFilter == null || meshFilter.sharedMesh == null) return;
@@ -1343,8 +1272,8 @@ namespace SeamlessInteriors
             ModLogger.Info($"[WINDOW-SASH] {WindowPortals.s_WindowPortalInstanceId}: room window {opening} {((open ? "opened." : "closed."))}");
         }
 
-        internal static readonly Dictionary<CoverLayers.WindowCoverLayer, OutsideOpenCut> s_OutsideOpenCuts = new Dictionary<CoverLayers.WindowCoverLayer, OutsideOpenCut>();
-        private static readonly List<CoverLayers.WindowCoverLayer> s_OutsideOpenStale = new List<CoverLayers.WindowCoverLayer>();
+        internal static readonly Dictionary<WindowCoverLayer, OutsideOpenCut> s_OutsideOpenCuts = new Dictionary<WindowCoverLayer, OutsideOpenCut>();
+        private static readonly List<WindowCoverLayer> s_OutsideOpenStale = new List<WindowCoverLayer>();
         private static bool s_OutsideOpenFailed;
 
         internal static readonly List<OutsideSash> s_OutsideSashes = new List<OutsideSash>();
@@ -1561,7 +1490,7 @@ namespace SeamlessInteriors
         }
 
         // True while the window has its sash standing in the borrowed room.
-        private static bool KeepOutsideSash(string instanceId, int roomWindow, InteriorWindowOpening opening, CoverLayers.WindowCoverLayer layer, bool open, out bool waitingForBuildTurn)
+        private static bool KeepOutsideSash(string instanceId, int roomWindow, InteriorWindowOpening opening, WindowCoverLayer layer, bool open, out bool waitingForBuildTurn)
         {
             waitingForBuildTurn = false;
             if (!SeamlessInteriorsMod.OpenableWindows) return false;
@@ -1600,7 +1529,7 @@ namespace SeamlessInteriors
         }
 
         // The sash's pane, once the building's cover has been cut at the rail.
-        private static void KeepSashCover(string instanceId, int roomWindow, CoverLayers.WindowCoverLayer layer)
+        private static void KeepSashCover(string instanceId, int roomWindow, WindowCoverLayer layer)
         {
             OutsideSash kept = null;
             foreach (var held in s_OutsideSashes)
@@ -1613,7 +1542,7 @@ namespace SeamlessInteriors
         }
 
         // The sash's pane in the room, textured with the lower part of the window's outside cover.
-        private static void MakeSashCover(OutsideSash held, CoverLayers.WindowCoverLayer layer)
+        private static void MakeSashCover(OutsideSash held, WindowCoverLayer layer)
         {
             var sash = held.Sash;
             var cut = s_OutsideOpenCuts[layer];
@@ -1685,7 +1614,7 @@ namespace SeamlessInteriors
 
         // seamShare: where the panes meet edge to edge the shell's panes merge into one and give no seam; the
         // room's sash then says where it is, as a share of the glass.
-        private static void CutOutsideFrost(CoverLayers.WindowCoverLayer layer, float seamShare = -1f)
+        private static void CutOutsideFrost(WindowCoverLayer layer, float seamShare = -1f)
         {
             float seam = float.NaN;
             if (layer.Panes != null && layer.Panes.Count >= 2)
@@ -1721,7 +1650,7 @@ namespace SeamlessInteriors
             s_OutsideOpenCuts[layer] = cut;
         }
 
-        private static void UncutOutsideFrost(CoverLayers.WindowCoverLayer layer)
+        private static void UncutOutsideFrost(WindowCoverLayer layer)
         {
             OutsideOpenCut cut;
             if (!s_OutsideOpenCuts.TryGetValue(layer, out cut)) return;
