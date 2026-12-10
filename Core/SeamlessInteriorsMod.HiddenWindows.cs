@@ -22,8 +22,6 @@ namespace SeamlessInteriors
         // A ray this flat along an axis never leaves or enters that axis's slab.
         private const float PARALLEL_RAY_LIMIT = 1e-8f;
 
-        private sealed class WallBlocker { public Collider Collider; public Vector3 Minimum, Maximum; }
-
         private static readonly List<WallBlocker> s_WallBlockers = new List<WallBlocker>();
         private static int[] s_WindowHiddenFrames = new int[0];
         private static int s_LastBlockingWall;

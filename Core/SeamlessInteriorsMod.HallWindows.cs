@@ -59,8 +59,6 @@ namespace SeamlessInteriors
             return false;
         }
 
-        private struct HallPoint { public int Set, Index; public float Right, Up, Outward; }
-
         // Before the room's covers measure its glass. The frame becomes a readable copy read from the GPU; the
         // glass a copy of its own. Each window's mullions and transom are then made straight, even and symmetric.
         private static void SquareHallWindows(List<InteriorWindowOpening> openings)
@@ -334,10 +332,6 @@ namespace SeamlessInteriors
             leftPane[4] = Mathf.Max(leftPane[4], rightPane[4]);
             panes.Remove(rightPane);
         }
-
-        private sealed class MullionCap { public readonly List<Vector3> World = new List<Vector3>(); public int Vertex = -1; }
-        // The mullion's upper part outside, a triangle list.
-        private sealed class MullionPiece { public readonly List<Vector3> World = new List<Vector3>(); public readonly List<Vector2> Uv = new List<Vector2>(); public int Vertex; }
 
         private const string MULLION_TOP = "SI_MullionTop_";
         // By the building's window: the upper mullion shown outside while its casements are shut.
@@ -991,11 +985,6 @@ namespace SeamlessInteriors
         // ─── THE SHARED GLASS ───
         // One mesh holds the whole hall's glass: each sash takes its panes' triangles out of it while it stands.
 
-        private sealed class SharedGlassCut
-        {
-            public int[] Base;
-            public readonly Dictionary<WindowSash, HashSet<int>> Hidden = new Dictionary<WindowSash, HashSet<int>>();
-        }
         private static readonly Dictionary<Mesh, SharedGlassCut> s_SharedGlassCuts = new Dictionary<Mesh, SharedGlassCut>();
 
         private static int[] SharedGlassBaseTriangles(Mesh mesh)
@@ -1140,26 +1129,6 @@ namespace SeamlessInteriors
                 renderer.sharedMaterial = layer.FrostMaterial;
                 renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 renderer.receiveShadows = false;
-            }
-        }
-
-        private sealed class FrostCells
-        {
-            public readonly List<Vector3> Points = new List<Vector3>();   // (along A, along B, -)
-            public readonly List<Vector2> Uvs = new List<Vector2>();
-            public readonly List<int> Tris = new List<int>();
-
-            public Mesh ToMesh(System.Func<Vector3, Vector3> place)
-            {
-                var mesh = new Mesh { name = "SI_HallFrost" };
-                var vertices = new Vector3[Points.Count];
-                for (int index = 0; index < vertices.Length; index++) vertices[index] = place(Points[index]);
-                mesh.vertices = vertices;
-                mesh.uv = Uvs.ToArray();
-                mesh.triangles = Tris.ToArray();
-                mesh.RecalculateNormals();
-                mesh.RecalculateBounds();
-                return mesh;
             }
         }
 

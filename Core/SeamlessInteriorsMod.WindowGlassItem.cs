@@ -30,17 +30,6 @@ namespace SeamlessInteriors
 
         public static bool IsWindowGlassWorkEnabled => s_PrefWindowGlassKey != null && s_PrefWindowGlassKey.Value != KeyCode.None;
 
-        private class GlassWorkTarget
-        {
-            public GameObject GameObject;
-            public TimedHoldInteraction Hold;
-            public string InstanceId;
-            public int RoomWindow;
-            public bool Installing;
-            public bool Started;
-            public bool Cancelled;
-        }
-
         private static GlassWorkTarget s_GlassWorkTarget;
         private static bool s_GlassWorkFailed;
 

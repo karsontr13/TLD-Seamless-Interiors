@@ -291,36 +291,6 @@ namespace SeamlessInteriors
         // A pane already drawing defends its slot; a rival must beat it by this much, the same hysteresis as the inside-out system.
         private const float OUTSIDE_IN_HYSTERESIS = 1.25f;
 
-        // An aperture in the exterior shell, in world space, with the translation that carries the
-        // player's eye from this pane to the matching interior pane.
-        private struct ShellAperture
-        {
-            public Vector3 Center;      // middle of the pane
-            public Vector3 Outward;     // out of the building, away from the interior
-            public Vector3 Right;       // in-plane, as seen by a viewer OUTSIDE looking in
-            public Vector3 Up;          // in-plane
-            public float Width, Height;
-            public Vector3 Delta;       // from this pane's middle to the paired interior pane's
-            // The ROOM's frame for the same window: level and upright, whatever the building does.
-            // Equal to Outward and Right on a building that stands true. See TryGetShellTilt.
-            public Vector3 RoomOutward;
-            public Vector3 RoomRight;
-            public bool Paired;
-            public bool Pretend;        // paired to a place in the room, not to a window of it
-            public float Toward;        // where this window's picture is drawn, m in front of the building glass (PicturePlaneFor)
-            // Center, Width and Height as MEASURED. The three above are these with the window's
-            // hand-set fit laid over them, where it has one. See WindowFit.cs.
-            public Vector3 BaseCenter;
-            public float BaseWidth, BaseHeight;
-            // What the camera draws for this pane: its own rectangle, or for a double window the leader's view spans both panes and the follower (ViewFollows) gets no camera.
-            public Vector3 ViewCenter, ViewDelta;
-            public float ViewWidth, ViewHeight;
-            public Vector3[] Outline;   // the glass's own outline, world points, for a window that is not a rectangle; null for a rectangle
-            public int ViewFollows;
-            // The room window's own size over the view's, across and up: the scale that makes the room's opening fill the building's; 1 where there is no room window.
-            public float FitAcross, FitUp;
-        }
-
         private static List<ShellAperture> s_OutsideInApertures => s_OutsideIn.Apertures;
         private static string s_OutsideInInstanceId { get => s_OutsideIn.InstanceId; set => s_OutsideIn.InstanceId = value; }
         private static SeamlessInteriorInstance s_OutsideInInstance { get => s_OutsideIn.Instance; set => s_OutsideIn.Instance = value; }
@@ -756,8 +726,6 @@ namespace SeamlessInteriors
             return true;
         }
 
-        // The dressing after the pairing, one slice a frame: all in one frame it stalled the game for 75-630 ms on the way up to a building.
-        private enum OutsideInDressingStage { Frost, Recess, Drifts, Covers, Count }
         private const int OUTSIDE_IN_DRESSING_STAGE_COUNT = (int)OutsideInDressingStage.Count;
         private static int s_OutsideInDressingPretendCount;
 
@@ -1585,7 +1553,6 @@ namespace SeamlessInteriors
             s_OutsideInWasDrawn.Clear();
         }
 
-
         // Where in the room a view from outside starts (OutsideInCutMode): 0 at the room window's PortalCenter, 1 at the outer face of the room's own frame measured per window (default), 2 behind the frame.
         internal static int OutsideInCutMode = 1;
 
@@ -2271,15 +2238,6 @@ namespace SeamlessInteriors
         {
             Vector3 offset = world - window.Center;
             return new Vector2(Vector3.Dot(offset, window.Right), Vector3.Dot(offset, window.Up));
-        }
-
-        // One pane's worth of glass or frost, in a window's own frame: x, y = lowest and highest across, z, w =
-        // lowest and highest up, and the triangles (by number, three corners each) that make it.
-        private sealed class FrostPane
-        {
-            public Vector4 Rect;
-            public readonly List<int> Triangles = new List<int>();
-            public float Area { get { return (Rect.y - Rect.x) * (Rect.w - Rect.z); } }
         }
 
         // A list of triangles (three corners each, world space) gathered into the panes they form: triangles
@@ -3044,15 +3002,6 @@ namespace SeamlessInteriors
                  + pane.RoomOutward * Vector3.Dot(fromPane, pane.Outward);
         }
 
-        // A shell's wall mesh in world space, kept while the mesh and the shell's placement stay the same: each read copies every vertex out of the engine.
-        private sealed class ShellWorldMesh
-        {
-            public Mesh Source;
-            public Matrix4x4 LocalToWorld;
-            public Vector3[] World;
-            public int[] Triangles;
-        }
-
         private static readonly Dictionary<int, ShellWorldMesh> s_ShellWorldMeshes = new Dictionary<int, ShellWorldMesh>();
 
         // Called when a region unloads: its shells are gone.
@@ -3564,7 +3513,6 @@ namespace SeamlessInteriors
             s_OutsideInFrostMaterial = null;
             DestroyOutsideCovers();
         }
-
 
         // Teardown: give everything back; each step stands alone so one failure does not abandon the rest and leave a half-restored state.
 

@@ -316,11 +316,6 @@ namespace SeamlessInteriors
         // ─── FRAME TRIANGLES TAKEN BY SASHES ───
         // As the shared glass, but per submesh: the garage frame holds two.
 
-        private sealed class FrameCutRecord
-        {
-            public int[][] Base;
-            public readonly Dictionary<WindowSash, Dictionary<int, HashSet<int>>> Hidden = new Dictionary<WindowSash, Dictionary<int, HashSet<int>>>();
-        }
         private static readonly Dictionary<Mesh, FrameCutRecord> s_FrameCuts = new Dictionary<Mesh, FrameCutRecord>();
 
         private static int[] FrameBaseTriangles(Mesh mesh, int submesh)

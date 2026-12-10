@@ -14,14 +14,6 @@ namespace SeamlessInteriors
         private const float SASH_CLOSE_MARGIN = 0.03f;
         private const float SASH_CLOSE_DEPTH = 0.08f;
 
-        private class SashCloseTarget
-        {
-            public WindowSash Sash;
-            public GameObject GameObject;
-            public TimedHoldInteraction Hold;
-            public bool Cancelled;
-        }
-
         private static readonly List<SashCloseTarget> s_SashCloseTargets = new List<SashCloseTarget>();
 
         // From the climb tick: a target on every sash standing open in the room the player is in, none on the others.

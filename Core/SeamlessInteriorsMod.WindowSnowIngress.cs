@@ -46,19 +46,6 @@ namespace SeamlessInteriors
         private const string DRIFT_HOVER_TEXT = "Blown-in snow";
         private const string DRIFT_CLEAR_HOLD_TEXT = "Clearing snow";
 
-        private class WindowDrift
-        {
-            public int Opening;
-            public bool Unplaceable;
-            public GameObject GameObject;
-            public TimedHoldInteraction Hold;
-            public Vector3 FloorPoint;
-            public Quaternion Rotation;
-            public Vector3 FullScale;
-            public float ShownDrift = -1f;
-            public bool Cancelled;
-        }
-
         private static readonly List<WindowDrift> s_WindowDrifts = new List<WindowDrift>();
         private static string s_WindowDriftInstance;
         private static float s_DriftNextTick;

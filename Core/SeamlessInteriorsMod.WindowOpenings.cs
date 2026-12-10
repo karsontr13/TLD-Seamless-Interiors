@@ -28,14 +28,6 @@ namespace SeamlessInteriors
         // bay is three facings of 33% each; of that room's other 17 glass pieces none has a second.
         private const float BENT_GLASS_SMALLEST_SHARE = 0.15f;
 
-        private sealed class BentGlassFacing
-        {
-            public Vector3 Normal;          // level, as modeled: may look into the room or out of it
-            public float Area;
-            public List<Vector3> Corners = new List<Vector3>();
-            public Vector3 Middle;
-        }
-
         private static bool TryAddBentGlassOpenings(MeshRenderer glassRenderer, MeshRenderer[] all, List<InteriorWindowOpening> result)
         {
             var filter = glassRenderer.GetComponent<MeshFilter>();
@@ -190,30 +182,6 @@ namespace SeamlessInteriors
         private const float MANY_PANE_WIDEST_BAR = 0.15f;
         private const float MANY_PANE_BACKDROP_REACH = 1.5f;
         private const float MANY_PANE_BACKDROP_MARGIN = 0.3f;
-
-        private sealed class GlassPiece
-        {
-            public Vector3 Normal;          // level, as modeled
-            public Vector3 Along;
-            public float Bottom, Top;
-            public List<Vector3> Corners = new List<Vector3>();
-            public int Group;
-            public Renderer Source;         // the glass object this piece is part of
-
-            // Across and depth of this piece's corners in another piece's frame, from that piece's first corner, never as dot products of far-away world positions.
-            public void MeasureIn(GlassPiece frame, out float lowerBound, out float upperBound, out float depth)
-            {
-                lowerBound = float.MaxValue; upperBound = float.MinValue; depth = 0f;
-                for (int index = 0; index < Corners.Count; index++)
-                {
-                    Vector3 offsetFromFrame = Corners[index] - frame.Corners[0];
-                    float alongCoordinate = Vector3.Dot(offsetFromFrame, frame.Along);
-                    if (alongCoordinate < lowerBound) lowerBound = alongCoordinate; if (alongCoordinate > upperBound) upperBound = alongCoordinate;
-                    depth += Vector3.Dot(offsetFromFrame, frame.Normal);
-                }
-                depth /= Corners.Count;
-            }
-        }
 
         // joinStacked: a window here is two panes high as well as wide; off for the gas station glass, on for sheets named by RoomManyPaneObjects.
         private static int TryAddManyPaneGlassOpenings(MeshRenderer glassRenderer, MeshRenderer[] all, List<InteriorWindowOpening> result, bool joinStacked = false)
@@ -610,8 +578,6 @@ namespace SeamlessInteriors
             return added;
         }
 
-        private struct PendingWindow { public GlassPiece Lead; public float Lower, Upper, Bottom, Top, Depth; }
-
         private static void AddGlassPieceOpening(List<GlassPiece> list, GlassPiece lead, float lowerBound, float upperBound, float bottom, float top, float depth, Vector3 outward, Renderer backdrop, List<InteriorWindowOpening> result)
         {
             {
@@ -719,13 +685,6 @@ namespace SeamlessInteriors
             return index;
         }
 
-        // A room's windows are found once, not once per view; the answer is kept per room and returned as a copy, and dropped when the room moves or changes.
-        private class WindowOpeningsFound
-        {
-            public GameObject Room;
-            public Matrix4x4 Placed;
-            public List<InteriorWindowOpening> Openings;
-        }
         private static readonly Dictionary<int, WindowOpeningsFound> s_WindowOpeningsFound = new Dictionary<int, WindowOpeningsFound>();
 
         // A room window whose glass is not a rectangle gets its outline, so its view is cut to the glass (ShapedViews.cs).

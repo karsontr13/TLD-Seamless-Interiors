@@ -32,7 +32,7 @@ namespace SeamlessInteriors
                 foreach (var container in instance.MasterInterior.GetComponentsInChildren<Container>(true))
                 {
                     if (container == null) continue;
-                    var containerFact = new VanillaRoomFacts.ContainerFact
+                    var containerFact = new ContainerFact
                     {
                         Guid = SceneGuidOf(container.GetComponent<ObjectGuid>()),
                         Name = CleanGearName(container.gameObject.name),
@@ -57,7 +57,7 @@ namespace SeamlessInteriors
                     var data = placeable.Serialize();
                     string serialized = data != null ? Utils.SerializeObject(data) : null;
                     if (string.IsNullOrEmpty(serialized)) continue;
-                    vanillaRoomFacts.Placeables[placeable.m_Guid] = new VanillaRoomFacts.PlaceableFact
+                    vanillaRoomFacts.Placeables[placeable.m_Guid] = new PlaceableFact
                     {
                         Guid = placeable.m_Guid,
                         Name = ExtractString(serialized, "\"m_Name\":\"", "\""),
@@ -71,7 +71,7 @@ namespace SeamlessInteriors
                     var stove = StoveAbove(fire.transform);
                     string guid = GetFireKey(fire);
                     if (stove == null || string.IsNullOrEmpty(guid)) continue;
-                    vanillaRoomFacts.Fires.Add(new VanillaRoomFacts.FireFact
+                    vanillaRoomFacts.Fires.Add(new FireFact
                     {
                         Guid = guid,
                         StovePosition = root.InverseTransformPoint(stove.transform.position),
@@ -250,7 +250,7 @@ namespace SeamlessInteriors
                 string pdid, name;
                 VariantOf(loadScene.transform, out pdid, out name);
                 if (!seen.Add(loadScene.m_GUID + "|" + pdid + "|" + name)) continue;
-                vanillaRoomFacts.Doors.Add(new VanillaRoomFacts.DoorFact
+                vanillaRoomFacts.Doors.Add(new DoorFact
                 {
                     Guid = loadScene.m_GUID, Instanced = loadScene.m_SceneCanBeInstanced, VariantPdid = pdid, VariantName = name,
                     Position = loadScene.transform.position, HasPosition = true
@@ -401,19 +401,19 @@ namespace SeamlessInteriors
                         case 'X': vanillaRoomFacts.BoundsMinimum = ParseVector(fields[1]); vanillaRoomFacts.BoundsMaximum = ParseVector(fields[2]); break;
                         case 'I': vanillaRoomFacts.SceneIds.Add(fields[1]); break;
                         case 'C':
-                            vanillaRoomFacts.Containers.Add(new VanillaRoomFacts.ContainerFact
+                            vanillaRoomFacts.Containers.Add(new ContainerFact
                             {
                                 Guid = fields[1], Name = fields[2], Position = ParseVector(fields[3]), Rotation = ParseQuaternion(fields[4]),
                                 PlaceableGuid = fields[5].Length > 0 ? fields[5] : null, RelativePosition = ParseVector(fields[6]), RelativeRotation = ParseQuaternion(fields[7])
                             });
                             break;
-                        case 'P': vanillaRoomFacts.Placeables[fields[1]] = new VanillaRoomFacts.PlaceableFact { Guid = fields[1], Name = fields[2], Addressable = fields[3] }; break;
+                        case 'P': vanillaRoomFacts.Placeables[fields[1]] = new PlaceableFact { Guid = fields[1], Name = fields[2], Addressable = fields[3] }; break;
                         case 'F':
-                            vanillaRoomFacts.Fires.Add(new VanillaRoomFacts.FireFact { Guid = fields[1], StovePosition = ParseVector(fields[2]), FirePosition = ParseVector(fields[3]), FireRotation = ParseQuaternion(fields[4]) });
+                            vanillaRoomFacts.Fires.Add(new FireFact { Guid = fields[1], StovePosition = ParseVector(fields[2]), FirePosition = ParseVector(fields[3]), FireRotation = ParseQuaternion(fields[4]) });
                             break;
                         case 'D':
                             {
-                                var door = new VanillaRoomFacts.DoorFact
+                                var door = new DoorFact
                                 {
                                     Guid = fields[1], Instanced = fields[2] == "1",
                                     VariantPdid = fields[3].Length > 0 ? fields[3] : null, VariantName = fields[4].Length > 0 ? fields[4] : null

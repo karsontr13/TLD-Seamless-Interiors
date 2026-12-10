@@ -20,15 +20,6 @@ namespace SeamlessInteriors
         private const float GLASS_SNOW_TEXTURE_COORDINATE_PER_METRE_FALLBACK = 0.264f;
         private const int GLASS_SNOW_GRID_X = 64, GLASS_SNOW_GRID_Y = 32, GLASS_SNOW_BUCKETS_X = 16, GLASS_SNOW_BUCKETS_Y = 8;
 
-        private class GlassSnowSource
-        {
-            public Material Material;
-            public Vector3[] FirstPoints, SecondPoints, ThirdPoints;          // world corners
-            public Vector3[] FirstNormals, SecondNormals, ThirdNormals;       // world normals
-            public Vector2[] FirstTextureCoordinates, SecondTextureCoordinates, ThirdTextureCoordinates;       // texture coordinates
-            public float TextureCoordinatesPerMetre;
-        }
-
         private static readonly List<int> s_GlassSnowQueue = new List<int>();
         private static readonly List<GameObject> s_GlassSnowMade = new List<GameObject>();
         private static List<GlassSnowSource> s_GlassSnowSources;

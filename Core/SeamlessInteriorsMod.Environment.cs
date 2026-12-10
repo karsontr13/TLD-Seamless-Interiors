@@ -1515,13 +1515,6 @@ namespace SeamlessInteriors
             return subBounds;
         }
 
-        private struct RendererCell
-        {
-            public Bounds world;
-            public int GridX;
-            public int GridZ;
-        }
-
         private static List<Bounds> MergeSmallBounds(List<Bounds> bounds, float minimumVolume = 8f)
         {
             if (bounds.Count <= 1) return bounds;

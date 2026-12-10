@@ -8,14 +8,6 @@ namespace SeamlessInteriors
 {
     public partial class SeamlessInteriorsMod
     {
-        // Sets the door frame's ambient light for the side the player is going to, in Camera.onPreCull, from values remembered at the door.
-        private struct DoorLighting
-        {
-            public Color Ambient;
-            public SphericalHarmonicsL2 Probe;
-            public bool HasProbe;
-        }
-
         private static DoorLighting s_OutdoorLighting;
         private static bool s_HaveOutdoorLighting;
         private static readonly Dictionary<string, DoorLighting> s_RoomLighting = new Dictionary<string, DoorLighting>();

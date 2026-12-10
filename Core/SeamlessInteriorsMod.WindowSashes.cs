@@ -25,41 +25,6 @@ namespace SeamlessInteriors
         // The cleaned-glass cover on a raised sash, seen from outside: just outward of its glass.
         private const float SASH_COVER_PROUD = 0.004f;
 
-        private class WindowSash
-        {
-            public int Opening;
-            public GameObject GameObject;
-            public Mesh SashMesh;
-            public Transform PaneRoot;
-            public MeshFilter FrameMf;
-            public Mesh FrameOwn, FrameCut;
-            public MeshFilter GlassMf;
-            public Mesh GlassOwn, GlassUpper, GlassLower;
-            public MeshRenderer GlassRenderer, LowGlass;
-            public GameObject TrackedFrost, LowFrost;
-            public Mesh FrostOwn, FrostUpper, FrostLower;
-            public Vector3 Up, Right, Outward;   // the room window's, world
-            public float Seam;          // up from the glass centre, metres
-            public float SashMid;       // the sash's depth, out from the glass plane
-            public float Slide;         // metres
-            public float EdgeLeft, EdgeRight, EdgeBottom;   // the sash's outer edges, from the glass centre; its pane stays inside them
-            public float RailTop;       // the frame's meeting rail's top, from the glass centre
-            public float SeamShare = -1f;   // glass-only windows: the seam's height as a share of the glass, bottom 0
-            public float Shown = -1f;   // 0 closed .. 1 open
-            public float AnimFrom, AnimStart = -1f;
-            public bool NoGameGlass;    // its pane is drawn by a cover layer instead of the game's glass
-            // A double window's side-by-side sashes, which move as one: each bay's left and right edge; null for one.
-            public float[] Bays;
-            // Its own open state when not its room window's (the hall's casement); -1 for that.
-            public int StateId = -1;
-            // Hinged instead of sliding (hall): turned about this line by HingeAngle; its panes as (left, right, bottom, top).
-            public float HingeAngle;
-            public Vector3 HingeLocal, HingeAxisLocal;
-            public List<Vector4> HingedPanes;
-            public bool SharedGlass;    // the glass is the whole building's: its collider stays on
-            public GameObject HingeStrip;   // the hinged sash's strip on its jamb, standing in the window, not on the sash
-        }
-
         private static readonly List<WindowSash> s_WindowSashes = new List<WindowSash>();
         private static string s_WindowSashesKey;
         // The first room window not yet looked at for a sash under that key.
@@ -499,8 +464,6 @@ namespace SeamlessInteriors
             sashMesh.uv = barTextureCoordinate;
             return frame;
         }
-
-        private struct CachedWorldVertices { public Matrix4x4 LocalToWorld; public Vector3[] Points; }
 
         // World points already worked out for the sash being built; null outside a build, where meshes may change. Read only.
         private static Dictionary<int, CachedWorldVertices> s_SashBuildWorldVertices;
@@ -1287,21 +1250,10 @@ namespace SeamlessInteriors
             ModLogger.Info($"[WINDOW-SASH] {s_WindowPortalInstanceId}: room window {opening} {((open ? "opened." : "closed."))}");
         }
 
-        // An open window seen from outside: the raised sash stands behind the upper pane, so the outside frost is cut between the building's two panes.
-        private class OutsideOpenCut { public GameObject Frost; public Mesh Own, Cut; public float Seam; public int Mask; }   // Seam: up the texture, 0..1; Mask: the hall's open panes
         private static readonly Dictionary<WindowCoverLayer, OutsideOpenCut> s_OutsideOpenCuts = new Dictionary<WindowCoverLayer, OutsideOpenCut>();
         private static readonly List<WindowCoverLayer> s_OutsideOpenStale = new List<WindowCoverLayer>();
         private static bool s_OutsideOpenFailed;
 
-        // The raised sash itself in a room borrowed for the view from outside, built like the room's own; a null Sash means it failed and is not retried.
-        private class OutsideSash
-        {
-            public string InstanceId; public int RoomWindow; public WindowSash Sash; public bool Wanted; public float RetryAt;
-            public List<WindowSash> Extra;   // the hall's sashes, Sash first
-            public List<GameObject> HallCovers; public List<Mesh> HallCoverMeshes; public int CoverMask;
-            // The sash's pane, the lower part of the window's outside cover.
-            public GameObject Cover, CoverFor; public Mesh CoverMesh;
-        }
         private static readonly List<OutsideSash> s_OutsideSashes = new List<OutsideSash>();
 
         // Every frame: a room handed back must lose its sash before the player stands in it.

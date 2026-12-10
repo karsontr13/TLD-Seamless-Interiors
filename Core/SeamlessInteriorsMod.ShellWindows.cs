@@ -77,14 +77,6 @@ namespace SeamlessInteriors
             return all;
         }
 
-        private class ShellWindowCluster
-        {
-            public Vector3 Normal;
-            public float Plane, ULo, UHi, VLo, VHi;
-            public int Triangles;
-            public List<Vector2> Corners = new List<Vector2>();   // the glass's corners across and up, for its outline
-        }
-
         // Windows that are not rectangles: one whose outline covers less than this share of its rectangle keeps the outline, and its view and dark backing are cut to it (ShapedViews.cs).
         private const float SHELL_WINDOW_RECTANGLE_SHARE = 0.8f;
         private static readonly Dictionary<string, HashSet<int>> s_NotRectangularShellWindows = new Dictionary<string, HashSet<int>>();

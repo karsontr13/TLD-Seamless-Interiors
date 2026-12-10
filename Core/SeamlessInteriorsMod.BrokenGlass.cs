@@ -110,13 +110,6 @@ namespace SeamlessInteriors
         private static float GlassWidthOf(InteriorWindowOpening opening) { return opening.GlassWidth > 0f ? opening.GlassWidth : opening.Width; }
         private static float GlassHeightOf(InteriorWindowOpening opening) { return opening.GlassHeight > 0f ? opening.GlassHeight : opening.Height; }
 
-        // Where a sliding sash's pane meets the fixed pane: along the sash's slide, metres from the glass centre.
-        private struct GlassSplit
-        {
-            public Vector3 SashUp;
-            public float Seam;
-        }
-
         private static readonly Dictionary<string, Dictionary<int, GlassSplit>> s_GlassSplits = new Dictionary<string, Dictionary<int, GlassSplit>>();
 
         // From the window's sliding sash when one is built, else as last seen this session; false for a window without one.
@@ -520,12 +513,6 @@ namespace SeamlessInteriors
         // A pixel's colour and opacity where it is white: the bright edge and the cracks.
         private const float BROKEN_GLASS_WHITE_RED = 0.93f, BROKEN_GLASS_WHITE_GREEN = 0.96f, BROKEN_GLASS_WHITE_BLUE = 1f;
         private const float BROKEN_GLASS_WHITE_ALPHA = 0.9f;
-
-        private sealed class BrokenGlassMask
-        {
-            public float[] Opacity;   // 0 in a hole, 1 on glass
-            public float[] White;     // how far a pixel turns white
-        }
 
         private static readonly Dictionary<string, BrokenGlassMask> s_BrokenGlassMasks = new Dictionary<string, BrokenGlassMask>();
 

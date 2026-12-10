@@ -14,29 +14,6 @@ namespace SeamlessInteriors
     {
         // Building load events: for other mods, walking into a building is its interior scene loading and walking out is it unloading; their patches on the vanilla load hooks run then.
 
-        private sealed class ReplayTarget
-        {
-            internal readonly string Label;
-            internal readonly MethodInfo Method;
-
-            internal ReplayTarget(string label, MethodInfo method)
-            {
-                Label = label;
-                Method = method;
-            }
-        }
-
-        // What mods did while a building loaded for them, undone when it unloads.
-        private sealed class ModLoadRecord
-        {
-            internal readonly string BuildingId;
-            internal readonly List<GameObject> Created = new List<GameObject>();
-            internal readonly List<KeyValuePair<GameObject, bool>> ActiveBefore = new List<KeyValuePair<GameObject, bool>>();
-            internal readonly HashSet<int> Seen = new HashSet<int>();
-
-            internal ModLoadRecord(string buildingId) { BuildingId = buildingId; }
-        }
-
         private const string LOAD_TAG = "[BUILDING-LOAD]";
         private const string MOD_VISIT_CONTENT = "SI_ModVisitContent";
 

@@ -20,35 +20,6 @@ namespace SeamlessInteriors
         private const float PLACE_SETTLE_SECONDS = 1f;
         private const int PLACE_TYPE_ERROR_LIMIT = 5;
 
-        private sealed class ModComponentKind
-        {
-            internal string Name;
-            internal Action<object> Update;
-            internal int Errors;
-            internal bool Failed;
-        }
-
-        private sealed class ModComponentEntry
-        {
-            internal MonoBehaviour Behaviour;
-            internal ModComponentKind Kind;
-            internal bool Checked;
-            internal bool WorldObject;
-            internal bool Started;
-            internal bool DisabledBySI;
-            internal float LastTick;
-        }
-
-        private sealed class PlaceSnapshot
-        {
-            internal string Building;
-            internal bool Indoor;
-            internal string Scene;
-            // The loaded region whose name reads as Scene.
-            internal string Region;
-            internal float Temperature;
-        }
-
         private static bool s_PlaceContextInstalled;
         private static object s_IndoorEnvironmentHook;
         private static object s_TemperatureHook;

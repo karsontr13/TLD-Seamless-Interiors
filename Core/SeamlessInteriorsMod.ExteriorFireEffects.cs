@@ -468,12 +468,6 @@ namespace SeamlessInteriors
             s_GlowEmissiveTextureId = Shader.PropertyToID("_Emissive");
         }
 
-        private class WindowGroup
-        {
-            public float X, Y, Z, NormalX, NormalZ, Area;
-            public int Count;
-        }
-
         private static void CreateWindowGroundLights(SeamlessInteriorInstance instance, ExteriorFireEffect effects)
         {
             WindowSpot[] spots;

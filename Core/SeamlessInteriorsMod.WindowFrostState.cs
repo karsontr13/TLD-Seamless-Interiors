@@ -258,15 +258,6 @@ namespace SeamlessInteriors
             return false;
         }
 
-        // A fire holds the frost off: while a fire burns in a building its cleaned windows' hours are kept at now; checked once a second, fires re-found every minute.
-        private class WindowFrostFires
-        {
-            public UnityEngine.GameObject Room;
-            public readonly List<Il2Cpp.Fire> Fires = new List<Il2Cpp.Fire>();
-            public float NextScan;
-            public bool Burning;
-        }
-
         private static readonly Dictionary<string, WindowFrostFires> s_WindowFrostFires = new Dictionary<string, WindowFrostFires>();
         private static readonly List<string> s_WindowFrostFireIds = new List<string>();
         private static readonly List<int> s_WindowFrostFireWindows = new List<int>();

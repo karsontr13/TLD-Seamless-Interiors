@@ -10,12 +10,6 @@ namespace SeamlessInteriors
     {
         // Reads a mesh the game marked unreadable by asynchronous GPU readback, checked against mesh.bounds, and cached by instance id.
 
-        private sealed class ReadMesh
-        {
-            internal Vector3[] Vertices;
-            internal int[] Triangles;
-        }
-
         private static readonly Dictionary<int, ReadMesh> s_ReadMeshCache = new Dictionary<int, ReadMesh>();
 
         // A readable mesh answers from itself; an unreadable one is read back from the GPU. Returns

@@ -13,19 +13,6 @@ namespace SeamlessInteriors
 
         internal static bool ViewMotionForTaa = true;
 
-        private class ViewMotion
-        {
-            public Camera Camera;
-            public CommandBuffer Buffer;
-            public RenderTexture Earlier, Now;      // Earlier ends up holding half of (earlier minus now)
-            public Material Show, Minus;
-            public Matrix4x4 PlayerView, PlayerViewBefore;
-            public int Frame = -10, SheetFrame = -10;
-            public bool HasBefore, Ready;
-            public float LensX, LensY;               // the player's lens the motion was measured with
-            public readonly List<Renderer> Sheets = new List<Renderer>();
-        }
-
         private static readonly Dictionary<int, ViewMotion> s_ViewMotions = new Dictionary<int, ViewMotion>();
         private static readonly List<int> s_ViewMotionGone = new List<int>();
         private static CameraGlobalRT s_ViewMotionRig;

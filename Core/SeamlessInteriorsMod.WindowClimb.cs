@@ -33,31 +33,11 @@ namespace SeamlessInteriors
         private const float CLIMB_OPEN_SHOWN = 0.95f;
         private const float CLIMB_TICK_SECONDS = 0.25f;
 
-        private class ClimbTarget
-        {
-            public bool FromOutside;
-            public string InstanceId;
-            public int RoomWindow;
-            public int Aperture;
-            public int StateKey;
-            public ClimbGap Gap;   // the gap it was made for; a changed gap gets a new target
-            public GameObject GameObject;
-            public TimedHoldInteraction Hold;
-            public bool Cancelled;
-            public bool Seen;
-        }
-
         // A gap that moved or grew by more than this gets its target made again.
         private const float CLIMB_GAP_CHANGE_METRES = 0.01f;
 
         private static readonly List<ClimbTarget> s_ClimbTargets = new List<ClimbTarget>();
 
-        // One open gap of a window: sashes that open as one are joined. Offsets are from the glass centre, across and up.
-        private struct ClimbGap
-        {
-            public int StateKey;
-            public float Left, Right, Bottom, Top;
-        }
         private static readonly List<ClimbGap> s_ClimbGaps = new List<ClimbGap>();
         private static float s_ClimbNextTick;
         private static bool s_ClimbFailed;

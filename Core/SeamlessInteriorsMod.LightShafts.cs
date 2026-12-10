@@ -11,14 +11,6 @@ namespace SeamlessInteriors
 
         private const float SHAFT_MESH_CHECK_SECONDS = 1f;
 
-        private sealed class LightShaftSet
-        {
-            internal GameObject Clone;
-            internal readonly List<LightShaftGimble> Gimbles = new List<LightShaftGimble>();
-            internal readonly List<LightShaftTod> Tods = new List<LightShaftTod>();
-            internal float NextMeshCheck;
-        }
-
         private static readonly Dictionary<string, LightShaftSet> s_LightShafts = new Dictionary<string, LightShaftSet>();
 
         internal static void TickWindowLightShafts()
@@ -96,14 +88,6 @@ namespace SeamlessInteriors
 
         // A window snowed up lets no sunlight in: past this snow cover its shaft's external intensity is held at 0 and its spotlight off.
         private const float SNOWED_UP_WINDOW = 0.6f;
-
-        private sealed class DimmedShaft
-        {
-            internal Light Light;
-            internal bool LightWasOn;
-            internal float External;
-            internal readonly List<Renderer> Meshes = new List<Renderer>();
-        }
 
         private static readonly Dictionary<int, DimmedShaft> s_DimmedShafts = new Dictionary<int, DimmedShaft>();
         private static readonly Dictionary<int, Component> s_DimmedShaftOwners = new Dictionary<int, Component>();

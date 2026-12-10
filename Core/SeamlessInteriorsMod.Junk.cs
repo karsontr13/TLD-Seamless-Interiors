@@ -178,12 +178,6 @@ namespace SeamlessInteriors
 
         // ─── Keeping ClearJunk inside the clone being customized ───
 
-        private struct JunkBeforeClear
-        {
-            public GameObject GameObject;
-            public SeamlessInteriorInstance Instance;   // null: not part of any clone
-        }
-
         // Junk that was switched on right before the game's ClearJunk ran.
         private static readonly List<JunkBeforeClear> s_JunkBeforeClear = new List<JunkBeforeClear>();
 

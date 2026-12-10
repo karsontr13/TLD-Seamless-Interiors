@@ -21,13 +21,6 @@ namespace SeamlessInteriors
             }
         }
 
-        // What was blocked, kept with its method so it can be replayed through the original MethodBase; a list, not a single slot, so a second blocked call does not overwrite the first.
-        private class DeferredCall
-        {
-            public System.Reflection.MethodBase Method;
-            public object[] Args;
-        }
-
         private static readonly System.Collections.Generic.List<DeferredCall> s_Deferred =
             new System.Collections.Generic.List<DeferredCall>();
 

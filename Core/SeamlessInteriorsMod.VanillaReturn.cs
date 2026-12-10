@@ -17,13 +17,6 @@ namespace SeamlessInteriors
             return Path.Combine(ModPaths.DataDirectory(), saveName + VanillaStateFileSuffix);
         }
 
-        private class VanillaState
-        {
-            public long Seen;
-            public readonly Dictionary<string, string> Exported = new Dictionary<string, string>();
-            public readonly Dictionary<string, string> Reimport = new Dictionary<string, string>();
-        }
-
         private static VanillaState ReadVanillaState(string saveName)
         {
             string path = GetVanillaStatePath(saveName);

@@ -81,15 +81,6 @@ namespace SeamlessInteriors
             PerfProbe.Step("cover-window-finish", stepStart);
         }
 
-        // What a building window's frame makes of the bank, measured once a session: the shell does not change,
-        // and its dressing is made again each time the player comes near.
-        private sealed class OutsideCoverShape
-        {
-            public float BankDepth, BankReach, BankUnderBar;
-            public float[] FrostMask;
-            public List<float[]> Panes;
-        }
-
         private static readonly Dictionary<string, OutsideCoverShape> s_OutsideCoverShapes = new Dictionary<string, OutsideCoverShape>();
 
         private static OutsideCoverShape MeasureOutsideCoverShape(int apertureIndex, ShellAperture pane, Vector4 glass, Vector3[] shellWorld, int[] shellTriangles)

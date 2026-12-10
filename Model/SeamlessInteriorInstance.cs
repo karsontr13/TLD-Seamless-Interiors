@@ -137,8 +137,8 @@ namespace SeamlessInteriors
         public readonly HashSet<string> ReplacedPlacedGuids = new HashSet<string>();
 
         // Records of other buildings' furniture put down in this room, not found yet because that building is not built.
-        internal readonly Dictionary<string, SeamlessInteriorsMod.PlaceableEntry> WaitingMoves =
-            new Dictionary<string, SeamlessInteriorsMod.PlaceableEntry>();
+        internal readonly Dictionary<string, PlaceableEntry> WaitingMoves =
+            new Dictionary<string, PlaceableEntry>();
 
         public void ClearOrphans()
         {

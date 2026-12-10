@@ -321,16 +321,6 @@ namespace SeamlessInteriors
             return total;
         }
 
-        private struct LeakCandidate
-        {
-            public Il2Cpp.GearItem Gear;
-            public Vector3 Position;
-            public bool Lifted;
-            public bool HasOldPosition;
-            public Vector3 OldPosition;
-            public bool FellOut;
-        }
-
         // Rooms that versions before 2.2.0 stretched to their shell (ScaleAdjustment, now 1 everywhere).
         // The game's save from those versions holds this room's loot at the stretched positions.
         private static readonly Dictionary<string, Vector3> s_PreParkStretch = new Dictionary<string, Vector3>

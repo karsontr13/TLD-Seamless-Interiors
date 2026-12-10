@@ -9,12 +9,6 @@ namespace SeamlessInteriors
     {
         // Interior light probes: the interior's baked probes are read once at load and fed to each renderer of the current building at its clone-local position.
 
-        private class ProbeSet
-        {
-            public Vector3[] Positions;
-            public float[] Coeffs;   // 27 per probe: [rgb][9]
-        }
-
         private static readonly Dictionary<string, ProbeSet> s_InteriorProbes = new Dictionary<string, ProbeSet>();
 
         internal static void CaptureInteriorProbes(string sceneName, UnityEngine.SceneManagement.Scene scene)

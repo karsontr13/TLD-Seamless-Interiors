@@ -386,9 +386,6 @@ namespace SeamlessInteriors
             return "[" + string.Join(",", items) + "]";
         }
 
-        // ─── The mod's files ───
-        private class SpawnRecord { public string Guid, Data, Element; public Vector3 Position; public bool HasPosition; }
-
         private static Dictionary<string, PlaceableEntry> ReadPlaceableRecords(string entryName)
         {
             var records = new Dictionary<string, PlaceableEntry>();
@@ -603,14 +600,6 @@ namespace SeamlessInteriors
             openClosers = openCloserEntries.Count > 0 ? "{\"strings\":[" + string.Join(",", openCloserEntries) + "]}" : null;
             brokenDecor = "{\"m_DataList\":[" + string.Join(",", brokenDecorations) + "]}";
             return breakDownEntries.Count + harvestableEntries.Count + openCloserEntries.Count + brokenDecorations.Count;
-        }
-
-        // What the region's own entry in the save says: its RandomSpawnObject choices (town layouts) and its
-        // doors' ids, which differ from save to save. Both null when the region has no entry.
-        private class RegionSave
-        {
-            public Dictionary<string, HashSet<string>> Choices;
-            public List<KeyValuePair<Vector3, string>> Doors;
         }
 
         private static RegionSave RegionSaveOf(string saveName, string region, Dictionary<string, RegionSave> cache)

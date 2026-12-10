@@ -1166,15 +1166,6 @@ namespace SeamlessInteriors
             ModLogger.Info($"[PLACEABLE-LOAD] {target.Config.ResolvedInstanceId}: '{placeable.gameObject.name}' was taken from another building and put down here; moved over.");
         }
 
-        internal class PlaceableEntry
-        {
-            public string guid;
-            public Vector3 position;
-            public Quaternion rotation;
-            public Vector3 scale;
-            public bool active;
-        }
-
         // Minimal reader for one placeable record. The mod writes these files itself, so a
         // full JSON library is not worth pulling in.
         private static PlaceableEntry ParseEntry(string block)
@@ -1954,19 +1945,6 @@ namespace SeamlessInteriors
             return true;
         }
 
-        // ─── Restoring saved gear (for items lost across a game restart) ───
-        private class GearSaveEntry
-        {
-            public string name;
-            public string guid;
-            public Vector3 position;
-            public Quaternion rotation;
-            public Vector3 scale;
-            public bool active = true;
-            // The output of the game's own GearItem.SerializeToString(); older files lack it and only the transform is restored.
-            public string serialized;
-        }
-
         // Marks the start of a record in the gear save file; it cannot occur inside an escaped data body.
         private const string GEAR_ENTRY_MARKER = "{\"name\":\"";
 
@@ -2551,17 +2529,6 @@ namespace SeamlessInteriors
         {
             var routine = RestoreContainerDataRoutine(instance, false);
             while (routine.MoveNext()) { }
-        }
-
-        // Matching a saved container to a clone container: position is the stable identity (the game's own lookup), then name and nearest, and the old name+index key only as a fallback.
-        private class ContainerRecord
-        {
-            public string key;
-            public string name;
-            public Vector3 position;
-            public bool hasPosition;
-            public string data;
-            public string raw;   // the record as written, for carrying it forward unmatched
         }
 
         // Tolerance for calling two container positions the same object; it only absorbs float round-tripping.

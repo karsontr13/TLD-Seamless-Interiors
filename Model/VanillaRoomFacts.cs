@@ -23,15 +23,6 @@ namespace SeamlessInteriors
         public readonly List<FireFact> Fires = new List<FireFact>();
         public readonly List<DoorFact> Doors = new List<DoorFact>();
 
-        // A door into this building. Towns with random layouts (Milton) hold one per layout at the same spot;
-        // the layout is a RandomSpawnObject choice the region's save keeps (VariantPdid picked VariantName).
-        public class DoorFact
-        {
-            public string Guid, VariantPdid, VariantName;
-            public bool Instanced, HasPosition;
-            public Vector3 Position;
-        }
-
         // The key for the layout this save has; null with absent = true when the building is not in it.
         // A door's id differs from save to save, so it is read from the save's own door records by position.
         public string KeyFor(Dictionary<string, HashSet<string>> chosen, List<KeyValuePair<Vector3, string>> savedDoors,
@@ -64,22 +55,6 @@ namespace SeamlessInteriors
                     if ((pair.Key - doorFact.Position).sqrMagnitude < 0.25f) return Scene + "_" + pair.Value;
             guessed = true;
             return Scene + "_" + doorFact.Guid;
-        }
-
-        public class ContainerFact
-        {
-            public string Guid, Name, PlaceableGuid;
-            public Vector3 Position, RelativePosition;
-            public Quaternion Rotation = Quaternion.identity, RelativeRotation = Quaternion.identity;
-        }
-
-        public class PlaceableFact { public string Guid, Name, Addressable; }
-
-        public class FireFact
-        {
-            public string Guid;
-            public Vector3 StovePosition, FirePosition;
-            public Quaternion FireRotation = Quaternion.identity;
         }
 
         public Vector3 ToLocal(Vector3 world) { return WorldToLocal.MultiplyPoint3x4(world); }

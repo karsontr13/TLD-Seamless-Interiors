@@ -8,12 +8,6 @@ namespace SeamlessInteriors
         // so the value now lives here, keyed by the component's instance id.
         private static readonly Dictionary<int, ModGuidEntry> s_ModGuids = new Dictionary<int, ModGuidEntry>();
 
-        private struct ModGuidEntry
-        {
-            internal Il2Cpp.ObjectGuid Owner;
-            internal string Guid;
-        }
-
         // What ObjectGuid.m_Guid held on 2.55: "" until the mod set it.
         internal static string ModGuid(Il2Cpp.ObjectGuid objectGuid)
         {

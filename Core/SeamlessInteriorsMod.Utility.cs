@@ -6,13 +6,6 @@ namespace SeamlessInteriors
     {
         // Clone volume pre-filtering: shared helpers for "does this object fall inside the clone's volume" and "does answering need a ray test".
 
-        public enum StrayVerdict
-        {
-            Outside = 0,
-            Inside = 1,
-            NeedsRaycast = 2,
-        }
-
         public static SeamlessInteriorInstance FindInstanceOwning(Transform transform)
         {
             if (transform == null) return null;
@@ -271,16 +264,6 @@ namespace SeamlessInteriors
                 list.Add(new TerrainHoleRectangle(config.TerrainHoleOffset, config.TerrainHoleSize, config.TerrainHoleYaw.Value));
             if (config.TerrainHoles != null) list.AddRange(config.TerrainHoles);
             return list;
-        }
-
-        // Backup of the terrain heights a hole overwrote, so it can be filled back in.
-        public class TerrainHoleData
-        {
-            public int xBase;
-            public int yBase;
-            public int width;
-            public int height;
-            public float[] originalHeights;
         }
 
         public static System.Collections.Generic.Dictionary<string, TerrainHoleData> TerrainHoleCache = new System.Collections.Generic.Dictionary<string, TerrainHoleData>();

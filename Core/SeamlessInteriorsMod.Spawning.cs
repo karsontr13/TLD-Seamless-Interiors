@@ -560,12 +560,6 @@ namespace SeamlessInteriors
             return gear;
         }
 
-        private struct DedupEntry
-        {
-            public string name;
-            public Vector3 Position;
-        }
-
         private static string CleanGearName(string raw)
         {
             return raw.Replace("(Clone)", "").Trim();
