@@ -11,10 +11,10 @@ namespace SeamlessInteriors
         {
             SeamlessInteriorInstance recorded;
             string id = PlayerLocation.PlayerInteriorId;
-            if (id != null && InteriorRegistry.ActiveInteriors.TryGetValue(id, out recorded) && IsLiveParkedRoomAt(recorded, position))
+            if (id != null && ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(id, out recorded) && IsLiveParkedRoomAt(recorded, position))
                 return recorded;
 
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
                 if (IsLiveParkedRoomAt(instance, position)) return instance;
             return null;
         }
@@ -32,7 +32,7 @@ namespace SeamlessInteriors
             safe = Vector3.zero;
             if (TryNearestRegionExit(room, near, out safe)) return true;
 
-            foreach (var parent in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var parent in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 if (parent == null || parent == room || !PlayerLocation.IsSubInteriorLinked(parent, room.Config.ResolvedInstanceId)) continue;
                 if (TryNearestRegionExit(parent, near, out safe)) return true;

@@ -135,7 +135,7 @@ namespace SeamlessInteriors
             RegisterLoggingAndDoorPreferences();
 
             // The in-game settings page has to be added before the game builds its custom-mode menu.
-            ModSettingsRegistration.TryRegisterSettingsPage();
+            ModServices.ModSettingsRegistration.TryRegisterSettingsPage();
 
             // Removes the timestamped fire dump files from the data folder.
             FireDiagnostics.CleanUpOldFireDumps();
@@ -383,7 +383,7 @@ namespace SeamlessInteriors
             );
             ModLogger.IsVerbose = s_PrefVerboseLogging.Value;
 
-            KillerDisplay.RegisterPreferences(s_PrefCategory);
+            ModServices.KillerDisplay.RegisterPreferences(s_PrefCategory);
 
             s_PrefFastInteriorToggle = s_PrefCategory.CreateEntry<bool>(
                 "FastInteriorToggle",
@@ -482,7 +482,7 @@ namespace SeamlessInteriors
             LoadingScreen.TickNotice();
 
             Transform playerTransform = Il2Cpp.GameManager.GetPlayerTransform();
-            if (!LiveObjectCheck.IsAlive(playerTransform)) { PerfProbe.FrameEnd(); return; }
+            if (!ModServices.LiveObjectCheck.IsAlive(playerTransform)) { PerfProbe.FrameEnd(); return; }
             Vector3 position = playerTransform.position;
 
             TickPlayerSystems(position);
@@ -547,11 +547,11 @@ namespace SeamlessInteriors
             tickStart = PerfProbe.Step("TickThrownThroughWindows", tickStart);
             ShootThroughWindow.TickThrownIn();            // and what was thrown in from outside settles on a solid floor
             tickStart = PerfProbe.Step("TickThrownIn", tickStart);
-            OpenWindowAir.TickOpenWindowAir();       // and the cold and wind they let in (OpenWindowAir.cs)
+            ModServices.OpenWindowAir.TickOpenWindowAir();       // and the cold and wind they let in (OpenWindowAir.cs)
             tickStart = PerfProbe.Step("TickOpenWindowAir", tickStart);
             WindowSnowIngress.TickWindowDrifts();        // and the snow the wind blows in through them (WindowSnowIngress.cs)
             tickStart = PerfProbe.Step("TickWindowDrifts", tickStart);
-            WindowGlassItem.TickWindowGlassWork();     // taking glass out and putting it back (WindowGlassItem.cs)
+            ModServices.WindowGlassItem.TickWindowGlassWork();     // taking glass out and putting it back (WindowGlassItem.cs)
             WindowClimb.TickWindowClimbs();        // and climbing through them (WindowClimb.cs)
             tickStart = PerfProbe.Step("TickWindowClimbs", tickStart);
             BrokenGlass.TickGlassBreakSound();     // and the sound of glass breaking (BrokenGlass.cs)
@@ -575,7 +575,7 @@ namespace SeamlessInteriors
                 LoadingScreen.ShowScreenNotice($"Interior Lighting: {modeName}", 4f);
 
                 ModLogger.Info($"[SETTINGS] Interior Lighting Mode changed to: {modeName}");
-                ModSettingsRegistration.RefreshSettingsPage();
+                ModServices.ModSettingsRegistration.RefreshSettingsPage();
             }
 
             // F7: toggle verbose logging.
@@ -590,7 +590,7 @@ namespace SeamlessInteriors
 
                 LoadingScreen.ShowScreenNotice($"Verbose Logging: {(ModLogger.IsVerbose ? "ON" : "OFF")}", 3f);
                 ModLogger.Info($"[SETTINGS] Verbose Logging: {(ModLogger.IsVerbose ? "ON" : "OFF")}");
-                ModSettingsRegistration.RefreshSettingsPage();
+                ModServices.ModSettingsRegistration.RefreshSettingsPage();
             }
         }
 
@@ -669,7 +669,7 @@ namespace SeamlessInteriors
         {
             // Keep the cooking pots and fires in closed clones running, since Unity stops their Update once MasterInterior is inactive (see FrozenTime.cs).
             long perf = PerfProbe.Begin();
-            FrozenTime.TickClosedInteriorTime();
+            ModServices.FrozenTime.TickClosedInteriorTime();
             PerfProbe.End(PerfSection.ClosedTime, perf);
 
             // Chimney smoke and window glow for buildings with a fire burning inside; runs after the closed-clone time step.
@@ -715,7 +715,7 @@ namespace SeamlessInteriors
             RoomSound.TickRoomSound();
 
             // Give the player the indoor body while the flag says inside and hand the outdoor one back, after the guard (see ParkedRoomBody.cs).
-            ParkedRoomBody.TickParkedRoomBody();
+            ModServices.ParkedRoomBody.TickParkedRoomBody();
 
             // Inside a parked clone the game culls instanced trees and rocks for the player's camera, so a stand-in eye on the ground is given to that cull, released on the tick the guard clears the flag (see ParkedCullEye.cs).
             ParkedCullEye.TickParkedCullEye();
@@ -729,21 +729,21 @@ namespace SeamlessInteriors
         {
             // Keep each building's terrain hole in sync with whether the player is inside it.
             long perf = PerfProbe.Begin();
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
-                if (!instance.RunCompleted || !LiveObjectCheck.IsAlive(instance.MasterInterior)) continue;
+                if (!instance.RunCompleted || !ModServices.LiveObjectCheck.IsAlive(instance.MasterInterior)) continue;
 
                 // Pre-filter: with the clone closed the player is not inside it and the terrain hole is not open, so nothing is entered.
                 if (!instance.MasterInterior.activeSelf)
                 {
-                    if (TerrainHoles.IsTerrainHoleOpen(instance))
-                        TerrainHoles.SetTerrainHoleState(instance, false);
+                    if (ModServices.TerrainHoles.IsTerrainHoleOpen(instance))
+                        ModServices.TerrainHoles.SetTerrainHoleState(instance, false);
                     continue;
                 }
 
                 // Only buildings with a hole; the door state answers first, rays at most four times a second.
-                if (!TerrainHoles.IsTerrainHoleWanted(instance) && !TerrainHoles.IsTerrainHoleOpen(instance)) continue;
-                TerrainHoles.SetTerrainHoleState(instance, TerrainHoles.IsPlayerInsideForTerrainHole(instance, position));
+                if (!ModServices.TerrainHoles.IsTerrainHoleWanted(instance) && !ModServices.TerrainHoles.IsTerrainHoleOpen(instance)) continue;
+                ModServices.TerrainHoles.SetTerrainHoleState(instance, ModServices.TerrainHoles.IsPlayerInsideForTerrainHole(instance, position));
             }
             PerfProbe.End(PerfSection.TerrainHole, perf);
         }
@@ -766,7 +766,7 @@ namespace SeamlessInteriors
 
             // Developer display of the game's snow killers, off unless ShowSnowKillers is set.
             // (see KillerDisplay.cs)
-            KillerDisplay.TickSnowKillerDisplay();
+            ModServices.KillerDisplay.TickSnowKillerDisplay();
 
             // The window views' targets kept after a visit are released after two minutes away.
             // (see WindowPortals.cs)
@@ -808,13 +808,13 @@ namespace SeamlessInteriors
 
         // Every building handled by the mod, keyed by InstanceId.
         // For other mods that read it; SI itself uses InteriorRegistry.
-        public static Dictionary<string, SeamlessInteriorInstance> ActiveInteriors = InteriorRegistry.ActiveInteriors;
+        public static Dictionary<string, SeamlessInteriorInstance> ActiveInteriors = ModServices.InteriorRegistry.ActiveInteriors;
 
         // Kept here for other mods that read them.
         public static List<InteriorConfig> SupportedInteriors = InteriorCatalog.SupportedInteriors;
         public static bool s_IsPlayerInsideClone => PlayerLocation.IsPlayerInside;
-        public static SeamlessInteriorInstance FindInstanceOwning(Transform transform) => InteriorRegistry.FindInstanceOwning(transform);
-        public static bool IsUnderAnyMasterInteriorPublic(Transform transform) => InteriorRegistry.IsUnderAnyMasterInterior(transform);
+        public static SeamlessInteriorInstance FindInstanceOwning(Transform transform) => ModServices.InteriorRegistry.FindInstanceOwning(transform);
+        public static bool IsUnderAnyMasterInteriorPublic(Transform transform) => ModServices.InteriorRegistry.IsUnderAnyMasterInterior(transform);
 
         // Loading screen extension: holds the screen black (CameraFade) until the mod has loaded every instance.
         public static bool s_ScreenHeldBlack = false;
@@ -1031,7 +1031,7 @@ namespace SeamlessInteriors
             s_CachedUniStorm = null;
 
             // Handle only the buildings that belong to this scene.
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 if (sceneName == instance.Config.ExteriorSceneName)
                 {

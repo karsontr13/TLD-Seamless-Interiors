@@ -4,7 +4,7 @@ using UnityEngine;
 namespace SeamlessInteriors
 {
     // Which room window is which window of the building, decided for the whole building at once: the room's windows are slid as one pattern and the layout with the least disagreement wins.
-    internal static class WindowPairing
+    internal sealed class WindowPairing
     {
         internal const float WINDOW_PATTERN_SAME_FACING = 0.85f;
         // Two layouts whose plan errors differ by less than this are a tie, and height decides.
@@ -12,9 +12,9 @@ namespace SeamlessInteriors
         private const int WINDOW_PATTERN_SEARCH_BUDGET = 200000;
 
         // roomCenters are in the building's frame; roomToShell[i] is the building window for room window i or -1; the last fit is cached and reused when the windows agree to a millimetre.
-        private static List<Vector3> s_LastFitRoom, s_LastFitRoomOutward, s_LastFitShell, s_LastFitShellOutward;
-        private static int[] s_LastFitRoomToShell;
-        private static bool s_LastFitResult, s_LastFitByNearness, s_FitByNearness;
+        private List<Vector3> s_LastFitRoom, s_LastFitRoomOutward, s_LastFitShell, s_LastFitShellOutward;
+        private int[] s_LastFitRoomToShell;
+        private bool s_LastFitResult, s_LastFitByNearness, s_FitByNearness;
         private const float WINDOW_PATTERN_SAME_INPUT = 0.001f;
 
         private static bool SameShape(List<Vector3> firstShape, List<Vector3> secondShape, bool relative)
@@ -30,7 +30,7 @@ namespace SeamlessInteriors
             return true;
         }
 
-        internal static bool FitWindowPattern(List<Vector3> roomCenters, List<Vector3> roomOutward,
+        internal bool FitWindowPattern(List<Vector3> roomCenters, List<Vector3> roomOutward,
                                               List<Vector3> shellCenters, List<Vector3> shellOutward,
                                               out int[] roomToShell, out Vector3 meanSlide)
         {
@@ -54,7 +54,7 @@ namespace SeamlessInteriors
             return fitted;
         }
 
-        private static bool FitWindowPatternFresh(List<Vector3> roomCenters, List<Vector3> roomOutward,
+        private bool FitWindowPatternFresh(List<Vector3> roomCenters, List<Vector3> roomOutward,
                                                   List<Vector3> shellCenters, List<Vector3> shellOutward,
                                                   out int[] roomToShell, out Vector3 meanSlide)
         {

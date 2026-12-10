@@ -63,7 +63,7 @@ namespace SeamlessInteriors
             keptSets = 0;
             var pickedCandidates = new HashSet<int>();
             var keptCandidates = new HashSet<int>();
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 if (!IsInSharedRegion(instance)) continue;
                 pickedCandidates.Clear();
@@ -165,7 +165,7 @@ namespace SeamlessInteriors
         // A container whose contents the shared record holds was opened by a player, so it stands.
         internal static void ShowRecordedContainers(IDictionary sharedContainers, IDictionary sharedObjects, string furnitureKeyPrefix)
         {
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 if (!IsInSharedRegion(instance)) continue;
                 foreach (Container container in instance.MasterInterior.GetComponentsInChildren<Container>(true))
@@ -184,7 +184,7 @@ namespace SeamlessInteriors
         internal static string DescribeRoomContainers()
         {
             var standing = new List<string>();
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 if (!IsInSharedRegion(instance)) continue;
                 Transform room = instance.MasterInterior.transform;

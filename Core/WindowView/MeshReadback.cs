@@ -6,15 +6,15 @@ using UnityEngine.Rendering;
 
 namespace SeamlessInteriors
 {
-    internal static class MeshReadback
+    internal sealed class MeshReadback
     {
         // Reads a mesh the game marked unreadable by asynchronous GPU readback, checked against mesh.bounds, and cached by instance id.
 
-        private static readonly Dictionary<int, ReadMesh> s_ReadMeshCache = new Dictionary<int, ReadMesh>();
+        private readonly Dictionary<int, ReadMesh> s_ReadMeshCache = new Dictionary<int, ReadMesh>();
 
         // A readable mesh answers from itself; an unreadable one is read back from the GPU. Returns
         // false when neither works, and the caller then does what it did before this existed.
-        internal static bool TryReadMesh(Mesh mesh, out Vector3[] vertices, out int[] triangles)
+        internal bool TryReadMesh(Mesh mesh, out Vector3[] vertices, out int[] triangles)
         {
             vertices = null;
             triangles = null;
@@ -50,7 +50,7 @@ namespace SeamlessInteriors
         }
 
         // Dropped when a scene unloads: the ids belong to meshes that may be gone.
-        private static void ClearReadMeshCache()
+        private void ClearReadMeshCache()
         {
             s_ReadMeshCache.Clear();
         }

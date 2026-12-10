@@ -30,7 +30,7 @@ namespace SeamlessInteriors
                 s_IndoorMoonlight = weatherSystem != null ? weatherSystem.m_MoonLight : null;
             }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[INDOOR-MOONLIGHT] BeginIndoorMoonlight failed", exception); s_IndoorMoonlight = null; }
-            if (!LiveObjectCheck.IsAlive(s_IndoorMoonlight)) { s_IndoorMoonlight = null; return; }
+            if (!ModServices.LiveObjectCheck.IsAlive(s_IndoorMoonlight)) { s_IndoorMoonlight = null; return; }
 
             if (s_IndoorMoonlightPreCull == null)
             {
@@ -60,7 +60,7 @@ namespace SeamlessInteriors
             {
                 // A window camera draws the outdoors: it gets the moon at full strength.
                 if (ParkedRoomShadow.IsWindowPortalCamera(camera)) { RestoreIndoorMoonlight(); return; }
-                if (s_IndoorMoonlightDimmed || !LiveObjectCheck.IsAlive(s_IndoorMoonlight)) return;
+                if (s_IndoorMoonlightDimmed || !ModServices.LiveObjectCheck.IsAlive(s_IndoorMoonlight)) return;
                 float share = SeamlessInteriorsMod.IndoorMoonlightShare;
                 if (share >= 1f) return;
                 s_IndoorMoonlightOutdoorIntensity = GetLightIntensityDirect(s_IndoorMoonlight);
@@ -81,7 +81,7 @@ namespace SeamlessInteriors
         {
             if (!s_IndoorMoonlightDimmed) return;
             s_IndoorMoonlightDimmed = false;
-            if (LiveObjectCheck.IsAlive(s_IndoorMoonlight)) SetLightIntensityDirect(s_IndoorMoonlight, s_IndoorMoonlightOutdoorIntensity);
+            if (ModServices.LiveObjectCheck.IsAlive(s_IndoorMoonlight)) SetLightIntensityDirect(s_IndoorMoonlight, s_IndoorMoonlightOutdoorIntensity);
         }
 
         private static LightFloatGetter s_GetLightIntensityNative;

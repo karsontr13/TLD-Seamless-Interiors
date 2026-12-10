@@ -35,7 +35,7 @@ namespace SeamlessInteriors
                 builder.Append($"FireManager.m_Fires={managerTotal} (dead={managerDead})");
                 ModLogger.Info(builder.ToString());
 
-                foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+                foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
                 {
                     if (instance == null || instance.MasterInterior == null) continue;
 
@@ -67,7 +67,7 @@ namespace SeamlessInteriors
             {
                 var objectGuid = fire.GetComponent<Il2Cpp.ObjectGuid>();
                 if (objectGuid == null) objectGuid = fire.GetComponentInParent<Il2Cpp.ObjectGuid>();
-                if (!string.IsNullOrEmpty(ModGuidRegistry.ModGuid(objectGuid))) guid = ModGuidRegistry.ModGuid(objectGuid);
+                if (!string.IsNullOrEmpty(ModServices.ModGuidRegistry.ModGuid(objectGuid))) guid = ModServices.ModGuidRegistry.ModGuid(objectGuid);
                 else if (objectGuid != null && !string.IsNullOrEmpty(objectGuid.PDID)) guid = "PDID:" + objectGuid.PDID;
             }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[FIRE-DIAG] Reading the fire's guid failed", exception); }
@@ -96,7 +96,7 @@ namespace SeamlessInteriors
 
             try
             {
-                string path = Path.Combine(ModPaths.DataDirectory(), FIRE_DUMP_PREFIX + tag + ".txt");
+                string path = Path.Combine(ModServices.ModPaths.DataDirectory(), FIRE_DUMP_PREFIX + tag + ".txt");
 
                 File.WriteAllText(path, blob);
                 ModLogger.Info($"[FIRE-DIAG] Fire data written to file ({blob.Length} characters): {path}");
@@ -116,7 +116,7 @@ namespace SeamlessInteriors
 
             try
             {
-                foreach (string path in Directory.GetFiles(ModPaths.DataDirectory(), FIRE_DUMP_PREFIX + "*.txt"))
+                foreach (string path in Directory.GetFiles(ModServices.ModPaths.DataDirectory(), FIRE_DUMP_PREFIX + "*.txt"))
                 {
                     string name = Path.GetFileNameWithoutExtension(path);
                     if (string.IsNullOrEmpty(name)) continue;

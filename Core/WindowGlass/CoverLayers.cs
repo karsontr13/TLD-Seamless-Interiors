@@ -595,7 +595,7 @@ namespace SeamlessInteriors
                 // Managed copies, once: indexing the game's arrays and TransformPoint were a call per vertex.
                 // Unreadable glass is read from the GPU: skipped, it left the keeper cabin with no panes and no bank.
                 int[] triangles; Vector3[] vertices;
-                if (!MeshReadback.TryReadMesh(mesh, out vertices, out triangles)) continue;
+                if (!ModServices.MeshReadback.TryReadMesh(mesh, out vertices, out triangles)) continue;
                 Vector3[] world = CoverToWorld(renderer.transform, vertices);
                 for (int deepIndex = 0; deepIndex + 2 < triangles.Length; deepIndex += 3)
                 {
@@ -1210,7 +1210,7 @@ namespace SeamlessInteriors
                 if (s_CoverLayersInstance == null) return;
                 // Gone with their scene (a save loaded while they stood): built again next frame.
                 foreach (var built in s_CoverLayers)
-                    if (built != null && (!LiveObjectCheck.IsAlive(built.FrostGameObject) || !LiveObjectCheck.IsAlive(built.FrostMaterial))) { TeardownWindowCoverLayers(); return; }
+                    if (built != null && (!ModServices.LiveObjectCheck.IsAlive(built.FrostGameObject) || !ModServices.LiveObjectCheck.IsAlive(built.FrostMaterial))) { TeardownWindowCoverLayers(); return; }
                 long stepStart = PerfProbe.Begin();
                 PumpCoverFills(s_CoverLayers);
                 stepStart = PerfProbe.Step("room-cover-pump", stepStart);

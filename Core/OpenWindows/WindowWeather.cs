@@ -33,7 +33,7 @@ namespace SeamlessInteriors
             if (outward.x == 0f && outward.z == 0f) return 0f;
 
             Wind wind = GameManager.GetWindComponent();
-            if (!LiveObjectCheck.IsAlive(wind)) return 0f;
+            if (!ModServices.LiveObjectCheck.IsAlive(wind)) return 0f;
             Vector3 travel = wind.m_CurrentDirection;
             float flatLength = (float)System.Math.Sqrt(travel.x * travel.x + travel.z * travel.z);
             if (flatLength < WIND_DIRECTION_MINIMUM_LENGTH) return 0f;

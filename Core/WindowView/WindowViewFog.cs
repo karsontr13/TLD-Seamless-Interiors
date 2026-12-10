@@ -6,28 +6,35 @@ using UnityEngine.Rendering.PostProcessing;
 
 namespace SeamlessInteriors
 {
-    internal static class WindowViewFog
+    internal sealed class WindowViewFog
     {
+        private readonly LiveObjectCheck liveObjectCheck;
+
+        internal WindowViewFog(LiveObjectCheck liveObjectCheck)
+        {
+            this.liveObjectCheck = liveObjectCheck;
+        }
+
         // A window's view is fogged like the player's: deferred rendering, then the game's own fog shader pass run from a command buffer, counted from the glass for wall cameras and never with a bent projection.
         private const int WINDOW_FOG_PASS_SKY_EXCLUDED = 1;
 
-        private static Material s_WindowFogMaterial;
-        private static Mesh s_WindowFogTriangle;
-        private static CommandBuffer[] s_WindowFogBuffers = new CommandBuffer[0];
-        private static int[] s_WindowFogBufferOn = new int[0];   // instance id of the camera holding the slot's buffer, 0: none
+        private Material s_WindowFogMaterial;
+        private Mesh s_WindowFogTriangle;
+        private CommandBuffer[] s_WindowFogBuffers = new CommandBuffer[0];
+        private int[] s_WindowFogBufferOn = new int[0];   // instance id of the camera holding the slot's buffer, 0: none
         private static readonly int s_ProjectionParamsId = Shader.PropertyToID("_ProjectionParams");
         private static readonly int s_WindowFogCopyId = Shader.PropertyToID("_SIWindowFogCopy");
         private static readonly int s_MainTexId = Shader.PropertyToID("_MainTex");
         private static readonly int s_FogColorId = Shader.PropertyToID("_FogColor");
         private static readonly int s_FogParamsId = Shader.PropertyToID("_FogParams");
         private static readonly int s_ViewportScaleId = Shader.PropertyToID("_RenderViewportScaleFactor");
-        private static bool s_WindowFogFailed;
-        private static int s_WindowFogUpdatedFrame = -1;
+        private bool s_WindowFogFailed;
+        private int s_WindowFogUpdatedFrame = -1;
 
         // Deferred, as the player's camera, with the game's fog pass on top; fogStartsAt is the view depth the pass counts from (0 = the camera's near plane).
-        internal static void UseWindowViewFogPass(Camera camera, int slot, Camera main, float fogStartsAt = 0f, bool wallCamera = false)
+        internal void UseWindowViewFogPass(Camera camera, int slot, Camera main, float fogStartsAt = 0f, bool wallCamera = false)
         {
-            if (!LiveObjectCheck.IsAlive(camera)) return;   // every frame: no Unity "==" and no Matrix4x4.identity, both leave garbage (NoGarbageMath.cs)
+            if (!liveObjectCheck.IsAlive(camera)) return;   // every frame: no Unity "==" and no Matrix4x4.identity, both leave garbage (NoGarbageMath.cs)
             if (camera.renderingPath != RenderingPath.DeferredShading)
             {
                 camera.renderingPath = RenderingPath.DeferredShading;
@@ -81,20 +88,20 @@ namespace SeamlessInteriors
         }
 
         // The player's world-drawing command buffers (blowing snow, decals, ambient occlusion, distance-field shadows) are shared with window cameras; SharePlayerBuffers turns it off live.
-        private static bool SharePlayerBuffers = true;
+        private bool SharePlayerBuffers = true;
 
         private static readonly CameraEvent[] s_SharedBufferEvents =
             { CameraEvent.BeforeLighting, CameraEvent.BeforeReflections, CameraEvent.BeforeImageEffectsOpaque, CameraEvent.BeforeForwardAlpha, CameraEvent.AfterForwardAlpha };
-        private static readonly List<CommandBuffer> s_PlayerShared = new List<CommandBuffer>();
-        private static readonly List<CameraEvent> s_PlayerSharedEvents = new List<CameraEvent>();
-        private static int s_PlayerSharedFrame = -1;
-        private static int s_PlayerSharedCount = -1;
+        private readonly List<CommandBuffer> s_PlayerShared = new List<CommandBuffer>();
+        private readonly List<CameraEvent> s_PlayerSharedEvents = new List<CameraEvent>();
+        private int s_PlayerSharedFrame = -1;
+        private int s_PlayerSharedCount = -1;
         private const int SHARED_BUFFER_RESCAN_FRAMES = 30;
-        private static int s_PlayerSharedVersion;
-        private static int[] s_SharedOnCamera = new int[0];
-        private static int[] s_SharedOnVersion = new int[0];
-        private static List<CommandBuffer>[] s_SharedHeld = new List<CommandBuffer>[0];
-        private static List<CameraEvent>[] s_SharedHeldEvents = new List<CameraEvent>[0];
+        private int s_PlayerSharedVersion;
+        private int[] s_SharedOnCamera = new int[0];
+        private int[] s_SharedOnVersion = new int[0];
+        private List<CommandBuffer>[] s_SharedHeld = new List<CommandBuffer>[0];
+        private List<CameraEvent>[] s_SharedHeldEvents = new List<CameraEvent>[0];
 
         // Not shared: the snow patch height maps buffer, which would write the persistent textures from the parked room's view.
         private static bool IsSharedPlayerBuffer(string name)
@@ -105,9 +112,9 @@ namespace SeamlessInteriors
                 || name.StartsWith("SnowPatch") || name.StartsWith("ScreenSpaceDecal");
         }
 
-        internal static void SharePlayerBuffersWith(Camera camera, int slot, Camera main)
+        internal void SharePlayerBuffersWith(Camera camera, int slot, Camera main)
         {
-            if (!LiveObjectCheck.IsAlive(camera) || !LiveObjectCheck.IsAlive(main)) return;
+            if (!liveObjectCheck.IsAlive(camera) || !liveObjectCheck.IsAlive(main)) return;
             // Looked at again only when the player's camera may have changed (buffer count change or every SHARED_BUFFER_RESCAN_FRAMES), comparing buffers by native pointer (m_Ptr).
             int frame = Time.frameCount;
             int count = main.commandBufferCount;
@@ -158,9 +165,9 @@ namespace SeamlessInteriors
             s_SharedOnVersion[slot] = s_PlayerSharedVersion;
         }
 
-        private static bool EnsureWindowFogMaterial(Camera main)
+        private bool EnsureWindowFogMaterial(Camera main)
         {
-            if (LiveObjectCheck.IsAlive(s_WindowFogMaterial)) return true;   // asked every frame per camera
+            if (liveObjectCheck.IsAlive(s_WindowFogMaterial)) return true;   // asked every frame per camera
             if (s_WindowFogFailed || main == null) return false;
 
             var layer = main.GetComponent<PostProcessLayer>();

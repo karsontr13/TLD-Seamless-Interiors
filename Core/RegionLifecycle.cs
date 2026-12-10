@@ -34,12 +34,12 @@ namespace SeamlessInteriors
         internal static void ResetCachesForNewScene(string sceneName, bool isSupportedExteriorScene)
         {
             // Reset the caches only on a real region change or while the load window is closed, since this callback also fires for the mod's own additive interior scenes.
-            if (isSupportedExteriorScene || !SceneScan.InLoadPhase)
+            if (isSupportedExteriorScene || !ModServices.SceneScan.InLoadPhase)
             {
                 // An interior scene pulled in to build a room is no new region: the scan caches, the name index and the whole-world cleanups stay.
                 bool cloneTemplateScene = !isSupportedExteriorScene && InteriorQueries.IsInteriorLoadedAsCloneTemplate(sceneName);
-                if (!cloneTemplateScene) SceneScan.InvalidateAll();
-                PlayerRefs.Reset();
+                if (!cloneTemplateScene) ModServices.SceneScan.InvalidateAll();
+                ModServices.PlayerRefs.Reset();
                 if (!cloneTemplateScene) Spawning.ResetSceneWideCleanupState();
             }
         }
@@ -121,7 +121,7 @@ namespace SeamlessInteriors
             if (expectedInstanceCount > 0)
             {
                 // Open the load window: for its duration the expensive scene scans are shared by all buildings.
-                SceneScan.SetLoadPhase(true);
+                ModServices.SceneScan.SetLoadPhase(true);
 
                 SeamlessInteriorsMod.s_ScreenHeldBlack = true;
                 CameraFade.FadeOut(0f, 0f, null);
@@ -146,10 +146,10 @@ namespace SeamlessInteriors
                 if (sceneName != config.ExteriorSceneName) continue;
 
                 string key = config.ResolvedInstanceId;
-                if (!InteriorRegistry.ActiveInteriors.ContainsKey(key))
-                    InteriorRegistry.ActiveInteriors.Add(key, new SeamlessInteriorInstance(config));
+                if (!ModServices.InteriorRegistry.ActiveInteriors.ContainsKey(key))
+                    ModServices.InteriorRegistry.ActiveInteriors.Add(key, new SeamlessInteriorInstance(config));
 
-                var instance = InteriorRegistry.ActiveInteriors[key];
+                var instance = ModServices.InteriorRegistry.ActiveInteriors[key];
                 bool playerSavedInside = !string.IsNullOrEmpty(savedInsideId) && savedInsideId == key;
 
                 if (playerSavedInside)
@@ -220,8 +220,8 @@ namespace SeamlessInteriors
             foreach (var config in configs)
             {
                 string key = config.ResolvedInstanceId;
-                if (!InteriorRegistry.ActiveInteriors.ContainsKey(key)) continue;
-                var instance = InteriorRegistry.ActiveInteriors[key];
+                if (!ModServices.InteriorRegistry.ActiveInteriors.ContainsKey(key)) continue;
+                var instance = ModServices.InteriorRegistry.ActiveInteriors[key];
                 if (!instance.RunCompleted && !instance.InteriorPersisted)
                 {
                     // A far building is left for the distance check during play (OnDemandBuild.cs).
@@ -289,7 +289,7 @@ namespace SeamlessInteriors
             if (!SeamlessInteriorsMod.s_ScreenHeldBlack) yield break;
 
             Environment.UpdateGlobalEnvironment(environmentSource);
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || instance.Config == null || instance.Config.ExteriorSceneName != regionSceneName) continue;
                 if (!IsBuiltForPlay(instance) || instance.MasterInterior == null) continue;
@@ -314,7 +314,7 @@ namespace SeamlessInteriors
 
             float nearestBuilt = float.MaxValue;
             float nearbySquared = EARLY_RELEASE_NEARBY_RANGE * EARLY_RELEASE_NEARBY_RANGE;
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || instance.Config == null || instance.Config.ExteriorSceneName != regionSceneName) continue;
                 bool savedInside = instance.Config.ResolvedInstanceId == savedInsideId;
@@ -348,7 +348,7 @@ namespace SeamlessInteriors
             while (elapsed < timeout)
             {
                 bool allDone = true;
-                foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+                foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
                 {
                     if (instance.Config.ExteriorSceneName != regionSceneName) continue;
 
@@ -370,7 +370,7 @@ namespace SeamlessInteriors
             // it finishes, and that does the full job including the environment fix.
             if (Safehouse.IsAnyCloningActive()) yield break;
 
-            SceneScan.SetLoadPhase(false);
+            ModServices.SceneScan.SetLoadPhase(false);
 
             if (SeamlessInteriorsMod.s_ScreenHeldBlack)
             {
@@ -410,21 +410,21 @@ namespace SeamlessInteriors
 
             // The load window has to be closed here too: if Environment.TryBatchUpdateEnvironment never
             // completes, stale scan results must not be used for the rest of the session.
-            SceneScan.SetLoadPhase(false);
+            ModServices.SceneScan.SetLoadPhase(false);
         }
 
         // Drops the cached scene references that the unload makes stale.
         internal static void InvalidateCachesOnUnload(bool unloadedSupportedExterior)
         {
-            if (unloadedSupportedExterior || !SceneScan.InLoadPhase)
+            if (unloadedSupportedExterior || !ModServices.SceneScan.InLoadPhase)
             {
-                SceneScan.InvalidateAll();
-                PlayerRefs.Reset();
+                ModServices.SceneScan.InvalidateAll();
+                ModServices.PlayerRefs.Reset();
                 Environment.PruneStrippedMaterialCache();
             }
             else
             {
-                SceneScan.InvalidateVolatile();
+                ModServices.SceneScan.InvalidateVolatile();
             }
         }
 
@@ -440,7 +440,7 @@ namespace SeamlessInteriors
             {
                 OnDemandBuild.ResetPriorityBuild();
                 Environment.ForgetRegionBatch();
-                FrozenTime.ResetClosedInteriorClock();
+                ModServices.FrozenTime.ResetClosedInteriorClock();
             }
 
             // The game's "junk cleared" flag goes back to the region's own value before the

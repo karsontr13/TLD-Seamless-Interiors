@@ -189,7 +189,7 @@ namespace SeamlessInteriors
             Vector3 position = new Vector3(0f, 0f, 0f);
             bool hasPosition = false;
             Transform playerTransform = Il2Cpp.GameManager.GetPlayerTransform();
-            if (LiveObjectCheck.IsAlive(playerTransform))
+            if (ModServices.LiveObjectCheck.IsAlive(playerTransform))
             {
                 position = playerTransform.position;
                 hasPosition = true;
@@ -198,9 +198,9 @@ namespace SeamlessInteriors
             SeamlessInteriorInstance nearestActive = null;
             float nearestDistance = float.MaxValue;
 
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
-                if (instance == null || !LiveObjectCheck.IsAlive(instance.MasterInterior)) continue;
+                if (instance == null || !ModServices.LiveObjectCheck.IsAlive(instance.MasterInterior)) continue;
                 if (!instance.MasterInterior.activeSelf) continue;
 
                 if (hasPosition && instance.IsPositionInVolume(position, 1.0f)) return instance;
@@ -440,7 +440,7 @@ namespace SeamlessInteriors
         public static SeamlessInteriorInstance FindOwningInstance(Transform transform)
         {
             PerfProbe.Count(PerfHit.LightOwnerLookup);
-            return InteriorRegistry.FindInstanceOwning(transform);
+            return ModServices.InteriorRegistry.FindInstanceOwning(transform);
         }
 
         // What each room's own lighting manager last wrote to _LightingStrength, for the views in from outside.

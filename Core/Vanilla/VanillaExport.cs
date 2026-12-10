@@ -39,7 +39,7 @@ namespace SeamlessInteriors
 
         internal static string GetExportFilePath(string saveName, string id, string suffix)
         {
-            return Path.Combine(ModPaths.DataDirectory(), saveName + "_" + id + suffix);
+            return Path.Combine(ModServices.ModPaths.DataDirectory(), saveName + "_" + id + suffix);
         }
 
         // SaveSceneData postfix (last), after the mod's own files and SC+'s records were written for this save.
@@ -70,7 +70,7 @@ namespace SeamlessInteriors
                 {
                     VanillaRoomFacts facts = null;
                     SeamlessInteriorInstance live;
-                    if (InteriorRegistry.ActiveInteriors.TryGetValue(id, out live) && live != null && live.VanillaFacts != null && live.VanillaFacts.HasTransform)
+                    if (ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(id, out live) && live != null && live.VanillaFacts != null && live.VanillaFacts.HasTransform)
                         facts = live.VanillaFacts;
                     if (facts == null) facts = VanillaIndex.FindVanillaFacts(id);
                     VanillaIndex.BorrowSceneFacts(facts);
@@ -189,7 +189,7 @@ namespace SeamlessInteriors
                     {
                         if (config.ExteriorSceneName != region) continue;
                         SeamlessInteriorInstance live;
-                        VanillaRoomFacts vanillaRoomFacts = InteriorRegistry.ActiveInteriors.TryGetValue(config.ResolvedInstanceId, out live) && live != null ? live.VanillaFacts : null;
+                        VanillaRoomFacts vanillaRoomFacts = ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(config.ResolvedInstanceId, out live) && live != null ? live.VanillaFacts : null;
                         if (vanillaRoomFacts == null) vanillaRoomFacts = VanillaIndex.FindVanillaFacts(config.ResolvedInstanceId);
                         if (vanillaRoomFacts == null) continue;
                         VanillaIndex.BorrowSceneFacts(vanillaRoomFacts);
@@ -288,7 +288,7 @@ namespace SeamlessInteriors
                 if (loadScene == null || loadScene.gameObject == null || loadScene.m_SceneToLoad != wanted || string.IsNullOrEmpty(loadScene.m_GUID)) continue;
 
                 // A cellar door sits inside the parent building's clone.
-                if (InteriorRegistry.IsUnderAnyMasterInterior(loadScene.transform))
+                if (ModServices.InteriorRegistry.IsUnderAnyMasterInterior(loadScene.transform))
                 {
                     if (anyInClone == null) anyInClone = loadScene;
                     continue;

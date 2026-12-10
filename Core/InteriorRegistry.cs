@@ -4,12 +4,12 @@ using UnityEngine;
 namespace SeamlessInteriors
 {
     // The buildings the mod has set up this session, by instance id, and which building an object belongs to.
-    internal static class InteriorRegistry
+    internal sealed class InteriorRegistry
     {
-        internal static readonly Dictionary<string, SeamlessInteriorInstance> ActiveInteriors = new Dictionary<string, SeamlessInteriorInstance>();
+        internal readonly Dictionary<string, SeamlessInteriorInstance> ActiveInteriors = new Dictionary<string, SeamlessInteriorInstance>();
 
         // The building whose clone is this object's root, or null.
-        internal static SeamlessInteriorInstance FindInstanceOwning(Transform transform)
+        internal SeamlessInteriorInstance FindInstanceOwning(Transform transform)
         {
             if (transform == null) return null;
 
@@ -32,7 +32,7 @@ namespace SeamlessInteriors
         }
 
         // True when the object sits anywhere under a building's clone.
-        internal static bool IsUnderAnyMasterInterior(Transform transform)
+        internal bool IsUnderAnyMasterInterior(Transform transform)
         {
             if (transform == null) return false;
 

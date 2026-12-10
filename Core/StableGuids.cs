@@ -22,7 +22,7 @@ namespace SeamlessInteriors
             var used = new HashSet<string>();
             int changed = 0;
 
-            foreach (var placeable in InteriorScan.Placeables(instance.MasterInterior))
+            foreach (var placeable in ModServices.InteriorScan.Placeables(instance.MasterInterior))
             {
                 if (placeable == null || placeable.gameObject == null) continue;
                 if (!s_StableGuidChecked.Add(placeable.GetInstanceID())) continue;

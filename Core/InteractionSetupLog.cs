@@ -5,11 +5,11 @@ using MelonLoader;
 namespace SeamlessInteriors
 {
     // Did this object's setup ever run? Watches the four interaction setup entry points and logs whether they ran for the safe and the locker (verbose only).
-    internal static class InteractionSetupLog
+    internal sealed class InteractionSetupLog
     {
         // Name filter, not a line budget: only the two objects in question are logged, with the cap as a runaway guard.
         private const int LIMIT = 400;
-        private static int s_Lines;
+        private int s_Lines;
 
         private static bool Interesting(string name)
         {
@@ -21,7 +21,7 @@ namespace SeamlessInteriors
 
         // alwaysLog is for the safe's own components: there are only a handful of them in
         // a region, and every one of them is evidence.
-        public static void Say(string what, UnityEngine.Component component, bool alwaysLog = false)
+        public void Say(string what, UnityEngine.Component component, bool alwaysLog = false)
         {
             if (!ModLogger.IsVerbose) return;
             if (s_Lines >= LIMIT) return;
@@ -36,6 +36,6 @@ namespace SeamlessInteriors
             ModLogger.Info($"[SETUP] {what} '{name}'");
         }
 
-        public static void Reset() { s_Lines = 0; }
+        public void Reset() { s_Lines = 0; }
     }
 }

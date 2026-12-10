@@ -3,16 +3,16 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    internal static class RayScan
+    internal sealed class RayScan
     {
         private const int INITIAL_CAPACITY = 64;
         private const int MAXIMUM_CAPACITY = 1024;
 
-        private static Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<RaycastHit> s_Buffer;
-        private static bool[] s_Consumed = new bool[INITIAL_CAPACITY];
-        private static int s_Count;
+        private Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<RaycastHit> s_Buffer;
+        private bool[] s_Consumed = new bool[INITIAL_CAPACITY];
+        private int s_Count;
 
-        private static void EnsureCapacity(int capacity)
+        private void EnsureCapacity(int capacity)
         {
             if (s_Buffer != null && s_Buffer.Length >= capacity) return;
 
@@ -20,7 +20,7 @@ namespace SeamlessInteriors
             if (s_Consumed.Length < capacity) s_Consumed = new bool[capacity];
         }
 
-        public static int Cast(Vector3 origin, Vector3 direction, float maximumDistance,
+        public int Cast(Vector3 origin, Vector3 direction, float maximumDistance,
                                int layerMask, QueryTriggerInteraction triggerInteraction)
         {
             EnsureCapacity(INITIAL_CAPACITY);
@@ -42,12 +42,12 @@ namespace SeamlessInteriors
             }
         }
 
-        public static RaycastHit Get(int index)
+        public RaycastHit Get(int index)
         {
             return s_Buffer[index];
         }
 
-        public static int NextClosest()
+        public int NextClosest()
         {
             int best = -1;
             float bestDistance = float.MaxValue;

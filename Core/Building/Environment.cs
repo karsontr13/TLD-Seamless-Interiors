@@ -55,7 +55,7 @@ namespace SeamlessInteriors
 
             // Fix the environment in one go (one flash, not 15).
             SeamlessInteriorInstance anyInstance = null;
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance.RunCompleted && instance.MasterInterior != null)
                 {
@@ -71,7 +71,7 @@ namespace SeamlessInteriors
                 LightingManager.SetLightingStrengthDefault();
 
             // Enable the renderers of every instance.
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance.RunCompleted && instance.MasterInterior != null)
                 {
@@ -91,7 +91,7 @@ namespace SeamlessInteriors
 
             // Close the load window: the shared scan snapshots and the name index (tens of
             // thousands of entries) are released here.
-            SceneScan.SetLoadPhase(false);
+            ModServices.SceneScan.SetLoadPhase(false);
 
             // After the load window, so the scans are fresh and the variant groups are settled.
             RevalidateExteriorShells();
@@ -100,7 +100,7 @@ namespace SeamlessInteriors
             CoverLayers.PrewarmWindowCovers();
             OutsideInPortals.PrewarmBuildingFrostSheet();
             // The first building built in play finds its shell in this: making it then cost 150 ms in one frame.
-            if (SeamlessInteriorsMod.IsOnDemandBuildEnabled) SceneObjectIndex.BuildAhead();
+            if (SeamlessInteriorsMod.IsOnDemandBuildEnabled) ModServices.SceneObjectIndex.BuildAhead();
             // Buildings built later in play copy these instead of loading their scene again.
             if (!SeamlessInteriorsMod.IsOnDemandBuildEnabled) DestroyPristineTemplates();
 
@@ -361,7 +361,7 @@ namespace SeamlessInteriors
         private static List<Renderer> CollectDisabledRenderers(GameObject root)
         {
             var result = new List<Renderer>();
-            foreach (var renderer in InteriorScan.Renderers(root))
+            foreach (var renderer in ModServices.InteriorScan.Renderers(root))
                 if (renderer != null && !renderer.enabled) result.Add(renderer);
             return result;
         }
@@ -376,7 +376,7 @@ namespace SeamlessInteriors
             foreach (var renderer in instance.SceneDisabledRenderers)
                 if (renderer != null && !renderer.enabled) keepOff.Add(renderer);
 
-            foreach (var renderer in InteriorScan.Renderers(instance.MasterInterior))
+            foreach (var renderer in ModServices.InteriorScan.Renderers(instance.MasterInterior))
                 if (renderer != null) renderer.enabled = true;
 
             for (int index = 0; index < keepOff.Count; index++)
@@ -404,7 +404,7 @@ namespace SeamlessInteriors
 
             var hiddenIds = new HashSet<int>();
             var placeableInside = new Dictionary<int, bool>();
-            var allRenderers = SceneScan.RenderersActive();
+            var allRenderers = ModServices.SceneScan.RenderersActive();
 
             // What mods built there (an Architect wall rebuilt by its own load) is the building's content, not scenery.
             var modOwned = PlaceContext.ModOwnedRootIds();
@@ -424,7 +424,7 @@ namespace SeamlessInteriors
                 Transform rendererTransform = renderer.transform;
                 if (rendererTransform.IsChildOf(masterTransform)) continue;
                 if (shellTransform != null && rendererTransform.IsChildOf(shellTransform)) continue;
-                if (PlayerRefs.IsPlayerRoot(rendererTransform.root)) continue;
+                if (ModServices.PlayerRefs.IsPlayerRoot(rendererTransform.root)) continue;
                 if (modOwned.Contains(rendererTransform.root.GetInstanceID())) continue;
                 if (renderer.gameObject.scene.name == "DontDestroyOnLoad") continue;
 
@@ -446,7 +446,7 @@ namespace SeamlessInteriors
                 foreach (var collider in renderer.GetComponentsInParent<Collider>(true))
                     if (collider != null && !collider.isTrigger) AddHidden(instance, hiddenIds, collider.gameObject);
 
-                foreach (var collider in InteriorScan.Colliders(renderer.gameObject))
+                foreach (var collider in ModServices.InteriorScan.Colliders(renderer.gameObject))
                     if (collider != null && !collider.isTrigger) AddHidden(instance, hiddenIds, collider.gameObject);
             }
 
@@ -496,8 +496,8 @@ namespace SeamlessInteriors
 
                 var placeable = info.m_Handle;
                 if (placeable == null || placeable.gameObject == null || placeable.gameObject.activeSelf) continue;
-                if (PlayerRefs.IsPlayerRoot(placeable.transform.root)) continue;
-                if (InteriorRegistry.IsUnderAnyMasterInterior(placeable.transform)) continue;
+                if (ModServices.PlayerRefs.IsPlayerRoot(placeable.transform.root)) continue;
+                if (ModServices.InteriorRegistry.IsUnderAnyMasterInterior(placeable.transform)) continue;
                 if (placeable.gameObject.name.IndexOf(SaveData.SpawnedNameSuffix(), System.StringComparison.Ordinal) < 0) continue;
                 if (!instance.IsPositionInVolume(placeable.transform.position)) continue;
 
@@ -536,7 +536,7 @@ namespace SeamlessInteriors
 
         private static bool BelongsToAnyOtherInstanceHierarchy(SeamlessInteriorInstance instance, Transform transform)
         {
-            foreach (var other in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var other in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 if (other == instance) continue;
                 if (other.MasterInterior != null && transform.IsChildOf(other.MasterInterior.transform)) return true;
@@ -872,7 +872,7 @@ namespace SeamlessInteriors
         internal static IEnumerator PrepareMasterInterior(SeamlessInteriorInstance instance, bool spreadOverFrames)
         {
             if (instance.MasterInterior == null) yield break;
-            if (spreadOverFrames) FrameBudget.Reset();
+            if (spreadOverFrames) ModServices.FrameBudget.Reset();
 
             bool darkMode = SeamlessInteriorsMod.IsDarkAtmosphereMode;
 
@@ -893,7 +893,7 @@ namespace SeamlessInteriors
             foreach (Transform transform in masterChildren)
             {
                 // A destroyed parent takes its children with it at the end of the frame, so after a yield they read as null.
-                if (spreadOverFrames && FrameBudget.Exceeded(PREPARE_FRAME_BUDGET_MILLISECONDS))
+                if (spreadOverFrames && ModServices.FrameBudget.Exceeded(PREPARE_FRAME_BUDGET_MILLISECONDS))
                 {
                     PerfProbe.Step("strip-objects", stripStart);
                     yield return null;
@@ -1093,7 +1093,7 @@ namespace SeamlessInteriors
             {
                 // Fallback: any object whose name contains InteriorSceneBaseName + "Prefab"; none for a sub-interior without a shell.
                 var fallbackCandidates = new List<GameObject>();
-                SceneObjectIndex.CollectByContainsBoth(instance.Config.InteriorSceneBaseName, "Prefab", fallbackCandidates);
+                ModServices.SceneObjectIndex.CollectByContainsBoth(instance.Config.InteriorSceneBaseName, "Prefab", fallbackCandidates);
 
                 float bestDistance = float.MaxValue;
                 foreach (var gameObject in fallbackCandidates)
@@ -1228,7 +1228,7 @@ namespace SeamlessInteriors
             // Every lightmapped renderer is recorded with its baked look and its stripped look; ApplyLightmapMode picks one, and recording happens once per clone.
             if (instance.LightmappedRenderers.Count > 0) { ApplyLightmapMode(instance, SeamlessInteriorsMod.IsDarkAtmosphereMode); return; }
 
-            Renderer[] allRenderersAfter = InteriorScan.Renderers(instance.MasterInterior);
+            Renderer[] allRenderersAfter = ModServices.InteriorScan.Renderers(instance.MasterInterior);
             foreach (var renderer in allRenderersAfter)
             {
                 if (renderer == null) continue;
@@ -1372,7 +1372,7 @@ namespace SeamlessInteriors
 
         private static List<Bounds> ComputeInteriorSubBounds(GameObject root, float cellSize = 2.0f, float radius = 30f)
         {
-            Renderer[] renderers = InteriorScan.Renderers(root);
+            Renderer[] renderers = ModServices.InteriorScan.Renderers(root);
             Transform rootTransform = root.transform;
 
             // Step 1: collect the local-space centres of the filtered renderers; world bounds and grid cell are computed once and stored.
@@ -1702,15 +1702,15 @@ namespace SeamlessInteriors
         // which can be after AlignWithExteriorShell ran: re-match shells left in a group it turned off.
         private static void RevalidateExteriorShells()
         {
-            SceneObjectIndex.Invalidate();
+            ModServices.SceneObjectIndex.Invalidate();
             try
             {
-                foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+                foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
                     RevalidateExteriorShell(instance, "end of load");
             }
             finally
             {
-                SceneObjectIndex.Invalidate();
+                ModServices.SceneObjectIndex.Invalidate();
             }
         }
 
@@ -1724,19 +1724,19 @@ namespace SeamlessInteriors
             float now = Time.realtimeSinceStartup;
             if (now < s_NextShellVariantCheck) return;
             s_NextShellVariantCheck = now + SHELL_VARIANT_CHECK_INTERVAL;
-            if (SeamlessInteriorsMod.s_ScreenHeldBlack || SceneScan.InLoadPhase) return;
+            if (SeamlessInteriorsMod.s_ScreenHeldBlack || ModServices.SceneScan.InLoadPhase) return;
 
             bool stale = false;
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance.RunCompleted && IsShellInDisabledVariant(instance.ExteriorShell)) { stale = true; break; }
             }
             if (!stale) return;
 
             // A load window for the duration: one renderer scan shared by every hide list rebuilt here.
-            SceneScan.SetLoadPhase(true);
+            ModServices.SceneScan.SetLoadPhase(true);
             try { RevalidateExteriorShells(); }
-            finally { SceneScan.SetLoadPhase(false); }
+            finally { ModServices.SceneScan.SetLoadPhase(false); }
         }
 
         // Is this shell in a variant group the game switched off? (activeSelf false alone is the mod hiding it.)
@@ -1798,14 +1798,14 @@ namespace SeamlessInteriors
         internal static void RevalidateExteriorShellAtDoor(SeamlessInteriorInstance instance)
         {
             if (instance == null || !IsShellInDisabledVariant(instance.ExteriorShell)) return;
-            SceneObjectIndex.Invalidate();
+            ModServices.SceneObjectIndex.Invalidate();
             try { RevalidateExteriorShell(instance, "entered by the door"); }
-            finally { SceneObjectIndex.Invalidate(); }
+            finally { ModServices.SceneObjectIndex.Invalidate(); }
         }
 
         private static bool IsUnderAnyCloneOrClaimedShell(Transform transform)
         {
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance.MasterInterior != null && transform.IsChildOf(instance.MasterInterior.transform)) return true;
                 if (instance.ExteriorShell != null && transform.IsChildOf(instance.ExteriorShell.transform)) return true;
@@ -1869,7 +1869,7 @@ namespace SeamlessInteriors
 
             // Collect the shells already claimed by other instances.
             var usedShells = new HashSet<int>();
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance.ExteriorShell != null)
                     usedShells.Add(instance.ExteriorShell.GetInstanceID());
@@ -1877,7 +1877,7 @@ namespace SeamlessInteriors
 
             // Exact matches plus prefix matches (there may be a "(Clone)" suffix).
             var candidates = new List<GameObject>();
-            SceneObjectIndex.CollectByPrefix(shellPrefabName, candidates);
+            ModServices.SceneObjectIndex.CollectByPrefix(shellPrefabName, candidates);
 
             GameObject best = null;
             float bestDistance = float.MaxValue;

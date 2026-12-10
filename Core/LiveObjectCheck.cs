@@ -3,14 +3,14 @@ using UnityEngine;
 namespace SeamlessInteriors
 {
     // A Unity object's "!= null" is a call into the game too, so liveness is read straight from the cached native pointer (m_CachedPtr).
-    internal static class LiveObjectCheck
+    internal sealed class LiveObjectCheck
     {
         private const int OFFSET_NOT_RESOLVED = -2;
         private const int OFFSET_UNAVAILABLE = -1;
 
-        private static int s_CachedPointerOffset = OFFSET_NOT_RESOLVED;
+        private int s_CachedPointerOffset = OFFSET_NOT_RESOLVED;
 
-        internal static bool IsAlive(Object targetObject)
+        internal bool IsAlive(Object targetObject)
         {
             if ((object)targetObject == null) return false;
             if (s_CachedPointerOffset == OFFSET_NOT_RESOLVED)

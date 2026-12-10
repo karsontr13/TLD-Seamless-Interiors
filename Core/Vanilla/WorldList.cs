@@ -17,7 +17,7 @@ namespace SeamlessInteriors
 
         internal Il2CppSystem.Collections.Generic.List<T> Filter(Il2CppSystem.Collections.Generic.List<T> real)
         {
-            if (real == null || VanillaView.IsSceneViewBypassed || VanillaView.s_WorldViewFailed || InteriorRegistry.ActiveInteriors.Count == 0) return real;
+            if (real == null || VanillaView.IsSceneViewBypassed || VanillaView.s_WorldViewFailed || ModServices.InteriorRegistry.ActiveInteriors.Count == 0) return real;
 
             string building = PlaceContext.ViewBuilding();
             int frame = Time.frameCount;

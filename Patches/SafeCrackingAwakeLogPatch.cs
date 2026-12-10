@@ -11,7 +11,7 @@ namespace SeamlessInteriors
     {
         public static void Postfix(Il2Cpp.SafeCracking __instance)
         {
-            InteractionSetupLog.Say("SafeCracking.Awake", __instance, true);
+            ModServices.InteractionSetupLog.Say("SafeCracking.Awake", __instance, true);
         }
     }
 }

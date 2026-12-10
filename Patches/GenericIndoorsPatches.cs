@@ -13,7 +13,7 @@ namespace SeamlessInteriors
         public static bool Prefix(GenericIndoors __instance)
         {
             if (__instance == null) return true;
-            if (InteriorRegistry.IsUnderAnyMasterInterior(__instance.transform)) return false;
+            if (ModServices.InteriorRegistry.IsUnderAnyMasterInterior(__instance.transform)) return false;
             if (SeamlessInteriorsMod.IsLoadingInteriorScene || Environment.IsCopyingCloneTemplate) return false;
             string baseName = InteriorQueries.GetInteriorBaseName(VanillaView.RealSceneName(__instance.gameObject.scene));
             return !OnDemandBuild.IsPrewarmingTemplate(baseName);

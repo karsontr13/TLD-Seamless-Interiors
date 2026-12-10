@@ -676,7 +676,7 @@ namespace SeamlessInteriors
             BuildingWindowOverride pairRow;
             fitted = BuildingWindowOverrides.TryGetBuildingWindowOverride(shellName, out pairRow) && !float.IsNaN(pairRow.PairInPlaceWithinCentimeters)
                 ? WindowPairing.PairWindowsInPlace(roomCenters, roomOutwards, shellCenters, shellOutwards, pairRow.PairInPlaceWithinCentimeters / 100f, out roomToShell, out meanSlide)
-                : WindowPairing.FitWindowPattern(roomCenters, roomOutwards, shellCenters, shellOutwards, out roomToShell, out meanSlide);
+                : ModServices.WindowPairing.FitWindowPattern(roomCenters, roomOutwards, shellCenters, shellOutwards, out roomToShell, out meanSlide);
             lapPairing = lapTimer.Elapsed.TotalMilliseconds;
             shellToRoom = new int[spots.Length];
             for (int spotIndex = 0; spotIndex < shellToRoom.Length; spotIndex++) shellToRoom[spotIndex] = -1;
@@ -810,7 +810,7 @@ namespace SeamlessInteriors
             if (instance == null || instance.MasterInterior == null) return;
             if (!s_OutsideInLeakPurgedRooms.Add(instance.MasterInterior.GetInstanceID())) return;
 
-            SceneScan.Begin();
+            ModServices.SceneScan.Begin();
             try
             {
                 // The physics search of the building's box, as on the way out: a whole-scene search here cost 140-190 ms in one frame.
@@ -825,8 +825,8 @@ namespace SeamlessInteriors
             }
             finally
             {
-                SceneScan.SetLocal(null, null);
-                SceneScan.End();
+                ModServices.SceneScan.SetLocal(null, null);
+                ModServices.SceneScan.End();
             }
         }
 
@@ -1312,7 +1312,7 @@ namespace SeamlessInteriors
             var filter = quad.GetComponent<MeshFilter>();
             if (filter != null && filter.sharedMesh != null)
                 // A window that is not a rectangle shows the picture only inside its glass's outline.
-                ShapedViews.WriteViewSurface(filter.sharedMesh, firstPoint, right, up, minimumRight, maximumRight, minimumUp, maximumUp, s_OutsideInApertures[index].Outline);
+                ModServices.ShapedViews.WriteViewSurface(filter.sharedMesh, firstPoint, right, up, minimumRight, maximumRight, minimumUp, maximumUp, s_OutsideInApertures[index].Outline);
 
             // Kooima off-axis frustum whose near plane IS the aperture plane, so nothing between
             // the player and the window is drawn and the view lines up with the hole exactly.
@@ -1339,7 +1339,7 @@ namespace SeamlessInteriors
                 OutsideInWallCameras.SwitchOffForViewIn(OutsideInWallCameras.OutsideInBackdrops(OutsideInBuildings.s_OutsideIn), OutsideInWallCameras.s_OutsideInWallSwitchedOff);
                 ApplyOutsideInAmbient(OutsideInBuildings.s_OutsideIn);
                 camera.cullingMask = 1 << OutsideInBuildings.s_OutsideIn.Layer;
-                OutsideInDecals.DrawDecalsForViewIn(camera, slot);   // see OutsideInDecals.cs
+                ModServices.OutsideInDecals.DrawDecalsForViewIn(camera, slot);   // see OutsideInDecals.cs
                 camera.Render();
             }
             finally { RenderSettings.ambientMode = savedMode; RenderSettings.ambientLight = savedLight; RestoreOutsideInLightingStrength(); OutsideInWallCameras.SwitchBackOn(OutsideInWallCameras.s_OutsideInWallSwitchedOff); }
@@ -1349,7 +1349,7 @@ namespace SeamlessInteriors
             {
                 ViewFade.ApplyViewFade(quadRenderer, slot, ViewFade.OutsideInPaneLevel(OutsideInBuildings.s_OutsideIn, index));
                 quadRenderer.enabled = true;
-                ViewMotionVectors.TellTaaWhichSheet(camera, quadRenderer);
+                ModServices.ViewMotionVectors.TellTaaWhichSheet(camera, quadRenderer);
             }
             return true;
         }
@@ -1421,7 +1421,7 @@ namespace SeamlessInteriors
             camera.projectionMatrix = Matrix4x4.Frustum(left, rightExtent, bottom, top, near, OUTSIDE_IN_FAR_CLIP);
             // The same carry as the position above, as one matrix, undone. See ViewMotionVectors.cs.
             float carriedAcross, carriedUp;
-            ViewMotionVectors.TellTaaHowViewMoves(camera, main, OutsideInWallCameras.OutsideInBuildingToRoom(pane, out carriedAcross, out carriedUp).inverse);
+            ModServices.ViewMotionVectors.TellTaaHowViewMoves(camera, main, OutsideInWallCameras.OutsideInBuildingToRoom(pane, out carriedAcross, out carriedUp).inverse);
         }
 
         internal static void HideOutsideInSlot(int slot)
@@ -3689,7 +3689,7 @@ namespace SeamlessInteriors
 
         public static void TeardownOutsideInPortals()
         {
-            try { ViewMotionVectors.TeardownViewMotion(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[OUTSIDE-IN] TeardownViewMotion failed", exception); }
+            try { ModServices.ViewMotionVectors.TeardownViewMotion(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[OUTSIDE-IN] TeardownViewMotion failed", exception); }
             // First, and on its own: overlays left behind would hang painted frost in mid air over a
             // window the portal system has stopped drawing.
             DestroyOutsideInFrostOverlays();
@@ -3844,7 +3844,7 @@ namespace SeamlessInteriors
                 var playerTransform = GameManager.GetPlayerTransform();
                 if (playerTransform != null && !s_OutsideInInstance.IsPositionInVolume(playerTransform.position, 2.0f))
                 {
-                    foreach (var other in InteriorRegistry.ActiveInteriors.Values)
+                    foreach (var other in ModServices.InteriorRegistry.ActiveInteriors.Values)
                     {
                         if (other == null || other == s_OutsideInInstance || other.MasterInterior == null) continue;
                         if (!other.MasterInterior.activeInHierarchy) continue;

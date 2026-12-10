@@ -223,7 +223,7 @@ namespace SeamlessInteriors
                         ModLogger.Info($"[RSO-CLEANUP] {instance.Config.InteriorSceneBaseName}: {randomSpawnObjectCount} RSO components destroyed before SetActive.");
                 }
 
-                foreach (var renderer in InteriorScan.Renderers(instance.MasterInterior))
+                foreach (var renderer in ModServices.InteriorScan.Renderers(instance.MasterInterior))
                     if (renderer != null) renderer.enabled = false;
 
                 // Its lights would shine through the walls onto the snow outside until the room closes again.
@@ -352,7 +352,7 @@ namespace SeamlessInteriors
             {
                 trace.End("visibility-watchdog");
                 trace.Log("PERF-LOAD", instance.Config.ResolvedInstanceId,
-                    $"items={InteriorScan.Gear(instance.MasterInterior).Length} furniture={InteriorScan.Placeables(instance.MasterInterior).Length} inside={playerSavedInside}");
+                    $"items={ModServices.InteriorScan.Gear(instance.MasterInterior).Length} furniture={ModServices.InteriorScan.Placeables(instance.MasterInterior).Length} inside={playerSavedInside}");
             }
         }
     }

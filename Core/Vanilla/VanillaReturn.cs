@@ -14,7 +14,7 @@ namespace SeamlessInteriors
 
         private static string GetVanillaStatePath(string saveName)
         {
-            return Path.Combine(ModPaths.DataDirectory(), saveName + VanillaStateFileSuffix);
+            return Path.Combine(ModServices.ModPaths.DataDirectory(), saveName + VanillaStateFileSuffix);
         }
 
         private static VanillaState ReadVanillaState(string saveName)

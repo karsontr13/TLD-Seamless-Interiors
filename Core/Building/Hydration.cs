@@ -315,7 +315,7 @@ namespace SeamlessInteriors
             if (instance == null || instance.MasterInterior == null) return 0;
 
             int off = 0;
-            foreach (var placeable in InteriorScan.Placeables(instance.MasterInterior))
+            foreach (var placeable in ModServices.InteriorScan.Placeables(instance.MasterInterior))
             {
                 if (placeable == null || placeable.gameObject == null) continue;
                 if (!placeable.gameObject.activeSelf) off++;

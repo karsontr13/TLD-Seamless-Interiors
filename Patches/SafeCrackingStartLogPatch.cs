@@ -9,13 +9,13 @@ namespace SeamlessInteriors
     {
         public static void Prefix(Il2Cpp.SafeCracking __instance)
         {
-            InteractionSetupLog.Say("SafeCracking.Start ENTER", __instance, true);
+            ModServices.InteractionSetupLog.Say("SafeCracking.Start ENTER", __instance, true);
         }
 
         // Entry and exit are logged separately: a Start that is entered and never leaves threw halfway.
         public static void Postfix(Il2Cpp.SafeCracking __instance)
         {
-            InteractionSetupLog.Say("SafeCracking.Start EXIT", __instance, true);
+            ModServices.InteractionSetupLog.Say("SafeCracking.Start EXIT", __instance, true);
         }
     }
 }

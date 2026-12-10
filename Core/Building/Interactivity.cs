@@ -33,7 +33,7 @@ namespace SeamlessInteriors
 
                 Transform transform = collider.transform;
                 if (!transform.IsChildOf(masterTransform)) continue;             // another building's debt
-                if (PlayerRefs.IsPlayerRoot(transform.root)) continue;   // never touch carried gear
+                if (ModServices.PlayerRefs.IsPlayerRoot(transform.root)) continue;   // never touch carried gear
                 if (onlyActive && !collider.gameObject.activeInHierarchy) continue;
 
                 s_ColliderDebtScratch.Add(collider);
@@ -64,7 +64,7 @@ namespace SeamlessInteriors
             if (playerTransform == null) return null;
 
             Vector3 position = playerTransform.position;
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 if (!instance.RunCompleted || instance.MasterInterior == null) continue;
                 if (!instance.MasterInterior.activeSelf) continue;
@@ -193,7 +193,7 @@ namespace SeamlessInteriors
                     string owner = "(not in a clone)";
                     try
                     {
-                        var instance = InteriorRegistry.FindInstanceOwning(gameObject.transform);
+                        var instance = ModServices.InteriorRegistry.FindInstanceOwning(gameObject.transform);
                         if (instance != null) owner = instance.Config.ResolvedInstanceId;
                     }
                     catch (System.Exception exception) { ModLogger.ErrorOnce("[DIAG] Finding the building that owns the object failed", exception); }
@@ -268,7 +268,7 @@ namespace SeamlessInteriors
             {
                 var objectGuid = gameObject.GetComponentInParent<Il2Cpp.ObjectGuid>();
                 if (objectGuid != null)
-                    ModLogger.Info($"[DIAG]      identity: guid={TextOrNone(ModGuidRegistry.ModGuid(objectGuid))} pdid={TextOrNone(objectGuid.PDID)}");
+                    ModLogger.Info($"[DIAG]      identity: guid={TextOrNone(ModServices.ModGuidRegistry.ModGuid(objectGuid))} pdid={TextOrNone(objectGuid.PDID)}");
             }
             catch (System.Exception exception) { ModLogger.Info($"[DIAG]      identity could not be read: {exception.Message}"); }
 
@@ -494,7 +494,7 @@ namespace SeamlessInteriors
         {
             int total = 0, brokenCount = 0;
 
-            foreach (var gear in InteriorScan.Gear(instance.MasterInterior))
+            foreach (var gear in ModServices.InteriorScan.Gear(instance.MasterInterior))
             {
                 if (gear == null || gear.gameObject == null) continue;
                 if (Vector3.Distance(gear.transform.position, playerPosition) > DIAG_RADIUS) continue;
@@ -503,7 +503,7 @@ namespace SeamlessInteriors
 
                 GameObject gameObject = gear.gameObject;
                 int colTotal = 0, colOn = 0;
-                foreach (var collider in InteriorScan.Colliders(gameObject))
+                foreach (var collider in ModServices.InteriorScan.Colliders(gameObject))
                 {
                     if (collider == null) continue;
                     colTotal++;
@@ -511,7 +511,7 @@ namespace SeamlessInteriors
                 }
 
                 int rendTotal = 0, rendOn = 0;
-                foreach (var renderer in InteriorScan.Renderers(gameObject))
+                foreach (var renderer in ModServices.InteriorScan.Renderers(gameObject))
                 {
                     if (renderer == null) continue;
                     rendTotal++;

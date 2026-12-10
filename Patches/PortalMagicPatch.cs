@@ -37,7 +37,7 @@ namespace SeamlessInteriors
             if (TryRedirectIntoClone(__instance)) return true;
 
             // The lighting in force now is the side being left; see ParkedRoomDoorLighting.cs.
-            ParkedRoomDoorLighting.RememberLightingBeforeDoor();
+            ModServices.ParkedRoomDoorLighting.RememberLightingBeforeDoor();
 
             // Sub-interior link check: transition from inside one interior scene into another (the basement door inside FarmHouse, the doors inside Carter Dam); runs before the normal enter/exit logic.
             {
@@ -103,7 +103,7 @@ namespace SeamlessInteriors
             isExiting = false;
 
             // Does this door belong to one of the active buildings? Instances that are not ready yet must match too, or the game treats the door as an original scene transition.
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 bool isShellDoor = instance.ExteriorShell != null && door.transform.IsChildOf(instance.ExteriorShell.transform);
                 bool isInteriorDoor = instance.MasterInterior != null && door.transform.IsChildOf(instance.MasterInterior.transform);
@@ -138,7 +138,7 @@ namespace SeamlessInteriors
                     {
                         // Several buildings can share that scene: take the one nearest the door, not the first.
                         float bestRedirectDistance = float.MaxValue;
-                        foreach (var otherInstance in InteriorRegistry.ActiveInteriors.Values)
+                        foreach (var otherInstance in ModServices.InteriorRegistry.ActiveInteriors.Values)
                         {
                             if (otherInstance == instance) continue;
                             if (door.m_SceneToLoad != otherInstance.Config.InteriorSceneBaseName) continue;
@@ -168,7 +168,7 @@ namespace SeamlessInteriors
             if (matchedInstance == null)
             {
                 float bestDistance = float.MaxValue;
-                foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+                foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
                 {
                     // Measured to the nearer half of the building, since a parked clone's exit doors are nowhere near FallbackPosition.
                     float distToFallback = instance.DistanceFrom(door.transform.position);
@@ -199,7 +199,7 @@ namespace SeamlessInteriors
                 SeamlessInteriorInstance only = null;
                 int count = 0;
                 string doorRegion = VanillaView.RealSceneName(door.gameObject.scene);
-                foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+                foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
                 {
                     if (instance.MasterInterior == null || !IsRegionScene(doorRegion, instance.Config.ExteriorSceneName)) continue;
                     if (door.m_SceneToLoad != instance.Config.InteriorSceneBaseName) continue;
@@ -218,7 +218,7 @@ namespace SeamlessInteriors
         private static void SaveBeforeOriginalInterior()
         {
             // Transitioning into an original (unmodded) interior: save the clone data first so none of it is lost; the save functions open a clone scene only for a borderline candidate.
-            SceneScan.Begin();
+            ModServices.SceneScan.Begin();
             try
             {
                 SaveData.SaveAllPlaceablePositions();
@@ -232,7 +232,7 @@ namespace SeamlessInteriors
             }
             finally
             {
-                SceneScan.End();
+                ModServices.SceneScan.End();
             }
         }
 
@@ -273,7 +273,7 @@ namespace SeamlessInteriors
             // also close the parent instance's shell and MasterInterior.
             if (instance.ExteriorShell == null)
             {
-                foreach (var parentInstance in InteriorRegistry.ActiveInteriors.Values)
+                foreach (var parentInstance in ModServices.InteriorRegistry.ActiveInteriors.Values)
                 {
                     if (parentInstance.Config.SubInteriorLinks == null) continue;
                     foreach (var link in parentInstance.Config.SubInteriorLinks)
@@ -316,7 +316,7 @@ namespace SeamlessInteriors
 
             // Its small objects were culled from 80 m away; they appear now, not faded in.
             ParkedRoomFadeIn.ArriveWithoutCrossFade(instance);
-            ParkedRoomDoorLighting.LightDoorFrameForArrival(instance, true);
+            ModServices.ParkedRoomDoorLighting.LightDoorFrameForArrival(instance, true);
 
         }
 
@@ -339,7 +339,7 @@ namespace SeamlessInteriors
             ParkedWeather.TickParkedRoomFog(GameManager.GetMainCamera());
             ParkedWeather.TickParkedSnowEmitters();
             ParkedWeather.TickParkedSnowPlanes();
-            ParkedRoomDoorLighting.LightDoorFrameForArrival(instance, false);
+            ModServices.ParkedRoomDoorLighting.LightDoorFrameForArrival(instance, false);
         }
 
         // Arriving indoors, the player faces into the room: the direction is from the room door to the landing spot; with no door within reach the facing is left as it was.
@@ -550,7 +550,7 @@ namespace SeamlessInteriors
             foreach (var hit in hits)
             {
                 if (hit.collider == null || hit.distance >= best) continue;
-                if (InteriorRegistry.IsUnderAnyMasterInterior(hit.collider.transform)) continue;
+                if (ModServices.InteriorRegistry.IsUnderAnyMasterInterior(hit.collider.transform)) continue;
                 best = hit.distance;
                 result = hit.point + Vector3.up * 0.05f;
             }
@@ -574,7 +574,7 @@ namespace SeamlessInteriors
         internal static void OnLoadingZone(LoadScene door)
         {
             if (door == null || string.IsNullOrEmpty(door.m_SceneToLoad)) return;
-            var instance = InteriorRegistry.FindInstanceOwning(door.transform);
+            var instance = ModServices.InteriorRegistry.FindInstanceOwning(door.transform);
             // Marked only where the game should load the scene: marked always, the Riken's hull zones sent its
             // doors in and out to the game, loading the original ship or the region again.
             if (instance == null) { if (TryRedirectIntoClone(door)) MarkDecided(door); return; }
@@ -840,7 +840,7 @@ namespace SeamlessInteriors
             string sceneToLoad = door.m_SceneToLoad;
 
             // 1) Parent to child: the player is inside the parent instance going down; the door's m_SceneToLoad must point at the child scene and the door must be a child of the parent MasterInterior.
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 if (!instance.RunCompleted) continue;
                 if (instance.Config.SubInteriorLinks == null || instance.Config.SubInteriorLinks.Count == 0) continue;
@@ -881,7 +881,7 @@ namespace SeamlessInteriors
             }
 
             // 2) Child to parent: the player is inside the child going back up; the door's m_SceneToLoad must point at the parent scene (the basement's outside door points at the region and does not match).
-            foreach (var parentInstance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var parentInstance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 if (!parentInstance.RunCompleted) continue;
                 if (parentInstance.Config.SubInteriorLinks == null || parentInstance.Config.SubInteriorLinks.Count == 0) continue;
@@ -997,7 +997,7 @@ namespace SeamlessInteriors
         private static SeamlessInteriorInstance FindInstance(string instanceId)
         {
             if (string.IsNullOrEmpty(instanceId)) return null;
-            InteriorRegistry.ActiveInteriors.TryGetValue(instanceId, out var instance);
+            ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(instanceId, out var instance);
             return instance;
         }
     }

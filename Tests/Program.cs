@@ -92,5 +92,30 @@ saveName = "sandbox2";
 store.Prepare();
 Expect("another save is prepared", "sandbox2", string.Join(",", preparedSaves));
 
+// Frame budget, driven by a hand-set clock.
+int frameNumber = 1;
+float seconds = 10f;
+var budget = new FrameBudget(() => frameNumber, () => seconds);
+Expect("first call of a frame never stops the loop", false, budget.Exceeded(2f));
+seconds = 10.001f;
+Expect("inside the budget", false, budget.Exceeded(2f));
+seconds = 10.003f;
+Expect("over the budget", true, budget.Exceeded(2f));
+Expect("a larger budget is not used up", false, budget.Exceeded(5f));
+frameNumber = 2;
+Expect("a new frame starts again", false, budget.Exceeded(2f));
+seconds = 10.02f;
+budget.Reset();
+Expect("after a reset the next call starts again", false, budget.Exceeded(2f));
+Expect("default budget is measured from that call", false, budget.Exceeded());
+
+// The built-in snow patch must stay a consistent mesh.
+int vertexCount = WindowDriftMesh.DRIFT_PATCH_VERTICES.Length / 3;
+Expect("three numbers a vertex", 0, WindowDriftMesh.DRIFT_PATCH_VERTICES.Length % 3);
+Expect("one normal a vertex", vertexCount * 3, WindowDriftMesh.DRIFT_PATCH_NORMALS.Length);
+Expect("one texture coordinate a vertex", vertexCount * 2, WindowDriftMesh.DRIFT_PATCH_TEXTURE_COORDINATES.Length);
+Expect("three corners a triangle", 0, WindowDriftMesh.DRIFT_PATCH_TRIANGLES.Length % 3);
+Expect("triangles use existing vertices", true, WindowDriftMesh.DRIFT_PATCH_TRIANGLES.All(corner => corner >= 0 && corner < vertexCount));
+
 Console.WriteLine($"{checks - failures} of {checks} checks passed");
 return failures == 0 ? 0 : 1;

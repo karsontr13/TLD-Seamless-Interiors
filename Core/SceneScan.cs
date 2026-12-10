@@ -7,41 +7,48 @@ using Probe = SeamlessInteriors.PerfProbe;
 namespace SeamlessInteriors
 {
     // One scan of the loaded scenes shared by every building, in place of a scan per building.
-    internal static class SceneScan
+    internal sealed class SceneScan
     {
-        private static int s_BatchDepth;
-        private static bool s_LoadPhase;
+        private readonly SceneObjectIndex sceneObjectIndex;
 
-        private static Il2Cpp.GearItem[] s_Gear;
-        private static Il2CppTLD.Placement.Placeable[] s_Placeables;
-        private static Il2Cpp.Container[] s_Containers;
+        internal SceneScan(SceneObjectIndex sceneObjectIndex)
+        {
+            this.sceneObjectIndex = sceneObjectIndex;
+        }
 
-        private static Renderer[] s_Renderers;
+        private int s_BatchDepth;
+        private bool s_LoadPhase;
+
+        private Il2Cpp.GearItem[] s_Gear;
+        private Il2CppTLD.Placement.Placeable[] s_Placeables;
+        private Il2Cpp.Container[] s_Containers;
+
+        private Renderer[] s_Renderers;
 
         // Set for one exit pass: the loose objects a physics query found around the building
         // stand in for the whole scene (see QuickExitSearch).
-        private static Il2Cpp.GearItem[] s_LocalGear;
-        private static Il2CppTLD.Placement.Placeable[] s_LocalPlaceables;
+        private Il2Cpp.GearItem[] s_LocalGear;
+        private Il2CppTLD.Placement.Placeable[] s_LocalPlaceables;
 
-        public static void SetLocal(Il2Cpp.GearItem[] gear, Il2CppTLD.Placement.Placeable[] placeables)
+        public void SetLocal(Il2Cpp.GearItem[] gear, Il2CppTLD.Placement.Placeable[] placeables)
         {
             s_LocalGear = gear;
             s_LocalPlaceables = placeables;
         }
 
         /// <summary>Starts a mutation-free read block (e.g. the save flow).</summary>
-        public static void Begin()
+        public void Begin()
         {
             s_BatchDepth++;
         }
 
-        public static void End()
+        public void End()
         {
             if (s_BatchDepth > 0) s_BatchDepth--;
             if (s_BatchDepth == 0) InvalidateVolatile();
         }
 
-        public static void SetLoadPhase(bool active)
+        public void SetLoadPhase(bool active)
         {
             if (s_LoadPhase == active) return;
             s_LoadPhase = active;
@@ -51,31 +58,31 @@ namespace SeamlessInteriors
 
             // The name index is only needed during loading and holds tens of thousands
             // of entries; give the memory back once the window closes.
-            if (!active) SceneObjectIndex.Invalidate();
+            if (!active) sceneObjectIndex.Invalidate();
         }
 
-        public static bool InLoadPhase { get { return s_LoadPhase; } }
+        public bool InLoadPhase { get { return s_LoadPhase; } }
 
-        public static void InvalidateVolatile()
+        public void InvalidateVolatile()
         {
             s_Gear = null;
             s_Placeables = null;
             s_Containers = null;
         }
 
-        public static void InvalidateAll()
+        public void InvalidateAll()
         {
             SetLocal(null, null);
             InvalidateVolatile();
             s_Renderers = null;
             s_BatchDepth = 0;
             s_LoadPhase = false;
-            SceneObjectIndex.Invalidate();
+            sceneObjectIndex.Invalidate();
         }
 
         // The scans below share a single shape: reuse the cached array inside a
         // batch scope, otherwise scan fresh.
-        public static Il2Cpp.GearItem[] GearAll()
+        public Il2Cpp.GearItem[] GearAll()
         {
             if (s_LocalGear != null) return s_LocalGear;
             if (s_BatchDepth > 0 && s_Gear != null) return s_Gear;
@@ -86,7 +93,7 @@ namespace SeamlessInteriors
             return gearItems;
         }
 
-        public static Il2CppTLD.Placement.Placeable[] PlaceablesAll()
+        public Il2CppTLD.Placement.Placeable[] PlaceablesAll()
         {
             if (s_LocalPlaceables != null) return s_LocalPlaceables;
             if (s_BatchDepth > 0 && s_Placeables != null) return s_Placeables;
@@ -97,7 +104,7 @@ namespace SeamlessInteriors
             return placeables;
         }
 
-        public static Il2Cpp.Container[] ContainersAll()
+        public Il2Cpp.Container[] ContainersAll()
         {
             if (s_BatchDepth > 0 && s_Containers != null) return s_Containers;
             long perf = Probe.Begin();
@@ -108,7 +115,7 @@ namespace SeamlessInteriors
         }
 
         /// <summary>Active Renderers (also shared during the load window).</summary>
-        public static Renderer[] RenderersActive()
+        public Renderer[] RenderersActive()
         {
             bool shared = s_LoadPhase || s_BatchDepth > 0;
             if (shared && s_Renderers != null) return s_Renderers;

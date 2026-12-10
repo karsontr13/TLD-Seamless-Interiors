@@ -69,7 +69,7 @@ namespace SeamlessInteriors
         {
             // By native object rather than instance id: the callback's Camera is another wrapper round the
             // same native object, and both "!= null" and GetInstanceID are calls that leave garbage.
-            if (!LiveObjectCheck.IsAlive(camera) || WindowPortals.s_WindowPortalCams == null) return false;
+            if (!ModServices.LiveObjectCheck.IsAlive(camera) || WindowPortals.s_WindowPortalCams == null) return false;
             System.IntPtr native = camera.Pointer;
             for (int index = 0; index < WindowPortals.s_WindowPortalCams.Length; index++)
                 if ((object)WindowPortals.s_WindowPortalCams[index] != null && WindowPortals.s_WindowPortalCams[index].Pointer == native) return true;
@@ -83,9 +83,9 @@ namespace SeamlessInteriors
                 if (s_RoomShadowSilenced || !IsWindowPortalCamera(camera)) return;
                 s_RoomShadowSilenced = true;
                 for (int index = 0; index < s_RoomShadowCasters.Count; index++)
-                    if (LiveObjectCheck.IsAlive(s_RoomShadowCasters[index])) SetShadowCastingDirect(s_RoomShadowCasters[index], UnityEngine.Rendering.ShadowCastingMode.Off);
+                    if (ModServices.LiveObjectCheck.IsAlive(s_RoomShadowCasters[index])) SetShadowCastingDirect(s_RoomShadowCasters[index], UnityEngine.Rendering.ShadowCastingMode.Off);
                 for (int index = 0; index < s_RoomShadowStandIns.Count; index++)
-                    if (LiveObjectCheck.IsAlive(s_RoomShadowStandIns[index])) SetRendererEnabledDirect(s_RoomShadowStandIns[index], false);
+                    if (ModServices.LiveObjectCheck.IsAlive(s_RoomShadowStandIns[index])) SetRendererEnabledDirect(s_RoomShadowStandIns[index], false);
             }
             catch (System.Exception exception) { FaultParkedRoomShadow(exception); }
         }
@@ -107,9 +107,9 @@ namespace SeamlessInteriors
             if (!s_RoomShadowSilenced) return;
             s_RoomShadowSilenced = false;
             for (int index = 0; index < s_RoomShadowCasters.Count; index++)
-                if (LiveObjectCheck.IsAlive(s_RoomShadowCasters[index])) SetShadowCastingDirect(s_RoomShadowCasters[index], s_RoomShadowCasterModes[index]);
+                if (ModServices.LiveObjectCheck.IsAlive(s_RoomShadowCasters[index])) SetShadowCastingDirect(s_RoomShadowCasters[index], s_RoomShadowCasterModes[index]);
             for (int index = 0; index < s_RoomShadowStandIns.Count; index++)
-                if (LiveObjectCheck.IsAlive(s_RoomShadowStandIns[index])) SetRendererEnabledDirect(s_RoomShadowStandIns[index], true);
+                if (ModServices.LiveObjectCheck.IsAlive(s_RoomShadowStandIns[index])) SetRendererEnabledDirect(s_RoomShadowStandIns[index], true);
         }
 
         private static RendererIntSetter s_SetShadowCastingNative;

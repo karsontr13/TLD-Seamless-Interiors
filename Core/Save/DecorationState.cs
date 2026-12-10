@@ -111,12 +111,12 @@ namespace SeamlessInteriors
             if (instance?.MasterInterior == null || saveFormat == null) return 0;
 
             var byGuid = new System.Collections.Generic.Dictionary<string, GameObject>();
-            foreach (var placeable in InteriorScan.Placeables(instance.MasterInterior))
+            foreach (var placeable in ModServices.InteriorScan.Placeables(instance.MasterInterior))
             {
                 if (placeable == null || placeable.gameObject == null) continue;
                 if (!string.IsNullOrEmpty(placeable.m_Guid)) byGuid[placeable.m_Guid] = placeable.gameObject;
                 var objectGuid = placeable.GetComponent<ObjectGuid>();
-                string objectGuidText = ModGuidRegistry.ModGuid(objectGuid);
+                string objectGuidText = ModServices.ModGuidRegistry.ModGuid(objectGuid);
                 if (!string.IsNullOrEmpty(objectGuidText)) byGuid[objectGuidText] = placeable.gameObject;
             }
 

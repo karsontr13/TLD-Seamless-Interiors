@@ -6,21 +6,21 @@ using Probe = SeamlessInteriors.PerfProbe;
 
 namespace SeamlessInteriors
 {
-    internal static class SceneObjectIndex
+    internal sealed class SceneObjectIndex
     {
-        private static Dictionary<string, List<GameObject>> s_ByName;
+        private Dictionary<string, List<GameObject>> s_ByName;
 
-        public static void Invalidate()
+        public void Invalidate()
         {
             s_ByName = null;
         }
 
-        public static void BuildAhead()
+        public void BuildAhead()
         {
             Index();
         }
 
-        private static Dictionary<string, List<GameObject>> Index()
+        private Dictionary<string, List<GameObject>> Index()
         {
             if (s_ByName != null) return s_ByName;
 
@@ -48,7 +48,7 @@ namespace SeamlessInteriors
             return map;
         }
 
-        public static void CollectByPrefix(string prefix, List<GameObject> results)
+        public void CollectByPrefix(string prefix, List<GameObject> results)
         {
             if (string.IsNullOrEmpty(prefix) || results == null) return;
 
@@ -75,7 +75,7 @@ namespace SeamlessInteriors
             }
         }
 
-        public static void CollectByContainsBoth(string firstFragment, string secondFragment, List<GameObject> results)
+        public void CollectByContainsBoth(string firstFragment, string secondFragment, List<GameObject> results)
         {
             if (string.IsNullOrEmpty(firstFragment) || results == null) return;
 

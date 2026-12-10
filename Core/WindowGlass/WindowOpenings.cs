@@ -233,7 +233,7 @@ namespace SeamlessInteriors
             // Readable from the mesh, otherwise from the GPU. See MeshReadback.TryReadMesh.
             Vector3[] vertices;
             int[] triangles;
-            if (!MeshReadback.TryReadMesh(filter.sharedMesh, out vertices, out triangles)) return 0;
+            if (!ModServices.MeshReadback.TryReadMesh(filter.sharedMesh, out vertices, out triangles)) return 0;
 
             Transform glassTransform = glassRenderer.transform;
             if (triangles.Length < 3) return 0;
@@ -556,7 +556,7 @@ namespace SeamlessInteriors
                 // The backdrop must be read the same way as the glass (GPU readback when unreadable), or every pane in front of it is discarded.
                 Vector3[] local;
                 int[] unusedTriangles;
-                if (!MeshReadback.TryReadMesh(meshFilter.sharedMesh, out local, out unusedTriangles)) continue;
+                if (!ModServices.MeshReadback.TryReadMesh(meshFilter.sharedMesh, out local, out unusedTriangles)) continue;
                 var corners = new Vector3[local.Length];
                 for (int cornerIndex = 0; cornerIndex < local.Length; cornerIndex++) corners[cornerIndex] = meshRenderer.transform.TransformPoint(local[cornerIndex]);
                 backdrops.Add(meshRenderer); backdropCorners.Add(corners);
@@ -788,7 +788,7 @@ namespace SeamlessInteriors
                 {
                     var filter = renderer != null ? renderer.GetComponent<MeshFilter>() : null;
                     Vector3[] vertices; int[] triangles;
-                    if (filter == null || !MeshReadback.TryReadMesh(filter.sharedMesh, out vertices, out triangles)) continue;
+                    if (filter == null || !ModServices.MeshReadback.TryReadMesh(filter.sharedMesh, out vertices, out triangles)) continue;
                     for (int vertexIndex = 0; vertexIndex < vertices.Length; vertexIndex++)
                     {
                         Vector3 glassOffset = renderer.transform.TransformPoint(vertices[vertexIndex]) - interiorWindowOpening.GlassCenter;
@@ -1247,7 +1247,7 @@ namespace SeamlessInteriors
             if (mesh.isReadable) { vertices = mesh.vertices; triangles = mesh.GetTriangles(slot); return true; }
 
             int[] all;
-            if (!MeshReadback.TryReadMesh(mesh, out vertices, out all)) return false;
+            if (!ModServices.MeshReadback.TryReadMesh(mesh, out vertices, out all)) return false;
             var sub = mesh.GetSubMesh(slot);
             if (sub.indexStart < 0 || sub.indexStart + sub.indexCount > all.Length) return false;
             triangles = new int[sub.indexCount];

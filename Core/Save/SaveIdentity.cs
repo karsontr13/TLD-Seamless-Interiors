@@ -181,7 +181,7 @@ namespace SeamlessInteriors
         private static void QuarantineSaveData(string saveName, string reason)
         {
             string stamp = System.DateTime.Now.ToString("yyyyMMdd_HHmmss");
-            string targetDirectory = Path.Combine(Path.Combine(ModPaths.DataDirectory(), STALE_DATA_DIRECTORY_NAME), saveName + "_" + stamp);
+            string targetDirectory = Path.Combine(Path.Combine(ModServices.ModPaths.DataDirectory(), STALE_DATA_DIRECTORY_NAME), saveName + "_" + stamp);
 
             int moved = 0;
             try
@@ -236,7 +236,7 @@ namespace SeamlessInteriors
         // Run() order is not something to rely on) must not keep the answer it got.
         private static void ResetInstanceStateAfterQuarantine()
         {
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null) continue;
                 instance.LegacyImport = LegacyImportState.Unknown;

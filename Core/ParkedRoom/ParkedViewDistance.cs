@@ -4,22 +4,29 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    internal static class ParkedViewDistance
+    internal sealed class ParkedViewDistance
     {
+        private readonly LiveObjectCheck liveObjectCheck;
+
+        internal ParkedViewDistance(LiveObjectCheck liveObjectCheck)
+        {
+            this.liveObjectCheck = liveObjectCheck;
+        }
+
         // In a parked room the window cameras draw the outside, so the player's camera draws only as far as the room reaches.
         // Set in Camera.onPreCull and put back in onPostRender: the window cameras and the cull eye copy the player's camera.
         private const float PARKED_VIEW_SHORTEST_DISTANCE = 60f;
         private const float PARKED_VIEW_ROOM_MARGIN = 10f;
         private const int CAMERA_LAYER_COUNT = 32;
 
-        private static Camera.CameraCallback s_ParkedViewPreCull, s_ParkedViewPostRender;
-        private static bool s_ParkedViewHooked, s_ParkedViewLimited, s_ParkedViewFaulted;
-        private static Camera s_ParkedViewCamera;
-        private static float s_ParkedViewDistance;
-        private static Il2CppStructArray<float> s_ParkedViewLimits, s_ParkedViewOwnLimits;
-        private static bool s_ParkedViewOwnSpherical;
+        private Camera.CameraCallback s_ParkedViewPreCull, s_ParkedViewPostRender;
+        private bool s_ParkedViewHooked, s_ParkedViewLimited, s_ParkedViewFaulted;
+        private Camera s_ParkedViewCamera;
+        private float s_ParkedViewDistance;
+        private Il2CppStructArray<float> s_ParkedViewLimits, s_ParkedViewOwnLimits;
+        private bool s_ParkedViewOwnSpherical;
 
-        internal static void BeginLimitingParkedViewDistance(SeamlessInteriorInstance instance)
+        internal void BeginLimitingParkedViewDistance(SeamlessInteriorInstance instance)
         {
             EndLimitingParkedViewDistance();
             if (s_ParkedViewFaulted || instance == null || instance.MasterInterior == null || instance.Config == null || !instance.Config.IsParked) return;
@@ -62,7 +69,7 @@ namespace SeamlessInteriors
             return any;
         }
 
-        internal static void EndLimitingParkedViewDistance()
+        internal void EndLimitingParkedViewDistance()
         {
             if (s_ParkedViewHooked)
             {
@@ -74,13 +81,13 @@ namespace SeamlessInteriors
             s_ParkedViewCamera = null;
         }
 
-        private static bool IsParkedViewCamera(Camera camera)
+        private bool IsParkedViewCamera(Camera camera)
         {
             // By native object, as IsWindowPortalCamera does: "== null" and GetInstanceID leave garbage.
-            return LiveObjectCheck.IsAlive(camera) && LiveObjectCheck.IsAlive(s_ParkedViewCamera) && camera.Pointer == s_ParkedViewCamera.Pointer;
+            return liveObjectCheck.IsAlive(camera) && liveObjectCheck.IsAlive(s_ParkedViewCamera) && camera.Pointer == s_ParkedViewCamera.Pointer;
         }
 
-        private static void OnParkedViewPreCull(Camera camera)
+        private void OnParkedViewPreCull(Camera camera)
         {
             try
             {
@@ -98,7 +105,7 @@ namespace SeamlessInteriors
             catch (System.Exception exception) { FaultParkedViewDistance(exception); }
         }
 
-        private static void OnParkedViewPostRender(Camera camera)
+        private void OnParkedViewPostRender(Camera camera)
         {
             try
             {
@@ -109,16 +116,16 @@ namespace SeamlessInteriors
         }
 
         // Also called at the top of every portal tick, for a frame whose post-render callback never came.
-        internal static void RestoreParkedViewDistance()
+        internal void RestoreParkedViewDistance()
         {
             if (!s_ParkedViewLimited) return;
             s_ParkedViewLimited = false;
-            if (!LiveObjectCheck.IsAlive(s_ParkedViewCamera)) return;
+            if (!liveObjectCheck.IsAlive(s_ParkedViewCamera)) return;
             s_ParkedViewCamera.layerCullDistances = s_ParkedViewOwnLimits;
             s_ParkedViewCamera.layerCullSpherical = s_ParkedViewOwnSpherical;
         }
 
-        private static void FaultParkedViewDistance(System.Exception exception)
+        private void FaultParkedViewDistance(System.Exception exception)
         {
             s_ParkedViewFaulted = true;
             try { EndLimitingParkedViewDistance(); } catch (System.Exception cleanupException) { ModLogger.ErrorOnce("[PARKED-VIEW] EndLimitingParkedViewDistance failed", cleanupException); }

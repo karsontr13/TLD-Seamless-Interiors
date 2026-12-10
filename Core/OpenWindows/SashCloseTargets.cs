@@ -22,14 +22,14 @@ namespace SeamlessInteriors
             for (int index = s_SashCloseTargets.Count - 1; index >= 0; index--)
             {
                 var closeTarget = s_SashCloseTargets[index];
-                bool sashAlive = WindowSashes.s_WindowSashes.Contains(closeTarget.Sash) && LiveObjectCheck.IsAlive(closeTarget.Sash.GameObject);
-                if (sashAlive && LiveObjectCheck.IsAlive(closeTarget.GameObject)) continue;
+                bool sashAlive = WindowSashes.s_WindowSashes.Contains(closeTarget.Sash) && ModServices.LiveObjectCheck.IsAlive(closeTarget.Sash.GameObject);
+                if (sashAlive && ModServices.LiveObjectCheck.IsAlive(closeTarget.GameObject)) continue;
                 DropSashCloseTarget(index);
             }
             if (!PlayerLocation.IsPlayerInside || WindowPortals.s_WindowPortalInstanceId == null) return;
             foreach (var sash in WindowSashes.s_WindowSashes)
             {
-                if (!LiveObjectCheck.IsAlive(sash.GameObject) || sash.Opening >= WindowPortals.s_WindowPortalOpenings.Count) continue;
+                if (!ModServices.LiveObjectCheck.IsAlive(sash.GameObject) || sash.Opening >= WindowPortals.s_WindowPortalOpenings.Count) continue;
                 bool open = sash.Shown >= WindowClimb.CLIMB_OPEN_SHOWN && WindowSashes.IsRoomWindowOpen(WindowPortals.s_WindowPortalInstanceId, WindowSashes.StateOf(sash));
                 SashCloseTarget closeTarget = null;
                 foreach (var existing in s_SashCloseTargets) if (existing.Sash == sash) { closeTarget = existing; break; }
@@ -79,7 +79,7 @@ namespace SeamlessInteriors
             if (!full || WindowPortals.s_WindowPortalInstanceId == null) return;
             int state = WindowSashes.StateOf(closeTarget.Sash);
             if (WindowSashes.IsRoomWindowOpen(WindowPortals.s_WindowPortalInstanceId, state)) WindowSashes.ToggleWindowOpen(state, closeTarget.GameObject);
-            if (LiveObjectCheck.IsAlive(closeTarget.GameObject)) closeTarget.GameObject.SetActive(false);
+            if (ModServices.LiveObjectCheck.IsAlive(closeTarget.GameObject)) closeTarget.GameObject.SetActive(false);
         }
 
         // The sash-close target's own hold text and time, after the right button borrowed it for cleaning.
@@ -97,7 +97,7 @@ namespace SeamlessInteriors
             s_SashCloseTargets.RemoveAt(index);
             if (closeTarget.GameObject == null) return;
             WindowClearing.s_ExtraCrosshairTargets.Remove(closeTarget.GameObject);
-            if (LiveObjectCheck.IsAlive(closeTarget.GameObject)) Object.Destroy(closeTarget.GameObject);
+            if (ModServices.LiveObjectCheck.IsAlive(closeTarget.GameObject)) Object.Destroy(closeTarget.GameObject);
         }
     }
 }

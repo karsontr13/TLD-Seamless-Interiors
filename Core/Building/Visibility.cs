@@ -44,7 +44,7 @@ namespace SeamlessInteriors
         public static void SyncExternalHiddenObjects()
         {
             // Drop anything that has since become part of a clone: such decorations were added to the hide list before adoption and would be switched off again on every sync.
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || instance.ResolvedExternalHiddenObjects == null) continue;
 
@@ -53,17 +53,17 @@ namespace SeamlessInteriors
                 {
                     GameObject targetObject = list[innerIndex];
                     if (targetObject == null) { list.RemoveAt(innerIndex); continue; }
-                    if (InteriorRegistry.IsUnderAnyMasterInterior(targetObject.transform)) { list.RemoveAt(innerIndex); continue; }
+                    if (ModServices.InteriorRegistry.IsUnderAnyMasterInterior(targetObject.transform)) { list.RemoveAt(innerIndex); continue; }
                     // Nor anything of the mod's own. See Environment.IsOwnPortalObject.
                     if (Environment.IsOwnPortalObject(targetObject)) { list.RemoveAt(innerIndex); continue; }
                     // Picked up since: it belongs to the backpack now and must stay off.
-                    if (PlayerRefs.IsPlayerRoot(targetObject.transform.root)) list.RemoveAt(innerIndex);
+                    if (ModServices.PlayerRefs.IsPlayerRoot(targetObject.transform.root)) list.RemoveAt(innerIndex);
                 }
             }
 
             // 1) Union of the hide lists of the clones that are currently active.
             s_ExternalHideSet.Clear();
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || instance.MasterInterior == null) continue;
                 if (!instance.MasterInterior.activeSelf) continue;
@@ -74,7 +74,7 @@ namespace SeamlessInteriors
             }
 
             // 2) Apply that union to every list.
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || instance.ResolvedExternalHiddenObjects == null) continue;
 
@@ -263,7 +263,7 @@ namespace SeamlessInteriors
 
             // Share the searches, spread the work: the scan scope stays open across frames while the per-building work yields on a frame budget; it has its own list because the stray sweep ticks in between.
             s_InitialCheckTargets.Clear();
-            foreach (var interiorInstance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var interiorInstance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 // Buildings finished after this check schedule their own, so each building is checked once per region load.
                 if (interiorInstance == null || !interiorInstance.RunCompleted || interiorInstance.IsCloningRoutineActive) continue;
@@ -272,19 +272,19 @@ namespace SeamlessInteriors
                 s_InitialCheckTargets.Add(interiorInstance);
             }
 
-            SceneScan.Begin();
+            ModServices.SceneScan.Begin();
             try
             {
                 // Showing the room the player stands in searches the whole scene twice; each search gets a frame of its own.
                 if (IsPlayerRoomAwaitingFirstShow(s_InitialCheckTargets))
                 {
                     long searchStart = PerfProbe.Begin();
-                    SceneScan.GearAll();
+                    ModServices.SceneScan.GearAll();
                     PerfProbe.Step("first-check-items-search", searchStart);
                     yield return null;
 
                     searchStart = PerfProbe.Begin();
-                    SceneScan.PlaceablesAll();
+                    ModServices.SceneScan.PlaceablesAll();
                     PerfProbe.Step("first-check-furniture-search", searchStart);
                     yield return null;
                 }
@@ -318,12 +318,12 @@ namespace SeamlessInteriors
 
                     PerfProbe.End(PerfSection.InitialSync, perf);
 
-                    if (FrameBudget.Exceeded()) yield return null;
+                    if (ModServices.FrameBudget.Exceeded()) yield return null;
                 }
             }
             finally
             {
-                SceneScan.End();
+                ModServices.SceneScan.End();
                 s_InitialCheckTargets.Clear();
             }
         }
@@ -550,7 +550,7 @@ namespace SeamlessInteriors
             // Closed buildings near the player. An OPEN building is the one the player is
             // standing in and owns its own contents; a parked one belongs to another region.
             s_SweepTargets.Clear();
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || !instance.RunCompleted || instance.IsCloningRoutineActive || instance.InteriorPersisted) continue;
                 if (instance.MasterInterior == null || instance.MasterInterior.activeSelf) continue;
@@ -585,12 +585,12 @@ namespace SeamlessInteriors
             if (searchWholeScene)
             {
                 long searchStart = PerfProbe.Begin();
-                sceneGear = SceneScan.GearAll();
+                sceneGear = ModServices.SceneScan.GearAll();
                 PerfProbe.Step("first-sweep-items", searchStart);
                 yield return null;
 
                 searchStart = PerfProbe.Begin();
-                scenePlaceables = SceneScan.PlaceablesAll();
+                scenePlaceables = ModServices.SceneScan.PlaceablesAll();
                 PerfProbe.Step("first-sweep-furniture", searchStart);
                 yield return null;
             }
@@ -606,16 +606,16 @@ namespace SeamlessInteriors
                 if (instance.MasterInterior == null || instance.MasterInterior.activeSelf || !instance.RunCompleted || instance.IsCloningRoutineActive) continue;
 
                 long buildingStart = PerfProbe.Begin();
-                SceneScan.Begin();
+                ModServices.SceneScan.Begin();
                 try
                 {
-                    if (searchWholeScene) SceneScan.SetLocal(sceneGear, scenePlaceables);
+                    if (searchWholeScene) ModServices.SceneScan.SetLocal(sceneGear, scenePlaceables);
                     else if (!Spawning.QuickExitSearch(instance))
                     {
                         // Without the physics query the whole scene is searched, once for all the buildings left.
-                        if (sceneGear == null) sceneGear = SceneScan.GearAll();
-                        if (scenePlaceables == null) scenePlaceables = SceneScan.PlaceablesAll();
-                        SceneScan.SetLocal(sceneGear, scenePlaceables);
+                        if (sceneGear == null) sceneGear = ModServices.SceneScan.GearAll();
+                        if (scenePlaceables == null) scenePlaceables = ModServices.SceneScan.PlaceablesAll();
+                        ModServices.SceneScan.SetLocal(sceneGear, scenePlaceables);
                     }
                     SweepStraysOfBuilding(instance, ref adopted, ref purged);
                 }
@@ -623,8 +623,8 @@ namespace SeamlessInteriors
                 catch (System.Exception exception) { ModLogger.ErrorOnce($"[STRAY-SWEEP] {instance.Config.ResolvedInstanceId}: the sweep failed for this building", exception); }
                 finally
                 {
-                    SceneScan.SetLocal(null, null);
-                    SceneScan.End();
+                    ModServices.SceneScan.SetLocal(null, null);
+                    ModServices.SceneScan.End();
                 }
                 if (searchWholeScene) PerfProbe.Step("first-sweep-building", buildingStart);
                 else PerfProbe.End(PerfSection.WatchdogSweep, buildingStart);
@@ -643,7 +643,7 @@ namespace SeamlessInteriors
 
             // Copies of this building's own loot that the game's save restored into the region are purged too, since adoption only catches part of them (see GearLeak.cs).
             purged += GearLeak.PurgeLeakedCloneGearDuplicates(instance);
-            SceneScan.SetLocal(null, null);
+            ModServices.SceneScan.SetLocal(null, null);
         }
 
         private static void FinishStraySweep(int adopted, int purged, int sweptGearCount, int sweptPlaceableCount)
@@ -672,7 +672,7 @@ namespace SeamlessInteriors
         {
             s_InitialCheckGeneration++;
             s_InitialCheckScheduled = false;
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
                 if (instance != null) instance.InitialCheckDone = false;
             s_NextStraySweep = 0f;
             s_LastFullStraySweep = 0f;

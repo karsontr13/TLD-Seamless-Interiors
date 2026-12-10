@@ -5,10 +5,17 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    internal static class KillerDisplay
+    internal sealed class KillerDisplay
     {
+        private readonly InteriorRegistry interiorRegistry;
+
+        internal KillerDisplay(InteriorRegistry interiorRegistry)
+        {
+            this.interiorRegistry = interiorRegistry;
+        }
+
         // Developer display of the snow killers.
-        internal static void RegisterPreferences(MelonPreferences_Category category)
+        internal void RegisterPreferences(MelonPreferences_Category category)
         {
             s_PrefShowSnowKillers = category.CreateEntry<bool>(
                 "ShowSnowKillers",
@@ -23,11 +30,11 @@ namespace SeamlessInteriors
         private static readonly Color KILLER_COLOR_IDLE = new Color(1f, 1f, 0f, 0.25f);
         private static readonly Color KILLER_COLOR_HELD_OUT = new Color(1f, 0f, 0f, 0.25f);
 
-        private static MelonPreferences_Entry<bool> s_PrefShowSnowKillers;
-        private static readonly List<GameObject> s_KillerDisplayBoxes = new List<GameObject>();
-        private static Material s_KillerMaterialActive, s_KillerMaterialIdle, s_KillerMaterialHeldOut;
+        private MelonPreferences_Entry<bool> s_PrefShowSnowKillers;
+        private readonly List<GameObject> s_KillerDisplayBoxes = new List<GameObject>();
+        private Material s_KillerMaterialActive, s_KillerMaterialIdle, s_KillerMaterialHeldOut;
 
-        internal static void TickSnowKillerDisplay()
+        internal void TickSnowKillerDisplay()
         {
             bool wanted = s_PrefShowSnowKillers != null && s_PrefShowSnowKillers.Value;
             if (!wanted)
@@ -60,7 +67,7 @@ namespace SeamlessInteriors
                 }
 
                 // The mod takes a room's killers out of the game's list while the player is outside; draw those too.
-                foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+                foreach (var instance in interiorRegistry.ActiveInteriors.Values)
                 {
                     if (instance == null || instance.CustomKillers == null || instance.CustomKillers.Count == 0) continue;
                     if (killers.Contains(instance.CustomKillers[0])) continue;
@@ -86,7 +93,7 @@ namespace SeamlessInteriors
             return material;
         }
 
-        private static void PlaceKillerBox(ref int shown, Bounds bounds, Material material)
+        private void PlaceKillerBox(ref int shown, Bounds bounds, Material material)
         {
             GameObject box = shown < s_KillerDisplayBoxes.Count ? s_KillerDisplayBoxes[shown] : null;
             if (box == null)
@@ -109,7 +116,7 @@ namespace SeamlessInteriors
             shown++;
         }
 
-        private static void HideKillerBoxesFrom(int first)
+        private void HideKillerBoxesFrom(int first)
         {
             for (int index = first; index < s_KillerDisplayBoxes.Count; index++)
             {
@@ -118,7 +125,7 @@ namespace SeamlessInteriors
             }
         }
 
-        private static void ClearSnowKillerDisplay()
+        private void ClearSnowKillerDisplay()
         {
             foreach (var box in s_KillerDisplayBoxes)
                 if (box != null) Object.Destroy(box);

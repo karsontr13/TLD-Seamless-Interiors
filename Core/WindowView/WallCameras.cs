@@ -261,7 +261,7 @@ namespace SeamlessInteriors
             handMade = 0;
             SeamlessInteriorInstance rowInstance;
             BuildingWindowOverride row;
-            if (WindowHandGroups && id != null && InteriorRegistry.ActiveInteriors.TryGetValue(id, out rowInstance) && rowInstance != null && rowInstance.Config != null
+            if (WindowHandGroups && id != null && ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(id, out rowInstance) && rowInstance != null && rowInstance.Config != null
                 && BuildingWindowOverrides.TryGetBuildingWindowOverride(rowInstance.Config.ExteriorShellPrefabName, out row) && row.ViewOutGroups != null)
             {
                 for (int handGroupIndex = 0; handGroupIndex < row.ViewOutGroups.Length; handGroupIndex++)
@@ -453,13 +453,13 @@ namespace SeamlessInteriors
             if (main == null) return;
 
             ParkedRoomShadow.RestoreParkedRoomShadow();      // the backstops; a camera switched off between its callbacks
-            ParkedViewDistance.RestoreParkedViewDistance();
+            ModServices.ParkedViewDistance.RestoreParkedViewDistance();
             WindowViewAmbient.RestoreWindowViewAmbient();     // must not leave its switch in the player's own view
             IndoorMoonlight.RestoreIndoorMoonlight();
             RestoreWallShell();
 
             SeamlessInteriorInstance instance = null;
-            if (WindowPortals.s_WindowPortalInstanceId != null) InteriorRegistry.ActiveInteriors.TryGetValue(WindowPortals.s_WindowPortalInstanceId, out instance);
+            if (WindowPortals.s_WindowPortalInstanceId != null) ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(WindowPortals.s_WindowPortalInstanceId, out instance);
 
             // Every frame, so the arithmetic below is on the fields: Unity's own Vector3 and Matrix4x4
             // operators, Mathf and "!= null" each leave garbage in the game (NoGarbageMath.cs).
@@ -515,12 +515,12 @@ namespace SeamlessInteriors
             // Every window not drawn this frame shows the painted pane: its quad off.
             for (int index = 0; index < WindowPortals.s_WindowPortalQuads.Count; index++)
             {
-                if (!LiveObjectCheck.IsAlive(WindowPortals.s_WindowPortalQuads[index])) continue;
+                if (!ModServices.LiveObjectCheck.IsAlive(WindowPortals.s_WindowPortalQuads[index])) continue;
                 var meshRenderer = WindowPortals.s_WindowPortalQuads[index].GetComponent<MeshRenderer>();
-                if (LiveObjectCheck.IsAlive(meshRenderer)) meshRenderer.enabled = false;
+                if (ModServices.LiveObjectCheck.IsAlive(meshRenderer)) meshRenderer.enabled = false;
             }
             for (int deepIndex = drawCount; deepIndex < WindowPortals.s_WindowPortalCams.Length; deepIndex++)
-                if (LiveObjectCheck.IsAlive(WindowPortals.s_WindowPortalCams[deepIndex])) WindowPortals.s_WindowPortalCams[deepIndex].enabled = false;
+                if (ModServices.LiveObjectCheck.IsAlive(WindowPortals.s_WindowPortalCams[deepIndex])) WindowPortals.s_WindowPortalCams[deepIndex].enabled = false;
 
             for (int deepIndex = 0; deepIndex < drawCount; deepIndex++)
             {
@@ -531,7 +531,7 @@ namespace SeamlessInteriors
                 {
                     // The slot's camera may last have drawn a wall with a view matrix of its own.
                     var camera = WindowPortals.s_WindowPortalCams[deepIndex];
-                    if (LiveObjectCheck.IsAlive(camera)) camera.ResetWorldToCameraMatrix();
+                    if (ModServices.LiveObjectCheck.IsAlive(camera)) camera.ResetWorldToCameraMatrix();
                     WindowPortals.DrawOneWindowPortal(group.Members[0], deepIndex, main, eye);
                     continue;
                 }
@@ -638,7 +638,7 @@ namespace SeamlessInteriors
             if (pixelRight <= pixelLeft || pixelTop <= pixelBottom) return;
 
             var current = WindowPortals.s_WindowPortalSlotTargets[slot];
-            bool hasCurrent = LiveObjectCheck.IsAlive(current);
+            bool hasCurrent = ModServices.LiveObjectCheck.IsAlive(current);
             int textureWidth, textureHeight;
             WallTargetSizes(slot, pixelRight - pixelLeft, pixelTop - pixelBottom, hasCurrent ? current.width : 0, hasCurrent ? current.height : 0, screenWidth, screenHeight, out textureWidth, out textureHeight);
             if (!WindowPortals.EnsureWindowPortalSlot(slot, main, textureWidth, textureHeight)) return;
@@ -666,9 +666,9 @@ namespace SeamlessInteriors
             camera.worldToCameraMatrix = NoGarbageMath.Mul(view, roomToBuilding);
             camera.projectionMatrix = lens;
             float fogStartsAt = ParkedCullEye.ParkedCullEyeInForce ? FogFromTheGlass(group, main, eye) : 0f;
-            WindowViewFog.UseWindowViewFogPass(camera, slot, main, fogStartsAt, true);   // see WindowViewFog.cs
-            WindowViewFog.SharePlayerBuffersWith(camera, slot, main);   // see WindowViewFog.cs
-            ViewMotionVectors.TellTaaHowViewMoves(camera, main, roomToBuilding);   // see ViewMotionVectors.cs
+            ModServices.WindowViewFog.UseWindowViewFogPass(camera, slot, main, fogStartsAt, true);   // see WindowViewFog.cs
+            ModServices.WindowViewFog.SharePlayerBuffersWith(camera, slot, main);   // see WindowViewFog.cs
+            ModServices.ViewMotionVectors.TellTaaHowViewMoves(camera, main, roomToBuilding);   // see ViewMotionVectors.cs
             camera.enabled = true;
             s_WallSlotGroup[slot] = groupIndex;
 
@@ -676,7 +676,7 @@ namespace SeamlessInteriors
             Material material = WindowPortals.s_WindowPortalSlotMaterials[slot];
             foreach (int index in group.Members)
             {
-                if (!s_WallMemberOnScreen[index] || !LiveObjectCheck.IsAlive(WindowPortals.s_WindowPortalQuads[index])) continue;
+                if (!s_WallMemberOnScreen[index] || !ModServices.LiveObjectCheck.IsAlive(WindowPortals.s_WindowPortalQuads[index])) continue;
                 var uvs = s_WallTextureCoordinate[index];
                 WriteScreenGridUVs(s_WallVX[index], s_WallVY[index], s_WallVZ[index], s_WallUVF[index], uvs, viewProjection, screenWidth, screenHeight, pixelLeft, pixelBottom, textureWidth, textureHeight);
                 var quad = WindowPortals.s_WindowPortalQuads[index];
@@ -686,7 +686,7 @@ namespace SeamlessInteriors
                 var shown = renderer.sharedMaterial;
                 if ((object)shown == null || shown.Pointer != material.Pointer) renderer.sharedMaterial = material;
                 renderer.enabled = true;
-                ViewMotionVectors.TellTaaWhichSheet(camera, renderer);
+                ModServices.ViewMotionVectors.TellTaaWhichSheet(camera, renderer);
             }
         }
 
@@ -695,7 +695,7 @@ namespace SeamlessInteriors
         private static int WallSlotOf(Camera camera)
         {
             // By native object, as IsWindowPortalCamera does: "== null" and GetInstanceID leave garbage.
-            if (!LiveObjectCheck.IsAlive(camera) || WindowPortals.s_WindowPortalCams == null) return -1;
+            if (!ModServices.LiveObjectCheck.IsAlive(camera) || WindowPortals.s_WindowPortalCams == null) return -1;
             System.IntPtr native = camera.Pointer;
             for (int deepIndex = 0; deepIndex < WindowPortals.s_WindowPortalCams.Length; deepIndex++)
                 if ((object)WindowPortals.s_WindowPortalCams[deepIndex] != null && WindowPortals.s_WindowPortalCams[deepIndex].Pointer == native) return deepIndex;
@@ -716,7 +716,7 @@ namespace SeamlessInteriors
                 for (int index = 0; index < group.Hidden.Count; index++)
                 {
                     var renderer = group.Hidden[index];
-                    if (!LiveObjectCheck.IsAlive(renderer)) continue;
+                    if (!ModServices.LiveObjectCheck.IsAlive(renderer)) continue;
                     if (group.HiddenOff[index]) renderer.enabled = false;
                     else renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
                 }
@@ -744,7 +744,7 @@ namespace SeamlessInteriors
             for (int index = 0; index < group.Hidden.Count; index++)
             {
                 var renderer = group.Hidden[index];
-                if (!LiveObjectCheck.IsAlive(renderer)) continue;
+                if (!ModServices.LiveObjectCheck.IsAlive(renderer)) continue;
                 if (group.HiddenOff[index]) renderer.enabled = true;
                 else renderer.shadowCastingMode = group.HiddenModes[index];
             }

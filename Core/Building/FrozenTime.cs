@@ -4,21 +4,28 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    internal static class FrozenTime
+    internal sealed class FrozenTime
     {
+        private readonly InteriorRegistry interiorRegistry;
+
+        internal FrozenTime(InteriorRegistry interiorRegistry)
+        {
+            this.interiorRegistry = interiorRegistry;
+        }
+
         // Time inside a closed clone: Unity stops Update under an inactive clone, so cooking, fire and lamp timers are advanced here by hand.
 
         // A closed clone's component lists are rebuilt at most this often, as a safety net for save/load paths that put objects into it.
         private const float CLOSED_INTERIOR_RESCAN_INTERVAL = 60f;
 
         // The game clock at the last tick; -1 until the first tick after a load.
-        private static float s_ClosedTimeLastHours = -1f;
+        private float s_ClosedTimeLastHours = -1f;
 
         // A long jump of the clock is advanced in steps of this many game seconds, so a fire runs out before the pot on it stops cooking.
         private const float CLOSED_TIME_STEP_SECONDS = 600f;
         private const float SECONDS_PER_HOUR = 3600f;
 
-        public static void TickClosedInteriorTime()
+        public void TickClosedInteriorTime()
         {
             var timeOfDay = GameManager.GetTimeOfDayComponent();
             if (timeOfDay == null) return;
@@ -40,14 +47,14 @@ namespace SeamlessInteriors
         }
 
         // A load sets the clock from the save: the next tick starts counting from there.
-        public static void ResetClosedInteriorClock()
+        public void ResetClosedInteriorClock()
         {
             s_ClosedTimeLastHours = -1f;
         }
 
-        private static void AdvanceAllClosedInteriors(float timeOfDaySeconds, float timeOfDayHours)
+        private void AdvanceAllClosedInteriors(float timeOfDaySeconds, float timeOfDayHours)
         {
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in interiorRegistry.ActiveInteriors.Values)
             {
                 // A building being built switches its clone on and off; it is skipped until it is done.
                 if (instance == null || !instance.RunCompleted || instance.IsCloningRoutineActive) continue;
@@ -167,9 +174,9 @@ namespace SeamlessInteriors
 
         // Marks a clone's fire / cooking-pot list as out of date. Used by the paths that can
         // put a new Fire into a clone while that clone is closed.
-        public static void InvalidateClosedInteriorTimeCaches()
+        public void InvalidateClosedInteriorTimeCaches()
         {
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in interiorRegistry.ActiveInteriors.Values)
                 if (instance != null) instance.ClosedTimeCacheDirty = true;
         }
 
@@ -296,9 +303,9 @@ namespace SeamlessInteriors
         }
 
         // Is this point inside any SI building? Used where the game looks for an indoor trigger.
-        public static bool IsInsideAnyInteriorVolume(Vector3 position)
+        public bool IsInsideAnyInteriorVolume(Vector3 position)
         {
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in interiorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || !instance.RunCompleted) continue;
                 if (instance.IsPositionInVolume(position)) return true;

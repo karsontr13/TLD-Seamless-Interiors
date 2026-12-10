@@ -10,7 +10,7 @@ namespace SeamlessInteriors
         public static void Postfix(EvolveItem __instance, ref bool __result)
         {
             if (__result || __instance == null) return;
-            __result = FrozenTime.IsInsideAnyInteriorVolume(__instance.transform.position);
+            __result = ModServices.FrozenTime.IsInsideAnyInteriorVolume(__instance.transform.position);
         }
     }
 }

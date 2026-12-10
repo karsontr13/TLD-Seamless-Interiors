@@ -177,7 +177,7 @@ namespace SeamlessInteriors
             // needs one, so they are spread over consecutive frames instead of all landing in the first.
             bool builtThisFrame = false;
 
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || !instance.RunCompleted || instance.IsCloningRoutineActive || instance.InteriorPersisted) continue;
                 if (instance.MasterInterior == null || instance.ExteriorShell == null) continue;
@@ -680,7 +680,7 @@ namespace SeamlessInteriors
 
         private static void ClearAllWindowGlow()
         {
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 ExteriorFireEffect effects = instance != null ? instance.ExteriorEffects : null;
                 if (effects == null) continue;
@@ -745,7 +745,7 @@ namespace SeamlessInteriors
 
             SeamlessInteriorInstance nearest = null;
             float nearestDistance = EXTERIOR_EFFECTS_PREVIEW_RADIUS * EXTERIOR_EFFECTS_PREVIEW_RADIUS;
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || !instance.RunCompleted || instance.InteriorPersisted) continue;
                 if (instance.MasterInterior == null || instance.ExteriorShell == null) continue;

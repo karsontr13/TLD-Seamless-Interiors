@@ -6,21 +6,28 @@ using UnityEngine.Rendering;
 
 namespace SeamlessInteriors
 {
-    internal static class OutsideInDecals
+    internal sealed class OutsideInDecals
     {
+        private readonly LiveObjectCheck liveObjectCheck;
+
+        internal OutsideInDecals(LiveObjectCheck liveObjectCheck)
+        {
+            this.liveObjectCheck = liveObjectCheck;
+        }
+
         // The game builds its decal buffer for the player's camera only, so a view into a room showed no spray paint.
         // Each view camera gets a buffer of its own, filled by the game's own decal drawing just before the view is drawn.
 
         private const int DECAL_FRUSTUM_PLANE_COUNT = 6;
-        private static readonly Plane[] s_DecalPlayerPlanes = new Plane[DECAL_FRUSTUM_PLANE_COUNT];
-        private static CommandBuffer[] s_OutsideInDecalBuffers = new CommandBuffer[0];
-        private static System.IntPtr[] s_OutsideInDecalBufferCameras = new System.IntPtr[0];
-        private static bool[] s_OutsideInDecalBufferEmpty = new bool[0];
-        private static bool s_OutsideInDecalsFaulted;
+        private readonly Plane[] s_DecalPlayerPlanes = new Plane[DECAL_FRUSTUM_PLANE_COUNT];
+        private CommandBuffer[] s_OutsideInDecalBuffers = new CommandBuffer[0];
+        private System.IntPtr[] s_OutsideInDecalBufferCameras = new System.IntPtr[0];
+        private bool[] s_OutsideInDecalBufferEmpty = new bool[0];
+        private bool s_OutsideInDecalsFaulted;
 
-        internal static void DrawDecalsForViewIn(Camera camera, int slot)
+        internal void DrawDecalsForViewIn(Camera camera, int slot)
         {
-            if (s_OutsideInDecalsFaulted || !LiveObjectCheck.IsAlive(camera)) return;
+            if (s_OutsideInDecalsFaulted || !liveObjectCheck.IsAlive(camera)) return;
             try
             {
                 FillViewDecalBuffer(camera, slot);
@@ -33,10 +40,10 @@ namespace SeamlessInteriors
         }
 
         // Fills the view camera's buffer with the game's decals, or empties it when there are none.
-        private static void FillViewDecalBuffer(Camera camera, int slot)
+        private void FillViewDecalBuffer(Camera camera, int slot)
         {
             var decalsManager = GameManager.GetDynamicDecalsManager();
-            if (!LiveObjectCheck.IsAlive(decalsManager)) return;
+            if (!liveObjectCheck.IsAlive(decalsManager)) return;
             CommandBuffer buffer = OutsideInDecalBufferFor(camera, slot);
 
             var staticDecals = decalsManager.m_StaticDecals;
@@ -75,7 +82,7 @@ namespace SeamlessInteriors
         }
 
         // The slot's buffer, added to its camera before the lighting like the game's own; a camera made anew gets it again.
-        private static CommandBuffer OutsideInDecalBufferFor(Camera camera, int slot)
+        private CommandBuffer OutsideInDecalBufferFor(Camera camera, int slot)
         {
             if (slot >= s_OutsideInDecalBuffers.Length)
             {

@@ -115,7 +115,7 @@ namespace SeamlessInteriors
             Vector3 rayOrigin = new Vector3(position.x, position.y + 5.0f, position.z);
             float maximumDistance = 10.0f;
 
-            int hitCount = RayScan.Cast(rayOrigin, Vector3.down, maximumDistance,
+            int hitCount = ModServices.RayScan.Cast(rayOrigin, Vector3.down, maximumDistance,
                                         Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
 
             Transform masterTransform = instance.MasterInterior.transform;
@@ -123,10 +123,10 @@ namespace SeamlessInteriors
 
             for (int index = 0; index < hitCount; index++)
             {
-                RaycastHit hit = RayScan.Get(index);
+                RaycastHit hit = ModServices.RayScan.Get(index);
                 Collider collider = hit.collider;
                 if (collider == null || collider.isTrigger) continue;
-                if (PlayerRefs.IsPlayerRoot(collider.transform.root)) continue;
+                if (ModServices.PlayerRefs.IsPlayerRoot(collider.transform.root)) continue;
 
                 // Only the clone scene's own floor counts.
                 if (collider.transform.IsChildOf(masterTransform))
@@ -191,7 +191,7 @@ namespace SeamlessInteriors
             if (root != null)
             {
                 // Player root: by cached InstanceID, without reading strings, since .name allocates under IL2CPP.
-                if (PlayerRefs.IsPlayerRoot(root)) return true;
+                if (ModServices.PlayerRefs.IsPlayerRoot(root)) return true;
 
                 if (root.name.IndexOf("WorldView", System.StringComparison.OrdinalIgnoreCase) >= 0)
                     return true;

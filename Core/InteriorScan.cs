@@ -7,9 +7,9 @@ using Probe = SeamlessInteriors.PerfProbe;
 namespace SeamlessInteriors
 {
     // Every walk of a clone's contents goes through here instead of GetComponentsInChildren at the call site, so costs can be measured and cached in one place.
-    internal static class InteriorScan
+    internal sealed class InteriorScan
     {
-        public static Il2Cpp.GearItem[] Gear(GameObject master)
+        public Il2Cpp.GearItem[] Gear(GameObject master)
         {
             if (master == null) return s_NoGear;
 
@@ -19,7 +19,7 @@ namespace SeamlessInteriors
             return gearItems;
         }
 
-        public static Il2CppTLD.Placement.Placeable[] Placeables(GameObject master)
+        public Il2CppTLD.Placement.Placeable[] Placeables(GameObject master)
         {
             if (master == null) return s_NoPlaceables;
 
@@ -30,7 +30,7 @@ namespace SeamlessInteriors
         }
 
         /// <summary>Renderers under one object - a whole clone, or a single item.</summary>
-        public static Renderer[] Renderers(GameObject root)
+        public Renderer[] Renderers(GameObject root)
         {
             if (root == null) return s_NoRenderers;
 
@@ -41,7 +41,7 @@ namespace SeamlessInteriors
         }
 
         /// <summary>Colliders under one object. Called per ITEM, so the call count matters as much as the time.</summary>
-        public static Collider[] Colliders(GameObject gameObject)
+        public Collider[] Colliders(GameObject gameObject)
         {
             if (gameObject == null) return s_NoColliders;
 
@@ -62,9 +62,9 @@ namespace SeamlessInteriors
             return components ?? new T[0];
         }
 
-        private static readonly Il2Cpp.GearItem[] s_NoGear = new Il2Cpp.GearItem[0];
-        private static readonly Il2CppTLD.Placement.Placeable[] s_NoPlaceables = new Il2CppTLD.Placement.Placeable[0];
-        private static readonly Renderer[] s_NoRenderers = new Renderer[0];
-        private static readonly Collider[] s_NoColliders = new Collider[0];
+        private readonly Il2Cpp.GearItem[] s_NoGear = new Il2Cpp.GearItem[0];
+        private readonly Il2CppTLD.Placement.Placeable[] s_NoPlaceables = new Il2CppTLD.Placement.Placeable[0];
+        private readonly Renderer[] s_NoRenderers = new Renderer[0];
+        private readonly Collider[] s_NoColliders = new Collider[0];
     }
 }

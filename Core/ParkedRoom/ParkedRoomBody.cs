@@ -4,14 +4,14 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    internal static class ParkedRoomBody
+    internal sealed class ParkedRoomBody
     {
         // Gives the player the game's indoor body (capsule radius, slope limit and near clip) in a parked room, and hands back only what this code set.
 
-        private static bool s_ParkedRoomBodyInForce = false;
-        private static bool s_ParkedRoomBodyFaulted = false;
+        private bool s_ParkedRoomBodyInForce = false;
+        private bool s_ParkedRoomBodyFaulted = false;
 
-        public static void TickParkedRoomBody()
+        public void TickParkedRoomBody()
         {
             if (s_ParkedRoomBodyFaulted) return;
             try

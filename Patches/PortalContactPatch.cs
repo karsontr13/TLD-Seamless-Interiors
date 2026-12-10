@@ -18,7 +18,7 @@ namespace SeamlessInteriors
         public static bool Prefix(LoadScene __instance, Collider other)
         {
             if (__instance == null || other == null || !__instance.m_TransitionOnContact) return true;
-            if (!PlayerRefs.IsUnderPlayer(other.transform)) return true;
+            if (!ModServices.PlayerRefs.IsUnderPlayer(other.transform)) return true;
             if (PortalMagicPatch.Prefix(__instance)) return true;
 
             // No click ended this one: drop the hovered trigger, or the clone's exit prompt stays on screen.

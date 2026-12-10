@@ -136,7 +136,7 @@ namespace SeamlessInteriors
                 int index = (s_LastBlockingWall + step) % blockerCount;
                 var blocker = s_WallBlockers[index];
                 if (!DoesSegmentCrossBox(eye, direction, rayLength, blocker.Minimum, blocker.Maximum)) continue;
-                if (!LiveObjectCheck.IsAlive(blocker.Collider)) continue;
+                if (!ModServices.LiveObjectCheck.IsAlive(blocker.Collider)) continue;
                 RaycastHit hit;
                 if (!blocker.Collider.Raycast(ray, out hit, rayLength)) continue;
                 s_LastBlockingWall = index;

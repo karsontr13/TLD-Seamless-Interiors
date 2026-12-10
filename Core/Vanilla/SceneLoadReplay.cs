@@ -134,7 +134,7 @@ namespace SeamlessInteriors
             if (!VanillaView.IsSceneViewActive()) return;
 
             SeamlessInteriorInstance instance;
-            if (InteriorRegistry.ActiveInteriors.TryGetValue(id, out instance)) LoadBuildingForMods(instance);
+            if (ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(id, out instance)) LoadBuildingForMods(instance);
             else s_PendingLoadId = null;
         }
 
@@ -157,7 +157,7 @@ namespace SeamlessInteriors
             }
 
             SeamlessInteriorInstance instance;
-            if (InteriorRegistry.ActiveInteriors.TryGetValue(record.BuildingId, out instance) && instance != null && instance.MasterInterior != null)
+            if (ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(record.BuildingId, out instance) && instance != null && instance.MasterInterior != null)
             {
                 Transform visit = instance.MasterInterior.transform.Find(MOD_VISIT_CONTENT);
                 if (visit != null) UnityEngine.Object.Destroy(visit.gameObject);

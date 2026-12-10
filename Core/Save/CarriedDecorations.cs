@@ -59,7 +59,7 @@ namespace SeamlessInteriors
             if (placeable == null) return false;
 
             // The object is standing on the player: nothing needs to be asked of anyone.
-            try { if (PlayerRefs.IsPlayerRoot(placeable.transform.root)) return true; }
+            try { if (ModServices.PlayerRefs.IsPlayerRoot(placeable.transform.root)) return true; }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[CARRIED-DECOR] Reading whether the piece stands on the player failed", exception); }
 
             string guid = null;
@@ -107,7 +107,7 @@ namespace SeamlessInteriors
                 for (int index = 0; index < decorations.Count; index++)
                 {
                     var decoration = decorations[index];
-                    if (!LiveObjectCheck.IsAlive(decoration)) continue;
+                    if (!ModServices.LiveObjectCheck.IsAlive(decoration)) continue;
 
                     var placeable = decoration.GetComponent<Il2CppTLD.Placement.Placeable>();
                     if (placeable == null || string.IsNullOrEmpty(placeable.m_Guid)) continue;
@@ -137,7 +137,7 @@ namespace SeamlessInteriors
 
         private static string FindOwningBuildingId(Il2CppTLD.Placement.Placeable placeable)
         {
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
                 if (instance != null && instance.MasterInterior != null && SaveData.IsRoomsOwnObject(instance, placeable))
                     return instance.Config.ResolvedInstanceId;
             return null;
@@ -147,7 +147,7 @@ namespace SeamlessInteriors
         internal static bool IsCarriedOutOfRoom(SeamlessInteriorInstance instance, Il2CppTLD.Placement.Placeable placeable)
         {
             if (!IsCarriedDecoration(placeable)) return false;
-            try { if (PlayerRefs.IsPlayerRoot(placeable.transform.root)) return true; }
+            try { if (ModServices.PlayerRefs.IsPlayerRoot(placeable.transform.root)) return true; }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[CARRIED-DECOR] Reading whether the piece stands on the player failed", exception); }
 
             LoadCarriedOrigins();
@@ -192,14 +192,14 @@ namespace SeamlessInteriors
             try
             {
                 var playerManager = GameManager.GetPlayerManagerComponent();
-                if (LiveObjectCheck.IsAlive(playerManager)) beingPlaced = playerManager.m_ObjectToPlace;
+                if (ModServices.LiveObjectCheck.IsAlive(playerManager)) beingPlaced = playerManager.m_ObjectToPlace;
             }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[CARRIED-DECOR] Reading the object being placed failed", exception); }
 
             // Collect first, switch off after: deactivating changes the registry while it is walked.
             s_CarriedToHide.Clear();
             s_CarriedSeenWrong.Clear();
-            bool beingPlacedAlive = LiveObjectCheck.IsAlive(beingPlaced);
+            bool beingPlacedAlive = ModServices.LiveObjectCheck.IsAlive(beingPlaced);
 
             try
             {
@@ -214,9 +214,9 @@ namespace SeamlessInteriors
 
                     var handle = info.m_Handle;
                     // Unity's null tests and == leave garbage per object (NoGarbageMath.cs): LiveObjectCheck.IsAlive and pointers.
-                    if (!LiveObjectCheck.IsAlive(handle)) continue;
+                    if (!ModServices.LiveObjectCheck.IsAlive(handle)) continue;
                     GameObject gameObject = handle.gameObject;
-                    if (!LiveObjectCheck.IsAlive(gameObject)) continue;
+                    if (!ModServices.LiveObjectCheck.IsAlive(gameObject)) continue;
                     if (!gameObject.activeInHierarchy) continue;
                     if (beingPlacedAlive && gameObject.Pointer == beingPlaced.Pointer) continue;
 

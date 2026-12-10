@@ -269,7 +269,7 @@ namespace SeamlessInteriors
                 if (string.IsNullOrEmpty(key) || !key.StartsWith(prefix, System.StringComparison.Ordinal)) continue;
 
                 bool taken = false;
-                foreach (var other in InteriorRegistry.ActiveInteriors.Values)
+                foreach (var other in ModServices.InteriorRegistry.ActiveInteriors.Values)
                 {
                     if (other == instance) continue;
                     if (other.LegacySourceId == key) { taken = true; break; }
@@ -299,7 +299,7 @@ namespace SeamlessInteriors
                 if (config.ResolvedInstanceId == instance.Config.ResolvedInstanceId) continue;
 
                 SeamlessInteriorInstance other;
-                if (!InteriorRegistry.ActiveInteriors.TryGetValue(config.ResolvedInstanceId, out other) || other == null)
+                if (!ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(config.ResolvedInstanceId, out other) || other == null)
                 {
                     unresolvedSiblings++;
                     continue;
@@ -358,7 +358,7 @@ namespace SeamlessInteriors
             string saveName = SaveGameSystem.m_CurrentSaveName;
             if (string.IsNullOrEmpty(saveName)) return;
 
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || instance.Config == null || instance.RunCompleted) continue;
                 if (instance.Config.ExteriorSceneName != regionSceneName || CountInstancesSharingScene(instance) <= 1) continue;
@@ -374,7 +374,7 @@ namespace SeamlessInteriors
 
         private static bool LegacyKeyClaimedByOther(SeamlessInteriorInstance instance, string key)
         {
-            foreach (var other in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var other in ModServices.InteriorRegistry.ActiveInteriors.Values)
                 if (other != null && other != instance && other.LegacySourceId == key) return true;
             return false;
         }
@@ -414,7 +414,7 @@ namespace SeamlessInteriors
 
                 // A door that already lives inside a clone is the mod's own copy of the
                 // interior-side door; it never addressed a vanilla scene save.
-                if (InteriorRegistry.IsUnderAnyMasterInterior(loadScene.transform)) continue;
+                if (ModServices.InteriorRegistry.IsUnderAnyMasterInterior(loadScene.transform)) continue;
 
                 float distance = Vector3.Distance(loadScene.transform.position, instance.Config.FallbackPosition);
                 if (distance < bestDistance)
@@ -878,7 +878,7 @@ namespace SeamlessInteriors
                 localPositions[index] = interiorTransform.InverseTransformPoint(container.transform.position);
 
                 var guidComponent = container.GetComponent<ObjectGuid>();
-                string guid = (guidComponent != null) ? ModGuidRegistry.ModGuid(guidComponent) : null;
+                string guid = (guidComponent != null) ? ModServices.ModGuidRegistry.ModGuid(guidComponent) : null;
                 // CloneContainerGuidFixPatch appends "_CLONE" so the clone's containers
                 // do not mirror the originals; strip it back off for matching.
                 if (!string.IsNullOrEmpty(guid) && guid.EndsWith("_CLONE"))
@@ -1092,7 +1092,7 @@ namespace SeamlessInteriors
 
             // Guid -> the clone's own copy of a template placeable.
             var existing = new Dictionary<string, Il2CppTLD.Placement.Placeable>();
-            foreach (var placeable in InteriorScan.Placeables(instance.MasterInterior))
+            foreach (var placeable in ModServices.InteriorScan.Placeables(instance.MasterInterior))
             {
                 if (placeable == null || placeable.gameObject == null || string.IsNullOrEmpty(placeable.m_Guid)) continue;
                 if (!existing.ContainsKey(placeable.m_Guid)) existing[placeable.m_Guid] = placeable;
@@ -1144,7 +1144,7 @@ namespace SeamlessInteriors
                         ModLogger.Info($"[LEGACY-PLACEABLE] '{info.m_Guid}' could not be applied: {exception.Message}");
                 }
 
-                if (FrameBudget.Exceeded())
+                if (ModServices.FrameBudget.Exceeded())
                 {
                     yield return null;
                     if (instance.MasterInterior == null) break;
@@ -1295,7 +1295,7 @@ namespace SeamlessInteriors
                 ModLogger.ErrorOnce("[LEGACY-DIAG] Scene keys could not be read", exception);
             }
 
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null) continue;
 
@@ -1366,7 +1366,7 @@ namespace SeamlessInteriors
             Transform interiorTransform = instance.MasterInterior.transform;
             int checked_ = 0, odd = 0;
 
-            foreach (var gear in InteriorScan.Gear(instance.MasterInterior))
+            foreach (var gear in ModServices.InteriorScan.Gear(instance.MasterInterior))
             {
                 if (gear == null || gear.gameObject == null) continue;
 
@@ -1405,14 +1405,14 @@ namespace SeamlessInteriors
             int offTemplate = 0, offSpawned = 0, offBrokenDown = 0;
             int shown = 0;
 
-            foreach (var placeable in InteriorScan.Placeables(instance.MasterInterior))
+            foreach (var placeable in ModServices.InteriorScan.Placeables(instance.MasterInterior))
             {
                 if (placeable == null || placeable.gameObject == null) continue;
 
                 bool isOff = !placeable.gameObject.activeSelf;
 
                 int renderers = 0, enabledRenderers = 0;
-                foreach (var renderer in InteriorScan.Renderers(placeable.gameObject))
+                foreach (var renderer in ModServices.InteriorScan.Renderers(placeable.gameObject))
                 {
                     if (renderer == null) continue;
                     renderers++;

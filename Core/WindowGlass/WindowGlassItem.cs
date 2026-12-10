@@ -4,8 +4,15 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    internal static class WindowGlassItem
+    internal sealed class WindowGlassItem
     {
+        private readonly LiveObjectCheck liveObjectCheck;
+
+        internal WindowGlassItem(LiveObjectCheck liveObjectCheck)
+        {
+            this.liveObjectCheck = liveObjectCheck;
+        }
+
         // Taking glass out of a room window with a prybar or a knife, and putting a pane of it back into a broken one.
         // A key pressed at a window starts a hold on a target of its own, in front of every other target on that glass.
 
@@ -30,11 +37,11 @@ namespace SeamlessInteriors
 
         private static bool IsWindowGlassWorkEnabled => SeamlessInteriorsMod.s_PrefWindowGlassKey != null && SeamlessInteriorsMod.s_PrefWindowGlassKey.Value != KeyCode.None;
 
-        private static GlassWorkTarget s_GlassWorkTarget;
-        private static bool s_GlassWorkFailed;
+        private GlassWorkTarget s_GlassWorkTarget;
+        private bool s_GlassWorkFailed;
 
         // Every frame from OnUpdate: one key read while nothing is held.
-        internal static void TickWindowGlassWork()
+        internal void TickWindowGlassWork()
         {
             if (s_GlassWorkFailed || !IsWindowGlassWorkEnabled) return;
             try
@@ -57,9 +64,9 @@ namespace SeamlessInteriors
         }
 
         // The hold starts the frame after its target was made, once the game has set the target up.
-        private static void TickGlassWorkHold(GlassWorkTarget work, KeyCode key)
+        private void TickGlassWorkHold(GlassWorkTarget work, KeyCode key)
         {
-            bool roomGone = !PlayerLocation.IsPlayerInside || WindowPortals.s_WindowPortalInstanceId != work.InstanceId || !LiveObjectCheck.IsAlive(work.GameObject);
+            bool roomGone = !PlayerLocation.IsPlayerInside || WindowPortals.s_WindowPortalInstanceId != work.InstanceId || !liveObjectCheck.IsAlive(work.GameObject);
             if (roomGone || !Input.GetKey(key))
             {
                 if (work.Hold != null && work.Hold.IsActive) { work.Cancelled = true; work.Hold.CancelHold(); }
@@ -78,7 +85,7 @@ namespace SeamlessInteriors
             work.Hold.BeginHold();
         }
 
-        private static void BeginGlassWork()
+        private void BeginGlassWork()
         {
             if (!PlayerLocation.IsPlayerInside || WindowPortals.s_WindowPortalInstanceId == null || PlayerLocation.PlayerInteriorId != WindowPortals.s_WindowPortalInstanceId) return;
             var playerManager = GameManager.GetPlayerManagerComponent();
@@ -106,7 +113,7 @@ namespace SeamlessInteriors
             return -1;
         }
 
-        private static void AddGlassWorkTarget(int roomWindow, bool installing)
+        private void AddGlassWorkTarget(int roomWindow, bool installing)
         {
             var opening = WindowPortals.s_WindowPortalOpenings[roomWindow];
             var gameObject = new GameObject("SI_GlassWork_" + roomWindow);
@@ -193,12 +200,12 @@ namespace SeamlessInteriors
 
         // The game draws no Legacy transparent shader in its inspect view; the item takes the windows' own glass shader.
         private const string WINDOW_GLASS_ITEM_SHADER = "Sprites/Default";
-        private static Material s_WindowGlassItemMaterial;
+        private Material s_WindowGlassItemMaterial;
         // Only the pane's top face: the bottom one lies in the surface the item rests on and flickers through the see-through top.
-        private static Mesh s_WindowGlassItemMesh;
+        private Mesh s_WindowGlassItemMesh;
         private const float WINDOW_GLASS_TOP_FACE_FACING = 0.5f;
 
-        internal static void DressWindowGlassItem(GearItem gearItem)
+        internal void DressWindowGlassItem(GearItem gearItem)
         {
             if (gearItem == null || !gearItem.name.StartsWith(WINDOW_GLASS_GEAR_NAME)) return;
             try
@@ -254,13 +261,13 @@ namespace SeamlessInteriors
             return topFace;
         }
 
-        private static void DropGlassWorkTarget()
+        private void DropGlassWorkTarget()
         {
             var work = s_GlassWorkTarget;
             s_GlassWorkTarget = null;
             if (work == null || work.GameObject == null) return;
             WindowClearing.s_ExtraCrosshairTargets.Remove(work.GameObject);
-            if (LiveObjectCheck.IsAlive(work.GameObject)) Object.Destroy(work.GameObject);
+            if (liveObjectCheck.IsAlive(work.GameObject)) Object.Destroy(work.GameObject);
         }
     }
 }

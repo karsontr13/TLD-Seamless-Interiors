@@ -77,7 +77,7 @@ namespace SeamlessInteriors
                     for (int index = 0; index < s_CleanTargets.Count; index++)
                     {
                         var cleanTarget = s_CleanTargets[index];
-                        if (!LiveObjectCheck.IsAlive(cleanTarget.GameObject)) { s_CleanTargetsKey = null; return; }   // gone with its scene: rebuild next frame
+                        if (!ModServices.LiveObjectCheck.IsAlive(cleanTarget.GameObject)) { s_CleanTargetsKey = null; return; }   // gone with its scene: rebuild next frame
                         bool frosted = cleanTarget.Inside ? !WindowPortals.IsWindowPaneCleared(cleanTarget.Index) : !WindowFrostState.IsWindowCleaned(OutsideInPortals.s_OutsideInInstanceId, cleanTarget.Index);
                         // A window frosting over again can be wiped before it is full.
                         if (cleanTarget.Inside && CoverLayers.WindowCoverLayers && !frosted) { float frostCover, snowCover; WindowCover.GetRoomPaneCover(cleanTarget.Index, out frostCover, out snowCover); frosted = frostCover >= 0.2f; }
@@ -97,7 +97,7 @@ namespace SeamlessInteriors
 
                 // Every frame, only the window being wiped.
                 var held = s_CleanHeldTarget;
-                if (held != null && LiveObjectCheck.IsAlive(held.GameObject))
+                if (held != null && ModServices.LiveObjectCheck.IsAlive(held.GameObject))
                 {
                     var cleanTarget = held;
                     bool frosted = cleanTarget.Frosted;
@@ -150,7 +150,7 @@ namespace SeamlessInteriors
             Camera main = GameManager.GetMainCamera();
             // No wipeable window within reach: no ray (plain float math, from where each target was put).
             bool near = false;
-            bool mainAlive = LiveObjectCheck.IsAlive(main);
+            bool mainAlive = ModServices.LiveObjectCheck.IsAlive(main);
             if (mainAlive)
             {
                 Vector3 eye = main.transform.position;
@@ -160,7 +160,7 @@ namespace SeamlessInteriors
                     // Distance first: the engine reads below leave garbage, so only near targets pay them.
                     float deltaX = cleanTarget.Position.x - eye.x, deltaY = cleanTarget.Position.y - eye.y, deltaZ = cleanTarget.Position.z - eye.z;
                     if (deltaX * deltaX + deltaY * deltaY + deltaZ * deltaZ >= reach) continue;
-                    if (!LiveObjectCheck.IsAlive(cleanTarget.GameObject) || !cleanTarget.GameObject.activeSelf) continue;
+                    if (!ModServices.LiveObjectCheck.IsAlive(cleanTarget.GameObject) || !cleanTarget.GameObject.activeSelf) continue;
                     near = true; break;
                 }
             }
@@ -172,18 +172,18 @@ namespace SeamlessInteriors
                 foreach (var hit in hits)
                 {
                     var collider = hit.collider;
-                    if (!LiveObjectCheck.IsAlive(collider)) continue;
+                    if (!ModServices.LiveObjectCheck.IsAlive(collider)) continue;
                     float distance = hit.distance;   // read once: each engine read leaves garbage (NoGarbageMath.cs)
                     if (collider.name.StartsWith("SI_CleanWindow_")) { if (distance < target) target = distance; }
                     else if (!collider.isTrigger && collider.gameObject.layer != vp_Layer.Player && distance < solid) solid = distance;
                 }
                 onTarget = target < solid;
-                if (onTarget && !LiveObjectCheck.IsAlive(s_CleanDoorSuppressed))
+                if (onTarget && !ModServices.LiveObjectCheck.IsAlive(s_CleanDoorSuppressed))
                     foreach (var hit in hits)
                         if (hit.collider != null && hit.collider.isTrigger && hit.distance > target && hit.collider.GetComponent<LoadScene>() != null) { door = hit.collider; break; }
             }
 
-            if (!onTarget && LiveObjectCheck.IsAlive(s_CleanDoorSuppressed)) ReleaseCleanDoor();
+            if (!onTarget && ModServices.LiveObjectCheck.IsAlive(s_CleanDoorSuppressed)) ReleaseCleanDoor();
             if (door != null) { door.enabled = false; s_CleanDoorSuppressed = door; }
         }
 
@@ -632,7 +632,7 @@ namespace SeamlessInteriors
                     if (restore != null) restore();
                     return;
                 }
-                if (target.Hold == null || !LiveObjectCheck.IsAlive(target.GameObject)) return;
+                if (target.Hold == null || !ModServices.LiveObjectCheck.IsAlive(target.GameObject)) return;
                 target.Hold.HoldTime = CLEAN_WINDOW_HOLD_SECONDS;
                 target.Hold.HoldText = CLEAN_WINDOW_HOLD;
                 if (IsSashTarget(target)) SetSashHoldText(target);

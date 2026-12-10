@@ -78,7 +78,7 @@ namespace SeamlessInteriors
 
                     var handle = info.m_Handle;
                     if (handle == null || handle.gameObject == null) continue;
-                    if (InteriorRegistry.IsUnderAnyMasterInterior(handle.transform)) toRemove.Add(entry.Key);
+                    if (ModServices.InteriorRegistry.IsUnderAnyMasterInterior(handle.transform)) toRemove.Add(entry.Key);
                 }
 
                 foreach (var key in toRemove) dictionary.Remove(key);

@@ -7,6 +7,8 @@
   <ItemGroup>
     <Compile Include="..\Core\Save\SaveText.cs" Link="SaveText.cs" />
     <Compile Include="..\Core\SaveStore.cs" Link="SaveStore.cs" />
+    <Compile Include="..\Core\FrameBudget.cs" Link="FrameBudget.cs" />
+    <Compile Include="..\Core\WindowGlass\WindowDriftMesh.cs" Link="WindowDriftMesh.cs" />
     <Compile Include="..\Core\Save\ISaveStore.cs" Link="ISaveStore.cs" />
     <Compile Include="..\Core\Save\ISaveEntryStorage.cs" Link="ISaveEntryStorage.cs" />
   </ItemGroup>

@@ -15,10 +15,10 @@ namespace SeamlessInteriors
 
         internal static void TickWindowLightShafts()
         {
-            if (SeamlessInteriorsMod.IsDarkAtmosphereMode || InteriorRegistry.ActiveInteriors.Count == 0) return;
+            if (SeamlessInteriorsMod.IsDarkAtmosphereMode || ModServices.InteriorRegistry.ActiveInteriors.Count == 0) return;
 
             float intensity = -1f;
-            foreach (var pair in InteriorRegistry.ActiveInteriors)
+            foreach (var pair in ModServices.InteriorRegistry.ActiveInteriors)
             {
                 SeamlessInteriorInstance instance = pair.Value;
                 if (instance == null || instance.MasterInterior == null || !instance.MasterInterior.activeSelf) continue;
@@ -105,7 +105,7 @@ namespace SeamlessInteriors
                 s_ShaftWindowsRoom = room;
                 s_RoomShafts.Clear(); s_RoomShaftWindow.Clear();
                 SeamlessInteriorInstance instance;
-                if (room == null || !InteriorRegistry.ActiveInteriors.TryGetValue(room, out instance) || instance == null || instance.MasterInterior == null) return;
+                if (room == null || !ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(room, out instance) || instance == null || instance.MasterInterior == null) return;
                 foreach (var lightShaftGimble in instance.MasterInterior.GetComponentsInChildren<LightShaftGimble>(true)) AddRoomShaft(lightShaftGimble);
                 foreach (var lightShaftTimeOfDay in instance.MasterInterior.GetComponentsInChildren<LightShaftTod>(true)) AddRoomShaft(lightShaftTimeOfDay);
             }

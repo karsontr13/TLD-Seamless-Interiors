@@ -78,7 +78,7 @@ namespace SeamlessInteriors
         // A later session found the import on disk: the old files are no longer needed.
         private static void MoveImportedLegacyFilesAside(string saveName)
         {
-            string targetFolder = Path.Combine(Path.Combine(ModPaths.DataDirectory(), ImportedFilesFolderName), saveName);
+            string targetFolder = Path.Combine(Path.Combine(ModServices.ModPaths.DataDirectory(), ImportedFilesFolderName), saveName);
             int moved = 0;
 
             foreach (string filePath in ListLegacyFiles(saveName))
@@ -106,7 +106,7 @@ namespace SeamlessInteriors
 
         private static string[] ListLegacyFiles(string saveName)
         {
-            try { return Directory.GetFiles(ModPaths.DataDirectory(), saveName + "_*"); }
+            try { return Directory.GetFiles(ModServices.ModPaths.DataDirectory(), saveName + "_*"); }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-STORE] ListLegacyFiles failed", exception); return new string[0]; }
         }
 

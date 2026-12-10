@@ -57,7 +57,7 @@ namespace SeamlessInteriors
                 if (PlayerLocation.IsPlayerInside) KeepInsideClimbs();
                 else KeepOutsideClimbs();
                 for (int index = s_ClimbTargets.Count - 1; index >= 0; index--)
-                    if (!s_ClimbTargets[index].Seen || !LiveObjectCheck.IsAlive(s_ClimbTargets[index].GameObject)) DropClimbTarget(index);
+                    if (!s_ClimbTargets[index].Seen || !ModServices.LiveObjectCheck.IsAlive(s_ClimbTargets[index].GameObject)) DropClimbTarget(index);
             }
             catch (System.Exception exception)
             {
@@ -258,7 +258,7 @@ namespace SeamlessInteriors
             s_ClimbTargets.RemoveAt(index);
             if (target.GameObject == null) return;
             WindowClearing.s_ExtraCrosshairTargets.Remove(target.GameObject);
-            if (LiveObjectCheck.IsAlive(target.GameObject)) Object.Destroy(target.GameObject);
+            if (ModServices.LiveObjectCheck.IsAlive(target.GameObject)) Object.Destroy(target.GameObject);
         }
 
         private static void OnClimbHeld(ClimbTarget target)
@@ -277,7 +277,7 @@ namespace SeamlessInteriors
 
         private static SeamlessInteriorInstance FindActiveInstance(string instanceId)
         {
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
                 if (instance != null && instance.Config != null && instance.Config.ResolvedInstanceId == instanceId) return instance;
             return null;
         }

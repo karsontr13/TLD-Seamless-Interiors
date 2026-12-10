@@ -93,7 +93,7 @@ namespace SeamlessInteriors
             if (wanted == null) return;
 
             SeamlessInteriorInstance instance;
-            if (!InteriorRegistry.ActiveInteriors.TryGetValue(wanted, out instance) || instance == null || instance.MasterInterior == null) return;
+            if (!ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(wanted, out instance) || instance == null || instance.MasterInterior == null) return;
 
             // Not built yet during a load; OnUpdate asks again next frame.
             Transform spaceTransform = instance.MasterInterior.transform.Find(VANILLA_SPACE_OBJECT);
@@ -677,7 +677,7 @@ namespace SeamlessInteriors
             {
                 s_BuildingRootsFrame = frame;
                 s_BuildingRoots.Clear();
-                foreach (var pair in InteriorRegistry.ActiveInteriors)
+                foreach (var pair in ModServices.InteriorRegistry.ActiveInteriors)
                     if (pair.Value != null && pair.Value.MasterInterior != null)
                         s_BuildingRoots[pair.Value.MasterInterior.GetInstanceID()] = pair.Key;
             }
@@ -770,7 +770,7 @@ namespace SeamlessInteriors
                 string loaded = ReadReal(() => GameManager.m_ActiveScene);
                 if (string.IsNullOrEmpty(loaded) || loaded == name) return name;
 
-                foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+                foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
                 {
                     if (instance == null || instance.Config == null) continue;
                     if (instance.Config.InteriorSceneBaseName != name || instance.Config.ExteriorSceneName != loaded) continue;

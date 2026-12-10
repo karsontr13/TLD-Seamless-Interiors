@@ -213,7 +213,7 @@ namespace SeamlessInteriors
         // Only rooms the game itself runs: a closed room's components are run by the place tick above.
         private static bool IsInsideSwitchedOnInterior(Vector3 position)
         {
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || !instance.RunCompleted || instance.InteriorPersisted) continue;
                 GameObject master = instance.MasterInterior;
@@ -231,7 +231,7 @@ namespace SeamlessInteriors
             FlushNewModComponents();
 
             string region = VanillaView.ReadReal(() => GameManager.m_ActiveScene);
-            if (InteriorRegistry.ActiveInteriors.Count == 0 || !IsRegionWithBuildings(region))
+            if (ModServices.InteriorRegistry.ActiveInteriors.Count == 0 || !IsRegionWithBuildings(region))
             {
                 ReleaseModComponents();
                 return;
@@ -244,7 +244,7 @@ namespace SeamlessInteriors
                 s_PlaceTemperatures.Clear();
             }
 
-            string place = LiveObjectCheck.IsAlive(VanillaView.s_EnteredSpace) ? VanillaView.s_EnteredSpaceId : REGION_PLACE;   // Unity's != leaves garbage (NoGarbageMath.cs)
+            string place = ModServices.LiveObjectCheck.IsAlive(VanillaView.s_EnteredSpace) ? VanillaView.s_EnteredSpaceId : REGION_PLACE;   // Unity's != leaves garbage (NoGarbageMath.cs)
             SamplePlaceTemperature(place);
 
             if (place != s_ContextPlace)
@@ -303,7 +303,7 @@ namespace SeamlessInteriors
 
                 Transform root = behaviour.transform.root;
                 if (!seen.Add(root.GetInstanceID())) continue;
-                if (VanillaView.BuildingOf(root) != null || PlayerRefs.IsPlayerRoot(root)) continue;
+                if (VanillaView.BuildingOf(root) != null || ModServices.PlayerRefs.IsPlayerRoot(root)) continue;
                 if (root.GetComponent<GearItem>() != null || root.GetComponent<Il2CppTLD.Placement.Placeable>() != null) continue;
                 if (VanillaView.RealSceneName(root.gameObject.scene) == "DontDestroyOnLoad") continue;
                 roots.Add(root);
@@ -341,7 +341,7 @@ namespace SeamlessInteriors
         private static bool IsRegionWithBuildings(string region)
         {
             if (string.IsNullOrEmpty(region)) return false;
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
                 if (instance != null && instance.Config != null && instance.Config.ExteriorSceneName == region) return true;
             return false;
         }
@@ -351,7 +351,7 @@ namespace SeamlessInteriors
         private static bool VisitModComponent(ModComponentEntry entry, string place, bool tick)
         {
             MonoBehaviour behaviour = entry.Behaviour;
-            if (!LiveObjectCheck.IsAlive(behaviour)) return false;
+            if (!ModServices.LiveObjectCheck.IsAlive(behaviour)) return false;
             if (entry.Kind.Update == null || entry.Kind.Failed) return true;
 
             if (!entry.Checked)
@@ -397,7 +397,7 @@ namespace SeamlessInteriors
         {
             Transform stop = null;
             SeamlessInteriorInstance instance;
-            if (where != REGION_PLACE && InteriorRegistry.ActiveInteriors.TryGetValue(where, out instance) && instance != null && instance.MasterInterior != null)
+            if (where != REGION_PLACE && ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(where, out instance) && instance != null && instance.MasterInterior != null)
                 stop = instance.MasterInterior.transform;
 
             for (; transform != null && transform != stop; transform = transform.parent)
@@ -439,7 +439,7 @@ namespace SeamlessInteriors
             if (!scene.IsValid() || !IsRegionScene(scene)) return null;
 
             SeamlessInteriorInstance inside;
-            if (LiveObjectCheck.IsAlive(VanillaView.s_EnteredSpace) && InteriorRegistry.ActiveInteriors.TryGetValue(VanillaView.s_EnteredSpaceId, out inside) && inside != null
+            if (ModServices.LiveObjectCheck.IsAlive(VanillaView.s_EnteredSpace) && ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(VanillaView.s_EnteredSpaceId, out inside) && inside != null
                 && inside.IsPositionInVolume(root.position))
                 return VanillaView.s_EnteredSpaceId;
             return REGION_PLACE;
@@ -472,7 +472,7 @@ namespace SeamlessInteriors
 
             snapshot = new PlaceSnapshot { Building = where == REGION_PLACE ? null : where, Indoor = where != REGION_PLACE, Scene = s_ContextRegion, Region = s_ContextRegion };
             SeamlessInteriorInstance instance;
-            if (snapshot.Building != null && InteriorRegistry.ActiveInteriors.TryGetValue(where, out instance) && instance != null
+            if (snapshot.Building != null && ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(where, out instance) && instance != null
                 && !string.IsNullOrEmpty(instance.Config.InteriorSceneBaseName))
                 snapshot.Scene = instance.Config.InteriorSceneBaseName;
 
@@ -507,7 +507,7 @@ namespace SeamlessInteriors
             s_NextPlaceSample = now + PLACE_SAMPLE_SECONDS;
 
             Weather weather = GameManager.GetWeatherComponent();
-            if (LiveObjectCheck.IsAlive(weather)) s_PlaceTemperatures[place] = weather.GetCurrentTemperature();
+            if (ModServices.LiveObjectCheck.IsAlive(weather)) s_PlaceTemperatures[place] = weather.GetCurrentTemperature();
         }
 
         // ─── Giving components back to the game ───

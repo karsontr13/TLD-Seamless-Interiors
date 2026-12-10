@@ -7,6 +7,6 @@ namespace SeamlessInteriors
     [HarmonyLib.HarmonyPatch(typeof(GearItem), nameof(GearItem.Awake))]
     public class WindowGlassItemAwakePatch
     {
-        public static void Postfix(GearItem __instance) { WindowGlassItem.DressWindowGlassItem(__instance); }
+        public static void Postfix(GearItem __instance) { ModServices.WindowGlassItem.DressWindowGlassItem(__instance); }
     }
 }

@@ -407,7 +407,7 @@ namespace SeamlessInteriors
         private bool CheckDirectionForInterior(Vector3 origin, Vector3 direction, float maximumDistance)
         {
             // QueryTriggerInteraction.Ignore so invisible triggers are not hit.
-            int hitCount = RayScan.Cast(origin, direction, maximumDistance,
+            int hitCount = ModServices.RayScan.Cast(origin, direction, maximumDistance,
                                         Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             if (hitCount <= 0) return false;   // nothing hit at all -> outside
 
@@ -416,16 +416,16 @@ namespace SeamlessInteriors
 
             for (int step = 0; step < hitCount; step++)
             {
-                int index = RayScan.NextClosest();
+                int index = ModServices.RayScan.NextClosest();
                 if (index < 0) break;
 
-                Collider collider = RayScan.Get(index).collider;
+                Collider collider = ModServices.RayScan.Get(index).collider;
                 if (collider == null) continue;
 
                 Transform colliderTransform = collider.transform;
 
                 // 1. Ignore the player's own body (capsule collider).
-                if (PlayerRefs.IsPlayerRoot(colliderTransform.root))
+                if (ModServices.PlayerRefs.IsPlayerRoot(colliderTransform.root))
                     continue;
 
                 // 2. Pass through the exterior shell.

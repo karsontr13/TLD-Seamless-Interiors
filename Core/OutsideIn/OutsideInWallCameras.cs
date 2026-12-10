@@ -126,7 +126,7 @@ namespace SeamlessInteriors
             camera.fieldOfView = WindowPortals.s_FrustumCapturedLate ? WindowPortals.s_LateFieldOfView : main.fieldOfView;
             camera.aspect = (rightExtent - left) / (top - bottom);
             camera.projectionMatrix = Matrix4x4.Frustum(left, rightExtent, bottom, top, near, OutsideInPortals.OUTSIDE_IN_FAR_CLIP);
-            ViewMotionVectors.TellTaaHowViewMoves(camera, main, group.BuildingToRoom.inverse);   // see ViewMotionVectors.cs
+            ModServices.ViewMotionVectors.TellTaaHowViewMoves(camera, main, group.BuildingToRoom.inverse);   // see ViewMotionVectors.cs
 
             // Each visible pane: a quad on its own glass taking its part of the rectangle.
             float rightSpan = maximumRight - minimumRight, upSpan = maximumUp - minimumUp;
@@ -144,7 +144,7 @@ namespace SeamlessInteriors
                 ViewFade.ApplyViewFade(quad.Renderer, slot, ViewFade.OutsideInPaneLevel(outsideInBuilding, memberIndex));
                 quad.Renderer.enabled = true;
                 s_OutsideInPlaneShown.Add(quad.Renderer);
-                ViewMotionVectors.TellTaaWhichSheet(camera, quad.Renderer);
+                ModServices.ViewMotionVectors.TellTaaWhichSheet(camera, quad.Renderer);
             }
 
             var savedMode = RenderSettings.ambientMode;
@@ -743,7 +743,7 @@ namespace SeamlessInteriors
             camera.farClipPlane = OutsideInPortals.OUTSIDE_IN_FAR_CLIP;
             camera.worldToCameraMatrix = view * map.inverse;
             camera.projectionMatrix = narrow * (OutsideInWallCutAtGlass ? WithNearDistance(proj, nearestGlass - 0.005f, main.nearClipPlane) : proj);
-            ViewMotionVectors.TellTaaHowViewMoves(camera, main, map.inverse);   // see ViewMotionVectors.cs
+            ModServices.ViewMotionVectors.TellTaaHowViewMoves(camera, main, map.inverse);   // see ViewMotionVectors.cs
 
             foreach (int memberIndex in s_OutsideInWallOnScreen)
             {
@@ -753,7 +753,7 @@ namespace SeamlessInteriors
                 ViewFade.ApplyViewFade(grid.Renderer, slot, ViewFade.OutsideInPaneLevel(outsideInBuilding, memberIndex));
                 grid.Renderer.enabled = true;
                 s_OutsideInWallShown.Add(grid.Renderer);
-                ViewMotionVectors.TellTaaWhichSheet(camera, grid.Renderer);
+                ModServices.ViewMotionVectors.TellTaaWhichSheet(camera, grid.Renderer);
             }
 
             if (group.Hidden == null) { if (group.HideByName != null) FindOutsideInWallHiddenByName(outsideInBuilding, group); else FindOutsideInWallHidden(outsideInBuilding, group); }

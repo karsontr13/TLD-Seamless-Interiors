@@ -24,7 +24,7 @@ namespace SeamlessInteriors
             if (Environment.IsCopyingCloneTemplate) return false;
 
             // 1) Already part of a clone: the mod's own save files own these.
-            if (InteriorRegistry.IsUnderAnyMasterInterior(placeable.transform)) return false;
+            if (ModServices.InteriorRegistry.IsUnderAnyMasterInterior(placeable.transform)) return false;
 
             // 2) Still sitting in a freshly loaded interior scene before the clone has adopted its roots: asks "is it a template" (IsInteriorLoadedAsCloneTemplate), not "is it named like one".
             if (InteriorQueries.IsInteriorLoadedAsCloneTemplate(VanillaView.RealSceneName(placeable.gameObject.scene)))

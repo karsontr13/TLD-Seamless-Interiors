@@ -99,7 +99,7 @@ namespace SeamlessInteriors
             InvalidateInteriorPlaceables(instance.MasterInterior);
             StableGuids.StabilizeRuntimeGuids(instance);
             CollectInteriorPlaceableGuids(instance.MasterInterior);
-            SaveData.RememberRoomPlaceableGuids(instance, InteriorScan.Placeables(instance.MasterInterior));
+            SaveData.RememberRoomPlaceableGuids(instance, ModServices.InteriorScan.Placeables(instance.MasterInterior));
             SaveData.RememberOwnPlaceableObjects(instance);
         }
 
@@ -133,7 +133,7 @@ namespace SeamlessInteriors
             {
                 // Loot already exists in the save: anything without a GUID is a rogue
                 // copy created by the clone itself and would duplicate items.
-                var allGearInside = InteriorScan.Gear(instance.MasterInterior);
+                var allGearInside = ModServices.InteriorScan.Gear(instance.MasterInterior);
                 int deletedRogueCount = 0;
 
                 foreach (var gear in allGearInside)
@@ -141,7 +141,7 @@ namespace SeamlessInteriors
                     if (gear == null) continue;
                     var guidComponent = gear.GetComponent<Il2Cpp.ObjectGuid>();
 
-                    if (guidComponent == null || string.IsNullOrEmpty(ModGuidRegistry.ModGuid(guidComponent)))
+                    if (guidComponent == null || string.IsNullOrEmpty(ModServices.ModGuidRegistry.ModGuid(guidComponent)))
                     {
                         UnityEngine.Object.Destroy(gear.gameObject);
                         deletedRogueCount++;
@@ -189,13 +189,13 @@ namespace SeamlessInteriors
             foreach (var objectGuid in insideGuidComponents)
             {
                 if (objectGuid == null) continue;
-                string key = ModGuidRegistry.ModGuid(objectGuid);
+                string key = ModServices.ModGuidRegistry.ModGuid(objectGuid);
                 if (!string.IsNullOrEmpty(key)) insideKeys.Add(key);
             }
             if (insideKeys.Count == 0) return;
 
             long countStart = PerfProbe.Begin();
-            Dictionary<string, int> counts = ModGuidRegistry.CountModGuidHolders(insideKeys);
+            Dictionary<string, int> counts = ModServices.ModGuidRegistry.CountModGuidHolders(insideKeys);
             PerfProbe.Step("duplicate-id-count", countStart);
 
             // Count > 1 means the key exists outside the clone too: drop the clone's copy.
@@ -203,7 +203,7 @@ namespace SeamlessInteriors
             {
                 if (objectGuid == null || objectGuid.gameObject == null) continue;
 
-                string key = ModGuidRegistry.ModGuid(objectGuid);
+                string key = ModServices.ModGuidRegistry.ModGuid(objectGuid);
                 if (string.IsNullOrEmpty(key)) continue;
 
                 int count;
@@ -269,7 +269,7 @@ namespace SeamlessInteriors
             removed = 0;
 
             Transform rootTransform = instance.MasterInterior.transform;
-            foreach (var gear in InteriorScan.Gear(instance.MasterInterior))
+            foreach (var gear in ModServices.InteriorScan.Gear(instance.MasterInterior))
             {
                 if (gear == null || gear.gameObject == null) continue;
                 if (gear.m_RolledSpawnChance) continue;
@@ -331,7 +331,7 @@ namespace SeamlessInteriors
 
             Transform rootTransform = interiorRoot.transform;
             int count = 0;
-            foreach (var gear in InteriorScan.Gear(interiorRoot))
+            foreach (var gear in ModServices.InteriorScan.Gear(interiorRoot))
             {
                 if (gear == null || gear.gameObject == null) continue;
                 if (SaveData.IsHierarchyActiveUpTo(gear.transform, rootTransform)) count++;
@@ -445,7 +445,7 @@ namespace SeamlessInteriors
             if (!force && s_LostAndFoundCleanedGeneration == s_SceneGeneration) return;
             s_LostAndFoundCleanedGeneration = s_SceneGeneration;
 
-            var containers = SceneScan.ContainersAll();
+            var containers = ModServices.SceneScan.ContainersAll();
             int count = 0;
             foreach (var container in containers)
             {
@@ -465,7 +465,7 @@ namespace SeamlessInteriors
         internal static void GenerateDeterministicPDIDs(GameObject interiorRoot, string baseName)
         {
             if (interiorRoot == null) return;
-            var allGear = InteriorScan.Gear(interiorRoot);
+            var allGear = ModServices.InteriorScan.Gear(interiorRoot);
 
             foreach (var gear in allGear)
             {
@@ -473,13 +473,13 @@ namespace SeamlessInteriors
                 var guidComponent = gear.GetComponent<Il2Cpp.ObjectGuid>();
                 if (guidComponent == null) guidComponent = gear.gameObject.AddComponent<Il2Cpp.ObjectGuid>();
 
-                if (string.IsNullOrEmpty(ModGuidRegistry.ModGuid(guidComponent)))
+                if (string.IsNullOrEmpty(ModServices.ModGuidRegistry.ModGuid(guidComponent)))
                 {
                     Vector3 localPosition = interiorRoot.transform.InverseTransformPoint(gear.transform.position);
                     string cleanName = gear.gameObject.name.Replace("(Clone)", "").Trim();
                     // Built from the building's InstanceId, so the same scene used by
                     // different buildings never clashes.
-                    ModGuidRegistry.SetModGuid(guidComponent, $"{baseName}_{cleanName}_{localPosition.x:F2}_{localPosition.y:F2}_{localPosition.z:F2}");
+                    ModServices.ModGuidRegistry.SetModGuid(guidComponent, $"{baseName}_{cleanName}_{localPosition.x:F2}_{localPosition.y:F2}_{localPosition.z:F2}");
                 }
             }
         }
@@ -491,7 +491,7 @@ namespace SeamlessInteriors
         {
             if (interiorRoot == null) return;
 
-            var allGearInside = InteriorScan.Gear(interiorRoot);
+            var allGearInside = ModServices.InteriorScan.Gear(interiorRoot);
             if (allGearInside.Length == 0) return;
 
             // Only outside items near the inside items can be candidates; a coarse box
@@ -549,12 +549,12 @@ namespace SeamlessInteriors
         // search was 36-80 ms per building per load (216 at Camp Office). The exit purge catches a miss.
         private static IEnumerable<Il2Cpp.GearItem> DedupCandidates(Bounds box, Transform rootTransform)
         {
-            if (!SeamlessInteriorsMod.IsFastInteriorToggleEnabled) return SceneScan.GearAll();
+            if (!SeamlessInteriorsMod.IsFastInteriorToggleEnabled) return ModServices.SceneScan.GearAll();
 
             var gear = new List<Il2Cpp.GearItem>();
             var placeables = new List<Il2CppTLD.Placement.Placeable>();
             if (CollectLooseInBox(box.center, box.extents, rootTransform, gear, placeables, new HashSet<System.IntPtr>()) < 0)
-                return SceneScan.GearAll();
+                return ModServices.SceneScan.GearAll();
             return gear;
         }
 
@@ -601,7 +601,7 @@ namespace SeamlessInteriors
         private static void InvalidateInteriorPlaceables(GameObject interiorRoot)
         {
             if (interiorRoot == null) return;
-            var placeables = InteriorScan.Placeables(interiorRoot);
+            var placeables = ModServices.InteriorScan.Placeables(interiorRoot);
             foreach (var placeable in placeables) { if (placeable != null) placeable.m_Invalidated = true; }
         }
 
@@ -609,7 +609,7 @@ namespace SeamlessInteriors
         {
             PlaceableFindOrCreatePatch.s_InteriorPlaceableGuids.Clear(); // safe to be global: only one building is cloned at a time
             if (interiorRoot == null) return;
-            var placeables = InteriorScan.Placeables(interiorRoot);
+            var placeables = ModServices.InteriorScan.Placeables(interiorRoot);
             foreach (var placeable in placeables)
             {
                 if (placeable != null && !string.IsNullOrEmpty(placeable.m_Guid))
@@ -625,7 +625,7 @@ namespace SeamlessInteriors
             string suffix = Il2CppTLD.Placement.Placeable.SPAWNED_NAME_SUFFIX;
             if (string.IsNullOrEmpty(suffix)) suffix = " (PLACED)";
 
-            var allPlaceables = SceneScan.PlaceablesAll();
+            var allPlaceables = ModServices.SceneScan.PlaceablesAll();
             foreach (var placeable in allPlaceables)
             {
                 if (placeable == null || placeable.gameObject == null) continue;
@@ -637,7 +637,7 @@ namespace SeamlessInteriors
                 if (!isOrphan) continue;
 
                 if (!placeable.gameObject.name.Contains(suffix)) continue;
-                if (InteriorRegistry.IsUnderAnyMasterInterior(placeable.transform)) continue;
+                if (ModServices.InteriorRegistry.IsUnderAnyMasterInterior(placeable.transform)) continue;
 
                 // NEVER delete items on the player, in their hands or in their inventory.
                 if (InteriorQueries.IsPlayerOrInventory(placeable.transform)) continue;
@@ -677,9 +677,9 @@ namespace SeamlessInteriors
             // Its collider goes off below: an item with live physics would fall through the floor.
             if (!visible) GearLeak.FreezeGearPhysics(gameObject.GetComponent<Il2Cpp.GearItem>());
 
-            foreach (var renderer in InteriorScan.Renderers(gameObject)) if (renderer != null) renderer.enabled = visible;
+            foreach (var renderer in ModServices.InteriorScan.Renderers(gameObject)) if (renderer != null) renderer.enabled = visible;
 
-            foreach (var collider in InteriorScan.Colliders(gameObject))
+            foreach (var collider in ModServices.InteriorScan.Colliders(gameObject))
             {
                 if (collider == null) continue;
 
@@ -717,14 +717,14 @@ namespace SeamlessInteriors
             // Two phases because the deciding test needs the clone open: cheap filters first, then a roof-overhead check on the survivors, so the clone is toggled at most once per sweep.
             var candidates = new List<Transform>();
 
-            foreach (var gear in SceneScan.GearAll())
+            foreach (var gear in ModServices.SceneScan.GearAll())
             {
                 if (gear == null || gear.gameObject == null) continue;
                 if (!IsAdoptableStray(instance, hasFilter, filter, gear.transform)) continue;
                 candidates.Add(gear.transform);
             }
 
-            foreach (var placeable in SceneScan.PlaceablesAll())
+            foreach (var placeable in ModServices.SceneScan.PlaceablesAll())
             {
                 if (placeable == null || placeable.gameObject == null) continue;
                 if (!IsAdoptableStray(instance, hasFilter, filter, placeable.transform)) continue;
@@ -796,7 +796,7 @@ namespace SeamlessInteriors
         {
             if (transform == null) return false;
 
-            foreach (var other in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var other in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 if (other == instance || other.MasterInterior == null) continue;
                 if (transform.IsChildOf(other.MasterInterior.transform)) return true;
@@ -835,7 +835,7 @@ namespace SeamlessInteriors
         // Part of an exterior shell (the hangar's door signs): outdoor scenery, never building content.
         internal static bool IsOnExteriorShell(Transform transform)
         {
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 GameObject shell = instance.ExteriorShell;
                 if (shell != null && transform.IsChildOf(shell.transform)) return true;
@@ -850,7 +850,7 @@ namespace SeamlessInteriors
             // Hot path on door transitions: the whole block runs inside one scan scope shared by the adoption and the non-child safety net; the destroying step invalidates the snapshot itself.
             if (visible) SaveData.SettlePendingGear(instance);
 
-            SceneScan.Begin();
+            ModServices.SceneScan.Begin();
             try
             {
                 bool quick = !visible && QuickExitSearch(instance);
@@ -861,8 +861,8 @@ namespace SeamlessInteriors
             }
             finally
             {
-                SceneScan.SetLocal(null, null);
-                SceneScan.End();
+                ModServices.SceneScan.SetLocal(null, null);
+                ModServices.SceneScan.End();
             }
 
             // Every way into a room shows its items through here.
@@ -905,7 +905,7 @@ namespace SeamlessInteriors
                 count += oldCount;
             }
 
-            SceneScan.SetLocal(gear.ToArray(), placeables.ToArray());
+            ModServices.SceneScan.SetLocal(gear.ToArray(), placeables.ToArray());
 
             if (PerfProbe.On)
                 ModLogger.Info($"[PERF-EXIT] {instance.Config.ResolvedInstanceId}: quick search {count} colliders, {gear.Count} items, {placeables.Count} furniture ({(System.Diagnostics.Stopwatch.GetTimestamp() - perf) * 1000.0 / System.Diagnostics.Stopwatch.Frequency:F1} ms)");
@@ -962,20 +962,20 @@ namespace SeamlessInteriors
             if (!SeamlessInteriorsMod.IsFastInteriorToggleEnabled)
             {
                 // No activeInHierarchy filter when re-enabling: colliders were disabled while hiding and would otherwise stay disabled; enabling the parts of a disabled GameObject is harmless.
-                var childGear = InteriorScan.Gear(instance.MasterInterior);
+                var childGear = ModServices.InteriorScan.Gear(instance.MasterInterior);
                 foreach (var gear in childGear)
                 {
                     if (gear == null || gear.gameObject == null) continue;
-                    if (PlayerRefs.IsPlayerRoot(gear.transform.root)) continue;
+                    if (ModServices.PlayerRefs.IsPlayerRoot(gear.transform.root)) continue;
 
                     SetObjectVisualState(gear.gameObject, visible);
                 }
 
-                var childPlaceables = InteriorScan.Placeables(instance.MasterInterior);
+                var childPlaceables = ModServices.InteriorScan.Placeables(instance.MasterInterior);
                 foreach (var placeable in childPlaceables)
                 {
                     if (placeable == null || placeable.gameObject == null) continue;
-                    if (PlayerRefs.IsPlayerRoot(placeable.transform.root)) continue;
+                    if (ModServices.PlayerRefs.IsPlayerRoot(placeable.transform.root)) continue;
 
                     SetObjectVisualState(placeable.gameObject, visible);
                 }
@@ -1006,7 +1006,7 @@ namespace SeamlessInteriors
                     instance.OutsidersRecorded = true;
                 }
 
-                foreach (var gear in SceneScan.GearAll())
+                foreach (var gear in ModServices.SceneScan.GearAll())
                 {
                     if (gear == null || gear.gameObject == null) continue;
                     if (!filterBounds.Contains(gear.transform.position)) continue; // AABB pre-filter
@@ -1022,7 +1022,7 @@ namespace SeamlessInteriors
                     }
                 }
 
-                foreach (var placeable in SceneScan.PlaceablesAll())
+                foreach (var placeable in ModServices.SceneScan.PlaceablesAll())
                 {
                     if (placeable == null || placeable.gameObject == null) continue;
                     if (!filterBounds.Contains(placeable.transform.position)) continue;

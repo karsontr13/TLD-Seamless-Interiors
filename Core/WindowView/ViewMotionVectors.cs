@@ -7,29 +7,29 @@ using UnityEngine.Rendering.PostProcessing;
 
 namespace SeamlessInteriors
 {
-    internal static class ViewMotionVectors
+    internal sealed class ViewMotionVectors
     {
         // The views tell the game's temporal antialiasing how they move: the game's motion pass is run twice on the view camera's depth, once for the previous frame's player camera and once for this frame's, and the difference is drawn into the motion texture.
 
-        private static bool ViewMotionForTaa = true;
+        private bool ViewMotionForTaa = true;
 
-        private static readonly Dictionary<int, ViewMotion> s_ViewMotions = new Dictionary<int, ViewMotion>();
-        private static readonly List<int> s_ViewMotionGone = new List<int>();
-        private static CameraGlobalRT s_ViewMotionRig;
-        private static float s_ViewMotionRigAskedAt = -10f;
-        private static Camera s_ViewMotionPlayer;
-        private static CommandBuffer s_ViewMotionOnPlayer;
-        private static Mesh s_ViewMotionTriangle, s_ViewMotionSquare;
-        private static Shader s_ViewMotionSprite;
-        private static Camera.CameraCallback s_ViewMotionPreCull;
-        private static bool s_ViewMotionHooked, s_ViewMotionFaulted;
+        private readonly Dictionary<int, ViewMotion> s_ViewMotions = new Dictionary<int, ViewMotion>();
+        private readonly List<int> s_ViewMotionGone = new List<int>();
+        private CameraGlobalRT s_ViewMotionRig;
+        private float s_ViewMotionRigAskedAt = -10f;
+        private Camera s_ViewMotionPlayer;
+        private CommandBuffer s_ViewMotionOnPlayer;
+        private Mesh s_ViewMotionTriangle, s_ViewMotionSquare;
+        private Shader s_ViewMotionSprite;
+        private Camera.CameraCallback s_ViewMotionPreCull;
+        private bool s_ViewMotionHooked, s_ViewMotionFaulted;
         private static readonly int s_ViewMotionInverseId = Shader.PropertyToID("_TLD_NonJitteredVPInverse");
         private static readonly int s_ViewMotionPreviousId = Shader.PropertyToID("_TLD_PreviousVP");
         private const string VIEW_MOTION_WORLD_KEYWORD = "TLD_WORLD_CAMERA";   // without it the pass leaves the sky out
 
         // Only while the game is making motion vectors for TAA; with any other antialiasing nothing
         // reads them and the views cost nothing extra.
-        private static bool ViewMotionWanted()
+        private bool ViewMotionWanted()
         {
             if (!ViewMotionForTaa || s_ViewMotionFaulted) return false;
             if (s_ViewMotionRig == null)
@@ -45,7 +45,7 @@ namespace SeamlessInteriors
                 && s_ViewMotionRig.m_WorldCamera != null;
         }
 
-        private static ViewMotion ViewMotionOf(Camera camera)
+        private ViewMotion ViewMotionOf(Camera camera)
         {
             int id = camera.GetInstanceID();
             ViewMotion viewMotion;
@@ -79,7 +79,7 @@ namespace SeamlessInteriors
             return target;
         }
 
-        private static void EnsureViewMotionMeshes()
+        private void EnsureViewMotionMeshes()
         {
             if (s_ViewMotionTriangle != null) return;
             // The game's pass places its triangle from the vertex number alone; any three vertices do.
@@ -97,7 +97,7 @@ namespace SeamlessInteriors
         }
 
         // Called once a frame per view camera after its pose and lens are set and before it draws; roomToBuilding maps a point the camera sees to where it seems to stand for the player.
-        internal static void TellTaaHowViewMoves(Camera camera, Camera main, Matrix4x4 roomToBuilding)
+        internal void TellTaaHowViewMoves(Camera camera, Camera main, Matrix4x4 roomToBuilding)
         {
             if (camera == null || main == null || s_ViewMotionFaulted) return;
             try
@@ -161,7 +161,7 @@ namespace SeamlessInteriors
         }
 
         // The sheets showing that camera's picture this frame.
-        internal static void TellTaaWhichSheet(Camera camera, Renderer sheet)
+        internal void TellTaaWhichSheet(Camera camera, Renderer sheet)
         {
             if (camera == null || sheet == null || s_ViewMotionFaulted) return;
             try
@@ -174,7 +174,7 @@ namespace SeamlessInteriors
             catch (System.Exception exception) { FaultViewMotion(exception); }
         }
 
-        private static void HookViewMotion()
+        private void HookViewMotion()
         {
             if (s_ViewMotionPreCull == null)
                 s_ViewMotionPreCull = Il2CppInterop.Runtime.DelegateSupport.ConvertDelegate<Camera.CameraCallback>(new System.Action<Camera>(OnViewMotionPreCull));
@@ -182,7 +182,7 @@ namespace SeamlessInteriors
         }
 
         // The sheets are drawn into the game's motion texture when the player's camera is about to draw, tested against scene depth and scaled from the view's lens to the game's.
-        private static void OnViewMotionPreCull(Camera camera)
+        private void OnViewMotionPreCull(Camera camera)
         {
             if (s_ViewMotionFaulted || camera == null || s_ViewMotionRig == null) return;
             try
@@ -232,7 +232,7 @@ namespace SeamlessInteriors
             catch (System.Exception exception) { FaultViewMotion(exception); }
         }
 
-        private static void ForgetViewMotion(int id)
+        private void ForgetViewMotion(int id)
         {
             ViewMotion viewMotion;
             if (!s_ViewMotions.TryGetValue(id, out viewMotion)) return;
@@ -244,7 +244,7 @@ namespace SeamlessInteriors
             if (viewMotion.Minus != null) Object.Destroy(viewMotion.Minus);
         }
 
-        private static void FaultViewMotion(System.Exception exception)
+        private void FaultViewMotion(System.Exception exception)
         {
             if (s_ViewMotionFaulted) return;
             s_ViewMotionFaulted = true;
@@ -252,7 +252,7 @@ namespace SeamlessInteriors
             ModLogger.Warning($"[VIEW-MOTION] Telling the antialiasing how the views move failed and is off until the game is restarted; with TAA the views smear as they did before: {exception}");
         }
 
-        internal static void TeardownViewMotion()
+        internal void TeardownViewMotion()
         {
             var ids = new List<int>(s_ViewMotions.Keys);
             for (int index = 0; index < ids.Count; index++) ForgetViewMotion(ids[index]);

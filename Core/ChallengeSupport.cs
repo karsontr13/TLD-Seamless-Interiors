@@ -23,9 +23,9 @@ namespace SeamlessInteriors
         // The building the player is in, null outdoors and in a vanilla interior.
         private static SeamlessInteriorInstance ChallengeBuilding()
         {
-            if (!LiveObjectCheck.IsAlive(VanillaView.s_EnteredSpace) || VanillaView.s_EnteredSpaceId == null) return null;
+            if (!ModServices.LiveObjectCheck.IsAlive(VanillaView.s_EnteredSpace) || VanillaView.s_EnteredSpaceId == null) return null;
             SeamlessInteriorInstance instance;
-            return InteriorRegistry.ActiveInteriors.TryGetValue(VanillaView.s_EnteredSpaceId, out instance) && instance != null && instance.MasterInterior != null ? instance : null;
+            return ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(VanillaView.s_EnteredSpaceId, out instance) && instance != null && instance.MasterInterior != null ? instance : null;
         }
 
         // Nomad's key as the vanilla game builds it in that interior: "Scene", "Scene:Region" or the Dam pair.
@@ -100,7 +100,7 @@ namespace SeamlessInteriors
         {
             if (inBuilding.Contains(gear.GetInstanceID())) return true;
             if (gear.m_InsideContainer) return false;
-            SeamlessInteriorInstance owner = InteriorRegistry.FindInstanceOwning(gear.transform);
+            SeamlessInteriorInstance owner = ModServices.InteriorRegistry.FindInstanceOwning(gear.transform);
             if (owner != null) return owner == instance;
             return SaveData.IsPositionInsideFull(instance, gear.transform.position);
         }

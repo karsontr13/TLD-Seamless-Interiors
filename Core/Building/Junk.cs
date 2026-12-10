@@ -96,7 +96,7 @@ namespace SeamlessInteriors
             try
             {
                 var safehouseManager = GameManager.GetSafehouseManager();
-                return LiveObjectCheck.IsAlive(safehouseManager) && safehouseManager.IsCustomizing();
+                return ModServices.LiveObjectCheck.IsAlive(safehouseManager) && safehouseManager.IsCustomizing();
             }
             catch (System.Exception exception) { ModLogger.ErrorOnce("[JUNK] IsCustomizingSafehouse failed", exception); return false; }
         }
@@ -184,7 +184,7 @@ namespace SeamlessInteriors
         public static void BeforeGameClearJunk()
         {
             s_JunkBeforeClear.Clear();
-            if (InteriorRegistry.ActiveInteriors.Count == 0) return;
+            if (ModServices.InteriorRegistry.ActiveInteriors.Count == 0) return;
 
             // The same search ClearJunk makes, inactive objects included, so whatever it
             // is about to switch off is on this list first.
@@ -197,7 +197,7 @@ namespace SeamlessInteriors
 
                 JunkBeforeClear entry;
                 entry.GameObject = gameObject;
-                entry.Instance = InteriorRegistry.FindInstanceOwning(tag.transform);
+                entry.Instance = ModServices.InteriorRegistry.FindInstanceOwning(tag.transform);
                 s_JunkBeforeClear.Add(entry);
             }
         }
@@ -258,7 +258,7 @@ namespace SeamlessInteriors
 
         public static void SaveAllJunkStates()
         {
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
                 SaveJunkState(instance);
         }
 

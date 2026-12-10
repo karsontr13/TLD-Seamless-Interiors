@@ -17,7 +17,7 @@ namespace SeamlessInteriors
             // The whole write is one synchronous block in the middle of a frame, so the
             // step timings say which part of it the player feels.
             long savePerf = PerfProbe.Begin();
-            SceneScan.Begin();
+            ModServices.SceneScan.Begin();
             try
             {
                 // Which playthrough this save belongs to (see SaveIdentity.cs).
@@ -64,7 +64,7 @@ namespace SeamlessInteriors
             }
             finally
             {
-                SceneScan.End();
+                ModServices.SceneScan.End();
                 PerfProbe.End(PerfSection.Save, savePerf);
             }
         }

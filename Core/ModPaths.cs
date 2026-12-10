@@ -3,11 +3,11 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    internal static class ModPaths
+    internal sealed class ModPaths
     {
-        private static string s_DataDirectory;
+        private string s_DataDirectory;
 
-        public static string DataDirectory()
+        public string DataDirectory()
         {
             if (s_DataDirectory != null) return s_DataDirectory;
 

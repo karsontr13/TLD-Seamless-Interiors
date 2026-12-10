@@ -109,7 +109,7 @@ namespace SeamlessInteriors
         private static int DeleteModDataFor(string saveName, string why)
         {
             string dataDirectory;
-            try { dataDirectory = ModPaths.DataDirectory(); }
+            try { dataDirectory = ModServices.ModPaths.DataDirectory(); }
             catch (System.Exception exception)
             {
                 ModLogger.ErrorOnce("[SAVE-DELETE] The data folder could not be reached", exception);
@@ -263,7 +263,7 @@ namespace SeamlessInteriors
             var names = new List<string>();
 
             string dataDirectory;
-            try { dataDirectory = ModPaths.DataDirectory(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DELETE] CollectSaveNamesWithData failed", exception); return names; }
+            try { dataDirectory = ModServices.ModPaths.DataDirectory(); } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DELETE] CollectSaveNamesWithData failed", exception); return names; }
 
             string[] paths;
             try { paths = Directory.GetFiles(dataDirectory); } catch (System.Exception exception) { ModLogger.ErrorOnce("[SAVE-DELETE] CollectSaveNamesWithData failed", exception); return names; }

@@ -31,7 +31,7 @@ namespace SeamlessInteriors
         internal static int FreezeGearPhysicsIn(GameObject root)
         {
             int frozen = 0;
-            foreach (var gear in InteriorScan.Gear(root))
+            foreach (var gear in ModServices.InteriorScan.Gear(root))
                 if (FreezeGearPhysics(gear)) frozen++;
             return frozen;
         }
@@ -84,7 +84,7 @@ namespace SeamlessInteriors
 
             if (candidates.Count == 0) return 0;
 
-            var owned = InteriorScan.Gear(instance.MasterInterior);
+            var owned = ModServices.InteriorScan.Gear(instance.MasterInterior);
             if (owned.Length == 0) return 0;
 
             IndexOwnedGear(owned, masterTransform, instance, out HashSet<string> ownedGuids, out Dictionary<long, List<DedupEntry>> ownedCells, out Dictionary<int, string> ownedIds, out Dictionary<long, List<DedupEntry>> ownedOffCells);
@@ -102,8 +102,8 @@ namespace SeamlessInteriors
                 string ownedName;
 
                 var looseGuid = gear.GetComponent<Il2Cpp.ObjectGuid>();
-                if (!string.IsNullOrEmpty(ModGuidRegistry.ModGuid(looseGuid))
-                    && ownedGuids.Contains(ModGuidRegistry.ModGuid(looseGuid)))
+                if (!string.IsNullOrEmpty(ModServices.ModGuidRegistry.ModGuid(looseGuid))
+                    && ownedGuids.Contains(ModServices.ModGuidRegistry.ModGuid(looseGuid)))
                 {
                     isCopy = true;
                 }
@@ -146,7 +146,7 @@ namespace SeamlessInteriors
             {
                 // DestroyImmediate changed the hierarchy instantly, so the shared scan
                 // cache is holding dead references.
-                SceneScan.InvalidateVolatile();
+                ModServices.SceneScan.InvalidateVolatile();
 
                 // Reported at normal level: this line DESTROYS objects, so when an item
                 // goes missing it has to be possible to see that it happened here.
@@ -163,7 +163,7 @@ namespace SeamlessInteriors
             // door there are none and the clone's own index below is never built.
             var candidates = new List<LeakCandidate>();
 
-            foreach (var gear in SceneScan.GearAll())
+            foreach (var gear in ModServices.SceneScan.GearAll())
             {
                 if (gear == null || gear.gameObject == null) continue;
 
@@ -242,8 +242,8 @@ namespace SeamlessInteriors
                 if (SaveData.IsInsideContainer(gear.transform, masterTransform)) continue;
 
                 var ownedGuid = gear.GetComponent<Il2Cpp.ObjectGuid>();
-                if (!string.IsNullOrEmpty(ModGuidRegistry.ModGuid(ownedGuid)))
-                    ownedGuids.Add(ModGuidRegistry.ModGuid(ownedGuid));
+                if (!string.IsNullOrEmpty(ModServices.ModGuidRegistry.ModGuid(ownedGuid)))
+                    ownedGuids.Add(ModServices.ModGuidRegistry.ModGuid(ownedGuid));
 
                 DedupEntry entry;
                 entry.name = SaveText.CleanGearName(gear.gameObject.name);
@@ -268,10 +268,10 @@ namespace SeamlessInteriors
             try
             {
                 var loose = new List<Il2Cpp.GearItem>();
-                foreach (var gear in SceneScan.GearAll())
+                foreach (var gear in ModServices.SceneScan.GearAll())
                 {
                     if (gear == null || gear.gameObject == null || !gear.gameObject.activeInHierarchy) continue;
-                    if (gear.m_InPlayerInventory || InteriorRegistry.IsUnderAnyMasterInterior(gear.transform)) continue;
+                    if (gear.m_InPlayerInventory || ModServices.InteriorRegistry.IsUnderAnyMasterInterior(gear.transform)) continue;
                     if (InteriorQueries.IsPlayerOrInventory(gear.transform) || InteriorQueries.IsUnderPlacementRoot(gear.transform)) continue;
                     if (gear.GetComponentInParent<Il2Cpp.Container>() != null) continue;
                     loose.Add(gear);
@@ -279,7 +279,7 @@ namespace SeamlessInteriors
                 if (loose.Count == 0) return 0;
 
                 float squaredRadius = LEAKED_GEAR_MATCH_RADIUS * LEAKED_GEAR_MATCH_RADIUS;
-                foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+                foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
                 {
                     if (instance == null || instance.MasterInterior == null || !instance.RunCompleted || instance.ContentHydrated) continue;
                     Bounds filter;
@@ -312,7 +312,7 @@ namespace SeamlessInteriors
                         Vector3 position = gear.transform.position;
                         if (!filter.Contains(position)) continue;
                         var guid = gear.GetComponent<Il2Cpp.ObjectGuid>();
-                        bool copy = (!string.IsNullOrEmpty(ModGuidRegistry.ModGuid(guid)) && guids.Contains(ModGuidRegistry.ModGuid(guid)))
+                        bool copy = (!string.IsNullOrEmpty(ModServices.ModGuidRegistry.ModGuid(guid)) && guids.Contains(ModServices.ModGuidRegistry.ModGuid(guid)))
                                     || HasOwnedCopyNear(cells, SaveText.CleanGearName(gear.gameObject.name), position, squaredRadius);
                         if (!copy) continue;
                         if (purged < 10)
@@ -330,7 +330,7 @@ namespace SeamlessInteriors
             {
                 ModLogger.ErrorOnce("[GEAR-LEAK]", exception);
             }
-            if (total > 0) SceneScan.InvalidateVolatile();
+            if (total > 0) ModServices.SceneScan.InvalidateVolatile();
             return total;
         }
 
@@ -408,7 +408,7 @@ namespace SeamlessInteriors
                 {
                     var gear = list[index];
                     if (gear == null || gear.m_InPlayerInventory) continue;
-                    if (!InteriorRegistry.IsUnderAnyMasterInterior(gear.transform) && !SaveData.s_GearAdoptedByRoomFile.Contains(gear)) continue;
+                    if (!ModServices.InteriorRegistry.IsUnderAnyMasterInterior(gear.transform) && !SaveData.s_GearAdoptedByRoomFile.Contains(gear)) continue;
                     s_GearKeptFromGameSave.Add(gear);
                     list.RemoveAt(index);
                 }

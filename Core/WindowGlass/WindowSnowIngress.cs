@@ -102,7 +102,7 @@ namespace SeamlessInteriors
                 for (int index = 0; index < DRIFT_WIND_DIRECTIONS; index++) s_WindowDriftHours[index] += passedHours * s_WindowDriftRate[index];
 
             Wind wind = GameManager.GetWindComponent();
-            Vector3 travel = LiveObjectCheck.IsAlive(wind) ? wind.m_CurrentDirection : Vector3.zero;
+            Vector3 travel = ModServices.LiveObjectCheck.IsAlive(wind) ? wind.m_CurrentDirection : Vector3.zero;
             float flatLength = (float)System.Math.Sqrt(travel.x * travel.x + travel.z * travel.z);
             float windShare = flatLength < WindowWeather.WIND_DIRECTION_MINIMUM_LENGTH ? 0f : Mathf.Clamp01(wind.m_CurrentMPH / DRIFT_FULL_WIND_MILES_PER_HOUR);
             for (int index = 0; index < DRIFT_WIND_DIRECTIONS; index++)
@@ -189,7 +189,7 @@ namespace SeamlessInteriors
         private static void GrowAndMeltDrifts(string instanceId, float passedHours)
         {
             var weather = GameManager.GetWeatherComponent();
-            if (!LiveObjectCheck.IsAlive(weather)) return;
+            if (!ModServices.LiveObjectCheck.IsAlive(weather)) return;
             // The room's warmth is only known while the player stands in it.
             bool warmthKnown = PlayerLocation.IsPlayerInside && PlayerLocation.PlayerInteriorId == instanceId;
             float roomCelsius = warmthKnown ? weather.GetCurrentTemperature() : 0f;
@@ -229,7 +229,7 @@ namespace SeamlessInteriors
         {
             var windowDrift = s_WindowDrifts[index];
             // Gone with its scene: made again below.
-            if (windowDrift != null && !windowDrift.Unplaceable && !LiveObjectCheck.IsAlive(windowDrift.GameObject)) { WindowClearing.s_ExtraCrosshairTargets.Remove(windowDrift.GameObject); windowDrift = null; s_WindowDrifts[index] = null; }
+            if (windowDrift != null && !windowDrift.Unplaceable && !ModServices.LiveObjectCheck.IsAlive(windowDrift.GameObject)) { WindowClearing.s_ExtraCrosshairTargets.Remove(windowDrift.GameObject); windowDrift = null; s_WindowDrifts[index] = null; }
 
             if (drift < DRIFT_SHOWN_FROM)
             {
@@ -337,14 +337,14 @@ namespace SeamlessInteriors
             // HoldEnd also fires on a cancelled hold; only a full hold clears.
             if (windowDrift.Cancelled || (windowDrift.Hold != null && windowDrift.Hold.NormalizedProgress < DRIFT_CLEAR_FULL_HOLD_SHARE)) { windowDrift.Cancelled = false; return; }
             SetDrift(instanceId, windowDrift.Opening, 0f);
-            if (LiveObjectCheck.IsAlive(windowDrift.GameObject)) windowDrift.GameObject.SetActive(false);
+            if (ModServices.LiveObjectCheck.IsAlive(windowDrift.GameObject)) windowDrift.GameObject.SetActive(false);
             windowDrift.ShownDrift = -1f;
         }
 
         // Looked up once and kept: the patch and its material belong to scenes that come and go.
         private static bool FindDriftAssets()
         {
-            if (!LiveObjectCheck.IsAlive(s_DriftMaterial))
+            if (!ModServices.LiveObjectCheck.IsAlive(s_DriftMaterial))
             {
                 s_DriftMaterial = null;
                 Material fallback = null;
@@ -360,7 +360,7 @@ namespace SeamlessInteriors
                     Object.DontDestroyOnLoad(s_DriftMaterial);
                 }
             }
-            if (!LiveObjectCheck.IsAlive(s_DriftMesh))
+            if (!ModServices.LiveObjectCheck.IsAlive(s_DriftMesh))
             {
                 s_DriftMesh = BuildDriftPatch();
                 Object.DontDestroyOnLoad(s_DriftMesh);
@@ -392,7 +392,7 @@ namespace SeamlessInteriors
             {
                 if (windowDrift == null || windowDrift.GameObject == null) continue;
                 WindowClearing.s_ExtraCrosshairTargets.Remove(windowDrift.GameObject);
-                if (LiveObjectCheck.IsAlive(windowDrift.GameObject)) Object.Destroy(windowDrift.GameObject);
+                if (ModServices.LiveObjectCheck.IsAlive(windowDrift.GameObject)) Object.Destroy(windowDrift.GameObject);
             }
             s_WindowDrifts.Clear();
             s_WindowDriftInstance = null;

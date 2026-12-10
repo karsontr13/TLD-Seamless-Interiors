@@ -6,18 +6,18 @@ using UnityEngine.Rendering;
 
 namespace SeamlessInteriors
 {
-    internal static class ParkedRoomDoorLighting
+    internal sealed class ParkedRoomDoorLighting
     {
-        private static DoorLighting s_OutdoorLighting;
-        private static bool s_HaveOutdoorLighting;
-        private static readonly Dictionary<string, DoorLighting> s_RoomLighting = new Dictionary<string, DoorLighting>();
+        private DoorLighting s_OutdoorLighting;
+        private bool s_HaveOutdoorLighting;
+        private readonly Dictionary<string, DoorLighting> s_RoomLighting = new Dictionary<string, DoorLighting>();
 
-        private static DoorLighting s_DoorLightingWanted;
-        private static int s_DoorLightingFrame = -1;
-        private static Camera.CameraCallback s_DoorLightingPreCull;
+        private DoorLighting s_DoorLightingWanted;
+        private int s_DoorLightingFrame = -1;
+        private Camera.CameraCallback s_DoorLightingPreCull;
 
         // Before the door does anything: the lighting in force belongs to the side being left.
-        internal static void RememberLightingBeforeDoor()
+        internal void RememberLightingBeforeDoor()
         {
             var here = new DoorLighting { Ambient = RenderSettings.ambientLight, Probe = RenderSettings.ambientProbe, HasProbe = true };
             string room = PlayerLocation.PlayerInteriorId;
@@ -26,7 +26,7 @@ namespace SeamlessInteriors
         }
 
         // After the door: this frame is drawn with the destination's lighting.
-        internal static void LightDoorFrameForArrival(SeamlessInteriorInstance instance, bool entering)
+        internal void LightDoorFrameForArrival(SeamlessInteriorInstance instance, bool entering)
         {
             if (instance == null || instance.Config == null || !instance.Config.IsParked) return;
 
@@ -53,7 +53,7 @@ namespace SeamlessInteriors
             }
         }
 
-        private static void OnDoorLightingPreCull(Camera camera)
+        private void OnDoorLightingPreCull(Camera camera)
         {
             if (s_DoorLightingFrame != Time.frameCount) return;
             RenderSettings.ambientLight = s_DoorLightingWanted.Ambient;

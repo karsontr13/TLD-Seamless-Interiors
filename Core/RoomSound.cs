@@ -69,7 +69,7 @@ namespace SeamlessInteriors
 
                 // Wait only for this region's rooms; InteriorRegistry.ActiveInteriors still holds the previous region's rooms after travelling.
                 bool anyRoomHere = false;
-                foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+                foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
                 {
                     if (instance == null || instance.Config == null) continue;
                     if (instance.Config.ExteriorSceneName != region) continue;
@@ -285,7 +285,7 @@ namespace SeamlessInteriors
 
         private static bool RegionRoomsStillLoading(string region)
         {
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || instance.Config == null) continue;
                 if (instance.Config.ExteriorSceneName == region && (instance.BuildQueued || instance.IsCloningRoutineActive)) return true;
@@ -352,7 +352,7 @@ namespace SeamlessInteriors
                 if (!onStart) continue;
 
                 bool inRoom = false;
-                foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+                foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
                 {
                     if (instance == null || instance.MasterInterior == null) continue;
                     if (state.transform.IsChildOf(instance.MasterInterior.transform)) { inRoom = true; break; }
@@ -508,7 +508,7 @@ namespace SeamlessInteriors
 
             // A room is found by its root. One that hangs under something else is left as it was.
             s_RoomSoundRoots.Clear();
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
             {
                 if (instance == null || instance.MasterInterior == null) continue;
                 Transform root = instance.MasterInterior.transform;
@@ -589,7 +589,7 @@ namespace SeamlessInteriors
             // With no answer while a room is open the player is between rooms; wait one check before pausing.
             if (roomRoot == null)
             {
-                foreach (var other in InteriorRegistry.ActiveInteriors.Values)
+                foreach (var other in ModServices.InteriorRegistry.ActiveInteriors.Values)
                     if (other != null && other.MasterInterior != null && other.MasterInterior.activeInHierarchy) return;
             }
             GameObject player = GameManager.GetPlayerObject();

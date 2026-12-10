@@ -3,14 +3,14 @@ using UnityEngine;
 
 namespace SeamlessInteriors
 {
-    internal static class ShapedViews
+    internal sealed class ShapedViews
     {
         // Views cut to the glass's own outline: the camera and its rectangle stay as they are, only the surface changes to the outline clipped to the on-screen rectangle; a rectangle gets four corners.
-        private static readonly HashSet<int> s_ShapedViewSurfaces = new HashSet<int>();
-        private static readonly List<Vector2> s_ShapedPoly = new List<Vector2>();
-        private static readonly List<Vector2> s_ShapedPolyB = new List<Vector2>();
+        private readonly HashSet<int> s_ShapedViewSurfaces = new HashSet<int>();
+        private readonly List<Vector2> s_ShapedPoly = new List<Vector2>();
+        private readonly List<Vector2> s_ShapedPolyB = new List<Vector2>();
 
-        internal static void WriteViewSurface(Mesh mesh, Vector3 firstPoint, Vector3 right, Vector3 up,
+        internal void WriteViewSurface(Mesh mesh, Vector3 firstPoint, Vector3 right, Vector3 up,
                                              float minimumRight, float maximumRight, float minimumUp, float maximumUp, Vector3[] outline)
         {
             Vector3 otherFirstPoint = firstPoint + right * minimumRight + up * minimumUp, secondPoint = firstPoint + right * maximumRight + up * minimumUp;
@@ -68,7 +68,7 @@ namespace SeamlessInteriors
 
         // One side of the rectangle: keep the part of s_ShapedPoly with coordinate axis at least (keepAbove)
         // or at most (!keepAbove) the given value.
-        private static void ClipShaped(int axis, float value, bool keepAbove)
+        private void ClipShaped(int axis, float value, bool keepAbove)
         {
             s_ShapedPolyB.Clear();
             int pointCount = s_ShapedPoly.Count;

@@ -291,7 +291,7 @@ namespace SeamlessInteriors
             SeamlessInteriorInstance instance = PlayerLocation.IsPlayerInside ? IndoorState.ResolveOccupiedInstance() : null;
 
             // Every frame: existence by LiveObjectCheck.IsAlive, since Unity's "==" leaves garbage (NoGarbageMath.cs).
-            if (instance == null || !LiveObjectCheck.IsAlive(instance.MasterInterior) || !LiveObjectCheck.IsAlive(instance.ExteriorShell))
+            if (instance == null || !ModServices.LiveObjectCheck.IsAlive(instance.MasterInterior) || !ModServices.LiveObjectCheck.IsAlive(instance.ExteriorShell))
             {
                 if (s_WindowPortalInstanceId != null) TeardownWindowPortals();
                 return;
@@ -316,7 +316,7 @@ namespace SeamlessInteriors
 
             Camera main = GameManager.GetMainCamera();
             // Not Camera.main: FPSCamera's Camera component is disabled and Camera.main returns only enabled cameras, but its transform and matrices are valid.
-            if (!LiveObjectCheck.IsAlive(main)) return;
+            if (!ModServices.LiveObjectCheck.IsAlive(main)) return;
 
             // Everything positional here (openings, quad vertices, paired deltas) is captured at setup and assumes the clone does not move afterwards.
             KeepParkedShellOn(instance);
@@ -330,7 +330,7 @@ namespace SeamlessInteriors
         // The shell stays on while the player is inside a parked building so the window cameras see the porch, posts, roof snow and shadow; re-asserted every frame.
         private static void KeepParkedShellOn(SeamlessInteriorInstance instance)
         {
-            if (instance == null || !LiveObjectCheck.IsAlive(instance.ExteriorShell) || instance.Config == null) return;
+            if (instance == null || !ModServices.LiveObjectCheck.IsAlive(instance.ExteriorShell) || instance.Config == null) return;
             if (NoGarbageMath.SquaredLength(instance.Config.ParkOffset) < 9.99999944E-11f) return;   // Unity's "== Vector3.zero", on the fields
             if (!instance.ExteriorShell.activeSelf) instance.ExteriorShell.SetActive(true);
         }
@@ -340,7 +340,7 @@ namespace SeamlessInteriors
         private static void RenderWindowPortals(Camera main)
         {
             ParkedRoomShadow.RestoreParkedRoomShadow();      // the backstop
-            ParkedViewDistance.RestoreParkedViewDistance();
+            ModServices.ParkedViewDistance.RestoreParkedViewDistance();
             WindowViewAmbient.RestoreWindowViewAmbient();
             IndoorMoonlight.RestoreIndoorMoonlight();
             Vector3 eye = main.transform.position;
@@ -473,15 +473,15 @@ namespace SeamlessInteriors
             ComputeWindowPortalPixelSize(otherFirstPoint, secondPoint, thirdPoint, main, out targetWidth, out targetHeight);
             if (!EnsureWindowPortalSlot(slot, main, targetWidth, targetHeight)) return;
             Camera camera = s_WindowPortalCams[slot];
-            WindowViewFog.UseWindowViewFogPass(camera, slot, main);   // see WindowViewFog.cs
-            WindowViewFog.SharePlayerBuffersWith(camera, slot, main);   // see WindowViewFog.cs
+            ModServices.WindowViewFog.UseWindowViewFogPass(camera, slot, main);   // see WindowViewFog.cs
+            ModServices.WindowViewFog.SharePlayerBuffersWith(camera, slot, main);   // see WindowViewFog.cs
 
             // The quad covers the sub-rectangle, and the target covers exactly the same cone, so
             // the UVs stay 0..1 and only the corners move.
             var filter = quad.GetComponent<MeshFilter>();
             if (filter != null && filter.sharedMesh != null)
                 // A window that is not a rectangle shows the picture only inside its glass's outline.
-                ShapedViews.WriteViewSurface(filter.sharedMesh, firstPoint, right, up, visibleLeft, visibleRight, visibleBottom, visibleTop, opening.Outline);
+                ModServices.ShapedViews.WriteViewSurface(filter.sharedMesh, firstPoint, right, up, visibleLeft, visibleRight, visibleBottom, visibleTop, opening.Outline);
 
             // The virtual eye is placed so the player stands in the same relation to the exterior pane as to the interior one, using the per-opening delta.
             float viewStart = openingIndex < s_WindowPortalViewStart.Count
@@ -505,12 +505,12 @@ namespace SeamlessInteriors
                                                      near, main.farClipPlane);
 
             // No Render() call: Unity draws this camera itself later in the frame; the eye was carried by a plain shift, so the way back is the same shift undone.
-            ViewMotionVectors.TellTaaHowViewMoves(camera, main, Matrix4x4.Translate(eye - camera.transform.position));   // see ViewMotionVectors.cs
+            ModServices.ViewMotionVectors.TellTaaHowViewMoves(camera, main, Matrix4x4.Translate(eye - camera.transform.position));   // see ViewMotionVectors.cs
             camera.enabled = true;
 
             var quadRenderer = quad.GetComponent<MeshRenderer>();
             if (quadRenderer == null) return;
-            ViewMotionVectors.TellTaaWhichSheet(camera, quadRenderer);
+            ModServices.ViewMotionVectors.TellTaaWhichSheet(camera, quadRenderer);
 
             // Point the quad at the slot it was given this frame, since openings change slots as the priority order shifts.
             if (s_WindowPortalQuadTile[openingIndex] != slot)
@@ -734,7 +734,7 @@ namespace SeamlessInteriors
             BuildingWindowOverride pairRow;
             fitted = BuildingWindowOverrides.TryGetBuildingWindowOverride(shellName, out pairRow) && !float.IsNaN(pairRow.PairInPlaceWithinCentimeters)
                 ? WindowPairing.PairWindowsInPlace(fitOnlyCenters, fitOnlyOutward, fitShellCenters, fitShellOutward, pairRow.PairInPlaceWithinCentimeters / 100f, out fitOnlyToShell, out fitSlide)
-                : WindowPairing.FitWindowPattern(fitOnlyCenters, fitOnlyOutward, fitShellCenters, fitShellOutward, out fitOnlyToShell, out fitSlide);
+                : ModServices.WindowPairing.FitWindowPattern(fitOnlyCenters, fitOnlyOutward, fitShellCenters, fitShellOutward, out fitOnlyToShell, out fitSlide);
             roomToShell = new int[s_WindowPortalOpenings.Count];
             for (int index = 0; index < roomToShell.Length; index++) roomToShell[index] = -1;
             if (fitted && fitOnlyToShell != null) for (int deepIndex = 0; deepIndex < fitRooms.Count && deepIndex < fitOnlyToShell.Length; deepIndex++) roomToShell[fitRooms[deepIndex]] = fitOnlyToShell[deepIndex];
@@ -1227,7 +1227,7 @@ namespace SeamlessInteriors
 
             s_WindowPortalInstanceId = id;
             ParkedRoomShadow.BeginHidingParkedRoomShadow(instance);
-            ParkedViewDistance.BeginLimitingParkedViewDistance(instance);
+            ModServices.ParkedViewDistance.BeginLimitingParkedViewDistance(instance);
             HiddenWindows.BeginSkippingHiddenWindows(instance, s_WindowPortalOpenings.Count);
             WindowViewAmbient.BeginWindowViewAmbient();       // see WindowViewAmbient.cs
             IndoorMoonlight.BeginIndoorMoonlight();
@@ -1338,7 +1338,7 @@ namespace SeamlessInteriors
             // Every frame per drawn slot: existence by LiveObjectCheck.IsAlive and identity by native pointer, since
             // Unity's "==" and "!=" each leave garbage (NoGarbageMath.cs).
             var target = s_WindowPortalSlotTargets[slot];
-            if (LiveObjectCheck.IsAlive(target) && (target.width != width || target.height != height))
+            if (ModServices.LiveObjectCheck.IsAlive(target) && (target.width != width || target.height != height))
             {
                 // The player changed resolution or windowed mode. Drop the stale target rather
                 // than keeping a portal at the old pixel count for the rest of the session.
@@ -1349,7 +1349,7 @@ namespace SeamlessInteriors
                 target = null;
             }
 
-            if (!LiveObjectCheck.IsAlive(target))
+            if (!ModServices.LiveObjectCheck.IsAlive(target))
             {
                 // HDR is required (an LDR target double-tonemaps); alpha is not, so the packed float format is preferred.
                 RenderTextureFormat format =
@@ -1372,7 +1372,7 @@ namespace SeamlessInteriors
 
             // Outside the block above: a target taken back from the last visit needs its material
             // too, and the material is made per visit.
-            if (!LiveObjectCheck.IsAlive(s_WindowPortalSlotMaterials[slot]))
+            if (!ModServices.LiveObjectCheck.IsAlive(s_WindowPortalSlotMaterials[slot]))
             {
                 var material = new Material(Shader.Find("Unlit/Texture"));
                 material.renderQueue = WINDOW_VIEW_OUT_RENDER_QUEUE;
@@ -1382,7 +1382,7 @@ namespace SeamlessInteriors
             if ((object)shownTexture == null || shownTexture.Pointer != target.Pointer) s_WindowPortalSlotMaterials[slot].mainTexture = target;
 
             var camera = s_WindowPortalCams[slot];
-            if (!LiveObjectCheck.IsAlive(camera))
+            if (!ModServices.LiveObjectCheck.IsAlive(camera))
             {
                 var cameraObject = new GameObject("SI_WindowPortalCamera" + slot);
                 camera = cameraObject.AddComponent<Camera>();
@@ -1425,7 +1425,7 @@ namespace SeamlessInteriors
             for (int index = s_RowHiddenRoomObjects.Count - 1; index >= 0; index--)
             {
                 var renderer = s_RowHiddenRoomObjects[index];
-                if (!LiveObjectCheck.IsAlive(renderer)) { s_RowHiddenRoomObjects.RemoveAt(index); continue; }
+                if (!ModServices.LiveObjectCheck.IsAlive(renderer)) { s_RowHiddenRoomObjects.RemoveAt(index); continue; }
                 renderer.enabled = false;   // the setter leaves no garbage; reading "enabled" first did
             }
         }
@@ -1726,7 +1726,7 @@ namespace SeamlessInteriors
             if (room == null || wearerId == null) return;
 
             SeamlessInteriorInstance wearer;
-            if (InteriorRegistry.ActiveInteriors.TryGetValue(wearerId, out wearer)
+            if (ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(wearerId, out wearer)
                 && wearer != null && wearer.MasterInterior != room) return;
 
             if (ModLogger.IsVerbose)
@@ -1746,12 +1746,12 @@ namespace SeamlessInteriors
             // Each cleanup step stands alone, so one failure does not abandon the rest and leave a half-removed portal system.
 
             RunTeardownStep(nameof(ParkedRoomShadow.EndHidingParkedRoomShadow), ParkedRoomShadow.EndHidingParkedRoomShadow);
-            RunTeardownStep(nameof(ParkedViewDistance.EndLimitingParkedViewDistance), ParkedViewDistance.EndLimitingParkedViewDistance);
+            RunTeardownStep(nameof(ModServices.ParkedViewDistance.EndLimitingParkedViewDistance), ModServices.ParkedViewDistance.EndLimitingParkedViewDistance);
             RunTeardownStep(nameof(HiddenWindows.EndSkippingHiddenWindows), HiddenWindows.EndSkippingHiddenWindows);
             RunTeardownStep(nameof(WindowViewAmbient.EndWindowViewAmbient), WindowViewAmbient.EndWindowViewAmbient);
             RunTeardownStep(nameof(IndoorMoonlight.EndIndoorMoonlight), IndoorMoonlight.EndIndoorMoonlight);
             RunTeardownStep(nameof(WallCameras.TeardownWallCameras), WallCameras.TeardownWallCameras);
-            RunTeardownStep(nameof(ViewMotionVectors.TeardownViewMotion), ViewMotionVectors.TeardownViewMotion);
+            RunTeardownStep(nameof(ModServices.ViewMotionVectors.TeardownViewMotion), ModServices.ViewMotionVectors.TeardownViewMotion);
             RunTeardownStep(nameof(BuildingToRoomSnow.TeardownGlassSnow), BuildingToRoomSnow.TeardownGlassSnow);
             RunTeardownStep(nameof(CoverLayers.TeardownWindowCoverLayers), CoverLayers.TeardownWindowCoverLayers);
 

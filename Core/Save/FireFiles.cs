@@ -17,7 +17,7 @@ namespace SeamlessInteriors
         public static void SaveAllFireStates()
         {
             int written = 0;
-            foreach (var instance in InteriorRegistry.ActiveInteriors.Values)
+            foreach (var instance in ModServices.InteriorRegistry.ActiveInteriors.Values)
                 if (SaveFireState(instance)) written++;
 
             if (ModLogger.IsVerbose)

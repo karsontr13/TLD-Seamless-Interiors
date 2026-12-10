@@ -9,7 +9,7 @@ namespace SeamlessInteriors
     {
         public static void Postfix(Il2Cpp.ContainerInteraction __instance)
         {
-            InteractionSetupLog.Say("ContainerInteraction.Awake", __instance);
+            ModServices.InteractionSetupLog.Say("ContainerInteraction.Awake", __instance);
         }
     }
 }

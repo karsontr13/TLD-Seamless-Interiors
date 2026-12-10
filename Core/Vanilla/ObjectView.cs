@@ -90,7 +90,7 @@ namespace SeamlessInteriors
         private static IntPtr FindObjectsView(IntPtr type, byte includeInactive)
         {
             IntPtr found = s_FindOriginal(type, includeInactive);
-            if (found == IntPtr.Zero || s_ObjectViewFailed || VanillaView.IsSceneViewBypassed || InteriorRegistry.ActiveInteriors.Count == 0) return found;
+            if (found == IntPtr.Zero || s_ObjectViewFailed || VanillaView.IsSceneViewBypassed || ModServices.InteriorRegistry.ActiveInteriors.Count == 0) return found;
 
             bool previous = VanillaView.BeginRealScenes();
             try
@@ -129,7 +129,7 @@ namespace SeamlessInteriors
 
             string building = PlaceContext.ViewBuilding();
             SeamlessInteriorInstance inside = null;
-            if (building != null && (!InteriorRegistry.ActiveInteriors.TryGetValue(building, out inside) || inside == null)) return found;
+            if (building != null && (!ModServices.InteriorRegistry.ActiveInteriors.TryGetValue(building, out inside) || inside == null)) return found;
 
             perf = PerfProbe.Begin();
             RefreshObjectViewRoots(inside);
@@ -186,7 +186,7 @@ namespace SeamlessInteriors
             {
                 s_ViewRootsFrame = frame;
                 s_ViewCloneRoots.Clear();
-                foreach (var pair in InteriorRegistry.ActiveInteriors)
+                foreach (var pair in ModServices.InteriorRegistry.ActiveInteriors)
                     if (pair.Value != null && pair.Value.MasterInterior != null)
                         s_ViewCloneRoots[pair.Value.MasterInterior.transform.GetInstanceID()] = pair.Key;
             }

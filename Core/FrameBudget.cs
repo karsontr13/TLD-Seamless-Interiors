@@ -1,35 +1,44 @@
-using System.Collections.Generic;
-using UnityEngine;
+using System;
 
 namespace SeamlessInteriors
 {
     // Frame time budget: asks whether this frame's slice is used up instead of spreading a fixed item count; the first call in a frame always answers no so a loop never stalls.
-    internal static class FrameBudget
+    internal sealed class FrameBudget
     {
         // Milliseconds of a frame the mod may spend on background restore work; kept small because the check can only be made between items.
         public const float DEFAULT_MILLISECONDS = 2.5f;
 
-        private static int s_Frame = -1;
-        private static float s_StartedAt;
+        private const float MILLISECONDS_PER_SECOND = 1000f;
 
-        public static bool Exceeded(float budgetMilliseconds = DEFAULT_MILLISECONDS)
+        private readonly Func<int> readFrame;
+        private readonly Func<float> readSeconds;
+        private int currentFrame = -1;
+        private float startedAtSeconds;
+
+        internal FrameBudget(Func<int> readFrame, Func<float> readSeconds)
         {
-            int frame = Time.frameCount;
-            if (frame != s_Frame)
+            this.readFrame = readFrame;
+            this.readSeconds = readSeconds;
+        }
+
+        public bool Exceeded(float budgetMilliseconds = DEFAULT_MILLISECONDS)
+        {
+            int frame = readFrame();
+            if (frame != currentFrame)
             {
-                s_Frame = frame;
-                s_StartedAt = Time.realtimeSinceStartup;
+                currentFrame = frame;
+                startedAtSeconds = readSeconds();
                 return false;
             }
 
-            return (Time.realtimeSinceStartup - s_StartedAt) * 1000f >= budgetMilliseconds;
+            return (readSeconds() - startedAtSeconds) * MILLISECONDS_PER_SECOND >= budgetMilliseconds;
         }
 
         // Forget the current frame, so the next Exceeded() call starts a fresh slice.
         // Used right after a yield, where a new frame is guaranteed anyway.
-        public static void Reset()
+        public void Reset()
         {
-            s_Frame = -1;
+            currentFrame = -1;
         }
     }
 }

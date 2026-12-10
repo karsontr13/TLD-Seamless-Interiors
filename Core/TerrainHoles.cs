@@ -3,7 +3,7 @@
 namespace SeamlessInteriors
 {
     // The hole cut or sunk in the terrain under a building.
-    internal static class TerrainHoles
+    internal sealed class TerrainHoles
     {
         // The turned rectangles of a config: the single TerrainHoleYaw hole plus TerrainHoles.
         private static System.Collections.Generic.List<TerrainHoleRectangle> TurnedHoleRectangles(InteriorConfig config)
@@ -15,13 +15,13 @@ namespace SeamlessInteriors
             return list;
         }
 
-        public static System.Collections.Generic.Dictionary<string, TerrainHoleData> TerrainHoleCache = new System.Collections.Generic.Dictionary<string, TerrainHoleData>();
-        public static System.Collections.Generic.Dictionary<string, bool> IsTerrainHoleActive = new System.Collections.Generic.Dictionary<string, bool>();
+        public System.Collections.Generic.Dictionary<string, TerrainHoleData> TerrainHoleCache = new System.Collections.Generic.Dictionary<string, TerrainHoleData>();
+        public System.Collections.Generic.Dictionary<string, bool> IsTerrainHoleActive = new System.Collections.Generic.Dictionary<string, bool>();
 
         // Is a terrain hole wanted for this instance (explicitly configured)? Computed once per building and cached.
-        public static System.Collections.Generic.Dictionary<string, bool> TerrainHoleEnabled = new System.Collections.Generic.Dictionary<string, bool>();
+        public System.Collections.Generic.Dictionary<string, bool> TerrainHoleEnabled = new System.Collections.Generic.Dictionary<string, bool>();
 
-        public static bool IsTerrainHoleWanted(SeamlessInteriorInstance instance)
+        public bool IsTerrainHoleWanted(SeamlessInteriorInstance instance)
         {
             if (instance == null) return false;
 
@@ -45,20 +45,20 @@ namespace SeamlessInteriors
             return hasBox;
         }
 
-        public static bool IsTerrainHoleOpen(SeamlessInteriorInstance instance)
+        public bool IsTerrainHoleOpen(SeamlessInteriorInstance instance)
         {
             if (instance == null) return false;
             bool open;
             return IsTerrainHoleActive.TryGetValue(instance.Config.ResolvedInstanceId, out open) && open;
         }
 
-        private static readonly System.Collections.Generic.Dictionary<string, float> s_TerrainHoleNextProbe =
+        private readonly System.Collections.Generic.Dictionary<string, float> s_TerrainHoleNextProbe =
             new System.Collections.Generic.Dictionary<string, float>();
-        private static readonly System.Collections.Generic.Dictionary<string, bool> s_TerrainHoleLastProbe =
+        private readonly System.Collections.Generic.Dictionary<string, bool> s_TerrainHoleLastProbe =
             new System.Collections.Generic.Dictionary<string, bool>();
 
         // Door state first; otherwise the ray-based inside test, reused for a quarter second.
-        public static bool IsPlayerInsideForTerrainHole(SeamlessInteriorInstance instance, Vector3 position)
+        public bool IsPlayerInsideForTerrainHole(SeamlessInteriorInstance instance, Vector3 position)
         {
             string key = instance.Config.ResolvedInstanceId;
 
@@ -78,11 +78,11 @@ namespace SeamlessInteriors
         }
 
         // Buildings whose terrain hole could not be read or written this session, so a failure is not repeated every frame.
-        private static readonly System.Collections.Generic.HashSet<string> s_TerrainHoleFailed =
+        private readonly System.Collections.Generic.HashSet<string> s_TerrainHoleFailed =
             new System.Collections.Generic.HashSet<string>();
 
         // Digs or fills the terrain hole under a building (cached, reversible).
-        public static void SetTerrainHoleState(SeamlessInteriorInstance instance, bool makeHole)
+        public void SetTerrainHoleState(SeamlessInteriorInstance instance, bool makeHole)
         {
             if (instance == null) return;
             string key = instance.Config.ResolvedInstanceId;
@@ -98,13 +98,13 @@ namespace SeamlessInteriors
             }
         }
 
-        private static void DisableTerrainHole(string key, string reason)
+        private void DisableTerrainHole(string key, string reason)
         {
             s_TerrainHoleFailed.Add(key);
             ModLogger.Warning($"[TERRAIN-HOLE] {key}: the terrain height could not be read or written ({reason}). The hole in the ground for this building is switched off for the rest of this session.");
         }
 
-        private static void SetTerrainHoleStateCore(SeamlessInteriorInstance instance, string key, bool makeHole)
+        private void SetTerrainHoleStateCore(SeamlessInteriorInstance instance, string key, bool makeHole)
         {
             bool currentState;
             if (IsTerrainHoleActive.TryGetValue(key, out currentState) && currentState == makeHole)
@@ -297,8 +297,8 @@ namespace SeamlessInteriors
         }
 
         // TerrainData.GetHeights / SetHeightsDelayLOD are invoked on the native methods, with the heightmap handled only as a pointer, since not every Il2CppInterop version can wrap a 2D array.
-        private static System.IntPtr s_TerrainGetHeights = System.IntPtr.Zero;
-        private static System.IntPtr s_TerrainSetHeightsDelayLOD = System.IntPtr.Zero;
+        private System.IntPtr s_TerrainGetHeights = System.IntPtr.Zero;
+        private System.IntPtr s_TerrainSetHeightsDelayLOD = System.IntPtr.Zero;
 
         private static System.IntPtr ResolveTerrainDataMethod(ref System.IntPtr cached, string name, int argCount)
         {
@@ -312,7 +312,7 @@ namespace SeamlessInteriors
             return cached;
         }
 
-        private static unsafe System.IntPtr GetHeightsNative(TerrainData terrainData, int xBase, int yBase, int width, int height)
+        private unsafe System.IntPtr GetHeightsNative(TerrainData terrainData, int xBase, int yBase, int width, int height)
         {
             System.IntPtr method = ResolveTerrainDataMethod(ref s_TerrainGetHeights, "GetHeights", 4);
             System.IntPtr* arguments = stackalloc System.IntPtr[4];
@@ -327,7 +327,7 @@ namespace SeamlessInteriors
             return result;
         }
 
-        private static unsafe void SetHeightsDelayLODNative(TerrainData terrainData, int xBase, int yBase, System.IntPtr heights)
+        private unsafe void SetHeightsDelayLODNative(TerrainData terrainData, int xBase, int yBase, System.IntPtr heights)
         {
             System.IntPtr method = ResolveTerrainDataMethod(ref s_TerrainSetHeightsDelayLOD, "SetHeightsDelayLOD", 3);
             System.IntPtr* arguments = stackalloc System.IntPtr[3];
